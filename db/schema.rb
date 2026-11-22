@@ -2517,6 +2517,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_071830) do
     t.integer "expense_number", null: false
     t.text "memo"
     t.bigint "reimbursement_report_id", null: false
+    t.string "transaction_category_slug"
     t.string "type"
     t.datetime "updated_at", null: false
     t.decimal "value", default: "0.0", null: false
