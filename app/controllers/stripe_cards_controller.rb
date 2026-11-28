@@ -42,7 +42,7 @@ class StripeCardsController < ApplicationController
     authorize @card
 
     begin
-      @card.cancel!
+      @card.cancel!(canceled_by: current_user)
       flash[:success] = "Card canceled"
     rescue => e
       flash[:error] = "Card could not be canceled"
@@ -56,7 +56,7 @@ class StripeCardsController < ApplicationController
     authorize @card
 
     begin
-      @card.defrost!
+      @card.defrost!(defrosted_by: current_user)
       flash[:success] = "Card defrosted"
     rescue => e
       flash[:error] = "Card could not be defrosted"

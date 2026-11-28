@@ -44,7 +44,8 @@ module StripeCards
       end
 
       @card.update(initially_activated: true)
-      @card.defrost!
+      # Turning a card on for the first time isn't an unfreeze
+      @card.defrost!(log_activity: false)
 
       flash[:success] = "Card activated!"
       redirect_to @card

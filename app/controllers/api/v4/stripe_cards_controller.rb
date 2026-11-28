@@ -94,7 +94,7 @@ module Api
         end
 
         begin
-          @stripe_card.cancel!
+          @stripe_card.cancel!(canceled_by: current_user)
           render json: { success: "Card cancelled successfully" }
         rescue => e
           render json: { error: "Failed to cancel card", message: e.message }, status: :internal_server_error
@@ -136,7 +136,7 @@ module Api
           return render json: { error: "Card is already active." }, status: :unprocessable_content
         end
 
-        @stripe_card.defrost!
+        @stripe_card.defrost!(defrosted_by: current_user)
         return render json: { success: "Card defrosted!" }
       end
 
@@ -165,7 +165,8 @@ module Api
         end
 
         @stripe_card.update(initially_activated: true)
-        @stripe_card.defrost!
+        # Turning a card on for the first time isn't an unfreeze
+        @stripe_card.defrost!(log_activity: false)
 
         render json: { success: "Card activated!" }
       end

@@ -310,7 +310,7 @@ class CardGrant < ApplicationRecord
     update!(status: :canceled) unless expired
     update!(status: :expired) if expired
 
-    stripe_card&.cancel!
+    stripe_card&.cancel!(canceled_by:)
   end
 
   def create_stripe_card(ip_address)
