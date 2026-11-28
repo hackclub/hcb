@@ -15,13 +15,13 @@
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
     <span>
       <% if wise_transfer.failed? %>
-        <span class="regular muted">Attempted to Wise transfer to</span>
+        <span class="regular muted">Attempted local bank transfer to</span>
         <%= wise_transfer.recipient_name %>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(wise_transfer.amount_cents, wise_transfer.currency).format %></span>
         <span class="regular muted">(charged <%= render_money(ledger_item.amount_cents * -1) %>)</span>
       <% else %>
-        <span class="regular muted">Wise transfer to</span>
+        <span class="regular muted">Local bank transfer to</span>
         <%= wise_transfer.recipient_name %>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(wise_transfer.amount_cents, wise_transfer.currency).format %> <%= wise_transfer.currency %></span>
@@ -59,6 +59,13 @@
         <%= wise_transfer.recipient_country %>
       </p>
 
+      <% if wise_transfer.bank_name.present? %>
+        <p>
+          <strong>Recipient bank</strong>
+          <%= wise_transfer.bank_name %>
+        </p>
+      <% end %>
+
       <p>
         <strong>Payment purpose</strong>
         <%= wise_transfer.payment_for %>
@@ -91,12 +98,12 @@
     </section>
 
     <% unless ledger_item.canonical_pending_transactions.first.settled? %>
-      <section class="card__banner relative bg-[#9FE870] dark:text-[#9FE870] text-[#163300] dark:bg-[#163300] flex flex-row items-center justify-start gap-4 mt-0 md:gap-2">
-        <%= inline_icon "wise", size: 16 %>
+      <section class="card__banner card__darker relative flex flex-row items-center justify-start gap-4 mt-0 md:gap-2">
+        <%= inline_icon "bank-account", size: 16 %>
         <div class="flex md:flex-row flex-col items-start justify-start gap-1 flex-grow">
-          The amount you pay (<%= render_money ledger_item.amount_cents.abs %> USD) might change.
+          The amount you pay (<%= render_money ledger_item.amount_cents.abs %> USD) is an estimate until the transfer settles via Wise.
           <span class="md:flex-grow"></span>
-          <%= link_to "Learn more about Wise transfers on HCB →", "https://help.hcb.hackclub.com/article/65-wise", class: "dark:!text-[#9FE870] !text-[#163300] bold no-underline after:content-[''] after:top-0 after:left-0 after:bottom-0 after:right-0 after:z-index-1 after:absolute", target: "_blank" %>
+          <%= link_to "Learn more →", "https://help.hcb.hackclub.com/article/65-wise", class: "bold no-underline after:content-[''] after:top-0 after:left-0 after:bottom-0 after:right-0 after:z-index-1 after:absolute", target: "_blank" %>
         </div>
       </section>
     <% end %>

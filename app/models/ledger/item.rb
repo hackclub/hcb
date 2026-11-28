@@ -309,7 +309,7 @@ class Ledger
       when "PaypalTransfer"
         "PayPal transfer"
       when "WiseTransfer"
-        "Wise transfer"
+        "Local bank transfer (via Wise)"
       when "Check"
         "Mailed check"
       when "IncreaseCheck"

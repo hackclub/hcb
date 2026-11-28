@@ -2,28 +2,33 @@
 <%# herb:slots client %>
 <%# herb:state (selected_currency: initial_currency, selected_account_type: "") %>
 <% disabled = !policy(@event).create_transfer? %>
-<% title "Send a Wise transfer" %>
+<% title "Send a local bank transfer" %>
 <% subtitle "From #{@event.name}" %>
 
 <% content_for :table_of_contents do %>
   <%= render "events/transfers/step_item", number: 1, label: "Recipient details" %>
-  <%= render "events/transfers/step_item", number: 2, label: "Payment details" %>
+  <%= render "events/transfers/step_item", number: 2, label: "Recipient's bank account" %>
 <% end %>
 
 <% content_for :sidebar_footer do %>
   <% if @event.present? && !policy(@event).create_transfer? %>
-    <%= render partial: "events/unauthorized_callout", locals: { action: "send a Wise transfer" } %>
+    <%= render partial: "events/unauthorized_callout", locals: { action: "send a local bank transfer" } %>
   <% end %>
   <%= render "application/callout",
       type: "info",
-      icon: "wise",
-      title: "Heads up!",
-      class: "my-4 !border-[#9FE870] [&>div.flex]:text-[#163300] dark:[&>div.flex]:text-[#9FE870]",
-      footer: link_to("Learn more about Wise on HCB →", "https://help.hcb.hackclub.com/article/65-wise") do %>
+      icon: "bank-account",
+      title: "How local bank transfers work",
+      class: "my-4",
+      footer: link_to("Local bank transfers guide →", "https://help.hcb.hackclub.com/article/65-wise") do %>
+    <% minimum_wire_cents = @event.minimum_wire_amount_cents %>
     <ul>
-      <li>We've integrated Wise into HCB to offer international transfers to over 100 countries.</li>
-      <li>HCB never charges fees to send transfers, however Wise will charge processing fees to your organization.</li>
-      <li><i>Sending over $500? Avoid all fees by sending an international wire.</i></li>
+      <li><strong>Your recipient doesn't need a Wise account.</strong> We use Wise behind the scenes to send a local bank transfer directly to their regular bank account in 40+ currencies outside the US.</li>
+      <li>HCB never charges fees to send transfers, though Wise charges a small processing fee to your organization.</li>
+      <% if minimum_wire_cents > 100 %>
+        <li><i>Sending <%= Money.new(minimum_wire_cents, "USD").format(no_cents_if_whole: true) %> or more? Avoid Wise's transfer fee by sending a wire transfer.</i></li>
+      <% else %>
+        <li><i>Want to avoid Wise's transfer fee? You can also send a wire transfer.</i></li>
+      <% end %>
     </ul>
   <% end %>
 <% end %>
@@ -34,7 +39,7 @@
       data: { controller: "wise-quote" }
     ) do |form| %>
 
-  <%= form_errors(@wise_transfer, "wise transfer", "We couldn't send this") %>
+  <%= form_errors(@wise_transfer, "local bank transfer", "We couldn't send this") %>
 
   <div data-scroll-seek-target="section">
     <h3 class="mb-2">Recipient details</h3>
@@ -47,6 +52,7 @@
 
       <div class="field">
         <%= form.label :recipient_email, "Email" %>
+        <span class="muted mb-1 block">For transfer updates only. Your recipient won't need to sign up for Wise or HCB.</span>
         <%= form.email_field :recipient_email, placeholder: "fionah@gmail.com", class: "!max-w-full", required: true, disabled: %>
       </div>
 
@@ -55,8 +61,8 @@
   </div>
 
   <div data-scroll-seek-target="section">
-    <h3 class="mb-1">Payment details</h3>
-    <p class="muted mt-0 mb-2">Your payment recipient does not need a Wise account to receive funds. Transfers processed by Wise will be paid out via local bank transfer in the recipient's country.</p>
+    <h3 class="mb-1">Recipient's bank account</h3>
+    <p class="muted mt-0 mb-2">Enter their local bank details. No Wise account needed.</p>
 
     <div class="card mb-4 relative">
       <%= form.label :amount, "Currency & amount" %>
@@ -96,7 +102,9 @@
     </div>
   </div>
 
-  <%= tag.button type: "submit", disabled:, class: "btn !bg-[#9FE870] !text-[#163300] w-full" do %>
-    <%= inline_icon "wise", size: 16, class: "inline-block" %> Send transfer with Wise
+  <%= tag.button type: "submit", disabled:, class: "gap-2 btn w-full bg-blue mt-2" do %>
+    Send local bank transfer
+    <%= inline_icon "send" %>
   <% end %>
+  <p class="muted text-center text-xs mt-2 mb-0">Processed via Wise · Deposited directly to their bank account</p>
 <% end %>

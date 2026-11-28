@@ -151,6 +151,7 @@ class HcbCode < ApplicationRecord
     return "Bank fee" if bank_fee?
     return "Card grant" if card_grant?
     return "Transfer" if outgoing_disbursement? || incoming_disbursement?
+    return "Local bank transfer" if wise_transfer?
 
     t = type || :transaction
     t = :transaction if unknown?
@@ -160,7 +161,6 @@ class HcbCode < ApplicationRecord
 
   def humanized_type_sentence_case
     return "ACH" if ach_transfer?
-    return "Wise transfer" if wise_transfer?
 
     humanized_type.downcase
   end

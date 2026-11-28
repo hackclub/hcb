@@ -18,16 +18,20 @@
             <strong>Mailed check</strong>
             <small>United States</small>
           <% end %>
-          <%= link_to new_event_wise_transfer_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" }, disabled: true do %>
-            <%= inline_icon "wise", size: 28 %>
-            <strong>Wise transfer</strong>
-            <small>International</small>
+          <%= link_to new_event_wise_transfer_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" } do %>
+            <%= inline_icon "bank-account", size: 28 %>
+            <div class="badge badge--corner bg-success m1 mt0" style="width: fit-content;">No Wise account needed</div>
+            <strong>Local bank transfer</strong>
+            <small>Outside US · via Wise</small>
           <% end %>
+          <% minimum_wire_cents = @event.minimum_wire_amount_cents %>
           <%= link_to new_event_wire_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "web", size: 28 %>
-            <div class="badge badge--corner bg-info m1 mt0" style="width: fit-content;">$500 minimum</div>
+            <% if minimum_wire_cents > 100 %>
+              <div class="badge badge--corner bg-info m1 mt0" style="width: fit-content;"><%= Money.new(minimum_wire_cents, "USD").format(no_cents_if_whole: true) %> minimum</div>
+            <% end %>
             <strong>Wire transfer</strong>
-            <small>International</small>
+            <small>International SWIFT</small>
           <% end %>
           <%= link_to new_disbursement_path(source_event_id: @event), class: "text-decoration-none btn--form-option", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "bank-account", size: 28 %>
@@ -61,7 +65,7 @@
     </div>
     <div hidden="<%= selected_step != "q2" %>">
       <p class="eyebrow mb-0">Help me decide</p>
-      <h3 class="mt-2 font-bold mb-4">Do you have their account & routing number?</h3>
+      <h3 class="mt-2 font-bold mb-4">Do you have their account &amp; routing number?</h3>
       <%= render "events/transfers/wizard_answers", yes: "ach", no: "check" %>
     </div>
     <div hidden="<%= selected_step != "q3" %>">
@@ -77,19 +81,20 @@
       <%= render "events/transfers/recommendation", title: "Mailed check", path: new_event_increase_check_path(@event), help: "https://help.hcb.hackclub.com/en/articles/15410094-how-do-i-send-a-check" %>
     </div>
     <div hidden="<%= selected_step != "wire" %>">
-      <%= render "events/transfers/recommendation", title: "International wire", path: new_event_wire_path(@event), help: "https://help.hcb.hackclub.com/en/articles/15410092-how-do-i-send-a-wire-transfer" %>
+      <%= render "events/transfers/recommendation", title: "Wire transfer", path: new_event_wire_path(@event), help: "https://help.hcb.hackclub.com/en/articles/15410092-how-do-i-send-a-wire-transfer" %>
     </div>
     <div hidden="<%= selected_step != "wise" %>">
-      <%= render "events/transfers/recommendation", title: "Wise transfer", path: new_event_wise_transfer_path(@event), help: "https://help.hcb.hackclub.com/en/articles/15410093-how-do-i-send-a-wise-transfer" do %>
+      <%= render "events/transfers/recommendation", title: "Local bank transfer (via Wise)", path: new_event_wise_transfer_path(@event), help: "https://help.hcb.hackclub.com/en/articles/15410093-how-do-i-send-a-wise-transfer" do %>
         <div style="font-weight: normal" class="mb-4">
+          <p class="mt-0 mb-2"><strong>No Wise account needed.</strong> We use Wise behind the scenes to send funds directly to your recipient's regular bank account.</p>
           <strong>Note:</strong>
-          Wise does <strong>not</strong> support these currencies:
+          This method does <strong>not</strong> support these currencies:
           <ul>
             <% WiseTransfer.unsupported_currencies_supported_by_wire.excluding("USD").each do |currency_code| %>
               <li><%= currency_code %></li>
             <% end %>
           </ul>
-          If you need to send to one of these currencies, <strong>please select "International wire" instead.</strong>
+          If you need to send to one of these currencies, <strong>please select "Wire transfer" instead.</strong>
         </div>
       <% end %>
     </div>

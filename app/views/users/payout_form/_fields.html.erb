@@ -11,9 +11,9 @@
 
       <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::Check, title: "Mailed check", description: "United States", icon: "email", checked: initial_type == LegalEntity::PayoutMethod::Check.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
 
-      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::WiseTransfer, title: "Wise transfer", description: "International", icon: "wise", checked: initial_type == LegalEntity::PayoutMethod::WiseTransfer.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
+      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::WiseTransfer, title: "Local bank transfer", description: "Outside US · via Wise", icon: "bank-account", badge: "No Wise account needed", badge_class: "bg-success", checked: initial_type == LegalEntity::PayoutMethod::WiseTransfer.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
 
-      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::Wire, title: "Wire transfer", description: "International", icon: "web", checked: initial_type == LegalEntity::PayoutMethod::Wire.name, required:, badge: "$500 minimum", state: { selected_payout_method_type: selected_payout_method_type } %>
+      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::Wire, title: "Wire transfer", description: "International SWIFT", icon: "web", badge: "$500 minimum", checked: initial_type == LegalEntity::PayoutMethod::Wire.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
     </div>
   </fieldset>
 <% end %>
@@ -100,9 +100,12 @@
 
 <fieldset class="contents" hidden="<%= selected_payout_method_type != "LegalEntity::PayoutMethod::WiseTransfer" %>" disabled="<%= selected_payout_method_type != "LegalEntity::PayoutMethod::WiseTransfer" %>">
   <%= form.fields_for :payout_method_wise_transfer, detail_for.call(LegalEntity::PayoutMethod::WiseTransfer) do |form| %>
-    <p class="muted mt-2 mb-5">
-      We've integrated Wise into HCB to offer international reimbursements to over 100 countries. HCB never charges fees on reimbursements, however Wise will charge processing fees to the organization reimbursing you. An account with Wise is not required; funds will be sent directly via a local bank transfer.
-      <%= link_to "Learn more about Wise on HCB →", "https://help.hcb.hackclub.com/article/65-wise" %>
+    <p class="mt-2 mb-2">
+      <strong>You don't need a Wise account.</strong> We send money straight to your regular bank account as a local bank transfer in your currency, using Wise behind the scenes.
+    </p>
+    <p class="muted mt-0 mb-5">
+      Transfers usually arrive in 2-3 business days. HCB never charges fees, and Wise's small transfer fee is paid by the sending organization, not deducted from what you receive.
+      <%= link_to "Learn more →", "https://help.hcb.hackclub.com/article/65-wise" %>
     </p>
 
     <%= render partial: "transfers/recipient_details", locals: { form:, disabled: false, required: } %>

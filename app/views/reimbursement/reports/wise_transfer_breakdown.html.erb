@@ -14,7 +14,7 @@
   <% end %>
 
   <%= modal "How much will this transfer cost?", id: "wise_fee_breakdown", size: :wide do %>
-    <p class="mt-0">HCB never charges fees for transfers or reimbursements. However, when using Wise to send money internationally, Wise charges additional fees that vary based on the amount and destination of the transfer. These amounts are estimates and could change.</p>
+    <p class="mt-0">HCB never charges fees for transfers or reimbursements. We use Wise behind the scenes to send local bank transfers outside the US (<strong>no Wise account needed</strong>). Wise charges a small fee paid by the organization, not deducted from the payout. These amounts are estimates and may change.</p>
 
     <table>
       <thead>
@@ -37,7 +37,7 @@
 
         <tr>
           <td>
-            Wise transfer fee
+            Local bank transfer fee (via Wise)
           </td>
           <td class="muted">-</td>
           <td class="text-right"><%= @fees_amount.format %></td>
@@ -52,8 +52,8 @@
     </table>
 
     <footer class="flex flex-row justify-between items-center">
-      <img src="https://cdn.hackclub.com/019c2577-a02d-70b0-8883-2ae3729ca8c9/b574a59805cf292d77458a187750674aa7858dd3_vector__10_.svg" alt="Wise logo" height="16">
-      <%= link_to "Learn more about Wise on HCB →", "https://help.hcb.hackclub.com/article/65-wise", target: :_blank %>
+      <span class="muted text-xs">Processed via Wise · No Wise account needed</span>
+      <%= link_to "Learn more about local bank transfers →", "https://help.hcb.hackclub.com/article/65-wise", target: :_blank %>
     </footer>
   <% end %>
 <% end %>

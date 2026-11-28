@@ -39,19 +39,19 @@ class LegalEntity
       end
 
       def icon
-        "wise"
+        "bank-account"
       end
 
       def name
-        "a Wise transfer"
+        "a local bank transfer"
       end
 
       def human_kind
-        "Wise transfer"
+        "local bank transfer"
       end
 
       def title_kind
-        "Wise Transfer"
+        "Local Bank Transfer"
       end
 
       # See LegalEntity::PayoutMethod for the shared `create_transfer` contract.
@@ -79,7 +79,7 @@ class LegalEntity
       end
 
       def payout_summary
-        ["wise transfer", ("to #{bank_name}" if bank_name.present?), ("(#{currency})" if currency.present?)].compact.join(" ")
+        ["local bank transfer", ("to #{bank_name}" if bank_name.present?), ("in #{currency}" if currency.present?), "(processed by Wise)"].compact.join(" ")
       end
 
       def short_label
@@ -92,9 +92,9 @@ class LegalEntity
         elsif bank_name.present?
           bank_name
         elsif currency.present?
-          "Wise transfer (#{currency})"
+          "Local bank account (#{currency})"
         else
-          "Wise transfer"
+          "Local bank account"
         end
       end
 
