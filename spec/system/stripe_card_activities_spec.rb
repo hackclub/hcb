@@ -84,4 +84,20 @@ RSpec.describe "Stripe card activities", type: :system do
     expect(recent_activity).to have_text("Casey Cardholder issued a virtual card ending in 1111")
     expect(recent_activity).to have_text("You canceled Casey Cardholder's card ending in 5555")
   end
+
+  it "credits a freeze from the card page to the manager who clicked it" do
+    card = card_ending_in("6666")
+    allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+      c.stripe_status = "inactive"
+      c
+    end
+
+    sign_in(manager)
+    visit stripe_card_path(card)
+    click_on "Freeze", match: :first
+    expect(page).to have_text("Card frozen")
+
+    visit edit_event_path(event, tab: "audit_log")
+    expect(page).to have_text("You froze Casey Cardholder's card ending in 6666 on Hack The Seas")
+  end
 end
