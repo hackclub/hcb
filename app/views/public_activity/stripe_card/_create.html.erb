@@ -1,0 +1,15 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<% if activity.trackable.present? %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: stripe_card_path(activity.trackable) } do %>
+    issued a <%= activity.trackable.card_type %> card ending in <%= activity.trackable.last4 %>
+    <% if activity.recipient && activity.recipient != activity.owner %>
+      for <%= activity.recipient == current_user ? "you" : tag.span(activity.recipient.name, class: "muted") %>
+    <% end %>
+    <% if activity.trackable.event %>
+      on <%= link_to activity.trackable.event.name, activity.trackable.event %>
+    <% end %>
+  <% end %>
+<% end %>

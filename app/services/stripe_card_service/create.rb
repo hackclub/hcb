@@ -39,6 +39,13 @@ module StripeCardService
         card.sync_from_stripe!
         card.save!
 
+        # The grant recipient gets a grant's card when they accept it, so
+        # this would read as them issuing their own card. The grant's own
+        # activity covers it instead.
+        unless @subledger&.card_grant
+          card.create_activity(key: "stripe_card.create", owner: @current_user, recipient: card.user, event_id: card.event_id)
+        end
+
         card
       end
     end
