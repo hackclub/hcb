@@ -98,7 +98,7 @@ RSpec.describe HcbCodesController, type: :controller do
         get :show, params: { id: hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).to include("might change")
+        expect(response.body).to include("is an estimate until the transfer settles via Wise")
       end
 
       it "drops the warning once a canonical transaction has settled the transfer" do
@@ -113,7 +113,7 @@ RSpec.describe HcbCodesController, type: :controller do
         get :show, params: { id: hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).not_to include("might change")
+        expect(response.body).not_to include("is an estimate until the transfer settles via Wise")
       end
     end
 
