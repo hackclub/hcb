@@ -59,4 +59,164 @@ RSpec.describe StripeCard, type: :model do
       expect(card_grant.reload.one_time_use).to be(false)
     end
   end
+
+  describe "activities" do
+    let(:cardholder) { create(:user) }
+    let(:manager) { create(:user) }
+    let(:event) { create(:event) }
+    let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
+    let(:stripe_card) do
+      create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: create(:stripe_cardholder, user: cardholder), initially_activated: true)
+    end
+
+    before do
+      allow(User).to receive(:system_user).and_return(system_user)
+      allow(StripeService::Issuing::Card).to receive(:update)
+    end
+
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    def sync_status(card, status)
+      allow(card).to receive(:sync_from_stripe!) do
+        card.stripe_status = status
+        card.initially_activated = true if status == "active"
+        card
+      end
+    end
+
+    # Creating users logs `user.create`, so only count card activities
+    def card_activity_count
+      PublicActivity::Activity.where(trackable_type: "StripeCard").count
+    end
+
+    def card_activities(key)
+      PublicActivity::Activity.where(trackable: stripe_card, key:)
+    end
+
+    it "logs a freeze, crediting whoever froze the card" do
+      sync_status(stripe_card, "inactive")
+
+      expect { stripe_card.freeze!(frozen_by: manager) }.to change { card_activity_count }.by(1)
+
+      activity = card_activities("stripe_card.frozen").sole
+      expect(activity).to have_attributes(owner: manager, recipient: cardholder, event_id: event.id)
+    end
+
+    it "doesn't log freezing a card that's already frozen" do
+      stripe_card.update!(stripe_status: "inactive")
+
+      expect { stripe_card.freeze!(frozen_by: manager) }.not_to(change { card_activity_count })
+    end
+
+    it "logs an unfreeze, crediting whoever unfroze the card" do
+      stripe_card.update!(stripe_status: "inactive")
+      sync_status(stripe_card, "active")
+
+      expect { stripe_card.defrost!(defrosted_by: manager) }.to change { card_activity_count }.by(1)
+
+      activity = card_activities("stripe_card.defrosted").sole
+      expect(activity).to have_attributes(owner: manager, recipient: cardholder, event_id: event.id)
+    end
+
+    it "credits HCB when no one is named" do
+      stripe_card.update!(stripe_status: "inactive")
+      sync_status(stripe_card, "active")
+
+      stripe_card.defrost!
+
+      expect(card_activities("stripe_card.defrosted").sole.owner).to eq(system_user)
+    end
+
+    it "doesn't log the first activation of a physical card as an unfreeze" do
+      stripe_card.update!(stripe_status: "inactive", initially_activated: false)
+      sync_status(stripe_card, "active")
+
+      expect { stripe_card.defrost!(defrosted_by: cardholder) }.not_to(change { card_activity_count })
+    end
+
+    it "doesn't log when the activation flow skips logging" do
+      # The activation controllers set `initially_activated` before defrosting,
+      # so the card already looks frozen
+      stripe_card.update!(stripe_status: "inactive", initially_activated: true)
+      sync_status(stripe_card, "active")
+
+      expect { stripe_card.defrost!(defrosted_by: cardholder, log_activity: false) }.not_to(change { card_activity_count })
+    end
+
+    it "logs a cancellation, crediting whoever cancelled the card" do
+      sync_status(stripe_card, "canceled")
+
+      expect { stripe_card.cancel!(canceled_by: manager) }.to change { card_activity_count }.by(1)
+
+      activity = card_activities("stripe_card.cancelled").sole
+      expect(activity).to have_attributes(owner: manager, recipient: cardholder, event_id: event.id)
+    end
+
+    it "doesn't log cancelling a card that's already cancelled" do
+      stripe_card.update!(stripe_status: "canceled")
+      sync_status(stripe_card, "canceled")
+
+      expect { stripe_card.cancel!(canceled_by: manager) }.not_to(change { card_activity_count })
+    end
+
+    it "logs a grant card's cancellation once, though cancelling the grant cancels the card again" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      allow_any_instance_of(CardGrant).to receive(:zero!)
+      card_grant = create(:card_grant)
+      card = card_grant.stripe_card
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "canceled"
+        c
+      end
+
+      expect { card.cancel!(canceled_by: manager) }.to change { card_activity_count }.by(1)
+
+      expect(card_grant.reload).to be_canceled
+      expect(PublicActivity::Activity.where(trackable: card).sole).to have_attributes(key: "stripe_card.cancelled", owner: manager)
+    end
+
+    it "credits whoever cancelled a grant on its card's cancellation" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      allow_any_instance_of(CardGrant).to receive(:zero!)
+      card_grant = create(:card_grant)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "canceled"
+        c
+      end
+
+      card_grant.cancel!(manager)
+
+      activity = PublicActivity::Activity.find_by!(key: "stripe_card.cancelled")
+      expect(activity).to have_attributes(trackable: card_grant.stripe_card, owner: manager, recipient: card_grant.stripe_card.user)
+    end
+
+    it "doesn't log changes synced from Stripe, even when they cancel the card" do
+      stripe_card.update!(
+        card_type: "physical",
+        stripe_shipping_name: "Riley",
+        stripe_shipping_address_line1: "15 Falls Rd",
+        stripe_shipping_address_city: "Shelburne",
+        stripe_shipping_address_state: "VT",
+        stripe_shipping_address_postal_code: "05482",
+        stripe_shipping_address_country: "US"
+      )
+      allow(stripe_card).to receive(:stripe_obj).and_return(
+        id: stripe_card.stripe_id, brand: "Visa", exp_month: 2, exp_year: 2030, last4: "9876",
+        status: "canceled", type: "physical",
+        shipping: {
+          status: "returned", name: "Riley",
+          address: { line1: "15 Falls Rd", city: "Shelburne", state: "VT", postal_code: "05482", country: "US" }
+        },
+        spending_controls: { spending_limits: [] }
+      )
+
+      expect {
+        stripe_card.sync_from_stripe!
+        stripe_card.save!
+      }.not_to(change { card_activity_count })
+      expect(stripe_card.reload).to be_canceled
+    end
+  end
 end
