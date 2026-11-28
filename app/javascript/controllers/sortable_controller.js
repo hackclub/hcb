@@ -17,9 +17,12 @@ export default class extends Controller {
       },
       distance: 10,
       plugins: [Plugins.SortAnimation],
-      exclude: {
-        sensors: [Draggable.Sensors.TouchSensor],
-      },
+      // Touch dragging blocks page scrolling wherever a drag can start, so
+      // only allow it when dragging is limited to a handle. Without a handle
+      // (e.g. the home page event cards) touches keep scrolling the page.
+      exclude: this.hasHandleValue
+        ? {}
+        : { sensors: [Draggable.Sensors.TouchSensor] },
     })
 
     this.sortable.on('sortable:sorted', e => {

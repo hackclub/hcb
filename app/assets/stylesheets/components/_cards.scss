@@ -193,6 +193,11 @@
   z-index: 999;
 }
 
+// Let touches on a drag handle start a drag instead of scrolling the page.
+.draggable-handle {
+  touch-action: none;
+}
+
 .draggable-source--is-dragging .card,
 .draggable-source--is-dragging.card {
   opacity: 0.5;
