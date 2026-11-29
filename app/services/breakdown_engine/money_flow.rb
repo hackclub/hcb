@@ -16,7 +16,7 @@ module BreakdownEngine
       "Disbursement::Incoming"       => "Transfers in",
       "StripeServiceFee"             => "Card fees",
       "BankFee"                      => "HCB fees",
-      "FeeReimbursementGroup"        => "HCB fees",
+      "FeeReimbursementGroup"        => "Stripe fees",
       "FeeRevenue"                   => "Fee revenue",
       "Reimbursement::ExpensePayout" => "Reimbursements",
       "Reimbursement::PayoutHolding" => "Reimbursements",
