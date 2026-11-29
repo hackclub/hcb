@@ -165,6 +165,24 @@ RSpec.describe CardChargeMailer, type: :mailer do
       expect { mail.deliver_now }.not_to(change { ActionMailer::Base.deliveries.count })
     end
 
+    it "says the merchant refunded part of the charge when the amount went down" do
+      ledger_item = build_ledger_item(user: create(:user))
+
+      mail = described_class.with(ledger_item:, previous_amount_cents: -50_00, amount_cents: -30_00).amount_updated
+
+      expect(mail.body.encoded).to include("refunded part of the charge")
+      expect(mail.body.encoded).not_to include("charged you more")
+    end
+
+    it "says the merchant charged more when the amount went up" do
+      ledger_item = build_ledger_item(user: create(:user))
+
+      mail = described_class.with(ledger_item:, previous_amount_cents: -50_00, amount_cents: -51_00).amount_updated
+
+      expect(mail.body.encoded).to include("charged you more")
+      expect(mail.body.encoded).not_to include("refunded part of the charge")
+    end
+
     it "sends when the amount changed by less than $1" do
       ledger_item = build_ledger_item(user: create(:user))
 

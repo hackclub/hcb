@@ -1,5 +1,11 @@
 <p>
-  Your charge at <strong><%= @merchant_name %></strong> was updated from <%= @previous_amount %> to <%= @amount %>. This usually means the merchant refunded part of the charge or charged you more. Your balance has been updated to reflect this.
+  Your charge at <strong><%= @merchant_name %></strong> was updated from <%= @previous_amount %> to <%= @amount %>.
+  <% if @refunded %>
+    This usually means the merchant refunded part of the charge.
+  <% else %>
+    This usually means the merchant charged you more.
+  <% end %>
+  Your balance has been updated to reflect this.
 </p>
 
 <p>

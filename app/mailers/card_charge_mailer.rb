@@ -31,6 +31,7 @@ class CardChargeMailer < ApplicationMailer
     previous_amount_cents = params[:previous_amount_cents]
     amount_cents = params[:amount_cents]
 
+    @refunded = amount_cents.abs < previous_amount_cents.abs
     @merchant_name = @card_charge.merchant_data&.dig("name") || "the merchant"
     @previous_amount = ApplicationController.helpers.render_money(previous_amount_cents.abs)
     @amount = ApplicationController.helpers.render_money(amount_cents.abs)
