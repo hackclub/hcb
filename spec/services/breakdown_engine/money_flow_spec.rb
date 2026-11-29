@@ -83,7 +83,8 @@ RSpec.describe BreakdownEngine::MoneyFlow do
 
     expect(result[:money_in_cents]).to eq(1_020_00)
     expect(result[:money_out_cents]).to eq(70_00)
-    expect(link_value(result, "Hack Night", "HCB fees")).to eq(50.0)
+    expect(link_value(result, "Hack Night", "HCB fees")).to eq(70.0)
+    expect(link_value(result, "Other income", "Hack Night")).to eq(20.0)
   end
 
   it "groups related expenses under a parent node" do

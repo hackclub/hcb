@@ -31,7 +31,7 @@ module BreakdownEngine
     MAX_NODES = 8
     MIN_SHARE = 0.03
 
-    def initialize(event, start_date: nil, end_date: Time.now)
+    def initialize(event, start_date: nil, end_date: Time.current)
       @event = event
       @start_date = start_date
       @end_date = end_date

@@ -9,12 +9,12 @@ module BreakdownEngine
 
   def self.date_range(timeframe)
     if TIMEFRAMES.key?(timeframe)
-      [TIMEFRAMES[timeframe].ago, Time.now]
+      [TIMEFRAMES[timeframe].ago, Time.current]
     elsif timeframe.to_s.match?(/\A\d{4}\z/)
       year = Time.zone.local(timeframe.to_i)
       [year.beginning_of_year, year.end_of_year]
     else
-      [nil, Time.now]
+      [nil, Time.current]
     end
   end
 
