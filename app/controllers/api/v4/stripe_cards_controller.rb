@@ -160,7 +160,7 @@ module Api
         # If this replaces another card, attempt to cancel the old card.
         if @stripe_card.replacement_for
           suppress(Stripe::InvalidRequestError) do
-            @stripe_card.replacement_for.cancel!
+            @stripe_card.replacement_for.cancel!(canceled_by: current_user)
           end
         end
 
