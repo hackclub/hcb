@@ -618,14 +618,6 @@ RSpec.describe Ledger::Item, type: :model do
       }.to have_enqueued_mail(CardChargeMailer, :reversed).once
     end
 
-    it "does not email when a card charge settles at a different amount, which notify_settled covers" do
-      item = card_charge_item(amount_cents: -50_00, status: "pending")
-
-      expect {
-        item.update!(amount_cents: -55_00, status: "settled")
-      }.not_to have_enqueued_mail
-    end
-
     it "does not email for other linked object types whose amount changes" do
       item = create(:ledger_item)
       item.update_columns(linked_object_type: "AchTransfer", amount_cents: -50_00, status: "settled")
@@ -676,6 +668,36 @@ RSpec.describe Ledger::Item, type: :model do
       }.to have_enqueued_mail(CardChargeMailer, :reversed).once
 
       expect(cpt.ledger_item.reload).to be_released
+    end
+
+    # The merchant capturing an authorization: its canonical transaction joins
+    # the authorization's ledger item, then settles the hold.
+    def capture_and_settle(cpt, amount_cents:)
+      raw_stripe_transaction = create(:raw_stripe_transaction, stripe_card: cpt.stripe_card, stripe_authorization_id: cpt.raw_pending_stripe_transaction.stripe_transaction_id)
+      ct = create(:canonical_transaction, amount_cents:, transaction_source: raw_stripe_transaction)
+      CanonicalPendingTransactionService::Settle.new(canonical_transaction: ct, canonical_pending_transaction: cpt).run!
+      ct
+    end
+
+    it "sends notify_settled once when a card charge settles at a different amount than its hold" do
+      cpt = approved_stripe_authorization
+
+      expect {
+        capture_and_settle(cpt, amount_cents: -50_00)
+      }.to have_enqueued_mail(CanonicalPendingTransactionMailer, :notify_settled).once
+        .with(params: a_hash_including(canonical_pending_transaction_id: cpt.id), args: [])
+
+      expect(cpt.ledger_item.reload).to have_attributes(status: "settled", amount_cents: -50_00)
+    end
+
+    it "does not email when a card charge settles at its hold's amount" do
+      cpt = approved_stripe_authorization
+
+      expect {
+        capture_and_settle(cpt, amount_cents: -45_00)
+      }.not_to have_enqueued_mail
+
+      expect(cpt.ledger_item.reload).to have_attributes(status: "settled", amount_cents: -45_00)
     end
   end
 
