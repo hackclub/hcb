@@ -14,7 +14,7 @@ module BreakdownEngine
       "CheckDeposit"                 => "Check deposits",
       "Disbursement::Outgoing"       => "Transfers out",
       "Disbursement::Incoming"       => "Transfers in",
-      "StripeServiceFee"             => "Card fees",
+      "StripeServiceFee"             => "Stripe fees",
       "BankFee"                      => "HCB fees",
       "FeeReimbursementGroup"        => "Stripe fees",
       "FeeRevenue"                   => "Fee revenue",
