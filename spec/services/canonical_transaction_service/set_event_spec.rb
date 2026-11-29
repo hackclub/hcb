@@ -26,5 +26,16 @@ RSpec.describe CanonicalTransactionService::SetEvent do
       canonical_transaction.reload
       expect(canonical_transaction.canonical_event_mapping.event).to eq(event)
     end
+
+    it "clears the HCB code's event when unmapping" do
+      hcb_code = HcbCode.find_by!(hcb_code: canonical_transaction.hcb_code)
+      expect(hcb_code.event_id).to eq(event.id)
+
+      described_class.new(canonical_transaction_id: canonical_transaction.id,
+                          event_id: nil,
+                          user:).run
+
+      expect(hcb_code.reload.event_id).to be_nil
+    end
   end
 end

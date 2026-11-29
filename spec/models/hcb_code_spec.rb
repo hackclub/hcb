@@ -373,4 +373,51 @@ RSpec.describe HcbCode, type: :model do
       end
     end
   end
+
+  describe "event_id and subledger_id" do
+    let(:event) { create(:event) }
+    let(:other_event) { create(:event) }
+    let(:subledger) { create(:subledger, event:) }
+
+    it "mirror the settled transaction's event mapping" do
+      ct = create(:canonical_transaction)
+      hcb_code = HcbCode.find_by!(hcb_code: ct.hcb_code)
+      expect(hcb_code).to have_attributes(event_id: nil, subledger_id: nil)
+
+      create(:canonical_event_mapping, canonical_transaction: ct, event:, subledger:)
+
+      expect(hcb_code.reload).to have_attributes(event_id: event.id, subledger_id: subledger.id)
+    end
+
+    it "are cleared when the settled transaction is unmapped" do
+      mapping = create(:canonical_event_mapping, event:, subledger:)
+      hcb_code = HcbCode.find_by!(hcb_code: mapping.canonical_transaction.hcb_code)
+      expect(hcb_code).to have_attributes(event_id: event.id, subledger_id: subledger.id)
+
+      # The instance that created the mapping cached `fee` as nil before the fee
+      # engine ran, so destroying it directly trips the fee's foreign key.
+      mapping.reload.destroy!
+
+      expect(hcb_code.reload).to have_attributes(event_id: nil, subledger_id: nil)
+    end
+
+    it "follow the settled transaction's mapping over the pending transaction's" do
+      cpt = create(:canonical_pending_transaction)
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: other_event)
+      hcb_code = HcbCode.find_by!(hcb_code: cpt.hcb_code)
+      expect(hcb_code).to have_attributes(event_id: other_event.id, subledger_id: nil)
+
+      # A settled transaction joins a code through the short code in its memo.
+      ct = create(:canonical_transaction, memo: "HCB-#{hcb_code.short_code}")
+      expect(ct.hcb_code).to eq(hcb_code.hcb_code)
+      create(:canonical_event_mapping, canonical_transaction: ct, event:, subledger:)
+
+      expect(hcb_code.reload).to have_attributes(event_id: event.id, subledger_id: subledger.id)
+
+      # Re-deriving from scratch (what the backfill task does) must agree.
+      hcb_code.write_event_and_subledger_id
+
+      expect(hcb_code.reload).to have_attributes(event_id: event.id, subledger_id: subledger.id)
+    end
+  end
 end

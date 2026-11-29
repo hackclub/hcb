@@ -241,23 +241,7 @@ class HcbCode < ApplicationRecord
                 .compact
                 .uniq
 
-        return Event.where(id: ids) unless ids.empty?
-
-        ids.concat([
-          invoice.try(:event).try(:id),
-          donation.try(:event).try(:id),
-          ach_transfer.try(:event).try(:id),
-          check.try(:event).try(:id),
-          increase_check.try(:event).try(:id),
-          outgoing_disbursement.try(:event).try(:id),
-          incoming_disbursement.try(:event).try(:id),
-          check_deposit.try(:event).try(:id),
-          bank_fee.try(:event).try(:id),
-        ].compact.uniq)
-
-        ids << EventMappingEngine::EventIds::INCOMING_FEES if incoming_bank_fee?
-        ids << EventMappingEngine::EventIds::HACK_CLUB_BANK if fee_revenue? || stripe_service_fee? || outgoing_fee_reimbursement?
-        ids << EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING if reimbursement_payout_holding?
+        ids = linked_object_event_ids if ids.empty?
 
         Event.where(id: ids)
       end
@@ -754,8 +738,26 @@ class HcbCode < ApplicationRecord
     nil
   end
 
-  def write_event_and_subledger_id(event = events.first, subledger = subledgers.first)
-    update(event_id: event&.id, subledger_id: subledger&.id)
+  # The event_id and subledger_id columns mirror the event mapping of the code's
+  # transactions, both taken from one mapping. A settled transaction's mapping
+  # comes before a pending one's: the pending mapping is made before settlement
+  # and stays put when an admin remaps the settled transaction, so when the two
+  # disagree it is the stale one. This reads the mapping tables rather than the
+  # memoized `events` and `subledgers`, which may predate the mapping change that
+  # triggered the write, and derives from what is mapped now rather than taking
+  # the caller's mapping, so that removing a mapping clears the columns instead
+  # of leaving the removed mapping's values behind.
+  def write_event_and_subledger_id
+    mapping = CanonicalEventMapping.joins(:canonical_transaction)
+                                   .where(canonical_transactions: { hcb_code: })
+                                   .order("canonical_transactions.date desc, canonical_transactions.id desc")
+                                   .first
+    mapping ||= CanonicalPendingEventMapping.joins(:canonical_pending_transaction)
+                                            .where(canonical_pending_transactions: { hcb_code: })
+                                            .order("canonical_pending_transactions.date desc, canonical_pending_transactions.id desc")
+                                            .first
+
+    update(event_id: mapping&.event_id || linked_object_event_ids.first, subledger_id: mapping&.subledger_id)
   end
 
   def update_custom_memo!(memo)
@@ -765,6 +767,29 @@ class HcbCode < ApplicationRecord
     end
     canonical_transactions.update_all(custom_memo: memo)
     canonical_pending_transactions.update_all(custom_memo: memo)
+  end
+
+  private
+
+  # Where a code with no mapped transactions belongs, e.g. an unpaid invoice's.
+  def linked_object_event_ids
+    ids = [
+      invoice.try(:event).try(:id),
+      donation.try(:event).try(:id),
+      ach_transfer.try(:event).try(:id),
+      check.try(:event).try(:id),
+      increase_check.try(:event).try(:id),
+      outgoing_disbursement.try(:event).try(:id),
+      incoming_disbursement.try(:event).try(:id),
+      check_deposit.try(:event).try(:id),
+      bank_fee.try(:event).try(:id),
+    ].compact.uniq
+
+    ids << EventMappingEngine::EventIds::INCOMING_FEES if incoming_bank_fee?
+    ids << EventMappingEngine::EventIds::HACK_CLUB_BANK if fee_revenue? || stripe_service_fee? || outgoing_fee_reimbursement?
+    ids << EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING if reimbursement_payout_holding?
+
+    ids
   end
 
 end

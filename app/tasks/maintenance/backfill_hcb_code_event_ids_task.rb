@@ -12,7 +12,7 @@ module Maintenance
       previous_event_id = hcb_code.event_id
       previous_subledger_id = hcb_code.subledger_id
 
-      hcb_code.send :write_event_and_subledger_id
+      hcb_code.write_event_and_subledger_id
 
       hcb_code.reload
 
