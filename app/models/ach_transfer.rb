@@ -101,6 +101,7 @@ class AchTransfer < ApplicationRecord
   belongs_to :creator, class_name: "User", optional: true
   belongs_to :processor, class_name: "User", optional: true
   belongs_to :event
+  include HasEventLedger
 
   validates :amount, numericality: { greater_than: 0, message: "must be greater than 0" }
 
