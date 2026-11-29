@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_220200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -3071,6 +3071,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.bigint "event_id", null: false
+    t.bigint "ledger_id"
     t.string "memo", null: false
     t.string "payment_for", null: false
     t.bigint "payment_recipient_id"
@@ -3085,6 +3086,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.bigint "user_id", null: false
     t.index ["column_id"], name: "index_wires_on_column_id", unique: true
     t.index ["event_id"], name: "index_wires_on_event_id"
+    t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
     t.index ["user_id"], name: "index_wires_on_user_id"
   end
@@ -3345,6 +3347,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
   add_foreign_key "w9s", "users", column: "uploaded_by_id"
   add_foreign_key "webauthn_credentials", "users"
   add_foreign_key "wires", "events"
+  add_foreign_key "wires", "ledgers"
   add_foreign_key "wires", "users"
   add_foreign_key "wise_transfers", "events"
   add_foreign_key "wise_transfers", "users"
