@@ -60,7 +60,7 @@
       data-action="sortable:stop->tag-sort#sort"
     <% end %>>
     <% tags.each do |tag| %>
-      <div class="card mb2 flex justify-between items-center transition-none <%= "draggable" if sortable %>" data-tag="<%= tag.id %>" data-set-index-url="<%= set_index_event_tag_path(event, tag) %>">
+      <div class="card mb2 flex justify-between items-center transition-none <%= "draggable" if sortable %>" data-tag="<%= tag.hashid %>" data-set-index-url="<%= set_index_event_tag_path(event, tag) %>">
         <div class="flex items-center">
           <% if sortable %>
             <span class="pop draggable-handle cursor-move mr1 h-8 w-8 tooltipped tooltipped--e" aria-label="Drag to reorder"><%= inline_icon "drag-indicator", size: 24 %></span>
@@ -73,10 +73,10 @@
             <%= pop_icon_to "edit",
               "#",
               class: "tooltipped tooltipped--w mr2 h-8 w-8", "aria-label": "Edit this tag",
-              data: { modal: "edit_tag_#{tag.id}" },
+              data: { modal: "edit_tag_#{tag.hashid}" },
               disabled: %>
-            <%= modal "Edit tag", id: "edit_tag_#{tag.id}", class: "max-w-md" do %>
-              <%= form_with url: event_tag_path(event, tag.id), method: :patch, id: "edit_tag_form" do |form| %>
+            <%= modal "Edit tag", id: "edit_tag_#{tag.hashid}", class: "max-w-md" do %>
+              <%= form_with url: event_tag_path(event, tag), method: :patch, id: "edit_tag_form" do |form| %>
                 <div class="flex flex-col gap-3 mb-2">
                   <div class="flex gap-3">
                     <div data-controller="emoji-picker" class="relative" data-emoji-picker-target="container">
@@ -100,7 +100,7 @@
             <% end %>
           </div>
           <%= pop_icon_to "delete",
-            event_tag_path(event, tag.id),
+            event_tag_path(event, tag),
             data: { turbo_method: :delete },
 
             icon_size: 26,
