@@ -80,18 +80,18 @@ module BreakdownEngine
 
     private
 
-    def items
+    def items(*conditions)
       Ledger::Query.new({
                           "$and": [
                             ({ datetime: { "$gte": @start_date.to_date } } if @start_date.present?),
-                            ({ datetime: { "$lt": @end_date.to_date.next_day } } if @end_date.present?)
+                            ({ datetime: { "$lt": @end_date.to_date.next_day } } if @end_date.present?),
+                            *conditions
                           ].compact
                         }).execute(ledgers: [@event.ledger]).unscope(:order)
     end
 
     def non_card_totals
-      items
-        .where("ledger_items.linked_object_type IS DISTINCT FROM ?", "CardCharge")
+      items({ linked_object_type: { "$ne": "CardCharge" } })
         .group(:linked_object_type)
         .sum(:amount_cents)
     end
@@ -101,8 +101,7 @@ module BreakdownEngine
     end
 
     def card_totals
-      items
-        .where(linked_object_type: "CardCharge")
+      items({ linked_object_type: "CardCharge" })
         .joins("INNER JOIN card_charges ON card_charges.id = ledger_items.linked_object_id")
         .group(Arel.sql("lower(trim(split_part(card_charges.merchant_category, '*', 1)))"))
         .sum("ledger_items.amount_cents")

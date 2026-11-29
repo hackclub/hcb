@@ -30,6 +30,10 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     result[:links].find { |link| link[:source] == source && link[:target] == target }&.dig(:value)
   end
 
+  it "labels every linked object type except card charges, which are broken down by merchant category" do
+    expect(described_class::LABELS_BY_TYPE.keys).to match_array(Ledger::Item::LINKED_OBJECT_TYPES - ["CardCharge"])
+  end
+
   it "returns an empty graph when there are no transactions" do
     expect(run).to eq(nodes: [], links: [], money_in_cents: 0, money_out_cents: 0)
   end
