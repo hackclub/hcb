@@ -684,8 +684,7 @@ RSpec.describe Ledger::Item, type: :model do
 
       expect {
         capture_and_settle(cpt, amount_cents: -50_00)
-      }.to have_enqueued_mail(CanonicalPendingTransactionMailer, :notify_settled).once
-        .with(params: a_hash_including(canonical_pending_transaction_id: cpt.id), args: [])
+      }.to have_enqueued_mail(CanonicalPendingTransactionMailer, :notify_settled).with(params: a_hash_including(canonical_pending_transaction_id: cpt.id), args: []).once
 
       expect(cpt.ledger_item.reload).to have_attributes(status: "settled", amount_cents: -50_00)
     end
