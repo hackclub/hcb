@@ -110,4 +110,40 @@ describe InvoicesController do
     end
   end
 
+  describe "void" do
+    let(:user) { create(:user, :admin) }
+    let(:invoice) { create(:invoice) }
+
+    before do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      create_session(user, verified: true)
+    end
+
+    it "finds the invoice by hashid" do
+      expect(InvoiceService::MarkVoid).to receive(:new).with(invoice_id: invoice.id, user:).and_return(instance_double(InvoiceService::MarkVoid, run: true))
+
+      post :void, params: { invoice_id: invoice.hashid }
+
+      expect(response).to redirect_to(invoice_path(invoice))
+    end
+  end
+
+  describe "refund" do
+    let(:user) { create(:user, :admin) }
+    let(:invoice) { create(:invoice) }
+
+    before do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      create_session(user, verified: true)
+    end
+
+    it "finds the invoice by hashid" do
+      expect {
+        post :refund, params: { id: invoice.hashid, amount: "10.00" }
+      }.to have_enqueued_job(Invoice::RefundJob).with(invoice, 10_00, user)
+
+      expect(response).to redirect_to(ledger_item_path(invoice.ledger_item))
+    end
+  end
+
 end

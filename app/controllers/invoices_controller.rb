@@ -160,7 +160,7 @@ class InvoicesController < ApplicationController
   end
 
   def void
-    @invoice = Invoice.friendly.find(params[:invoice_id])
+    @invoice = Invoice.find_by_hashid!(params[:invoice_id])
 
     authorize @invoice
 
@@ -198,7 +198,7 @@ class InvoicesController < ApplicationController
   end
 
   def refund
-    @invoice = Invoice.find(params[:id])
+    @invoice = Invoice.find_by_hashid!(params[:id])
 
     authorize @invoice
 
