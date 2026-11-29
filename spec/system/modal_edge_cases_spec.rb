@@ -507,6 +507,18 @@ RSpec.describe "Modal edge cases", type: :system do
       expect(page).to have_no_button("Open from menu")
       expect(open_modals).to eq(["menu_holder"])
     end
+
+    # A click on nothing in particular leaves focus on <body>, which Escape
+    # would otherwise leave it on, outside the modal that's still open
+    it "hands focus back to the menu's toggle when Escape closes it with focus nowhere" do
+      execute_script("document.activeElement.blur()")
+
+      press_escape
+
+      expect(page).to have_no_button("Open from menu")
+      expect(open_modals).to eq(["menu_holder"])
+      expect(settled("document.activeElement?.textContent?.trim()")).to eq("Modal options")
+    end
   end
 
   context "Turbo" do

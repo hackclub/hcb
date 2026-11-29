@@ -23,8 +23,7 @@ export default class extends Controller {
     this.isOpen = false
     // Added to the page only while open, so a page of closed menus costs nothing
     this.closeOnOutsideClick = event => this.close(event)
-    // Marked so closing for a modal that's opening leaves focus alone
-    this.closeOnRequest = () => this.close({ type: 'hcb:close-menus' })
+    this.closeOnRequest = () => this.close()
   }
 
   // Also removes the cloned menu, so it doesn't outlive a turbo frame update
@@ -86,7 +85,7 @@ export default class extends Controller {
         elementResize: this.updateOnResizeValue,
       }
     )
-    addLayer(this, () => this.close())
+    addLayer(this, () => this.close({ type: 'escape' }))
     document.addEventListener('click', this.closeOnOutsideClick)
     document.addEventListener('hcb:close-menus', this.closeOnRequest)
   }
@@ -115,14 +114,12 @@ export default class extends Controller {
     // with Escape while focus was nowhere in particular: the menu is about to
     // go, so focus goes back to its toggle, not <body> or the modal it's in
     const active = document.activeElement
+    const focusLost =
+      !active || active === document.body || active instanceof HTMLDialogElement
     if (
       e?.type != 'click' &&
       this.isOpen &&
-      (this.content?.contains(active) ||
-        (!e &&
-          (!active ||
-            active === document.body ||
-            active instanceof HTMLDialogElement))) &&
+      (this.content?.contains(active) || (e?.type == 'escape' && focusLost)) &&
       this.hasToggleTarget
     )
       this.toggleTarget.focus({ preventScroll: true })
