@@ -61,6 +61,9 @@ RSpec.describe "AI safety landing page", type: :request do
 
       expect(page.at_css(".mk-ais__head a[href='mailto:aisafety@hackclub.com']")).to be_present
       expect(page.at_css(".mk-ais-shot img.mk-window__shot")).to be_present
+      reply = page.at_css(".mk-ais__head a.mk-ais__reply")
+      expect(reply["href"]).to eq("#talk-to-us")
+      expect(reply.css("img").size).to eq(3)
       expect(response.body).not_to include("PayPal")
     end
 
@@ -140,7 +143,7 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(response.body).to include("# Fiscal sponsorship for AI safety teams.", "## A 501(c)(3) back office, without building one.", "moved on HCB", "(Within days)", "$465,000")
       expect(response.body).to include(*helper_faqs.map { |faq| "### #{faq[:q]}" })
-      expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "\u2014")
+      expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "A real human will reply", "\u2014")
     end
   end
 

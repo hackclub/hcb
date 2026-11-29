@@ -66,49 +66,59 @@
       <div class="mk-hero__glow"></div>
     </div>
     <div class="mk-container">
-      <header class="mk-ais__head">
-        <h1 class="mk-hero__title">Fiscal sponsorship for AI safety teams.</h1>
-        <p class="mk-hero__subtitle">Run your grant under Hack Club's <span class="whitespace-nowrap">501(c)(3)</span> within days. Payroll, cards, and live books included.</p>
-        <div class="mk-ais__cta">
-          <a href="#talk-to-us" class="marketing-btn marketing-btn--primary marketing-btn--lg plausible-event-name=AIS+Hero+CTA">Talk to our team</a>
-          <a href="#grantmakers" class="marketing-btn marketing-btn--ghost marketing-btn--lg plausible-event-name=AIS+Grantmakers+CTA">For grantmakers</a>
-        </div>
-        <div class="mk-ais__meta">
-          <p class="mk-ais__contact">Or email <a href="mailto:aisafety@hackclub.com">aisafety@hackclub.com</a>. Replies within one business day.</p>
-          <div class="mk-ais-ask" data-controller="ai-ask" data-action="click@window->ai-ask#closeOutside keydown.esc@window->ai-ask#close turbo:before-cache@document->ai-ask#reset turbo:before-cache@document->ai-ask#close">
-            <a href="<%= ai_safety_path(format: :md) %>" class="mk-ais-ask__copy plausible-event-name=AIS+Copy+Markdown" data-ai-ask-target="copy" data-action="ai-ask#copy">
-              <%= inline_icon "copy", size: 16, class: "mk-ais-ask__icon mk-ais-ask__icon--copy" %>
-              <%= inline_icon "copy-check", size: 16, class: "mk-ais-ask__icon mk-ais-ask__icon--done" %>
-              <span data-ai-ask-target="label" aria-live="polite">Copy as Markdown</span>
-            </a>
-            <details class="mk-ais-ask__more" data-ai-ask-target="menu">
-              <summary aria-label="Ask an AI about this page"><%= inline_icon "down-caret", size: 16 %></summary>
-              <ul class="mk-ais-ask__menu">
-                <% ai_safety_llm_links.each do |name, url| %>
+      <div class="mk-ais-hero__grid">
+        <header class="mk-ais__head">
+          <h1 class="mk-hero__title">Fiscal sponsorship for AI safety teams.</h1>
+          <p class="mk-hero__subtitle">Run your grant under Hack Club's <span class="whitespace-nowrap">501(c)(3)</span> within days. Payroll, cards, and live books included.</p>
+          <div class="mk-ais__cta">
+            <a href="#talk-to-us" class="marketing-btn marketing-btn--primary marketing-btn--lg plausible-event-name=AIS+Hero+CTA">Talk to our team</a>
+            <a href="#grantmakers" class="marketing-btn marketing-btn--ghost marketing-btn--lg plausible-event-name=AIS+Grantmakers+CTA">For grantmakers</a>
+          </div>
+          <a href="#talk-to-us" class="mk-ais__reply plausible-event-name=AIS+Hero+Reply">
+            <span class="mk-ais__faces" aria-hidden="true">
+              <% funder_team.each do |member| %>
+                <img src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
+              <% end %>
+            </span>
+            A real human will reply within one business day
+          </a>
+          <div class="mk-ais__meta">
+            <p class="mk-ais__contact">Or email <a href="mailto:aisafety@hackclub.com">aisafety@hackclub.com</a></p>
+            <div class="mk-ais-ask" data-controller="ai-ask" data-action="click@window->ai-ask#closeOutside keydown.esc@window->ai-ask#close turbo:before-cache@document->ai-ask#reset turbo:before-cache@document->ai-ask#close">
+              <a href="<%= ai_safety_path(format: :md) %>" class="mk-ais-ask__copy plausible-event-name=AIS+Copy+Markdown" data-ai-ask-target="copy" data-action="ai-ask#copy">
+                <%= inline_icon "copy", size: 16, class: "mk-ais-ask__icon mk-ais-ask__icon--copy" %>
+                <%= inline_icon "copy-check", size: 16, class: "mk-ais-ask__icon mk-ais-ask__icon--done" %>
+                <span data-ai-ask-target="label" aria-live="polite">Copy as Markdown</span>
+              </a>
+              <details class="mk-ais-ask__more" data-ai-ask-target="menu">
+                <summary aria-label="Ask an AI about this page"><%= inline_icon "down-caret", size: 16 %></summary>
+                <ul class="mk-ais-ask__menu">
+                  <% ai_safety_llm_links.each do |name, url| %>
+                    <li>
+                      <a href="<%= url %>" target="_blank" rel="noopener" class="plausible-event-name=AIS+Ask+<%= name %>" data-action="ai-ask#close">
+                        <span class="mk-ais-ask__item">Ask <%= name %> <%= inline_icon "external", size: 14 %></span>
+                        <span class="mk-ais-ask__hint">Prefills a prompt with this page</span>
+                      </a>
+                    </li>
+                  <% end %>
                   <li>
-                    <a href="<%= url %>" target="_blank" rel="noopener" class="plausible-event-name=AIS+Ask+<%= name %>" data-action="ai-ask#close">
-                      <span class="mk-ais-ask__item">Ask <%= name %> <%= inline_icon "external", size: 14 %></span>
-                      <span class="mk-ais-ask__hint">Prefills a prompt with this page</span>
+                    <a href="<%= ai_safety_path(format: :md) %>" target="_blank" class="plausible-event-name=AIS+View+Markdown" data-action="ai-ask#close">
+                      <span class="mk-ais-ask__item">View as Markdown <%= inline_icon "markdown", size: 14 %></span>
+                      <span class="mk-ais-ask__hint">Plain Markdown for any LLM</span>
                     </a>
                   </li>
-                <% end %>
-                <li>
-                  <a href="<%= ai_safety_path(format: :md) %>" target="_blank" class="plausible-event-name=AIS+View+Markdown" data-action="ai-ask#close">
-                    <span class="mk-ais-ask__item">View as Markdown <%= inline_icon "markdown", size: 14 %></span>
-                    <span class="mk-ais-ask__hint">Plain Markdown for any LLM</span>
-                  </a>
-                </li>
-              </ul>
-            </details>
+                </ul>
+              </details>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <figure class="mk-window mk-ais-shot">
-        <%= image_tag "https://cdn.hackclub.com/019e85ef-c890-772a-bf24-8252b544a015/image.png",
-              class: "mk-window__shot", width: 2624, height: 1640, fetchpriority: "high",
-              decoding: "async", alt: "A real-time HCB transaction ledger with balances, receipts, and running totals" %>
-      </figure>
+        <figure class="mk-window mk-ais-shot">
+          <%= image_tag "https://cdn.hackclub.com/019e85ef-c890-772a-bf24-8252b544a015/image.png",
+                class: "mk-window__shot", width: 2624, height: 1640, fetchpriority: "high",
+                decoding: "async", alt: "A real-time HCB transaction ledger with balances, receipts, and running totals" %>
+        </figure>
+      </div>
     </div>
 
     <%# ============================ LOGO WALL ============================ %>

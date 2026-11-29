@@ -3908,6 +3908,79 @@ $mk-term-green: #62d196;
     min-width: 0;
     text-align: left;
   }
+
+  .mk-ais__reply {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+    font-family: $font-family;
+    font-weight: 500;
+    color: $mk-ink;
+    text-decoration: none;
+
+    &:hover {
+      color: $red;
+    }
+  }
+
+  .mk-ais__faces {
+    display: inline-flex;
+    flex-shrink: 0;
+
+    img {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 2px solid $snow;
+      object-fit: cover;
+      background: $snow-dark;
+
+      & + img {
+        margin-left: -10px;
+      }
+    }
+  }
+
+  // Desktop: copy on the left, the product screenshot fills the right instead of empty margins.
+  @media (min-width: 1200px) {
+    .mk-ais-hero__grid {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      align-items: center;
+      gap: 56px;
+    }
+
+    .mk-ais__head {
+      max-width: none;
+      margin-inline: 0;
+      text-align: left;
+    }
+
+    .mk-hero__subtitle {
+      margin-inline: 0;
+    }
+
+    .mk-ais__cta,
+    .mk-ais__meta {
+      justify-content: flex-start;
+    }
+
+    .mk-ais__reply {
+      flex-direction: row;
+      gap: 10px;
+    }
+
+    .mk-ais-ask__menu {
+      left: 0;
+      transform: none;
+    }
+
+    .mk-ais-shot {
+      margin-top: 0;
+    }
+  }
 }
 
 .mk-ais-shot {
