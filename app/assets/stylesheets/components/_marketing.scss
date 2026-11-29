@@ -3872,14 +3872,18 @@ $mk-term-green: #62d196;
     text-wrap: balance;
   }
 
+  // Spacing steps down the hierarchy: headline pair tight, a clear break before the
+  // actions, the reply line close under the buttons, the footnote row closest.
   .mk-hero__subtitle {
     max-width: 52ch;
+    margin-top: 14px;
     margin-inline: auto;
     text-wrap: balance;
   }
 
   .mk-ais__cta {
     justify-content: center;
+    margin-top: 28px;
   }
 
   .mk-ais__meta {
@@ -3888,7 +3892,7 @@ $mk-term-green: #62d196;
     align-items: center;
     justify-content: center;
     gap: 8px 18px;
-    margin-top: 18px;
+    margin-top: 14px;
   }
 
   .mk-ais__contact {
@@ -3896,7 +3900,7 @@ $mk-term-green: #62d196;
   }
 
   .mk-ais-ask {
-    margin-top: 0;
+    margin-block: -6px; // keeps the 36px tap target without pushing the row down
     margin-left: 0;
   }
 
@@ -3914,7 +3918,7 @@ $mk-term-green: #62d196;
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    margin-top: 22px;
+    margin-top: 18px;
     font-family: $font-family;
     font-weight: 500;
     color: $mk-ink;
@@ -3965,6 +3969,10 @@ $mk-term-green: #62d196;
     .mk-ais__cta,
     .mk-ais__meta {
       justify-content: flex-start;
+    }
+
+    .mk-ais__meta {
+      margin-top: 2px; // the one-line reply sits right above; stacked, it can wrap and needs air
     }
 
     .mk-ais__reply {
