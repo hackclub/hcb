@@ -64,6 +64,7 @@ class WiseTransfer < ApplicationRecord
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
+  include HasEventLedger
   belongs_to :user
   has_paper_trail
   include HasPaperTrailHelpers
