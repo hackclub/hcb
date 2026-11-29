@@ -24,7 +24,7 @@ module BreakdownEngine
 
     EXPENSE_GROUPS = {
       "Transfers" => ["ACH transfers", "Wires", "PayPal transfers", "Wise transfers", "Checks", "Transfers out", "Reimbursements"],
-      "Fees"      => ["HCB fees", "Card fees"],
+      "Fees"      => ["HCB fees", "Stripe fees"],
     }.freeze
     CARD_GROUP = "Card spending"
     BALANCE = "Balance"
