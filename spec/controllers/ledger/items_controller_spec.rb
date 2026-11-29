@@ -298,7 +298,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         get :show, params: { id: item.hashid }
 
         expect(response).to be_successful
-        modal = Nokogiri::HTML5(response.body).at_css("#update")
+        modal = Nokogiri::HTML5(response.body).at_css("#update_donation_#{donation.hashid}")
         expect(modal.at_css("input[name='donation[anonymous]'][type='checkbox']")["checked"]).to be_present
         expect(modal.text).to include("Updating the donor's details will update them for all past and future donations.")
       end
