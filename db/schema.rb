@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1512,6 +1512,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.string "increase_id"
     t.jsonb "increase_object"
     t.string "increase_status"
+    t.bigint "ledger_id"
     t.string "memo"
     t.string "payment_for"
     t.bigint "payment_recipient_id"
@@ -1523,6 +1524,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.index "(((increase_object -> 'deposit'::text) ->> 'transaction_id'::text))", name: "index_increase_checks_on_transaction_id"
     t.index ["column_id"], name: "index_increase_checks_on_column_id", unique: true
     t.index ["event_id"], name: "index_increase_checks_on_event_id"
+    t.index ["ledger_id"], name: "index_increase_checks_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_increase_checks_on_payment_recipient_id"
     t.index ["user_id"], name: "index_increase_checks_on_user_id"
   end
@@ -3238,6 +3240,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
   add_foreign_key "hcb_codes", "ledger_items", on_delete: :nullify
   add_foreign_key "increase_account_numbers", "events"
   add_foreign_key "increase_checks", "events"
+  add_foreign_key "increase_checks", "ledgers"
   add_foreign_key "increase_checks", "users"
   add_foreign_key "invoices", "fee_reimbursements"
   add_foreign_key "invoices", "invoice_payouts", column: "payout_id"

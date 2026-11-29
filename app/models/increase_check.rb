@@ -29,6 +29,7 @@
 #  column_id               :string
 #  event_id                :bigint           not null
 #  increase_id             :string
+#  ledger_id               :bigint
 #  payment_recipient_id    :bigint
 #  user_id                 :bigint
 #
@@ -36,6 +37,7 @@
 #
 #  index_increase_checks_on_column_id             (column_id) UNIQUE
 #  index_increase_checks_on_event_id              (event_id)
+#  index_increase_checks_on_ledger_id             (ledger_id)
 #  index_increase_checks_on_payment_recipient_id  (payment_recipient_id)
 #  index_increase_checks_on_transaction_id        ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
 #  index_increase_checks_on_user_id               (user_id)
@@ -43,6 +45,7 @@
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class IncreaseCheck < ApplicationRecord
