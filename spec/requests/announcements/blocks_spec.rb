@@ -38,6 +38,14 @@ RSpec.describe "Announcements::BlocksController", type: :request do
       expect(streams).to eq([["remove", "edit_announcement_block_donation_summary_#{block.id}"], ["append", "body"]])
     end
 
+    it "sends a request for a page, like one opened in a new tab, to the announcement" do
+      sign_in_as(author)
+
+      get edit_announcements_block_path(block)
+
+      expect(response).to redirect_to(announcement_path(announcement))
+    end
+
     it "streams nothing to a manager who didn't write the announcement" do
       other_manager = create(:user)
       create(:organizer_position, user: other_manager, event:, role: :manager)

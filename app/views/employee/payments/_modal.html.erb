@@ -88,9 +88,12 @@
       </div>
     <% end %>
 
-    <div style="padding: 1.5rem; border-radius: 0rem 0.75rem 0.75rem 0rem; display: flex; flex-direction: column; overflow-y: auto;" class="bg-white dark:bg-dark md:w-[20rem] w-100">
-      <div><%= modal_close %></div>
-      <%= actions %>
+    <div style="border-radius: 0rem 0.75rem 0.75rem 0rem; display: flex; flex-direction: column;" class="bg-white dark:bg-dark md:w-[20rem] w-100">
+      <%# Outside the actions, which scroll, so it stays in view %>
+      <div class="flow-root" style="padding: 1.5rem 1.5rem 0;"><%= modal_close %></div>
+      <div style="padding: 0 1.5rem 1.5rem; display: flex; flex-direction: column; overflow-y: auto; flex: 1; min-height: 0;">
+        <%= actions %>
+      </div>
     </div>
   </div>
   <div class="w-100 h-100 overflow-hidden flex md:hidden flex-col md:flex-row md:min-h min-h-min" data-controller="receipt-tabs">

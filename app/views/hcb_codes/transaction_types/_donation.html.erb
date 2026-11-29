@@ -10,13 +10,13 @@
 <% admin_tool("mt1") do %>
   <%= link_to "View on Stripe", @donation.stripe_dashboard_url, class: "btn bg-accent" %>
   <% unless @donation.refunded? %>
-    <button class="btn bg-error" data-modal="refund">Issue refund</button>
+    <button class="btn bg-error" data-modal="refund_donation_<%= @donation.hashid %>">Issue refund</button>
   <% end %>
   <%= link_to "View recurring donation", recurring_donation_path(@donation.recurring_donation.url_hash), class: "btn bg-success" if @donation.recurring? %>
 <% end %>
 
 <% if admin_signed_in? %>
-  <%= modal "Issue refund", id: "refund" do %>
+  <%= modal "Issue refund", id: "refund_donation_#{@donation.hashid}" do %>
     <%= form_with url: refund_donation_path(@donation) do |form| %>
       <div class="field">
         <%= form.label :amount, "Amount to refund" %>
@@ -34,7 +34,7 @@
   <% end %>
 <% end %>
 
-<%= modal "Edit donor's details", id: "update" do %>
+<%= modal "Edit donor's details", id: "update_donation_#{@donation.hashid}" do %>
   <%= form_with model: @donation do |form| %>
     <div class="field mb2">
       <%= form.label :name, "Donor's name" %>
@@ -77,7 +77,7 @@
 
   <section class="hcb-code--details">
     <% if @donation.payment_method_type == 'card' %>
-      <div data-modal="payment_details" class="pointer" tabindex="0">
+      <div data-modal="payment_details_<%= instance %>" class="pointer" tabindex="0">
         <strong>
           <%# Nested tag to avoid flexbox-induced full-width strong leading to icon on right edge on mobile %>
           <span class="inline-flex items-start relative" style="padding-right: 28px;">
@@ -187,7 +187,7 @@
 </article>
 
 <% if @donation.payment_method_type == 'card' %>
-  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(@donation, class: "h3 font-sans regular"), id: "payment_details" do %>
+  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(@donation, class: "h3 font-sans regular"), id: "payment_details_#{instance}" do %>
 
     <article class="details-horiz">
       <div class="details">

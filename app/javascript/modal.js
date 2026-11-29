@@ -19,6 +19,8 @@ const closing = new WeakMap()
 const openers = new WeakMap()
 // Each modal's backdrop, which sits right before it while it's open
 const backdrops = new WeakMap()
+// What to hand focus back to once each closes
+const returns = new WeakMap()
 // The open modals, bottom to top
 let stack = []
 
@@ -51,13 +53,14 @@ export function openModal(target, trigger = null) {
   if (!dialog.open) {
     // Its trigger's modal, or the one it's rendered in when opened from code
     openers.set(dialog, (trigger ?? dialog.parentElement).closest('dialog'))
+    returns.set(dialog, trigger ?? document.activeElement)
     // Where it's rendered, it would inherit styles like a table row's
     // `pointer-events: none`, open invisible under a hidden ancestor, and only
     // navigate the turbo-frame around it, so it opens from <body> instead
     if (dialog.parentElement !== document.body) lift(dialog)
   } else {
-    // Opened again while open, it goes back on top: the popover loads
-    // something else, which those opened from what it showed would cover
+    // Opened again while open, like the popover loading something else, the
+    // ones opened from what it showed go, rather than cover what it shows now
     openedFrom(dialog).forEach(closeModal)
   }
 
@@ -150,9 +153,10 @@ function dropped(dialog) {
   openedFrom(dialog).forEach(closeModal)
   origins.get(dialog)?.remove()
   origins.delete(dialog)
-  // Focus went with it; hand it to the one beneath, if any
+  // Focus went with it; hand it to the one beneath, or back to what opened it
   const top = topModal()
   if (top && !top.contains(document.activeElement)) ends(top)[0]?.focus()
+  else if (!top) refocus(dialog)
 }
 
 // Animates it out, then closes it. `dialog.close()` closes it at once.
@@ -174,8 +178,24 @@ export function closeModal(target) {
   ).then(() => closing.get(dialog) === run && dialog.close())
 }
 
+// The browser hands focus back itself, but only if focus was still in the
+// modal: a press on the backdrop has already moved it to <body>
+function refocus(dialog) {
+  const back = returns.get(dialog)
+  returns.delete(dialog)
+  const active = document.activeElement
+  if (active && active !== document.body && !dialog.contains(active)) return
+
+  const top = topModal()
+  if (back?.isConnected && (!top || top.contains(back)) && visible(back))
+    back.focus({ preventScroll: true })
+  // Not something that takes focus, like a receipt's thumbnail
+  if (top && document.activeElement !== back)
+    ends(top)[0]?.focus({ preventScroll: true })
+}
+
 function lift(dialog) {
-  const origin = new Comment('modal')
+  const origin = new Comment()
   dialog.replaceWith(origin)
   document.body.append(dialog)
   origins.set(dialog, origin)
@@ -215,6 +235,13 @@ document.addEventListener('click', event => {
   )
     return
 
+  // One whose modal isn't on this page still goes where it links, if anywhere
+  if (!document.getElementById(trigger.dataset.modal)) {
+    if (!trigger.matches('a[href]') || trigger.getAttribute('href') === '#')
+      event.preventDefault()
+    return
+  }
+
   event.preventDefault()
   openModal(trigger.dataset.modal, trigger)
 })
@@ -245,6 +272,7 @@ document.addEventListener(
     // the page if they're rendered inside it
     openedFrom(target).forEach(dialog => dialog.close())
     restore(target)
+    refocus(target)
   },
   true
 )
@@ -273,11 +301,15 @@ document.addEventListener('turbo:before-morph-attribute', event => {
 // listening while a modal is open.
 const focusable =
   'a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]'
+// `checkVisibility` is missing before Safari 17.4, where having a box is close enough
+const visible = element =>
+  element.checkVisibility?.({ visibilityProperty: true }) ??
+  element.getClientRects().length > 0
 const tabbable = element =>
   element.tabIndex >= 0 &&
   !element.matches(':disabled') &&
   !element.closest('[inert]') &&
-  element.checkVisibility({ visibilityProperty: true })
+  visible(element)
 // The first and last things Tab stops at in it
 const ends = dialog => {
   const candidates = [...dialog.querySelectorAll(focusable)]

@@ -11,12 +11,12 @@
   <%= link_to "Process", invoice_process_admin_path(invoice), class: "btn" %>
   <%= link_to "View on Stripe", invoice.stripe_dashboard_url, class: "btn bg-accent" %>
   <% if invoice.paid? %>
-    <button class="btn bg-error" data-modal="refund">Issue refund</button>
+    <button class="btn bg-error" data-modal="refund_invoice_<%= invoice.hashid %>">Issue refund</button>
   <% end %>
 <% end %>
 
 <% if admin_signed_in? %>
-  <%= modal "Issue refund", id: "refund" do %>
+  <%= modal "Issue refund", id: "refund_invoice_#{invoice.hashid}" do %>
     <%= form_with url: refund_invoice_path(id: invoice.id) do |form| %>
       <div class="field">
         <%= form.label :amount, "Amount to refund" %>

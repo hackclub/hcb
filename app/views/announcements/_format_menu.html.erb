@@ -3,13 +3,6 @@
 <div class="flex items-center">
   <div id="format-menus"></div>
 
-  <%= render "announcements/modals/hcb_code" %>
-  <%= render "announcements/modals/donation_summary" %>
-  <%= render "announcements/modals/top_merchants" %>
-  <%= render "announcements/modals/top_categories" %>
-  <%= render "announcements/modals/top_tags" %>
-  <%= render "announcements/modals/top_spenders" %>
-
   <div data-controller="menu" data-menu-append-to-value="#format-menus">
     <button
       data-action="menu#toggle"

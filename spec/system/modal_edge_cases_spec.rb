@@ -201,6 +201,7 @@ RSpec.describe "Modal edge cases", type: :system do
           <form action="/my/cards" method="get" id="trigger_form"><button id="form_trigger" data-modal="target">Form trigger</button></form>
           <table><tr data-modal="target" id="row_trigger"><td>Row cell</td><td><a href="/my/cards" id="row_link">Row link</a></td><td><button type="button" id="row_button">Row button</button></td></tr></table>
           <button type="button" data-modal="nonexistent">Missing trigger</button>
+          <a href="/my/cards" data-modal="nonexistent">Missing link trigger</a>
           <button type="button" data-modal="target" id="icon_trigger"><svg width="20" height="20"><circle cx="10" cy="10" r="8"/></svg></button>
         </div>
       ERB
@@ -272,6 +273,13 @@ RSpec.describe "Modal edge cases", type: :system do
       expect(backdrops).to eq(0)
     end
 
+    # Like the transfer form's "Card grant", on a page without the card grant modal
+    it "follows a link trigger whose modal isn't on the page" do
+      click_on "Missing link trigger"
+
+      expect(page).to have_current_path("/my/cards")
+    end
+
     it "loads an iframe it holds only once it opens" do
       expect(evaluate_script("document.getElementById('lazy_frame').getAttribute('src')")).to be_nil
 
@@ -333,6 +341,54 @@ RSpec.describe "Modal edge cases", type: :system do
       expect(focused_id).to eq("after_frame")
       press_escape
       expect_closed("#framed")
+    end
+
+    # A press on the backdrop moves focus to <body> before the modal closes, so
+    # the browser wouldn't hand it back itself
+    it "hands focus back to the trigger when the backdrop closes it" do
+      insert(%(<%= modal "Backdrop", id: "backdropped" do %><button type="button">Inside</button><% end %><button type="button" id="backdropped_trigger" data-modal="backdropped">Open backdropped</button>))
+      click_on "Open backdropped"
+      expect_open("#backdropped")
+
+      page.driver.browser.mouse.click(x: 5, y: 5)
+
+      expect_closed("#backdropped")
+      expect(settled("document.activeElement?.id")).to eq("backdropped_trigger")
+    end
+
+    it "hands focus back to the trigger in the modal beneath when the backdrop closes the top one" do
+      insert(<<~ERB)
+        <%= modal "Outer", id: "outer" do %><button type="button" id="inner_trigger" data-modal="inner">Open inner</button><% end %>
+        <%= modal "Inner", id: "inner" do %><button type="button">Inside inner</button><% end %>
+        <button type="button" data-modal="outer">Open outer</button>
+      ERB
+      click_on "Open outer"
+      expect_open("#outer")
+      click_on "Open inner"
+      expect_open("#inner")
+
+      page.driver.browser.mouse.click(x: 5, y: 5)
+
+      expect_closed("#inner")
+      expect_open("#outer")
+      expect(settled("document.activeElement?.id")).to eq("inner_trigger")
+    end
+
+    it "hands focus to the modal beneath when the trigger can't take it" do
+      insert(<<~ERB)
+        <%= modal "Under", id: "under" do %><button type="button" id="under_button">Under button</button><img id="img_trigger" data-modal="over" alt="Thumbnail" width="20" height="20"><% end %>
+        <%= modal "Over", id: "over" do %><button type="button">Inside over</button><% end %>
+        <button type="button" data-modal="under">Open under</button>
+      ERB
+      click_on "Open under"
+      expect_open("#under")
+      find("#img_trigger").click
+      expect_open("#over")
+
+      page.driver.browser.mouse.click(x: 5, y: 5)
+
+      expect_closed("#over")
+      expect(settled("!!document.activeElement.closest('#under')")).to be(true)
     end
 
     it "focuses an autofocus field when it opens" do
