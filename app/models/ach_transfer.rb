@@ -32,6 +32,7 @@
 #  creator_id                :bigint
 #  event_id                  :bigint
 #  increase_id               :text
+#  ledger_id                 :bigint
 #  payment_recipient_id      :bigint
 #  processor_id              :bigint
 #
@@ -42,6 +43,7 @@
 #  index_ach_transfers_on_creator_id            (creator_id)
 #  index_ach_transfers_on_event_id              (event_id)
 #  index_ach_transfers_on_increase_id           (increase_id) UNIQUE
+#  index_ach_transfers_on_ledger_id             (ledger_id)
 #  index_ach_transfers_on_payment_recipient_id  (payment_recipient_id)
 #  index_ach_transfers_on_processor_id          (processor_id)
 #  index_ach_transfers_on_routing_number_bidx   (routing_number_bidx)
@@ -50,6 +52,7 @@
 #
 #  fk_rails_...  (creator_id => users.id)
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #
 class AchTransfer < ApplicationRecord
   # Column caps the ACH transfer `description` field at 255 characters.
