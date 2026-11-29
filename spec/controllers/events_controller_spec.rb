@@ -1753,8 +1753,9 @@ RSpec.describe EventsController do
 
       it "offers calendar years with enough transactions" do
         Rails.cache.clear
-        create_list(:canonical_transaction, 10, date: Date.new(2025, 6, 1)).each do |canonical_transaction|
-          create(:canonical_event_mapping, event:, canonical_transaction:)
+        create_list(:ledger_item, 10).each do |ledger_item|
+          Ledger::Mapping.create!(ledger: event.ledger, ledger_item:, on_primary_ledger: true)
+          ledger_item.update_columns(datetime: Time.zone.local(2025, 6, 1), ct_count: 1)
         end
 
         get(:show, params: { id: event.slug, timeframe: "2025" })
