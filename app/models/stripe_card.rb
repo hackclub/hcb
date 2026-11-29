@@ -215,6 +215,7 @@ class StripeCard < ApplicationRecord
     return if frozen?
 
     StripeService::Issuing::Card.update(self.stripe_id, status: :inactive)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     self.last_frozen_by = frozen_by
     save!
@@ -227,6 +228,7 @@ class StripeCard < ApplicationRecord
     was_frozen = frozen?
 
     StripeService::Issuing::Card.update(self.stripe_id, status: :active)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
     record_activity("defrosted", owner: defrosted_by) if log_activity && was_frozen && active?
@@ -237,6 +239,7 @@ class StripeCard < ApplicationRecord
     was_canceled = canceled?
 
     StripeService::Issuing::Card.update(self.stripe_id, status: :canceled)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
     # Cancelling the grant cancels this card again, which logs nothing
