@@ -126,7 +126,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
           post :invoice_as_personal_transaction, params: { item_id: item.hashid }
 
           expect(flash[:error]).to eq("A repayment invoice already exists for this transaction.")
-          expect(response).to redirect_to(invoice_path(existing.invoice))
+          expect(response).to redirect_to(invoice_path(existing.invoice.hashid))
           expect(PersonalTransaction.where(ledger_item: item).count).to eq(1)
         end
       end

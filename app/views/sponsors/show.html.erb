@@ -37,7 +37,7 @@
 <% if @sponsor.invoices.any? %>
   <ul class="list">
     <% @sponsor.invoices.each do |invoice| %>
-      <%= link_to invoice_path(invoice) do %>
+      <%= link_to invoice_path(invoice.hashid) do %>
         <li>
           <strong>
             <%= render_money invoice.total %> – <span class="<%= invoice.paid_v2? ? "success" : "error" %>">

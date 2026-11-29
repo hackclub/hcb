@@ -60,7 +60,7 @@
           <% end %>
         </td>
         <td>
-          <%= link_to invoice_path(invoice) do %>
+          <%= link_to invoice_path(invoice.hashid) do %>
             <%= invoice.event.name.upcase %>: <%= invoice.sponsor.name %>
           <% end %>
         </td>
