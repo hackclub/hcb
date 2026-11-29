@@ -110,6 +110,25 @@ RSpec.describe StripeCard, type: :model do
       expect { stripe_card.freeze!(frozen_by: manager) }.not_to(change { card_activity_count })
     end
 
+    it "syncs the status it just set, even if the card was fetched from Stripe earlier" do
+      stripe_obj = ->(status) { { id: stripe_card.stripe_id, brand: "Visa", exp_month: 2, exp_year: 2030, last4: stripe_card.last4, status:, type: stripe_card.card_type, spending_controls: { spending_limits: [] } } }
+      allow(Stripe::Issuing::Card).to receive(:retrieve).and_return(stripe_obj.call("active"), stripe_obj.call("inactive"))
+      stripe_card.stripe_obj # e.g. the card page reading shipping details
+
+      stripe_card.freeze!(frozen_by: manager)
+
+      expect(stripe_card.reload).to be_frozen
+      expect(card_activities("stripe_card.frozen").sole.owner).to eq(manager)
+    end
+
+    it "still freezes the card if logging the activity fails" do
+      sync_status(stripe_card, "inactive")
+      allow(stripe_card).to receive(:create_activity).and_raise(ActiveRecord::RecordNotFound)
+
+      expect { stripe_card.freeze!(frozen_by: manager) }.not_to raise_error
+      expect(stripe_card.reload).to be_frozen
+    end
+
     it "logs an unfreeze, crediting whoever unfroze the card" do
       stripe_card.update!(stripe_status: "inactive")
       sync_status(stripe_card, "active")
