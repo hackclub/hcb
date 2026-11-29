@@ -142,7 +142,7 @@ class StripeCardholder < ApplicationRecord
     non_latin = name.to_s.scan(/[\p{L}&&\P{Latin}]/).uniq
     return if non_latin.none?
 
-    raise Errors::StripeNonLatinNameError, <<~MSG.squish
+    raise Errors::StripeInvalidNameError, <<~MSG.squish
       Your #{field} has non-Latin characters (#{non_latin.first(3).join(", ")}).
       Card names can only use Latin letters. Please update it in your settings.
     MSG
