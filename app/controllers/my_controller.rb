@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class MyController < ApplicationController
-  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed] # do not force pundit
+  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed, :recurring_donations] # do not force pundit
   skip_before_action :signed_in_user, only: [:cards, :reimbursements]
   before_action :signed_in_or_unverified_user, only: [:cards, :reimbursements]
   before_action :set_reimbursement_reports, only: [:reimbursements, :reimbursements_section, :reimbursements_icon]
@@ -34,6 +34,10 @@ class MyController < ApplicationController
     cards_by_event = @stripe_cards.includes(:card_grant, event: [:plan, { logo_attachment: :blob }]).group_by(&:event)
     # Organizations with the most active cards come first
     @cards_by_event = cards_by_event.sort_by { |event, cards| [-cards.count(&:active?), event.name.downcase] }.to_h
+  end
+
+  def recurring_donations
+    @recurring_donations = current_user.recurring_donations.includes(:donations, event: { logo_attachment: :blob }).order(Arel.sql("recurring_donations.canceled_at IS NOT NULL"), created_at: :desc)
   end
 
   def tasks
