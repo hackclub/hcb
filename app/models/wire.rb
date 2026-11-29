@@ -31,6 +31,7 @@
 #  updated_at                :datetime         not null
 #  column_id                 :text
 #  event_id                  :bigint           not null
+#  ledger_id                 :bigint
 #  payment_recipient_id      :bigint
 #  user_id                   :bigint           not null
 #
@@ -38,12 +39,14 @@
 #
 #  index_wires_on_column_id             (column_id) UNIQUE
 #  index_wires_on_event_id              (event_id)
+#  index_wires_on_ledger_id             (ledger_id)
 #  index_wires_on_payment_recipient_id  (payment_recipient_id)
 #  index_wires_on_user_id               (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class Wire < ApplicationRecord

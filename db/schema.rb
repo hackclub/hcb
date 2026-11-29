@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -34,6 +34,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.bigint "event_id"
     t.text "increase_id"
     t.date "invoiced_at"
+    t.bigint "ledger_id"
     t.text "payment_for"
     t.bigint "payment_recipient_id"
     t.bigint "processor_id"
@@ -53,6 +54,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.index ["creator_id"], name: "index_ach_transfers_on_creator_id"
     t.index ["event_id"], name: "index_ach_transfers_on_event_id"
     t.index ["increase_id"], name: "index_ach_transfers_on_increase_id", unique: true
+    t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_ach_transfers_on_payment_recipient_id"
     t.index ["processor_id"], name: "index_ach_transfers_on_processor_id"
     t.index ["routing_number_bidx"], name: "index_ach_transfers_on_routing_number_bidx"
@@ -1512,6 +1514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.string "increase_id"
     t.jsonb "increase_object"
     t.string "increase_status"
+    t.bigint "ledger_id"
     t.string "memo"
     t.string "payment_for"
     t.bigint "payment_recipient_id"
@@ -1523,6 +1526,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.index "(((increase_object -> 'deposit'::text) ->> 'transaction_id'::text))", name: "index_increase_checks_on_transaction_id"
     t.index ["column_id"], name: "index_increase_checks_on_column_id", unique: true
     t.index ["event_id"], name: "index_increase_checks_on_event_id"
+    t.index ["ledger_id"], name: "index_increase_checks_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_increase_checks_on_payment_recipient_id"
     t.index ["user_id"], name: "index_increase_checks_on_user_id"
   end
@@ -3071,6 +3075,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.bigint "event_id", null: false
+    t.bigint "ledger_id"
     t.string "memo", null: false
     t.string "payment_for", null: false
     t.bigint "payment_recipient_id"
@@ -3085,6 +3090,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.bigint "user_id", null: false
     t.index ["column_id"], name: "index_wires_on_column_id", unique: true
     t.index ["event_id"], name: "index_wires_on_event_id"
+    t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
     t.index ["user_id"], name: "index_wires_on_user_id"
   end
@@ -3102,6 +3108,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.datetime "created_at", null: false
     t.string "currency", null: false
     t.bigint "event_id", null: false
+    t.bigint "ledger_id"
     t.string "payment_for", null: false
     t.integer "quoted_usd_amount_cents"
     t.integer "recipient_country", null: false
@@ -3117,10 +3124,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.text "wise_id"
     t.text "wise_recipient_id"
     t.index ["event_id"], name: "index_wise_transfers_on_event_id"
+    t.index ["ledger_id"], name: "index_wise_transfers_on_ledger_id"
     t.index ["user_id"], name: "index_wise_transfers_on_user_id"
   end
 
   add_foreign_key "ach_transfers", "events"
+  add_foreign_key "ach_transfers", "ledgers"
   add_foreign_key "ach_transfers", "users", column: "creator_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
@@ -3238,6 +3247,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
   add_foreign_key "hcb_codes", "ledger_items", on_delete: :nullify
   add_foreign_key "increase_account_numbers", "events"
   add_foreign_key "increase_checks", "events"
+  add_foreign_key "increase_checks", "ledgers"
   add_foreign_key "increase_checks", "users"
   add_foreign_key "invoices", "fee_reimbursements"
   add_foreign_key "invoices", "invoice_payouts", column: "payout_id"
@@ -3345,8 +3355,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
   add_foreign_key "w9s", "users", column: "uploaded_by_id"
   add_foreign_key "webauthn_credentials", "users"
   add_foreign_key "wires", "events"
+  add_foreign_key "wires", "ledgers"
   add_foreign_key "wires", "users"
   add_foreign_key "wise_transfers", "events"
+  add_foreign_key "wise_transfers", "ledgers"
   add_foreign_key "wise_transfers", "users"
   create_function :hcb_code_type, sql_definition: <<-'SQL'
       CREATE OR REPLACE FUNCTION public.hcb_code_type(hcb_code text)
