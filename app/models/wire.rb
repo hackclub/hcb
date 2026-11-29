@@ -84,6 +84,7 @@ class Wire < ApplicationRecord
   end
 
   belongs_to :event
+  include HasEventLedger
   belongs_to :user
 
   has_one :canonical_pending_transaction
