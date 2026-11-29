@@ -417,11 +417,15 @@ class StripeCard < ApplicationRecord
   private
 
   # `owner` defaults to HCB. It's looked up only when tracking is on, so
-  # callers that never log don't need the system user to exist.
+  # callers that never log don't need the system user to exist. This runs
+  # after the card has changed on Stripe and here, so a failure is reported
+  # rather than raised; otherwise the caller would say the change failed.
   def record_activity(action, owner:)
     return unless public_activity_enabled?
 
-    create_activity(key: "stripe_card.#{action}", owner: owner || User.system_user, recipient: user, event_id:)
+    Rails.error.handle do
+      create_activity(key: "stripe_card.#{action}", owner: owner || User.system_user, recipient: user, event_id:)
+    end
   end
 
   def canonical_transaction_hcb_codes
