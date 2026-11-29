@@ -56,8 +56,8 @@
       Visit <%= link_to "your donation page", recurring_donation_url(@donation.recurring_donation.url_hash) %>, or
     </li>
     <li>
-      <%= link_to "Sign in to HCB", auth_users_url(email: @donation.email, return_to: my_recurring_donations_url) %>
-      with <strong><%= @donation.email %></strong> to see and manage all of your recurring <%= payment_term.pluralize %>.
+      <%= link_to "Sign in to HCB", my_recurring_donations_url %>
+      with <strong><%= @donation.recurring_donation.email %></strong> to see and manage all of your recurring <%= payment_term.pluralize %>.
     </li>
   </ul>
 <% end %>

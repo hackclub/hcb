@@ -232,6 +232,15 @@ RSpec.describe MyController do
       expect(user.recurring_donations).to contain_exactly(mine)
     end
 
+    it "explains which email donations are matched on when there are none" do
+      sign_in_verified(create(:user, email: "donor@example.com"))
+
+      get :recurring_donations
+
+      expect(response.body).to include("You don&#39;t have any recurring donations.")
+      expect(response.body).to include("donor@example.com")
+    end
+
     it "does not offer cancellation for an already canceled donation" do
       sign_in_verified(create(:user, email: "donor@example.com"))
       donation = create_recurring_donation(email: "donor@example.com", stripe_status: "canceled", canceled_at: 1.day.ago)
@@ -264,6 +273,71 @@ RSpec.describe MyController do
       expect(response.body).not_to include(incomplete.url_hash)
       expect(response.body).not_to include(expired.url_hash)
       expect(user.recurring_donations).to be_empty
+    end
+
+    it "links each donation to its manage page" do
+      sign_in_verified(create(:user, email: "donor@example.com"))
+      active = create_recurring_donation(email: "donor@example.com")
+      canceled = create_recurring_donation(email: "donor@example.com", stripe_status: "canceled", canceled_at: 1.day.ago)
+
+      get :recurring_donations
+
+      expect(response.body).to include(%(href="#{recurring_donation_path(active.url_hash)}"))
+      expect(response.body).to include(%(href="#{recurring_donation_path(canceled.url_hash)}"))
+    end
+
+    it "matches legacy un-normalized emails once the backfill migration runs" do
+      user = sign_in_verified(create(:user, email: "donor@example.com"))
+      legacy = create_recurring_donation(email: "donor@example.com")
+      # `update_column` would run `normalizes`, so write the legacy value raw.
+      RecurringDonation.where(id: legacy.id).update_all(["email = ?", " Donor@Example.com\t\n"])
+
+      expect(user.recurring_donations).to be_empty
+
+      require Rails.root.join("db/migrate/20261129120000_normalize_recurring_donation_emails")
+      ActiveRecord::Migration.suppress_messages { NormalizeRecurringDonationEmails.new.migrate(:up) }
+
+      expect(user.recurring_donations.reload).to contain_exactly(legacy)
+    end
+
+    it "hides donations to deleted organizations instead of erroring" do
+      user = sign_in_verified(create(:user, email: "donor@example.com"))
+      kept = create_recurring_donation(email: "donor@example.com")
+      orphaned = create_recurring_donation(email: "donor@example.com")
+      orphaned.event.update_column(:deleted_at, Time.current)
+
+      get :recurring_donations
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(kept.url_hash)
+      expect(response.body).not_to include(orphaned.url_hash)
+      expect(user.recurring_donations).to contain_exactly(kept)
+    end
+
+    it "only counts donations that went through in the total" do
+      sign_in_verified(create(:user, email: "donor@example.com"))
+      recurring_donation = create_recurring_donation(email: "donor@example.com")
+      { "deposited" => 10_00, "in_transit" => 5_00, "refunded" => 100_00, "failed" => 200_00, "pending" => 300_00 }.each do |aasm_state, amount|
+        create(:donation, event: recurring_donation.event, recurring_donation:, amount:, aasm_state:)
+      end
+
+      expect(recurring_donation.total_received).to eq(15_00)
+
+      get :recurring_donations
+
+      expect(response.body).to include("$15.00")
+      expect(response.body).not_to include("$615.00")
+    end
+
+    it "asks donors with a failed payment to update their card" do
+      sign_in_verified(create(:user, email: "donor@example.com"))
+      donation = create_recurring_donation(email: "donor@example.com", stripe_status: "past_due")
+
+      get :recurring_donations
+
+      expect(response.body).to include("Payment failed")
+      expect(response.body).to include("Update your card")
+      expect(response.body).to include(cancel_recurring_donation_path(donation.url_hash))
     end
 
     it "redirects an unverified session to sign in" do

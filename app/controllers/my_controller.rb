@@ -37,7 +37,7 @@ class MyController < ApplicationController
   end
 
   def recurring_donations
-    @recurring_donations = current_user.recurring_donations.includes(:donations, event: :logo_attachment).order(Arel.sql("canceled_at IS NOT NULL"), created_at: :desc)
+    @recurring_donations = current_user.recurring_donations.includes(:donations, event: { logo_attachment: :blob }).order(Arel.sql("recurring_donations.canceled_at IS NOT NULL"), created_at: :desc)
   end
 
   def tasks

@@ -149,7 +149,10 @@ class User < ApplicationRecord
   has_many :job_payments, through: :jobs, source: :payments, class_name: "Employee::Payment"
 
   has_many :card_grants
-  has_many :recurring_donations, -> { where.not(stripe_status: [:incomplete, :incomplete_expired]) }, primary_key: :email, foreign_key: :email, inverse_of: false
+  # Donors don't need an HCB account, so recurring donations are tied to users
+  # by (verified) email. Hide checkouts that never completed and donations to
+  # organizations that have since been deleted.
+  has_many :recurring_donations, -> { where.not(stripe_status: [:incomplete, :incomplete_expired]).where(event_id: Event.select(:id)) }, primary_key: :email, foreign_key: :email, inverse_of: false
 
   has_many :ach_transfers, inverse_of: :creator
   has_many :checks, inverse_of: :creator

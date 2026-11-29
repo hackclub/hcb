@@ -28,6 +28,7 @@
 #
 # Indexes
 #
+#  index_recurring_donations_on_email                   (email)
 #  index_recurring_donations_on_event_id                (event_id)
 #  index_recurring_donations_on_stripe_subscription_id  (stripe_subscription_id) UNIQUE
 #  index_recurring_donations_on_url_hash                (url_hash) UNIQUE
@@ -131,6 +132,16 @@ class RecurringDonation < ApplicationRecord
       donations.records.sum(&:amount)
     else
       donations.sum(:amount)
+    end
+  end
+
+  # Like `total_donated`, but only counts donations that actually went through
+  # (excludes pending, failed, and refunded ones).
+  def total_received
+    if donations.loaded?
+      donations.records.select { |donation| donation.in_transit? || donation.deposited? }.sum(&:amount)
+    else
+      donations.succeeded_and_not_refunded.sum(:amount)
     end
   end
 

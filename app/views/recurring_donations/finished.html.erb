@@ -13,9 +13,19 @@
     Each month's charge will show up on your statement as <strong><%= @recurring_donation.event.statement_descriptor %></strong>.
   </p>
   <p class="center secondary mb0">
-    You can manage or cancel this donation anytime by
-    <%= link_to "signing in to HCB", auth_users_path(email: @recurring_donation.email, return_to: my_recurring_donations_path) %>
-    with <strong><%= @recurring_donation.email %></strong>.
+    <% if current_user&.email == @recurring_donation.email %>
+      <%# Safe to link the url_hash: the signed-in user owns this donation's (verified) email. Link it directly rather than /my, since the donation can still be `incomplete` until Stripe's webhook lands. %>
+      You can manage or cancel this donation anytime from
+      <%= link_to "your donation page", recurring_donation_path(@recurring_donation.url_hash) %>
+      or <%= link_to "your recurring donations", my_recurring_donations_path %>.
+    <% elsif signed_in? %>
+      <%# Don't link the url_hash here: this page is reachable by guessable hashid, and the url_hash is the only thing guarding the manage page. %>
+      You can manage or cancel this donation anytime using the link in your receipt.
+    <% else %>
+      You can manage or cancel this donation anytime by
+      <%= link_to "signing in to HCB", my_recurring_donations_path %>
+      with <strong><%= @recurring_donation.email %></strong>.
+    <% end %>
   </p>
 </div>
 
