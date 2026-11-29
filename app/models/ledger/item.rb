@@ -427,10 +427,26 @@ class Ledger
       elsif status_before_last_save == "settled" && settled?
         # Partially refunded, or the merchant captured more after it settled.
         mailer.amount_updated.deliver_later
+      elsif status_before_last_save == "pending" && settled?
+        notify_card_charge_settled
       end
-      # A pending hold's amount moving isn't worth an email, and a charge that
-      # settles at a different amount already gets
-      # CanonicalPendingTransactionMailer#notify_settled.
+      # A pending hold's amount moving isn't worth an email.
+    end
+
+    def notify_card_charge_settled
+      cpt = canonical_pending_transactions.stripe.first
+      ct = canonical_transactions.order(:id).last
+      return if cpt.nil? || ct.nil?
+
+      # Compare against the hold rather than amount_cents_before_last_save: a
+      # capture joins this item before its hold is marked settled, so for one
+      # refresh the item counts both.
+      return if amount_cents >= 0 || amount_cents == cpt.amount_cents
+
+      CanonicalPendingTransactionMailer.with(
+        canonical_pending_transaction_id: cpt.id,
+        canonical_transaction_id: ct.id,
+      ).notify_settled.deliver_later
     end
 
     def assign_linked_object!
