@@ -3815,18 +3815,6 @@ $mk-term-green: #62d196;
     margin-top: 30px;
   }
 
-  &__contact {
-    margin-top: 18px;
-    font-size: 0.95rem;
-    color: $muted-text;
-
-    a {
-      color: $mk-ink;
-      font-weight: 600;
-      text-underline-offset: 2px;
-    }
-  }
-
   &__aside {
     font-size: 0.9rem;
     color: rgba($snow, 0.7);
@@ -3886,46 +3874,19 @@ $mk-term-green: #62d196;
     margin-top: 28px;
   }
 
-  .mk-ais__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 8px 18px;
-    margin-top: 14px;
-  }
-
-  .mk-ais__contact {
-    margin-top: 0;
-  }
-
-  .mk-ais-ask {
-    margin-block: -6px; // keeps the 36px tap target without pushing the row down
-    margin-left: 0;
-  }
-
-  .mk-ais-ask__menu {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(260px, calc(100vw - 32px));
-    min-width: 0;
-    text-align: left;
-  }
-
   .mk-ais__reply {
-    display: inline-flex;
+    display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
     margin-top: 18px;
-    font-family: $font-family;
-    font-weight: 500;
-    color: $mk-ink;
-    text-decoration: none;
+    font-size: 0.95rem;
+    color: $muted-text;
 
-    &:hover {
-      color: $red;
+    a {
+      color: $mk-ink;
+      font-weight: 600;
+      text-underline-offset: 2px;
     }
   }
 
@@ -3966,23 +3927,13 @@ $mk-term-green: #62d196;
       margin-inline: 0;
     }
 
-    .mk-ais__cta,
-    .mk-ais__meta {
+    .mk-ais__cta {
       justify-content: flex-start;
-    }
-
-    .mk-ais__meta {
-      margin-top: 2px; // the one-line reply sits right above; stacked, it can wrap and needs air
     }
 
     .mk-ais__reply {
       flex-direction: row;
       gap: 10px;
-    }
-
-    .mk-ais-ask__menu {
-      left: 0;
-      transform: none;
     }
 
     .mk-ais-shot {
@@ -4485,141 +4436,6 @@ $mk-term-green: #62d196;
     border-radius: 999px;
     object-fit: cover;
     background: $snow-dark;
-  }
-}
-
-// Quiet text actions under the hero copy: copy the page, or open it in an AI app.
-.mk-ais-ask {
-  position: relative;
-  z-index: 2; // the hero's fade-up gives each sibling its own layer; keep the menu on top
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  margin-top: 12px;
-  margin-left: -8px;
-  font-family: $font-family;
-
-  .mk-ais & &__copy,
-  &__more summary {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 6px 8px;
-    border-radius: var(--radius-md, 6px);
-    color: $muted-text;
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-decoration: none;
-    cursor: pointer;
-
-    svg {
-      fill: currentColor;
-    }
-
-    &:hover {
-      color: $mk-ink;
-      background: rgba($black, 0.04);
-    }
-
-    &:focus-visible {
-      outline: 2px solid $red;
-      outline-offset: 2px;
-    }
-  }
-
-  &__more summary {
-    position: relative;
-    padding-inline: 8px;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 9px;
-      bottom: 9px;
-      width: 1px;
-      background: $smoke;
-    }
-  }
-
-  &__icon--done,
-  &__copy.is-copied &__icon--copy {
-    display: none;
-  }
-
-  &__copy.is-copied &__icon--done {
-    display: inline;
-    color: $green-dark;
-  }
-
-  &__more {
-    display: flex;
-    inline-size: auto;
-
-    // The app animates every <details>; a menu should just appear.
-    &::details-content {
-      transition: none;
-    }
-
-    summary {
-      list-style: none;
-
-      &::-webkit-details-marker {
-        display: none;
-      }
-    }
-
-    &[open] summary {
-      color: $mk-ink;
-      background: rgba($black, 0.04);
-    }
-  }
-
-  &__menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    z-index: 20;
-    min-width: 260px;
-    margin: 0;
-    padding: 6px;
-    list-style: none;
-    border: 1px solid rgba($black, 0.12);
-    border-radius: var(--radius-lg);
-    background: $white;
-    box-shadow: 0 12px 32px -12px rgba($black, 0.25);
-
-    .mk-ais & a {
-      display: grid;
-      gap: 2px;
-      padding: 8px 10px;
-      border-radius: var(--radius-md, 6px);
-      color: $mk-ink;
-      text-decoration: none;
-
-      &:hover,
-      &:focus-visible {
-        background: $snow;
-      }
-    }
-  }
-
-  &__item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.9rem;
-    font-weight: 600;
-
-    svg {
-      color: $muted-text;
-    }
-  }
-
-  &__hint {
-    font-size: 0.8rem;
-    color: $muted-text;
   }
 }
 

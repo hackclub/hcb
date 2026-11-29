@@ -61,9 +61,10 @@ RSpec.describe "AI safety landing page", type: :request do
 
       expect(page.at_css(".mk-ais__head a[href='mailto:aisafety@hackclub.com']")).to be_present
       expect(page.at_css(".mk-ais-shot img.mk-window__shot")).to be_present
-      reply = page.at_css(".mk-ais__head a.mk-ais__reply")
-      expect(reply["href"]).to eq("#talk-to-us")
+      reply = page.at_css(".mk-ais__head .mk-ais__reply")
+      expect(reply.at_css("a[href='mailto:aisafety@hackclub.com']")).to be_present
       expect(reply.css("img").size).to eq(3)
+      expect(page.at_css(".mk-ais-ask")).to be_nil
       expect(response.body).not_to include("PayPal")
     end
 
@@ -110,18 +111,6 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(page.at_css("#grantmakers")).to be_present
     end
 
-    # Each chat app opens with a prompt that points at the Markdown version of the page.
-    it "links to ChatGPT, Claude, and Perplexity with a prompt, and to the Markdown version" do
-      get ai_safety_path
-
-      markdown_url = ai_safety_url(format: :md, host: Rails.application.routes.default_url_options[:host], protocol: "https")
-      ask = page.css(".mk-ais-ask__menu a").map { |a| a["href"] }
-      expect(ask.first(3)).to all(include(ERB::Util.url_encode(markdown_url)))
-      expect(ask.first(3).map { |href| URI(href).host }).to eq(%w[chatgpt.com claude.ai www.perplexity.ai])
-      expect(ask.last).to eq("/for/ai-safety.md")
-      expect(page.at_css(".mk-ais-ask__copy")["href"]).to eq("/for/ai-safety.md")
-    end
-
     it "has no em dashes or exclamation marks in the page copy" do
       get ai_safety_path
 
@@ -143,7 +132,7 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(response.body).to include("# Fiscal sponsorship for AI safety teams.", "## A 501(c)(3) back office, without building one.", "moved on HCB", "(Within days)", "$465,000")
       expect(response.body).to include(*helper_faqs.map { |faq| "### #{faq[:q]}" })
-      expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "A real human will reply", "\u2014")
+      expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "A real human replies", "\u2014")
     end
   end
 
