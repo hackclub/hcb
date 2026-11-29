@@ -30,7 +30,6 @@ class CardChargeMailer < ApplicationMailer
 
     previous_amount_cents = params[:previous_amount_cents]
     amount_cents = params[:amount_cents]
-    return if (amount_cents - previous_amount_cents).abs < MINIMUM_AMOUNT_CENTS
 
     @merchant_name = @card_charge.merchant_data&.dig("name") || "the merchant"
     @previous_amount = ApplicationController.helpers.render_money(previous_amount_cents.abs)

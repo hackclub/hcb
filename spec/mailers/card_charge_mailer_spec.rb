@@ -165,20 +165,10 @@ RSpec.describe CardChargeMailer, type: :mailer do
       expect { mail.deliver_now }.not_to(change { ActionMailer::Base.deliveries.count })
     end
 
-    it "does not send when the amount changed by less than $1" do
-      user = create(:user)
-      ledger_item = build_ledger_item(user:)
+    it "sends when the amount changed by less than $1" do
+      ledger_item = build_ledger_item(user: create(:user))
 
-      mail = described_class.with(ledger_item:, previous_amount_cents: -50_00, amount_cents: -49_01).amount_updated
-
-      expect { mail.deliver_now }.not_to(change { ActionMailer::Base.deliveries.count })
-    end
-
-    it "sends when the amount changed by exactly $1" do
-      user = create(:user)
-      ledger_item = build_ledger_item(user:)
-
-      mail = described_class.with(ledger_item:, previous_amount_cents: -50_00, amount_cents: -51_00).amount_updated
+      mail = described_class.with(ledger_item:, previous_amount_cents: -50_00, amount_cents: -49_50).amount_updated
 
       expect { mail.deliver_now }.to change { ActionMailer::Base.deliveries.count }.by(1)
     end
