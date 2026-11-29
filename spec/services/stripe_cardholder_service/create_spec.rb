@@ -64,7 +64,7 @@ RSpec.describe StripeCardholderService::Create do
       expect(StripeService::Issuing::Cardholder).not_to receive(:create)
 
       expect { described_class.new(current_user: user, ip_address:, event_id: event.id).run }
-        .to raise_error(Errors::StripeNonLatinNameError, /preferred name contains characters outside the Latin alphabet/)
+        .to raise_error(Errors::StripeNonLatinNameError, /preferred name has non-Latin characters/)
       expect(StripeCardholder.where(user:)).to be_empty
     end
   end

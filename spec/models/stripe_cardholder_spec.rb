@@ -115,7 +115,7 @@ RSpec.describe StripeCardholder, type: :model do
 
     it "names the field and characters when the name has non-Latin letters" do
       expect { StripeCardholder.clean_name("李 Smith", field: "legal first name") }
-        .to raise_error(Errors::StripeNonLatinNameError, /legal first name contains characters outside the Latin alphabet \(李\)/)
+        .to raise_error(Errors::StripeNonLatinNameError, /legal first name has non-Latin characters \(李\)/)
     end
 
     it "still raises the general name error when no letters are left" do
