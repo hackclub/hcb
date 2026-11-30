@@ -29,7 +29,7 @@
 #  column_id               :string
 #  event_id                :bigint           not null
 #  increase_id             :string
-#  ledger_id               :bigint
+#  ledger_id               :bigint           not null
 #  payment_recipient_id    :bigint
 #  user_id                 :bigint
 #
