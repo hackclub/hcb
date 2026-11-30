@@ -205,6 +205,8 @@ RSpec.describe Payroll::InvoicesController do
       end
 
       it "shows every file, oldest first, and says when one can't be previewed" do
+        # CSVs are only previewable when libvips has Pango, which differs between machines
+        allow(CsvPreview::ActiveStoragePreviewer).to receive(:accept?).and_return(false)
         Receipt.create!(receiptable: invoice, user: organizer, upload_method: :contractor_invoice,
                         file: { io: StringIO.new("date,hours\n2026-01-01,8\n"), filename: "timesheet.csv", content_type: "text/csv" })
 
