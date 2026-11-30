@@ -2,7 +2,7 @@
 
 <%= pop_icon_to "settings",
     edit_event_path(@event, tab: "reimbursements"),
-    data: { turbo_frame: "_top", behavior: "modal_trigger", modal: "reimbursement_settings" },
+    data: { turbo_frame: "_top", modal: "reimbursement_settings" },
     class: "tooltipped tooltipped--s", "aria-label": "Reimbursements settings" if organizer_signed_in?(as: :member) %>
 <% if @event.public_reimbursement_page_available? %>
   <%= pop_icon_to "external",
@@ -11,15 +11,12 @@
       class: "tooltipped tooltipped--s", "aria-label": "Public form" %>
 <% end %>
 <% if organizer_signed_in?(as: :member) %>
-  <div class="flex gap-2 items-center">
-    <% if policy(@event.reimbursement_reports.build).bulk_create? %>
-      <%= link_to event_reimbursement_reports_bulk_upload_path(@event), class: "btn btn--primary whitespace-nowrap" do %>
-        <%= inline_icon "share" %>
-        Upload a CSV
-      <% end %>
+  <% if policy(@event.reimbursement_reports.build).bulk_create? %>
+    <%= link_to event_reimbursement_reports_bulk_upload_path(@event), class: "btn btn--primary whitespace-nowrap" do %>
+      <%= inline_icon "share" %> Upload a CSV
     <% end %>
-    <%= link_to "#", class: "btn bg-success", data: { behavior: "modal_trigger", modal: "create_reimbursement_report" } do %>
-        <%= inline_icon "plus" %> New
-    <% end %>
-  </div>
+  <% end %>
+  <%= link_to "#", class: "btn bg-success w-full", data: { modal: "create_reimbursement_report" } do %>
+      <%= inline_icon "plus" %> New
+  <% end %>
 <% end %>

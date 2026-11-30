@@ -48,11 +48,6 @@ BK.s = (selector, filter = '') =>
 BK.thereIsNot = (selector, filter) => BK.s(selector, filter).is(':empty')
 BK.thereIs = (selector, filter) => !BK.thereIsNot(selector, filter)
 
-BK.deselect = (selector, filter = '[aria-selected=true]') =>
-  BK.s(selector, filter).attr('aria-selected', false)
-BK.select = (selector, filter) =>
-  BK.s(selector, filter).attr('aria-selected', true)
-
 BK.isDark = () => {
   try {
     const cookieSetting = getCookie('theme')
@@ -92,12 +87,6 @@ BK.styleDark = _theme => {
     ?.setAttribute('content', theme ? '#17171d' : '#f9fafc')
   // Calling getComputedStyle forces the browser to redraw
   document.head.removeChild(css)
-}
-
-BK.toggleDark = () => {
-  theme = !BK.isDark()
-  window.dispatchEvent(new CustomEvent('theme-toggle', { detail: theme }))
-  return BK.setDark(theme)
 }
 
 BK.setDark = theme => {

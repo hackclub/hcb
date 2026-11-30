@@ -8,6 +8,7 @@ module Reimbursement
       ALL_HEADERS = REQUIRED_HEADERS + OPTIONAL_HEADERS
       MAX_ERRORS_TO_DISPLAY = 10
       MAX_ROWS = 500
+      MAX_AMOUNT_CENTS = 2_147_483_647
 
       Result = Struct.new(:success?, :reports, :errors, keyword_init: true)
 
@@ -62,10 +63,9 @@ module Reimbursement
           errors << "Row #{line_number}: report_name is required" if fields["report_name"].blank?
 
           amount = fields["maximum_amount_cents"]
-          if amount.present? && (!amount.match?(/\A\d+\z/) || amount.to_i <= 0 || amount.to_i > 2147483647)
-            errors << "Row #{line_number}: maximum_amount_cents must be a positive whole number no greater than 2147483647"
+          if amount.present? && (!amount.match?(/\A\d+\z/) || amount.to_i <= 0 || amount.to_i > MAX_AMOUNT_CENTS)
+            errors << "Row #{line_number}: maximum_amount_cents must be a positive whole number no greater than #{MAX_AMOUNT_CENTS}"
           end
-
         end
 
         if errors.any?
