@@ -1,23 +1,24 @@
 <%# locals: (title:, value:, series:, color:, format: "money") %>
+<%# `color` is a palette name (e.g. "success"); the line is drawn in currentColor. %>
 <div class="card card--breakdown p-0 flex flex-col overflow-hidden"
-     data-controller="admin-sparkline"
-     data-admin-sparkline-data-value="<%= series.to_json %>"
-     data-admin-sparkline-format-value="<%= format %>">
+     data-controller="sparkline"
+     data-sparkline-data-value="<%= series.to_json %>"
+     data-sparkline-format-value="<%= format %>">
   <div class="p-4 pb-2 flex flex-col gap-1">
     <span class="muted uppercase text-sm" style="font-weight: 700">
-      <%= title %> <span data-admin-sparkline-target="period">today</span>
+      <%= title %> <span data-sparkline-target="period">in the last 30 days</span>
     </span>
-    <span class="stat__value tabular-nums" data-admin-sparkline-target="value"><%= value %></span>
+    <span class="stat__value tabular-nums" data-sparkline-target="value"><%= value %></span>
   </div>
 
   <div class="flex-grow" style="min-height: 16px"></div>
 
-  <svg data-admin-sparkline-target="graph"
-       class="w-full block"
+  <svg data-sparkline-target="graph"
+       class="w-full block <%= color %>"
        width="320"
        height="80"
        fill="none"
-       stroke="<%= color %>"
+       stroke="currentColor"
        stroke-width="2.5"
        stroke-linecap="round"
        stroke-linejoin="round"></svg>

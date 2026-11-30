@@ -22,9 +22,9 @@ module PopoverHelper
 
   private :popover_data
 
-  def hcb_code_popover_data(hcb_code, event: nil, **popover_path_params)
+  def hcb_code_popover_data(hcb_code, event: nil, title: nil, **popover_path_params)
     popover_data(
-      title: hcb_code.pretty_title(show_event_name: false, show_amount: true, event: event),
+      title: title || hcb_code.pretty_title(show_event_name: false, show_amount: true, event: event),
       src: hcb_code.popover_path(**popover_path_params),
       frame_id: hcb_code.public_id,
       state_url: hcb_code_path(hcb_code),
@@ -137,7 +137,10 @@ module PopoverHelper
   # `pop_icon_to` calls in admin views:
   #
   #   link_to ct.memo, transaction_path(ct), data: admin_popover_data_for(ct)
-  def admin_popover_data_for(record)
+  #
+  # Pass `title:` for an HcbCode whose transactions aren't preloaded, to skip
+  # HcbCode#pretty_title's queries.
+  def admin_popover_data_for(record, title: nil)
     return {} unless admin_popovers_enabled? && record
 
     data =
@@ -147,14 +150,36 @@ module PopoverHelper
       when ::Payment then payment_popover_data(record)
       when ::Ledger::Item then record.hcb_code.present? ? ledger_item_popover_data(record) : {}
       when ::LegalEntity then legal_entity_popover_data(record)
+      when ::HcbCode then hcb_code_popover_data(record, title:)
       else
-        hcb_code = record.is_a?(::HcbCode) ? record : record.try(:local_hcb_code)
-        hcb_code.present? ? hcb_code_popover_data(hcb_code) : {}
+        # These run once per table row, so take the title from the row's own
+        # columns rather than HcbCode#pretty_title (which sums its transactions),
+        # and never create a missing HcbCode on a GET.
+        hcb_code = admin_popover_hcb_code(record)
+        hcb_code.present? ? hcb_code_popover_data(hcb_code, title: title || admin_popover_title(record)) : {}
       end
 
     return data if data.empty?
 
     data.merge(popover_subtitle: admin_popover_subtitle(record)).compact
+  end
+
+  # The record's HcbCode if one exists, without `local_hcb_code`'s
+  # find_or_create_by. Uses the association where the model has one, so callers
+  # can preload it.
+  def admin_popover_hcb_code(record)
+    return record.local_hcb_code if record.class.reflect_on_association(:local_hcb_code)
+
+    code = record.is_a?(::Disbursement) ? record.outgoing_hcb_code : record.try(:hcb_code)
+    ::HcbCode.find_by(hcb_code: code) if code.is_a?(String)
+  end
+
+  def admin_popover_title(record)
+    label = (record.memo.presence if record.has_attribute?(:memo)) || record.model_name.human
+    amount_attribute = %i[amount_cents amount item_amount].find { |attribute| record.has_attribute?(attribute) }
+    return label unless amount_attribute
+
+    "#{label} · #{render_money(record[amount_attribute].to_i.abs)}"
   end
 
   # Admin tables span every organization, so name it above the popover's title.

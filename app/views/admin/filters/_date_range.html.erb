@@ -1,5 +1,6 @@
 <%# locals: (start_date:, end_date:) %>
-<div data-controller="menu" class="inline-flex items-center">
+<% anchor_id = "date-range-#{SecureRandom.hex(4)}" %>
+<div data-controller="menu" class="inline-flex items-center" id="<%= anchor_id %>">
   <button type="button" class="btn" data-menu-target="toggle" data-action="menu#toggle">
     <%= inline_icon "calendar", size: 20, class: "max-w-[unset]" %>
     <%= start_date && end_date ? "#{start_date.to_date.strftime('%b %-d, %Y')} — #{end_date.to_date.strftime('%b %-d, %Y')}" : "Date" %>
@@ -10,10 +11,10 @@
       data-date-range-picker-initial-start-value="<%= start_date %>"
       data-date-range-picker-initial-end-value="<%= end_date %>"
       data-date-range-picker-name-start-value="start_date"
-      data-date-range-picker-name-end-value="end_date"></div>
-    <%# The picker's own "Filter" button builds a URL from these, so they have to
-        be in the DOM — but they must not submit alongside the surrounding
-        filter form, where they would clobber the real fields' values. %>
+      data-date-range-picker-name-end-value="end_date"
+      data-date-range-picker-form-anchor-value="<%= anchor_id %>"></div>
+    <%# Outside a filter form, the picker's own "Filter" button builds a URL from
+        these. Disabled, so they never submit alongside a surrounding form. %>
     <% params.except("start_date", "end_date", "controller", "action", "format", "page").each do |k, v| %>
       <%= hidden_field_tag k, v, disabled: true, id: nil %>
     <% end %>
