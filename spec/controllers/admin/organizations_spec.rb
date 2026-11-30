@@ -26,7 +26,7 @@ RSpec.describe AdminController, type: :controller do
       expect(form_fields("post", event_create_from_airtable_admin_index_path)).to eq(["airtable_record_id"])
     end
 
-    it "organization creation posts the same params as before" do
+    it "organization creation posts the params the controller reads" do
       get :event_new
 
       expected = %w[

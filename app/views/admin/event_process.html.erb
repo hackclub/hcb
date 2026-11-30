@@ -3,13 +3,16 @@
 <% state, state_badge, explanation = event_review_status(@event) %>
 
 <%= turbo_frame_tag(dom_id(@event, :event_process_frame)) do %>
-  <header>
-    <%= modal_close %>
-    <h2 class="h1 mt0 mb0 pb0 border-none">
-      <%= @event.name %>
-      <small class="muted">#<%= @event.id %></small>
-    </h2>
-  </header>
+  <%# In the modal, this is its header; as a full page, the layout titles it. %>
+  <% if turbo_frame_request? %>
+    <header>
+      <%= modal_close %>
+      <h2 class="h1 mt0 mb0 pb0 border-none" id="<%= dom_id(@event, :event_process_title) %>">
+        <%= @event.name %>
+        <small class="muted">#<%= @event.id %></small>
+      </h2>
+    </header>
+  <% end %>
 
   <span class="badge <%= state_badge %> ml-0"><%= state %></span>
 

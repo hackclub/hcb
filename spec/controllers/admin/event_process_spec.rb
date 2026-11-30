@@ -25,11 +25,12 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).not_to include("HCB Admin")
     end
 
-    it "still renders standalone with the layout" do
+    it "renders standalone with the layout, without the modal's close button" do
       get :event_process, params: { id: event.friendly_id }
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("HCB Admin")
+      expect(response.body).not_to include(ActionView::RecordIdentifier.dom_id(event, :event_process_title))
     end
 
     it "carries return_to through to the action buttons" do

@@ -9,7 +9,7 @@ module EventsHelper
     if event.approved?
       ["Approved", "bg-success", "You can still bring it back to pending or reject it."]
     elsif event.rejected?
-      ["Rejected", "bg-error", "Rejecting an organization can't be undone."]
+      ["Rejected", "bg-error", "This organization was rejected, which can't be undone."]
     else
       ["Pending", "bg-pending", "This organization is waiting on your review."]
     end

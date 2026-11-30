@@ -33,6 +33,9 @@
 .modal {
   border: 0;
   color: inherit;
+  // A modal rendered inside a table cell would otherwise inherit the cell's
+  // nowrap and never wrap its text.
+  white-space: normal;
   background-color: $white;
   box-shadow: var(--shadow-modal);
   padding: 2rem 1rem;

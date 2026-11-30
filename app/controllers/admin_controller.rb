@@ -1727,20 +1727,10 @@ class AdminController < Admin::BaseController
   private
 
   # Sends the admin back to the organizations table they reviewed from, filters
-  # intact. Only same-host paths are honoured; anything else uses the process page.
+  # intact. ApplicationController has already reduced return_to to a same-host
+  # URL (or nil), so anything else falls back to the process page.
   def event_process_return_path
-    fallback = event_process_admin_path(@event)
-    return_to = params[:return_to].presence
-    return fallback unless return_to&.start_with?("/")
-    return fallback if return_to.start_with?("//", "/\\")
-
-    absolute = begin
-      URI.join(request.base_url, return_to).to_s
-    rescue URI::Error
-      nil
-    end
-
-    (absolute && url_from(absolute)) || fallback
+    params[:return_to].presence || event_process_admin_path(@event)
   end
 
   def cache_event_metric(metric_name, &block)
