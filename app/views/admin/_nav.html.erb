@@ -20,19 +20,15 @@
         </summary>
 
         <% section.items.each do |item| %>
-          <% if item.divider? %>
-            <span class="dock__section" style="margin-left: 36px"><%= item.name %></span>
-          <% else %>
-            <%= link_to item.path, class: "dock__item", 'aria-current': item.active? ? "page" : "false" do %>
-              <span class="dock__item-label flex-grow"><%= item.name %></span>
-              <% if item.task_count? %>
-                <% if skeleton %>
-                  <span class="badge bg-muted h-fit ml-auto invisible">0</span>
-                <% else %>
-                  <span class="badge <%= item.count > 0 ? "bg-success" : "bg-muted" %> h-fit ml-auto">
-                    <%= item.count %>
-                  </span>
-                <% end %>
+          <%= link_to item.path, class: "dock__item", 'aria-current': item.active? ? "page" : "false" do %>
+            <span class="dock__item-label flex-grow"><%= item.name %></span>
+            <% if item.task_count? %>
+              <% if skeleton %>
+                <span class="badge bg-muted h-fit ml-auto invisible">0</span>
+              <% else %>
+                <span class="badge <%= item.count > 0 ? "bg-success" : "bg-muted" %> h-fit ml-auto">
+                  <%= item.count %>
+                </span>
               <% end %>
             <% end %>
           <% end %>

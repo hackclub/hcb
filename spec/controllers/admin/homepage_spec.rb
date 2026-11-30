@@ -25,6 +25,26 @@ RSpec.describe AdminController, type: :controller do
       expect(home["aria-current"]).to eq("page")
     end
 
+    it "totals raised and spent over the last 30 days" do
+      event = create(:event)
+      [12_00, -5_00, 3_00].each do |amount_cents|
+        ct = create(:canonical_transaction, amount_cents:, date: Date.current)
+        create(:canonical_event_mapping, canonical_transaction: ct, event:)
+      end
+
+      get :index
+
+      expect(controller.instance_variable_get(:@raised_total)).to eq(15_00)
+      expect(controller.instance_variable_get(:@spent_total)).to eq(5_00)
+      expect(controller.instance_variable_get(:@raised_series).last).to eq(date: Date.current.iso8601, value: 15_00)
+    end
+
+    it "points See all at everyone's activity" do
+      get :index
+
+      expect(Nokogiri::HTML(response.body).at_css("form[action='#{toggle_admin_activities_path}']")).to be_present
+    end
+
     it "renders recent activity, skipping activities whose record was deleted" do
       event = create(:event, name: "Orpheus Hacks")
       PublicActivity::Activity.create!(trackable: event, key: "event.create", owner: create(:user))
