@@ -34,6 +34,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.bigint "event_id"
     t.text "increase_id"
     t.date "invoiced_at"
+    t.bigint "ledger_id"
     t.text "payment_for"
     t.bigint "payment_recipient_id"
     t.bigint "processor_id"
@@ -53,6 +54,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.index ["creator_id"], name: "index_ach_transfers_on_creator_id"
     t.index ["event_id"], name: "index_ach_transfers_on_event_id"
     t.index ["increase_id"], name: "index_ach_transfers_on_increase_id", unique: true
+    t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_ach_transfers_on_payment_recipient_id"
     t.index ["processor_id"], name: "index_ach_transfers_on_processor_id"
     t.index ["routing_number_bidx"], name: "index_ach_transfers_on_routing_number_bidx"
@@ -3147,6 +3149,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
   end
 
   add_foreign_key "ach_transfers", "events"
+  add_foreign_key "ach_transfers", "ledgers"
   add_foreign_key "ach_transfers", "users", column: "creator_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
