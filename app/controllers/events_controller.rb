@@ -1774,8 +1774,9 @@ class EventsController < ApplicationController
   # ever shown to organizers, so a search that matched on them would confirm,
   # to anyone who can view a public organization, that a given address was
   # paid. Everyone else only searches the recipient's name.
-  REIMBURSEMENT_STATUS_ORDER = %w[draft submitted reimbursement_requested reimbursement_approved reimbursed rejected reversed].freeze
-  private_constant :REIMBURSEMENT_STATUS_ORDER
+  # Workflow order of Reimbursement::Report states, for sorting by status.
+  REIMBURSEMENT_STATUS_SQL = "array_position(ARRAY['draft', 'submitted', 'reimbursement_requested', 'reimbursement_approved', 'reimbursed', 'rejected', 'reversed']::text[], reimbursement_reports.aasm_state::text)"
+  private_constant :REIMBURSEMENT_STATUS_SQL
 
   # Mirrors Reimbursement::Report#amount_cents in SQL so the paginated list can
   # be sorted in the database: once reimbursement is requested only approved
@@ -1790,7 +1791,7 @@ class EventsController < ApplicationController
         FROM reimbursement_expenses e
         WHERE e.reimbursement_report_id = reimbursement_reports.id
           AND e.deleted_at IS NULL
-          AND e.type IS DISTINCT FROM '#{Reimbursement::Expense::Fee.name}'
+          AND e.type IS DISTINCT FROM 'Reimbursement::Expense::Fee'
       )
       SELECT CASE
         WHEN reimbursement_reports.aasm_state NOT IN ('reimbursement_requested', 'reimbursement_approved', 'reimbursed') THEN total_cents
@@ -1804,17 +1805,11 @@ class EventsController < ApplicationController
   private_constant :REIMBURSEMENT_AMOUNT_SQL
 
   REIMBURSEMENT_COLUMNS = [
-    {
-      key: "status",
-      order: lambda do |relation, direction|
-        states = REIMBURSEMENT_STATUS_ORDER.map { |state| relation.connection.quote(state) }.join(", ")
-        relation.order(Arel.sql("array_position(ARRAY[#{states}]::text[], reimbursement_reports.aasm_state::text) #{direction}"))
-      end
-    },
+    { key: "status", order: ->(relation, direction) { relation.order(Arel.sql(REIMBURSEMENT_STATUS_SQL).public_send(direction)) } },
     { key: "name", display: "Report", column: "reimbursement_reports.name" },
     # `visible` already joins users (aliased as "user"), so no extra join is needed here.
     { key: "user", display: "From", column: "user.full_name" },
-    { key: "amount", right: true, order: ->(relation, direction) { relation.order(Arel.sql("#{REIMBURSEMENT_AMOUNT_SQL} #{direction}")) } },
+    { key: "amount", right: true, order: ->(relation, direction) { relation.order(Arel.sql(REIMBURSEMENT_AMOUNT_SQL).public_send(direction)) } },
     { key: "created_at", display: "Created", right: true, default: true, column: "reimbursement_reports.created_at" },
   ].freeze
   private_constant :REIMBURSEMENT_COLUMNS
