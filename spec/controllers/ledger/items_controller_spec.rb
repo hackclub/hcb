@@ -67,10 +67,10 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
       it "adds the tag and then removes it on a second toggle" do
-        post :toggle_tag, params: { item_id: item.hashid, tag_id: tag.id }
+        post :toggle_tag, params: { item_id: item.hashid, tag_id: tag.hashid }
         expect(item.reload.tags).to include(tag)
 
-        post :toggle_tag, params: { item_id: item.hashid, tag_id: tag.id }
+        post :toggle_tag, params: { item_id: item.hashid, tag_id: tag.hashid }
         expect(item.reload.tags).not_to include(tag)
       end
 
@@ -79,7 +79,15 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         create(:organizer_position, user: member_user, event: other_event, role: :member)
         other_tag = other_event.tags.create!(label: "Other", emoji: "🎉", color: "red")
 
-        post :toggle_tag, params: { item_id: item.hashid, tag_id: other_tag.id }
+        post :toggle_tag, params: { item_id: item.hashid, tag_id: other_tag.hashid }
+
+        expect(item.reload.tags).to be_empty
+      end
+
+      it "does not accept a tag's integer id" do
+        expect {
+          post :toggle_tag, params: { item_id: item.hashid, tag_id: tag.id }
+        }.to raise_error(ActiveRecord::RecordNotFound)
 
         expect(item.reload.tags).to be_empty
       end
@@ -226,8 +234,10 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         get :show, params: { id: item.hashid, reverse: receipt.id }
 
         expect(response).to be_successful
-        expect(response.body).to include("Reverse receipt pairing")
-        expect(response.body).to include(reverse_receipt_path(receipt.id, format: :html))
+        modal = Nokogiri::HTML5(response.body).at_css("#reverse_receipt_modal")
+        expect(modal.text).to include("Reverse receipt pairing")
+        expect(modal.at_css("form")["action"]).to eq(reverse_receipt_path(receipt.id, format: :html))
+        expect(modal.ancestors("turbo-frame")).to be_empty
       end
     end
 
@@ -243,7 +253,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
         expect(response).to be_successful
         expect(response.body).to include("Snacks")
-        expect(response.body).to include(%(id="ledger_item_#{item.hashid}_tag_#{tag.id}"))
+        expect(response.body).to include(%(id="ledger_item_#{item.hashid}_tag_#{tag.hashid}"))
         expect(response.body).not_to include("+ Add tag")
       end
 
@@ -278,7 +288,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         get :show, params: { id: group.ledger_item.hashid }
 
         expect(response).to be_successful
-        expect(response.body).to include(%(id="ledger_item_#{group.ledger_item.hashid}_tag_#{hcb_tag.id}"))
+        expect(response.body).to include(%(id="ledger_item_#{group.ledger_item.hashid}_tag_#{hcb_tag.hashid}"))
       end
     end
 
@@ -296,7 +306,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         get :show, params: { id: item.hashid }
 
         expect(response).to be_successful
-        modal = Nokogiri::HTML5(response.body).at_css("#update")
+        modal = Nokogiri::HTML5(response.body).at_css("#update_donation_#{donation.hashid}")
         expect(modal.at_css("input[name='donation[anonymous]'][type='checkbox']")["checked"]).to be_present
         expect(modal.text).to include("Updating the donor's details will update them for all past and future donations.")
       end

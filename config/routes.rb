@@ -128,6 +128,7 @@ Rails.application.routes.draw do
     end
   end
 
+  get "receiptable/:receiptable_type/:receiptable_id/lost_receipt", to: "receiptables#lost_receipt", as: :receiptable_lost_receipt
   post "receiptable/:receiptable_type/:receiptable_id/mark_no_or_lost", to: "receiptables#mark_no_or_lost", as: :receiptable_mark_no_or_lost
 
   # Feature-flags
@@ -143,7 +144,6 @@ Rails.application.routes.draw do
       # SMS Auth
       post "start_sms_auth_verification", to: "users#start_sms_auth_verification"
       post "complete_sms_auth_verification", to: "users#complete_sms_auth_verification"
-      post "toggle_sms_auth", to: "users#toggle_sms_auth"
 
       # Logout
       delete "logout", to: "users#logout"
@@ -167,6 +167,7 @@ Rails.application.routes.draw do
       get "notifications", to: "users#edit_notifications"
       get "integrations", to: "users#edit_integrations"
       get "admin", to: "users#edit_admin"
+      get "audit_log", to: "users#audit_log"
       get "admin_details", to: "users#admin_details"
       get "admin_details_ach_transfers", to: "users#admin_details_ach_transfers"
       get "admin_details_check_deposits", to: "users#admin_details_check_deposits"
@@ -187,6 +188,7 @@ Rails.application.routes.draw do
       post "unimpersonate"
 
       post "suppress_card_locking", to: "users#suppress_card_locking"
+      delete "card_locking_suppression", to: "users#clear_card_locking_suppression"
 
       post "reset_billing_address", to: "users#reset_billing_address"
       post "update_admin_transfer_limit", to: "governance/admin/transfer/limits#update"
@@ -566,10 +568,6 @@ Rails.application.routes.draw do
       get "attach_receipt"
       get "dispute"
       post "send_receipt_sms", to: "hcb_codes#send_receipt_sms", as: :send_sms_receipt
-
-      scope module: "hcb_code" do
-        get "subscriptions/transactions", to: "subscriptions#transactions"
-      end
     end
 
     collection do
@@ -607,6 +605,7 @@ Rails.application.routes.draw do
       post "convert_to_wise_transfer"
       post "admin_approve"
       post "admin_send_wise_transfer"
+      post "retry"
       post "reverse"
       post "approve"
       post "request_changes"
@@ -679,6 +678,7 @@ Rails.application.routes.draw do
     member do
       post "approve"
       post "reject"
+      post "cancel"
     end
   end
 
@@ -1105,7 +1105,9 @@ Rails.application.routes.draw do
     get "fiscal_sponsorship_letter", to: "documents#fiscal_sponsorship_letter"
     get "verification_letter", to: "documents#verification_letter"
     resources :invoices, only: [:new, :create, :index]
-    resources :tags, only: [:create, :update, :destroy]
+    resources :tags, only: [:create, :update, :destroy] do
+      post :set_index, on: :member
+    end
     resources :event_tags, only: [:create, :destroy]
     resources :organizer_position_invites,
               only: [:new, :create],

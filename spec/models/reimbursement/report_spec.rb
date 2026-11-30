@@ -122,6 +122,52 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe "#retryable?" do
+    let(:user) { create(:user) }
+
+    before do
+      create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    end
+
+    def report_with_failed_payout(payout_method)
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, currency: payout_method.currency)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+      report
+    end
+
+    it "is true for a failed payout to a supported method" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+
+    it "is false when the payout has not failed" do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = create(:reimbursement_report, user:)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled)
+
+      expect(report).not_to be_retryable
+    end
+
+    it "is false once the payout method has been removed" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = report_with_failed_payout(payout_method)
+
+      payout_method.archive!
+
+      expect(report.reload).not_to be_retryable
+    end
+
+    it "is true for a Wise payout, which the admin button excludes separately" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build(:wise_transfer_payout_method_details))
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+  end
+
   describe "submitting" do
     let(:user) { create(:user) }
     let(:report) do
