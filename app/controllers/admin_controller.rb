@@ -22,18 +22,7 @@ class AdminController < Admin::BaseController
     @raised_today = raised_by_day[today].to_i
     @spent_today = spent_by_day[today].to_i.abs
 
-    # Distinct teenagers with a non-impersonated session seen on each day.
-    active_teens_by_day = User::Session.not_impersonated
-                                       .joins(:user)
-                                       .where(users: { teenager: true })
-                                       .where(last_seen_at: start_date.beginning_of_day..today.end_of_day)
-                                       .group("date(user_sessions.last_seen_at)")
-                                       .distinct
-                                       .count(:user_id)
-    @active_teens_series = days.map { |date| { date: date.iso8601, value: active_teens_by_day[date].to_i } }
-    @active_teens_today = active_teens_by_day[today].to_i
-
-    @activities = PublicActivity::Activity.all.order(created_at: :desc).first(8)
+    @activities = PublicActivity::Activity.all.order(created_at: :desc).preloaded_for_feed.first(8)
   end
 
   def nav

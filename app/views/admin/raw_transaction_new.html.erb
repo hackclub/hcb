@@ -15,7 +15,7 @@
     <div class="field">
       <%= form.label :unique_bank_identifier, "Bank account" %>
       <%= form.collection_select :unique_bank_identifier, @bank_identifiers, :to_s, :to_s,
-            { include_blank: "Select a bank account", selected: params[:unique_bank_identifier] },
+            { include_blank: "Select a bank account", selected: params[:unique_bank_identifier] || "FSMAIN" },
             { required: true } %>
     </div>
 

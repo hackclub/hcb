@@ -72,6 +72,24 @@ RSpec.describe AdminController, type: :controller do
         expect(response.body).to include(%(id="#{frame_id}"))
         expect(response.body).not_to include("HCB Admin")
       end
+
+      # A form that submits inside the popover's frame gets a redirect with no
+      # matching frame, and the popover shows "Content missing".
+      it "submits every non-GET form out of the popover's frame" do
+        transfer = build_transfer(kind)
+        request.headers["Turbo-Frame"] = "#{transfer.class.name.underscore}_process_#{transfer.id}"
+
+        get action, params: { id: transfer.id }
+
+        trapped = Nokogiri::HTML(response.body).css("form").reject do |form|
+          form["method"].to_s.downcase == "get" ||
+            form["data-controller"] == "form" || # answered with a turbo stream
+            form["data-turbo-frame"] == "_top" ||
+            form.css("[type=submit], button:not([type=button])").all? { |submitter| submitter["data-turbo-frame"] == "_top" }
+        end
+
+        expect(trapped.map { |form| form["action"] }).to be_empty
+      end
     end
   end
 
