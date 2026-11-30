@@ -17,7 +17,7 @@ RSpec.describe PopoverHelper, type: :helper do
       [WiseTransfer, "Wise transfer", "wise_transfer_process_7", "wise_transfer_process", with_currency],
       [PaypalTransfer, "PayPal transfer", "paypal_transfer_process_7", "paypal_transfer_process", { amount_cents: 12_345 }],
       [IncreaseCheck, "Check", "increase_check_process_7", "increase_check_process", usd],
-      [Disbursement, "Transfer", "disbursement_process_7", "disbursement_process", usd],
+      [Disbursement, "Disbursement", "disbursement_process_7", "disbursement_process", usd],
       [Invoice, "Invoice", "invoice_process_7", "invoice_process", { item_amount: 12_345 }],
     ].each do |klass, label, frame_id, route_segment, attrs|
       it "points the popover at #{klass.name}'s process screen" do

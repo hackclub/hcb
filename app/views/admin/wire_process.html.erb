@@ -4,7 +4,9 @@
 <% hcb_code = wire.local_hcb_code %>
 <% state, state_badge = if wire.pending?
                           ["Pending review", "bg-pending"]
-                        elsif wire.rejected? || wire.failed?
+                        elsif wire.rejected?
+                          ["Rejected", "bg-error"]
+                        elsif wire.failed?
                           ["Failed", "bg-error"]
                         else
                           [wire.aasm.current_state.to_s.humanize, "bg-muted"]
@@ -25,7 +27,7 @@
       <% if wire.column_id.present? %>
         <%= link_to(external_url("https://dashboard.column.com/app/transfers/edit/intl-wire/#{wire.column_id}"), class: "btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0", target: "_blank") do %>
           <%= inline_icon "column" %>
-          Column
+          Column <span class="font-mono opacity-75"><%= wire.column_id %></span>
         <% end %>
       <% end %>
       <% transaction_popover = admin_popover_data_for(wire) %>
@@ -91,7 +93,7 @@
 
           <div class="field">
             <label class="bold">Transaction category</label>
-            <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt } %>
+            <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt, admin_context: true } %>
           </div>
 
           <%= form_with(model: false, local: true, url: send_wire_path(wire), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>

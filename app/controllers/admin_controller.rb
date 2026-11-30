@@ -697,7 +697,7 @@ class AdminController < Admin::BaseController
 
     ach_transfer.approve!(current_user)
 
-    redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
+    redirect_back_or_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue Faraday::Error => e
     redirect_to ach_start_approval_admin_path(params[:id]), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }
   rescue => e
@@ -725,7 +725,7 @@ class AdminController < Admin::BaseController
     ach_transfer.mark_rejected!(current_user)
     ach_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
+    redirect_back_or_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue => e
     redirect_to ach_start_approval_admin_path(params[:id]), flash: { error: e.message }
   end
@@ -743,7 +743,7 @@ class AdminController < Admin::BaseController
 
     disbursement.approve_by_admin(current_user)
 
-    redirect_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_back_or_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Pundit::NotAuthorizedError
     raise
   rescue => e
@@ -759,7 +759,7 @@ class AdminController < Admin::BaseController
 
     disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_back_or_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Pundit::NotAuthorizedError
     raise
   rescue => e

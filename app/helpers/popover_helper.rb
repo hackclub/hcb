@@ -120,27 +120,30 @@ module PopoverHelper
   # when requested inside the popover (see `render(layout: !turbo_frame_request?)`),
   # and still works as a full page — which is what the popover's pop-out link
   # goes to.
-  ADMIN_PROCESS_LABELS = {
-    "AchTransfer"    => "ACH transfer",
-    "Wire"           => "Wire",
-    "WiseTransfer"   => "Wise transfer",
-    "PaypalTransfer" => "PayPal transfer",
-    "IncreaseCheck"  => "Check",
-    "Disbursement"   => "Transfer",
-    "Invoice"        => "Invoice",
+  # Each transfer type an admin can review in a popover: what to call it, and
+  # the route helper for its process screen. Add a type here to give its table
+  # rows a Process popover.
+  ADMIN_PROCESS_SCREENS = {
+    "AchTransfer"    => { label: "ACH transfer", path: :ach_start_approval_admin_path },
+    "Wire"           => { label: "Wire", path: :wire_process_admin_path },
+    "WiseTransfer"   => { label: "Wise transfer", path: :wise_transfer_process_admin_path },
+    "PaypalTransfer" => { label: "PayPal transfer", path: :paypal_transfer_process_admin_path },
+    "IncreaseCheck"  => { label: "Check", path: :increase_check_process_admin_path },
+    "Disbursement"   => { label: "Disbursement", path: :disbursement_process_admin_path },
+    "Invoice"        => { label: "Invoice", path: :invoice_process_admin_path },
   }.freeze
-  private_constant :ADMIN_PROCESS_LABELS
+  private_constant :ADMIN_PROCESS_SCREENS
 
   def admin_process_popover_data(transfer)
     return {} unless admin_popovers_enabled?
 
-    label = ADMIN_PROCESS_LABELS[transfer.class.name]
-    return {} if label.nil?
+    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+    return {} if screen.nil?
 
     path = admin_process_path(transfer)
 
     popover_data(
-      title: "#{label} ##{transfer.id} · #{admin_process_amount(transfer)}",
+      title: "#{screen[:label]} ##{transfer.id} · #{admin_process_amount(transfer)}",
       subtitle: admin_popover_subtitle(transfer),
       src: path,
       frame_id: admin_process_frame_id(transfer),
@@ -170,15 +173,8 @@ module PopoverHelper
   end
 
   def admin_process_path(transfer)
-    case transfer
-    when ::AchTransfer then ach_start_approval_admin_path(transfer)
-    when ::Wire then wire_process_admin_path(transfer)
-    when ::WiseTransfer then wise_transfer_process_admin_path(transfer)
-    when ::PaypalTransfer then paypal_transfer_process_admin_path(transfer)
-    when ::IncreaseCheck then increase_check_process_admin_path(transfer)
-    when ::Disbursement then disbursement_process_admin_path(transfer)
-    when ::Invoice then invoice_process_admin_path(transfer)
-    end
+    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+    public_send(screen[:path], transfer) if screen
   end
 
   def legal_entity_popover_data(legal_entity)

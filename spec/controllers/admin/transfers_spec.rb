@@ -152,7 +152,7 @@ RSpec.describe AdminController, type: :controller do
 
   end
 
-  describe "destructive actions still ask for confirmation" do
+  describe "destructive actions ask for confirmation" do
     def confirm_for(selector)
       element = page.at_css(selector)
       expect(element).to be_present, "nothing matched #{selector}"
@@ -170,7 +170,7 @@ RSpec.describe AdminController, type: :controller do
 
       expect(confirm_for(submit_in(ach_approve_admin_path(transfer)))).to include("cannot be un-sent")
       expect(confirm_for("button[formaction='#{ach_send_realtime_admin_path(transfer)}']")).to include("$1 fee")
-      expect(confirm_for(submit_in(ach_reject_admin_path(transfer)))).to include("Mark as rejected?")
+      expect(confirm_for(submit_in(ach_reject_admin_path(transfer)))).to include("The organizer will see your reason.")
     end
 
     it "on wire send and reject" do
@@ -179,7 +179,7 @@ RSpec.describe AdminController, type: :controller do
       get :wire_process, params: { id: wire.id }
 
       expect(confirm_for(submit_in(send_wire_path(wire)))).to be_present
-      expect(confirm_for(submit_in(reject_wire_path(wire)))).to include("Mark as rejected?")
+      expect(confirm_for(submit_in(reject_wire_path(wire)))).to include("The organizer will see your reason.")
     end
 
     it "on wise reject and mark failed" do
@@ -187,7 +187,7 @@ RSpec.describe AdminController, type: :controller do
 
       get :wise_transfer_process, params: { id: transfer.id }
 
-      expect(confirm_for(submit_in(reject_wise_transfer_path(transfer)))).to include("Mark as rejected?")
+      expect(confirm_for(submit_in(reject_wise_transfer_path(transfer)))).to include("The organizer will see your reason.")
       expect(confirm_for(submit_in(mark_failed_wise_transfer_path(transfer)))).to include("Mark as failed?")
     end
 
@@ -197,7 +197,7 @@ RSpec.describe AdminController, type: :controller do
       get :increase_check_process, params: { id: check.id }
 
       expect(confirm_for(submit_in(approve_increase_check_path(check)))).to be_present
-      expect(confirm_for(submit_in(reject_increase_check_path(check)))).to include("Mark as rejected?")
+      expect(confirm_for(submit_in(reject_increase_check_path(check)))).to include("The organizer will see your reason.")
     end
 
     it "on PayPal reject" do
@@ -205,7 +205,7 @@ RSpec.describe AdminController, type: :controller do
 
       get :paypal_transfer_process, params: { id: transfer.id }
 
-      expect(confirm_for(submit_in(reject_paypal_transfer_path(transfer)))).to include("Mark as rejected?")
+      expect(confirm_for(submit_in(reject_paypal_transfer_path(transfer)))).to include("The organizer will see your reason.")
     end
 
     it "on disbursement reject" do

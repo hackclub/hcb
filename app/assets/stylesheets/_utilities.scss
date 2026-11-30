@@ -135,22 +135,6 @@ $shades: (
   }
 }
 
-// Row highlights from the old admin.scss, kept working while admin tables are
-// moved onto the shades above. Delete once nothing uses them.
-.admin-bg-pending {
-  @extend .shade-yellow;
-}
-.admin-bg-transit {
-  @extend .shade-cyan;
-}
-.admin-bg-orange {
-  @extend .shade-orange;
-}
-.admin-bg-red,
-.admin-bg-warning {
-  @extend .shade-red;
-}
-
 .transaction--positive {
   @extend .shade-green;
 }

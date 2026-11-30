@@ -62,7 +62,7 @@
 
           <div class="field">
             <label class="bold">Transaction category</label>
-            <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt } %>
+            <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt, admin_context: true } %>
           </div>
 
           <%= form_with(model: false, local: true, url: approve_increase_check_path(check), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>

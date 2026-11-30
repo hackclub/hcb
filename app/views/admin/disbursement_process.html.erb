@@ -1,4 +1,4 @@
-<% title "Transfer ##{@disbursement.id}" %>
+<% title "Disbursement ##{@disbursement.id}" %>
 
 <% disbursement = @disbursement %>
 <% transactions = disbursement.transactions_helper %>
@@ -11,6 +11,7 @@
       <span class="badge <%= state_badge %> ml-0"><%= disbursement.state_text %></span>
       <span class="flex-grow"></span>
       <% if disbursement.local_hcb_code %>
+        <code class="text-sm muted"><%= disbursement.local_hcb_code.hcb_code %></code>
         <%= link_to hcb_code_path(disbursement.local_hcb_code), class: "btn btn-small bg-muted flex-shrink-0", data: admin_popover_data_for(disbursement) do %>
           <%= inline_icon "payment-transfer" %>
           Transaction
@@ -20,7 +21,7 @@
 
     <div class="flex flex-col gap-4 min-w-0">
       <section class="card flex flex-col gap-3.5 overflow-visible">
-        <h3 class="eyebrow m-0">Transfer</h3>
+        <h3 class="eyebrow m-0">Disbursement</h3>
 
         <div class="details m0">
           <% from = link_to(disbursement.source_event.name, disbursement.source_event, target: "_top") %>
@@ -57,7 +58,7 @@
         </section>
       <% elsif disbursement.pending? %>
         <% if can_reject %>
-          <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement) %>
+          <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement" %>
         <% else %>
           <section class="card flex flex-col gap-3.5 overflow-visible">
             <p class="m0 muted">You don't have permission to reject this transfer.</p>
@@ -77,7 +78,7 @@
           <% if can_approve %>
             <div class="flex flex-wrap items-center gap-2">
               <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(disbursement), method: :post, class: "contents", data: { turbo_frame: "_top" }) do %>
-                <%= button_tag "Approve transfer", name: nil, class: "btn bg-success" %>
+                <%= button_tag "Approve disbursement", name: nil, class: "btn bg-success" %>
               <% end %>
             </div>
           <% else %>
@@ -86,7 +87,7 @@
         </section>
 
         <% if can_reject %>
-          <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement) %>
+          <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement" %>
         <% else %>
           <section class="card flex flex-col gap-3.5 overflow-visible">
             <p class="m0 muted">You don't have permission to reject this transfer.</p>
