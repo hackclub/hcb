@@ -7,7 +7,7 @@
     Team
     <%= badge_for @all_positions.size, class: "bg-muted" %>
     <% admin_tool("p0 badge", "span") do %>
-      <%= badge_for "#{@all_positions.count { |op| op.user.is_teenager? && op.user.active? }} active teenagers (30d)", class: "bg-muted ml0" %>
+      <%= badge_for "#{@all_positions.where(user: User.active_teenager).count} active teenagers (30d)", class: "bg-muted ml0" %>
     <% end %>
   </span>
 
@@ -21,11 +21,11 @@
       <% end %>
     <% end %>
   <% elsif organizer_signed_in? %>
-    <%= pop_icon_to "email", "mailto:#{@all_positions.map { |op| op.user.email_address_with_name }.join(",")}" %>
+    <%= pop_icon_to "email", "mailto:#{@all_positions.includes(:user).map { |op| op.user.email_address_with_name }.join(",")}" %>
   <% end %>
 
   <% if policy(@event).can_invite_user? %>
-    <%= link_to new_event_organizer_position_invite_path(event_id: @event.slug), class: "btn bg-success", data: { behavior: "modal_trigger", modal: "invite_member" }, disabled: !organizer_signed_in?(as: :manager) do %>
+    <%= link_to new_event_organizer_position_invite_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "invite_member" }, disabled: !policy(@event).can_invite_user? do %>
       <%= inline_icon "member-add" %>
       Invite
     <% end %>
@@ -70,7 +70,7 @@
     <% ["all", "readers", "members", "managers"].each do |filter| %>
       <%= link_to filter.capitalize, "?filter=#{filter}#{'&view=list' if @view == 'list'}#{"&q=#{params[:q]}" if params[:q]}", class: "filterbar__item", "aria-selected": params[:filter] == filter || !params[:filter] && filter == "all", role: "tab" %>
     <% end %>
-    <% if auditor_signed_in? %>
+    <% admin_tool("flex-shrink-0", "span") do %>
       <%= link_to "Active teenagers", "?filter=active_teenagers#{'&view=list' if @view == 'list'}#{"&q=#{params[:q]}" if params[:q]}", class: "filterbar__item", "aria-selected": params[:filter] == "active_teenagers", role: "tab" %>
     <% end %>
   </div>
@@ -84,7 +84,7 @@
           <th>Date invited</th>
           <th>Name</th>
           <th>Role</th>
-          <th>Contact</th>
+          <th class="text-right">Contact</th>
           <th><%# spending controls and remove buttons %></th>
         </tr>
       </thead>
@@ -122,11 +122,10 @@
   </h2>
   <ul class="grid grid--narrow text-left w-full mt-2">
     <% @invite_requests.each do |invite_request| %>
-      <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="approve_invite_request_<%= invite_request.hashid %>">
-        <%= modal_header "Approve invite request" %>
+      <%= modal "Approve invite request", id: "approve_invite_request_#{invite_request.hashid}" do %>
 
         <%= render "organizer_position_invite/requests/approval_form", invite_request: %>
-      </section>
+      <% end %>
       <li class="overflow-visible card card--hover flex flex-row justify-between items-center gap-2">
         <span class="w-full flex gap-2 items-center align-middle">
           <%= user_mention invite_request.requester %>
@@ -135,7 +134,6 @@
                           approve_request_path(invite_request),
                           class: "success tooltipped tooltipped--w h-8 w-8",
                           data: {
-                            behavior: "modal_trigger",
                             modal: "approve_invite_request_#{invite_request.hashid}",
                           },
                           'aria-label': "Approve",
@@ -187,9 +185,8 @@
 <% end %>
 
 <% if policy(@event).can_invite_user? %>
-  <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="invite_member">
-    <%= modal_header "Invite a team member" %>
+  <%= modal "Invite a team member", id: "invite_member" do %>
     <%= render "organizer_position_invites/form", invite: OrganizerPositionInviteService::Create.new(event: @event).model %>
     <%= render "events/invite_links_section", event: @event, invite_links: @invite_links %>
-  </section>
+  <% end %>
 <% end %>
