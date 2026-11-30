@@ -637,7 +637,7 @@ class AdminController < Admin::BaseController
 
   def stripe_card_personalization_design_create
     if params[:logo].blank?
-      return redirect_to stripe_card_personalization_design_new_admin_index_path,
+      return redirect_to stripe_card_personalization_design_new_admin_index_path(name: params[:name], color: params[:color]),
                          flash: { error: "A PNG logo is required." }
     end
 
@@ -651,7 +651,8 @@ class AdminController < Admin::BaseController
     redirect_to stripe_card_personalization_designs_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
   rescue => e
     Rails.error.report(e)
-    redirect_to stripe_card_personalization_design_new_admin_index_path, flash: { error: e.message }
+    redirect_to stripe_card_personalization_design_new_admin_index_path(name: params[:name], color: params[:color]),
+                flash: { error: e.message }
   end
 
   def ach_start_approval
@@ -1209,7 +1210,7 @@ class AdminController < Admin::BaseController
 
     unless @invoice.open?
       return redirect_to invoice_process_admin_path(@invoice),
-                         flash: { error: "This invoice is already #{@invoice.state_text.downcase}." }
+                         flash: { error: "Only open invoices can be marked paid. This one is #{@invoice.status.to_s.humanize(capitalize: false)}." }
     end
 
     ::InvoiceService::MarkPaid.new(

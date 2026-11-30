@@ -39,7 +39,7 @@ RSpec.describe AdminController, type: :controller do
       post :invoice_mark_paid, params: { id: 7, reason: "check" }
 
       expect(response).to redirect_to(invoice_process_admin_path(invoice))
-      expect(flash[:error]).to include("already")
+      expect(flash[:error]).to eq("Only open invoices can be marked paid. This one is paid.")
     end
 
     it "surfaces a service failure instead of 500ing, and still reports it" do

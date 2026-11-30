@@ -26,7 +26,7 @@ RSpec.describe AdminController, type: :controller do
     it "sends the admin back with an error when the logo is missing" do
       post :stripe_card_personalization_design_create, params: { name: "Sapphire", color: "white" }
 
-      expect(response).to redirect_to(stripe_card_personalization_design_new_admin_index_path)
+      expect(response).to redirect_to(stripe_card_personalization_design_new_admin_index_path(name: "Sapphire", color: "white"))
       expect(flash[:error]).to eq("A PNG logo is required.")
     end
 
@@ -54,7 +54,7 @@ RSpec.describe AdminController, type: :controller do
         logo: fixture_file_upload(Rails.root.join("spec/fixtures/files/receipt.png"), "image/png"),
       }
 
-      expect(response).to redirect_to(stripe_card_personalization_design_new_admin_index_path)
+      expect(response).to redirect_to(stripe_card_personalization_design_new_admin_index_path(name: "Sapphire", color: "white"))
       expect(flash[:error]).to eq("Stripe said no")
     end
   end
