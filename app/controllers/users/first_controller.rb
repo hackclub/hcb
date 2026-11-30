@@ -12,49 +12,6 @@ module Users
       return redirect_to welcome_first_index_path unless signed_in?(allow_unverified: true) && current_user(allow_unverified: true).affiliations.any?
 
       load_team_community
-
-      @advisor_email_body = <<~EMAIL
-        At Championships this year, I met a couple of engineers from a nonprofit, Hack Club. They run a service called HCB and they pitch it as "the ultimate booster club for FRC, FTC, and FLL teams."
-
-        The service includes non-profit status, debit cards, and online donations. It also makes it easier to receive grants.
-
-        Here's a website with more information: https://hackclub.com/fiscal-sponsorship/first/. Seems like it'd be good fit for our team!
-      EMAIL
-
-      @advisor_email_subject = "Booster club for our robotics team"
-      @advisor_email_cc = "hcb-raffles@hackclub.com"
-
-      compose_params = { cc: @advisor_email_cc, subject: @advisor_email_subject, body: @advisor_email_body }
-      @gmail_compose_url = "https://mail.google.com/mail/?#{URI.encode_www_form(view: "cm", fs: 1, cc: @advisor_email_cc, su: @advisor_email_subject, body: @advisor_email_body)}"
-      @outlook_compose_url = "https://outlook.office.com/mail/deeplink/compose?#{URI.encode_www_form(compose_params)}"
-      @mailto_compose_url = "mailto:?#{compose_params.map { |k, v| "#{k}=#{v.gsub("\n", "%0A")}" }.join("&")}"
-      @copy_email_text = "To: <your advisor>\nCC: #{@advisor_email_cc}\nSubject: #{@advisor_email_subject}\n\n#{@advisor_email_body}"
-    end
-
-    def request_org_invite
-      if Date.current >= Date.new(2026, 5, 3)
-        redirect_to first_index_path, flash: { error: "This feature is no longer available." } and return
-      end
-
-      user = current_user(allow_unverified: true)
-      event = Event::Affiliation.matching_first_event_for(user)
-
-      unless Event::Affiliation.eligible_to_request_invite?(user, event)
-        redirect_to first_index_path, flash: { error: "You're not eligible to request to join this organization." } and return
-      end
-
-      if event.organizer_position_invite_requests.pending.exists?(requester_id: user.id)
-        redirect_to first_index_path, flash: { warning: "You already have a pending request." } and return
-      end
-
-      ActiveRecord::Base.transaction do
-        # The link exists only to satisfy the Request → Link FK; it expires
-        # immediately so it can't be reused as a join URL.
-        link = event.organizer_position_invite_links.create!(creator: user, expires_in: 0)
-        OrganizerPositionInvite::Request.create!(requester: user, link:)
-      end
-
-      redirect_to first_index_path, flash: { success: "Request sent! Your team member will review it." }
     end
 
     def team
@@ -176,31 +133,21 @@ module Users
 
       @first_affiliation = affiliation
       @team_event = Event::Affiliation.matching_first_event_for(user)
+      return if @team_event
 
-      if @team_event
-        positions_scope = @team_event.organizer_positions.where(deleted_at: nil).where.not(user_id: user.id)
-        @team_org_members = User
-                            .joins(:organizer_positions)
-                            .merge(positions_scope)
-                            .order(Arel.sql("users.verified DESC NULLS LAST, organizer_positions.role DESC, organizer_positions.created_at DESC"))
-                            .limit(5)
-                            .to_a
-        @team_org_members_total = positions_scope.count
-      else
-        peer_user_ids = Event::Affiliation
-                        .where(affiliable_type: "User", name: "first")
-                        .where("metadata ->> 'league' = ?", affiliation.league)
-                        .where("metadata ->> 'team_number' = ?", affiliation.team_number)
-                        .where.not(affiliable_id: user.id)
-                        .pluck(:affiliable_id)
+      peer_user_ids = Event::Affiliation
+                      .where(affiliable_type: "User", name: "first")
+                      .where("metadata ->> 'league' = ?", affiliation.league)
+                      .where("metadata ->> 'team_number' = ?", affiliation.team_number)
+                      .where.not(affiliable_id: user.id)
+                      .pluck(:affiliable_id)
 
-        @teammates = User
-                     .where(id: peer_user_ids)
-                     .order(Arel.sql("verified DESC NULLS LAST, created_at DESC"))
-                     .limit(5)
-                     .to_a
-        @teammates_total = peer_user_ids.size
-      end
+      @teammates = User
+                   .where(id: peer_user_ids)
+                   .order(Arel.sql("verified DESC NULLS LAST, created_at DESC"))
+                   .limit(5)
+                   .to_a
+      @teammates_total = peer_user_ids.size
     end
 
   end

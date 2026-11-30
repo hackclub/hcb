@@ -112,16 +112,6 @@ class Event
            .exists?
     end
 
-    # True when the user has a matching FIRST affiliation with the event AND
-    # is not already an organizer of it. Used to gate both the "Request to
-    # join" UI and the controller endpoint that creates the invite request.
-    def self.eligible_to_request_invite?(user, event)
-      return false if user.nil? || event.nil?
-      return false if event.users.exists?(id: user.id)
-
-      first_affiliation_matches?(user, event)
-    end
-
     TBA_BASE_URL = "https://www.thebluealliance.com/api/v3"
 
     def self.tba_lookup(league, team_number)
