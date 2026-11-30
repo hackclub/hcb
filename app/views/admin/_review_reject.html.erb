@@ -6,7 +6,7 @@
   <%= form_with(model: false, local: true, url:, method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
     <div class="field">
       <%= form.label :comment, "Reason" %>
-      <span class="block text-[0.8125rem] leading-snug opacity-60">Shared with the organizer, so explain why. Markdown supported.</span>
+      <span class="block text-sm muted leading-snug">Shared with the organizer, so explain why. Markdown supported.</span>
       <%= form.text_area :comment, rows: 3 %>
     </div>
 

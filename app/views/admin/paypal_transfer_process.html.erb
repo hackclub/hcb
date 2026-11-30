@@ -61,7 +61,7 @@
         <section class="card flex flex-col gap-3.5 overflow-visible">
           <h3 class="eyebrow m-0">Send</h3>
 
-          <span class="block text-[0.8125rem] leading-snug opacity-60">
+          <span class="block text-sm muted leading-snug">
             HCB doesn't send PayPal transfers programmatically — send it yourself, then record it here.
           </span>
 
@@ -79,7 +79,7 @@
       <% if transfer.may_mark_failed? %>
         <section class="card flex flex-col gap-3.5 overflow-visible">
           <h3 class="eyebrow m-0">Failed</h3>
-          <span class="block text-[0.8125rem] leading-snug opacity-60">Use this if PayPal rejected or returned the payment.</span>
+          <span class="block text-sm muted leading-snug">Use this if PayPal rejected or returned the payment.</span>
 
           <div>
             <%= button_to "Mark as failed", mark_failed_paypal_transfer_path(transfer), class: "btn btn--destroy", form_class: "contents", data: { turbo_frame: "_top" } %>

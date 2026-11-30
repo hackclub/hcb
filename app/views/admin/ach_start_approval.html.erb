@@ -122,7 +122,7 @@
           <% end %>
 
           <% if transfer.scheduled_on.present? %>
-            <span class="block text-[0.8125rem] leading-snug opacity-60">
+            <span class="block text-sm muted leading-snug">
               Once approved, this transfer sends automatically on <%= transfer.scheduled_on.strftime("%B %-d, %Y") %>.
             </span>
           <% end %>
