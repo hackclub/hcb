@@ -24,5 +24,16 @@ RSpec.describe AdminController, type: :controller do
       home = Nokogiri::HTML(response.body).at_css("a[href='/admin']")
       expect(home["aria-current"]).to eq("page")
     end
+
+    it "renders recent activity, skipping activities whose record was deleted" do
+      event = create(:event, name: "Orpheus Hacks")
+      PublicActivity::Activity.create!(trackable: event, key: "event.create", owner: create(:user))
+      PublicActivity::Activity.create!(trackable_type: "Event", trackable_id: 0, key: "event.create")
+
+      get :index
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Orpheus Hacks")
+    end
   end
 end
