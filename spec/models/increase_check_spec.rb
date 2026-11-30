@@ -36,5 +36,13 @@ RSpec.describe IncreaseCheck do
 
       expect(transfer.ledger).to eq(new_event.ledger)
     end
+
+    it "is invalid without a ledger" do
+      transfer = create_transfer
+      transfer.ledger = nil
+
+      expect(transfer).not_to be_valid
+      expect(transfer.errors[:ledger]).to include("must exist")
+    end
   end
 end
