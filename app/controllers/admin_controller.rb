@@ -1714,12 +1714,8 @@ class AdminController < Admin::BaseController
 
   private
 
-  # Where to send an admin after approving/rejecting an organization. The review
-  # modal is opened from the organizations table and passes the table's URL so
-  # the admin lands back on the same page of results, filters intact.
-  # The event process page is rendered inside a popover on the admin index
-  # pages, so we send the admin back where they came from. Only same-host paths
-  # are honoured; anything else falls back to the process page itself.
+  # Sends the admin back to the organizations table they reviewed from, filters
+  # intact. Only same-host paths are honoured; anything else uses the process page.
   def event_process_return_path
     fallback = event_process_admin_path(@event)
     return_to = params[:return_to].presence
