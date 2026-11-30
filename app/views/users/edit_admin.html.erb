@@ -114,6 +114,13 @@
             <%= form.submit "Suppress card locking", data: { turbo_confirm: "Pause card locking for this user and unlock their cards now?" } %>
           </div>
         <% end %>
+        <% if @user.card_locking_suppressed? %>
+          <%= form_with url: card_locking_suppression_user_path(@user), method: :delete, data: { turbo_frame: "_top" } do |form| %>
+            <div class="actions flex">
+              <%= form.submit "Clear suppression", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
+            </div>
+          <% end %>
+        <% end %>
       <% end %>
     </section>
   <% end %>

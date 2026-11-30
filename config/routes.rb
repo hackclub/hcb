@@ -186,6 +186,7 @@ Rails.application.routes.draw do
       post "unimpersonate"
 
       post "suppress_card_locking", to: "users#suppress_card_locking"
+      delete "card_locking_suppression", to: "users#clear_card_locking_suppression"
 
       post "reset_billing_address", to: "users#reset_billing_address"
       post "update_admin_transfer_limit", to: "governance/admin/transfer/limits#update"
