@@ -823,7 +823,8 @@ class EventsController < ApplicationController
       all_transfers = [@payments]
     end
 
-    @transfers = Kaminari.paginate_array(all_transfers.flatten.sort_by { |o| o.created_at }.reverse!).page(params[:page]).per(safe_per(100))
+    @transfers = Kaminari.paginate_array(sorted_payments(all_transfers.flatten)).page(params[:page]).per(safe_per(100))
+    @table_columns = PAYMENT_COLUMNS
 
     @filter_options = transfer_filter_options
     helpers.validate_filter_options(@filter_options, params)
@@ -1771,6 +1772,52 @@ class EventsController < ApplicationController
   # ever shown to organizers, so a search that matched on them would confirm,
   # to anyone who can view a public organization, that a given address was
   # paid. Everyone else only searches the recipient's name.
+  PAYMENT_COLUMNS = [
+    { key: "status", sort_by: ->(t) { t.state_text.to_s.downcase } },
+    { key: "created_at", display: "Date", default: true, sort_by: ->(t) { t.created_at } },
+    {
+      key: "recipient",
+      display: "To",
+      sort_by: lambda do |t|
+        name = t.is_a?(Disbursement::Outgoing) ? t.destination_event.name : (t.try(:name) || t.payee.display_name)
+        name.to_s.downcase
+      end
+    },
+    {
+      key: "purpose",
+      display: "For",
+      sort_by: lambda do |t|
+        purpose = t.is_a?(Disbursement::Outgoing) ? t.name : (t.try(:payment_for) || t.try(:purpose))
+        purpose.to_s.downcase
+      end
+    },
+    {
+      key: "amount",
+      right: true,
+      sort_by: lambda do |t|
+        cents = case t
+                when Wire then t.usd_amount_cents
+                when WiseTransfer then t.usd_amount_cents_or_quoted
+                when PaypalTransfer, Payment then t.amount_cents
+                else t.amount
+                end
+        cents.to_i.abs
+      end
+    },
+  ].freeze
+  private_constant :PAYMENT_COLUMNS
+
+  # Payments span several models, so they're sorted in memory rather than with
+  # `sorted_relation`. Ties fall back to newest first.
+  def sorted_payments(transfers)
+    default_column = PAYMENT_COLUMNS.find { |c| c[:default] }
+    column = (PAYMENT_COLUMNS.find { |c| c[:key] == params[:sort] } if organizer_signed_in?) || default_column
+    direction = organizer_signed_in? && params[:direction] == "asc" ? :asc : :desc
+
+    sorted = transfers.sort_by { |t| [column[:sort_by].call(t), t.created_at] }
+    direction == :desc ? sorted.reverse : sorted
+  end
+
   def search_recipients(relation)
     if organizer_signed_in?
       relation.search_recipient(params[:q])
