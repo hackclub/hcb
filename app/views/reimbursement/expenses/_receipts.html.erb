@@ -4,23 +4,18 @@
     <%= form_with(url: receipts_path, method: :post, class: "w-100 h-100 flex flex-col justify-center reimbursement-dropzone",
       data: {
         turbo: "true",
-        controller: "file-drop form",
-        action: expense.report.locked? ? "" : "
+        controller: "file-drop form uploading",
+        "uploading-button-value" => "upload-receipt-button",
+        "uploading-icon-value" => "⌛",
+        action: "submit->uploading#start" + (expense.report.locked? ? "" : "
           dragover->file-drop#dragover
           drop->file-drop#drop
           dragenter->file-drop#dragenter
           dragleave->file-drop#dragleave
-        ",
+        "),
         "file-drop-target" => "dropzone",
         "file-drop-title-value" => "Add receipt"
-      }.compact, html: {
-        onsubmit: "
-          const button = $('#upload-receipt-button', this);
-          $('span', button).text('Uploading...');
-          $('b', button).text('⌛');
-          button.attr('disabled', 'disabled');
-        "
-      }) do |form| %>
+      }.compact) do |form| %>
       <% if expense.is_fee? %>
         <p class="my-0">This fee is imposed by Wise to process your transaction. <%= link_to "Learn more about Wise on HCB →", "https://help.hcb.hackclub.com/article/65-wise" %></p>
       <% elsif expense.receipts.any? %>
@@ -33,7 +28,7 @@
                   <%= inline_icon "cloud-upload" %>
                   <span>Upload</span>
                 </label>
-                <%= link_to my_receipts_upload_path(current_user), class: "w-full flex-grow h-full flash flex items-center justify-center", style: "transform: scale(1)!important; color: #c44355; background-color: rgba(236, 55, 80, 0.13); box-shadow: none;", data: { behavior: "modal_trigger", modal: "link_receipt_#{instance}" } do %>
+                <%= link_to my_receipts_upload_path(current_user), class: "w-full flex-grow h-full flash flex items-center justify-center", style: "transform: scale(1)!important; color: #c44355; background-color: rgba(236, 55, 80, 0.13); box-shadow: none;", data: { modal: "link_receipt_#{instance}" } do %>
                   <%= inline_icon "payment-docs" %>
                   <span>Receipt Bin</span>
                 <% end %>
@@ -50,7 +45,7 @@
               <span>Upload</span>
             </label>
           </span>
-          <%= link_to my_receipts_upload_path(current_user), class: "btn bg-primary m1 max-h-auto h-auto", data: { behavior: "modal_trigger", modal: "link_receipt_#{instance}" } do %>
+          <%= link_to my_receipts_upload_path(current_user), class: "btn bg-primary m1 max-h-auto h-auto", data: { modal: "link_receipt_#{instance}" } do %>
             <%= inline_icon "payment-docs" %>
             <span>Select from Receipt Bin</span>
           <% end %>
@@ -75,9 +70,8 @@
     <% end %>
   </div>
 <% end %>
-<section class="modal modal--huge modal--scroll bg-snow" data-behavior="modal" role="dialog" id="link_receipt_<%= instance %>">
-  <%= modal_header "Select receipt" %>
-  <%= turbo_frame_tag "link_modal_#{expense.id}", src: link_modal_receipts_path(receiptable_type: "Reimbursement::Expense", receiptable_id: expense.id, streams: false) do %>
+<%= modal "Select receipt", id: "link_receipt_#{instance}", size: :huge do %>
+  <%= turbo_frame_tag dom_id(expense, :link_modal), src: link_modal_receipts_path(receiptable_type: "Reimbursement::Expense", receiptable_id: expense.id, streams: false), loading: :lazy do %>
     <strong>Loading...</strong>
   <% end %>
-</section>
+<% end %>
