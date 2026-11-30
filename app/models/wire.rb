@@ -31,7 +31,7 @@
 #  updated_at                :datetime         not null
 #  column_id                 :text
 #  event_id                  :bigint           not null
-#  ledger_id                 :bigint
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  user_id                   :bigint           not null
 #
