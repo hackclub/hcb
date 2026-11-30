@@ -1,12 +1,11 @@
 <% title "Common documents" %>
 
+<%# Only auditors reach this page, in the admin layout, so it needs no admin_tool frame. %>
 <% content_for(:admin_actions) do %>
-  <% admin_tool("w-fit") do %>
-    <%= link_to "Upload a common document",
-    new_document_path,
-    class: "btn bg-success my0",
-    disabled: !admin_signed_in? %>
-  <% end %>
+  <%= link_to "Upload a common document",
+  new_document_path,
+  class: "btn bg-success my0",
+  disabled: !admin_signed_in? %>
 <% end %>
 
 <p>
