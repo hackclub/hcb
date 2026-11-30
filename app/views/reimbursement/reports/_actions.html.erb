@@ -141,20 +141,20 @@
             <% if report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
               <% if user == current_user %>
                 <% button_hint = capture do %>
-                  <span class="bold">Warning:</span> your local bank transfer was rejected. Please review and update your bank details in payout settings (no Wise account needed), and HCB will retry the payment.
+                  <span class="bold warning">Warning:</span> your local bank transfer was rejected. Please review and update your bank details in payout settings (no Wise account needed), and HCB will retry the payment.
                 <% end %>
               <% else %>
                 <% button_hint = capture do %>
-                  <span class="bold">Warning:</span> <%= user.first_name %>'s local bank transfer was rejected. Please ask them to review and update their bank details in payout settings (no Wise account needed), and HCB will retry the payment.
+                  <span class="bold warning">Warning:</span> <%= user.first_name %>'s local bank transfer was rejected. Please ask them to review and update their bank details in payout settings (no Wise account needed), and HCB will retry the payment.
                 <% end %>
               <% end %>
             <% elsif user == current_user %>
               <% button_hint = capture do %>
-                <span class="bold">Warning:</span> your <%= report.payout_method&.human_kind || "payout" %> information was flagged as invalid, please edit your payout settings and HCB will retry the payment.
+                <span class="bold warning">Warning:</span> your <%= report.payout_method&.human_kind || "payout" %> information was flagged as invalid, please edit your payout settings and HCB will retry the payment.
               <% end %>
             <% else %>
               <% button_hint = capture do %>
-                <span class="bold">Warning:</span> <%= user.first_name %>'s <%= report.payout_method&.human_kind || "payout" %> information was flagged as invalid, please ask them to edit their payout settings and HCB will retry the payment.
+                <span class="bold warning">Warning:</span> <%= user.first_name %>'s <%= report.payout_method&.human_kind || "payout" %> information was flagged as invalid, please ask them to edit their payout settings and HCB will retry the payment.
               <% end %>
             <% end %>
           <% end %>

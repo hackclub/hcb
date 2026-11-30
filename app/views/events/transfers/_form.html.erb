@@ -6,9 +6,9 @@
   <div>
     <div hidden="<%= selected_step != "home" %>">
       <fieldset>
-        <legend class="heading h2 pb2">What type of transfer?</legend>
+        <legend class="heading h2 pb-1 mb-3">What type of transfer?</legend>
 
-        <p class="eyebrow text-xs mt-1 mb-3">United States</p>
+        <p class="eyebrow text-xs mt-0 mb-2">United States</p>
         <div class="field field--options fit">
           <%= link_to new_event_ach_transfer_path(@event), class: "text-decoration-none btn--form-option", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "payment-transfer", size: 28 %>
@@ -22,26 +22,25 @@
           <% end %>
         </div>
 
-        <p class="eyebrow text-xs mt-5 mb-3">International</p>
+        <p class="eyebrow text-xs mt-4 mb-2">International</p>
         <div class="field field--options fit">
           <%= link_to new_event_wise_transfer_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "bank-account", size: 28 %>
-            <div class="badge badge--corner bg-success m1 mt0" style="width: fit-content;">No Wise account needed</div>
             <strong>Local bank transfer</strong>
-            <small>40+ currencies · via Wise</small>
+            <small>40+ currencies · no Wise account needed</small>
           <% end %>
           <% minimum_wire_cents = @event.minimum_wire_amount_cents %>
           <%= link_to new_event_wire_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "web", size: 28 %>
             <% if minimum_wire_cents > 100 %>
-              <div class="badge badge--corner bg-info m1 mt0" style="width: fit-content;"><%= Money.new(minimum_wire_cents, "USD").format(no_cents_if_whole: true) %> minimum</div>
+              <div class="badge badge--corner bg-info w-fit"><%= Money.new(minimum_wire_cents, "USD").format(no_cents_if_whole: true) %> minimum</div>
             <% end %>
             <strong>Wire transfer</strong>
             <small>SWIFT</small>
           <% end %>
         </div>
 
-        <p class="eyebrow text-xs mt-5 mb-3">HCB internal</p>
+        <p class="eyebrow text-xs mt-4 mb-2">HCB internal</p>
         <div class="field field--options fit">
           <%= link_to new_disbursement_path(source_event_id: @event), class: "text-decoration-none btn--form-option", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "bank-account", size: 28 %>
@@ -57,11 +56,11 @@
           <% end %>
         </div>
       </fieldset>
-      <a class="w-full text-center block no-underline -mb-2 pointer" role="button" tabindex="0" data-herb-set="click->selected_step=q1 keydown.return->selected_step=q1">Which method should I use? <strong>Help me decide &rarr;</strong></a>
+      <a class="w-full text-center text-sm block no-underline mt-3 mb-0 pointer" role="button" tabindex="0" data-herb-set="click->selected_step=q1 keydown.return->selected_step=q1">Which method should I use? <strong>Help me decide &rarr;</strong></a>
     </div>
 
     <div hidden="<%= selected_step == "home" %>">
-      <a class="no-underline text-xs inline-flex items-center -ml-2 pointer" role="button" tabindex="0" data-herb-set="click->selected_step=home keydown.return->selected_step=home">
+      <a class="no-underline text-sm inline-flex items-center -ml-2 mb-3 pointer" role="button" tabindex="0" data-herb-set="click->selected_step=home keydown.return->selected_step=home">
         <%= inline_icon "view-back" %>
         Exit
       </a>
@@ -69,18 +68,18 @@
 
     <%# Help me decide: each answer moves to the next question or to a recommendation. %>
     <div hidden="<%= selected_step != "q1" %>">
-      <p class="eyebrow mb-0">Help me decide</p>
-      <h3 class="mt-2 font-bold mb-4">Does your recipient live within the US?</h3>
+      <p class="eyebrow text-xs mt-0 mb-1">Help me decide</p>
+      <h3 class="mt-0 font-bold mb-4">Does your recipient live within the US?</h3>
       <%= render "events/transfers/wizard_answers", yes: "q2", no: "q3" %>
     </div>
     <div hidden="<%= selected_step != "q2" %>">
-      <p class="eyebrow mb-0">Help me decide</p>
-      <h3 class="mt-2 font-bold mb-4">Do you have their account &amp; routing number?</h3>
+      <p class="eyebrow text-xs mt-0 mb-1">Help me decide</p>
+      <h3 class="mt-0 font-bold mb-4">Do you have their account &amp; routing number?</h3>
       <%= render "events/transfers/wizard_answers", yes: "ach", no: "check" %>
     </div>
     <div hidden="<%= selected_step != "q3" %>">
-      <p class="eyebrow mb-0">Help me decide</p>
-      <h3 class="mt-2 font-bold mb-4">Is your transfer amount over $500?</h3>
+      <p class="eyebrow text-xs mt-0 mb-1">Help me decide</p>
+      <h3 class="mt-0 font-bold mb-4">Is your transfer amount over $500?</h3>
       <%= render "events/transfers/wizard_answers", yes: "wire", no: "wise" %>
     </div>
 
@@ -95,15 +94,11 @@
     </div>
     <div hidden="<%= selected_step != "wise" %>">
       <%= render "events/transfers/recommendation", title: "Local bank transfer (via Wise)", path: new_event_wise_transfer_path(@event), help: "https://help.hcb.hackclub.com/en/articles/15410093-how-do-i-send-a-wise-transfer" do %>
-        <div style="font-weight: normal" class="mb-4">
-          <p class="mt-0 mb-2">No Wise account needed. We use Wise behind the scenes to send funds directly to your recipient's regular bank account.</p>
-          <p class="muted mt-0 mb-1">Not supported for these currencies:</p>
-          <ul>
-            <% WiseTransfer.unsupported_currencies_supported_by_wire.excluding("USD").each do |currency_code| %>
-              <li><%= currency_code %></li>
-            <% end %>
-          </ul>
-          <p class="muted mt-2 mb-0">If you need to send to one of these currencies, select "Wire transfer" instead.</p>
+        <div class="font-normal mb-4 space-y-2">
+          <p class="my-0">No Wise account needed. We use Wise behind the scenes to send funds directly to your recipient's regular bank account.</p>
+          <p class="muted text-sm my-0">
+            Not supported for <%= WiseTransfer.unsupported_currencies_supported_by_wire.excluding("USD").to_sentence(last_word_connector: ", or ") %> — select "Wire transfer" for those currencies.
+          </p>
         </div>
       <% end %>
     </div>

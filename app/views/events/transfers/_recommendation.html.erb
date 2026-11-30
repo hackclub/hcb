@@ -2,17 +2,17 @@
 <%# herb:slots client %>
 <%# herb:state (selected_step: "home") %>
 
-<p class="eyebrow pt-0 mb-0">Our recommendation</p>
-<h3 class="mt-2 font-bold mb-2"><%= title %></h3>
+<p class="eyebrow text-xs mt-0 mb-1">Our recommendation</p>
+<h3 class="mt-0 font-bold mb-3"><%= title %></h3>
 <%= yield %>
-<%= link_to "Learn more →", help, class: "mb-3 inline-block no-underline", target: "_blank" %>
+<%= link_to "Learn more →", help, class: "mb-4 inline-block text-sm no-underline", target: "_blank" %>
 <div class="flex gap-2">
-  <%= link_to path, class: "btn bg-primary shadow-none", data: { turbo_frame: "_top" } do %>
+  <%= link_to path, class: "btn bg-primary shadow-none gap-1.5", data: { turbo_frame: "_top" } do %>
     Let's do it!
-    <%= inline_icon "view-forward", style: "margin-right: -5px;margin-left: 5px" %>
+    <%= inline_icon "view-forward", class: "-mr-1" %>
   <% end %>
-  <button type="button" class="btn bg-muted shadow-none" data-herb-set="selected_step=q1">
+  <button type="button" class="btn bg-muted shadow-none gap-1.5" data-herb-set="selected_step=q1">
     Reset
-    <%= inline_icon "view-reload", style: "margin-right: -5px;margin-left: 5px" %>
+    <%= inline_icon "view-reload", class: "-mr-1" %>
   </button>
 </div>

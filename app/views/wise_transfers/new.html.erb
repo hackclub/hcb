@@ -7,7 +7,7 @@
 
 <% content_for :table_of_contents do %>
   <%= render "events/transfers/step_item", number: 1, label: "Recipient details" %>
-  <%= render "events/transfers/step_item", number: 2, label: "Recipient's bank account" %>
+  <%= render "events/transfers/step_item", number: 2, label: "Bank account" %>
 <% end %>
 
 <% content_for :sidebar_footer do %>
@@ -19,9 +19,9 @@
       icon: "bank-account",
       title: "How local bank transfers work",
       class: "my-4",
-      footer: link_to("Local bank transfers guide →", "https://help.hcb.hackclub.com/article/65-wise") do %>
+      footer: link_to("Local bank transfers guide →", "https://help.hcb.hackclub.com/article/65-wise", class: "no-underline", target: "_blank") do %>
     <% minimum_wire_cents = @event.minimum_wire_amount_cents %>
-    <ul>
+    <ul class="m-0 pl-4 space-y-2 text-sm">
       <li><strong>Your recipient doesn't need a Wise account.</strong> We use Wise behind the scenes to send a local bank transfer directly to their regular bank account in 40+ currencies outside the US.</li>
       <li>HCB never charges fees to send transfers, though Wise charges a small processing fee to your organization.</li>
       <% if minimum_wire_cents > 100 %>
@@ -43,38 +43,40 @@
 
   <div data-scroll-seek-target="section">
     <h3 class="mb-2">Recipient details</h3>
-    <div class="card mb-4 relative">
-      <div class="field">
+    <div class="card mb-4 relative flex flex-col gap-3">
+      <div>
         <%= form.label :recipient_name, "Legal name (use company name if applicable)" %>
-        <span class="muted mb-1 block">May be used for tax purposes. Match the name on the recipient's account.</span>
+        <span class="muted text-sm mb-1 block">May be used for tax purposes. Match the name on the recipient's account.</span>
         <%= form.text_field :recipient_name, placeholder: "Raviga Capital", class: "!max-w-full", required: true, maxlength: 250, disabled: %>
       </div>
 
-      <div class="field">
+      <div>
         <%= form.label :recipient_email, "Email" %>
-        <span class="muted mb-1 block">For transfer updates only. Your recipient won't need to sign up for Wise or HCB.</span>
+        <span class="muted text-sm mb-1 block">For transfer updates only. Your recipient won't need to sign up for Wise or HCB.</span>
         <%= form.email_field :recipient_email, placeholder: "fionah@gmail.com", class: "!max-w-full", required: true, disabled: %>
       </div>
 
-      <%= render partial: "transfers/recipient_details", locals: { form:, disabled: } %>
+      <div>
+        <%= render partial: "transfers/recipient_details", locals: { form:, disabled: } %>
+      </div>
     </div>
   </div>
 
   <div data-scroll-seek-target="section">
     <h3 class="mb-1">Recipient's bank account</h3>
-    <p class="muted mt-0 mb-2">Enter their local bank details. No Wise account needed.</p>
+    <p class="muted text-sm mt-0 mb-2">Enter their local bank details. No Wise account needed.</p>
 
-    <div class="card mb-4 relative">
-      <%= form.label :amount, "Currency & amount" %>
-
-      <div class="field">
-        <div class="flex items-center g1">
-          <div style="width: 72px">
-            <%= form.select :currency, WiseTransfer::AVAILABLE_CURRENCIES, { required: true, disabled: HasWiseRecipient::UNSUPPORTED_CURRENCIES.keys }, { data: { herb_set: "selected_currency=$value", wise_quote_target: "currency", action: "wise-quote#refresh" } } %>
+    <div class="card mb-4 relative flex flex-col gap-3">
+      <div>
+        <%= form.label :amount, "Currency & amount" %>
+        <div class="flex items-center gap-2 mt-1">
+          <div class="w-28 flex-shrink-0">
+            <%= form.select :currency, WiseTransfer::AVAILABLE_CURRENCIES, { prompt: "Currency", disabled: HasWiseRecipient::UNSUPPORTED_CURRENCIES.keys }, { required: true, data: { herb_set: "selected_currency=$value", wise_quote_target: "currency", action: "wise-quote#refresh" } } %>
           </div>
-          <div class="flex flex-col flex-grow">
+          <div class="flex-1 min-w-0">
             <%= form.number_field :amount,
               placeholder: "500.00",
+              class: "fit",
               disabled: disabled || @event.balance <= 0,
               step: 0.01,
               required: true,
@@ -82,19 +84,19 @@
           </div>
         </div>
         <% @wise_transfer.errors.messages_for(:amount).each do |message| %>
-          <div class="primary"><%= message %></div>
+          <div class="primary text-sm mt-1"><%= message %></div>
         <% end %>
         <% if @event.balance <= 0 %>
-          <span class="error">There are no funds to transfer.<br></span>
+          <span class="error text-sm block mt-1">There are no funds to transfer.</span>
         <% end %>
 
-        <p data-wise-quote-target="quote" class="muted mt-0">Enter an amount &amp; currency to get an estimate in USD</p>
+        <p data-wise-quote-target="quote" class="muted text-sm mt-1.5 mb-0">Enter an amount &amp; currency to get an estimate in USD</p>
       </div>
 
-      <div class="field">
+      <div>
         <%= form.label :payment_for, "What are you paying for with this transfer?" %>
-        <span class="muted">This is to help HCB keep record of our transactions.</span>
-        <%= form.text_field :payment_for, placeholder: "Event venue", required: true, disabled: %>
+        <span class="muted text-sm mb-1 block">This is to help HCB keep record of our transactions.</span>
+        <%= form.text_field :payment_for, placeholder: "Event venue", class: "!max-w-full", required: true, disabled: %>
       </div>
 
       <%= render "wise_transfers/currency_specific_details", form:, disabled:, state: { selected_currency: selected_currency, selected_account_type: selected_account_type } %>
@@ -106,5 +108,5 @@
     Send local bank transfer
     <%= inline_icon "send" %>
   <% end %>
-  <p class="muted text-center text-xs mt-2 mb-0">Processed via Wise · Deposited directly to their bank account</p>
+  <p class="muted text-center text-sm mt-2 mb-0">Processed via Wise · Deposited directly to their bank account</p>
 <% end %>

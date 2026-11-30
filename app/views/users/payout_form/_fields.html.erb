@@ -5,18 +5,20 @@
 <% detail_for = ->(klass) { pm_is.call(klass) ? payout_method : klass.new } %>
 <% unless editing %>
   <fieldset>
-    <legend class="heading h3 pb2 bold"><%= title %></legend>
+    <% if title.present? %>
+      <legend class="heading h3 pb-1 mb-3 bold"><%= title %></legend>
+    <% end %>
 
-    <p class="eyebrow text-xs mt-1 mb-3">United States</p>
-    <div class="field field--options mb-4" style="max-width: none;">
+    <p class="eyebrow text-xs mt-0 mb-2">United States</p>
+    <div class="field field--options mb-4 max-w-none">
       <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::AchTransfer, title: "ACH transfer", description: "Direct deposit", icon: "payment-transfer", checked: initial_type == LegalEntity::PayoutMethod::AchTransfer.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
 
       <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::Check, title: "Mailed check", description: "US mailing address", icon: "email", checked: initial_type == LegalEntity::PayoutMethod::Check.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
     </div>
 
-    <p class="eyebrow text-xs mt-5 mb-3">International</p>
-    <div class="field field--options mb-4" style="max-width: none;">
-      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::WiseTransfer, title: "Local bank transfer", description: "40+ currencies · via Wise", icon: "bank-account", badge: "No Wise account needed", badge_class: "bg-success", checked: initial_type == LegalEntity::PayoutMethod::WiseTransfer.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
+    <p class="eyebrow text-xs mt-4 mb-2">International</p>
+    <div class="field field--options mb-4 max-w-none">
+      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::WiseTransfer, title: "Local bank transfer", description: "40+ currencies · no Wise account needed", icon: "bank-account", checked: initial_type == LegalEntity::PayoutMethod::WiseTransfer.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
 
       <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::Wire, title: "Wire transfer", description: "SWIFT", icon: "web", badge: "$500 minimum", checked: initial_type == LegalEntity::PayoutMethod::Wire.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
     </div>
@@ -105,9 +107,9 @@
 
 <fieldset class="contents" hidden="<%= selected_payout_method_type != "LegalEntity::PayoutMethod::WiseTransfer" %>" disabled="<%= selected_payout_method_type != "LegalEntity::PayoutMethod::WiseTransfer" %>">
   <%= form.fields_for :payout_method_wise_transfer, detail_for.call(LegalEntity::PayoutMethod::WiseTransfer) do |form| %>
-    <p class="muted mt-2 mb-5">
+    <p class="muted text-sm mt-2 mb-4">
       No Wise account needed. Funds are sent directly to your regular bank account via Wise and usually arrive in 2-3 business days. HCB never charges fees, and Wise's transfer fee is paid by the sending organization.
-      <%= link_to "Learn more →", "https://help.hcb.hackclub.com/article/65-wise" %>
+      <%= link_to "Learn more →", "https://help.hcb.hackclub.com/article/65-wise", class: "no-underline whitespace-nowrap" %>
     </p>
 
     <%= render partial: "transfers/recipient_details", locals: { form:, disabled: false, required: } %>

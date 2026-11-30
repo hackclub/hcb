@@ -420,13 +420,6 @@ legend {
   border: 0;
 }
 
-fieldset:has(.badge--corner) {
-  .btn--form-option,
-  .field--options label {
-    min-height: 8.125rem;
-  }
-}
-
 .field--options {
   display: grid;
   gap: 1rem;
@@ -490,7 +483,7 @@ form:not(.no-error-styling) .field--options .field_with_errors > label {
   }
 
   &:has(.badge--corner) {
-    padding-top: 2.25rem;
+    padding-top: 2rem;
   }
 }
 .field--options input:disabled + label,

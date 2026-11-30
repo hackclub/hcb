@@ -98,12 +98,11 @@
     </section>
 
     <% unless ledger_item.canonical_pending_transactions.first.settled? %>
-      <section class="card__banner card__darker relative flex flex-row items-center justify-start gap-4 mt-0 md:gap-2">
-        <%= inline_icon "bank-account", size: 16 %>
-        <div class="flex md:flex-row flex-col items-start justify-start gap-1 flex-grow">
-          The amount you pay (<%= render_money ledger_item.amount_cents.abs %> USD) is an estimate until the transfer settles via Wise.
-          <span class="md:flex-grow"></span>
-          <%= link_to "Learn more →", "https://help.hcb.hackclub.com/article/65-wise", class: "bold no-underline after:content-[''] after:top-0 after:left-0 after:bottom-0 after:right-0 after:z-index-1 after:absolute", target: "_blank" %>
+      <section class="card__banner card__darker relative flex flex-row items-start md:items-center gap-2.5 mt-0 text-sm">
+        <%= inline_icon "bank-account", size: 16, class: "flex-shrink-0 mt-0.5 md:mt-0 muted" %>
+        <div class="flex md:flex-row flex-col items-start md:items-center justify-between gap-1 flex-grow min-w-0">
+          <span>The amount you pay (<%= render_money ledger_item.amount_cents.abs %> USD) is an estimate until the transfer settles via Wise.</span>
+          <%= link_to "Learn more →", "https://help.hcb.hackclub.com/article/65-wise", class: "bold no-underline whitespace-nowrap after:content-[''] after:top-0 after:left-0 after:bottom-0 after:right-0 after:z-index-1 after:absolute", target: "_blank" %>
         </div>
       </section>
     <% end %>
