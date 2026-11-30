@@ -51,21 +51,23 @@ module GSuiteAccountService
       validate_file_size!
 
       content = @csv_file.read.force_encoding("UTF-8")
-      content = content.sub(/\A\xEF\xBB\xBF/, "").sub(/\A﻿/, "")
+      content = content.delete_prefix("\uFEFF")
 
-      rows = CSV.parse(content, headers: true, skip_blanks: true)
+      table = CSV.parse(content, headers: true)
 
-      if rows.headers.empty? || rows.headers.all?(&:nil?)
+      if table.headers.empty? || table.headers.all?(&:nil?)
         raise ValidationError.new(["CSV file is empty or has no headers"])
       end
 
       header_mapping = {}
-      rows.headers.each do |original|
+      table.headers.each do |original|
         next if original.nil?
 
         normalized = original.to_s.strip.downcase
         header_mapping[normalized] = original
       end
+
+      rows = table.each.with_index(2).reject { |row, _line_number| row.fields.all?(&:blank?) }
 
       [rows, header_mapping]
     end
@@ -99,7 +101,7 @@ module GSuiteAccountService
       existing_aliases = GSuiteAlias.joins(:g_suite_account).where(g_suite_account: { g_suite_id: @g_suite.id }).pluck(:address).map(&:downcase).to_set
       seen_addresses = {}
 
-      attributes = rows.each.with_index(2).map do |row, line_number|
+      attributes = rows.map do |row, line_number|
         attrs = extract_attributes(row, header_mapping)
         address_problem = address_error(attrs, line_number)
         row_errors = [*address_problem, *validate_row(attrs, line_number)]
@@ -119,7 +121,7 @@ module GSuiteAccountService
         end
 
         errors.concat(row_errors)
-        attrs
+        [attrs, line_number]
       end
 
       if errors.any?
@@ -183,7 +185,7 @@ module GSuiteAccountService
       )
       account.valid?(:create)
 
-      account.errors.reject { |e| e.attribute == :base || e.type == :taken }.map(&:full_message)
+      account.errors.reject { |e| e.attribute == :base || e.type.in?([:taken, :blank]) }.map(&:full_message)
     end
 
     def normalize_address(value)
@@ -207,7 +209,7 @@ module GSuiteAccountService
     def create_accounts(attributes)
       created = []
 
-      attributes.each.with_index(2) do |attrs, line_number|
+      attributes.each_with_index do |(attrs, line_number), index|
         created << GSuiteAccountService::Create.new(
           g_suite: @g_suite,
           current_user: @current_user,
@@ -224,7 +226,7 @@ module GSuiteAccountService
                    else
                      " The #{created.size} accounts before it were created"
                    end
-        message += "; the remaining rows were not processed" if line_number - 1 < attributes.size
+        message += "; the remaining rows were not processed" if index < attributes.size - 1
 
         return Result.new(success?: false, g_suite_accounts: created, errors: [message])
       end

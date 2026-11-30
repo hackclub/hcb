@@ -87,6 +87,13 @@ RSpec.describe GSuiteAccountService::BulkCreate do
       expect(result.errors.none? { |e| e.start_with?("Row 2") }).to be true
     end
 
+    it "numbers rows by their line in the file, skipping blank lines" do
+      result = run("first_name,last_name,address,backup_email\n\nJane,Doe,jane,jane@example.com\n,,,\n,Smith,john,john@example.com\n")
+
+      expect(result.success?).to be false
+      expect(result.errors).to eq(["Row 5: first_name is required"])
+    end
+
     it "reports addresses that are already taken" do
       create(:g_suite_account, g_suite:, address: "jane@event.example.com")
       account = create(:g_suite_account, g_suite:, address: "someone@event.example.com")
