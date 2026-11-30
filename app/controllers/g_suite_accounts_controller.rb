@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 class GSuiteAccountsController < ApplicationController
+  include SetEvent
+
   before_action :set_g_suite_account, only: [:edit, :update, :reset_password, :toggle_suspension, :unmanage]
+  before_action :set_event_g_suite, only: [:bulk_upload_form, :bulk_upload, :bulk_upload_template]
 
   def index
     authorize GSuiteAccount
@@ -122,7 +125,57 @@ class GSuiteAccountsController < ApplicationController
     redirect_to event_g_suite_overview_path(event_id: @event.slug)
   end
 
+  def bulk_upload_form
+    authorize @g_suite, :bulk_upload_accounts?
+  end
+
+  def bulk_upload
+    authorize @g_suite, :bulk_upload_accounts?
+
+    unless params[:csv_file].present?
+      flash.now[:error] = "Please select a CSV file to upload"
+      render :bulk_upload_form, status: :unprocessable_content
+      return
+    end
+
+    result = GSuiteAccountService::BulkCreate.new(
+      g_suite: @g_suite,
+      csv_file: params[:csv_file],
+      current_user:
+    ).run
+
+    if result.success?
+      flash[:success] = "#{helpers.pluralize(result.g_suite_accounts.count, "Google Workspace account")} created."
+      redirect_to event_g_suite_overview_path(event_id: @event.slug)
+    else
+      flash.now[:error] = result.errors.join(". ")
+      render :bulk_upload_form, status: :unprocessable_content
+    end
+  end
+
+  def bulk_upload_template
+    authorize @g_suite, :bulk_upload_accounts?
+
+    csv_content = CSV.generate do |csv|
+      csv << GSuiteAccountService::BulkCreate::REQUIRED_HEADERS
+      csv << ["Jane", "Doe", "jane", "jane.doe@example.com"]
+    end
+
+    send_data csv_content,
+              filename: "google_workspace_accounts_template.csv",
+              type: "text/csv",
+              disposition: "attachment"
+  end
+
   private
+
+  def set_event_g_suite
+    set_event
+    return if performed?
+
+    @g_suite = @event.g_suites.first
+    raise ActiveRecord::RecordNotFound if @g_suite.nil?
+  end
 
   def set_g_suite_account
     @g_suite_account = GSuiteAccount.find(params[:g_suite_account_id] || params[:id])
