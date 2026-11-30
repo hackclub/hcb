@@ -32,7 +32,7 @@
 #  creator_id                :bigint
 #  event_id                  :bigint
 #  increase_id               :text
-#  ledger_id                 :bigint
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  processor_id              :bigint
 #
@@ -103,7 +103,7 @@ class AchTransfer < ApplicationRecord
   belongs_to :event
   # The ledger the money leaves. That's always the event's ledger for now, but
   # it won't be once transfers can come from other ledgers.
-  belongs_to :ledger, optional: true
+  belongs_to :ledger
   before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
 
   validates :amount, numericality: { greater_than: 0, message: "must be greater than 0" }
