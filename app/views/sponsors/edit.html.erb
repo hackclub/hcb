@@ -1,6 +1,9 @@
+<% title "Edit #{@sponsor.name}" %>
 <% page_sm %>
-<%= render "events/nav" %>
+<%= render "events/nav", selected: :invoices %>
 
-<h1>Editing Sponsor</h1>
+<h1 class="heading">Edit sponsor</h1>
+
+<%= render "application/callout", type: "info", title: "Changes apply to all of this sponsor's invoices." %>
 
 <%= render "sponsors/form", sponsor: @sponsor %>

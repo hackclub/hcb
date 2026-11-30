@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+describe SponsorsController do
+  include SessionSupport
+
+  render_views
+
+  before do
+    allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+    allow_any_instance_of(Sponsor).to receive(:update_stripe_customer).and_return(true)
+    create_session(user, verified: true)
+  end
+
+  let(:user) { create(:user) }
+  let(:event) { create(:event, organizers: [user]) }
+  let!(:sponsor) { create(:sponsor, event:, name: "Raviga Capital", address_country: "US") }
+
+  describe "event_index" do
+    it "lists the event's sponsors" do
+      other_sponsor = create(:sponsor, name: "Hooli")
+
+      get :event_index, params: { event_id: event.friendly_id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Raviga Capital")
+      expect(response.body).not_to include(other_sponsor.name)
+    end
+
+    it "filters sponsors by search query" do
+      create(:sponsor, event:, name: "Pied Piper")
+
+      get :event_index, params: { event_id: event.friendly_id, q: "Pied" }
+
+      expect(response.body).to include("Pied Piper")
+      expect(response.body).not_to include("Raviga Capital")
+    end
+
+    it "is not available to users outside the event" do
+      create_session(create(:user), verified: true)
+
+      get :event_index, params: { event_id: event.friendly_id }
+
+      expect(response).not_to have_http_status(:ok)
+    end
+  end
+
+  describe "show" do
+    it "renders with the sponsor's invoices" do
+      create(:invoice, sponsor:, event:, item_description: "Silver Sponsorship", due_date: 30.days.from_now)
+
+      get :show, params: { id: sponsor.friendly_id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("United States")
+      expect(response.body).to include("Silver Sponsorship")
+    end
+  end
+
+  describe "edit" do
+    it "renders" do
+      get :edit, params: { id: sponsor.friendly_id }
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "update" do
+    it "updates the sponsor's country" do
+      patch :update, params: { id: sponsor.friendly_id, sponsor: { address_country: "CA" } }
+
+      expect(response).to redirect_to(sponsor_path(sponsor))
+      expect(sponsor.reload.address_country).to eq("CA")
+    end
+  end
+end

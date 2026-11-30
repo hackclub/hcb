@@ -1,12 +1,29 @@
 # frozen_string_literal: true
 
 class SponsorsController < ApplicationController
+  include SetEvent
+
   before_action :set_sponsor, only: [:show, :edit, :update, :destroy]
+  before_action :set_event, only: [:event_index]
 
   # GET /sponsors
   def index
     authorize Sponsor
     @sponsors = Sponsor.all.includes(:event).order(created_at: :desc)
+  end
+
+  def event_index
+    authorize @event, :sponsors?
+
+    relation = @event.sponsors
+    relation = relation.search_name(params[:q]) if params[:q].present?
+    @sponsors = relation.order(created_at: :desc).page(params[:page]).per(25)
+
+    invoices = Invoice.where(sponsor_id: @sponsors.map(&:id))
+    @invoice_counts = invoices.group(:sponsor_id).count
+    # Matches the "Total invoiced" stat on the invoices page, which excludes archived and voided invoices
+    @invoiced_totals = invoices.where(archived_at: nil).where.not(aasm_state: "void_v2").group(:sponsor_id).sum(:item_amount)
+    @last_invoiced_at = invoices.group(:sponsor_id).maximum(:created_at)
   end
 
   # GET /sponsors/1
