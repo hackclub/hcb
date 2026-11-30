@@ -397,10 +397,35 @@ $mk-bg: $snow; // #f9fafc
   &__logo {
     display: inline-flex;
     align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: $mk-ink;
+    flex-shrink: 0;
 
     img {
       display: block;
     }
+  }
+
+  &__brand {
+    font-family:
+      'Phantom Sans',
+      #{$font-family};
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: $mk-ink;
+    white-space: nowrap;
+
+    @media (max-width: 479.98px) {
+      font-size: 0.9375rem;
+    }
+  }
+
+  &__logo:has(.marketing-nav__brand) + &__links {
+    padding-left: 20px;
+    margin-left: 0;
+    border-left: 1px solid rgba($black, 0.12);
   }
 
   &__links {

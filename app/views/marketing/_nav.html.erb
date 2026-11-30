@@ -5,9 +5,16 @@
 <header class="marketing-nav">
   <div class="marketing-nav__inner">
     <% logo_env = Rails.env.local? ? "development" : Rails.env %>
-    <a href="<%= root_path %>" class="marketing-nav__logo" aria-label="HCB home">
-      <%= image_tag "logo-#{logo_env}.svg", alt: "HCB", height: 30 %>
-    </a>
+    <% if content_for?(:nav_brand) %>
+      <a href="<%= root_path %>" class="marketing-nav__logo">
+        <%= image_tag "logo-#{logo_env}.svg", alt: "", height: 30, aria: { hidden: true } %>
+        <span class="marketing-nav__brand"><%= content_for(:nav_brand) %></span>
+      </a>
+    <% else %>
+      <a href="<%= root_path %>" class="marketing-nav__logo" aria-label="HCB home">
+        <%= image_tag "logo-#{logo_env}.svg", alt: "HCB", height: 30 %>
+      </a>
+    <% end %>
 
     <nav class="marketing-nav__links" aria-label="Primary">
       <% marketing_nav_links.each do |label, path| %>
