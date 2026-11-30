@@ -58,7 +58,7 @@ class RecurringDonation < ApplicationRecord
 
   validates :name, presence: true
   validates :email, presence: true
-  validates_email_format_of :email, if: :email_changed?
+  validates :email, stripe_email: true, if: :email_changed?
   validates :amount, numericality: { greater_than_or_equal_to: 100, less_than_or_equal_to: 999_999_99 }
   validates_uniqueness_of :stripe_subscription_id
   validates_uniqueness_of :email,
@@ -139,7 +139,7 @@ class RecurringDonation < ApplicationRecord
   end
 
   def sync_stripe_customer!
-    StripeService::Customer.update(stripe_customer_id, name:)
+    StripeService::Customer.update(stripe_customer_id, name:, email:)
   end
 
   private
