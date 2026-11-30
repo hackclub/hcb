@@ -89,7 +89,7 @@ class Wire < ApplicationRecord
   belongs_to :event
   # The ledger the money leaves. That's always the event's ledger for now, but
   # it won't be once transfers can come from other ledgers.
-  belongs_to :ledger, optional: true
+  belongs_to :ledger
   before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
 
