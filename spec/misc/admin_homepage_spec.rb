@@ -28,7 +28,8 @@ RSpec.describe AdminController, type: :controller do
     it "renders recent activity, skipping activities whose record was deleted" do
       event = create(:event, name: "Orpheus Hacks")
       PublicActivity::Activity.create!(trackable: event, key: "event.create", owner: create(:user))
-      PublicActivity::Activity.create!(trackable_type: "Event", trackable_id: 0, key: "event.create")
+      orphan = PublicActivity::Activity.create!(trackable: create(:event), key: "event.create")
+      orphan.update_columns(trackable_id: 0)
 
       get :index
 
