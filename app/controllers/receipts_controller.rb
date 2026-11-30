@@ -146,11 +146,11 @@ class ReceiptsController < ApplicationController
         receipt_upload_form_config[:enable_linking] = true
         receipt_upload_form_config[:receiptable] = @receiptable
       end
-      if @hcb_code && @frame
+      if @frame && (@hcb_code || @receiptable.is_a?(Ledger::Item))
         receipt_upload_form_config[:restricted_dropzone] = true
         receipt_upload_form_config[:inline_linking] = true
         receipt_upload_form_config[:upload_method] = "transaction_popover"
-        receipt_upload_form_config[:popover] = "HcbCode:#{@hcb_code.hashid}"
+        receipt_upload_form_config[:popover] = "HcbCode:#{@hcb_code.hashid}" if @hcb_code
         receipt_upload_form_config[:show_receipt_button] = @show_receipt_button
         receipt_upload_form_config[:show_author_img] = @show_author_img
       end
