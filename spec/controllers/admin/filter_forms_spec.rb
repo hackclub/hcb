@@ -10,7 +10,7 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(create(:user, :make_admin), verified: true) }
 
-  describe "index filter forms submit the same params as before" do
+  describe "index filter forms submit the params the controller reads" do
     {
       users: %w[access_level event_id locked q referral_program_id],
       # hcb_codes' dates come from the JS date-range picker (asserted below).
@@ -52,6 +52,16 @@ RSpec.describe AdminController, type: :controller do
       form = filter_form(hcb_codes_admin_index_path)
       expect(form.at_css("input[name=q]")["value"]).to eq("HCB-000")
       expect(form.at_css("select[name=has_receipt] option[selected]")["value"]).to eq("lost")
+    end
+  end
+
+  describe "page position" do
+    it "shows where you are in the results above the table" do
+      create_list(:user, 2)
+
+      get :users
+
+      expect(page.at_css(".filter-form").text.squish).to match(/1–\d+ of \d+/)
     end
   end
 
