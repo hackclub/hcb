@@ -698,7 +698,7 @@ export default class extends Controller {
 
     message.textContent = text ?? ''
     message.hidden = !text
-    message.style.color = isError ? 'var(--hcb-primary)' : 'var(--hcb-tx-2)'
+    message.style.color = isError ? 'var(--primary)' : 'var(--muted-text)'
   }
 
   // Once a row has been imported, duplicated, or skipped there is nothing left
