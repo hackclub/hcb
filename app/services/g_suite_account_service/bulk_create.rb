@@ -4,7 +4,6 @@ require "csv"
 
 module GSuiteAccountService
   class BulkCreate
-
     class ValidationError < StandardError
       attr_reader :errors
 
