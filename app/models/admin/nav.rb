@@ -21,12 +21,6 @@ module Admin
 
       memo_wise(:active?)
 
-      def path
-        items.find { |item| !item.divider? }&.path
-      end
-
-      memo_wise(:path)
-
       def task_sum
         items.sum { |item| item.count || 0 }
       end
@@ -48,12 +42,11 @@ module Admin
     class Item
       attr_reader(:name, :path)
 
-      def initialize(name:, path:, count: nil, active: false, divider: false)
+      def initialize(name:, path:, count: nil, active: false)
         @name = name
         @path = path
         @count_lambda = count
         @active = active
-        @divider = divider
       end
 
       def count
@@ -62,10 +55,6 @@ module Admin
 
       def active?
         @active
-      end
-
-      def divider?
-        @divider
       end
 
       # Whether this item shows a task count (doesn't run the count query).
@@ -112,10 +101,6 @@ module Admin
 
     memo_wise(:sections)
 
-    def section_names
-      sections.map(&:name)
-    end
-
     def active_section
       sections.find(&:active?)
     end
@@ -134,18 +119,9 @@ module Admin
       @normalized_page_title ||= normalize_string(page_title)
     end
 
-    def make_divider(name:)
-      Item.new(
-        active: false,
-        divider: true,
-        name:,
-        path: "#"
-      )
-    end
-
     # `match_title` lets an item carry a short sidebar label while still
-    # highlighting for a longer page title (e.g. "New Teenagers" under the
-    # Leaderboards divider vs. "New Teenagers Leaderboard").
+    # highlighting for a longer page title (e.g. "New Teenagers" under
+    # Leaderboards vs. "New Teenagers Leaderboard").
     def make_item(name:, match_title: name, **properties)
       Item.new(
         name:,

@@ -6,17 +6,15 @@
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
   <%= render "admin/index/sparkline_card",
         title: "Raised",
-        value: render_money(@raised_today),
+        value: render_money(@raised_total),
         series: @raised_series,
-        color: "#33d6a6",
-        format: "money" %>
+        color: "success" %>
 
   <%= render "admin/index/sparkline_card",
         title: "Spent",
-        value: render_money(@spent_today),
+        value: render_money(@spent_total),
         series: @spent_series,
-        color: "#ec3750",
-        format: "money" %>
+        color: "primary" %>
 </div>
 
 <%= render "admin/index/recent_activity", activities: @activities %>

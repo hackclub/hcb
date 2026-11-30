@@ -4,7 +4,7 @@
   <%= link_to "New Raw Transaction", raw_transaction_new_admin_index_path, class: "btn bg-primary" %>
 <% end %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: raw_transactions_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: raw_transactions_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= form.collection_select(:unique_bank_identifier, @bank_identifiers, :to_s, :to_s, { include_blank: "All bank accounts", selected: @unique_bank_identifier }) %>
     <%= render "admin/filters/actions", form: %>

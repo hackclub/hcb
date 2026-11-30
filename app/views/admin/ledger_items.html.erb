@@ -1,6 +1,6 @@
 <% title "Ledger Items" %>
 
-<%= form_with local: true, url: ledger_items_admin_index_path, method: :get, class: "card filter-form flex flex-col gap-2.5 p-3" do |form| %>
+<%= form_with local: true, url: ledger_items_admin_index_path, method: :get, class: "card filter-form" do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= form.text_field :amount, value: params[:amount], placeholder: "Amount (¢)" %>

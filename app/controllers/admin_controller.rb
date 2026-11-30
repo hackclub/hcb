@@ -10,19 +10,30 @@ class AdminController < Admin::BaseController
     start_date = today - 29.days
     days = (start_date..today).to_a
 
-    stats = CanonicalTransaction.included_in_stats.where(date: start_date..today)
-    raised_by_day = stats.revenue.group("canonical_transactions.date").sum(:amount_cents)
-    spent_by_day = stats.expense.group("canonical_transactions.date").sum(:amount_cents)
+    # One pass over the month for both series, cached briefly: this page is every
+    # admin's landing page, and the stats scope joins through to event plans.
+    by_day = Rails.cache.fetch("admin/index/daily_totals/#{today.iso8601}", expires_in: 10.minutes) do
+      CanonicalTransaction.included_in_stats
+                          .where(date: start_date..today)
+                          .group("canonical_transactions.date")
+                          .pluck(
+                            Arel.sql("canonical_transactions.date"),
+                            Arel.sql("COALESCE(SUM(canonical_transactions.amount_cents) FILTER (WHERE canonical_transactions.amount_cents > 0), 0)"),
+                            Arel.sql("COALESCE(SUM(canonical_transactions.amount_cents) FILTER (WHERE canonical_transactions.amount_cents < 0), 0)")
+                          )
+                          .to_h { |date, raised, spent| [date, [raised, spent]] }
+    end
 
     # Amounts are signed (incoming positive, outgoing negative); expose spending
     # as a positive magnitude for display, matching Event#total_spent_cents.
-    @raised_series = days.map { |date| { date: date.iso8601, value: raised_by_day[date].to_i } }
-    @spent_series = days.map { |date| { date: date.iso8601, value: spent_by_day[date].to_i.abs } }
+    @raised_series = days.map { |date| { date: date.iso8601, value: by_day.dig(date, 0).to_i } }
+    @spent_series = days.map { |date| { date: date.iso8601, value: by_day.dig(date, 1).to_i.abs } }
 
-    @raised_today = raised_by_day[today].to_i
-    @spent_today = spent_by_day[today].to_i.abs
+    @raised_total = @raised_series.sum { |point| point[:value] }
+    @spent_total = @spent_series.sum { |point| point[:value] }
 
-    @activities = PublicActivity::Activity.all.order(created_at: :desc).preloaded_for_feed.first(8)
+    # Ordered by id rather than created_at, which isn't indexed on this table.
+    @activities = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(8)
   end
 
   def nav
@@ -268,7 +279,7 @@ class AdminController < Admin::BaseController
 
     @q = params[:q].presence
 
-    @cards = StripeCard.includes(stripe_cardholder: :user).page(@page).per(@per).order("stripe_cards.created_at desc")
+    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).page(@page).per(@per).order("stripe_cards.created_at desc")
 
     @cards = @cards.joins(stripe_cardholder: :user).where("users.full_name ILIKE :query OR users.email ILIKE :query OR stripe_cards.last4 ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%") if @q
   end

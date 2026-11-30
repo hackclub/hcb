@@ -1,14 +1,14 @@
 <% title "Wires" %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: wires_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: wires_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= render "admin/filters/event", event: @event %>
-    <%= render "admin/date_range_filter", start_date: @start_date, end_date: @end_date %>
+    <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @wires %>
   </div>
 <% end %>
 
@@ -49,7 +49,7 @@
         <td>
           <div class="flex items-center gap-2">
             <%= pop_icon_to "external", ledger_item_path(wire.ledger_item), "aria-label": "View", data: admin_popover_data_for(wire) %>
-            <%= link_to "Process", wire_process_admin_path(wire), class: "btn" %>
+            <%= link_to "Process", wire_process_admin_path(wire), class: "btn btn-small" %>
           </div>
         </td>
       </tr>
