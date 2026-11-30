@@ -25,9 +25,9 @@
       <li><strong>Your recipient doesn't need a Wise account.</strong> We use Wise behind the scenes to send a local bank transfer directly to their regular bank account in 40+ currencies outside the US.</li>
       <li>HCB never charges fees to send transfers, though Wise charges a small processing fee to your organization.</li>
       <% if minimum_wire_cents > 100 %>
-        <li><i>Sending <%= Money.new(minimum_wire_cents, "USD").format(no_cents_if_whole: true) %> or more? Avoid Wise's transfer fee by sending a wire transfer.</i></li>
+        <li>Sending <%= Money.new(minimum_wire_cents, "USD").format(no_cents_if_whole: true) %> or more? Avoid Wise's transfer fee by sending a wire transfer.</li>
       <% else %>
-        <li><i>Want to avoid Wise's transfer fee? You can also send a wire transfer.</i></li>
+        <li>Want to avoid Wise's transfer fee? You can also send a wire transfer.</li>
       <% end %>
     </ul>
   <% end %>

@@ -420,6 +420,13 @@ legend {
   border: 0;
 }
 
+fieldset:has(.badge--corner) {
+  .btn--form-option,
+  .field--options label {
+    min-height: 8.125rem;
+  }
+}
+
 .field--options {
   display: grid;
   gap: 1rem;

@@ -7,22 +7,28 @@
     <div hidden="<%= selected_step != "home" %>">
       <fieldset>
         <legend class="heading h2 pb2">What type of transfer?</legend>
+
+        <p class="eyebrow text-xs mt-1 mb-3">United States</p>
         <div class="field field--options fit">
           <%= link_to new_event_ach_transfer_path(@event), class: "text-decoration-none btn--form-option", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "payment-transfer", size: 28 %>
             <strong>ACH transfer</strong>
-            <small>United States</small>
+            <small>Direct deposit</small>
           <% end %>
           <%= link_to new_event_increase_check_path(@event), class: "text-decoration-none btn--form-option", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "email", size: 28 %>
             <strong>Mailed check</strong>
-            <small>United States</small>
+            <small>US mailing address</small>
           <% end %>
+        </div>
+
+        <p class="eyebrow text-xs mt-5 mb-3">International</p>
+        <div class="field field--options fit">
           <%= link_to new_event_wise_transfer_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "bank-account", size: 28 %>
             <div class="badge badge--corner bg-success m1 mt0" style="width: fit-content;">No Wise account needed</div>
             <strong>Local bank transfer</strong>
-            <small>Outside US · via Wise</small>
+            <small>40+ currencies · via Wise</small>
           <% end %>
           <% minimum_wire_cents = @event.minimum_wire_amount_cents %>
           <%= link_to new_event_wire_path(@event), class: "text-decoration-none btn--form-option relative overflow-hidden", data: { turbo_frame: "_top" } do %>
@@ -31,8 +37,12 @@
               <div class="badge badge--corner bg-info m1 mt0" style="width: fit-content;"><%= Money.new(minimum_wire_cents, "USD").format(no_cents_if_whole: true) %> minimum</div>
             <% end %>
             <strong>Wire transfer</strong>
-            <small>International SWIFT</small>
+            <small>SWIFT</small>
           <% end %>
+        </div>
+
+        <p class="eyebrow text-xs mt-5 mb-3">HCB internal</p>
+        <div class="field field--options fit">
           <%= link_to new_disbursement_path(source_event_id: @event), class: "text-decoration-none btn--form-option", data: { turbo_frame: "_top" } do %>
             <%= inline_icon "bank-account", size: 28 %>
             <strong>HCB transfer</strong>
@@ -86,15 +96,14 @@
     <div hidden="<%= selected_step != "wise" %>">
       <%= render "events/transfers/recommendation", title: "Local bank transfer (via Wise)", path: new_event_wise_transfer_path(@event), help: "https://help.hcb.hackclub.com/en/articles/15410093-how-do-i-send-a-wise-transfer" do %>
         <div style="font-weight: normal" class="mb-4">
-          <p class="mt-0 mb-2"><strong>No Wise account needed.</strong> We use Wise behind the scenes to send funds directly to your recipient's regular bank account.</p>
-          <strong>Note:</strong>
-          This method does <strong>not</strong> support these currencies:
+          <p class="mt-0 mb-2">No Wise account needed. We use Wise behind the scenes to send funds directly to your recipient's regular bank account.</p>
+          <p class="muted mt-0 mb-1">Not supported for these currencies:</p>
           <ul>
             <% WiseTransfer.unsupported_currencies_supported_by_wire.excluding("USD").each do |currency_code| %>
               <li><%= currency_code %></li>
             <% end %>
           </ul>
-          If you need to send to one of these currencies, <strong>please select "Wire transfer" instead.</strong>
+          <p class="muted mt-2 mb-0">If you need to send to one of these currencies, select "Wire transfer" instead.</p>
         </div>
       <% end %>
     </div>
