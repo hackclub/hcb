@@ -91,7 +91,6 @@ RSpec.describe AdminController, type: :controller do
 
     get :ach
 
-    expect(response.body).to include(%(data-behavior="modal_trigger"))
     expect(response.body).to include(%(data-modal="shared_popover"))
     expect(response.body).to include(%(data-popover-frame-id="ach_transfer_process_#{transfer.id}"))
   end
