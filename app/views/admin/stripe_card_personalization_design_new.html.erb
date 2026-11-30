@@ -20,7 +20,7 @@
 
     <div class="field">
       <%= form.label :logo %>
-      <span class="block text-[0.8125rem] leading-snug opacity-60">
+      <span class="block text-sm muted leading-snug">
         Per Stripe's guidelines: a .png under 512kb, legible at 1000&times;200px, and a binary
         (no grayscale) black logo on a white background.
       </span>
@@ -34,7 +34,7 @@
   <div class="flex flex-wrap items-center gap-3">
     <%= button_tag "Create design", name: nil, class: "btn bg-success" %>
     <%= link_to "Cancel", stripe_card_personalization_designs_admin_index_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
-    <span class="block text-[0.8125rem] leading-snug opacity-60">
+    <span class="block text-sm muted leading-snug">
       New designs start out private. You can make one public from the designs list.
     </span>
   </div>
