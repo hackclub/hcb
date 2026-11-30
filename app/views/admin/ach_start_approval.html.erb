@@ -69,7 +69,7 @@
           <% if transfer.pending? %>
             <%# button_to, not a data-turbo-method link: this only POSTs if Turbo
                 intercepts the click, and a plain GET has no matching route. %>
-            <% speed << button_to("toggle", toggle_speed_ach_transfer_path(transfer), method: :post, form_class: "inline", class: "link-button") %>
+            <% speed << button_to("toggle", toggle_speed_ach_transfer_path(transfer), method: :post, form_class: "inline", class: "link-button", data: { turbo_frame: "_top" }) %>
             <% speed << tag.span(safe_join(["arrives ", format_datetime(transfer.estimated_arrival)]), class: "muted") %>
           <% end %>
           <%= render "admin/review_fact", label: "Speed", value: safe_join(speed, " · ") %>
