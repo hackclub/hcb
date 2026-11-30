@@ -33,6 +33,29 @@ import './modal'
 import { Turbo } from '@hotwired/turbo-rails'
 window.Turbo = Turbo
 
+// A turbo-frame removed while its response is still arriving (a popover closing
+// or loading something else, or the page changing under it) cancels its
+// request, which makes reading the rest of the response fail. Turbo reads it
+// without catching that, so it would surface as an uncaught error. The frame
+// is gone, so there's nothing to render: it reads as empty instead.
+document.addEventListener(
+  'turbo:before-fetch-response',
+  ({ target, detail: { fetchResponse } }) => {
+    if (target.localName !== 'turbo-frame') return
+
+    const { get } = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(fetchResponse),
+      'responseHTML'
+    )
+    Object.defineProperty(fetchResponse, 'responseHTML', {
+      get: () =>
+        get.call(fetchResponse).catch(error => {
+          if (error.name !== 'AbortError') throw error
+        }),
+    })
+  }
+)
+
 // Runs the `data-herb-*` actions and state in our reactive views. It
 // follows Turbo visits, frames and streams on its own.
 //
