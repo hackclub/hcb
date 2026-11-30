@@ -228,4 +228,28 @@ RSpec.describe AchTransfer, type: :model do
       expect(Ledger::Item.where(linked_object: transfer).count).to eq(1)
     end
   end
+
+  describe "ledger" do
+    let(:event) { create(:event, :with_positive_balance) }
+
+    def create_transfer
+      create(:ach_transfer, event:)
+    end
+
+    it "writes the event's ledger" do
+      expect(create_transfer.reload.ledger).to eq(event.ledger)
+    end
+
+    # Validation rather than a save, since a payment recipient can't move to
+    # another organization.
+    it "rewrites the ledger when the event changes" do
+      transfer = create_transfer
+      new_event = create(:event)
+
+      transfer.event = new_event
+      transfer.validate
+
+      expect(transfer.ledger).to eq(new_event.ledger)
+    end
+  end
 end

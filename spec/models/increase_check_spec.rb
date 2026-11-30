@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe IncreaseCheck do
+  describe "ledger" do
+    let(:event) { create(:event, :with_positive_balance) }
+
+    def create_transfer
+      IncreaseCheck.create!(
+        event:,
+        amount: 10_00,
+        memo: "Venue deposit",
+        payment_for: "Venue deposit",
+        recipient_name: "Recipient",
+        recipient_email: "recipient@example.com",
+        address_line1: "1 Main St",
+        address_city: "City",
+        address_state: "CA",
+        address_zip: "94000"
+      )
+    end
+
+    it "writes the event's ledger" do
+      expect(create_transfer.reload.ledger).to eq(event.ledger)
+    end
+
+    # Validation rather than a save, since a payment recipient can't move to
+    # another organization.
+    it "rewrites the ledger when the event changes" do
+      transfer = create_transfer
+      new_event = create(:event)
+
+      transfer.event = new_event
+      transfer.validate
+
+      expect(transfer.ledger).to eq(new_event.ledger)
+    end
+  end
+end

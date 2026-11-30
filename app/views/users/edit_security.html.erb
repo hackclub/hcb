@@ -54,7 +54,7 @@
                 <% elsif disabled %>
                   Phone number not verified
                 <% else %>
-                  <action data-behavior="modal_trigger" data-modal="verify_phone" class="info underline">Verify your phone number</action>
+                  <action data-modal="verify_phone" class="info underline">Verify your phone number</action>
                 <% end %>
               </span>
             </div>
@@ -116,7 +116,7 @@
 
     <div class="card border mb3" id="security-keys">
       <%= render layout: "users/security_card_header", locals: { title: "Security keys", icon: "fingerprint", count: @user.webauthn_credentials.count } do %>
-        <button class="btn px2 h4 <%= "disabled" if disabled %>" data-behavior="modal_trigger" data-modal="webauthn_register">
+        <button class="btn px2 h4 <%= "disabled" if disabled %>" data-modal="webauthn_register">
           <%= inline_icon "plus", size: home_action_size %>
           <%= @user.webauthn_credentials.any? ? "Add key" : "Set up" %>
         </button>
@@ -221,11 +221,10 @@
   </section>
 
   <% if @user.phone_number.present? %>
-    <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="verify_phone">
-      <%= modal_header "Verify phone number" %>
+    <%= modal "Verify phone number", id: "verify_phone" do %>
       <%= react_component "settings/SmsVerification",
               phone_number: @user.phone_number,
               turnstile_sitekey: (TurnstileService.site_key if TurnstileService.enabled?) %>
-    </section>
+    <% end %>
   <% end %>
 </turbo-frame>
