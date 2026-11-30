@@ -73,21 +73,21 @@
             <p class="muted px-4 pb-4 m-0"><small>No links yet.</small></p>
           <% end %>
         </div>
-      </li>
 
-      <%= modal "Create referral link for #{program.name}", id: "referral_program_#{program.id}" do %>
-        <%= form_with model: false, local: true, url: referral_link_create_admin_index_path(program_id: program.id) do |form| %>
-          <label class="w-full">
-            <b>Link name</b>
-            <%= form.text_field :name, placeholder: "Reddit Post", required: true, class: "!max-w-full w-full" %>
-          </label>
-          <label class="w-full mt-2">
-            <b>Custom slug (optional)</b>
-            <%= form.text_field :slug, placeholder: "my-custom-slug", class: "!max-w-full w-full" %>
-          </label>
-          <%= form.submit "Create link", class: "btn bg-success mt-3" %>
+        <%= modal "Create referral link for #{program.name}", id: "referral_program_#{program.id}" do %>
+          <%= form_with model: false, local: true, url: referral_link_create_admin_index_path(program_id: program.id) do |form| %>
+            <label class="w-full">
+              <b>Link name</b>
+              <%= form.text_field :name, id: "referral_program_#{program.id}_link_name", placeholder: "Reddit Post", required: true, class: "!max-w-full w-full" %>
+            </label>
+            <label class="w-full mt-2">
+              <b>Custom slug (optional)</b>
+              <%= form.text_field :slug, id: "referral_program_#{program.id}_link_slug", placeholder: "my-custom-slug", class: "!max-w-full w-full" %>
+            </label>
+            <%= form.submit "Create link", class: "btn bg-success mt-3" %>
+          <% end %>
         <% end %>
-      <% end %>
+      </li>
     <% end %>
   </ul>
 <% end %>
