@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Maintenance
-  # Fills ledger_id on Wise transfers made before HasEventLedger started writing
+  # Fills ledger_id on Wise transfers made before WiseTransfer started writing
   # it (https://github.com/hackclub/hcb/issues/14163). Only empty rows are
   # written, so it's safe to re-run.
   class BackfillWiseTransferLedgersTask < MaintenanceTasks::Task

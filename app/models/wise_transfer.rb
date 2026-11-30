@@ -67,7 +67,10 @@ class WiseTransfer < ApplicationRecord
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
-  include HasEventLedger
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger, optional: true
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
   has_paper_trail
   include HasPaperTrailHelpers
@@ -289,6 +292,10 @@ class WiseTransfer < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   WISE_ID_REGEXPS = [
     /wise\.com\/transactions\/activities\/by-resource\/transfer\/(\d+)/i,
