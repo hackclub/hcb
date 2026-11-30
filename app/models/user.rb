@@ -199,11 +199,6 @@ class User < ApplicationRecord
   before_save :on_phone_number_update
   validate :second_factor_present_for_2fa
 
-  # "Prefer login codes via SMS" stopped steering the login flow when logins
-  # started replaying the factors from the previous login. Nothing reads it any
-  # more, so the column is dropped once no running code expects it.
-  self.ignored_columns += ["use_sms_auth"]
-
   after_update :update_stripe_cardholder, if: -> { phone_number_previously_changed? || email_previously_changed? || phone_number_verified_previously_changed? }
   after_create :create_legal_entity
 
@@ -832,7 +827,14 @@ class User < ApplicationRecord
   end
 
   def second_factor_present_for_2fa
-    if use_two_factor_authentication? && !phone_number_verified? && !totp.present? && webauthn_credentials.none?
+    return unless use_two_factor_authentication?
+    return if totp.present? || webauthn_credentials.any?
+
+    # on_phone_number_update marks a changed phone number as unverified after
+    # validation, so a changed number can't count as the second factor.
+    if persisted? && phone_number_changed? && phone_number_verified_was
+      errors.add(:phone_number, "can't be changed while it's your only second authentication factor. Add another factor or disable two-factor authentication first.")
+    elsif !phone_number_verified?
       errors.add(:use_two_factor_authentication, "can not be enabled without a second authentication factor")
     end
   end

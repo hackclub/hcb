@@ -29,6 +29,20 @@ RSpec.describe "Contractor invoice review", type: :system do
     end
   end
 
+  # Menus slide open with jQuery; a click that lands mid-slide can miss its target
+  def visit_without_animations(path)
+    visit path
+    page.execute_script("jQuery.fx.off = true")
+    # The sidebar's badges load in their own turbo frames; wait for them so a late
+    # frame render doesn't land mid-click
+    expect(page).to have_no_css("turbo-frame[src]:not([loading=lazy]):not([complete])", visible: :all, wait: 10)
+  end
+
+  # Clicks the row itself (its stretched link), away from the attachment thumbnail
+  def open_row(text)
+    find("tr.clickable", text:).find("a.stretched-link").click(x: 5, y: 5)
+  end
+
   # Opens the invoice the way a reviewer does: by clicking its row on the contractor's page
   def open_invoice(invoice)
     visit position_page
@@ -125,6 +139,23 @@ RSpec.describe "Contractor invoice review", type: :system do
       click_link "Back to Fiona Hackworth's contract"
 
       expect(page).to have_current_path(position_page)
+    end
+
+    it "opens the invoice's page from the contractor popover on the contractors page" do
+      invoice = create_invoice("Week 1 hours")
+      visit_without_animations event_contractors_path(event_id: event.slug)
+
+      open_row("Fiona Hackworth")
+      # The popover fetches the contract page, whose receipt previews are resized on render
+      expect(page).to have_css("#shared_popover tr.clickable", text: invoice.name, wait: 10)
+      within("#shared_popover") { open_row(invoice.name) }
+
+      # The row's link breaks out of the popover's frame to the invoice's own page
+      expect(page).to have_current_path(payroll_invoice_path(invoice), wait: 10)
+      click_button "Approve"
+
+      expect(page).to have_invoice_status("Approved")
+      expect(invoice.reload).to be_approved
     end
   end
 
