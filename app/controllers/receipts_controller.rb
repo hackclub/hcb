@@ -325,16 +325,18 @@ class ReceiptsController < ApplicationController
       )
     end
 
-    if @hcb_code && (@frame || on_page_of_receipt_hcb_code?) && !@hcb_code.stripe_refund?
+    if @hcb_code && (@frame || on_page_of_receipt_hcb_code?)
       # TODO: remove this stream, and `hcb_codes/_stripe_card_receipts`, once
       # the ledger item show page has replaced the HCB code transaction page.
       # The ledger equivalent is streamed below.
-      streams.append(
-        turbo_stream.replace(
-          @frame ? [@hcb_code, :popover_stripe_card_receipts] : "#{@ledger_instance}_stripe_card_receipts",
-          partial: "hcb_codes/stripe_card_receipts",
+      unless @hcb_code.stripe_refund?
+        streams.append(
+          turbo_stream.replace(
+            @frame ? [@hcb_code, :popover_stripe_card_receipts] : "#{@ledger_instance}_stripe_card_receipts",
+            partial: "hcb_codes/stripe_card_receipts",
+          )
         )
-      )
+      end
 
       list_id = @frame ? helpers.dom_id(@hcb_code, :popover_receipts_list) : "#{@ledger_instance}_receipts_list"
       streams.append(
