@@ -79,7 +79,7 @@ RSpec.describe TagsController, "#set_index" do
   let!(:tags) { %w[Food Travel Supplies].map { |label| create(:tag, event:, label:) } }
 
   def set_index(tag, index, event: self.event)
-    post(:set_index, params: { event_id: event.slug, id: tag.id, index: }, as: :json)
+    post(:set_index, params: { event_id: event.slug, id: tag.hashid, index: }, as: :json)
   end
 
   context "as a member" do
