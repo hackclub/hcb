@@ -42,6 +42,22 @@ RSpec.describe AdminController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Source mission statement")
       expect(response.body).to include("Destination mission statement")
+      expect(response.body).to include("Approval history")
+    end
+  end
+
+  describe "#ach_approve" do
+    it "records a single approval attempt" do
+      limit = create(:governance_admin_transfer_limit)
+      ach_transfer = create(:ach_transfer, scheduled_on: 1.week.from_now, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_approve, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_nil
+      expect(ach_transfer.reload).to be_scheduled
+      expect(Governance::Admin::Transfer::ApprovalAttempt.where(transfer: ach_transfer).pluck(:result)).to eq(["approved"])
     end
   end
 
