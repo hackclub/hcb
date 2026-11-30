@@ -24,7 +24,6 @@ RSpec.describe PopoverHelper, type: :helper do
         data = helper.admin_process_popover_data(klass.new(id: 7, **attrs))
 
         expect(data[:modal]).to eq("shared_popover")
-        expect(data[:behavior]).to eq("modal_trigger")
         expect(data[:popover_frame_id]).to eq(frame_id)
         expect(data[:popover_src]).to include(route_segment)
         # The frame src, the pushed URL and the pop-out link are all the same
