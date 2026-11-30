@@ -1,9 +1,9 @@
 <% title "Stripe cards" %>
 
-<%= form_with method: :get, class: "card filter-form flex flex-col gap-2.5 p-3" do |form| %>
+<%= form_with method: :get, class: "card filter-form" do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @cards %>
   </div>
 <% end %>
 

@@ -1,4 +1,5 @@
-<%# locals: (form:, actions: true) %>
+<%# Organization filters, shared by the Organizations and Balances tables. Reads the filter values the controller sets (@transparent, @pending, ...). %>
+<%# locals: (form:, actions: true, collection: nil, export_count: nil) %>
 <div class="filter-form__grid">
   <%= render "admin/filters/select", form:, name: :transparent, label: "Transparent",
         choices: [["Both", "both"], ["Not transparent", "not_transparent"], ["Transparent", "transparent"]],
@@ -68,6 +69,6 @@
   </div>
 
   <% if actions %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection:, export_count: %>
   <% end %>
 </div>

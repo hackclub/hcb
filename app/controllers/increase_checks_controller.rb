@@ -52,7 +52,7 @@ class IncreaseChecksController < ApplicationController
 
     @check.send_check!
 
-    redirect_to increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
+    redirect_back_or_to increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
 
   rescue Faraday::Error => e
     redirect_to increase_check_process_admin_path(@check), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }

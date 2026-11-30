@@ -22,7 +22,7 @@
       <% if transfer.column_id.present? %>
         <%= link_to(external_url("https://dashboard.column.com/app/transfers/edit/ach/#{transfer.column_id}"), class: "btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0", target: "_blank") do %>
           <%= inline_icon "column" %>
-          Column
+          Column <span class="font-mono opacity-75"><%= transfer.column_id %></span>
         <% end %>
       <% end %>
       <% transaction_popover = admin_popover_data_for(transfer) %>
@@ -61,6 +61,7 @@
           <% end %>
 
           <%= render "admin/review_fact", label: "Bank", value: transfer.bank_name %>
+          <%= render "admin/review_fact", label: "Amount", value: render_money(transfer.amount), copy: render_money_amount(transfer.amount) %>
           <%= render "admin/review_fact", label: "Account number", value: transfer.account_number, copy: transfer.account_number, fs_exclude: true %>
           <%= render "admin/review_fact", label: "Routing number", value: transfer.routing_number, copy: transfer.routing_number, fs_exclude: true %>
 
@@ -99,7 +100,7 @@
 
           <div class="field">
             <label class="bold">Transaction category</label>
-            <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt } %>
+            <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt, admin_context: true } %>
           </div>
 
           <%# One form for both buttons so the classification is submitted either way;

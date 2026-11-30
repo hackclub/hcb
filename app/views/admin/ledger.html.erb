@@ -1,6 +1,6 @@
 <% title "Ledger" %>
 
-<%= form_with local: true, url: ledger_admin_index_path, method: :get, class: "card filter-form flex flex-col gap-2.5 p-3" do |form| %>
+<%= form_with local: true, url: ledger_admin_index_path, method: :get, class: "card filter-form" do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= form.text_field :amount, value: params[:amount], placeholder: "Amount (¢)" %>
@@ -12,7 +12,7 @@
     <%= render "admin/filters/toggle", form:, name: :exclude_top_ups, label: "Exclude top ups", checked: @exclude_top_ups %>
     <%= render "admin/filters/toggle", form:, name: :exclude_spending, label: "Exclude spending", checked: @exclude_spending %>
     <%= render "admin/filters/toggle", form:, name: :mapped_by_human, label: "Mapped by human", checked: @mapped_by_human %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @canonical_transactions %>
   </div>
 <% end %>
 
@@ -46,7 +46,7 @@
           <td><%= ct.hcb_code %></td>
           <td class="text-right"><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
           <td>
-            <%= link_to "Process", transaction_admin_path(ct), class: "btn" unless ct.event.present? %>
+            <%= link_to "Process", transaction_admin_path(ct), class: "btn btn-small" unless ct.event.present? %>
             <%= pop_icon_to "external", transaction_admin_path(ct), "aria-label": "View" if ct.event.present? %>
             <% if !ct.event.present? && ct.memo.include?("BUSBILLPAY") %>
               <br>

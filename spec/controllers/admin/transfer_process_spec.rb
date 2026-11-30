@@ -112,4 +112,29 @@ RSpec.describe AdminController, type: :controller do
     expect(response.body).to include(%(data-modal="shared_popover"))
     expect(response.body).to include(%(data-popover-frame-id="ach_transfer_process_#{transfer.id}"))
   end
+
+  # Reviewing from a table's popover posts with the table as the referrer, so
+  # the admin lands back on the queue rather than on the full review page.
+  describe "after approving" do
+    let(:disbursement) { build_transfer(:disbursement) }
+
+    before do
+      allow_any_instance_of(described_class).to receive(:enforce_sudo_mode).and_return(true)
+      allow_any_instance_of(Disbursement).to receive(:approve_by_admin)
+    end
+
+    it "returns to the table it was reviewed from" do
+      request.env["HTTP_REFERER"] = "http://test.host#{disbursements_admin_index_path}"
+
+      post :disbursement_approve, params: { id: disbursement.id }
+
+      expect(response).to redirect_to(disbursements_admin_index_path)
+    end
+
+    it "falls back to the review page" do
+      post :disbursement_approve, params: { id: disbursement.id }
+
+      expect(response).to redirect_to(disbursement_process_admin_path(disbursement))
+    end
+  end
 end

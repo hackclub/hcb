@@ -1,6 +1,6 @@
 <% title "Donations" %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: donations_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: donations_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= form.text_field :ip_address, value: params[:ip_address], placeholder: "IP Address" %>
@@ -13,7 +13,7 @@
     <%= render "admin/filters/toggle", form:, name: :failed, label: "Failed", checked: @failed %>
     <%= render "admin/filters/toggle", form:, name: :missing_payout, label: "Missing payout", checked: @missing_payout %>
     <%= render "admin/filters/toggle", form:, name: :missing_fee_reimbursement, label: "Missing fee reimbursement", checked: @missing_fee_reimbursement %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @donations %>
   </div>
 <% end %>
 

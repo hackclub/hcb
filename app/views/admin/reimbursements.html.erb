@@ -1,6 +1,6 @@
 <% title "Reimbursements" %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: reimbursements_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: reimbursements_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= render "admin/filters/event", event: @event %>
@@ -8,7 +8,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting review", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :failed, label: "Payout holding failed", checked: @failed %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @reports %>
   </div>
 <% end %>
 
