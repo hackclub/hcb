@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# What Ledger::ItemsController#rename tells ReceiptMatch::Events about a suggested memo (see items_controller_spec.rb
+# for the rest of it).
+RSpec.describe Ledger::ItemsController, type: :controller do
+  include SessionSupport
+
+  let(:event) { create(:event) }
+  let(:item) { create(:ledger_item) }
+  let(:user) { create(:user) }
+
+  before do
+    create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item)
+    create(:organizer_position, event:, user:, role: :member)
+    create_session(user, verified: true)
+    create_bin_receipt(user:, suggested_memo: "☕ Coffee from Cafe").update!(receiptable: item)
+  end
+
+  it "records the suggested memo being kept as it was" do
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "☕ Coffee from Cafe" } }
+
+    expect(match_events.sole).to have_attributes(name: "Receipt memo accepted", user_id: user.id)
+  end
+
+  it "records the suggested memo being edited, with what the person wrote" do
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "Coffee for the team" } }
+
+    expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
+    expect(match_events.sole.properties).to include("memo" => "Coffee for the team")
+  end
+
+  it "records nothing when the transaction already had a memo of its own" do
+    item.update_custom_memo!("Mine")
+
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "Coffee for the team" } }
+
+    expect(match_events.count).to eq(0)
+  end
+end

@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# What HcbCodesController#update tells ReceiptMatch::Events about a suggested memo (see hcb_codes_controller_spec.rb
+# for the rest of it).
+RSpec.describe HcbCodesController, type: :controller do
+  include SessionSupport
+
+  let(:event) { create(:event) }
+  let(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
+  let(:user) { create(:user) }
+
+  before do
+    create(:organizer_position, event:, user:, role: :member)
+    create_session(user, verified: true)
+    create_bin_receipt(user:, suggested_memo: "☕ Coffee from Cafe").update!(receiptable: hcb_code.ledger_item)
+  end
+
+  it "records the suggested memo being kept as it was" do
+    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "☕ Coffee from Cafe" } }
+
+    expect(match_events.sole).to have_attributes(name: "Receipt memo accepted", user_id: user.id)
+  end
+
+  it "records the suggested memo being edited, with what the person wrote" do
+    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "Coffee for the team" } }
+
+    expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
+    expect(match_events.sole.properties).to include("memo" => "Coffee for the team")
+  end
+end

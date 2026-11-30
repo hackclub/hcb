@@ -29,6 +29,9 @@ RSpec.describe ReceiptService::Suggest do
       # receipt; the extraction itself (OCR and an LLM call) is out of scope.
       allow(receipt).to receive(:has_textual_content?).and_return(true)
       allow(ReceiptService::Extract).to receive(:new).with(receipt:).and_return(instance_double(ReceiptService::Extract, run!: receipt))
+
+      # The model also reads every receipt in the bin; unless an example scripts it, it finds no match.
+      fake_squishling { |llm| llm.step(:any).reply(ledger_item_id: nil, confidence: 0.0, rationale: nil) }
     end
 
     it "writes a pairing with the charge's ledger item" do
@@ -60,6 +63,57 @@ RSpec.describe ReceiptService::Suggest do
 
       expect(pairing).to be_accepted
       expect(receipt.reload.receiptable).to eq(hcb_code.ledger_item)
+    end
+
+    it "doesn't match a receipt that's already on a transaction" do
+      hcb_code = create_pending_card_charge
+      receipt.update!(receiptable: hcb_code.ledger_item)
+      allow(user).to receive(:card_charges_missing_receipt).and_return(Ledger::Item.where(id: hcb_code.ledger_item_id))
+
+      expect(described_class.new(receipt:).run!).to be_nil
+      expect(SuggestedPairing.where(receipt:)).to be_empty
+    end
+
+    context "when the model reads the receipt" do
+      let(:hcb_code) { create_pending_card_charge }
+      let(:ledger_item) { hcb_code.ledger_item }
+
+      before do
+        allow(user).to receive(:card_charges_missing_receipt).and_return(Ledger::Item.where(id: ledger_item.id))
+      end
+
+      it "has the model read the receipt alongside the matcher without changing what's suggested" do
+        fake = fake_squishling { |llm| llm.step("gpt-5.6-terra").reply(ledger_item_id: nil, confidence: 0.0, rationale: nil) }
+
+        described_class.new(receipt:).run!
+
+        expect(fake.requests.size).to eq(1)
+        expect(fake.requests.sole.system_prompt).to include(%("ledger_item_id": "#{ledger_item.public_id}"))
+        expect(match_runs.sole.properties).to include("receipt_id" => receipt.id, "ruby_ledger_item_id" => nil, "llm_ledger_item_id" => nil)
+        expect(SuggestedPairing.find_by!(receipt:, ledger_item:)).to be_unreviewed
+      end
+
+      it "has the model read a receipt the OCR couldn't, without suggesting anything from it" do
+        allow(receipt).to receive(:has_textual_content?).and_return(false)
+        fake = fake_squishling { |llm| llm.step("gpt-5.6-terra").reply(ledger_item_id: ledger_item.public_id, confidence: 0.9, rationale: nil) }
+
+        expect(described_class.new(receipt:).run!).to be_nil
+
+        expect(fake.requests.size).to eq(1)
+        expect(SuggestedPairing.where(receipt:)).to be_empty
+      end
+
+      it "records an automatic attachment, which a later reversal is judged against" do
+        fake_squishling { |llm| llm.step(:any).reply(ledger_item_id: ledger_item.public_id, confidence: 0.9, rationale: nil) }
+        receipt.update!(extracted_total_amount_cents: 12_34, extracted_card_last4: stripe_card.last4,
+                        extracted_date: hcb_code.date, extracted_merchant_name: "merchant 1")
+
+        described_class.new(receipt:).run!
+
+        expect(match_events.sole).to have_attributes(name: "Receipt auto-attached")
+        expect(match_events.sole.properties).to include("receipt_id" => receipt.id, "ledger_item_id" => ledger_item.id, "human" => false)
+        expect(Receipt::SendMatchFeedbackJob).not_to have_been_enqueued # a system event isn't feedback
+      end
     end
   end
 end

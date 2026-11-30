@@ -239,6 +239,8 @@ GEM
       parser
       rails (>= 7.0)
       rainbow
+    coolhand (0.13.0)
+      base64 (~> 0.2)
     cose (1.3.1)
       cbor (~> 0.5.9)
       openssl-signature_algorithm (~> 1.0)
@@ -449,6 +451,7 @@ GEM
     grape-swagger-entity (0.7.1)
       grape-entity (~> 1)
       grape-swagger (~> 2)
+    hana (1.3.7)
     hashdiff (1.2.0)
     hashery (2.1.2)
     hashid-rails (1.4.1)
@@ -489,6 +492,11 @@ GEM
     jsbundling-rails (1.3.1)
       railties (>= 6.0.0)
     json (2.21.2)
+    json_schemer (2.5.0)
+      bigdecimal
+      hana (~> 1.3)
+      regexp_parser (~> 2.0)
+      simpleidn (~> 0.2)
     jwt (2.10.3)
       base64
     kaminari (1.2.2)
@@ -824,6 +832,17 @@ GEM
       ffi (~> 1.12)
       logger
     ruby2_keywords (0.0.5)
+    ruby_llm (2.2.3)
+      base64
+      faraday (>= 1.10.0, != 2.0.0)
+      faraday-multipart (>= 1)
+      faraday-net_http (>= 1)
+      faraday-retry (>= 1)
+      json (< 4)
+      logger
+      marcel (>= 1.0, < 3)
+      schematist (~> 1.1)
+      zeitwerk (~> 2)
     rubyzip (2.4.1)
     safely_block (1.0.0)
     safety_net_attestation (0.5.0)
@@ -831,6 +850,7 @@ GEM
     sanitize (6.0.2)
       crass (~> 1.0.2)
       nokogiri (>= 1.12.0)
+    schematist (1.1.0)
     secure_headers (7.3.0)
       cgi (>= 0.1)
     securerandom (0.4.1)
@@ -865,6 +885,9 @@ GEM
       actionpack (>= 6.1)
       activesupport (>= 6.1)
       sprockets (>= 3.0.0)
+    squishling (0.8.1)
+      json_schemer (~> 2.0)
+      schematist (~> 1.1)
     ssrf_filter (1.5.0)
     stackprof (0.2.27)
     stringio (3.2.0)
@@ -978,6 +1001,7 @@ DEPENDENCIES
   chronic
   comma (~> 4.8)
   console1984
+  coolhand (~> 0.13)
   countries
   country_select (~> 8.0)
   cssbundling-rails (~> 1.4)
@@ -1071,6 +1095,7 @@ DEPENDENCIES
   rubocop
   rubocop-rails (~> 2.30)
   ruby-limiter
+  ruby_llm (~> 2.2)
   rubyzip (>= 2.3.0, < 3.0)
   safely_block
   secure_headers
@@ -1078,6 +1103,7 @@ DEPENDENCIES
   sidekiq-cron (~> 2.4)
   simplecov
   sprockets-rails (~> 3.5)
+  squishling (~> 0.8)
   stackprof
   stripe (= 11.7.0)
   strong_migrations (~> 2)
