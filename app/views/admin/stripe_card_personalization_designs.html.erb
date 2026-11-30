@@ -1,5 +1,4 @@
 <% title "Card Designs" %>
-<%= stylesheet_link_tag "application", media: "all", "data-turbo-track": "reload" %>
 
 <h2 class="flex">
   <span class="flex-grow">Common Designs</span>
@@ -16,7 +15,7 @@
 
 <h2>All Designs</h2>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: stripe_card_personalization_designs_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: stripe_card_personalization_designs_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= render "admin/filters/event", event: @event %>

@@ -1,6 +1,6 @@
 <% title "Checks" %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: increase_checks_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: increase_checks_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
     <%= render "admin/filters/actions", form: %>
