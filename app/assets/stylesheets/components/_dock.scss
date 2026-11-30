@@ -27,7 +27,7 @@ details.dock {
 
   @media (min-width: 48em) {
     &[open] {
-      padding-bottom: 0.5rem;
+      padding-bottom: 2rem;
     }
   }
 
@@ -62,6 +62,13 @@ summary.dock__item {
 
 .drawer-chevron {
   transition: transform 0.125s;
+}
+
+// The admin nav stacks many sections, so it closes them up tighter.
+@media (min-width: 48em) {
+  #admin_nav details.dock[open] {
+    padding-bottom: 0.5rem;
+  }
 }
 
 details.dock.hidden {
