@@ -39,14 +39,14 @@ RSpec.describe AdminController, type: :controller do
   context "when rendering the form" do
     render_views
 
-    it "offers the bank identifiers we have transactions for" do
+    it "offers the bank identifiers we have transactions for, defaulting to FSMAIN as before" do
       allow_any_instance_of(described_class)
         .to receive(:known_bank_identifiers).and_return(%w[FSMAIN SVB])
 
       get :raw_transaction_new
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(%(<option value="FSMAIN">FSMAIN</option>))
+      expect(response.body).to include(%(<option selected="selected" value="FSMAIN">FSMAIN</option>))
       expect(response.body).to include(%(<option value="SVB">SVB</option>))
     end
   end
