@@ -18,6 +18,7 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path
 
       expect(response).to have_http_status(:ok)
+      expect(page.at_css(".mk-ais__head .mk-eyebrow").text.squish).to eq("HCB for AI Safety")
       expect(page.at_css("h1").text.squish).to eq("Fiscal sponsorship for AI safety teams.")
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(page.at_css("title").text.scan(" – HCB").size).to eq(1)

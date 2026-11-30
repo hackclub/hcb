@@ -2,7 +2,7 @@
 
 <% content_for :head do %>
   <% description = "Operate under Hack Club's 501(c)(3) within days. US and UK payroll, global payouts, virtual cards, and a live ledger. $0 setup, 7% of incoming grants." %>
-  <% share_title = "Fiscal sponsorship for AI safety on HCB" %>
+  <% share_title = "HCB for AI Safety" %>
   <% share_image = "https://#{Rails.application.routes.default_url_options[:host]}/brand/ai-safety-og.png" %>
   <%# Built from the configured host, never the request's Host header, and without the query string. %>
   <% canonical_url = ai_safety_url(host: Rails.application.routes.default_url_options[:host], protocol: "https") %>
@@ -70,6 +70,7 @@
     <div class="mk-container">
       <div class="mk-ais-hero__grid">
         <header class="mk-ais__head">
+          <p class="mk-eyebrow">HCB for AI Safety</p>
           <h1 class="mk-hero__title">Fiscal sponsorship for AI safety teams.</h1>
           <p class="mk-hero__subtitle">Run your grant under Hack Club's <span class="whitespace-nowrap">501(c)(3)</span> within days. Payroll, cards, and live books included.</p>
           <div class="mk-ais__cta">
