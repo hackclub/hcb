@@ -108,6 +108,10 @@ class LegalEntity
         )
       end
 
+      def fee_reason
+        "Wire transfers under $500 incur a #{ApplicationController.helpers.render_money(::Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)} fee"
+      end
+
     end
 
   end

@@ -8,21 +8,23 @@ class TagsController < ApplicationController
   def create
     authorize @event, policy_class: TagPolicy
 
-    tag = Tag.where(label: params[:label].strip, event: @event)
-    tag = tag.create_with(color: params[:color], emoji: params[:emoji]).first_or_create
+    label = params[:label].strip
+    tag = Tag.where(label: label, event: @event).first_or_initialize(color: params[:color], emoji: params[:emoji])
+    tag.save unless tag.persisted?
 
-    if params[:hcb_code_id]
-      hcb_code = HcbCode.find(params[:hcb_code_id])
-      authorize hcb_code, :toggle_tag?
+    if !tag.persisted? && tag.errors.of_kind?(:label, :taken)
+      # Another request created this same tag concurrently (e.g. a double
+      # submit) between our lookup above and our attempted create. Use the
+      # tag it created instead of carrying forward an invalid record.
+      tag = Tag.find_by(label: label, event: @event) || tag
+    end
 
-      # `toggle_tag?` only asks whether the user is a member of *some* event on
-      # this HCB code, so it would let a member of two organizations attach one
-      # organization's tag to the other's transaction. `HcbCodes#toggle_tag`
-      # guards the same gap.
-      raise Pundit::NotAuthorizedError unless hcb_code.events.include?(@event)
+    if params[:ledger_item_id].present?
+      ledger_item = Ledger::Item.find_by_hashid!(params[:ledger_item_id])
+      raise Pundit::NotAuthorizedError unless policy(ledger_item).toggle_tag?(tag)
 
       suppress(ActiveRecord::RecordNotUnique) do
-        hcb_code.tags << tag
+        ledger_item.tags << tag
       end
     end
 
@@ -30,7 +32,7 @@ class TagsController < ApplicationController
   end
 
   def update
-    tag = Tag.find(params[:id])
+    tag = Tag.find_by_hashid!(params[:id])
 
     authorize tag
 
@@ -39,8 +41,29 @@ class TagsController < ApplicationController
     redirect_back fallback_location: @event
   end
 
+  # Drag-and-drop on the tags settings page: move one tag to `index` and
+  # renumber the event's tags around it (see tag_sort_controller.js).
+  def set_index
+    tag = @event.tags.find_by_hashid!(params[:id])
+
+    authorize tag, :update?
+
+    index = Integer(params.require(:index), exception: false)
+    tags = @event.tags.to_a
+    return head :bad_request if index.nil? || !index.between?(0, tags.size - 1)
+
+    tags.delete(tag)
+    tags.insert(index, tag)
+
+    Tag.transaction do
+      tags.each_with_index { |t, i| t.update!(sort_index: i) }
+    end
+
+    head :no_content
+  end
+
   def destroy
-    tag = Tag.find(params[:id])
+    tag = Tag.find_by_hashid!(params[:id])
 
     authorize tag
 
@@ -48,7 +71,7 @@ class TagsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream do
-        streams = [turbo_stream.remove_all("[data-tag='#{tag.id}']")]
+        streams = [turbo_stream.remove_all("[data-tag='#{tag.hashid}']")]
         streams << turbo_stream.remove_all(".tags__divider") if @event.tags.none?
         render turbo_stream: streams
       end

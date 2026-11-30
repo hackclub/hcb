@@ -2,11 +2,8 @@
 
 module Payroll
   class InvoicesController < ApplicationController
-    include SetEvent
-
     before_action :set_position, only: [:new, :create]
-    before_action :set_event, only: [:approve, :reject]
-    before_action :set_invoice, only: [:approve, :reject]
+    before_action :set_invoice, only: [:approve, :reject, :cancel]
 
     def new
       @invoice = @position.invoices.build
@@ -19,6 +16,8 @@ module Payroll
       @invoice = @position.invoices.build(
         name: invoice_params[:name],
         description: invoice_params[:description],
+        start_date: invoice_params[:start_date],
+        end_date: invoice_params[:end_date],
         currency: @position.currency,
         amount_cents: Monetize.parse(invoice_params[:amount], @position.currency).cents
       )
@@ -67,7 +66,7 @@ module Payroll
       if @invoice.approve(reviewed_by: current_user)
         flash[:success] = "Invoice approved! #{helpers.possessive(@invoice.payroll_position.payee.display_name)} payment will be sent after HCB review."
       elsif !@invoice.submitted?
-        flash[:error] = "This invoice has already been reviewed."
+        flash[:error] = already_reviewed_message
       else
         flash[:error] = insufficient_balance_message(@event)
       end
@@ -78,14 +77,27 @@ module Payroll
     def reject
       authorize @invoice
 
-      if @invoice.submitted?
-        @invoice.mark_rejected!(current_user)
+      if @invoice.reject(reviewed_by: current_user)
         flash[:success] = "Invoice rejected."
       else
-        flash[:error] = "This invoice has already been reviewed."
+        flash[:error] = already_reviewed_message
       end
 
       redirect_to contractor_page
+    end
+
+    def cancel
+      authorize @invoice
+
+      if @invoice.cancel
+        flash[:success] = "Invoice canceled."
+      elsif @invoice.canceled?
+        flash[:error] = "This invoice has already been canceled."
+      else
+        flash[:error] = "This invoice has already been #{@invoice.aasm_state} by #{@event.name} and can no longer be canceled."
+      end
+
+      redirect_to my_pay_path
     end
 
     private
@@ -94,12 +106,12 @@ module Payroll
     # signed-in user belongs to the position's legal entity) is enforced by
     # Payroll::InvoicePolicy when we authorize the built invoice.
     def set_position
-      @position = Payroll::Position.find(params[:payroll_position_id])
+      @position = Payroll::Position.find_by_hashid!(params[:payroll_position_id])
     end
 
-    # Invoices belonging to one of this event's contractors (review side).
     def set_invoice
-      @invoice = @event.payroll_invoices.find(params[:id])
+      @invoice = Payroll::Invoice.find_by_hashid!(params[:id])
+      @event = @invoice.event
     end
 
     # The form targets _top so success can redirect; errors re-render only the form, inside its modal.
@@ -107,16 +119,22 @@ module Payroll
       render turbo_stream: turbo_stream.replace([@position, :invoice_form], template: "payroll/invoices/new"), status: :unprocessable_content
     end
 
+    def already_reviewed_message
+      return "This invoice was canceled by the contractor." if @invoice.canceled?
+
+      "This invoice has already been reviewed."
+    end
+
     def insufficient_balance_message(event)
       "Your organization doesn't have enough money to pay this invoice. Your balance is #{helpers.render_money(event.balance_available_v2_cents)}."
     end
 
     def contractor_page
-      event_payroll_position_path(event_id: @invoice.event.slug, id: @invoice.payroll_position)
+      payroll_position_path(@invoice.payroll_position)
     end
 
     def invoice_params
-      params.require(:payroll_invoice).permit(:name, :amount, :description, file: [])
+      params.require(:payroll_invoice).permit(:name, :amount, :description, :start_date, :end_date, file: [])
     end
 
   end
