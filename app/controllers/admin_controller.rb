@@ -650,6 +650,7 @@ class AdminController < Admin::BaseController
 
     redirect_to stripe_card_personalization_designs_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
   rescue => e
+    Rails.error.report(e)
     redirect_to stripe_card_personalization_design_new_admin_index_path, flash: { error: e.message }
   end
 
@@ -1219,7 +1220,10 @@ class AdminController < Admin::BaseController
     ).run
 
     redirect_to invoices_admin_index_path, flash: { success: "Marked invoice #{@invoice.number} as paid" }
+  rescue ActiveRecord::RecordNotFound
+    raise
   rescue => e
+    Rails.error.report(e)
     redirect_to invoice_process_admin_path(@invoice), flash: { error: e.message }
   end
 

@@ -43,9 +43,10 @@ RSpec.describe AdminController, type: :controller do
       expect(flash[:success]).to eq("Successfully created Orpheus")
     end
 
-    it "surfaces a failure from Stripe instead of 500ing" do
-      allow(StripeCardService::PersonalizationDesign::Create)
-        .to receive(:new).and_raise(StandardError, "Stripe said no")
+    it "surfaces a failure from Stripe instead of 500ing, and still reports it" do
+      error = StandardError.new("Stripe said no")
+      allow(StripeCardService::PersonalizationDesign::Create).to receive(:new).and_raise(error)
+      expect(Rails.error).to receive(:report).with(error)
 
       post :stripe_card_personalization_design_create, params: {
         name: "Sapphire",

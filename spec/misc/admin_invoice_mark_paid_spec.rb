@@ -42,14 +42,24 @@ RSpec.describe AdminController, type: :controller do
       expect(flash[:error]).to include("already")
     end
 
-    it "surfaces a service failure instead of 500ing" do
+    it "surfaces a service failure instead of 500ing, and still reports it" do
       invoice = stub_invoice
-      allow(InvoiceService::MarkPaid).to receive(:new).and_raise(StandardError, "Stripe said no")
+      error = StandardError.new("Stripe said no")
+      allow(InvoiceService::MarkPaid).to receive(:new).and_raise(error)
+      expect(Rails.error).to receive(:report).with(error)
 
       post :invoice_mark_paid, params: { id: 7, reason: "check" }
 
       expect(response).to redirect_to(invoice_process_admin_path(invoice))
       expect(flash[:error]).to eq("Stripe said no")
+    end
+
+    it "404s for an invoice that doesn't exist rather than erroring in the rescue" do
+      allow(Invoice).to receive(:find).and_raise(ActiveRecord::RecordNotFound)
+      expect(InvoiceService::MarkPaid).not_to receive(:new)
+
+      expect { post :invoice_mark_paid, params: { id: 0, reason: "check" } }
+        .to raise_error(ActiveRecord::RecordNotFound)
     end
   end
 end
