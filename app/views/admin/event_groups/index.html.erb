@@ -1,8 +1,17 @@
 <% content_for(:title, "Event Groups") %>
 
-<%= form_for([:admin, @event_group]) do |f| %>
-  <%= f.text_field(:name, required: true, placeholder: "Name") %>
-  <%= f.submit class: "btn btn-default" %>
+<%= form_for([:admin, @event_group], html: { class: "card flex flex-wrap items-center gap-3 mb-4" }) do |f| %>
+  <div class="flex-1 min-w-0">
+    <div class="font-semibold">New group</div>
+    <div class="text-sm muted leading-snug">Groups bundle organizations together for reporting, like a combined Statement of Activity.</div>
+  </div>
+  <div class="flex items-center gap-2 w-full sm:w-auto">
+    <%= f.text_field(:name, required: true, placeholder: "Group name", aria: { label: "Group name" }, class: "m-0 flex-1 sm:w-64") %>
+    <%= f.button(class: "btn m-0 shrink-0") do %>
+      <%= inline_icon "plus" %>
+      Create
+    <% end %>
+  </div>
 <% end %>
 
 <div class="table-container">
@@ -11,60 +20,68 @@
     <tr>
       <th>Name</th>
       <th>Owner</th>
-      <th>Events</th>
-      <th>Actions</th>
+      <th>Organizations</th>
+      <th class="text-right">Actions</th>
     </tr>
   </thead>
   <tbody>
     <% if @event_groups.empty? %>
       <tr>
-        <td colspan="4" class="text-center p-14">
+        <td colspan="4" class="text-center p-14 muted">
           You don't have any event groups yet.
         </td>
       </tr>
     <% else %>
       <% @event_groups.each do |group| %>
         <tr class="align-top">
-          <td><%= group.name %></td>
+          <td class="font-semibold"><%= group.name %></td>
           <td>
             <% if group.user == current_user %>
-              You
+              <span class="muted">You</span>
             <% else %>
               <%= link_to(group.user.full_name || group.user.email, admin_user_path(group.user)) %>
             <% end %>
           </td>
-          <td>
+          <td class="whitespace-normal">
             <% if group.memberships.empty? %>
-              Add events using the "members" action on the <%= link_to("organizations", events_admin_index_path) %> page.
+              <span class="text-sm muted">
+                No organizations yet. Add some with the “Groups” action on the <%= link_to("organizations", events_admin_index_path) %> page.
+              </span>
             <% else %>
-              <% group
-                   .memberships
-                   .sort_by { |membership| membership.event.name }
-                   .each do |membership| %>
-                <%= membership.event.name %>
-                <%= button_to(
-                      admin_event_group_event_group_membership_path(group, membership),
-                      method: :delete,
-                      data: { turbo_confirm: "Are you sure", turbo_confirm_danger: true },
-                      form_class: "m-0 inline-block",
-                      class: "m-0 btn btn-small bg-muted p-1 text-center",
-                    ) do %>
-                  <%= inline_icon("view-close", size: 16, class: "!m-0 !w-auto !h-auto") %>
+              <div class="flex flex-wrap gap-1.5">
+                <% group
+                     .memberships
+                     .sort_by { |membership| membership.event.name }
+                     .each do |membership| %>
+                  <span class="inline-flex items-center gap-0.5 h-7 pl-3 pr-1 rounded-full text-[0.8125rem] font-medium bg-[rgba(200,200,200,0.12)] [box-shadow:var(--shadow-border)]">
+                    <%= link_to(membership.event.name, event_path(membership.event), class: "text-inherit no-underline hover:underline") %>
+                    <%= button_to(
+                          admin_event_group_event_group_membership_path(group, membership),
+                          method: :delete,
+                          data: { turbo_confirm: "Remove #{membership.event.name} from #{group.name}?", turbo_confirm_danger: true },
+                          form_class: "m-0 inline-flex",
+                          class: "m-0 p-0 inline-flex items-center justify-center w-5 h-5 rounded-full border-0 bg-transparent text-inherit opacity-60 hover:opacity-100 hover:bg-[rgba(200,200,200,0.2)] cursor-pointer",
+                          aria: { label: "Remove #{membership.event.name}" },
+                        ) do %>
+                      <%= inline_icon("view-close", size: 16, class: "!m-0") %>
+                    <% end %>
+                  </span>
                 <% end %>
-                <br>
-              <% end %>
+              </div>
             <% end %>
           </td>
           <td>
-            <%= link_to("Statement of Activity", statement_of_activity_admin_event_group_path(group), class: "btn btn-small") %>
-            <%= button_to(
-                  "Delete",
-                  admin_event_group_path(group),
-                  method: :delete,
-                  data: { turbo_confirm: "Are you sure?", turbo_confirm_danger: true },
-                  form_class: "m-0 inline-block",
-                  class: "m-0 btn btn-small btn--destroy"
-                ) %>
+            <div class="flex items-center justify-end gap-2">
+              <%= link_to("Statement of Activity", statement_of_activity_admin_event_group_path(group), class: "btn btn-small m-0") %>
+              <%= button_to(
+                    "Delete",
+                    admin_event_group_path(group),
+                    method: :delete,
+                    data: { turbo_confirm: "Delete #{group.name}?", turbo_confirm_danger: true },
+                    form_class: "m-0 inline-flex",
+                    class: "m-0 btn btn-small btn--destroy"
+                  ) %>
+            </div>
           </td>
         </tr>
       <% end %>

@@ -18,36 +18,27 @@
   <%= render "admin/filters/events", form:, collection: @events, export_count: @events.total_count %>
 <% end %>
 
-<details class="card mt-2">
-  <summary>Export all event balances</summary>
-  <%= form_with(url: request_balance_export_admin_index_path, method: :post) do |form| %>
-    <p class="bold mb0 mt0">
-      Up until...
-    </p>
-    <p>
-      <%= form.date_field :end_date, class: "border mb1", value: nil %>
-    </p>
-    <p>
-      <%= form.submit "Export balances (all events)", class: "btn bg-info" %>
-    </p>
-  <% end %>
-</details>
+<details class="card mt-2 group">
+  <summary class="flex items-center gap-3 list-none [&::-webkit-details-marker]:hidden">
+    <%= inline_icon "download", size: 28, class: "muted shrink-0" %>
+    <div class="flex-1 min-w-0">
+      <div class="font-semibold">Export balances</div>
+      <div class="text-sm muted leading-snug">Email yourself every organization's balance as of a date.</div>
+    </div>
+    <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
+  </summary>
 
-<details class="card mt-2">
-  <summary>Export all event balances (canonical transactions only)</summary>
-  <%= form_with(url: request_canonical_transaction_balance_export_admin_index_path, method: :post) do |form| %>
-    <p class="mb0 mt0">
-      Balances are calculated from settled canonical transactions only; pending
-      and fronted transactions are excluded.
-    </p>
-    <p class="bold mb0 mt0">
-      Up until...
-    </p>
-    <p>
-      <%= form.date_field :end_date, class: "border mb1", value: nil %>
-    </p>
-    <p>
-      <%= form.submit "Export canonical transaction balances (all events)", class: "btn bg-info" %>
+  <%= form_with(url: request_balance_export_admin_index_path, method: :post, class: "fields mt-4 pt-4 border-0 border-t border-solid border-smoke dark:border-slate") do |form| %>
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="field mb-0">
+        <%= form.label :end_date, "As of" %>
+        <%= form.date_field :end_date, value: nil %>
+      </div>
+      <%= form.button "All transactions", name: nil, class: "btn bg-info" %>
+      <%= form.button "Settled canonical only", name: nil, class: "btn", formaction: request_canonical_transaction_balance_export_admin_index_path %>
+    </div>
+    <p class="text-sm muted leading-snug mt-3 mb-0">
+      Leave the date blank for today. <strong>Settled canonical only</strong> excludes pending and fronted transactions.
     </p>
   <% end %>
 </details>
@@ -59,14 +50,14 @@
       <th class="w-16">ID</th>
       <th class="w-40">Date</th>
       <th>Name</th>
-      <th>Balance</th>
-      <th>Raised</th>
-      <th>Raised (YTD)</th>
-      <th>Raised (Last Year)</th>
+      <th>Actions</th>
+      <th class="text-right">Balance</th>
+      <th class="text-right">Raised</th>
+      <th class="text-right">Raised (YTD)</th>
+      <th class="text-right">Raised (Last Year)</th>
       <th>Country</th>
       <th>Status</th>
       <th class="text-right">Active teenagers</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -88,23 +79,28 @@
           <% end %>
         </td>
         <td>
+          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
+          <%= render("admin/event_process_link", event:) %>
+          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
+        </td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :balance, src: event_balance_admin_path(event), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
-        <td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :raised, src: event_raised_admin_path(event), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
-        <td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :raised_ytd, src: event_raised_admin_path(event, period: "ytd"), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
-        <td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :raised_last_year, src: event_raised_admin_path(event, period: "last_year"), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
         <td>
@@ -119,11 +115,6 @@
         </td>
         <td class="text-right">
           <%= event.users.active_teenager.count %>
-        </td>
-        <td>
-          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
-          <%= render("admin/event_process_link", event:) %>
-          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
         </td>
       </tr>
     <% end %>
