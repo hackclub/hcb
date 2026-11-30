@@ -1770,10 +1770,6 @@ class EventsController < ApplicationController
     @event_follow = Event::Follow.where({ user_id: current_user.id, event_id: @event.id }).first if current_user
   end
 
-  # Recipients' email addresses on the transfers and payments pages are only
-  # ever shown to organizers, so a search that matched on them would confirm,
-  # to anyone who can view a public organization, that a given address was
-  # paid. Everyone else only searches the recipient's name.
   # Rate and total paid are only shown (and sortable) for viewers allowed to see
   # contractor details.
   CONTRACTOR_COLUMNS = [
@@ -1796,6 +1792,10 @@ class EventsController < ApplicationController
     params[:direction] == "asc" ? sorted : sorted.reverse
   end
 
+  # Recipients' email addresses on the transfers and payments pages are only
+  # ever shown to organizers, so a search that matched on them would confirm,
+  # to anyone who can view a public organization, that a given address was
+  # paid. Everyone else only searches the recipient's name.
   def search_recipients(relation)
     if organizer_signed_in?
       relation.search_recipient(params[:q])
