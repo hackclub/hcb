@@ -28,7 +28,7 @@
 #  created_at                       :datetime         not null
 #  updated_at                       :datetime         not null
 #  event_id                         :bigint           not null
-#  ledger_id                        :bigint
+#  ledger_id                        :bigint           not null
 #  user_id                          :bigint           not null
 #  wise_id                          :text
 #  wise_recipient_id                :text
