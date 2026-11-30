@@ -955,7 +955,10 @@ class EventsController < ApplicationController
     @reports = @reports.search(params[:q]) if params[:q].present?
     @reports = @reports.where("reimbursement_reports.created_at <= ?", params[:created_before]) if params[:created_before].present?
     @reports = @reports.where("reimbursement_reports.created_at >= ?", params[:created_after]) if params[:created_after].present?
-    @reports = @reports.order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
+    @reports = helpers.sorted_relation(@reports, REIMBURSEMENT_COLUMNS, sort: [params[:sort], params[:direction]])
+                      .order(created_at: :desc)
+                      .page(params[:page] || 1).per(safe_per(25))
+    @table_columns = REIMBURSEMENT_COLUMNS
 
     @filter_options = [
       { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },
@@ -1771,6 +1774,51 @@ class EventsController < ApplicationController
   # ever shown to organizers, so a search that matched on them would confirm,
   # to anyone who can view a public organization, that a given address was
   # paid. Everyone else only searches the recipient's name.
+  REIMBURSEMENT_STATUS_ORDER = %w[draft submitted reimbursement_requested reimbursement_approved reimbursed rejected reversed].freeze
+  private_constant :REIMBURSEMENT_STATUS_ORDER
+
+  # Mirrors Reimbursement::Report#amount_cents in SQL so the paginated list can
+  # be sorted in the database: once reimbursement is requested only approved
+  # expenses count (capped at the report's maximum for USD reports); before
+  # that, every non-fee expense does.
+  REIMBURSEMENT_AMOUNT_SQL = <<~SQL.squish
+    (
+      WITH sums AS (
+        SELECT
+          COALESCE(SUM(e.amount_cents), 0) AS total_cents,
+          COALESCE(SUM(e.amount_cents) FILTER (WHERE e.aasm_state = 'approved'), 0) AS approved_cents
+        FROM reimbursement_expenses e
+        WHERE e.reimbursement_report_id = reimbursement_reports.id
+          AND e.deleted_at IS NULL
+          AND e.type IS DISTINCT FROM '#{Reimbursement::Expense::Fee.name}'
+      )
+      SELECT CASE
+        WHEN reimbursement_reports.aasm_state NOT IN ('reimbursement_requested', 'reimbursement_approved', 'reimbursed') THEN total_cents
+        WHEN reimbursement_reports.maximum_amount_cents IS NOT NULL AND reimbursement_reports.currency = 'USD'
+          THEN LEAST(approved_cents, reimbursement_reports.maximum_amount_cents)
+        ELSE approved_cents
+      END
+      FROM sums
+    )
+  SQL
+  private_constant :REIMBURSEMENT_AMOUNT_SQL
+
+  REIMBURSEMENT_COLUMNS = [
+    {
+      key: "status",
+      order: lambda do |relation, direction|
+        states = REIMBURSEMENT_STATUS_ORDER.map { |state| relation.connection.quote(state) }.join(", ")
+        relation.order(Arel.sql("array_position(ARRAY[#{states}]::text[], reimbursement_reports.aasm_state::text) #{direction}"))
+      end
+    },
+    { key: "name", display: "Report", column: "reimbursement_reports.name" },
+    # `visible` already joins users (aliased as "user"), so no extra join is needed here.
+    { key: "user", display: "From", column: "user.full_name" },
+    { key: "amount", right: true, order: ->(relation, direction) { relation.order(Arel.sql("#{REIMBURSEMENT_AMOUNT_SQL} #{direction}")) } },
+    { key: "created_at", display: "Created", right: true, default: true, column: "reimbursement_reports.created_at" },
+  ].freeze
+  private_constant :REIMBURSEMENT_COLUMNS
+
   def search_recipients(relation)
     if organizer_signed_in?
       relation.search_recipient(params[:q])
