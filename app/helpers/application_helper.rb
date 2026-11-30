@@ -4,7 +4,9 @@ module ApplicationHelper
   include ActionView::Helpers
   include LocalTimeHelper
 
+  include AuditLogHelper
   include ComboboxHelper
+  include DisputesHelper
   include DonationsHelper
   include EmburseCardsHelper
   include EventsHelper
@@ -14,10 +16,12 @@ module ApplicationHelper
   include LegalEntitiesHelper
   include LoginsHelper
   include LogoHelper
+  include ModalHelper
   include OrganizerPosition::Spending::AllowancesHelper
   include PayeesHelper
   include PopoverHelper
   include ReceiptsHelper
+  include Reimbursement::ExpensesHelper
   include SeasonalHelper
   include SessionsHelper
   include StaticPagesHelper
@@ -88,14 +92,6 @@ module ApplicationHelper
     render_money(amount, opts)
   end
 
-  def render_transaction_amount(amount)
-    if Flipper.enabled?(:transactions_background_2024_06_05, current_user)
-      content_tag :div, render_money(amount), class: "badge bg-#{amount.positive? ? 'success' : 'error'}"
-    else
-      render_money amount
-    end
-  end
-
   def render_percentage(decimal, params = {})
     precision = params[:precision] || 2
     number_to_percentage(decimal * 100, precision:)
@@ -161,22 +157,6 @@ module ApplicationHelper
     content_tag :div, class: "error-card", data: { turbo_temporary: true } do
       content_tag(:h2, "#{prefix} #{name} because of #{pluralize(model.errors.size, 'error')}.") +
         errors_list
-    end
-  end
-
-  def modal_close
-    pop_icon_to "view-close", "#close_modal", class: "modal__close muted", rel: "modal:close", tabindex: 0
-  end
-
-  def modal_external_link(external_link)
-    pop_icon_to "external", sanitize(external_link), target: "_blank", size: 14, class: "modal__external muted", data: { controller: "standalone-link" }
-  end
-
-  def modal_header(text, external_link: nil)
-    content_tag :header, class: "pb2 rounded-t-lg" do
-      modal_close +
-        (external_link ? modal_external_link(external_link) : "") +
-        content_tag(:h2, sanitize(text), class: "h1 mt0 mb0 pb0 border-none")
     end
   end
 
