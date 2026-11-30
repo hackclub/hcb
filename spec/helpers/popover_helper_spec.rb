@@ -9,7 +9,7 @@ RSpec.describe PopoverHelper, type: :helper do
     it "adds the organization without touching the user-facing title" do
       event = build_stubbed(:event, name: "ExpensiCon 2023")
       hcb_code = HcbCode.new(hcb_code: "HCB-100-1")
-      allow(helper).to receive(:hcb_code_popover_data).with(hcb_code)
+      allow(helper).to receive(:hcb_code_popover_data).with(hcb_code, title: nil)
                                                       .and_return({ popover_title: "Donation of $5.00" })
       allow(hcb_code).to receive(:event).and_return(event)
 

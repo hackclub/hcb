@@ -22,9 +22,9 @@ module PopoverHelper
 
   private :popover_data
 
-  def hcb_code_popover_data(hcb_code, event: nil, **popover_path_params)
+  def hcb_code_popover_data(hcb_code, event: nil, title: nil, **popover_path_params)
     popover_data(
-      title: hcb_code.pretty_title(show_event_name: false, show_amount: true, event: event),
+      title: title || hcb_code.pretty_title(show_event_name: false, show_amount: true, event: event),
       src: hcb_code.popover_path(**popover_path_params),
       frame_id: hcb_code.public_id,
       state_url: hcb_code_path(hcb_code),
@@ -137,7 +137,10 @@ module PopoverHelper
   # `pop_icon_to` calls in admin views:
   #
   #   link_to ct.memo, transaction_path(ct), data: admin_popover_data_for(ct)
-  def admin_popover_data_for(record)
+  #
+  # Pass `title:` for an HcbCode whose transactions aren't preloaded, to skip
+  # HcbCode#pretty_title's queries.
+  def admin_popover_data_for(record, title: nil)
     return {} unless admin_popovers_enabled? && record
 
     data =
@@ -147,13 +150,13 @@ module PopoverHelper
       when ::Payment then payment_popover_data(record)
       when ::Ledger::Item then record.hcb_code.present? ? ledger_item_popover_data(record) : {}
       when ::LegalEntity then legal_entity_popover_data(record)
-      when ::HcbCode then hcb_code_popover_data(record)
+      when ::HcbCode then hcb_code_popover_data(record, title:)
       else
         # These run once per table row, so take the title from the row's own
         # columns rather than HcbCode#pretty_title (which sums its transactions),
         # and never create a missing HcbCode on a GET.
         hcb_code = admin_popover_hcb_code(record)
-        hcb_code.present? ? hcb_code_popover_data(hcb_code).merge(popover_title: admin_popover_title(record)) : {}
+        hcb_code.present? ? hcb_code_popover_data(hcb_code, title: title || admin_popover_title(record)) : {}
       end
 
     return data if data.empty?
