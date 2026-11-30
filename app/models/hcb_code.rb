@@ -499,21 +499,21 @@ class HcbCode < ApplicationRecord
   # Overrides shared_commentable? in Commentable concern to avoid
   # unnecessary database read
   def shared_commentable?
-    outgoing_disbursement? || incoming_disbursement?
+    outgoing_disbursement? || incoming_disbursement? || payment.present?
   end
 
   def shared_commentable
-    (outgoing_disbursement || incoming_disbursement)&.disbursement
+    (outgoing_disbursement || incoming_disbursement)&.disbursement || payment
   end
 
-  def all_comments
-    return super if payment.nil?
-
-    Comment.where(commentable: [self, payment]).order(:created_at)
+  def shared_commentable_label
+    (outgoing_disbursement || incoming_disbursement)&.counterparty_label || payment&.payee&.display_name
   end
 
   def payment
-    @payment ||= wire&.payment || ach_transfer&.payment || wise_transfer&.payment || increase_check&.payment
+    return @payment if defined?(@payment)
+
+    @payment = (wire || ach_transfer || wise_transfer || increase_check)&.payment
   end
 
   def card_grant

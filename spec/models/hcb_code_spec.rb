@@ -358,13 +358,22 @@ RSpec.describe HcbCode, type: :model do
           create(:payment_attempt, :wire, payment:, payout: wire, payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
         end
 
-        it "includes comments on both the HcbCode and the Payment" do
+        it "shares comments with the Payment" do
           hcb_code = wire.local_hcb_code
           hcb_code_comment = create(:comment, commentable: hcb_code, user:)
           payment_comment = create(:comment, commentable: payment, user:)
 
-          expect(hcb_code.payment).to eq(payment)
+          expect(hcb_code.shared_commentable?).to be true
+          expect(hcb_code.shared_commentable).to eq(payment)
+          expect(hcb_code.shared_commentable_label).to eq(payee.display_name)
           expect(hcb_code.all_comments).to contain_exactly(hcb_code_comment, payment_comment)
+        end
+
+        it "doesn't share comments on a wire outside of a payment" do
+          hcb_code = create(:wire, account_number: "DE89370400440532013000", event:).local_hcb_code
+
+          expect(hcb_code.shared_commentable?).to be false
+          expect(hcb_code.shared_commentable).to be_nil
         end
       end
     end
