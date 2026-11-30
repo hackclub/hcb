@@ -25,7 +25,6 @@ RSpec.describe AdminController, type: :controller do
       risk_level: "",
       is_public: "1",
       approved: "1",
-      demo_mode: "0",
     }.merge(overrides)
   end
 
@@ -38,7 +37,6 @@ RSpec.describe AdminController, type: :controller do
     expect(event.country).to eq("US")
     expect(event.event_tags.map(&:name)).to contain_exactly("Climate", "Hackathon")
     expect(event.is_public).to be(true)
-    expect(event.demo_mode).to be(false)
     expect(event.point_of_contact_id).to eq(admin.id)
   end
 
@@ -74,10 +72,9 @@ RSpec.describe AdminController, type: :controller do
   end
 
   it "honours the unchecked settings and a chosen risk level" do
-    post :event_create, params: form_params(is_public: "0", approved: "0", demo_mode: "1", risk_level: "high")
+    post :event_create, params: form_params(is_public: "0", approved: "0", risk_level: "high")
     event = Event.order(:created_at).last
     expect(event.is_public).to be(false)
-    expect(event.demo_mode).to be(true)
     expect(event.risk_level).to eq("high")
   end
 end
