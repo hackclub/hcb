@@ -96,10 +96,10 @@
               I'll have the recipient fill this out instead
             </button>
           <% else %>
-            <%# Without the flag the manual path is disabled; the button stays visible to signal it's on the way. %>
-            <button type="button" class="!shadow-none btn w-full text-sm font-[500] mt-1" disabled>
-              Submitting tax and payout information on behalf of the recipient — coming soon
-            </button>
+            <%# Without the flag the manual path is unavailable; say it's on the way rather than showing a dead button. %>
+            <p class="muted text-sm text-center mt-1 mb-0">
+              Entering tax and payout details for the recipient yourself is coming soon.
+            </p>
           <% end %>
         </div>
       </div>
