@@ -1,15 +1,13 @@
 # frozen_string_literal: true
 
-# Shared by the admin UI parity specs (spec/misc/admin_*_parity_spec.rb).
+# Helpers for the admin form specs (spec/controllers/admin/*_spec.rb).
 #
-# The admin UI rewrite (AdminUI3) was meant to be visual only. Those specs pin
-# the behaviour the old admin had: which endpoints each screen submits to, with
-# which param names, which filters stick, which destructive actions confirm,
-# and which pages the nav reaches. The expected values were taken by rendering
-# every admin page on `main` before the rewrite and diffing against the new UI.
+# Those specs pin the contract between admin screens and AdminController:
+# which endpoints each screen submits to, with which param names, which filters
+# stick, which destructive actions confirm, and which pages the nav reaches.
 #
 # If one of them fails because you meant to change a form, update the
-# expectation — but make sure the controller still reads the new params.
+# expectation, but make sure the controller still reads the new params.
 module AdminUiParityHelpers
   def page
     Nokogiri::HTML(response.body)
@@ -31,8 +29,15 @@ module AdminUiParityHelpers
 
         name
       end
-      [method, action, names.uniq.sort]
-    end
+      contract = [method, action, names.uniq.sort]
+
+      # A submit button with `formaction` posts the same fields somewhere else.
+      redirects = form.css("button[formaction], input[formaction]").map do |button|
+        [(button["formmethod"] || method).downcase, button["formaction"], names.uniq.sort]
+      end
+
+      [contract, *redirects]
+    end.flatten(1)
   end
 
   def form_fields(method, action)
