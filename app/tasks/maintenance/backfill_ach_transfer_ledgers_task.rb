@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Maintenance
-  # Fills ledger_id on ACH transfers made before HasEventLedger started writing
+  # Fills ledger_id on ACH transfers made before AchTransfer started writing
   # it (https://github.com/hackclub/hcb/issues/14163). Only empty rows are
   # written, so it's safe to re-run.
   class BackfillAchTransferLedgersTask < MaintenanceTasks::Task

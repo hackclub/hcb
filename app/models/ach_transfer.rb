@@ -101,7 +101,10 @@ class AchTransfer < ApplicationRecord
   belongs_to :creator, class_name: "User", optional: true
   belongs_to :processor, class_name: "User", optional: true
   belongs_to :event
-  include HasEventLedger
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger, optional: true
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
 
   validates :amount, numericality: { greater_than: 0, message: "must be greater than 0" }
 
@@ -409,6 +412,10 @@ class AchTransfer < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   def scheduled_on_must_be_in_the_future
     if scheduled_on.present? && scheduled_on.before?(Date.today)
