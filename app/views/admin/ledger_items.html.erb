@@ -13,6 +13,7 @@
 <% end %>
 
 <div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -51,6 +52,7 @@
 <% if @ledger_items.empty? %>
   <%= blankslate "No ledger items" %>
 <% end %>
+</div>
 
 <div class="table-footer">
   <div class="flex-grow">

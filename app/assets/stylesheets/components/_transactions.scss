@@ -18,16 +18,33 @@
   min-width: 0;
 }
 
-// A sticky footer strip inside a `.table-container`, for pagination and counts.
+// Scrolls a wide table sideways, so the surrounding `.table-container` doesn't
+// have to. A scroll container would capture the footer's `position: sticky`
+// and stop it sticking to the bottom of the viewport.
+.table-container:has(> .table-scroll) {
+  overflow: visible;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+// A footer strip inside a `.table-container`, for pagination and counts. It
+// sticks to the bottom of the viewport while the table runs past it, so it's an
+// opaque floating surface like a menu rather than a tint over the rows.
 .table-footer {
-  background-color: rgba(200, 200, 200, 0.2);
+  background-color: $white;
+  box-shadow: var(--shadow-menu);
   padding: 0 20px;
   border-radius: var(--radius-lg);
   margin: 10px;
   display: flex;
   align-items: center;
   position: sticky;
-  left: 10px;
+  bottom: 10px;
+  z-index: 1;
   min-height: 50px;
 }
 

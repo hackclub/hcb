@@ -70,8 +70,10 @@
 
       <article class="flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
         <%= render(partial: "admin/flash") %>
-        <%# This column scrolls horizontally itself, so tables don't need the viewport cap. %>
-        <div id="main" class="tables--row-hover p-4 md:p-7 w-full overflow-x-auto space-y-4 [--table-max-width:none]">
+        <%# Tables scroll sideways inside `.table-scroll`, so they don't need the viewport cap.
+            Clip rather than scroll here: a scroll container would stop `.table-footer`
+            sticking to the bottom of the viewport. %>
+        <div id="main" class="tables--row-hover p-4 md:p-7 w-full overflow-x-clip space-y-4 [--table-max-width:none]">
           <% if title.present? || content_for?(:admin_actions) %>
             <div class="flex w-full mb-2 items-center gap-2">
               <h2 class="flex-1"><%= title %></h2>
