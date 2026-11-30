@@ -135,7 +135,7 @@ html[data-dark='true'] {
     .input,
     select,
     textarea {
-      background: $dark;
+      background-color: $dark;
       border-color: $dark;
     }
   }
@@ -194,7 +194,7 @@ html[data-dark='true'] {
     .input,
     select,
     textarea {
-      background: $dark;
+      background-color: $dark;
       border-color: $dark;
       &:focus-within {
         border-color: map-get($palette, info);
