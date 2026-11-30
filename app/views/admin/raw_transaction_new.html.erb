@@ -7,7 +7,7 @@
 <%= form_with(model: false, local: true, url: raw_transaction_create_admin_index_path, class: "fields flex flex-col gap-4 max-w-[46rem]") do |form| %>
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <h3 class="eyebrow m-0">Transaction</h3>
-    <span class="block text-[0.8125rem] leading-snug opacity-60 -mt-2">
+    <span class="block text-sm muted leading-snug -mt-2">
       Creates a raw transaction by hand, as though it had come in on a bank statement. It still needs
       to be hashed and mapped to an organization from the ledger.
     </span>
@@ -31,7 +31,7 @@
           <span class="shrink-0 pl-1 font-bold opacity-50 select-none">$</span>
           <%= form.number_field :amount, placeholder: "500.00", step: 0.01, value: params[:amount], required: true, class: "bg-transparent" %>
         </div>
-        <span class="block text-[0.8125rem] leading-snug opacity-60">Negative for money leaving the account.</span>
+        <span class="block text-sm muted leading-snug">Negative for money leaving the account.</span>
       </div>
     </div>
 
