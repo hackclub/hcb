@@ -154,7 +154,14 @@ class EventsController < ApplicationController
   def money_flow_chart
     authorize @event
 
-    @money_flow = BreakdownEngine::MoneyFlow.new(@event, start_date: @start_date, end_date: @end_date).run
+    if @event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, @event, :reader)
+      return render html: helpers.turbo_frame_tag("money_flow")
+    end
+
+    cache_key = ["money_flow", @event.id, @start_date&.to_date, @end_date&.to_date]
+    @money_flow = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
+      BreakdownEngine::MoneyFlow.new(@event, start_date: @start_date, end_date: @end_date).run
+    end
 
     render partial: "events/home/money_flow_chart", locals: { money_flow: @money_flow, event: @event, start_date: @start_date&.to_date, end_date: (@end_date.to_date if @start_date) }
   end

@@ -2,7 +2,7 @@
 
 module BreakdownEngine
   class Tags
-    def initialize(event, start_date: nil, end_date: Time.now)
+    def initialize(event, start_date: nil, end_date: Time.current)
       @event = event
       @start_date = start_date
       @end_date = end_date
@@ -11,8 +11,8 @@ module BreakdownEngine
     def run
       tags = @event.tags.includes(hcb_codes: [:canonical_transactions, :canonical_pending_transactions]).each_with_object([]) do |tag, array|
         transactions = tag.hcb_codes.select do |hcb_code|
-          next false unless @start_date.nil? || hcb_code.date&.after?(@start_date)
-          next false unless @end_date.nil? || hcb_code.date&.before?(@end_date)
+          next false unless @start_date.nil? || (hcb_code.date && hcb_code.date >= @start_date.to_date)
+          next false unless @end_date.nil? || (hcb_code.date && hcb_code.date <= @end_date.to_date)
 
           true
         end

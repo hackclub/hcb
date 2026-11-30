@@ -1,7 +1,8 @@
 import { sankey, sankeyLeft, sankeyLinkHorizontal } from 'd3-sankey'
 import PropTypes from 'prop-types'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { USDollar, USDollarNoCents, useDarkMode } from './utils'
+import { USDollar, USDollarNoCents } from '../../common/money'
+import { useDarkMode } from './utils'
 
 // Node kinds come from BreakdownEngine::MoneyFlow: income → hub → (group →) expense,
 // plus a balance node on whichever side makes the two sides add up.
