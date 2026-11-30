@@ -13,7 +13,7 @@ class MarketingController < ApplicationController
 
   invisible_captcha only: [:funder_inquiry], honeypot: :subtitle
 
-  after_action :allow_indexing, only: [:funders]
+  after_action :allow_indexing, only: [:funders, :funders_faq]
 
   # Gates just the "Funders on HCB" testimonials section, so the page can ship while we
   # await sign-off on the funder quotes. Enable once the quotes are approved.
@@ -23,12 +23,32 @@ class MarketingController < ApplicationController
   # of the page once its content is approved.
   PUBLIC_GRIDS_FLAG = :funders_landing_public_grids
 
+  # Gates the redesigned comparison table and the funder FAQ (the on-page "Common questions" teaser
+  # plus the /for/funders/faq subpage). Lets the new work ship dark and switch on when approved.
+  # When off, the page falls back to the original static comparison table and the FAQ subpage 404s.
+  COMPARISON_FAQ_FLAG = :funders_landing_comparison_faq
+
   FUNDER_STATS_CACHE_KEY = "marketing/funder_stats"
+
+  # Minimum inquiry note length (after stripping). Low on purpose: a single sentence should
+  # pass; it only filters out notes like "hi" that give the team nothing to go on.
+  FUNDER_MESSAGE_MIN_LENGTH = 20
 
   def funders
     @stats = funder_stats
     @show_testimonials = Flipper.enabled?(TESTIMONIALS_FLAG, current_user)
     @show_public_grids = Flipper.enabled?(PUBLIC_GRIDS_FLAG, current_user)
+    @show_comparison_faq = Flipper.enabled?(COMPARISON_FAQ_FLAG, current_user)
+    @skip_layout_og_tags = true # page provides its own funder-specific meta
+  end
+
+  # Dedicated funder FAQ subpage (the main /for/funders page links here from its short
+  # "Common questions" block). Static, indexable, same marketing layout.
+  def funders_faq
+    # Gated: the FAQ subpage isn't reachable unless the user has the flag.
+    return head :not_found unless Flipper.enabled?(COMPARISON_FAQ_FLAG, current_user)
+
+    @stats = funder_stats # the FAQ cites live platform figures ($ moved, organizations)
     @skip_layout_og_tags = true # page provides its own funder-specific meta
   end
 
@@ -38,8 +58,20 @@ class MarketingController < ApplicationController
     name = params[:name].to_s.strip
     message = params[:message].to_s.strip
 
-    unless email.match?(URI::MailTo::EMAIL_REGEXP)
-      flash[:error] = "Please enter a valid email address."
+    # Errors render inline under the offending field (see _funder_inquiry_form), not as a page
+    # banner, so the funder sees exactly what to fix.
+    field, error = if !email.match?(URI::MailTo::EMAIL_REGEXP)
+                     ["email", "Please enter a valid email address."]
+                   elsif message.blank?
+                     # Without a note the team has nothing to research before replying.
+                     ["message", "Please tell us a bit about what you're looking to fund."]
+                   elsif message.length < FUNDER_MESSAGE_MIN_LENGTH
+                     # Short is fine, but "hi" isn't enough to prepare a reply.
+                     ["message", "Tell us a bit more so we can come prepared."]
+                   end
+
+    if error
+      flash[:funder_form_error] = { "field" => field, "message" => error }
       # Carry the submitted values back so the form isn't cleared on the error redirect.
       flash[:funder_form] = { "name" => name, "email" => email, "message" => message }
       return redirect_to funders_path(anchor: "talk-to-us")
@@ -66,7 +98,7 @@ class MarketingController < ApplicationController
     Rails.cache.fetch(FUNDER_STATS_CACHE_KEY, expires_in: 12.hours) do
       {
         moved: humanized_money(CanonicalTransaction.included_in_stats.sum("ABS(amount_cents)")),
-        organizations: humanized_count(Event.where(demo_mode: false).count),
+        organizations: humanized_count(Event.not_omitted.not_hidden.not_demo_mode.approved.count),
         countries: "40+", # TODO(stats): compute from a real country source
         founded: "2018",
       }

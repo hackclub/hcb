@@ -6,6 +6,7 @@ class DonationsController < ApplicationController
   include SetEvent
   include DonationPageSetup
   include Rails::Pagination
+  include TurnstileProtection
 
   skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code]
   skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code]
@@ -26,10 +27,7 @@ class DonationsController < ApplicationController
   # Rationale: the session doesn't work inside iframes (because of third-party cookies)
   skip_before_action :verify_authenticity_token, only: [:start_donation, :make_donation, :finish_donation]
 
-  # Allow embedding donation pages inside iframes
-  content_security_policy(only: [:start_donation, :make_donation, :finish_donation]) do |policy|
-    policy.frame_ancestors "*"
-  end
+  before_action :allow_iframe_embedding, only: [:start_donation, :make_donation, :finish_donation]
 
   permissions_policy do |p|
     # Allow stripe.js to wrap PaymentRequest in non-safari browsers.
@@ -38,7 +36,11 @@ class DonationsController < ApplicationController
     p.fullscreen :self
   end
 
-  invisible_captcha only: [:make_donation], honeypot: :subtitle, on_timestamp_spam: :redirect_to_404
+  # Saving a Donation mints a Stripe PaymentIntent, which is what card testers
+  # are after: script this form and you get a fresh intent to burn stolen card
+  # numbers against. Require a solved Turnstile challenge before we create
+  # anything on Stripe.
+  turnstile_protect only: [:make_donation], action: TurnstileService::DONATION_ACTION
 
   # GET /donations/1
   def show
@@ -55,6 +57,7 @@ class DonationsController < ApplicationController
       donations = @event.donations
                         .left_joins(:recurring_donation)
                         .succeeded_and_not_refunded
+                        .tax_deductible
                         .where("COALESCE(recurring_donations.email, donations.email) <> ''")
 
       # Aggregate per donor in SQL: total amount + the id of each group's most
@@ -84,7 +87,7 @@ class DonationsController < ApplicationController
     end
 
     if @event.show_recent_donors
-      @recent_donors = @event.donations.includes(:recurring_donation).succeeded_and_not_refunded.order(created_at: :desc).limit(8).to_a
+      @recent_donors = @event.donations.includes(:recurring_donation).succeeded_and_not_refunded.tax_deductible.order(created_at: :desc).limit(8).to_a
       if @recent_donors.size < 8
         @recent_donors = []
       end
@@ -104,9 +107,9 @@ class DonationsController < ApplicationController
       d_params[:amount] = (d_params[:amount] / (1 - @event.revenue_fee)).ceil
     end
 
-    if d_params[:name] == "Test User" || d_params[:email].ends_with?("@yopmail.com")
+    if d_params[:name] == "Test User" || d_params[:email].to_s.strip.downcase.ends_with?("@yopmail.com")
       skip_authorization
-      redirect_to root_url and return
+      redirect_to root_path and return
     end
 
     d_params[:ip_address] = request.remote_ip
@@ -122,7 +125,10 @@ class DonationsController < ApplicationController
     if @donation.save
       redirect_to finish_donation_donations_path(@event, @donation.url_hash, background: @background)
     else
-      render :start_donation, status: :unprocessable_entity
+      @top_donors = []
+      @recent_donors = []
+
+      render :start_donation, status: :unprocessable_content
     end
   end
 
@@ -167,16 +173,15 @@ class DonationsController < ApplicationController
 
   def refund
     @donation = Donation.find(params[:id])
-    @hcb_code = @donation.local_hcb_code
 
     authorize @donation
 
     if @donation.canonical_transactions.any?
       ::DonationService::Refund.new(donation_id: @donation.id, amount: Monetize.parse(params[:amount]).cents).run
-      redirect_to hcb_code_path(@hcb_code.hashid), flash: { success: "The refund process has been queued for this donation." }
+      redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "The refund process has been queued for this donation." }
     else
       Donation::RefundJob.set(wait: 1.day).perform_later(@donation, Monetize.parse(params[:amount]).cents, current_user)
-      redirect_to hcb_code_path(@hcb_code.hashid), flash: { success: "This donation hasn't settled, it's being queued to refund when it settles." }
+      redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "This donation hasn't settled, it's being queued to refund when it settles." }
     end
   end
 
@@ -184,8 +189,12 @@ class DonationsController < ApplicationController
     authorize @event.donations.build
 
     respond_to do |format|
-      format.csv { stream_donations_csv }
-      format.json { stream_donations_json }
+      format.csv do
+        stream_file(DonationService::Export::Csv.new(event_id: @event.id).run, filename: "donations.csv", type: "text/csv")
+      end
+      format.json do
+        stream_file(DonationService::Export::Json.new(event_id: @event.id).run, filename: "donations.json", type: "application/json")
+      end
     end
   end
 
@@ -193,7 +202,9 @@ class DonationsController < ApplicationController
     authorize @event.donations.build
 
     respond_to do |format|
-      format.csv { stream_donors_csv }
+      format.csv do
+        stream_file(DonationService::Export::Donors::Csv.new(event_id: @event.id).run, filename: "donors.csv", type: "text/csv")
+      end
     end
   end
 
@@ -201,7 +212,20 @@ class DonationsController < ApplicationController
     authorize @donation
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @donation.hcb_code)
 
-    if @donation.update(params.require(:donation).permit(:anonymous, :name))
+    permitted = [:anonymous, :name]
+    permitted << :email if policy(@donation).update_email?
+
+    if @donation.update_donor_details(params.require(:donation).permit(*permitted))
+      if params[:resend_receipt] == "1" && policy(@donation).resend_receipt?
+        if @donation.receipt_resendable?
+          @donation.send_receipt!
+          redirect_to hcb_code_path(@hcb_code.hashid), flash: { success: "Edited the donor's details and resent their receipt to #{@donation.email}." }
+        else
+          redirect_to hcb_code_path(@hcb_code.hashid), flash: { error: "Edited the donor's details, but this donation's receipt can't be resent." }
+        end
+        return
+      end
+
       redirect_to hcb_code_path(@hcb_code.hashid), flash: { success: "Edited the donor's details." }
     else
       redirect_to hcb_code_path(@hcb_code.hashid), flash: { error: @donation.errors.full_messages.to_sentence }
@@ -210,54 +234,37 @@ class DonationsController < ApplicationController
 
   private
 
-  def stream_donations_csv
-    set_file_headers_csv
-    set_streaming_headers
-
-    response.status = 200
-
-    self.response_body = donations_csv
+  def allow_iframe_embedding
+    override_x_frame_options(SecureHeaders::OPT_OUT)
+    override_content_security_policy_directives(frame_ancestors: %w[*])
   end
 
-  def stream_donations_json
-    set_file_headers_json
-    set_streaming_headers
+  # The donation page hides flashes and the form sits in a Turbo frame, so put
+  # the error on the form the way a failed save does — and keep what they'd
+  # already typed, since re-rendering the frame otherwise empties it.
+  def turnstile_failed
+    return unless build_donation_page!(event: @event, params:, request:)
 
-    response.status = 200
+    @donation.assign_attributes(resubmitted_donation_attributes)
+    @donation.errors.add(:base, TurnstileProtection::FAILURE_MESSAGE)
+    # The POST carries no tier, and the tier picker renders *instead of* the
+    # form — which would swallow the error. Show the form.
+    @show_tiers = false
+    @top_donors = []
+    @recent_donors = []
+    @hide_flash = true
 
-    self.response_body = donations_json
+    render :start_donation, status: :unprocessable_content
   end
 
-  def stream_donors_csv
-    set_file_headers_csv
-    headers["Content-disposition"] = "attachment; filename=donors.csv"
-    set_streaming_headers
+  # Deliberately not `donation_params`: that one requires the key, so a bot's
+  # bare POST would raise here. The amount also arrives as dollars.
+  def resubmitted_donation_attributes
+    submitted = params[:donation]
+    return {} unless submitted.is_a?(ActionController::Parameters)
 
-    response.status = 200
-
-    self.response_body = donors_csv
-  end
-
-  def set_file_headers_csv
-    headers["Content-Type"] = "text/csv"
-    headers["Content-disposition"] = "attachment; filename=donations.csv"
-  end
-
-  def set_file_headers_json
-    headers["Content-Type"] = "application/json"
-    headers["Content-disposition"] = "attachment; filename=donations.json"
-  end
-
-  def donations_csv
-    ::DonationService::Export::Csv.new(event_id: @event.id).run
-  end
-
-  def donations_json
-    ::DonationService::Export::Json.new(event_id: @event.id).run
-  end
-
-  def donors_csv
-    ::DonationService::Export::Donors::Csv.new(event_id: @event.id).run
+    attributes = submitted.permit(:name, :email, :message, :anonymous, :amount).to_h
+    attributes.merge("amount" => (Monetize.parse(attributes["amount"]).cents if attributes["amount"].present?))
   end
 
   def set_donation
@@ -283,10 +290,6 @@ class DonationsController < ApplicationController
 
   def donation_params
     params.require(:donation).permit(:email, :name, :amount, :message, :anonymous, :goods, :fee_covered, :referrer, :utm_source, :utm_medium, :utm_campaign, :utm_term, :utm_content)
-  end
-
-  def redirect_to_404
-    raise ActionController::RoutingError.new("Not Found")
   end
 
 end

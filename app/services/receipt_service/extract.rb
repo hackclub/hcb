@@ -44,7 +44,7 @@ module ReceiptService
       end
 
       response = conn.post("/v1/chat/completions", {
-                             model: "gpt-4o",
+                             model: "gpt-5.6-luna",
                              messages: [
                                {
                                  role: "system",
@@ -70,6 +70,13 @@ module ReceiptService
 
       return if extracted.nil?
 
+      # the OpenAI request above can take a while; the receipt (or its file)
+      # may have been deleted in the meantime, e.g. the user removed it from
+      # the receipt bin. re-check freshness before persisting to avoid a
+      # RecordInvalid on the "file can't be blank" validation.
+      @receipt = Receipt.find_by(id: @receipt.id)
+      return if @receipt.nil? || !@receipt.file.attached?
+
       extracted[:textual_content] = @receipt.textual_content
 
       data = OpenStruct.new(extracted) # Protection against missing keys
@@ -92,15 +99,29 @@ module ReceiptService
       )
 
 
-      if @receipt.receiptable_type == "HcbCode"
-        hcb_code = @receipt.receiptable
-        hcb_code.broadcast_action_later_to(
-          [hcb_code, "ai_memo"],
+      # Offer the suggested memo on whichever transaction page is open. The
+      # stream is keyed on the ledger item, which owns the receipts; the HCB
+      # code page's heading listens on the same stream for its own target.
+      # Through Turbo::StreamsChannel rather than the model so Turbo doesn't
+      # inject a model-named local that the partials' strict locals would reject.
+      if (ledger_item = @receipt.receiptable).is_a?(::Ledger::Item)
+        Turbo::StreamsChannel.broadcast_action_later_to(
+          [ledger_item, "ai_memo"],
           action: :replace,
-          target: "ai_memo",
-          partial: "hcb_codes/memo/ai",
-          locals: { hcb_code: }
+          target: ActionView::RecordIdentifier.dom_id(ledger_item, :ai_memo),
+          partial: "ledger/items/memo/ai",
+          locals: { item: ledger_item }
         )
+
+        if (hcb_code = ledger_item.hcb_code).present?
+          Turbo::StreamsChannel.broadcast_action_later_to(
+            [ledger_item, "ai_memo"],
+            action: :replace,
+            target: "ai_memo",
+            partial: "hcb_codes/memo/ai",
+            locals: { hcb_code: }
+          )
+        end
       end
 
       unless @receipt.receiptable

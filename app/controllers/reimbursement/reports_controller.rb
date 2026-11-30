@@ -16,9 +16,18 @@ module Reimbursement
     def create
       @event = Event.find(report_params[:event_id])
       user = User.create_with(creation_method: :reimbursement_report).find_or_create_by!(email: report_params[:email])
-      @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: organizer_signed_in? ? current_user : nil, currency: user.payout_method&.currency || "USD"))
+      @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: organizer_signed_in? ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
 
       authorize @report
+
+      if @report.reviewer_selectable? && params[:reimbursement_report][:reviewer_id].present?
+        reviewer = User.find_by_public_id!(params[:reimbursement_report][:reviewer_id])
+        unless @report.eligible_reviewers.exists?(reviewer.id)
+          return redirect_back fallback_location: event_reimbursements_path(@event), flash: { error: "The selected reviewer is not eligible for this report." }
+        end
+
+        @report.reviewer = reviewer
+      end
 
       if @report.save
         if report_params[:receipt_id]
@@ -49,15 +58,20 @@ module Reimbursement
       authorize @report, :create?
 
       if @report.save
-        @expense = @report.expenses.create!(amount_cents: 0)
-        receipt = ::ReceiptService::Create.new(
-          receiptable: @expense,
-          uploader: current_user,
-          attachments: params[:reimbursement_report][:file],
-          upload_method: :quick_expense
-        ).run!
-        @expense.update(memo: receipt.first.suggested_memo, amount_cents: receipt.first.extracted_total_amount_cents) if receipt&.first&.suggested_memo
-        redirect_to reimbursement_report_path(@report, edit: @expense.id)
+        files = Array(params[:reimbursement_report][:file]).compact_blank
+
+        # One expense per uploaded file, or a single blank expense when there are none.
+        expenses = Array.new([files.size, 1].max) { @report.expenses.create!(amount_cents: 0) }
+        expenses.zip(files).each do |expense, file|
+          expense.attach_quick_expense_receipt!(file, uploader: current_user) if file
+        end
+
+        # Open a lone expense for editing; with several, land on the report to review them.
+        if expenses.one?
+          redirect_to reimbursement_report_path(@report, edit: expenses.first.id)
+        else
+          redirect_to reimbursement_report_path(@report)
+        end
       else
         redirect_to event_reimbursements_path(@event), flash: { error: @report.errors.full_messages.to_sentence }
       end
@@ -114,23 +128,34 @@ module Reimbursement
     def update_currency
       authorize @report
 
-      old_currency = @report.currency
-      new_currency = @report.user.payout_method.currency
+      new_currency = @report.payout_method.currency
 
-      ActiveRecord::Base.transaction do
-        @report.update!(currency: new_currency)
-
-        @report.expenses.each do |expense|
-          fractional = Money.from_amount(expense.value, old_currency).cents
-          full = Money.from_cents(fractional, new_currency).amount
-
-          expense.update!(value: full)
-        end
-      end
+      @report.convert_report_currency!(new_currency)
 
       flash[:success] = "Report successfully updated to #{new_currency}."
     rescue ActiveRecord::RecordInvalid => e
       flash[:error] = e.message
+    end
+
+    def update_payout_method
+      authorize @report
+
+      begin
+        new_method = @report.user.personal_legal_entity.payout_methods.unarchived.find(params[:legal_entity_payout_method_id])
+
+        ActiveRecord::Base.transaction do
+          @report.update!(legal_entity_payout_method: new_method)
+          @report.convert_report_currency!(new_method.currency) if @report.mismatched_currency?
+        end
+
+        flash[:success] = "Payout method saved."
+      rescue ActiveRecord::RecordNotFound
+        flash[:error] = "Payout method not found."
+      rescue ActiveRecord::RecordInvalid => e
+        flash[:error] = e.message
+      end
+
+      redirect_to @report
     end
 
     def convert_to_wise_transfer
@@ -165,7 +190,8 @@ module Reimbursement
         end
         redirect_to @report
       else
-        render :edit, status: :unprocessable_entity
+        flash.now[:error] = @report.errors.full_messages.to_sentence
+        render :edit, status: :unprocessable_content
       end
     end
 
@@ -188,6 +214,15 @@ module Reimbursement
     def submit
       authorize @report
 
+      if @report.reviewer_selectable? && !OrganizerPosition.role_at_least?(current_user, @report.event, :manager) && !@report.reviewer.present? && (@report.assigned_reviewer_required? || params[:reviewer_id].present?)
+        reviewer = User.find_by_public_id!(params[:reviewer_id])
+        unless @report.eligible_reviewers.exists?(reviewer.id)
+          flash[:error] = "The selected reviewer is not eligible for this report."
+          redirect_to @report and return
+        end
+        @report.reviewer = reviewer
+      end
+
       begin
         @report.mark_submitted!
 
@@ -202,12 +237,8 @@ module Reimbursement
         end
 
         flash[:success] = {
-          text: "Your report has been submitted for review. When it's approved, you'll be reimbursed via #{@report.user.payout_method.name}.",
-          link: settings_payouts_path
+          text: "Your report has been submitted for review and your payout method can no longer be changed for this report. When it's approved, you'll be reimbursed via #{@report.payout_method.display_name}.",
         }
-        if @report.user.can_update_payout_method?
-          flash[:success][:link_text] = "If needed, you can still edit your payout settings."
-        end
       rescue => e
         flash[:error] = e.message
       end
@@ -304,19 +335,20 @@ module Reimbursement
           payout_holding.reload
           payout_holding.mark_settled!
         end
-        @report.user.payout_method.update(wise_recipient_id: params[:wise_recipient_id])
+        wise_payout_method = @report.payout_method&.details
+        wise_payout_method.update(wise_recipient_id: params[:wise_recipient_id])
         wise_transfer = clearinghouse.wise_transfers.create!(
           payment_for: "Reimbursement for #{@report.name}.",
-          address_line1: @report.user.payout_method.address_line1,
-          address_line2: @report.user.payout_method.address_line2,
-          address_city: @report.user.payout_method.address_city,
-          address_state: @report.user.payout_method.address_state,
-          address_postal_code: @report.user.payout_method.address_postal_code,
-          recipient_country: @report.user.payout_method.recipient_country,
+          address_line1: wise_payout_method.address_line1,
+          address_line2: wise_payout_method.address_line2,
+          address_city: wise_payout_method.address_city,
+          address_state: wise_payout_method.address_state,
+          address_postal_code: wise_payout_method.address_postal_code,
+          recipient_country: wise_payout_method.recipient_country,
           recipient_email: @report.user.email,
           recipient_name: @report.user.full_name,
-          bank_name: @report.user.payout_method.bank_name,
-          recipient_information: @report.user.payout_method.recipient_information,
+          bank_name: wise_payout_method.bank_name,
+          recipient_information: wise_payout_method.recipient_information,
           currency: @report.currency,
           user: User.system_user,
           usd_amount_cents: payout_holding.amount_cents,
@@ -326,6 +358,7 @@ module Reimbursement
           wise_recipient_id: params[:wise_recipient_id],
           sent_at: Time.now,
           recipient_phone_number: @report.user.phone_number,
+          allow_unsupported_recipient: true, # already approved and sent, so let it through
         )
         wise_transfer.mark_approved!
         wise_transfer.mark_sent!
@@ -340,19 +373,20 @@ module Reimbursement
       redirect_to @report
     end
 
-    def approve_all_expenses
+    def approve
       authorize @report
 
       begin
-        @report.expenses.each do |expense|
-          expense.mark_approved!
+        @report.expenses.pending.each do |expense|
+          expense.mark_approved!(current_user)
         end
-        flash[:success] = "All expenses have been approved; the report creator will be notified."
+        @report.mark_reimbursement_requested!
+        flash[:success] = "All expenses have been approved and the reimbursement has been requested; the HCB team will review the request promptly."
+      rescue AASM::InvalidTransition
+        flash[:error] = @report.reload.reimbursement_requested? ? "This report was already sent for reimbursement." : "This report could not be sent for reimbursement."
       rescue => e
         flash[:error] = e.message
       end
-
-      # Reimbursement::NightlyJob.perform_later
 
       redirect_to @report
     end
@@ -366,6 +400,35 @@ module Reimbursement
         flash[:success] = "Rejected & closed the report; no further changes can be made."
       rescue => e
         flash[:error] = e.message
+      end
+
+      redirect_to @report
+    end
+
+    def retry
+      authorize @report
+      return unless enforce_sudo_mode
+
+      payout_holding = @report.payout_holding
+      if payout_holding.nil?
+        flash[:error] = "Retry is only available for failed payouts."
+        return redirect_to @report
+      end
+
+      # The holding's state is checked under its lock: a double-click, a
+      # reversal, or the user resaving their payout settings (which also
+      # settles failed holdings) can transition it between the check and
+      # `mark_settled!`, and a stale check would raise AASM::InvalidTransition.
+      error = payout_holding.with_lock do
+        message = payout_retry_error(payout_holding)
+        payout_holding.mark_settled! if message.nil?
+        message
+      end
+
+      if error
+        flash[:error] = error
+      else
+        flash[:success] = "Retried the payout; it will be sent again on the next nightly payout run."
       end
 
       redirect_to @report
@@ -437,6 +500,21 @@ module Reimbursement
 
     private
 
+    # Returns why the payout can't be retried, or nil when it can. The
+    # non-Wise reasons mirror Reimbursement::Report#retryable?; the Wise
+    # exclusion is deliberately kept out of `retryable?` (see the note there).
+    def payout_retry_error(payout_holding)
+      payout_method = @report.payout_method
+
+      return "Retry is only available for failed payouts." unless payout_holding.failed?
+      return "Retry is unavailable because there is no payout method on file." if payout_method.blank?
+      return "Retry is unavailable because the payout method is unsupported; the payout information must be updated." if payout_method.unsupported?
+      return "Retry is unavailable because the payout method was removed; the payout information must be updated." if payout_method.archived?
+      return "Wise payouts can't be retried from here yet; use the \"Process transfer\" form to send the Wise transfer instead." if payout_method.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer)
+
+      nil
+    end
+
     def set_report_user_and_event
       @report = Reimbursement::Report.find(params[:report_id] || params[:id])
       @event = @report.event
@@ -451,9 +529,8 @@ module Reimbursement
 
     def update_reimbursement_report_params
       reimbursement_report_params = params.require(:reimbursement_report).permit(:report_name, :event_id, :maximum_amount, :reviewer_id).compact
-      reimbursement_report_params.delete(:maximum_amount) unless admin_signed_in? || OrganizerPosition.role_at_least?(current_user, @event, :manager)
-      reimbursement_report_params.delete(:maximum_amount) unless @report.draft? || @report.submitted?
-      reimbursement_report_params.delete(:reviewer_id) unless admin_signed_in? || OrganizerPosition.role_at_least?(current_user, @event, :manager)
+      reimbursement_report_params.delete(:maximum_amount) unless policy(@report).set_maximum_amount?
+      reimbursement_report_params.delete(:reviewer_id) unless policy(@report).set_reviewer? || policy(@report).set_own_reviewer?
       reimbursement_report_params
     end
 

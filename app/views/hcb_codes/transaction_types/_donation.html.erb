@@ -1,3 +1,5 @@
+<%# locals: () %>
+
 <% @donation = @hcb_code.donation %>
 
 <% instance = @hcb_code.hashid %>
@@ -8,14 +10,13 @@
 <% admin_tool("mt1") do %>
   <%= link_to "View on Stripe", @donation.stripe_dashboard_url, class: "btn bg-accent" %>
   <% unless @donation.refunded? %>
-    <button class="btn bg-error" data-behavior="modal_trigger" data-modal="refund">Issue refund</button>
+    <button class="btn bg-error" data-modal="refund_donation_<%= @donation.hashid %>">Issue refund</button>
   <% end %>
   <%= link_to "View recurring donation", recurring_donation_path(@donation.recurring_donation.url_hash), class: "btn bg-success" if @donation.recurring? %>
 <% end %>
 
 <% if admin_signed_in? %>
-  <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="refund">
-    <%= modal_header "Issue refund" %>
+  <%= modal "Issue refund", id: "refund_donation_#{@donation.hashid}" do %>
     <%= form_with url: refund_donation_path(@donation) do |form| %>
       <div class="field">
         <%= form.label :amount, "Amount to refund" %>
@@ -30,23 +31,26 @@
       </div>
       <%= form.submit "Refund donation", class: "bg-error" %>
     <% end %>
-  </section>
+  <% end %>
 <% end %>
 
-<section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="update">
-  <%= modal_header "Edit donor's details" %>
+<%= modal "Edit donor's details", id: "update_donation_#{@donation.hashid}" do %>
   <%= form_with model: @donation do |form| %>
     <div class="field mb2">
       <%= form.label :name, "Donor's name" %>
       <%= form.text_field :name, value: @donation.name(show_anonymous: true), placeholder: "John Smith", required: true, autofocus: true, autocomplete: "off" %>
     </div>
     <div class="field field--checkbox mb2">
-      <%= form.check_box :anonymous, style: "margin-left: 0;" %>
+      <%= form.check_box :anonymous, checked: @donation.anonymous? || @donation.recurring_donation&.anonymous?, style: "margin-left: 0;" %>
       <%= form.label :anonymous, "Make this donation anonymous.", style: "display: inline; flex-grow: 1;" %>
     </div>
+    <%= render "donations/admin_donor_fields", form:, donation: @donation %>
+    <% if @donation.recurring? %>
+      <p class="muted">This donation is part of a recurring donation. Updating the donor's details will update them for all past and future donations.</p>
+    <% end %>
     <%= form.submit "Edit donor" %>
   <% end %>
-</section>
+<% end %>
 
 <article class="hcb-code">
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
@@ -73,7 +77,7 @@
 
   <section class="hcb-code--details">
     <% if @donation.payment_method_type == 'card' %>
-      <div data-behavior="modal_trigger" data-modal="payment_details" class="pointer" tabindex="0">
+      <div data-modal="payment_details_<%= instance %>" class="pointer" tabindex="0">
         <strong>
           <%# Nested tag to avoid flexbox-induced full-width strong leading to icon on right edge on mobile %>
           <span class="inline-flex items-start relative" style="padding-right: 28px;">
@@ -114,7 +118,7 @@
         <% if organizer_signed_in? %>
           <%= mail_to @donation.email, @donation.email.downcase %>
         <% else %>
-          <strong>Sign in to view</strong>
+          <strong><%= restricted_detail_label %></strong>
         <% end %>
       </p>
     <% end %>
@@ -130,12 +134,12 @@
     <% end %>
     <p>
       <strong><%= donation_fee_type(@donation) %></strong>
-      -<%= donation_payment_processor_fee(true, @donation) %>
+      -<%= donation_payment_processor_fee(@donation) %>
     </p>
     <p>
       <strong>Processing fee refund</strong>
       <span>
-        +<%= donation_payment_processor_fee(true, @donation) %>
+        +<%= donation_payment_processor_fee(@donation) %>
         <span class="muted">
           <% "Pending " unless @donation&.fee_reimbursement&.t_transaction %>
           (<%= link_to "learn more", "https://blog.hcb.hackclub.com/posts/were-making-payment-processing-fees-disappear-101088" %>)
@@ -146,7 +150,7 @@
       <p>
         <strong>Referrer</strong>
 
-        <action data-behavior="modal_trigger" data-modal="referrer_details_<%= instance %>" class="pointer" tabindex="0">
+        <action data-modal="referrer_details_<%= instance %>" class="pointer" tabindex="0">
           <span class="inline-flex">
               <% if @donation.referrer_favicon_url.present? %>
                 <img src="<%= @donation.referrer_favicon_url %>" height="24" width="24" class="mr-2 rounded-lg" alt="Icon indicating referrer">
@@ -158,6 +162,7 @@
         </action>
       </p>
     <% end %>
+    <%= render "ledger/items/repayments", ledger_item: @hcb_code.ledger_item if @hcb_code.ledger_item %>
     <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
   </section>
 
@@ -182,8 +187,7 @@
 </article>
 
 <% if @donation.payment_method_type == 'card' %>
-  <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="payment_details">
-    <%= modal_header "Payment details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(@donation, class: "h3 font-sans regular") %>
+  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(@donation, class: "h3 font-sans regular"), id: "payment_details_#{instance}" do %>
 
     <article class="details-horiz">
       <div class="details">
@@ -200,7 +204,7 @@
           <% if organizer_signed_in? %>
             <%= @donation.payment_method_card_exp_month.to_s.rjust(2, "0") %> / <%= @donation.payment_method_card_exp_year %>
           <% else %>
-            MM / YYYY (Sign in to view)
+            MM / YYYY (<%= restricted_detail_label %>)
           <% end %>
         </p>
       </div>
@@ -219,10 +223,10 @@
         </p>
       </div>
     </article>
-  </section>
+  <% end %>
 <% end %>
 
-<section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="referrer_details_<%= instance %>">
+<%= modal id: "referrer_details_#{instance}" do %>
   <% header = capture do %>
     <% if @donation.referrer_favicon_url.present? %>
       <img src="<%= @donation.referrer_favicon_url %>" height="36" width="36" class="mr-2 rounded-lg align-bottom" alt="Icon indicating referrer">
@@ -269,4 +273,4 @@
       Referrer and UTM information are used to understand the source of donations. This data is provided by the donor's browser and may not be accurate.
     </p>
   </article>
-</section>
+<% end %>

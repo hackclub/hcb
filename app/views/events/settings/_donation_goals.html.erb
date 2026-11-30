@@ -1,4 +1,6 @@
-<%# locals: (event:, frame:) %>
+<%# locals: (event:, frame:, goal_initially: event.donation_goal.present?) %>
+<%# herb:slots client %>
+<%# herb:state (goal_enabled: goal_initially) %>
 
 <% disabled = !policy(event).update? %>
 
@@ -6,22 +8,30 @@
   <% if frame %>
     <div class="menu__divider m-0 my-8"></div>
   <% end %>
-  <div data-controller="accordion">
+  <div>
     <div class="field field--checkbox mb0">
-      <span style="font-weight: 700">Enable donation goals</span>
-      <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
+      <div class="flex-1">
+        <span style="font-weight: 700">Enable donation goals</span>
+        <p class="text-muted mt-0.5 mb-0 text-sm">
+          Show a progress bar on your donation page that tracks donations toward a target amount.
+        </p>
+      </div>
+      <div class="field--checkbox--switch" style="flex-shrink:0">
         <%= form.label :donation_goal_enabled do %>
           <%= form.check_box :donation_goal_enabled,
-            data: { action: "change->accordion#toggle", accordion_target: "checkbox" },
+            data: {
+              # `confirm` re-checks the box and fires `change` again when the removal is cancelled, which keeps the state in step.
+              herb_set: "change->goal_enabled=$value",
+              **(event.donation_goal ? { controller: "confirm", action: "change->confirm#request", confirm_message_value: "Remove donation goal?", confirm_confirm_text_value: "Remove" } : {})
+            },
             disabled:,
             checked: event.donation_goal.present?,
-            onchange: event.donation_goal && "!this.checked && (!confirm('Remove donation goal?') ? (this.checked = true) : this.closest('form').requestSubmit())",
             switch: true %>
           <span class="slider"></span>
         <% end %>
       </div>
     </div>
-    <div data-accordion-target="content" class="rounded-xl">
+    <div class="rounded-xl" hidden="<%= !goal_enabled %>">
       <div class="field">
         <label for="donation_goal">Goal amount</label>
         <span class="muted mb-2 block">
@@ -33,8 +43,12 @@
                   <%= local_time event.donation_goal.tracking_since %>.
                 </strong>
                 <% if organizer_signed_in?(as: :manager) %>
-                  <label class="inline underline color-inherit cursor-pointer">
-                    <input type="checkbox" name="reset_donation_goal" class="hidden" onclick="if(confirm('Are you sure you want to reset the goal\'s start date to the current time?')) this.closest('form').requestSubmit();">
+                  <label class="inline underline color-inherit cursor-pointer"
+                    data-controller="confirm"
+                    data-action="click->confirm#request"
+                    data-confirm-message-value="Are you sure you want to reset the goal's start date to the current time?"
+                    data-confirm-confirm-text-value="Reset">
+                    <input type="checkbox" name="reset_donation_goal" class="hidden">
                     Reset
                   </label>
                 <% end %>

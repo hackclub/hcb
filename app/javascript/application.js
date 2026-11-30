@@ -1,3 +1,5 @@
+// First, so its popstate listener runs before Turbo's
+import './popover_history'
 import $ from 'jquery'
 import ReactRailsUJS from 'react_ujs'
 
@@ -20,48 +22,29 @@ ReactRailsUJS.handleEvent('turbo:before-render', ReactRailsUJS.handleUnmount)
 ReactRailsUJS.handleEvent('turbo:frame-load', ReactRailsUJS.handleMount)
 ReactRailsUJS.handleEvent('turbo:frame-render', ReactRailsUJS.handleUnmount)
 
-// Remove modals triggered by <turbo-frames> when the frame is unloaded.
-// Bad stuff happens if you don't do this. Trust me. ~ @cjdenio
-document.addEventListener('turbo:frame-render', () => {
-  // prettier-ignore
-  $('.jquery-modal [data-behavior~=modal].turbo-frame-modal:not(.modal--popover)').remove()
-})
-
 document.addEventListener('turbo:before-cache', () => {
-  const currentModal = $.modal.getCurrent()
-
-  if (currentModal) {
-    currentModal.options.doFade = false
-    currentModal.close()
-  }
-
   $('.field_with_errors').removeClass('field_with_errors')
 })
 
 import './controllers'
+import './confirm'
+import './modal'
 
 import { Turbo } from '@hotwired/turbo-rails'
 window.Turbo = Turbo
 
-import persist from '@alpinejs/persist'
-import Alpine from 'alpinejs'
-import ach_form from './datas/ach_form'
-import wire_form from './datas/wire_form'
-import check_form from './datas/check_form'
-import application_project_info_form from './datas/application_project_info_form'
-
-window.Alpine = Alpine
-Alpine.plugin(persist)
-Alpine.data('ach', ach_form)
-Alpine.data('wire', wire_form)
-Alpine.data('check', check_form)
-Alpine.data('application_project_info', application_project_info_form)
-
-Alpine.start()
+// Runs the `data-herb-*` actions and state in our reactive views. It
+// follows Turbo visits, frames and streams on its own.
+//
+// Started here rather than left to start itself on the next microtask: Stimulus
+// connects controllers on a microtask too, and a controller calling `useState`
+// before the runtime is up gets a state that never reads or writes anything.
+// These are the options the automatic start would have used.
+import { Runtime } from 'reactionview'
+Runtime.start({ state: { debounce: 150 } })
 
 import LocalTime from 'local-time'
 LocalTime.start()
 
 import '@github/text-expander-element'
-import '@oddbird/popover-polyfill'
 import 'emoji-picker-element'

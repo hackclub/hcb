@@ -1,0 +1,108 @@
+// Styled, spaced and animated like a modal (components/_modals.scss)
+.swal-overlay {
+  background-color: $backdrop;
+  // Leaving; showing takes 0.2s, like a modal
+  transition: opacity 0.15s;
+
+  [data-dark='true'] & {
+    background-color: $backdrop-dark;
+  }
+
+  .swal-modal {
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-modal);
+    padding: 2rem 1rem;
+    scale: 0.9;
+    transition:
+      opacity 0.15s,
+      scale 0.15s;
+
+    @media (min-width: 32em) {
+      padding: 2rem;
+    }
+
+    font-family: inherit;
+
+    .swal-icon {
+      margin: 0px !important;
+      transform: scale(0.5);
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+
+    [data-dark='true'] & {
+      background-color: $darkless;
+      color: map-get($palette, smoke);
+
+      .swal-icon--success:after,
+      .swal-icon--error:after,
+      .swal-icon--success:before,
+      .swal-icon--error:before,
+      .swal-icon--error__hide-corners,
+      .swal-icon--success__hide-corners {
+        background-color: $darkless;
+      }
+    }
+  }
+
+  .swal-modal .swal-title {
+    color: inherit;
+    padding: 0;
+    text-align: left;
+    margin: 0;
+  }
+
+  .swal-modal .swal-text {
+    width: 100%;
+    max-width: none;
+    color: inherit;
+    opacity: 0.8;
+    padding: 0;
+    margin: 0;
+  }
+
+  .swal-title + .swal-text {
+    margin-top: 0.5rem;
+  }
+
+  .swal-modal .swal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0;
+    margin-top: 1.5rem;
+    background-color: transparent;
+  }
+
+  .swal-button-container {
+    margin: 0;
+  }
+
+  .swal-button {
+    @extend .btn;
+  }
+
+  .swal-button--confirm:not(.swal-button--danger) {
+    @extend .bg-info;
+  }
+
+  .swal-button--danger {
+    @extend .bg-error;
+  }
+}
+
+.swal-overlay--show-modal {
+  transition-duration: 0.2s;
+}
+
+.swal-overlay--show-modal .swal-modal {
+  animation: none;
+  scale: none;
+  transition-duration: 0.2s;
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.9;
+  }
+}

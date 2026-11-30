@@ -10,8 +10,8 @@
   </div>
 
   <div class="field">
-    <%= form.label :event %>
-    <%= form.collection_select(:event_id, Event.reorder(:name), :id, :name, include_blank: "Select one…") %>
+    <%= form.label :event_id %>
+    <%= combobox_tag form.field_name(:event_id), event_search_admin_index_path, selected: @emburse_transaction.event, placeholder: "Select one…" %>
   </div>
 
   <div class="field">
@@ -38,7 +38,7 @@
             <th>Event</th>
             <th>Creator</th>
             <th>Load amount</th>
-            <th>Status</th>
+            <th class="text-right">Status</th>
           </tr>
         </thead>
 
@@ -49,7 +49,7 @@
               <td><%= link_to emburse_transfer.event.name, emburse_transfer.event %></td>
               <td><%= user_mention emburse_transfer.creator %></td>
               <td><%= render_money emburse_transfer.load_amount %></td>
-              <td><%= emburse_transfer.status %></td>
+              <td class="text-right"><%= emburse_transfer.status %></td>
             </tr>
           <% end %>
         </tbody>

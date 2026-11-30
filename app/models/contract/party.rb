@@ -32,13 +32,12 @@ class Contract
     belongs_to :user, optional: true
     belongs_to :contract, optional: false
 
-    enum :role, { signee: "signee", cosigner: "cosigner", hcb: "hcb" }
-
-    attr_accessor :skip_pending_validation
+    enum :role, { signee: "signee", cosigner: "cosigner", hcb: "hcb", organizer: "organizer", contractor: "contractor" }
 
     validates :role, uniqueness: { scope: :contract }
+    validate :role_permitted_for_contract_type
     validate :signee_is_user
-    validate :contract_is_pending, on: :create, unless: :skip_pending_validation
+    validate :contract_is_pending, on: :create
     validate :email_cannot_change_after_sign
 
     validates_email_format_of :external_email, allow_nil: true, allow_blank: true
@@ -57,12 +56,27 @@ class Contract
       end
     end
 
+    # The party a user is allowed to open on one of an organization's sent
+    # contracts: their own, or HCB's if they're an admin.
+    #
+    # This mirrors Contract::PartyPolicy#show? so that we only ever surface a
+    # link the user can actually follow. It is not itself an authorization
+    # check; Contract::PartiesController#show still authorizes the party.
+    def self.for(event:, user:)
+      return if event.nil? || user.nil?
+
+      # find_by does not order on its own, and a user can hold a party on more
+      parties = where(contract: event.contracts.sent).order(:id)
+
+      parties.not_hcb.find_by(user:) || (parties.hcb.first if user.admin?)
+    end
+
     def email
       user&.email || external_email
     end
 
     def notify
-      Contract::PartyMailer.with(party: self).notify.deliver_later
+      contract.contractable.notify_mailer_for(self)
     end
 
     def notify_reissued(message: nil)
@@ -81,6 +95,10 @@ class Contract
         "Cosigner"
       when "hcb"
         "HCB"
+      when "organizer"
+        "Organizer"
+      when "contractor"
+        "Contractor"
       else
         raise "Unexpected role"
       end
@@ -90,7 +108,7 @@ class Contract
       if hcb?
         "Sign #{contract.event_name}'s agreement as HCB Operations"
       elsif cosigner?
-        "#{contract.party(:signee).user.name} invited you to sign a fiscal sponsorship agreement for #{contract.event_name} on HCB 📝"
+        "#{contract.party(:signee).user.name} invited you to sign a #{contract.agreement_name} for #{contract.event_name} on HCB 📝"
       else
         "You've been invited to sign an agreement for #{contract.event_name} on HCB 📝"
       end
@@ -101,7 +119,7 @@ class Contract
     end
 
     def reminder_email_subject
-      "[Action Needed] Sign the fiscal sponsorship agremeent for #{contract.event_name} on HCB 📝"
+      "[Action Needed] Sign the #{contract.agreement_name} for #{contract.event_name} on HCB 📝"
     end
 
     # We may miss a webhook or load a page before we've received the webhook,
@@ -127,6 +145,14 @@ class Contract
 
     def docuseal_submission
       contract.docuseal_document["submitters"].select { |s| s["role"] == docuseal_role }[0]
+    end
+
+    def role_permitted_for_contract_type
+      return if contract.nil? || role.nil?
+
+      unless contract.permitted_roles.include?(role)
+        errors.add(:role, "#{role} is not a valid party for a #{contract.model_name.human.downcase}")
+      end
     end
 
     def signee_is_user

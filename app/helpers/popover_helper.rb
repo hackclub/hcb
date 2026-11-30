@@ -1,10 +1,6 @@
 # frozen_string_literal: true
 
 module PopoverHelper
-  def popovers_enabled?
-    current_user && Flipper.enabled?(:hcb_code_popovers_2023_06_16, current_user)
-  end
-
   # Builds the data attributes hash for triggering the shared popover modal.
   #
   # Usage in views:
@@ -12,7 +8,6 @@ module PopoverHelper
   def popover_data(title:, src:, frame_id:, state_url:, external_link: nil, state_title: nil, size: nil)
     {
       turbo_frame: "_top",
-      behavior: "modal_trigger",
       modal: "shared_popover",
       popover_title: title,
       popover_src: src,
@@ -36,6 +31,31 @@ module PopoverHelper
     )
   end
 
+  def ledger_item_popover_data(item, title: nil, state_title: nil)
+    # Serve the ledger item popover to anyone the ledger item show page itself
+    # is served to, so a row's popover and its link open the same rendering.
+    # Everyone else gets the HCB code popover instead — otherwise the injected
+    # frame id (lit_…) wouldn't match the HCB page's frame (txn_…) and the
+    # popover would render empty.
+    if policy(item).show?
+      popover_data(
+        title: title || item.pretty_title,
+        src: item.popover_path,
+        frame_id: item.public_id,
+        state_url: ledger_item_path(item),
+        external_link: ledger_item_path(item),
+        state_title:
+      )
+    else
+      hcb_code = item.hcb_code
+
+      # fall back to links for items that don't have an HCB code
+      return { turbo: false } unless hcb_code
+
+      hcb_code_popover_data(hcb_code).merge({ popover_title: title, popover_state_title: state_title }.compact)
+    end
+  end
+
   def card_grant_popover_data(card_grant, hcb_code:, event: nil, state_title: nil)
     popover_data(
       title: hcb_code.pretty_title(show_event_name: false, show_amount: true, event: event),
@@ -48,6 +68,12 @@ module PopoverHelper
   end
 
   def stripe_card_popover_data(stripe_card)
+    # StripeCardsController#show sends everyone but auditors to the card grant
+    # page for a grant card, and that page has no turbo frame to fill the
+    # popover with (Turbo shows "Content missing"), so those links open the
+    # grant as a full page instead.
+    return { turbo_frame: "_top" } if stripe_card.card_grant.present? && !auditor_signed_in?
+
     popover_data(
       title: stripe_card.initially_activated ? "Card #{stripe_card.last_four}" : "Inactive card",
       src: stripe_card.popover_path,
@@ -58,6 +84,17 @@ module PopoverHelper
     )
   end
 
+  def contractor_popover_data(contractor)
+    path = payroll_position_path(contractor)
+    popover_data(
+      title: "#{contractor.payee.display_name}'s contract",
+      src: payroll_position_path(contractor, frame: true),
+      frame_id: "contractor_#{contractor.id}",
+      state_url: path,
+      external_link: path
+    )
+  end
+
   def employee_popover_data(employee)
     popover_data(
       title: "#{employee.user.name}'s payroll",
@@ -65,6 +102,16 @@ module PopoverHelper
       frame_id: "employee_#{employee.hashid}",
       state_url: employee_path(employee),
       external_link: employee_path(employee)
+    )
+  end
+
+  def payment_popover_data(payment)
+    popover_data(
+      title: "Payment to #{payment.payee.display_name}",
+      src: payment.popover_path,
+      frame_id: "payment_#{payment.id}",
+      state_url: payment_path(payment),
+      external_link: payment_path(payment)
     )
   end
 end

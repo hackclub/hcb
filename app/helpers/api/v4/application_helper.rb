@@ -5,6 +5,8 @@ module Api
     module ApplicationHelper
       include UsersHelper # for `profile_picture_for`
       include StripeAuthorizationsHelper
+      include AdminScopeCheckable
+      include ::ApplicationHelper
 
       attr_reader :current_user, :current_token
 
@@ -20,26 +22,26 @@ module Api
         json.has_more @has_more
       end
 
-      def paginate_cursor(list, &block)
-        limit = params[:limit]&.to_i || 25
-        return render json: { error: "invalid_operation", messages: ["Limit is capped at 100. '#{params[:limit]}' is invalid."] }, status: :bad_request if limit > 100
+      # Ledger::Item statuses for an item that didn't go through. Each of them
+      # declines the item's pending transaction, which is what the old engine
+      # reports as `declined`. That includes `released`, an approved card
+      # authorization that was never captured, which is also `reversed`.
+      #
+      # This mapping exists only for backwards compatibility with the old
+      # engine's `declined` and `reversed` booleans. It will not exist in v5.
+      LEDGER_DECLINED_STATUSES = %w[declined rejected failed canceled released].freeze
+      LEDGER_REVERSED_STATUSES = %w[reversed released].freeze
 
-        start_index = if params[:after]
-                        index = list.index { |item| block.call(item) == params[:after] }
-                        return render json: { error: "invalid_operation", messages: ["After parameter '#{params[:after]}' not found"] }, status: :bad_request if index.nil?
+      def ledger_item_declined?(item)
+        item.status.in?(LEDGER_DECLINED_STATUSES)
+      end
 
-                        index + 1
-                      else
-                        0
-                      end
-
-        paged = Kaminari.paginate_array(list).page(1).per(limit).padding(start_index)
-        @total_count = paged.total_count
-        @has_more = paged.next_page.present?
-        paged.to_a
+      def ledger_item_reversed?(item)
+        item.status.in?(LEDGER_REVERSED_STATUSES)
       end
 
       def transaction_amount(tx, event: nil)
+        return tx.amount_cents if tx.is_a?(Ledger::Item)
         return tx.amount.cents if !tx.is_a?(HcbCode)
 
         if tx.outgoing_disbursement? && event == tx.outgoing_disbursement.disbursement.source_event
@@ -61,11 +63,11 @@ module Api
       end
 
       # Returns a related object as either expanded or as an "_id" reference
-      def expand_association(json, key, record, partial:, as:)
+      def expand_association(json, key, record, partial:, as:, locals: {})
         if expand?(key)
           if record.present?
             json.set!(key) do
-              json.partial! partial, locals: { as => record }
+              json.partial! partial, locals: { as => record }.merge(locals)
             end
           else
             json.set!(key, nil)
@@ -100,7 +102,7 @@ module Api
       end
 
       def expand_pii(override_if: false)
-        yield if (current_token&.scopes&.include?("pii") && current_user&.admin?) || override_if
+        yield if (current_token&.scopes&.include?("pii") && can_admin?(:write)) || override_if
       end
 
     end

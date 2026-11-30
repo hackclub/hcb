@@ -63,13 +63,302 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#suppress_card_locking" do
+    it "lets an admin suppress card locking for a user" do
+      freeze_time do
+        admin_user = create(:user, :make_admin)
+        user = create(:user)
+        create_session(admin_user, verified: true)
+
+        expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:)
+
+        post(:suppress_card_locking, params: { id: user.id, hours: 48 })
+
+        expect(response).to redirect_to(admin_user_path(user))
+        expect(flash[:success]).to eq("Card locking suppressed for 48h.")
+        expect(user.reload.card_locking_suppressed_until).to eq(48.hours.from_now)
+      end
+    end
+
+    it "forbids a non-admin from suppressing card locking" do
+      requester = create(:user)
+      user = create(:user)
+      create_session(requester, verified: true)
+
+      expect(User::UpdateCardLockingJob).not_to receive(:perform_later)
+
+      post(:suppress_card_locking, params: { id: user.id, hours: 48 })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(user.reload.card_locking_suppressed_until).to be_nil
+    end
+  end
+
+  describe "#clear_card_locking_suppression" do
+    it "lets an admin clear a suppression early" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user, card_locking_suppressed_until: 5.hours.from_now)
+      create_session(admin_user, verified: true)
+
+      expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:)
+
+      delete(:clear_card_locking_suppression, params: { id: user.id })
+
+      expect(response).to redirect_to(admin_user_path(user))
+      expect(flash[:success]).to eq("Card locking suppression cleared.")
+      expect(user.reload.card_locking_suppressed_until).to be_nil
+    end
+
+    it "forbids a non-admin from clearing a suppression" do
+      requester = create(:user)
+      suppressed_until = 5.hours.from_now
+      user = create(:user, card_locking_suppressed_until: suppressed_until)
+      create_session(requester, verified: true)
+
+      expect(User::UpdateCardLockingJob).not_to receive(:perform_later)
+
+      delete(:clear_card_locking_suppression, params: { id: user.id })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(user.reload.card_locking_suppressed_until).to be_within(1.second).of(suppressed_until)
+    end
+  end
+
+  describe "#edit_admin card locking control" do
+    render_views
+
+    it "renders the suppress-card-locking control for an admin" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user)
+      create_session(admin_user, verified: true)
+
+      get(:edit_admin, params: { id: user.id })
+
+      expect(response.body).to include(suppress_card_locking_user_path(user))
+    end
+
+    it "only offers to clear a suppression while one is active" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user)
+      create_session(admin_user, verified: true)
+
+      get(:edit_admin, params: { id: user.id })
+      expect(response.body).not_to include(card_locking_suppression_user_path(user))
+
+      user.update!(card_locking_suppressed_until: 5.hours.from_now)
+
+      get(:edit_admin, params: { id: user.id })
+      expect(response.body).to include(card_locking_suppression_user_path(user))
+    end
+
+    it "hides the suppress and clear controls from a non-admin auditor" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user, card_locking_suppressed_until: 5.hours.from_now)
+      create_session(auditor, verified: true)
+
+      get(:edit_admin, params: { id: user.id })
+
+      # Positive assertions so the negative one is meaningful: the auditor does
+      # reach the page and see the card-locking status, just not the admin form.
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Cards are currently")
+      expect(response.body).not_to include(suppress_card_locking_user_path(user))
+      expect(response.body).not_to include(card_locking_suppression_user_path(user))
+    end
+
+    it "shows the current lock and suppression state" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user, cards_locked: true, card_locking_suppressed_until: 5.hours.from_now)
+      create_session(admin_user, verified: true)
+
+      get(:edit_admin, params: { id: user.id })
+
+      expect(response.body).to include("locked")
+      expect(response.body).to include("Card locking is suppressed until")
+    end
+  end
+
+  describe "#edit_security" do
+    render_views
+
+    it "renders each two-factor method with its current state" do
+      user = create(:user)
+      create_session(user, verified: true)
+      User::Totp.create!(user:, aasm_state: "verified")
+      WebauthnCredential.create!(user:, name: "YubiKey 5C", authenticator_type: :cross_platform, public_key: "pk", sign_count: 0, webauthn_id: "abc")
+      user.generate_backup_codes!
+      user.activate_backup_codes!
+
+      get(:edit_security, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Two-factor authentication")
+      expect(response.body).to include(user_disable_totp_path(user))
+      expect(response.body).to include("YubiKey 5C")
+      expect(response.body).to include(user_disable_backup_codes_path(user))
+      expect(response.body).to include("Sign me out after")
+    end
+
+    it "renders the empty states before anything is set up" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      get(:edit_security, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(user_generate_totp_path(user))
+      expect(response.body).to include("Sign in with your fingerprint, face, or a hardware security key.")
+      expect(response.body).to include(user_generate_backup_codes_path(user))
+      expect(response.body).not_to include(user_disable_backup_codes_path(user))
+    end
+  end
+
+  describe "#admin_details_emails" do
+    render_views
+
+    it "lists the emails sent to the user, newest first, for an auditor" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user)
+      # Insertion order deliberately differs from `sent_at desc`.
+      older = Ahoy::Message.create!(user:, to: user.email, subject: "Older email", mailer: "ReceiptMailer#reminder", sent_at: 2.days.ago)
+      newer = Ahoy::Message.create!(user:, to: user.email, subject: "Newer email", mailer: "ReceiptMailer#reminder", sent_at: 1.hour.ago)
+      Ahoy::Message.create!(user: create(:user), subject: "Someone else's email", sent_at: 1.minute.ago)
+      create_session(auditor, verified: true)
+
+      get(:admin_details_emails, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Newer email", "Older email")
+      expect(response.body).not_to include("Someone else's email")
+      expect(response.body.scan(/data-modal="message_(\d+)"/).flatten.map(&:to_i)).to eq([newer.id, older.id])
+      expect(response.body).to include(emails_admin_index_path(user_id: user.id))
+    end
+
+    it "shows a blank slate when no emails have been sent" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user)
+      create_session(auditor, verified: true)
+
+      get(:admin_details_emails, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("No emails sent")
+    end
+
+    it "is not available to regular users" do
+      user = create(:user)
+      other = create(:user)
+      create_session(user, verified: true)
+
+      get(:admin_details_emails, params: { id: other.id })
+
+      expect(response).not_to have_http_status(:ok)
+    end
+  end
+
+  describe "#audit_log", versioning: true do
+    render_views
+
+    it "lists the user's PaperTrail changes with who made them, for an auditor" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user, full_name: "Old Name")
+      PaperTrail.request(whodunnit: auditor.id) { user.update!(full_name: "New Name", birthday: Date.new(2008, 1, 1)) }
+      create_session(auditor, verified: true)
+
+      get(:audit_log, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Full name", "Old Name", "New Name")
+      # Encrypted columns are tracked but their ciphertext is never shown.
+      expect(response.body).to include("Birthday", "changed (encrypted)")
+      expect(response.body).not_to include("birthday_ciphertext", user.birthday_ciphertext)
+    end
+
+    it "is not available to regular users" do
+      user = create(:user)
+      other = create(:user)
+      create_session(user, verified: true)
+
+      get(:audit_log, params: { id: other.id })
+
+      expect(response).not_to have_http_status(:ok)
+    end
+  end
+
+  describe "#edit_address reset to default address button" do
+    render_views
+
+    it "shows the reset button when the billing address differs from the default" do
+      user = create(:user)
+      create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}", stripe_billing_address_line1: "123 Fake St")
+      create_session(user, verified: true)
+
+      get(:edit_address, params: { id: user.id })
+
+      expect(response.body).to include("Reset to default address")
+    end
+
+    it "hides the reset button when the billing address already matches the default" do
+      user = create(:user)
+      create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}")
+      create_session(user, verified: true)
+
+      get(:edit_address, params: { id: user.id })
+
+      expect(response.body).not_to include("Reset to default address")
+    end
+  end
+
+  describe "#reset_billing_address" do
+    it "lets a user reset their own billing address to the default" do
+      user = create(:user)
+      cardholder = create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}", stripe_billing_address_line1: "123 Fake St", stripe_billing_address_city: "Faketown")
+      create_session(user, verified: true)
+
+      expect(StripeService::Issuing::Cardholder).to receive(:update)
+
+      post(:reset_billing_address, params: { id: user.id })
+
+      expect(response).to redirect_to(address_user_path(user))
+      expect(flash[:success]).to eq("Reset your billing address to HCB's default address.")
+      cardholder.reload
+      expect(cardholder.stripe_billing_address_line1).to eq(StripeCardholder::DEFAULT_BILLING_ADDRESS[:line1])
+      expect(cardholder.stripe_billing_address_city).to eq(StripeCardholder::DEFAULT_BILLING_ADDRESS[:city])
+    end
+
+    it "lets an admin reset another user's billing address" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user)
+      cardholder = create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}", stripe_billing_address_line1: "123 Fake St")
+      create_session(admin_user, verified: true)
+
+      expect(StripeService::Issuing::Cardholder).to receive(:update)
+
+      post(:reset_billing_address, params: { id: user.id })
+
+      expect(response).to redirect_to(address_user_path(user))
+      expect(cardholder.reload.stripe_billing_address_line1).to eq(StripeCardholder::DEFAULT_BILLING_ADDRESS[:line1])
+    end
+
+    it "forbids a non-admin from resetting another user's billing address" do
+      requester = create(:user)
+      user = create(:user)
+      cardholder = create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}", stripe_billing_address_line1: "123 Fake St")
+      create_session(requester, verified: true)
+
+      post(:reset_billing_address, params: { id: user.id })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(cardholder.reload.stripe_billing_address_line1).to eq("123 Fake St")
+    end
+  end
+
   describe "#update" do
     render_views
 
     it "requires sudo mode in order to change 2fa settings" do
       user = create(:user, phone_number: "+18556254225")
       user.update!(phone_number_verified: true)
-      user.update!(use_sms_auth: true)
       user.update!(use_two_factor_authentication: true)
       Flipper.enable(:sudo_mode_2015_07_21, user)
       stub_twilio_sms_verification(phone_number: user.phone_number, code: "123456")
@@ -109,7 +398,6 @@ RSpec.describe UsersController do
     it "does not require sudo mode unless the feature flag is enabled" do
       user = create(:user, phone_number: "+18556254225")
       user.update!(phone_number_verified: true)
-      user.update!(use_sms_auth: true)
       user.update!(use_two_factor_authentication: true)
       Flipper.disable(:sudo_mode_2015_07_21, user)
       create_session(user, verified: true)
@@ -128,12 +416,38 @@ RSpec.describe UsersController do
       expect(user.reload.use_two_factor_authentication).to eq(false)
     end
 
+    it "saves the chosen payout method as the user's default legal entity payout method" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      patch(
+        :update,
+        params: {
+          id: user.id,
+          user: {
+            payout_method_type: "LegalEntity::PayoutMethod::AchTransfer",
+            payout_method_attributes: {
+              account_number: "12345678",
+              routing_number: "021000021"
+            }
+          }
+        }
+      )
+
+      expect(response).to have_http_status(:found)
+      default = user.reload.default_payout_method
+      expect(default).to be_present
+      expect(default).to be_default
+      expect(default.details).to be_a(LegalEntity::PayoutMethod::AchTransfer)
+      expect(default.details.routing_number).to eq("021000021")
+    end
+
     it "does not allow saving an unsupported payout method" do
-      reason = "Due to integration issues, transfers via PayPal are currently unavailable in tests."
+      reason = "Checks are paused in tests."
       stub_const(
-        "User::PayoutMethod::UNSUPPORTED_METHODS",
+        "LegalEntity::PayoutMethod::UNSUPPORTED_METHODS",
         {
-          User::PayoutMethod::PaypalTransfer => {
+          LegalEntity::PayoutMethod::Check => {
             status_badge: "Unavailable",
             reason:
           },
@@ -148,17 +462,70 @@ RSpec.describe UsersController do
         params: {
           id: user.id,
           user: {
-            payout_method_type: "User::PayoutMethod::PaypalTransfer",
+            payout_method_type: "LegalEntity::PayoutMethod::Check",
             payout_method_attributes: {
-              recipient_email: "gary@hackclub.com"
+              address_line1: "1 Main St",
+              address_city: "New York",
+              address_state: "NY",
+              address_postal_code: "10001"
             }
           }
         }
       )
 
-      expect(response).to have_http_status(:unprocessable_entity)
-      expect(flash.to_h).to eq("error" => "#{reason} Please choose another method.")
-      expect(user.reload.payout_method_type).to eq(nil)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash.to_h["error"]).to include(reason)
+      expect(user.reload.default_payout_method).to be_nil
+    end
+
+    it "lets an admin bypass phone number verification for a user" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user, phone_number: "+18556254225")
+      create_session(admin_user, verified: true)
+
+      patch(:update, params: { id: user.id, user: { phone_number_verification_bypassed: "1" } })
+
+      user.reload
+      expect(user.phone_number_verification_bypassed).to eq(true)
+      expect(user.phone_number_verified).to eq(false)
+      expect(user.phone_number_verified_or_bypassed?).to eq(true)
+    end
+
+    it "does not let a non-admin bypass phone number verification for themselves" do
+      user = create(:user, phone_number: "+18556254225")
+      create_session(user, verified: true)
+
+      patch(:update, params: { id: user.id, user: { phone_number_verification_bypassed: "1" } })
+
+      expect(user.reload.phone_number_verification_bypassed).to eq(false)
+    end
+
+    it "does not let a regular user pretend not to be an admin" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      patch(:update, params: { id: user.id, user: { pretend_is_not_admin: "1" } })
+
+      expect(user.reload.pretend_is_not_admin).to eq(false)
+    end
+
+    it "lets an auditor pretend not to be an admin" do
+      auditor = create(:user, access_level: :auditor)
+      create_session(auditor, verified: true)
+
+      patch(:update, params: { id: auditor.id, user: { pretend_is_not_admin: "1" } })
+
+      expect(auditor.reload.pretend_is_not_admin).to eq(true)
+    end
+
+    it "does not let an admin make another user pretend not to be an admin" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user, access_level: :auditor)
+      create_session(admin_user, verified: true)
+
+      patch(:update, params: { id: user.id, user: { pretend_is_not_admin: "1" } })
+
+      expect(user.reload.pretend_is_not_admin).to eq(false)
     end
   end
 
@@ -198,6 +565,23 @@ RSpec.describe UsersController do
 
         expect(response).to redirect_to(/\/users\/auth/)
       end
+    end
+  end
+  describe "#admin_details_missing_receipts" do
+    render_views
+    include_context "card locking charges"
+
+    it "lists the user's card charges missing a receipt as ledger rows" do
+      create_session(create(:user, :make_admin), verified: true)
+      charge = create_settled_card_charge(user:, settled_at: 1.day.ago)
+      create_settled_card_charge(user:, settled_at: 2.days.ago, uploaded_at: 1.day.ago)
+
+      get :admin_details_missing_receipts, params: { id: user.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Missing receipts")
+      expect(response.parsed_body.css("tr.transaction").size).to eq(1)
+      expect(response.parsed_body.at_css("[id='#{ActionView::RecordIdentifier.dom_id(charge, :badges)}']")).to be_present
     end
   end
 end

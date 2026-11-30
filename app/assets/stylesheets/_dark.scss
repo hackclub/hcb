@@ -12,6 +12,8 @@ html[data-dark='true'] {
     color: map-get($palette, smoke);
     color-scheme: dark;
     --bg-color: var(--dark);
+    --muted-text: #{map-get($palette, muted)};
+    --muted-text-hover: #{darken(map-get($palette, muted), 10%)};
     --shadow-border: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
     --shadow-sm: 0 2px 2px rgba(0, 0, 0, 0.04);
     --shadow-border-sm: var(--shadow-border), var(--shadow-sm);
@@ -164,7 +166,8 @@ html[data-dark='true'] {
   }
 
   .modal,
-  .menu__content {
+  .menu__content,
+  .swal-modal {
     box-shadow:
       -2px -4px 8px rgba(0, 0, 0, 0.125),
       4px 8px 16px rgba(0, 0, 0, 0.25);
@@ -272,6 +275,10 @@ html[data-dark='true'] {
     background-color: mix($darkless, map-get($palette, warning), 90%);
   }
 
+  .comments .comment--container blockquote {
+    border-left-color: rgba(255, 255, 255, 0.125);
+  }
+
   .card__banner.bg-success,
   .transaction--positive {
     background-color: rgba(map-get($palette, success), 0.25);
@@ -292,7 +299,7 @@ html[data-dark='true'] {
   }
 
   .card--sunset {
-    background-image: url('https://cdn.hackclub.com/rescue?url=https://hc-cdn.hel1.your-objectstorage.com/s/v3/cc0d90d3c01af31f_image.png');
+    background-image: url('https://cdn.hackclub.com/019c256a-b6b7-7765-94b8-edec148ffa72/image.png');
   }
 
   .badge {

@@ -1,0 +1,316 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe Reimbursement::Report, type: :model do
+  def build_ach
+    LegalEntity::PayoutMethod::AchTransfer.new(account_number: "12345678", routing_number: "021000021")
+  end
+
+  describe "validations" do
+    context "when backed by a card grant" do
+      # The card_grant factory's after_create :transfer_money callback runs
+      # DisbursementService::Create, which requires a funded source event.
+      # These specs only care about the card_grant FK, not real disbursement
+      # mechanics, so we stub the callback the same way spec/models/card_grant_spec.rb does.
+      before do
+        allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      end
+
+      it "rejects event_id changes" do
+        source_event = create(:event)
+        destination_event = create(:event)
+        user = create(:user)
+        card_grant = create(:card_grant, event: source_event, user:, sent_by: user)
+        report = create(:reimbursement_report, user:, event: source_event, card_grant:)
+
+        report.event = destination_event
+
+        expect(report.valid?(:update)).to be(false)
+        expect(report.errors[:base]).to include(/card grant/i)
+      end
+
+      it "permits updates that do not change the event" do
+        source_event = create(:event)
+        user = create(:user)
+        card_grant = create(:card_grant, event: source_event, user:, sent_by: user)
+        report = create(:reimbursement_report, user:, event: source_event, card_grant:, name: "Old Name")
+
+        report.name = "New Name"
+
+        expect(report.valid?(:update)).to be(true)
+      end
+    end
+
+    context "when not backed by a card grant" do
+      it "permits event_id changes at the model layer" do
+        source_event = create(:event)
+        destination_event = create(:event)
+        user = create(:user)
+        report = create(:reimbursement_report, user:, event: source_event)
+
+        report.event = destination_event
+
+        expect(report.valid?(:update)).to be(true)
+      end
+    end
+  end
+
+  describe ".search" do
+    let!(:report) do
+      user = create(:user, full_name: "Orpheus Dinosaur", email: "orpheus@hackclub.com")
+      create(:reimbursement_report, user:, name: "Sticker printing")
+    end
+
+    it "matches on the reimbursee's email" do
+      expect(described_class.search("orpheus@hackclub.com")).to eq([report])
+      expect(described_class.search("@hackclub.com")).to eq([report])
+    end
+
+    it "matches on the reimbursee's full name" do
+      expect(described_class.search("dinosaur")).to eq([report])
+    end
+
+    it "matches on the report name" do
+      expect(described_class.search("sticker")).to eq([report])
+    end
+
+    it "returns nothing when there's no match" do
+      expect(described_class.search("nobody@example.com")).to be_empty
+    end
+  end
+
+  describe "payout method association" do
+    let(:user) { create(:user) }
+
+    describe "setting the payout method on create" do
+      it "sets the user's default payout method on the report" do
+        pm = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+
+        report = create(:reimbursement_report, user:)
+
+        expect(report.legal_entity_payout_method).to eq(pm)
+        expect(report.payout_method).to eq(pm)
+      end
+
+      it "leaves the column null when the user has no default" do
+        report = create(:reimbursement_report, user:)
+
+        expect(report.legal_entity_payout_method).to be_nil
+      end
+
+      it "does not overwrite an explicitly-assigned payout method" do
+        default_pm = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+        other_pm = user.personal_legal_entity.payout_methods.create!(default: false, details: build_ach)
+
+        report = create(:reimbursement_report, user:, legal_entity_payout_method: other_pm)
+
+        expect(report.legal_entity_payout_method).to eq(other_pm)
+        expect(report.legal_entity_payout_method).not_to eq(default_pm)
+      end
+    end
+
+    describe "#payout_method" do
+      it "returns the method set on the report even after the user's default changes" do
+        original_pm = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+        report = create(:reimbursement_report, user:)
+
+        user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+
+        expect(report.reload.payout_method).to eq(original_pm)
+      end
+    end
+  end
+
+  describe "#retryable?" do
+    let(:user) { create(:user) }
+
+    before do
+      create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    end
+
+    def report_with_failed_payout(payout_method)
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, currency: payout_method.currency)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+      report
+    end
+
+    it "is true for a failed payout to a supported method" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+
+    it "is false when the payout has not failed" do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = create(:reimbursement_report, user:)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled)
+
+      expect(report).not_to be_retryable
+    end
+
+    it "is false once the payout method has been removed" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = report_with_failed_payout(payout_method)
+
+      payout_method.archive!
+
+      expect(report.reload).not_to be_retryable
+    end
+
+    it "is true for a Wise payout, which the admin button excludes separately" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build(:wise_transfer_payout_method_details))
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+  end
+
+  describe "submitting" do
+    let(:user) { create(:user) }
+    let(:report) do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      create(:reimbursement_report, user:)
+    end
+
+    def add_expense(**attributes)
+      expense = report.expenses.create!(value: 12.34, memo: "Stickers", **attributes)
+      ReceiptService::Create.new(
+        receiptable: expense,
+        uploader: user,
+        attachments: [file_fixture("receipt.png")],
+        upload_method: :receipts_page
+      ).run!
+      expense
+    end
+
+    it "requires every expense to have a category" do
+      add_expense(category: "Project Supplies")
+      uncategorized = add_expense
+
+      expect(report.missing_categories?).to be(true)
+      expect(report.may_mark_submitted?).to be(false)
+
+      uncategorized.update!(category: "Prizes")
+
+      expect(report.missing_categories?).to be(false)
+      expect(report.may_mark_submitted?).to be(true)
+    end
+
+    context "when the payout method is a Wise transfer in an unsupported currency" do
+      let(:report) do
+        details = create(:wise_transfer_payout_method_details, currency: "CNY", account_type: "alipay", allow_unsupported_recipient: true)
+        user.personal_legal_entity.payout_methods.create!(default: true, details:)
+        create(:reimbursement_report, user:, currency: "CNY")
+      end
+
+      it "can't be submitted as a new report" do
+        add_expense(category: "Project Supplies")
+
+        expect(report.unsupported_payout_method?).to be(true)
+        expect(report.may_mark_submitted?).to be(false)
+      end
+
+      it "doesn't block a report that was already submitted" do
+        add_expense(category: "Project Supplies")
+        report.update_columns(aasm_state: "reimbursement_requested")
+
+        expect(report.unsupported_payout_method?).to be(false)
+        expect(report.may_mark_submitted?).to be(true)
+      end
+    end
+
+    it "does not require a category on fees" do
+      add_expense(category: "Project Supplies")
+      report.expenses.create!(value: 1, memo: "Wise fee", type: Reimbursement::Expense::Fee.name)
+
+      expect(report.missing_categories?).to be(false)
+    end
+  end
+
+  describe "the invitation email" do
+    it "is sent when somebody else invited the user" do
+      inviter = create(:user)
+
+      expect {
+        create(:reimbursement_report, user: create(:user), inviter:)
+      }.to have_enqueued_mail(ReimbursementMailer, :invitation)
+    end
+
+    it "is not sent when the user created the report themselves" do
+      user = create(:user)
+
+      expect {
+        create(:reimbursement_report, user:, inviter: user)
+      }.not_to have_enqueued_mail(ReimbursementMailer, :invitation)
+    end
+
+    # Eventless draft reports come in from Discord, SMS, and email, and the
+    # invitation email is event-scoped from its subject line down. Enqueuing it
+    # for one raised NoMethodError on nil in the mail delivery job.
+    it "is not sent for an eventless draft report" do
+      expect {
+        create(:reimbursement_report, user: create(:user), event: nil, inviter: nil)
+      }.not_to have_enqueued_mail(ReimbursementMailer, :invitation)
+    end
+  end
+
+  describe "#expenses_missing_category" do
+    it "returns non-fee expenses without a category" do
+      report = create(:reimbursement_report)
+      uncategorized = create(:reimbursement_expense, report:, category: nil)
+      create(:reimbursement_expense, report:, category: "Software")
+
+      expect(report.expenses_missing_category).to contain_exactly(uncategorized)
+      expect(report.missing_categories?).to be(true)
+      expect(uncategorized.missing_category?).to be(true)
+    end
+
+    it "is empty when every expense has a category" do
+      report = create(:reimbursement_report)
+      create(:reimbursement_expense, report:, category: "Travel")
+
+      expect(report.expenses_missing_category).to be_empty
+      expect(report.missing_categories?).to be(false)
+    end
+  end
+  describe "#convert_to_wise_transfer!" do
+    let(:user) { create(:user) }
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:report) do
+      user.personal_legal_entity.payout_methods.create!(
+        default: true,
+        details: LegalEntity::PayoutMethod::WiseTransfer.new(
+          address_line1: "1 Main St", address_city: "London", address_state: "England",
+          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP"
+        )
+      )
+      create(:reimbursement_report, user:, event:, currency: "GBP", aasm_state: :reimbursement_requested)
+    end
+
+    before do
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+      allow(WiseTransfer).to receive(:generate_quote) { |money| Money.from_amount(money.amount * 2, "USD") }
+    end
+
+    it "copies the expenses' receipts onto the Wise transfer's ledger item" do
+      expense = report.expenses.create!(value: 12.34, memo: "Stickers", aasm_state: :approved)
+      ReceiptService::Create.new(
+        receiptable: expense,
+        uploader: user,
+        attachments: [file_fixture("receipt.png")],
+        upload_method: :receipts_page
+      ).run!
+
+      wise_transfer = report.convert_to_wise_transfer!(as: user)
+
+      expect(report.reload).to be_rejected
+      hcb_code = wise_transfer.local_hcb_code.reload
+      expect(hcb_code.ledger_item).to be_present
+      expect(hcb_code.ledger_item.receipts.count).to eq(1)
+      expect(Receipt.where(receiptable: hcb_code)).to be_empty
+    end
+  end
+end

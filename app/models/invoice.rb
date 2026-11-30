@@ -5,7 +5,7 @@
 # Table name: invoices
 #
 #  id                                                           :bigint           not null, primary key
-#  aasm_state                                                   :string
+#  aasm_state                                                   :string           not null
 #  amount_due                                                   :bigint
 #  amount_paid                                                  :bigint
 #  amount_remaining                                             :bigint
@@ -16,7 +16,6 @@
 #  due_date                                                     :datetime
 #  ending_balance                                               :bigint
 #  finalized_at                                                 :datetime
-#  hcb_code                                                     :text
 #  hosted_invoice_url                                           :text
 #  invoice_pdf                                                  :text
 #  item_amount                                                  :bigint
@@ -132,12 +131,7 @@ class Invoice < ApplicationRecord
 
   friendly_id :slug_text, use: :slugged
 
-  # Raise this when attempting to do an operation with the associated Stripe
-  # charge, but it doesn't exist, like in the case of trying to create a payout
-  # for an invoice that was so low that no charge was created on Stripe's end
-  # (ex. for $0.10).
-  class NoAssociatedStripeCharge < StandardError; end
-
+  has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :sponsor
   accepts_nested_attributes_for :sponsor
   has_one :event, through: :sponsor
@@ -149,7 +143,7 @@ class Invoice < ApplicationRecord
   belongs_to :archived_by, class_name: "User", optional: true
   belongs_to :voided_by, class_name: "User", optional: true
 
-  has_one :personal_transaction, class_name: "HcbCode::PersonalTransaction", required: false
+  has_one :personal_transaction, required: false
   has_one_attached :manually_marked_as_paid_attachment
   validates :manually_marked_as_paid_attachment, size: { less_than_or_equal_to: 20.megabytes }, if: -> { attachment_changes["manually_marked_as_paid_attachment"].present? }
 
@@ -172,6 +166,7 @@ class Invoice < ApplicationRecord
     end
 
     event :mark_void do
+      after_commit :refresh_ledger_item
       transitions from: :open_v2, to: :void_v2
     end
 
@@ -195,6 +190,22 @@ class Invoice < ApplicationRecord
 
   before_create :set_defaults
 
+  # An invoice doesn't create a canonical (pending) transaction until it's paid,
+  # so eagerly create its ledger item on creation. It starts "intended" (no CTs or
+  # CPTs) and is filled in when the invoice is paid and its CPT maps back to it.
+  after_create_commit unless: -> { ledger_item.present? } do
+    safely do
+      # amount_cents stays 0 — it's the balance-impacting amount, which is only
+      # realized once the invoice is paid and a CPT maps back to this item.
+      # memo/status are recomputed by Ledger::Item#refresh! on create; intended_at
+      # preserves the creation time through refresh! (see #calculate_intended_at).
+      create_ledger_item!(amount_cents: 0, datetime: created_at, intended_at: created_at, memo: smart_memo, short_code: local_hcb_code.short_code, hcb_code: local_hcb_code)
+    end
+  end
+
+  # Declared after the ledger item callback: after_commit callbacks run in
+  # definition order, and the notification email links to the ledger item, so
+  # it has to exist before the mail job is enqueued.
   after_create_commit -> {
     unless OrganizerPosition.role_at_least?(creator, event, :manager)
       InvoiceMailer.with(invoice: self).notify_organizers_sent.deliver_later
@@ -203,14 +214,6 @@ class Invoice < ApplicationRecord
 
   # Stripe syncing…
   before_destroy :close_stripe_invoice
-
-  def pending_expired?
-    local_hcb_code.has_pending_expired?
-  end
-
-  def fee_reimbursed?
-    !fee_reimbursement.nil?
-  end
 
   def manually_marked_as_paid?
     manually_marked_as_paid_at.present?
@@ -233,10 +236,8 @@ class Invoice < ApplicationRecord
   end
 
   def state
-    return :success if paid_v2? && deposited?
-    return :success if paid_v2? && event.can_front_balance?
+    return :success if paid_v2?
     return :success if manually_marked_as_paid?
-    return :info if paid_v2?
     return :error if void_v2?
     return :info if refunded_v2?
     return :muted if archived?
@@ -247,8 +248,7 @@ class Invoice < ApplicationRecord
   end
 
   def state_text
-    return "Deposited" if paid_v2? && (event.can_front_balance? || deposited?)
-    return "In Transit" if paid_v2?
+    return "Deposited" if paid_v2?
     return "Paid" if manually_marked_as_paid?
     return "Voided" if void_v2?
     return "Refunded" if refunded_v2?
@@ -260,18 +260,7 @@ class Invoice < ApplicationRecord
   end
 
   def state_icon
-    return "checkmark" if deposited? || (paid_v2? && event.can_front_balance?)
-  end
-
-  def filter_data
-    {
-      exists: true,
-      paid: paid?,
-      unpaid: !paid?,
-      upcoming: due_date > 3.days.from_now,
-      overdue: due_date < 3.days.from_now && !paid?,
-      archived: archived?
-    }
+    return "checkmark" if deposited? || paid_v2?
   end
 
   def set_fields_from_stripe_invoice(inv = remote_invoice)
@@ -299,20 +288,25 @@ class Invoice < ApplicationRecord
     self.starting_balance = inv.starting_balance
     self.statement_descriptor = inv.statement_descriptor
     self.status = inv.status
-    if inv&.charge.is_a?(String)
-      self.stripe_charge_id = inv.charge
-    else
-      self.stripe_charge_id = inv&.charge&.id
-      # https://stripe.com/docs/api/charges/object#charge_object-payment_method_details
-      self.payment_method_type = type = inv&.charge&.payment_method_details&.type
-    end
     self.subtotal = inv.subtotal
     self.tax = inv.tax
     # self.tax_percent = inv.tax_percent
     self.total = inv.total
-    return unless self.payment_method_type
 
-    details = inv&.charge&.payment_method_details&.[](self.payment_method_type)
+    charge = inv&.charge
+    # the charge is unexpanded (just an ID) on responses that weren't fetched
+    # through `Partners::Stripe::Invoices::Show`, ex. the response to voiding.
+    if charge.is_a?(String)
+      self.stripe_charge_id = charge
+      return
+    end
+
+    self.stripe_charge_id = charge&.id
+    # https://stripe.com/docs/api/charges/object#charge_object-payment_method_details
+    self.payment_method_type = type = charge&.payment_method_details&.type
+    return unless type
+
+    details = charge.payment_method_details[type]
     return unless details
 
     case type
@@ -377,10 +371,6 @@ class Invoice < ApplicationRecord
   include HasHcbCode
   has_hcb_code TransactionGroupingEngine::Calculate::HcbCode::INVOICE_CODE
 
-  def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code:)
-  end
-
   def canonical_pending_transactions
     return [] unless raw_pending_invoice_transaction
 
@@ -393,12 +383,23 @@ class Invoice < ApplicationRecord
   end
 
   def close_stripe_invoice
-    remote_invoice.void_invoice
+    # Stripe rejects voiding an invoice that's already void, which would leave
+    # invoices voided remotely but not locally stuck that way forever.
+    remote_invoice.void_invoice unless remote_invoice.status == "void"
+    # `void_invoice` updates `remote_invoice` in place with an unexpanded
+    # response; drop it so the sync refetches the expanded invoice.
+    @remote_invoice = nil
 
     sync_remote!
   end
 
   private
+
+  # An unpaid invoice's ledger item has no transactions, so it takes its status
+  # from the invoice and nothing else refreshes it when the invoice is voided.
+  def refresh_ledger_item
+    safely { reload_ledger_item&.refresh! }
+  end
 
   def raw_pending_invoice_transaction
     raw_pending_invoice_transactions.first

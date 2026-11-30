@@ -7,14 +7,13 @@
           <%= time_ago_in_words comment.created_at %> ago<%= inline_icon "link", size: 24, class: "align-middle" %><% end %>
         <% if comment.edited? %>
         <span class="mx1">|</span>
-        <action data-behavior="modal_trigger" data-turbolinks="false" data-modal="comment-modal-<%= comment.hashid %>" tabindex="0">
-          <%= link_to "edited", "#comment-history-#{comment.hashid}",
-            class: "muted tooltipped tooltipped--s",
-            'aria-label': "See all edit history" %>
-        </action>
+        <%= link_to "edited", "#comment-history-#{comment.hashid}",
+          class: "muted tooltipped tooltipped--s",
+          'aria-label': "See all edit history",
+          data: { modal: "comment-modal-#{comment.hashid}" } %>
         <% end %>
         <% if policy(comment).destroy? %>
-          <%= link_to comment, class: "tooltipped tooltipped--s right", 'aria-label': "Delete", data: { turbo_method: :delete, turbo_confirm: "Are you sure you'd like to delete this comment?" } do %>
+          <%= link_to comment, class: "tooltipped tooltipped--s right", 'aria-label': "Delete", data: { turbo_method: :delete, turbo_confirm: "Are you sure you'd like to delete this comment?", turbo_confirm_danger: true } do %>
             <%= inline_icon "delete", size: 24, 'aria-label': "Delete" %>
           <% end %>
         <% end %>
@@ -50,7 +49,7 @@
         </div>
       <% end %>
         <%# if comment.edited? %>
-          <!--action data-behavior="modal_trigger" data-turbolinks="false" data-modal="comment-modal-<%= comment.hashid %>" tabindex="0">
+          <!--action data-turbolinks="false" data-modal="comment-modal-<%= comment.hashid %>" tabindex="0">
             <a href="#">History</a>
           </action-->
         <%# end %>
@@ -59,19 +58,18 @@
 <% end %>
 
 <% if comment.edited? %>
-  <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="comment-modal-<%= comment.hashid %>">
-    <%= modal_header "Edit History" %>
+  <%= modal "Edit History", id: "comment-modal-#{comment.hashid}" do %>
     <ul class="list-reset">
       <% comment.versions.where(event: "update").reverse.each do |version| %>
         <% if version&.changeset&.[]("content_ciphertext")&.compact_blank&.any? %>
           <li class="mb2">
             <%= version.whodunnit.nil? ? "Automatically " : user_mention(User.find(version.whodunnit)) %>
             updated <%= time_ago_in_words version.created_at %> ago
-            <p class="mb1">
+            <div class="mb1">
               <div class="card border b--muted">
                 <%= sanitize Diffy::Diff.new(Comment.new(content_ciphertext: version.changeset["content_ciphertext"][0]).content, Comment.new(content_ciphertext: version.changeset["content_ciphertext"][1]).content, allow_empty_diff: false).to_s(:html) %>
               </div>
-            </p>
+            </div>
           </li>
         <% end %>
       <% end %>
@@ -88,5 +86,5 @@
         <%= time_ago_in_words comment.created_at %> ago
       </li>
     </ul>
-  </section>
+  <% end %>
 <% end %>

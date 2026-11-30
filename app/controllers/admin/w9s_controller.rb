@@ -9,7 +9,7 @@ module Admin
 
     def index
       @page = params[:page] || 1
-      @per = params[:per] || 20
+      @per = safe_per(20)
       @w9s = W9.all.order(signed_at: :desc).page(@page).per(@per)
     end
 
@@ -17,7 +17,7 @@ module Admin
     end
 
     def create
-      @w9 = User.find_or_create_by(email: params[:email]).w9s.create(url: params[:url], signed_at: params[:signed_at], uploaded_by: current_user)
+      User.find_or_create_by(email: params[:email]).w9s.create(url: params[:url], signed_at: params[:signed_at], uploaded_by: current_user)
       redirect_to admin_w9s_path
     end
 
