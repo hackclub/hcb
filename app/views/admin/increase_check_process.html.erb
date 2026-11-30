@@ -128,5 +128,7 @@
     <% else %>
       <p>This check has been <b><%= @check.aasm.current_state.to_s.humanize(capitalize: false) %></b>. This check was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.</p>
     <% end %>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @check %>
   </div>
 </div>

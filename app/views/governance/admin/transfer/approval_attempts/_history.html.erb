@@ -1,0 +1,54 @@
+<%# locals: (transfer:) %>
+
+<% approval_attempts = Governance::Admin::Transfer::ApprovalAttempt.where(transfer:).includes(:user, request_context: :impersonator).order(created_at: :desc) %>
+
+<section class="mt-6">
+  <h3>Approval history</h3>
+
+  <% if approval_attempts.empty? %>
+    <p class="muted">No admin has attempted to approve this transfer yet.</p>
+  <% else %>
+    <div class="table-container">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Admin</th>
+            <th>Amount</th>
+            <th class="text-right">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% approval_attempts.each do |attempt| %>
+            <tr>
+              <td><%= format_datetime attempt.created_at %></td>
+              <td>
+                <%= user_mention attempt.user %>
+                <% if attempt.impersonated? %>
+                  <small class="muted block">Impersonated by <%= attempt.impersonator.name %></small>
+                <% end %>
+              </td>
+              <td><%= render_money attempt.attempted_amount_cents %></td>
+              <td class="text-right">
+                <% if attempt.approved? %>
+                  <span class="badge bg-success m-0">Approved</span>
+                <% elsif attempt.redundantly_approved? %>
+                  <span class="badge bg-info m-0 tooltipped tooltipped--w" aria-label="This admin had already approved this transfer, so this attempt didn't use more of their limit">Re-approved</span>
+                <% else %>
+                  <span class="badge bg-error m-0">Denied</span>
+                <% end %>
+              </td>
+            </tr>
+            <% if attempt.denied? %>
+              <tr>
+                <td colspan="4" class="pt-0">
+                  <small class="muted"><%= attempt.denial_message %></small>
+                </td>
+              </tr>
+            <% end %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

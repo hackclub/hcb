@@ -187,5 +187,7 @@
         <%= button_to "Reject as failed", reject_wire_path(@wire) %>
       <% end %>
     <% end %>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wire %>
   </div>
 </div>
