@@ -34,7 +34,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_200100) do
     t.bigint "event_id"
     t.text "increase_id"
     t.date "invoiced_at"
-    t.bigint "ledger_id"
+    t.bigint "ledger_id", null: false
     t.text "payment_for"
     t.bigint "payment_recipient_id"
     t.bigint "processor_id"
