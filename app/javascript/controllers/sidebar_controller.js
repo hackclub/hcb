@@ -1,13 +1,12 @@
 import { Controller } from '@hotwired/stimulus'
+import { addLayer, removeLayer } from '../layers'
 
 export default class extends Controller {
   static targets = ['sidebar', 'overlay', 'toggle']
 
   connect() {
-    this.handleKeydown = this.handleKeydown.bind(this)
     this.handleResize = this.handleResize.bind(this)
     this.handleSidebarClick = this.handleSidebarClick.bind(this)
-    document.addEventListener('keydown', this.handleKeydown)
     window.addEventListener('resize', this.handleResize)
     this.handleResize()
     // Delegated, because the admin nav is rendered into a Turbo Frame after
@@ -16,9 +15,9 @@ export default class extends Controller {
   }
 
   disconnect() {
-    document.removeEventListener('keydown', this.handleKeydown)
     window.removeEventListener('resize', this.handleResize)
     this.sidebarTarget.removeEventListener('click', this.handleSidebarClick)
+    removeLayer(this)
   }
 
   handleSidebarClick(event) {
@@ -26,11 +25,6 @@ export default class extends Controller {
       '.dock__item:not(summary.dock__item,.user-menu-trigger)'
     )
     if (item && this.sidebarTarget.contains(item)) this.close()
-  }
-
-  handleKeydown(event) {
-    if (event.key === 'Escape' && !this.sidebarTarget.hasAttribute('inert'))
-      this.close()
   }
 
   handleResize() {
@@ -43,7 +37,11 @@ export default class extends Controller {
     }
     this.overlayTarget.classList.add('overlay--hidden')
     this.sidebarTarget.style.left = isDesktop ? '0' : ''
-    if (isDesktop) this.toggleTarget.setAttribute('aria-expanded', 'false')
+    if (isDesktop) {
+      this.toggleTarget.setAttribute('aria-expanded', 'false')
+      // Always shown on desktop, so there's nothing for Escape to close
+      removeLayer(this)
+    }
   }
 
   open() {
@@ -52,6 +50,7 @@ export default class extends Controller {
     this.sidebarTarget.removeAttribute('aria-hidden')
     this.overlayTarget.classList.remove('overlay--hidden')
     this.toggleTarget.setAttribute('aria-expanded', 'true')
+    addLayer(this, () => this.close())
   }
 
   close() {
@@ -61,6 +60,7 @@ export default class extends Controller {
       this.sidebarTarget.setAttribute('aria-hidden', 'true')
       this.overlayTarget.classList.add('overlay--hidden')
       this.toggleTarget.setAttribute('aria-expanded', 'false')
+      removeLayer(this)
     }
   }
 }
