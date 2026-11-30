@@ -30,7 +30,7 @@ RSpec.describe AdminController, type: :controller do
       get :event_new
 
       expected = %w[
-        approved cosigner_email country demo_mode include_videos is_public is_signee
+        approved cosigner_email country include_videos is_public is_signee
         name organizer_email plan point_of_contact_id risk_level tags[]
       ]
       expect(form_fields("post", event_create_admin_index_path)).to eq(expected)
@@ -58,7 +58,7 @@ RSpec.describe AdminController, type: :controller do
 
       get :event_process, params: { id: pending_event.friendly_id }
 
-      expect(confirm_for(submit_in(event_reject_admin_path(pending_event)))).to include("can not be undone")
+      expect(confirm_for(submit_in(event_reject_admin_path(pending_event)))).to include("cannot be undone")
     end
 
     it "when sending an approved organization back to pending" do
