@@ -36,10 +36,19 @@ RSpec.describe AdminController, type: :controller do
     expect(RawCsvTransaction.order(:created_at).last.amount_cents).to eq(-4_250)
   end
 
+  it "sends the admin back to the form with what they typed when it fails" do
+    allow(RawCsvTransactionService::Create).to receive(:new).and_raise(ArgumentError, "bad date")
+
+    post :raw_transaction_create, params: form_params
+
+    expect(response).to redirect_to(raw_transaction_new_admin_index_path(form_params))
+    expect(flash[:error]).to eq("bad date")
+  end
+
   context "when rendering the form" do
     render_views
 
-    it "offers the bank identifiers we have transactions for, defaulting to FSMAIN as before" do
+    it "offers the bank identifiers we have transactions for, defaulting to FSMAIN" do
       allow_any_instance_of(described_class)
         .to receive(:known_bank_identifiers).and_return(%w[FSMAIN SVB])
 

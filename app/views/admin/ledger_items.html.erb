@@ -8,7 +8,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :unmapped, label: "Unmapped", checked: @unmapped %>
     <%= render "admin/filters/toggle", form:, name: :nonzero, label: "Non-zero", checked: @nonzero %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @ledger_items %>
   </div>
 <% end %>
 

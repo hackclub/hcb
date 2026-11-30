@@ -7,7 +7,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :unsettled, label: "Unsettled", checked: @unsettled %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @canonical_pending_transactions %>
   </div>
 <% end %>
 

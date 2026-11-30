@@ -12,7 +12,7 @@
     <%= render "admin/filters/toggle", form:, name: :exclude_top_ups, label: "Exclude top ups", checked: @exclude_top_ups %>
     <%= render "admin/filters/toggle", form:, name: :exclude_spending, label: "Exclude spending", checked: @exclude_spending %>
     <%= render "admin/filters/toggle", form:, name: :mapped_by_human, label: "Mapped by human", checked: @mapped_by_human %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @canonical_transactions %>
   </div>
 <% end %>
 

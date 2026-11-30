@@ -7,7 +7,7 @@
 <%= form_with local: true, class: "card filter-form", url: raw_transactions_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= form.collection_select(:unique_bank_identifier, @bank_identifiers, :to_s, :to_s, { include_blank: "All bank accounts", selected: @unique_bank_identifier }) %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @raw_transactions %>
   </div>
 <% end %>
 

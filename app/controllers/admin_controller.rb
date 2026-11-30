@@ -321,7 +321,8 @@ class AdminController < Admin::BaseController
 
     redirect_to raw_transactions_admin_index_path, flash: { success: "Success" }
   rescue => e
-    redirect_to raw_transaction_new_admin_index_path, flash: { error: e.message }
+    redirect_to raw_transaction_new_admin_index_path(params.permit(:unique_bank_identifier, :date, :memo, :amount)),
+                flash: { error: e.message }
   end
 
   def raw_intrafi_transactions
@@ -427,7 +428,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
 
-    @canonical_transactions = relation.page(@page).per(@per).order(date: :desc)
+    @canonical_transactions = relation.includes(:local_hcb_code).page(@page).per(@per).order(date: :desc)
   end
 
   def ledger_items
@@ -454,7 +455,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
 
-    @ledger_items = relation.includes(:hcb_code)
+    @ledger_items = relation.includes(:hcb_code, :primary_ledger)
                             .page(@page).per(@per).order(datetime: :desc)
   end
 
@@ -523,7 +524,7 @@ class AdminController < Admin::BaseController
     relation = relation.unsettled if @unsettled
 
     # Preload transaction categories
-    relation = relation.preload(:category)
+    relation = relation.preload(:category, :local_hcb_code)
 
     @count = relation.count
 
