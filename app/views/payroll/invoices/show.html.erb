@@ -18,8 +18,11 @@
             <strong class="truncate" title="<%= receipt.file.filename %>"><%= receipt.file.filename %></strong>
             <%= link_to "Open file", file_path, target: "_blank", class: "text-sm nowrap no-underline" %>
           </div>
-          <% if (preview = receipt.preview) %>
-            <%= link_to file_path, target: "_blank" do %>
+          <%# Embed PDFs so every page can be read before approving, not just the first page's preview %>
+          <% if receipt.file.content_type == "application/pdf" %>
+            <iframe src="<%= file_path %>#zoom=FitH" title="<%= receipt.file.filename %>" class="block w-full h-[80vh] border-0 bg-smoke dark:bg-darkless"></iframe>
+          <% elsif (preview = receipt.preview) %>
+            <%= link_to file_path, target: "_blank", tabindex: -1, aria: { hidden: true } do %>
               <%= image_tag preview, alt: "Preview of #{receipt.file.filename}", class: "block w-full h-auto" %>
             <% end %>
           <% else %>
@@ -31,7 +34,10 @@
       <div class="flex flex-col items-center justify-center text-center gap-2 py-16 px-6 rounded-lg border-2 border-dashed border-gray-200 dark:border-gray-700">
         <%= inline_icon "attachment", size: 40, class: "muted" %>
         <p class="font-medium my-0">No attachment</p>
-        <p class="muted text-sm my-0" style="max-width: 32ch;">This invoice was submitted without a file. Check the details before approving.</p>
+        <p class="muted text-sm my-0 max-w-[32ch]">
+          This invoice was submitted without a file.
+          <% if policy(@invoice).approve? && @invoice.submitted? %>Check the details before approving.<% end %>
+        </p>
       </div>
     <% end %>
   </section>
@@ -39,24 +45,32 @@
   <aside class="w-full md:w-[22rem] md:sticky md:top-4 flex-shrink-0">
     <article class="card">
       <div class="flex items-start justify-between gap-2">
-        <h2 class="h2 mt-0 mb-1" style="overflow-wrap: anywhere;"><%= @invoice.name %></h2>
+        <h2 class="h2 mt-0 mb-1 [overflow-wrap:anywhere]"><%= @invoice.name %></h2>
         <span class="badge ml-0 bg-<%= @invoice.state_color %> nowrap"><%= @invoice.aasm_state.humanize %></span>
       </div>
       <p class="muted mt-0">from <%= @position.payee.display_name %></p>
 
-      <%# Show what will be paid, never amounts extracted from the contractor's own upload %>
+      <%# Show what is (or will be) paid, never amounts extracted from the contractor's own upload %>
       <section class="details break-words">
         <div style="grid-template-columns: 7rem auto;">
           <strong style="font-weight: 600;">Amount</strong>
-          <span>
-            <%= render_money @invoice.amount_cents %>
-            <% if @invoice.submitted? && (fee_details = @invoice.estimated_fee_details).present? %>
-              <span class="tooltipped text-sm muted" aria-label="<%= fee_details[:reason] %>">
-                + <%= render_money fee_details[:amount_cents] %> fee
-              </span>
-            <% end %>
-          </span>
+          <%= render_money @invoice.amount_cents %>
         </div>
+        <%# Matches the amount column on the contractor's page: the payout's real total once it's sent, an estimate until then %>
+        <% if (ledger_item = @invoice.payment&.current_attempt&.payout&.ledger_item).present? %>
+          <div style="grid-template-columns: 7rem auto;">
+            <strong style="font-weight: 600;">Paid</strong>
+            <%= render_money ledger_item.amount_cents.abs %>
+          </div>
+        <% elsif !@invoice.rejected? && (fee_details = @invoice.estimated_fee_details).present? %>
+          <div style="grid-template-columns: 7rem auto;">
+            <strong style="font-weight: 600;">Est. fee</strong>
+            <span>
+              <%= render_money fee_details[:amount_cents] %>
+              <span class="text-sm muted">(<%= fee_details[:reason] %>)</span>
+            </span>
+          </div>
+        <% end %>
         <% if @invoice.period_label %>
           <div style="grid-template-columns: 7rem auto;">
             <strong style="font-weight: 600;">Period</strong>
@@ -71,6 +85,13 @@
           <strong style="font-weight: 600;">Submitted</strong>
           <%= relative_timestamp @invoice.created_at %>
         </div>
+        <%# An organizer may submit on the contractor's behalf, so name whoever uploaded it %>
+        <% if (submitter = @receipts.first&.user).present? %>
+          <div style="grid-template-columns: 7rem auto;">
+            <strong style="font-weight: 600;">Submitted by</strong>
+            <%= user_mention submitter %>
+          </div>
+        <% end %>
         <% if @invoice.reviewed_by.present? %>
           <div style="grid-template-columns: 7rem auto;">
             <strong style="font-weight: 600;">Reviewed by</strong>
@@ -86,12 +107,12 @@
       </section>
 
       <% if @invoice.description.present? %>
-        <p class="mb-0" style="white-space: pre-line;"><%= @invoice.description %></p>
+        <p class="mb-0 whitespace-pre-line"><%= @invoice.description %></p>
       <% end %>
 
-      <% if @can_review && @invoice.submitted? %>
+      <% if policy(@invoice).approve? && @invoice.submitted? %>
         <div class="flex gap-2 mt-4">
-          <%= button_to "Approve", approve_payroll_invoice_path(@invoice), class: "btn bg-success w-full", form_class: "flex-1" %>
+          <%= button_to "Approve", approve_payroll_invoice_path(@invoice), class: "btn bg-success w-full", form_class: "flex-1", data: { turbo_confirm: "Approve and pay #{render_money @invoice.amount_cents} to #{@position.payee.display_name}?" } %>
           <%= button_to "Reject", reject_payroll_invoice_path(@invoice), class: "btn bg-muted w-full", form_class: "flex-1", data: { turbo_confirm: "Reject this invoice?" } %>
         </div>
       <% end %>

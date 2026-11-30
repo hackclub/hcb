@@ -195,6 +195,63 @@ RSpec.describe Payroll::InvoicesController do
         expect(response.body).to include("No attachment")
         expect(response.body).to include(approve_payroll_invoice_path(invoice))
       end
+
+      it "shows the period, rate, and who submitted it" do
+        get :show, params: { id: invoice.hashid }
+
+        expect(response.body).to include(invoice.period_label)
+        expect(response.body).to include(position.rate_suffix)
+        expect(response.body).to include("Submitted by")
+      end
+
+      it "shows every file, oldest first, and says when one can't be previewed" do
+        Receipt.create!(receiptable: invoice, user: organizer, upload_method: :contractor_invoice,
+                        file: { io: StringIO.new("date,hours\n2026-01-01,8\n"), filename: "timesheet.csv", content_type: "text/csv" })
+
+        get :show, params: { id: invoice.hashid }
+
+        expect(response.body).to include("timesheet.csv")
+        expect(response.body.index("receipt.png")).to be < response.body.index("timesheet.csv")
+        expect(response.body).to include("No preview available for this file.")
+      end
+
+      it "embeds PDFs so every page can be read" do
+        receipt.file.blob.update!(content_type: "application/pdf")
+
+        get :show, params: { id: invoice.hashid }
+
+        expect(response.body).to match(/<iframe src="[^"]+#zoom=FitH"/)
+      end
+
+      it "shows the estimated fee until the invoice is rejected" do
+        allow_any_instance_of(Payroll::Invoice).to receive(:estimated_fee_details).and_return({ amount_cents: 12_34, reason: "Wire fee" })
+
+        get :show, params: { id: invoice.hashid }
+        expect(response.body).to include("$12.34")
+
+        invoice.mark_rejected!(organizer)
+        get :show, params: { id: invoice.hashid }
+        expect(response.body).not_to include("$12.34")
+      end
+
+      it "doesn't look invoices up by numeric id" do
+        expect { get :show, params: { id: invoice.id } }.to raise_error(ActiveRecord::RecordNotFound)
+      end
+    end
+
+    context "as an organizer who is also the contractor" do
+      before do
+        create(:legal_entity_user, legal_entity:, user: organizer)
+        create_session(organizer, verified: true)
+      end
+
+      it "shows the invoice without review actions" do
+        get :show, params: { id: invoice.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include(approve_payroll_invoice_path(invoice))
+        expect(response.body).not_to include(reject_payroll_invoice_path(invoice))
+      end
     end
 
     it "is not visible to users outside the organization" do
@@ -202,7 +259,15 @@ RSpec.describe Payroll::InvoicesController do
 
       get :show, params: { id: invoice.hashid }
 
-      expect(response).not_to have_http_status(:ok)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    it "sends signed-out visitors to sign in" do
+      get :show, params: { id: invoice.hashid }
+
+      expect(response).to have_http_status(:redirect)
+      expect(response.location).to include("return_to=")
     end
   end
 
@@ -234,6 +299,7 @@ RSpec.describe Payroll::InvoicesController do
         expect { approve! }.not_to change(Payment, :count)
         expect(invoice.reload).to be_submitted
         expect(flash[:error]).to include("Your balance is $10.00")
+        expect(response).to redirect_to(payroll_invoice_path(invoice))
       end
     end
 

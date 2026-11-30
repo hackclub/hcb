@@ -38,7 +38,7 @@ RSpec.describe "Contractor invoice review", type: :system do
     expect(page).to have_no_css("turbo-frame[src]:not([loading=lazy]):not([complete])", visible: :all, wait: 10)
   end
 
-  # Clicks the row itself (its stretched link), away from the attachment thumbnail
+  # Clicks the row itself (its stretched link), near its left edge
   def open_row(text)
     find("tr.clickable", text:).find("a.stretched-link").click(x: 5, y: 5)
   end
@@ -50,8 +50,15 @@ RSpec.describe "Contractor invoice review", type: :system do
     expect(page).to have_current_path(payroll_invoice_path(invoice), wait: 10)
   end
 
+  # The rendered status, since a stray test-only favicon request can swallow the flash
   def have_invoice_status(status)
     have_css("aside .badge", text: status, wait: 10)
+  end
+
+  # Approving pays the contractor, so it asks for confirmation first
+  def approve_invoice
+    click_button "Approve"
+    within(".swal-modal") { click_button "Confirm" }
   end
 
   context "as a manager" do
@@ -61,6 +68,7 @@ RSpec.describe "Contractor invoice review", type: :system do
       other = create_invoice("Week 1 hours", amount_cents: 75_00)
       invoice = create_invoice("Week 2 hours", amount_cents: 50_00)
       visit position_page
+      expect(page).to have_no_css("th", text: "Attachment")
 
       expect(page).to have_no_button("Approve").and have_no_button("Reject")
       expect(page).to have_css("h3 .contractor-review-badge", text: "2")
@@ -69,7 +77,7 @@ RSpec.describe "Contractor invoice review", type: :system do
       expect(page).to have_text("receipt.png")
       expect(page).to have_text("$50.00")
       expect(page).to have_button("Reject")
-      click_button "Approve"
+      approve_invoice
 
       expect(page).to have_invoice_status("Approved")
       expect(page).to have_current_path(payroll_invoice_path(invoice))
@@ -77,6 +85,24 @@ RSpec.describe "Contractor invoice review", type: :system do
       expect(invoice.reload).to be_approved
       expect(other.reload).to be_submitted
       expect(Payment.sole.amount_cents).to eq(50_00)
+
+      click_link "Back to Fiona Hackworth's contract"
+      expect(page).to have_css("h3 .contractor-review-badge", text: "1")
+    end
+
+    it "approves only after the confirmation" do
+      invoice = create_invoice("Week 1 hours")
+      open_invoice(invoice)
+
+      click_button "Approve"
+      within(".swal-modal") do
+        expect(page).to have_text("Approve and pay $50.00 to Fiona Hackworth?")
+        click_button "Cancel"
+      end
+
+      expect(page).to have_no_css(".swal-modal")
+      expect(invoice.reload).to be_submitted
+      expect(Payment.count).to eq(0)
     end
 
     it "rejects only after the confirmation" do
@@ -101,9 +127,8 @@ RSpec.describe "Contractor invoice review", type: :system do
       open_invoice(invoice)
       invoice.mark_rejected!(create(:user))
 
-      click_button "Approve"
+      approve_invoice
 
-      expect(page).to have_text("This invoice has already been reviewed.")
       expect(page).to have_invoice_status("Rejected")
       expect(invoice.reload).to be_rejected
       expect(Payment.count).to eq(0)
@@ -126,7 +151,7 @@ RSpec.describe "Contractor invoice review", type: :system do
       open_invoice(invoice)
 
       expect(page).to have_text("No attachment")
-      click_button "Approve"
+      approve_invoice
 
       expect(page).to have_invoice_status("Approved")
       expect(invoice.reload).to be_approved
@@ -146,13 +171,13 @@ RSpec.describe "Contractor invoice review", type: :system do
       visit_without_animations event_contractors_path(event_id: event.slug)
 
       open_row("Fiona Hackworth")
-      # The popover fetches the contract page, whose receipt previews are resized on render
+      # The popover fetches the contract page in its own frame
       expect(page).to have_css("#shared_popover tr.clickable", text: invoice.name, wait: 10)
       within("#shared_popover") { open_row(invoice.name) }
 
       # The row's link breaks out of the popover's frame to the invoice's own page
       expect(page).to have_current_path(payroll_invoice_path(invoice), wait: 10)
-      click_button "Approve"
+      approve_invoice
 
       expect(page).to have_invoice_status("Approved")
       expect(invoice.reload).to be_approved
@@ -171,6 +196,18 @@ RSpec.describe "Contractor invoice review", type: :system do
       expect(page).to have_text("receipt.png")
       expect(page).to have_no_button("Approve", visible: :all)
       expect(page).to have_no_button("Reject", visible: :all)
+    end
+  end
+
+  context "as an outsider" do
+    it "can't open the invoice" do
+      invoice = create_invoice("Week 1 hours")
+      sign_in(create(:user))
+
+      visit payroll_invoice_path(invoice)
+
+      expect(page).to have_no_text("receipt.png")
+      expect(page).to have_no_current_path(payroll_invoice_path(invoice))
     end
   end
 end
