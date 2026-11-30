@@ -18,6 +18,18 @@ RSpec.describe AiSafetyInquiryMailer do
       expect(mail.body.encoded).not_to include("Three researchers.")
     end
 
+    it "sends matching HTML and plain-text parts" do
+      mail = described_class.with(**inquiry).confirmation
+
+      expect(mail.parts.map(&:mime_type)).to contain_exactly("text/plain", "text/html")
+      html = Nokogiri::HTML(mail.html_part.body.decoded).at("body")
+      html.css("style").each(&:remove) # the layout's CSS uses !important
+      [mail.text_part.body.decoded, html.text.squish].each do |body|
+        expect(body).to include("Hi Ada,", "will follow up directly within one business day", "reply to this email with it attached", "EIN 81-2908499")
+        expect(body).not_to include("Three researchers.", "\u2014", "!")
+      end
+    end
+
     # Uses the no-footer layout: the default footer has a phone number and student-focused copy.
     it "has no default footer copy and no em dashes" do
       body = described_class.with(**inquiry).confirmation.body.encoded
@@ -43,8 +55,11 @@ RSpec.describe AiSafetyInquiryMailer do
 
       expect(mail.to).to eq(["aisafety@hackclub.com"])
       expect(mail.reply_to).to eq(["ada@example.org"])
-      expect(mail.subject).to eq("AI safety inquiry: A funded team or researcher from Ada Park")
-      expect(mail.body.encoded).to include("ada@example.org", "Three researchers.", "newsletter", "/for/ai-safety")
+      expect(mail.subject).to eq("AI safety inquiry: Funded team or researcher from Ada Park")
+      expect(mail.parts.map(&:mime_type)).to contain_exactly("text/plain", "text/html")
+      [mail.text_part, mail.html_part].each do |part|
+        expect(part.body.decoded).to include("ada@example.org", "Funded team or researcher", "Three researchers.", "newsletter", "/for/ai-safety")
+      end
     end
 
     it "keeps a CRLF in the name out of the headers" do
@@ -53,7 +68,7 @@ RSpec.describe AiSafetyInquiryMailer do
       expect(mail.reply_to).to eq(["ada@example.org"])
       expect(mail.bcc).to be_blank
       expect(mail.subject).not_to include("\n")
-      expect(mail.subject).to eq("AI safety inquiry: A funded team or researcher from Ada Bcc: victim@example.com")
+      expect(mail.subject).to eq("AI safety inquiry: Funded team or researcher from Ada Bcc: victim@example.com")
     end
   end
 end

@@ -23,11 +23,11 @@
 class MarketingInquiry < ApplicationRecord
   PAGES = %w[ai_safety].freeze
 
-  # The one source for the AI safety form's "I am" options and their labels.
+  # The one source for the AI safety form's "Which describes you?" options and their labels.
   AUDIENCES = {
-    "team"      => "A funded team or researcher",
-    "funder"    => "A funder or grantmaker",
-    "program"   => "Running a fellowship or program",
+    "team"      => "Funded team or researcher",
+    "funder"    => "Funder or grantmaker",
+    "program"   => "Fellowship or program",
     "exploring" => "Closing a grant or exploring"
   }.freeze
 

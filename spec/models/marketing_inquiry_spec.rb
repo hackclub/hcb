@@ -17,6 +17,11 @@ RSpec.describe MarketingInquiry do
     expect(build_inquiry(audience: "funder")).to be_valid
   end
 
+  # Keys are stored on saved rows, so renaming one orphans existing leads. Labels can change freely.
+  it "keeps the stored audience keys stable" do
+    expect(described_class::AUDIENCES.keys).to eq(%w[team funder program exploring])
+  end
+
   it "checks the email format and length" do
     expect(build_inquiry(email: "nope")).not_to be_valid
     expect(build_inquiry(email: "#{"a" * 250}@b.co")).not_to be_valid

@@ -9,6 +9,7 @@
   <%# Values carried back on an error redirect. Flash keys are Strings after the cookie round trip. %>
   <% prefill = flash[:ai_safety_form] || {} %>
   <% audience = prefill["audience"].presence || @audience %>
+  <% email_error = flash[:ai_safety_error_field] == "email" %>
 
   <div class="marketing-form__field">
     <%= f.label :name, "Name", class: "marketing-form__label" %>
@@ -17,11 +18,13 @@
 
   <div class="marketing-form__field">
     <%= f.label :email, "Email", class: "marketing-form__label" %>
-    <%= f.email_field :email, value: prefill["email"], required: true, maxlength: 254, autocomplete: "email", class: "marketing-form__input" %>
+    <%= f.email_field :email, value: prefill["email"], required: true, maxlength: 254, autocomplete: "email",
+        class: ["marketing-form__input", ("marketing-form__input--error" if email_error)],
+        aria: { invalid: (email_error ? "true" : nil), describedby: (email_error ? "ai-safety-form-error" : nil) } %>
   </div>
 
   <fieldset class="marketing-form__fieldset">
-    <legend class="marketing-form__label">I am</legend>
+    <legend class="marketing-form__label">Which describes you?</legend>
     <div class="marketing-form__options">
       <% MarketingInquiry::AUDIENCES.each do |key, label| %>
         <label class="marketing-form__option">
@@ -35,7 +38,7 @@
   <div class="marketing-form__field">
     <label for="ai_safety_inquiry_message" class="marketing-form__label">Message <span class="marketing-form__optional">(optional)</span></label>
     <%= f.text_area :message, value: prefill["message"].presence || @message, rows: 4, maxlength: 1000,
-          placeholder: "Funder, grant size, timeline, and team location.",
+          placeholder: "Grant size, timeline, and any details or questions.",
           class: "marketing-form__input marketing-form__textarea" %>
   </div>
 

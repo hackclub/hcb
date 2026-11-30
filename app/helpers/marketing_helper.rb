@@ -511,18 +511,18 @@ module MarketingHelper
   # biggest names land first. Excludes funders who only gave to Hack Club HQ itself.
   def funder_logos
     [
-      { name: "Ford Foundation", src: "https://cdn.hackclub.com/019ed938-00a8-714d-bd51-3a7145ef976e/image.png" },
+      { name: "Ford Foundation", src: "https://cdn.hackclub.com/019ed938-00a8-714d-bd51-3a7145ef976e/image.png", class: "mk-funders__logo--wide" },
       { name: "Omidyar Network", src: "https://cdn.hackclub.com/019ed938-0314-7502-9dca-4a7f342c53d7/image.png" },
       { name: "William & Flora Hewlett Foundation", src: "https://cdn.hackclub.com/019edcbb-3dec-7ee7-a4fd-d93fb2e0b9a0/image.png", class: "mk-funders__logo--boost" },
       { name: "Alfred P. Sloan Foundation", src: "https://cdn.hackclub.com/019edcbb-46d2-74bd-93d3-63bf843af555/image.png" },
-      { name: "SoftBank", src: "https://cdn.hackclub.com/019edcbd-7b5b-7ebf-9086-a4839acf0933/logo_svg.svg" },
+      { name: "SoftBank", src: "https://cdn.hackclub.com/019edcbd-7b5b-7ebf-9086-a4839acf0933/logo_svg.svg", class: "mk-funders__logo--wide" },
       { name: "Founders Fund", src: "https://cdn.hackclub.com/019edcbb-71d3-755b-bf22-b4e958e3b0e9/founders_fund_logo__2015_.svg" },
-      { name: "11th Hour Project, The Schmidt Family Foundation", src: "https://cdn.hackclub.com/019edcbb-40c8-7556-a50b-2148294561a0/image.png" },
-      { name: "Protocol Labs", src: "https://cdn.hackclub.com/019edcbd-7e32-7078-a5b8-bdc47102cf96/protocol-labs-logo-black.svg" },
+      { name: "11th Hour Project, The Schmidt Family Foundation", src: "https://cdn.hackclub.com/019edcbb-40c8-7556-a50b-2148294561a0/image.png", class: "mk-funders__logo--tall" },
+      { name: "Protocol Labs", src: "https://cdn.hackclub.com/019edcbd-7e32-7078-a5b8-bdc47102cf96/protocol-labs-logo-black.svg", class: "mk-funders__logo--tall" },
       { name: "Rockefeller Brothers Fund", src: "https://cdn.hackclub.com/019edcca-3c1d-7a8a-8579-a900076d05c5/rbf_2019logo_full-color_no-tagline.png" },
       { name: "EQT Foundation", src: "https://cdn.hackclub.com/019edcbb-5648-772a-a368-be9751e81f62/image.png" },
-      { name: "Future of Life Institute", src: "https://cdn.hackclub.com/019edcbb-540c-71fa-819f-08c17ae34297/future_of_life_institute_logo.svg" },
-      { name: "Founders Pledge", src: "https://cdn.hackclub.com/019edcfa-9eea-7015-b7ab-170d560ca012/founders_pledge_green.svg" }
+      { name: "Future of Life Institute", src: "https://cdn.hackclub.com/019edcbb-540c-71fa-819f-08c17ae34297/future_of_life_institute_logo.svg", class: "mk-funders__logo--tall" },
+      { name: "Founders Pledge", src: "https://cdn.hackclub.com/019edcfa-9eea-7015-b7ab-170d560ca012/founders_pledge_green.svg", class: "mk-funders__logo--tall" }
     ]
   end
 
@@ -532,7 +532,7 @@ module MarketingHelper
       {
         id: "need-a-501c3",
         q: "Do we need a 501(c)(3) to receive an AI safety grant?",
-        a: "No. Your project runs under The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant to us directly and US donors can deduct gifts without you incorporating."
+        a: "No. Your project runs under The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant to us directly and US donors can deduct gifts without your team incorporating."
       },
       {
         id: "funder-needs-sponsor",
@@ -557,7 +557,7 @@ module MarketingHelper
       {
         id: "exposure",
         q: "Can other projects on HCB spend our project's money?",
-        a: "No. Funds are restricted to your project on separate books, held in FDIC-insured accounts via Column N.A., and audited independently every year. Hack Club vets every project and oversees all spending."
+        a: "No. Funds are restricted to your project on separate books, held at our banking partners (Column N.A. and The Business Bank) and FDIC-insured through the IntraFi network, and audited independently every year. Hack Club vets every project and oversees all spending."
       },
       {
         id: "grant-agreement",
@@ -567,7 +567,7 @@ module MarketingHelper
       {
         id: "private",
         q: "Can we keep our finances private?",
-        a: "Yes. Books are public by default, and you can switch them to private at any time while keeping read access for your team and approved funders."
+        a: "Yes. Transparency is optional. We can set your books to private at setup, or you can switch them at any time while keeping read access for your team and approved funders."
       },
       {
         id: "policy-work",
@@ -587,7 +587,7 @@ module MarketingHelper
       {
         id: "teenagers",
         q: "Isn't HCB for teenagers?",
-        a: "No. Hack Club built HCB in 2018 for teen hackathons, and the open-source platform now supports #{stats[:organizations]} adult- and student-led organizations, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
+        a: "Not only. Hack Club built HCB in 2018 for teen hackathons, and the open-source platform now supports #{stats[:organizations]} adult- and student-led organizations, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
       },
       {
         id: "research-agenda",
@@ -602,7 +602,12 @@ module MarketingHelper
       {
         id: "cost",
         q: "How much does fiscal sponsorship cost?",
-        a: "7% of incoming grants and donations, taken as each arrives. Setup, legal, monthly, and card fees are $0. International transfers are at provider cost, and wires under $500 cost $25. On a $500,000 grant, $465,000 goes to your work."
+        a: "7% of incoming grants and donations, taken as each arrives. Setup, legal review, monthly, and card fees are $0. International transfers and EOR payroll are at provider cost, and wires under $500 cost $25. On a $500,000 grant, $465,000 goes to your work."
+      },
+      {
+        id: "publish-and-ip",
+        q: "Can we publish our research and open-source our code?",
+        a: "Yes. Your team chooses what to publish and open-source, subject to your grant terms. If your grant has specific IP or licensing requirements, share the draft agreement and we will review it with you."
       }
     ]
   end

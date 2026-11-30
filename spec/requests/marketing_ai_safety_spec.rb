@@ -68,6 +68,29 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(response.body).not_to include("PayPal")
     end
 
+    # Share cards use the 1200x630 AI safety image, built from the configured host like the canonical URL.
+    it "has large share-card meta with an absolute image URL from the configured host" do
+      host! "evil.example"
+      get ai_safety_path
+
+      image = "https://#{Rails.application.routes.default_url_options[:host]}/brand/ai-safety-og.png"
+      expect(page.at_css("meta[property='og:image']")["content"]).to eq(image)
+      expect(page.at_css("meta[name='twitter:image']")["content"]).to eq(image)
+      expect(page.at_css("meta[property='og:image:width']")["content"]).to eq("1200")
+      expect(page.at_css("meta[property='og:image:height']")["content"]).to eq("630")
+      expect(page.at_css("meta[name='twitter:card']")["content"]).to eq("summary_large_image")
+      expect(page.at_css("meta[property='og:image:alt']")["content"]).to eq("Fiscal sponsorship for AI safety teams on HCB")
+    end
+
+    # The phone strip shows 6 logos; lazy-loading them leaves empty slots on first paint.
+    it "eager-loads the first 6 funder logos and lazy-loads the rest" do
+      get ai_safety_path
+
+      logos = page.css(".mk-funders img")
+      expect(logos.first(6).map { |img| img["loading"] }).to all(be_nil)
+      expect(logos.drop(6).map { |img| img["loading"] }).to all(eq("lazy"))
+    end
+
     it "presets the audience radio from an allowlisted param only" do
       get ai_safety_path(audience: "funder")
       expect(page.css("input[name='ai_safety_inquiry[audience]'][checked]").map { |i| i["value"] }).to eq(["funder"])
@@ -132,7 +155,8 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(response.body).to include("# Fiscal sponsorship for AI safety teams.", "## A 501(c)(3) back office, without building one.", "moved on HCB", "(Within days)", "$465,000")
       expect(response.body).to include(*helper_faqs.map { |faq| "### #{faq[:q]}" })
-      expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "A real human replies", "\u2014")
+      expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "Our team replies", "-$12,400", "<", "\u2014")
+      expect(response.body).to include("**7% of incoming grants and donations.** On a $500,000 grant")
     end
   end
 

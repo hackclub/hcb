@@ -129,6 +129,7 @@ class MarketingController < ApplicationController
 
     unless email.match?(URI::MailTo::EMAIL_REGEXP)
       flash[:error] = "Please enter a valid email address."
+      flash[:ai_safety_error_field] = "email"
       # Carry the values back so the form isn't cleared. The message is capped so the
       # 4 KB session cookie can't overflow.
       flash[:ai_safety_form] = {

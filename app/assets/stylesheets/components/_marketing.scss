@@ -1041,6 +1041,15 @@ $mk-bg: $snow; // #f9fafc
   img.mk-funders__logo--boost {
     max-height: 52px; // scaled with the base height above to keep Hewlett optically matched
   }
+
+  // Square or stacked marks read small at the shared height; very wide wordmarks read large.
+  img.mk-funders__logo--tall {
+    max-height: 38px;
+  }
+
+  img.mk-funders__logo--wide {
+    max-height: 22px;
+  }
 }
 
 // ---------------------------------------------------------------- case-study metric
@@ -3785,13 +3794,6 @@ $mk-term-green: #62d196;
 .mk-ais {
   font-variant-numeric: tabular-nums;
 
-  // Numbers only: monospace with tabular figures.
-  &__num {
-    font-family: $mono;
-    font-size: 0.92em;
-    letter-spacing: -0.01em;
-  }
-
   // Tighter rhythm than the other /for/* pages, so the page reads short.
   .mk-section {
     padding: clamp(48px, 6vw, 80px) 0;
@@ -3823,6 +3825,13 @@ $mk-term-green: #62d196;
 
   .mk-ais__aside .mk-ais-go {
     color: lighten($red, 22%);
+  }
+
+  // These cards aren't links, so hold the resting look instead of lifting like a clickable card.
+  .mk-use:hover {
+    transform: none;
+    background: rgba($white, 0.04);
+    box-shadow: inset 0 0 0 1px rgba($white, 0.08);
   }
 
   // Buttons keep their rounded corners on focus; `.marketing a:focus-visible` would square them, and <button> isn't covered by it.
@@ -3909,12 +3918,12 @@ $mk-term-green: #62d196;
   }
 
   // Desktop: copy on the left, the product screenshot fills the right instead of empty margins.
-  @media (min-width: 1200px) {
+  @media (min-width: 1024px) {
     .mk-ais-hero__grid {
       display: grid;
       grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
       align-items: center;
-      gap: 56px;
+      gap: clamp(32px, 4vw, 56px);
     }
 
     .mk-ais__head {
@@ -3923,12 +3932,24 @@ $mk-term-green: #62d196;
       text-align: left;
     }
 
+    // Keep the two-line headline and side-by-side CTAs intact from 1024px through wide desktop.
+    .mk-hero__title {
+      font-size: clamp(2.25rem, 3.6vw, 3.35rem);
+    }
+
     .mk-hero__subtitle {
       margin-inline: 0;
     }
 
     .mk-ais__cta {
       justify-content: flex-start;
+      gap: 12px 14px;
+
+      @media (max-width: 1199.98px) {
+        .marketing-btn--lg {
+          padding-inline: 18px;
+        }
+      }
     }
 
     .mk-ais__reply {
@@ -3938,6 +3959,19 @@ $mk-term-green: #62d196;
 
     .mk-ais-shot {
       margin-top: 0;
+    }
+  }
+
+  // Narrow phones: stack both buttons at one shared width instead of mismatched natural widths.
+  @media (max-width: 479.98px) {
+    .mk-ais__cta {
+      flex-direction: column;
+      align-items: stretch;
+
+      .marketing-btn {
+        width: 100%;
+        justify-content: center;
+      }
     }
   }
 }
@@ -3975,6 +4009,14 @@ $mk-term-green: #62d196;
 
     img.mk-funders__logo--boost {
       max-height: 44px;
+    }
+
+    img.mk-funders__logo--tall {
+      max-height: 34px;
+    }
+
+    img.mk-funders__logo--wide {
+      max-height: 20px;
     }
 
     // Phones get the first six logos, so the wall stays a strip.
@@ -4147,7 +4189,7 @@ $mk-term-green: #62d196;
   list-style: none;
   margin: 0;
   padding: 6px;
-  width: min(280px, 85%);
+  width: min(300px, 88%);
   border-radius: 10px;
   background: $white;
   box-shadow:
@@ -4166,15 +4208,25 @@ $mk-term-green: #62d196;
       border-top: 1px solid rgba($black, 0.06);
     }
 
-    span {
+    .mk-ais-mini__dot {
+      flex: none;
       width: 8px;
       height: 8px;
       border-radius: 999px;
       background: $green;
     }
 
-    svg {
+    .mk-ais-mini__amt {
       margin-left: auto;
+      font-family: $mono;
+      font-size: 0.75rem;
+      color: $muted-text;
+      white-space: nowrap;
+    }
+
+    svg {
+      flex: none;
+      margin-left: 4px;
       fill: $green-dark;
     }
   }
@@ -4384,6 +4436,18 @@ $mk-term-green: #62d196;
       box-shadow:
         inset 0 0 0 1.5px $red,
         0 0 0 4px rgba($red, 0.14);
+    }
+
+    &.marketing-form__input--error,
+    &[aria-invalid='true'] {
+      border-color: transparent;
+      box-shadow: inset 0 0 0 1.5px $red;
+
+      &:focus {
+        box-shadow:
+          inset 0 0 0 1.5px $red,
+          0 0 0 4px rgba($red, 0.14);
+      }
     }
   }
 

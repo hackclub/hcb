@@ -66,12 +66,12 @@ RSpec.describe MarketingHelper, type: :helper do
   describe "#ai_safety_faqs" do
     # The answers feed the JSON-LD as well as the page, so they stay plain text, and each one
     # opens with a direct answer that answer engines can quote.
-    it "returns 15 plain-text FAQs in order, each opening with a direct answer" do
+    it "returns 16 plain-text FAQs in order, an even 8 + 8 for the two columns, each opening with a direct answer" do
       faqs = helper.ai_safety_faqs(stats: { organizations: "8,200+" })
 
       expect(faqs.map { |f| f[:id] }).to eq(%w[
                                               need-a-501c3 funder-needs-sponsor how-fast pay-outside-us individuals exposure grant-agreement
-                                              private policy-work own-nonprofit not-funded teenagers research-agenda contracts cost
+                                              private policy-work own-nonprofit not-funded teenagers research-agenda contracts cost publish-and-ip
                                             ])
       faqs.each do |faq|
         text = faq[:q] + faq[:a]

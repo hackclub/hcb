@@ -13,6 +13,7 @@ class AiSafetyInquiryMailer < ApplicationMailer
 
     mail(to: @email, reply_to: TEAM_EMAIL, subject: "Thanks for reaching out to HCB") do |format|
       format.html { render layout: "mailer/no_footer" }
+      format.text
     end
   end
 

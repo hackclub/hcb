@@ -33,7 +33,7 @@ RSpec.describe "AI safety inquiry form", type: :request do
 
     follow_redirect!
     status = page.at_css("#talk-to-us [role=status]").text
-    expect(status).to include("Got it.")
+    expect(status).to include("We sent a confirmation to your inbox.")
     expect(status).not_to include("grant letter")
     expect(page.at_css("#talk-to-us form")).to be_nil
 
@@ -59,10 +59,19 @@ RSpec.describe "AI safety inquiry form", type: :request do
     follow_redirect!
     expect(page.at_css("[role=alert]").text).to include("Please enter a valid email address.")
     expect(page.at_css("#ai_safety_inquiry_name")["value"]).to eq("Ada Park")
-    expect(page.at_css("#ai_safety_inquiry_email")["value"]).to eq("not-an-email")
+    email = page.at_css("#ai_safety_inquiry_email")
+    expect(email["value"]).to eq("not-an-email")
+    expect(email["class"].split).to include("marketing-form__input--error")
+    expect(email["aria-invalid"]).to eq("true")
+    expect(page.at_css("#ai_safety_inquiry_name")["aria-invalid"]).to be_nil
     expect(page.at_css("#ai_safety_inquiry_message").text.strip).to eq("A $400,000 grant, starting in January.")
     expect(page.css("input[name='ai_safety_inquiry[audience]'][checked]").map { |i| i["value"] }).to eq(["funder"])
     expect(page.at_css("input[name='ai_safety_inquiry[ref]']")["value"]).to eq("newsletter_1")
+
+    # The highlight rides on flash too, so a reload clears it.
+    get ai_safety_path
+    expect(page.at_css("#ai_safety_inquiry_email")["class"].split).not_to include("marketing-form__input--error")
+    expect(page.at_css("#ai_safety_inquiry_email")["aria-invalid"]).to be_nil
   end
 
   # The whole message in the flash would overflow the 4 KB session cookie.
