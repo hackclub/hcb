@@ -834,10 +834,26 @@ RSpec.describe Reimbursement::ReportsController do
       expect(flash[:error]).to match(/wise/i)
     end
 
-    it "settles a failed payout whose payout method is supported" do
+    it "refuses to retry a payout whose payout method was removed" do
       report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
       check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
       report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      check.archive!
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/removed/i)
+    end
+
+    it "settles a failed ACH payout" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      ach = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:ach_transfer_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, ach.id)
       payout_holding = failed_payout_holding_for(report)
       admin = create(:user, :make_admin)
 
@@ -846,7 +862,29 @@ RSpec.describe Reimbursement::ReportsController do
       post(:retry, params: { report_id: report.id })
 
       expect(payout_holding.reload).to be_settled
-      expect(response).to redirect_to(report)
+      expect(flash[:success]).to match(/nightly/i)
+    end
+
+    it "does not raise when the holding stops being failed before the lock is taken" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      allow(Reimbursement::Report).to receive(:find).and_return(report)
+      # The user resaves their payout settings (which settles failed holdings)
+      # between the controller loading the holding and locking it.
+      allow(payout_holding).to receive(:lock!).and_wrap_original do |lock, *args|
+        Reimbursement::PayoutHolding.find(payout_holding.id).mark_settled!
+        lock.call(*args)
+      end
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(flash[:error]).to match(/failed payouts/i)
     end
   end
 

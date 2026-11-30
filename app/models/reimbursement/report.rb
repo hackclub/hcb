@@ -477,9 +477,20 @@ module Reimbursement
       wise_transfer
     end
 
+    # Whether a failed payout can be sent again by settling its holding so the
+    # nightly job picks it up. A removed (archived) method is treated like a
+    # missing one: the report still points at it until the user saves new
+    # payout info, and the nightly job would otherwise pay out to it.
+    #
+    # This diverges from Reimbursement::ReportsController#retry on purpose:
+    # Wise payouts are retryable (resaving Wise info resubmits them through
+    # the nightly job like any other method), but the admin "Retry payout"
+    # button isn't allowed for them yet, so the controller refuses Wise on
+    # top of these checks rather than this method claiming Wise reports
+    # can't be retried.
     def retryable?
       return false unless payout_holding&.failed?
-      return false if payout_method.blank? || payout_method.unsupported?
+      return false if payout_method.blank? || payout_method.unsupported? || payout_method.archived?
 
       true
     end

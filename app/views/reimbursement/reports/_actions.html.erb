@@ -148,11 +148,21 @@
               <% end %>
             <% end %>
           <% end %>
-          <% if report.retryable? %>
+          <%# Wise is excluded here and in the controller, not in `retryable?`; see the note on Reimbursement::Report#retryable?. %>
+          <% if report.retryable? && !payout_method.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
             <% admin_tool("overflow-visible") do %>
-              <%= link_to reimbursement_report_retry_path(report), class: "btn bg-success whitespace-nowrap", data: { turbo_method: :post, turbo_confirm: "This will retry the failed payout using the stored payout method." } do %>
-                <%= inline_icon "send" %>
-                Retry payout
+              <% if policy(report).retry? %>
+                <%= link_to reimbursement_report_retry_path(report), class: "btn bg-success whitespace-nowrap", data: { turbo_method: :post, turbo_confirm: "This will retry the failed payout using the stored payout method." } do %>
+                  <%= inline_icon "send" %>
+                  Retry payout
+                <% end %>
+              <% else %>
+                <div class="tooltipped tooltipped--n" aria-label="Only admins can retry payouts.">
+                  <div class="btn bg-success disabled whitespace-nowrap">
+                    <%= inline_icon "send" %>
+                    Retry payout
+                  </div>
+                </div>
               <% end %>
             <% end %>
           <% end %>
