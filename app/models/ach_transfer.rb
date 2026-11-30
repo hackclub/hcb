@@ -32,7 +32,7 @@
 #  creator_id                :bigint
 #  event_id                  :bigint
 #  increase_id               :text
-#  ledger_id                 :bigint
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  processor_id              :bigint
 #
