@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -34,6 +34,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
     t.bigint "event_id"
     t.text "increase_id"
     t.date "invoiced_at"
+    t.bigint "ledger_id"
     t.text "payment_for"
     t.bigint "payment_recipient_id"
     t.bigint "processor_id"
@@ -53,6 +54,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
     t.index ["creator_id"], name: "index_ach_transfers_on_creator_id"
     t.index ["event_id"], name: "index_ach_transfers_on_event_id"
     t.index ["increase_id"], name: "index_ach_transfers_on_increase_id", unique: true
+    t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_ach_transfers_on_payment_recipient_id"
     t.index ["processor_id"], name: "index_ach_transfers_on_processor_id"
     t.index ["routing_number_bidx"], name: "index_ach_transfers_on_routing_number_bidx"
@@ -1799,6 +1801,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
     t.index ["user_session_id"], name: "index_logins_on_user_session_id"
   end
 
+  create_table "lost_receipt_items", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "description", null: false
+    t.integer "quantity", null: false
+    t.bigint "statement_id", null: false
+    t.integer "unit_amount_cents", null: false
+    t.datetime "updated_at", null: false
+    t.index ["statement_id"], name: "index_lost_receipt_items_on_statement_id"
+  end
+
+  create_table "lost_receipt_statements", force: :cascade do |t|
+    t.datetime "confirmed_at", null: false
+    t.datetime "created_at", null: false
+    t.date "date", null: false
+    t.string "merchant", null: false
+    t.text "purpose", null: false
+    t.bigint "receipt_id"
+    t.string "signer_name", null: false
+    t.bigint "submitter_id"
+    t.bigint "total_amount_cents", null: false
+    t.datetime "updated_at", null: false
+    t.index ["receipt_id"], name: "index_lost_receipt_statements_on_receipt_id", unique: true
+    t.index ["submitter_id"], name: "index_lost_receipt_statements_on_submitter_id"
+  end
+
   create_table "mailbox_addresses", force: :cascade do |t|
     t.string "aasm_state", null: false
     t.string "address", null: false
@@ -2097,6 +2124,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
     t.datetime "approved_at"
+    t.datetime "canceled_at"
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.text "description"
@@ -3123,6 +3151,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
   end
 
   add_foreign_key "ach_transfers", "events"
+  add_foreign_key "ach_transfers", "ledgers"
   add_foreign_key "ach_transfers", "users", column: "creator_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
@@ -3261,6 +3290,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_220100) do
   add_foreign_key "lob_addresses", "events"
   add_foreign_key "login_attempts", "logins"
   add_foreign_key "login_codes", "users"
+  add_foreign_key "lost_receipt_items", "lost_receipt_statements", column: "statement_id"
+  add_foreign_key "lost_receipt_statements", "receipts"
+  add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"

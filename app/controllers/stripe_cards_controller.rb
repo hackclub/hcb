@@ -87,7 +87,6 @@ class StripeCardsController < ApplicationController
     # Grant cards (viewable here by auditors) keep their charges on the card
     # grant's ledger rather than the event's.
     @per = safe_per(25)
-    @table_only = true
     @ledger = @card.card_grant&.ledger || @event.ledger
     # Narrowing to this card's charges has no expression in Ledger::Query, so it
     # chains onto the executed relation. The charges go in as a relation, which
