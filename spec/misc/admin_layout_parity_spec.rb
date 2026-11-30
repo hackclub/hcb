@@ -11,11 +11,11 @@ RSpec.describe AdminController, type: :controller do
   before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "the layout" do
-    it "still links to Flipper and Blazer, which left the nav model" do
+    it "still links to Flipper, Blazer and the receipts inbox, which left the header" do
       get :events
 
       hrefs = page.css("a").map { |a| a["href"] }
-      expect(hrefs).to include(flipper_path, blazer_path)
+      expect(hrefs).to include(flipper_path, blazer_path, my_inbox_path)
     end
 
     it "loads the nav for the current page title, as before" do
