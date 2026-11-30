@@ -29,7 +29,7 @@
         <% end %>
       <% end %>
       <% transaction_popover = admin_popover_data_for(wire) %>
-      <%= link_to hcb_code_path(wire.hcb_code), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
+      <%= link_to ledger_item_path(wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
         <%= inline_icon "payment-transfer" %>
         Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
       <% end %>

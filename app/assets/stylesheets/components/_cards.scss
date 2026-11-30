@@ -193,6 +193,18 @@
   z-index: 999;
 }
 
+// Let touches on a drag handle start a drag instead of scrolling the page.
+.draggable-handle {
+  touch-action: none;
+}
+
+// Cards without a handle are picked up with a long press on touch screens,
+// which must not open the link's preview menu or select the card's text.
+[data-controller~='sortable']:not([data-sortable-handle-value]) > .draggable {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
 .draggable-source--is-dragging .card,
 .draggable-source--is-dragging.card {
   opacity: 0.5;

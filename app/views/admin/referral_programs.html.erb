@@ -43,7 +43,7 @@
 
             <div class="flex flex-row gap-2 shrink-0">
               <%= link_to "View users", users_admin_index_path(referral_program_id: program.id), class: "btn btn-small bg-muted" %>
-              <button data-behavior="modal_trigger" data-modal="referral_program_<%= program.id %>" class="btn btn-small bg-info">Create link</button>
+              <button type="button" data-modal="referral_program_<%= program.id %>" class="btn btn-small bg-info">Create link</button>
             </div>
           </div>
 
@@ -75,9 +75,7 @@
         </div>
       </li>
 
-      <section data-behavior="modal" id="referral_program_<%= program.id %>" class="modal modal--scroll bg-snow" role="dialog">
-        <%= modal_header "Create referral link for #{program.name}" %>
-
+      <%= modal "Create referral link for #{program.name}", id: "referral_program_#{program.id}" do %>
         <%= form_with model: false, local: true, url: referral_link_create_admin_index_path(program_id: program.id) do |form| %>
           <label class="w-full">
             <b>Link name</b>
@@ -89,7 +87,7 @@
           </label>
           <%= form.submit "Create link", class: "btn bg-success mt-3" %>
         <% end %>
-      </section>
+      <% end %>
     <% end %>
   </ul>
 <% end %>
