@@ -21,7 +21,7 @@ RSpec.describe "ledger/items/_stripe_card_receipts" do
   end
 
   it "says the charge was marked no/lost receipt" do
-    render_banner(marked_no_or_lost_receipt_at: Time.current, receipt_required: true)
+    render_banner(marked_no_or_lost_receipt_at: 1.day.ago, receipt_required: true)
 
     expect(rendered).to include("Marked no/lost receipt")
   end

@@ -57,7 +57,6 @@ class CardGrantsController < ApplicationController
     return if performed?
 
     @per = safe_per(25)
-    @table_only = true
     @ledger = @event.ledger
     @items = ledger_query.execute(ledgers: @ledgers).page(params[:page]).per(@per)
   end
@@ -233,7 +232,6 @@ class CardGrantsController < ApplicationController
     @card = @card_grant.stripe_card
 
     @per = safe_per(25)
-    @table_only = true
     @ledger = @card_grant.ledger
     @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger]).page(params[:page]).per(@per)
 
@@ -254,7 +252,6 @@ class CardGrantsController < ApplicationController
     @card = @card_grant.stripe_card
 
     @per = safe_per(25)
-    @table_only = true
     @ledger = @card_grant.ledger
     @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger]).page(params[:page]).per(@per)
 

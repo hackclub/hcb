@@ -22,6 +22,10 @@ module Payroll
       reviewer?
     end
 
+    def cancel?
+      payee_member?
+    end
+
     private
 
     # Only a member of the legal entity the position's payee belongs to may
