@@ -51,7 +51,7 @@
       <section class="card flex flex-col gap-3.5 overflow-visible">
         <h3 class="eyebrow m-0">Mark as paid</h3>
 
-        <span class="block text-[0.8125rem] leading-snug opacity-60">
+        <span class="block text-sm muted leading-snug">
           Use this when the sponsor paid by check, or by another method that isn't wired into our
           Stripe integration.
         </span>
@@ -66,13 +66,13 @@
         <%= form_with(model: false, local: true, url: invoice_mark_paid_admin_path(invoice.id), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
           <div class="field">
             <%= form.label :reason, "Reason" %>
-            <span class="block text-[0.8125rem] leading-snug opacity-60">How was this invoice actually paid?</span>
+            <span class="block text-sm muted leading-snug">How was this invoice actually paid?</span>
             <%= form.text_field :reason, placeholder: "Paid by check #1234, deposited Jul 22", required: true %>
           </div>
 
           <div class="field">
             <%= form.label :attachment, "Supporting file" %>
-            <span class="block text-[0.8125rem] leading-snug opacity-60">Optional — a PDF or image of the check, ACH, or wire.</span>
+            <span class="block text-sm muted leading-snug">Optional — a PDF or image of the check, ACH, or wire.</span>
             <%= form.file_field :attachment %>
           </div>
 

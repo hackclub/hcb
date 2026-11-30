@@ -94,7 +94,7 @@
         <section class="card flex flex-col gap-3.5 overflow-visible">
           <h3 class="eyebrow m-0">Approve</h3>
 
-          <span class="block text-[0.8125rem] leading-snug opacity-60">
+          <span class="block text-sm muted leading-snug">
             You're only checking the transfer's purpose and documentation here — the balance check
             happens after approval.
           </span>
@@ -150,7 +150,7 @@
           <%= form_with(model: false, local: true, url: mark_failed_wise_transfer_path(transfer), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
             <div class="field">
               <%= form.label :reason, "Failure reason" %>
-              <span class="block text-[0.8125rem] leading-snug opacity-60">Markdown supported.</span>
+              <span class="block text-sm muted leading-snug">Markdown supported.</span>
               <%= form.text_area :reason, rows: 3 %>
             </div>
 

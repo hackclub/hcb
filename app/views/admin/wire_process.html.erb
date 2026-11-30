@@ -101,7 +101,7 @@
               <%= form.check_box :charge_fee %>
               <span>
                 <strong>Charge a <%= render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS %> transfer fee</strong>
-                <span class="block text-[0.8125rem] leading-snug opacity-60">Billed to <%= wire.event.name %>.</span>
+                <span class="block text-sm muted leading-snug">Billed to <%= wire.event.name %>.</span>
               </span>
             </label>
 

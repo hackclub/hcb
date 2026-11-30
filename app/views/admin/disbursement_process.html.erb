@@ -68,7 +68,7 @@
         <section class="card flex flex-col gap-3.5 overflow-visible">
           <h3 class="eyebrow m-0">Approve</h3>
 
-          <span class="block text-[0.8125rem] leading-snug opacity-60">
+          <span class="block text-sm muted leading-snug">
             This transfer is held for human review.
             <% if disbursement.scheduled_on.present? %>
               Once approved, it sends automatically on <%= disbursement.scheduled_on.strftime("%B %-d, %Y") %>.
@@ -106,7 +106,7 @@
         <h3 class="eyebrow m-0">Destination transactions</h3>
 
         <% if transactions.settled_destination.empty? && transactions.pending_destination.empty? %>
-          <span class="block text-[0.8125rem] leading-snug opacity-60">Not created yet. When they are, they'll use this category:</span>
+          <span class="block text-sm muted leading-snug">Not created yet. When they are, they'll use this category:</span>
 
           <%= form_for(disbursement, url: disbursement_set_transaction_categories_path(disbursement), method: :post, data: { controller: "form" }, html: { class: "m-0" }) do |f| %>
             <% categories = TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] } %>
