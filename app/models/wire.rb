@@ -87,7 +87,10 @@ class Wire < ApplicationRecord
   end
 
   belongs_to :event
-  include HasEventLedger
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger, optional: true
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
 
   has_one :canonical_pending_transaction
@@ -269,6 +272,10 @@ class Wire < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   # Column wants a leading `+` with dashes after the country code, e.g.
   # `+55-21-99999-9999`
