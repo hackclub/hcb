@@ -7,7 +7,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :active, label: "Active", checked: @active %>
     <%= render "admin/filters/toggle", form:, name: :canceled, label: "Canceled", checked: @canceled %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @donations %>
   </div>
 <% end %>
 

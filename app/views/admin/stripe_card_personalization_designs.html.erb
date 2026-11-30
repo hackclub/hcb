@@ -23,7 +23,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting Stripe approval", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :unlisted, label: "Unlisted designs", checked: @unlisted %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @designs %>
   </div>
 <% end %>
 

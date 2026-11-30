@@ -17,7 +17,7 @@
     <%= render "admin/filters/toggle", form:, name: :reviewing, label: "Reviewing", checked: @reviewing %>
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :processing, label: "Processing", checked: @processing %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @disbursements %>
   </div>
 <% end %>
 
@@ -56,7 +56,7 @@
           <% end %>
 
           <% if disbursement.reviewing? %>
-            <%= link_to "Process", disbursement_process_admin_path(disbursement), class: "btn" %>
+            <%= link_to "Process", disbursement_process_admin_path(disbursement), class: "btn btn-small" %>
           <% else %>
             <%= pop_icon_to "external", disbursement_process_admin_path(disbursement), "aria-label": "View" %>
           <% end %>

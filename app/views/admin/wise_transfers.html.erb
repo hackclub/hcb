@@ -9,7 +9,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @wise_transfers %>
   </div>
 <% end %>
 
@@ -46,7 +46,7 @@
         <td>
           <div class="flex items-center gap-2">
             <%= pop_icon_to "external", ledger_item_path(wise_transfer.ledger_item), "aria-label": "View", data: admin_popover_data_for(wise_transfer) %>
-            <%= link_to "Process", wise_transfer_process_admin_path(wise_transfer), class: "btn" %>
+            <%= link_to "Process", wise_transfer_process_admin_path(wise_transfer), class: "btn btn-small" %>
           </div>
         </td>
       </tr>

@@ -4,7 +4,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= render "admin/filters/event", event: @event %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @paypal_transfers %>
   </div>
 <% end %>
 
@@ -33,7 +33,7 @@
         <td>
           <div class="flex items-center gap-2">
             <%= pop_icon_to "external", ledger_item_path(paypal_transfer.ledger_item), "aria-label": "View", data: admin_popover_data_for(paypal_transfer) %>
-            <%= link_to "Process", paypal_transfer_process_admin_path(paypal_transfer), class: "btn" %>
+            <%= link_to "Process", paypal_transfer_process_admin_path(paypal_transfer), class: "btn btn-small" %>
           </div>
         </td>
       </tr>

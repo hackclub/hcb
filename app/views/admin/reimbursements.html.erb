@@ -8,7 +8,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting review", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :failed, label: "Payout holding failed", checked: @failed %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @reports %>
   </div>
 <% end %>
 

@@ -8,7 +8,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @wires %>
   </div>
 <% end %>
 
@@ -49,7 +49,7 @@
         <td>
           <div class="flex items-center gap-2">
             <%= pop_icon_to "external", ledger_item_path(wire.ledger_item), "aria-label": "View", data: admin_popover_data_for(wire) %>
-            <%= link_to "Process", wire_process_admin_path(wire), class: "btn" %>
+            <%= link_to "Process", wire_process_admin_path(wire), class: "btn btn-small" %>
           </div>
         </td>
       </tr>
