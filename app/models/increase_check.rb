@@ -129,7 +129,10 @@ class IncreaseCheck < ApplicationRecord
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
-  include HasEventLedger
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger, optional: true
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user, optional: true
 
   def payment_recipient_attributes
@@ -371,6 +374,10 @@ class IncreaseCheck < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   def send_column!(idempotency_key = self.id.to_s)
     account_number_id = (event.column_account_number || event.create_column_account_number)&.column_id
