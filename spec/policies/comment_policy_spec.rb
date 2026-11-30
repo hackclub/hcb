@@ -121,7 +121,7 @@ RSpec.describe CommentPolicy, type: :policy do
       expect(policy.show?).to eq(true)
     end
 
-    context "when a payment was rejected" do
+    context "on a payment" do
       let(:event) { create(:event, :with_positive_balance) }
       let(:legal_entity) { create(:legal_entity, :business) }
       let(:payee) { create(:payee, event:, legal_entity:) }
