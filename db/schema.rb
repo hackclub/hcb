@@ -3132,6 +3132,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.datetime "created_at", null: false
     t.string "currency", null: false
     t.bigint "event_id", null: false
+    t.bigint "ledger_id"
     t.string "payment_for", null: false
     t.integer "quoted_usd_amount_cents"
     t.integer "recipient_country", null: false
@@ -3147,6 +3148,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.text "wise_id"
     t.text "wise_recipient_id"
     t.index ["event_id"], name: "index_wise_transfers_on_event_id"
+    t.index ["ledger_id"], name: "index_wise_transfers_on_ledger_id"
     t.index ["user_id"], name: "index_wise_transfers_on_user_id"
   end
 
@@ -3382,6 +3384,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
   add_foreign_key "wires", "events"
   add_foreign_key "wires", "users"
   add_foreign_key "wise_transfers", "events"
+  add_foreign_key "wise_transfers", "ledgers"
   add_foreign_key "wise_transfers", "users"
   create_function :hcb_code_type, sql_definition: <<-'SQL'
       CREATE OR REPLACE FUNCTION public.hcb_code_type(hcb_code text)
