@@ -13,6 +13,39 @@ RSpec.describe Event, type: :model do
     expect(event).to be_approved
   end
 
+  describe "#organizer_contact_emails" do
+    let(:manager) { create(:user) }
+    let(:member) { create(:user) }
+
+    before do
+      create(:organizer_position, event:, user: manager, role: :manager)
+      create(:organizer_position, event:, user: member, role: :member)
+      event.config.update!(contact_email: "team@example.invalid")
+    end
+
+    it "lists every organizer plus the contact email" do
+      expect(event.organizer_contact_emails).to contain_exactly(manager.email_address_with_name, member.email_address_with_name, "team@example.invalid")
+    end
+
+    it "limits to managers" do
+      expect(event.organizer_contact_emails(only_managers: true)).to contain_exactly(manager.email_address_with_name, "team@example.invalid")
+    end
+
+    it "filters organizers through the block" do
+      expect(event.organizer_contact_emails { |users| users.excluding(manager) }).to contain_exactly(member.email_address_with_name, "team@example.invalid")
+    end
+
+    it "leaves out the contact email when asked" do
+      expect(event.organizer_contact_emails(include_contact_email: false)).to contain_exactly(manager.email_address_with_name, member.email_address_with_name)
+    end
+
+    it "leaves out a blank contact email" do
+      event.config.update!(contact_email: "")
+
+      expect(event.organizer_contact_emails).to contain_exactly(manager.email_address_with_name, member.email_address_with_name)
+    end
+  end
+
   describe "#balance_v2_cents" do
     before do
       tx1 = create(:canonical_transaction, amount_cents: 100)
@@ -25,6 +58,25 @@ RSpec.describe Event, type: :model do
       result = event.balance_v2_cents
 
       expect(result).to eql(400).and eql(event.balance)
+    end
+  end
+
+  describe "#total_raised and #total_spent_cents" do
+    def add_item(amount_cents, category_slug: nil)
+      ct = create(:canonical_transaction, amount_cents:, date: Date.current, memo: "Transaction of #{amount_cents}", category_slug:)
+      create(:canonical_event_mapping, canonical_transaction: ct, event:)
+      item = create(:ledger_item, amount_cents:, datetime: Time.current, canonical_transactions: [ct])
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+    end
+
+    it "takes repayments off both totals instead of counting them as revenue" do
+      add_item(2500)
+      add_item(-500, category_slug: Repayment::CATEGORY_SLUG) # the expense that was repaid
+      add_item(-300)
+      add_item(500, category_slug: Repayment::CATEGORY_SLUG) # the money paying it back
+
+      expect(event.total_raised).to eq(2500)
+      expect(event.total_spent_cents).to eq(300)
     end
   end
 
@@ -93,6 +145,58 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "#forced_transparency?" do
+    let(:public_parent) { create(:event, is_public: true) }
+    let(:private_parent) { create(:event, is_public: false) }
+
+    it "is true for an Argosy event under a transparent parent" do
+      event = create(:event, parent: public_parent, plan_type: Event::Plan::Argosy2025)
+
+      expect(event.forced_transparency?).to eq(true)
+    end
+
+    it "is false for an Argosy event under a non-transparent parent" do
+      event = create(:event, parent: private_parent, plan_type: Event::Plan::Argosy2026)
+
+      expect(event.forced_transparency?).to eq(false)
+    end
+
+    it "is false for an Argosy event with no parent" do
+      event = create(:event, plan_type: Event::Plan::Argosy2026)
+
+      expect(event.forced_transparency?).to eq(false)
+    end
+
+    it "is false for a non-Argosy event under a transparent parent" do
+      event = create(:event, parent: public_parent, plan_type: Event::Plan::FeeWaived)
+
+      expect(event.forced_transparency?).to eq(false)
+    end
+  end
+
+  describe "transparency enforcement" do
+    it "forces transparency on an Argosy event under a transparent parent" do
+      parent = create(:event, is_public: true)
+      event = create(:event, parent:, is_public: false, plan_type: Event::Plan::Argosy2025)
+
+      expect(event.is_public).to eq(true)
+    end
+
+    it "leaves a non-Argosy event under a transparent parent alone" do
+      parent = create(:event, is_public: true)
+      event = create(:event, parent:, is_public: false)
+
+      expect(event.is_public).to eq(false)
+    end
+
+    it "removes transparency from an event that is ineligible for it" do
+      event = create(:event, is_public: true, plan_type: Event::Plan::SalaryAccount)
+
+      expect(event.is_public).to eq(false)
+      expect(event.is_indexable).to eq(false)
+    end
+  end
+
   describe "#ancestor_ids" do
     it "returns ids ordered from self to root" do
       root = create(:event)
@@ -124,6 +228,163 @@ RSpec.describe Event, type: :model do
       op_grandchild = create(:organizer_position, event: grandchild)
 
       expect(grandchild.ancestor_organizer_positions).to match_array([op_grandchild, op_child, op_root])
+    end
+  end
+
+  describe "#visible_descendant_ids" do
+    let(:root) { create(:event, is_public: true) }
+    let!(:transparent_child) { create(:event, parent: root, is_public: true) }
+    let!(:private_child) { create(:event, parent: root, is_public: false) }
+
+    it "omits private descendants, and their subtrees, from a signed out visitor" do
+      create(:event, parent: private_child, is_public: true)
+
+      expect(root.visible_descendant_ids(nil)).to eq([transparent_child.id])
+    end
+
+    it "omits hidden descendants, and their subtrees, from a signed out visitor" do
+      hidden_child = create(:event, parent: root, is_public: true, hidden_at: Time.current)
+      create(:event, parent: hidden_child, is_public: true)
+
+      expect(root.visible_descendant_ids(nil)).to eq([transparent_child.id])
+    end
+
+    it "omits private descendants from a user with no organizer positions" do
+      expect(root.visible_descendant_ids(create(:user))).to eq([transparent_child.id])
+    end
+
+    it "includes transparent events nested under transparent events" do
+      grandchild = create(:event, parent: transparent_child, is_public: true)
+
+      expect(root.visible_descendant_ids(nil)).to match_array([transparent_child.id, grandchild.id])
+    end
+
+    it "includes private descendants for an admin" do
+      admin = create(:user, :make_admin)
+
+      expect(root.visible_descendant_ids(admin)).to match_array([transparent_child.id, private_child.id])
+    end
+
+    it "includes private and hidden descendants for a reader on the root" do
+      user = create(:user)
+      create(:organizer_position, event: root, user:, role: :reader)
+      hidden_child = create(:event, parent: root, is_public: true, hidden_at: Time.current)
+
+      expect(root.visible_descendant_ids(user)).to match_array(
+        [transparent_child.id, private_child.id, hidden_child.id]
+      )
+    end
+
+    it "includes a private descendant, and its subtree, for a user who organizes only it" do
+      user = create(:user)
+      create(:organizer_position, event: private_child, user:, role: :reader)
+      grandchild = create(:event, parent: private_child, is_public: false)
+
+      expect(root.visible_descendant_ids(user)).to match_array(
+        [transparent_child.id, private_child.id, grandchild.id]
+      )
+    end
+  end
+
+  # EventPolicy#sub_organizations? asks this whether the page has anything on
+  # it, so it has to agree with #visible_descendant_ids about who sees what.
+  # Each example below asserts both, so a rule that drifts apart in one of them
+  # fails here.
+  describe "#visible_subevents" do
+    let(:root) { create(:event, is_public: true) }
+
+    it "is empty for a signed out visitor when only a private subtree exists", :aggregate_failures do
+      private_child = create(:event, parent: root, is_public: false)
+      create(:event, parent: private_child, is_public: true)
+
+      expect(root.visible_subevents(nil)).to be_empty
+      expect(root.visible_descendant_ids(nil)).to be_empty
+    end
+
+    it "is empty for a signed out visitor when only a hidden subtree exists", :aggregate_failures do
+      hidden_child = create(:event, parent: root, is_public: true, hidden_at: Time.current)
+      create(:event, parent: hidden_child, is_public: true)
+
+      expect(root.visible_subevents(nil)).to be_empty
+      expect(root.visible_descendant_ids(nil)).to be_empty
+    end
+
+    it "is empty when the only sub-organization has been deleted", :aggregate_failures do
+      create(:event, parent: root, is_public: true).destroy
+
+      expect(root.visible_subevents(nil)).to be_empty
+      expect(Event.where(id: root.visible_descendant_ids(nil))).to be_empty
+    end
+
+    it "is empty for a user with no organizer positions on a private roster" do
+      create(:event, parent: root, is_public: false)
+
+      expect(root.visible_subevents(create(:user))).to be_empty
+    end
+
+    it "returns the transparent sub-organizations" do
+      transparent_child = create(:event, parent: root, is_public: true)
+      create(:event, parent: root, is_public: false)
+
+      expect(root.visible_subevents(nil)).to eq([transparent_child])
+    end
+  end
+
+  # A row that opens must be one #visible_subevents would fill.
+  describe "#expandable_subevent_ids" do
+    let(:root) { create(:event, is_public: true) }
+    let!(:child) { create(:event, parent: root, is_public: true) }
+
+    it "is empty when no sub-organization has sub-organizations of its own" do
+      expect(root.expandable_subevent_ids(nil)).to be_empty
+    end
+
+    it "includes a sub-organization with a transparent sub-organization" do
+      create(:event, parent: child, is_public: true)
+
+      expect(root.expandable_subevent_ids(nil)).to eq(Set[child.id])
+    end
+
+    it "omits a sub-organization whose sub-organizations are all private" do
+      create(:event, parent: child, is_public: false)
+
+      expect(root.expandable_subevent_ids(nil)).to be_empty
+    end
+
+    it "omits a sub-organization whose sub-organizations are all hidden" do
+      create(:event, parent: child, is_public: true, hidden_at: Time.current)
+
+      expect(root.expandable_subevent_ids(nil)).to be_empty
+    end
+
+    it "includes private sub-organizations for an admin" do
+      create(:event, parent: child, is_public: false)
+
+      expect(root.expandable_subevent_ids(create(:user, :make_admin))).to eq(Set[child.id])
+    end
+
+    it "includes private sub-organizations for a reader on the root" do
+      user = create(:user)
+      create(:organizer_position, event: root, user:, role: :reader)
+      create(:event, parent: child, is_public: false)
+
+      expect(root.expandable_subevent_ids(user)).to eq(Set[child.id])
+    end
+
+    it "includes a private sub-organization the viewer organizes, along with its subtree" do
+      user = create(:user)
+      private_child = create(:event, parent: root, is_public: false)
+      create(:organizer_position, event: private_child, user:, role: :reader)
+      create(:event, parent: private_child, is_public: false)
+
+      expect(root.expandable_subevent_ids(user)).to eq(Set[private_child.id])
+    end
+
+    it "ignores sub-organizations the viewer cannot see at all" do
+      private_child = create(:event, parent: root, is_public: false)
+      create(:event, parent: private_child, is_public: true)
+
+      expect(root.expandable_subevent_ids(nil)).to be_empty
     end
   end
 
@@ -165,6 +426,141 @@ RSpec.describe Event, type: :model do
 
       expect(event).to respond_to(:ledger)
       expect(event.ledger).to be_a(Ledger)
+    end
+  end
+
+  describe "#contract_pending_signature" do
+    let(:event) { create(:event) }
+
+    before do
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+    end
+
+    def build_contract
+      invite = create(:organizer_position_invite, event:, user: create(:user))
+
+      Contract::FiscalSponsorship.create!(contractable: invite, include_videos: false)
+    end
+
+    it "returns a contract that still needs signing" do
+      contract = build_contract
+
+      expect(event.contract_pending_signature).to eq contract
+    end
+
+    it "returns nothing once the contract is signed" do
+      build_contract.update_column(:aasm_state, "signed")
+
+      expect(event.contract_pending_signature).to be_nil
+    end
+
+    # The inactive organization banner keys off this, so a voided contract must
+    # not leave an organization being told to sign something that no longer exists.
+    it "returns nothing once the contract is voided" do
+      build_contract.update_column(:aasm_state, "voided")
+
+      expect(event.contract_pending_signature).to be_nil
+    end
+
+    it "returns the oldest of several open contracts" do
+      first = build_contract
+      build_contract
+
+      expect(event.contract_pending_signature).to eq first
+    end
+  end
+
+  describe "description validation" do
+    it "requires a description when an app-backed event is created" do
+      event = build(:event, description: nil)
+      event.application = build(:event_application, description: "Run the best hackathon")
+
+      expect(event).not_to be_valid
+      expect(event.errors[:description]).to be_present
+    end
+
+    it "allows a blank description without an application" do
+      expect(create(:event, description: nil)).to be_valid
+    end
+
+    it "allows an app-backed event with a legacy blank description to save unrelated fields" do
+      event = create(:event, description: nil)
+      create(:event_application, event:, description: "Run the best hackathon")
+
+      event.name = "Renamed"
+
+      expect(event).to be_valid
+    end
+
+    it "blocks clearing an existing description on an app-backed event" do
+      event = create(:event, description: "Run the best hackathon")
+      create(:event_application, event:, description: "Run the best hackathon")
+
+      event.description = ""
+
+      expect(event).not_to be_valid
+      expect(event.errors[:description]).to be_present
+    end
+  end
+  describe "#statement_descriptor" do
+    it "uses the name when it's short enough" do
+      event = build(:event, name: "Hack Club")
+
+      expect(event.statement_descriptor).to eq("HCB* Hack Club")
+    end
+
+    it "uses the nickname for a long name" do
+      event = build(:event, name: "Hack Club Assemble 2026 Hackathon", short_name: "Assemble")
+
+      expect(event.statement_descriptor).to eq("HCB* Assemble")
+    end
+
+    it "truncates a long name without a nickname" do
+      event = build(:event, name: "Hack Club Assemble 2026 Hackathon")
+
+      expect(event.statement_descriptor).to eq("HCB* Hack Club Assemb")
+    end
+
+    it "drops characters Stripe doesn't allow" do
+      event = build(:event, name: "Café's Club!")
+
+      expect(event.statement_descriptor).to eq("HCB* Cafes Club")
+    end
+  end
+
+  describe "#wire_fee_waived?" do
+    let(:plan_type) { Event::Plan::Standard }
+    let(:event) { create(:event, plan_type:) }
+
+    def raise_money(cents)
+      tx = create(:canonical_transaction, amount_cents: cents)
+      create(:canonical_event_mapping, canonical_transaction: tx, event:)
+    end
+
+    it "is false when the organization has raised under $50,000 in the past year" do
+      raise_money(49_999_00)
+
+      expect(event.wire_fee_waived?).to be false
+    end
+
+    it "is true when the organization has raised over $50,000 in the past year" do
+      raise_money(50_001_00)
+
+      expect(event.wire_fee_waived?).to be true
+    end
+
+    context "with a Hack Club project" do
+      let(:plan_type) { Event::Plan::HackClubHQ }
+
+      it "is false however much the organization has raised" do
+        raise_money(50_001_00)
+
+        expect(event.wire_fee_waived?).to be false
+      end
+
+      it "still exempts the organization from the wire minimum" do
+        expect(event.minimum_wire_amount_cents).to eq 100
+      end
     end
   end
 end

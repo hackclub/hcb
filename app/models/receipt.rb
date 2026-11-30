@@ -14,15 +14,15 @@
 #  extracted_merchant_zip_code     :string
 #  extracted_subtotal_amount_cents :integer
 #  extracted_total_amount_cents    :integer
-#  receiptable_type                :string
 #  suggested_memo                  :string
 #  textual_content_bidx            :string
 #  textual_content_ciphertext      :text
-#  textual_content_source          :integer          default("pdf_text")
+#  textual_content_source          :integer          default(0)
 #  upload_method                   :integer
 #  created_at                      :datetime         not null
 #  updated_at                      :datetime         not null
 #  receiptable_id                  :bigint
+#  receiptable_type                :string
 #  user_id                         :bigint
 #
 # Indexes
@@ -36,6 +36,8 @@
 #  fk_rails_...  (user_id => users.id)
 #
 class Receipt < ApplicationRecord
+  prepend MemoWise
+
   has_encrypted :textual_content
   blind_index :textual_content
   has_encrypted :extracted_card_last4
@@ -57,16 +59,23 @@ class Receipt < ApplicationRecord
   alias_method :uploader, :user
   alias_method :transaction, :receiptable
 
+  has_one :lost_receipt_statement, class_name: "LostReceipt::Statement", dependent: :destroy, inverse_of: :receipt
+
+  # The HCB code of the transaction this receipt is attached to, whether the
+  # receiptable is the HCB code itself or the transaction's ledger item. Nil in
+  # the receipt bin and on every other kind of receiptable (expenses, payments,
+  # canonical transactions). See Receiptable#receipt_hcb_code.
+  def hcb_code
+    receiptable.try(:receipt_hcb_code)
+  end
+
   has_many :suggested_pairings, dependent: :destroy
-  has_many :suggested_transactions, source: :hcb_code, through: :suggested_pairings
 
   # add a size to this array for it to be preprocessed
   # Receipt#preview first checks to see if a preprocessed
   # variant exists before generating a new one.
   # - @sampoder
   PREPROCESSED_SIZES = ["1024x1024"].freeze
-
-  CARD_LOCKING_START_DATE = Date.new(2025, 6, 13)
 
   has_one_attached :file do |attachable|
     PREPROCESSED_SIZES.each do |resize|
@@ -75,11 +84,43 @@ class Receipt < ApplicationRecord
   end
 
   validates :file, attached: true, content_type: /(\Aimage\/.*\z|application\/pdf|text\/csv)/
-  validates :file, size: { less_than_or_equal_to: 50.megabytes }, if: -> { attachment_changes["file"].present? }
+  MAX_FILE_SIZE = 50.megabytes
+  validates :file, size: { less_than_or_equal_to: MAX_FILE_SIZE }, if: -> { attachment_changes["file"].present? }
+  validates :file, content_type: "application/pdf", if: :lost_receipt_statement?
+  # The statement was validated when it was submitted; the name or amount it was checked against may have changed since.
+  validate do
+    if lost_receipt_statement? && (new_record? || will_save_change_to_upload_method?) && !lost_receipt_statement&.persisted?
+      errors.add(:lost_receipt_statement, "must come from the lost receipt form")
+    end
+    # It describes one transaction; on another it would resolve a charge nobody itemized.
+    if lost_receipt_statement? && persisted? && receiptable.present? && (will_save_change_to_receiptable_id? || will_save_change_to_receiptable_type?)
+      errors.add(:base, "A lost receipt statement can't be moved to another transaction")
+    end
+  end
 
+  # A real receipt clears the no/lost mark, unless a lost receipt statement is on file.
   before_create do
-    if receiptable&.has_attribute?(:marked_no_or_lost_receipt_at)
-      receiptable&.update(marked_no_or_lost_receipt_at: nil)
+    if !lost_receipt_statement? && receiptable&.has_attribute?(:marked_no_or_lost_receipt_at) && !receiptable.receipts.lost_receipt_statement.exists?
+      receiptable.update(marked_no_or_lost_receipt_at: nil)
+      # An HCB code and its ledger item each keep a copy of the mark; clear both.
+      receiptable.try(:sync_no_or_lost_receipt!)
+    end
+  end
+
+  # A lost receipt statement is what marks the transaction no/lost.
+  before_save do
+    if lost_receipt_statement? && receiptable&.has_attribute?(:marked_no_or_lost_receipt_at)
+      receiptable.update!(marked_no_or_lost_receipt_at: receiptable.marked_no_or_lost_receipt_at || Time.current)
+      receiptable.sync_no_or_lost_receipt!
+    end
+  end
+
+  after_destroy { clear_lost_receipt_marker_without_statement(receiptable) }
+  after_update_commit do
+    if (previous = previous_receiptable)
+      # After the commit, not inside it: saving a second copy of the old receiptable in the same
+      # transaction makes Rails skip the deferred touch that recounts the ledger item's receipts.
+      clear_lost_receipt_marker_without_statement(previous)
     end
   end
 
@@ -88,7 +129,7 @@ class Receipt < ApplicationRecord
   after_create_commit do
     # Queue async job to extract text from newly upload receipt
     # and to suggest pairings
-    unless Receipt::SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS.include?(upload_method.to_s)
+    unless Receipt::SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS.include?(upload_method.to_s) || lost_receipt_statement?
       # certain interfaces run suggestions synchronously
       # Receipt::ExtractTextualContentJob.perform_later(self)
       # see https://github.com/hackclub/hcb/issues/7123
@@ -96,9 +137,8 @@ class Receipt < ApplicationRecord
     end
   end
 
-  after_commit do
-    User::UpdateCardLockingJob.perform_later(user:)
-  end
+  after_commit(on: [:create, :update]) { CardLocking::ReceiptResolution.on_receipt_upsert(self) }
+  after_commit(on: :destroy) { CardLocking::ReceiptResolution.on_receipt_destroy(self) }
 
   validate :has_owner
 
@@ -125,7 +165,11 @@ class Receipt < ApplicationRecord
     sms_reimbursement: 19,
     employee_payment: 20,
     duplicate: 21,
-    discord_bot_modal: 22
+    discord_bot_modal: 22,
+    payment_page: 23,
+    contractor_invoice: 24,
+    payment_page_drag_and_drop: 25,
+    lost_receipt_statement: 26
   }
 
   enum :textual_content_source, {
@@ -139,7 +183,9 @@ class Receipt < ApplicationRecord
     Rails.application.routes.url_helpers.rails_blob_url(file)
   end
 
-  def preview(resize: "1024x1024", only_path: true)
+  # Memoized because views call this several times per receipt, and each call
+  # looks up (or generates) the variant / preview record.
+  memo_wise def preview(resize: "1024x1024", only_path: true)
     if file.previewable?
       Rails.application.routes.url_helpers.rails_representation_url(file.preview(resize:).processed, only_path:)
     elsif file.variable?
@@ -205,8 +251,8 @@ class Receipt < ApplicationRecord
   end
 
   def extracted_incorrect_merchant?
-    if receiptable.try(:stripe_merchant) && extracted_merchant_name
-      return WhiteSimilarity.similarity(humanized_merchant_name(receiptable.stripe_merchant), extracted_merchant_name) < 0.5
+    if hcb_code&.stripe_merchant && extracted_merchant_name
+      return WhiteSimilarity.similarity(humanized_merchant_name(hcb_code.stripe_merchant), extracted_merchant_name) < 0.5
     end
 
     false
@@ -246,6 +292,19 @@ class Receipt < ApplicationRecord
   end
 
   private
+
+  def previous_receiptable
+    return unless saved_change_to_receiptable_id? || saved_change_to_receiptable_type?
+
+    receiptable_type_before_last_save&.constantize&.find_by(id: receiptable_id_before_last_save)
+  end
+
+  def clear_lost_receipt_marker_without_statement(record)
+    return unless record&.has_attribute?(:marked_no_or_lost_receipt_at) && !record.receipts.lost_receipt_statement.exists?
+
+    record.update!(marked_no_or_lost_receipt_at: nil)
+    record.sync_no_or_lost_receipt!
+  end
 
   def pdf_text
     doc = if self.attachment_changes["file"]&.attachable

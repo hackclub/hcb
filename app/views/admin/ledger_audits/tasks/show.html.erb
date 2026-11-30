@@ -29,7 +29,7 @@
     <%= render partial: "hcb_codes/rich_metadata" %>
   </div>
   <div class="receipts_wrapper_mobile">
-    <%= render "receipts/list_v2", hcb_code: @hcb_code %>
+    <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
   </div>
   <div class="event_wrapper">
     <%= link_to event, style: "max-width: 90vw", class: "draggable text-decoration-none" do %>
@@ -83,6 +83,14 @@
             </span>
           </p>
           <p>
+            <strong>Organization tags</strong>
+            <span class="flex items-center gap-2 flex-wrap w-[250px]">
+              <% event.event_tags.each do |tag| %>
+                <span class="badge bg-info m-0" style="width: fit-content;"><%= tag.name %></span>
+              <% end %>
+            </span>
+          </p>
+          <p>
             <strong>Current plan</strong>
             <span><%= @event.plan.label.titleize %></span>
           </p>
@@ -113,13 +121,13 @@
     <% end %>
   </div>
   <div class="receipts_wrapper_desktop">
-    <%= render "receipts/list_v2", hcb_code: @hcb_code %>
+    <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
   </div>
 </div>
 
 <div class="action_row">
-  <%= link_to "Looks good! 🌈 ✨", admin_ledger_audits_task_reviewed_path(@task), class: "btn", method: :post %>
-  <%= link_to "Looks fishy... 🐡", admin_ledger_audits_task_flagged_path(@task), class: "btn bg-error", method: :post %>
+  <%= link_to "Looks good! 🌈 ✨", admin_ledger_audits_task_reviewed_path(@task), class: "btn", data: { turbo_method: :post } %>
+  <%= link_to "Looks fishy... 🐡", admin_ledger_audits_task_flagged_path(@task), class: "btn bg-error", data: { turbo_method: :post } %>
 </div>
 
 <div style="max-width: 600px; margin-left: auto; margin-right: auto;" class="mt4">

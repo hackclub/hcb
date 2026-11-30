@@ -4,17 +4,24 @@ module ApplicationHelper
   include ActionView::Helpers
   include LocalTimeHelper
 
+  include AuditLogHelper
+  include ComboboxHelper
+  include DisputesHelper
   include DonationsHelper
   include EmburseCardsHelper
   include EventsHelper
-  include GSuiteAccountsHelper
   include GSuitesHelper
   include HcbCodeHelper
   include InvoicesHelper
+  include LegalEntitiesHelper
   include LoginsHelper
   include LogoHelper
+  include ModalHelper
   include OrganizerPosition::Spending::AllowancesHelper
+  include PayeesHelper
   include PopoverHelper
+  include ReceiptsHelper
+  include Reimbursement::ExpensesHelper
   include SeasonalHelper
   include SessionsHelper
   include StaticPagesHelper
@@ -24,6 +31,16 @@ module ApplicationHelper
   include ToursHelper
   include TurboStreamActionsHelper
   include UsersHelper
+
+  # Flash keys that aren't messages, and so are never rendered as one.
+  def renderable_flash
+    flash.to_h.except("confetti", "confetti_emojis", "popover")
+  end
+
+  # Inline image for PDF templates; the renderer can't reach our asset host from dev.
+  def pdf_asset_base64(path)
+    "data:#{Marcel::MimeType.for(name: path)};base64,#{Base64.strict_encode64(Rails.root.join("app/assets/images", path).binread)}"
+  end
 
   def upsert_query_params(**new_params)
     params = request.query_parameters || {}
@@ -75,14 +92,6 @@ module ApplicationHelper
     render_money(amount, opts)
   end
 
-  def render_transaction_amount(amount)
-    if Flipper.enabled?(:transactions_background_2024_06_05, current_user)
-      content_tag :div, render_money(amount), class: "badge bg-#{amount.positive? ? 'success' : 'error'}"
-    else
-      render_money amount
-    end
-  end
-
   def render_percentage(decimal, params = {})
     precision = params[:precision] || 2
     number_to_percentage(decimal * 100, precision:)
@@ -120,10 +129,6 @@ module ApplicationHelper
     content_tag :span, "", class: "status bg-#{type}"
   end
 
-  def status_if(type, condition)
-    status_badge(type) if condition
-  end
-
   def pop_icon_to(icon, url, icon_size: 28, **options)
     link_to url, options.merge(class: "pop #{options[:class] || ""}") do
       inline_icon icon, size: icon_size
@@ -155,22 +160,6 @@ module ApplicationHelper
     end
   end
 
-  def modal_close
-    pop_icon_to "view-close", "#close_modal", class: "modal__close muted", rel: "modal:close", tabindex: 0
-  end
-
-  def modal_external_link(external_link)
-    pop_icon_to "external", sanitize(external_link), target: "_blank", size: 14, class: "modal__external muted", onload: "window.navigator.standalone ? this.setAttribute('target', '_top') : null"
-  end
-
-  def modal_header(text, external_link: nil)
-    content_tag :header, class: "pb2 rounded-t-lg" do
-      modal_close +
-        (external_link ? modal_external_link(external_link) : "") +
-        content_tag(:h2, sanitize(text), class: "h1 mt0 mb0 pb0 border-none")
-    end
-  end
-
   def carousel(content, current_slide, &block)
     content_tag :div, class: "carousel", data: { "controller": "carousel", "carousel-target": "carousel", "carousel-slide-value": current_slide.to_s, "carousel-length-value": content.length.to_s } do
       (content_tag :button, class: "carousel__button carousel__button--left pop", data: { "carousel-target": "left" } do
@@ -191,14 +180,6 @@ module ApplicationHelper
 
   def relative_timestamp(time, **options)
     content_tag :span, "#{options[:prefix]}#{time_ago_in_words time} ago#{options[:suffix]}", options.merge(title: time)
-  end
-
-  def auto_link_new_tab(text)
-    auto_link(text, html: { target: "_blank" })
-  end
-
-  def debug_obj(item)
-    content_tag :pre, pp(item.attributes.to_yaml)
   end
 
   def inline_icon(filename, **options)
@@ -245,12 +226,6 @@ module ApplicationHelper
     end
     options.each { |key, value| svg[key.to_s] = value }
     doc.to_html.html_safe
-  end
-
-  def anchor_link(id)
-    link_to "##{id}", class: "absolute top-0 -left-8 transition-opacity opacity-0 group-hover/summary:opacity-100 group-target/item:opacity-100 anchor-link tooltipped tooltipped--s", 'aria-label': "Copy link", data: { turbo: false, controller: "clipboard", clipboard_text_value: url_for(only_path: false, anchor: id), action: "clipboard#copy" } do
-      inline_icon "link", size: 28
-    end
   end
 
   def help_message
@@ -304,13 +279,9 @@ module ApplicationHelper
     content_for(:container_class) { "container--sm" }
   end
 
-  alias_method :page_narrow, :page_sm
-
   def page_xs
     content_for(:container_class) { "container--xs" }
   end
-
-  alias_method :page_extranarrow, :page_xs
 
   def title(text)
     content_for :title, text
@@ -363,18 +334,6 @@ module ApplicationHelper
 
   def json(obj)
     JSON.pretty_generate(obj.as_json)
-  end
-
-  def airtable_form(id, params = {}, hide = [])
-    query = {}
-    params.each do |key, value|
-      query["prefill_#{key}"] = value
-    end
-    hide.each do |field|
-      query["hide_#{field}"] = "true"
-    end
-
-    "https://airtable.com/#{id}?#{URI.encode_www_form(query)}"
   end
 
   def fillout_form(id, params = {}, prefix: "")

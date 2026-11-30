@@ -2,7 +2,12 @@
 
 class CommentMailer < ApplicationMailer
   def notification
-    @comment = params[:comment]
+    # re-fetch (rather than trust params[:comment] directly) since the comment
+    # may have been soft-deleted (acts_as_paranoid) between this job being
+    # enqueued and running - there's nothing worth notifying about then.
+    @comment = Comment.find_by(id: params[:comment]&.id)
+    return if @comment.nil?
+
     @commentable = @comment.commentable
 
     return if @commentable.comment_recipients_for(@comment).empty?
@@ -20,7 +25,7 @@ class CommentMailer < ApplicationMailer
       reply_to: "comments+#{@comment.public_id}@hcb.hackclub.com",
       subject: @commentable.comment_mailer_subject,
       template_path: "comment_mailer/#{@commentable.class.name.underscore}",
-      from: email_address_with_name("hcb@hackclub.com", "#{@comment.user.name} via HCB")
+      from: hcb_email_with_name_of(@comment.user)
     }.merge(headers)
 
     mail(mail_settings)

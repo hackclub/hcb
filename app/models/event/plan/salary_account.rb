@@ -28,7 +28,11 @@ class Event
       end
 
       def description
-        "Used for living expense reimbursement. Has access to all standard features (except perks); and receipts are not required."
+        "Used for living expense reimbursement. Has access to all standard features (except perks)."
+      end
+
+      def features
+        super + %w[unrestricted_disbursements]
       end
 
       def omit_stats
@@ -36,10 +40,6 @@ class Event
       end
 
       def card_lockable?
-        false
-      end
-
-      def receipts_required?
         false
       end
 

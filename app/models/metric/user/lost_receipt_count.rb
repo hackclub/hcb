@@ -11,12 +11,12 @@
 #  failed_at     :datetime
 #  metric        :jsonb
 #  processing_at :datetime
-#  subject_type  :string
 #  type          :string           not null
 #  year          :integer
 #  created_at    :datetime         not null
 #  updated_at    :datetime         not null
 #  subject_id    :bigint
+#  subject_type  :string
 #
 # Indexes
 #
@@ -29,7 +29,7 @@ class Metric
       include Subject
 
       def calculate
-        user.transactions_missing_receipt_count
+        user.card_charges_missing_receipt.count
       end
 
     end

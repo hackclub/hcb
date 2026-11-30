@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 class UsersController < ApplicationController
+  include TurnstileProtection
+
+  # Sends a Twilio Verify message to whatever phone number the user typed in —
+  # the surface spam signups abused to run up our Twilio bill. The token comes
+  # from the widget in the "Verify phone number" modal.
+  turnstile_protect only: [:start_sms_auth_verification], action: TurnstileService::SMS_VERIFICATION_ACTION
+
   # `unimpersonate` is gated by its own `current_session&.impersonated?` guard,
   # and must remain reachable from impersonated sessions whose `verified` flag
   # mirrors an unverified target — otherwise the admin is locked out.
@@ -20,20 +27,21 @@ class UsersController < ApplicationController
                                                :edit_security,
                                                :edit_notifications,
                                                :edit_admin,
-                                               :toggle_sms_auth,
                                                :complete_sms_auth_verification,
                                                :start_sms_auth_verification]
   before_action :set_shown_private_feature_previews, only: [:edit, :edit_featurepreviews, :edit_security, :edit_admin]
   before_action :set_user, only: [
-    :show, :edit, :edit_address, :edit_payout, :edit_featurepreviews,
+    :show, :edit, :edit_address, :edit_payout, :edit_tax, :edit_featurepreviews,
     :edit_security, :edit_notifications, :edit_integrations,
     :generate_totp, :enable_totp, :disable_totp,
     :generate_backup_codes, :activate_backup_codes, :disable_backup_codes,
-    :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
-    :admin_details_disbursements, :admin_details_emburse_cards, :admin_details_increase_checks,
+    :edit_admin, :audit_log, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
+    :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
     :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts,
-    :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions
+    :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions,
+    :suppress_card_locking, :clear_card_locking_suppression, :reset_billing_address
   ]
+  before_action :set_legal_entity, only: [:edit_payout, :edit_tax]
   wrap_parameters format: :url_encoded_form
 
   def show
@@ -65,7 +73,7 @@ class UsersController < ApplicationController
   def toggle_pretend_is_not_admin
     authorize current_user
     current_user.update(pretend_is_not_admin: !current_user.pretend_is_not_admin)
-    head :ok
+    redirect_to params[:return_to] || root_path, flash: { info: "You're an admin again. Behave." }
   end
 
   def webauthn_options
@@ -91,6 +99,7 @@ class UsersController < ApplicationController
 
   def logout
     sign_out
+    forget_remembered_organizations!
     redirect_to root_path
   end
 
@@ -148,8 +157,27 @@ class UsersController < ApplicationController
     authorize @user
   end
 
+  def reset_billing_address
+    authorize @user
+
+    begin
+      @user.stripe_cardholder&.reset_billing_address_to_default!
+      flash[:success] = "Reset your billing address to HCB's default address."
+    rescue ActiveRecord::RecordInvalid => e
+      flash[:error] = e.record&.errors&.first&.full_message || "Couldn't reset your billing address."
+    end
+
+    redirect_back_or_to address_user_path(@user)
+  end
+
   def edit_payout
     authorize @user
+  end
+
+  def edit_tax
+    authorize @user
+
+    @completed_tax_form = @legal_entity.latest_completed_tax_form
   end
 
   def edit_featurepreviews
@@ -182,6 +210,7 @@ class UsersController < ApplicationController
                         .recently_expired_within(1.week.ago)
                         .not_impersonated
                         .order(created_at: :desc)
+                        .load
 
     authorize @user
   end
@@ -239,6 +268,12 @@ class UsersController < ApplicationController
 
   def edit_admin
     authorize @user
+
+    @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
+  end
+
+  def audit_log
+    authorize @user
   end
 
   def admin_details
@@ -251,74 +286,108 @@ class UsersController < ApplicationController
   def admin_details_ach_transfers
     authorize @user
 
-    @ach_transfers = @user.ach_transfers.page(params[:page] || 1).per(params[:per] || 10)
+    @ach_transfers = @user.ach_transfers.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_check_deposits
     authorize @user
 
-    @check_deposits = @user.check_deposits.page(params[:page] || 1).per(params[:per] || 10)
+    @check_deposits = @user.check_deposits.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_disbursements
     authorize @user
 
-    @disbursements = @user.disbursements.includes([:destination_event]).page(params[:page] || 1).per(params[:per] || 10)
+    @disbursements = @user.disbursements.order(created_at: :desc).includes([:destination_event]).page(params[:page] || 1).per(safe_per(10))
+  end
+
+  def admin_details_emails
+    authorize @user
+
+    @messages = @user.messages.order(sent_at: :desc, id: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_emburse_cards
     authorize @user
 
-    @emburse_cards = @user.emburse_cards.page(params[:page] || 1).per(params[:per] || 10)
+    @emburse_cards = @user.emburse_cards.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_increase_checks
     authorize @user
 
-    @increase_checks = @user.increase_checks.page(params[:page] || 1).per(params[:per] || 10)
+    @increase_checks = @user.increase_checks.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_invoices
     authorize @user
 
-    @invoices = @user.invoices.page(params[:page] || 1).per(params[:per] || 10)
+    @invoices = @user.invoices.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_lob_checks
     authorize @user
 
-    @lob_checks = @user.checks.page(params[:page] || 1).per(params[:per] || 10)
+    @lob_checks = @user.checks.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_missing_receipts
     authorize @user
 
-    @hcb_codes_missing_receipts = @user.transactions_missing_receipt
-                                       .includes([:canonical_transactions, :event, :receipts, :subledger, :tags])
-                                       .page(params[:page] || 1).per(params[:per] || 10)
+    # What the ledger row renders (see ledger/_item and MyController#inbox)
+    @items = @user.card_charges_missing_receipt
+                  .order(datetime: :desc)
+                  .preload(:linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
+                  .page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_reimbursement_reports
     authorize @user
 
     @reimbursement_reports = @user.reimbursement_reports
+                                  .order(created_at: :desc)
                                   .includes([:event, :payout_holding])
-                                  .page(params[:page] || 1).per(params[:per] || 10)
+                                  .page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_stripe_cards
     authorize @user
 
-    @stripe_cards = @user.stripe_cards.page(params[:page] || 1).per(params[:per] || 10)
+    @stripe_cards = @user.stripe_cards.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_stripe_transactions
     authorize @user
 
-    @stripe_transactions = HcbCode.where(id: @user.stripe_cards.flat_map { |sc| sc.local_hcb_codes.pluck(:id) })
-                                  .order(created_at: :desc)
-                                  .includes([:canonical_transactions, :event, :receipts, :subledger, :tags])
-                                  .page(params[:page] || 1).per(params[:per] || 10)
+    # A cardholder's charges span every organization they hold a card for, so
+    # this is one of the few queries that legitimately crosses ledgers. The
+    # page is auditor-gated (see UserPolicy#admin_details?), and the author
+    # filter — which for a CardCharge resolves to the cardholder — bounds the
+    # result to this user either way.
+    @stripe_transactions = Ledger::Query.new({ author: @user.slug, linked_object_type: "CardCharge" })
+                                        .execute(all_ledgers: true)
+                                        .page(params[:page] || 1).per(safe_per(10))
+  end
+
+  def suppress_card_locking
+    authorize @user
+
+    hours = params.fetch(:hours, 24).to_i.clamp(1, 720)
+    @user.update!(card_locking_suppressed_until: hours.hours.from_now)
+    User::UpdateCardLockingJob.perform_later(user: @user)
+
+    redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppressed for #{hours}h." }
+  end
+
+  # Ends a suppression early. The job re-evaluates the lock, so a cardholder
+  # whose receipts are still overdue is locked again straight away.
+  def clear_card_locking_suppression
+    authorize @user
+
+    @user.update!(card_locking_suppressed_until: nil)
+    User::UpdateCardLockingJob.perform_later(user: @user)
+
+    redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppression cleared." }
   end
 
   def update
@@ -330,7 +399,6 @@ class UsersController < ApplicationController
     @user.assign_attributes(user_params)
 
     payout_method_type = params.dig(:user, :payout_method_type)
-    update_payout_method = payout_method_type.present? && @user.can_update_payout_method?
 
     if @user.use_two_factor_authentication_changed?
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
@@ -384,13 +452,18 @@ class UsersController < ApplicationController
       return redirect_back_or_to edit_user_path(@user)
     end
 
+    if payout_method_type.present?
+      @legal_entity = @user.legal_entities.find_by(id: params[:legal_entity_id]) || @user.personal_legal_entity
+      session[:legal_entity_id] = @legal_entity.id if params[:legal_entity_id].present?
+    end
+
     payout_update = nil
     saved = ActiveRecord::Base.transaction do
       user_ok = @user.save
       payout_ok = true
-      if update_payout_method
+      if payout_method_type.present?
         payout_update = LegalEntity::PayoutMethodService::Update.new(
-          user: @user,
+          legal_entity: @legal_entity,
           details_type: payout_method_type,
           details_attrs: payout_method_details_params
         )
@@ -412,7 +485,7 @@ class UsersController < ApplicationController
         if @payout_method&.saved_changes? && @user == current_user
           flash[:success] = "Your payout details have been updated. We'll use this information for all payouts going forward."
         elsif email_update&.requested?
-          flash[:success] = "We've sent a verification link to your new email (#{params[:user][:email]}) and a authorization link to your old email (#{@user.email}), please click them both to confirm this change."
+          flash[:success] = "We've sent a verification link to your new email (#{params[:user][:email]}) and an authorization link to your old email (#{@user.email}), please click them both to confirm this change."
         else
           flash[:success] = @user == current_user ? "Updated your profile!" : "Updated #{@user.first_name}'s profile!"
         end
@@ -426,17 +499,19 @@ class UsersController < ApplicationController
 
       if @user.stripe_cardholder&.errors&.any?
         flash.now[:error] = @user.stripe_cardholder.errors.first.full_message
-        render :edit_address, status: :unprocessable_entity
+        render :edit_address, status: :unprocessable_content
         return
       end
 
       if payout_update&.error_messages&.any?
         flash.now[:error] = payout_update.error_messages.to_sentence
-        render :edit_payout, status: :unprocessable_entity
+        @legal_entity ||= @user.personal_legal_entity
+        @legal_entities = @user.legal_entities
+        render :edit_payout, status: :unprocessable_content
         return
       end
 
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   rescue Errors::StripeInvalidNameError => e
     redirect_back_or_to edit_user_path(@user), flash: { error: e.message }
@@ -460,7 +535,7 @@ class UsersController < ApplicationController
     # redirect_to edit_user_path(current_user)
     render json: { message: "started verification successfully" }, status: :ok
   rescue UserService::EnrollSmsAuth::SMSEnrollmentError => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    render json: { error: e.message }, status: :unprocessable_content
   end
 
   def complete_sms_auth_verification
@@ -468,7 +543,6 @@ class UsersController < ApplicationController
     params.require(:code)
     svc = UserService::EnrollSmsAuth.new(current_user)
     svc.complete_verification(params[:code])
-    svc.enroll_sms_auth if params[:enroll_sms_auth]
     # flash[:success] = "Completed verification"
     # redirect_to edit_user_path(current_user)
     render json: { message: "completed verification successfully" }, status: :ok
@@ -477,27 +551,19 @@ class UsersController < ApplicationController
     # redirect_to edit_user_path(current_user)
     render json: { error: "invalid login code" }, status: :forbidden
   rescue UserService::EnrollSmsAuth::SMSEnrollmentError => e
-    render json: { error: e.message }, status: :unprocessable_entity
-  end
-
-  def toggle_sms_auth
-    authorize current_user
-    svc = UserService::EnrollSmsAuth.new(current_user)
-    if current_user.use_sms_auth
-      svc.disable_sms_auth
-    else
-      svc.enroll_sms_auth
-    end
-    redirect_back_or_to security_user_path(current_user)
-  rescue UserService::EnrollSmsAuth::SMSEnrollmentError => e
-    flash[:error] = e.message
-    redirect_back_or_to security_user_path(current_user)
+    render json: { error: e.message }, status: :unprocessable_content
   end
 
   private
 
   def set_user
     @user = params[:id] ? User.friendly.find(params[:id]) : current_user
+  end
+
+  def set_legal_entity
+    @legal_entities = @user.legal_entities
+    @legal_entity = @legal_entities.find_by(id: params[:legal_entity_id] || session[:legal_entity_id]) || @user.personal_legal_entity
+    session[:legal_entity_id] = @legal_entity.id
   end
 
   def set_shown_private_feature_previews
@@ -518,12 +584,9 @@ class UsersController < ApplicationController
       :birthday,
       :profile_picture,
       :seasonal_themes_enabled,
-      # admin
-      :pretend_is_not_admin,
       # security
       :sessions_reported,
       :session_validity_preference,
-      :use_sms_auth,
       :use_two_factor_authentication,
       # notifications
       :comment_notifications,
@@ -545,6 +608,14 @@ class UsersController < ApplicationController
       }
     end
 
+    if @user == current_user && current_user.admin_override_pretend?
+      attributes << :pretend_is_not_admin
+    end
+
+    if admin_signed_in?
+      attributes << :phone_number_verification_bypassed
+    end
+
     if superadmin_signed_in?
       attributes << :access_level
     end
@@ -554,49 +625,17 @@ class UsersController < ApplicationController
 
 
   def payout_method_details_params
-    return {} unless @user.can_update_payout_method?
+    details_class = LegalEntity::PayoutMethod.details_class_for(params.dig(:user, :payout_method_type))
+    return {} unless details_class
 
-    permitted =
-      case params.dig(:user, :payout_method_type)
-      when LegalEntity::PayoutMethod::Check.name
-        params.require(:user).permit(payout_method_attributes: [
-                                       :address_line1,
-                                       :address_line2,
-                                       :address_city,
-                                       :address_state,
-                                       :address_postal_code,
-                                       :address_country
-                                     ])[:payout_method_attributes]
-      when LegalEntity::PayoutMethod::Wire.name
-        params.require(:user).permit(payout_method_wire: [
-          :address_line1,
-          :address_line2,
-          :address_city,
-          :address_state,
-          :address_postal_code,
-          :recipient_country,
-          :recipient_name,
-          :bic_code,
-          :account_number
-        ] + LegalEntity::PayoutMethod::Wire.recipient_information_accessors)[:payout_method_wire]
-      when LegalEntity::PayoutMethod::WiseTransfer.name
-        params.require(:user).permit(payout_method_wise_transfer: [
-          :address_line1,
-          :address_line2,
-          :address_city,
-          :address_state,
-          :address_postal_code,
-          :recipient_country,
-          :currency,
-        ] + LegalEntity::PayoutMethod::WiseTransfer.recipient_information_accessors)[:payout_method_wise_transfer]
-      when LegalEntity::PayoutMethod::AchTransfer.name
-        params.require(:user).permit(payout_method_attributes: [
-                                       :account_number,
-                                       :routing_number
-                                     ])[:payout_method_attributes]
+    key =
+      case details_class.name
+      when LegalEntity::PayoutMethod::Wire.name then :payout_method_wire
+      when LegalEntity::PayoutMethod::WiseTransfer.name then :payout_method_wise_transfer
+      else :payout_method_attributes
       end
 
-    permitted || {}
+    params.require(:user).permit(key => details_class.permitted_attributes)[key] || {}
   end
 
 end

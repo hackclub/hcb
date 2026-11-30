@@ -4,40 +4,41 @@
 #
 # Table name: users
 #
-#  id                            :bigint           not null, primary key
-#  access_level                  :integer          default("user"), not null
-#  birthday_ciphertext           :text
-#  cards_locked                  :boolean          default(FALSE), not null
-#  charge_notifications          :integer          default("email_and_sms"), not null
-#  comment_notifications         :integer          default("all_threads"), not null
-#  creation_method               :integer
-#  email                         :text             not null
-#  full_name                     :string
-#  joined_as_teenager            :boolean
-#  locked_at                     :datetime
-#  monthly_donation_summary      :boolean          default(TRUE)
-#  monthly_follower_summary      :boolean          default(TRUE)
-#  payout_method_type            :string
-#  phone_number                  :text
-#  phone_number_verified         :boolean          default(FALSE)
-#  preferred_name                :string
-#  pretend_is_not_admin          :boolean          default(FALSE), not null
-#  receipt_report_option         :integer          default("weekly"), not null
-#  running_balance_enabled       :boolean          default(FALSE), not null
-#  seasonal_themes_enabled       :boolean          default(TRUE), not null
-#  session_validity_preference   :integer          default(259200), not null
-#  sessions_reported             :boolean          default(FALSE), not null
-#  slug                          :string
-#  subscribed_to_loops_at        :datetime
-#  teenager                      :boolean
-#  use_sms_auth                  :boolean          default(FALSE)
-#  use_two_factor_authentication :boolean          default(FALSE)
-#  verified                      :boolean          default(FALSE), not null
-#  created_at                    :datetime         not null
-#  updated_at                    :datetime         not null
-#  discord_id                    :string
-#  payout_method_id              :bigint
-#  webauthn_id                   :string
+#  id                                 :bigint           not null, primary key
+#  access_level                       :integer          default(0), not null
+#  birthday_ciphertext                :text
+#  card_locking_suppressed_until      :datetime
+#  cards_locked                       :boolean          default(FALSE), not null
+#  charge_notifications               :integer          default(0), not null
+#  comment_notifications              :integer          default(0), not null
+#  creation_method                    :integer
+#  email                              :text             not null
+#  full_name                          :string
+#  joined_as_teenager                 :boolean
+#  locked_at                          :datetime
+#  monthly_donation_summary           :boolean          default(TRUE)
+#  monthly_follower_summary           :boolean          default(TRUE)
+#  phone_number                       :text
+#  phone_number_verification_bypassed :boolean          default(FALSE), not null
+#  phone_number_verified              :boolean          default(FALSE)
+#  preferred_name                     :string
+#  pretend_is_not_admin               :boolean          default(FALSE), not null
+#  receipt_report_option              :integer          default(0), not null
+#  running_balance_enabled            :boolean          default(FALSE), not null
+#  seasonal_themes_enabled            :boolean          default(TRUE), not null
+#  session_validity_preference        :integer          default(259200), not null
+#  sessions_reported                  :boolean          default(FALSE), not null
+#  slug                               :string
+#  subscribed_to_loops_at             :datetime
+#  teenager                           :boolean
+#  use_two_factor_authentication      :boolean          default(FALSE)
+#  verified                           :boolean          default(FALSE), not null
+#  created_at                         :datetime         not null
+#  updated_at                         :datetime         not null
+#  discord_id                         :string
+#  payout_method_id                   :bigint
+#  payout_method_type                 :string
+#  webauthn_id                        :string
 #
 # Indexes
 #
@@ -61,6 +62,9 @@ class User < ApplicationRecord
 
   include ApplicationHelper
   prepend MemoWise
+
+  # Card-locking lock decision, trust, and outstanding/overdue queries. See the concern.
+  include CardLocking::CardholderBehavior
 
   include PublicActivity::Model
   tracked owner: proc{ |controller, record| record }, recipient: proc { |controller, record| record }, only: [:create, :update]
@@ -99,13 +103,11 @@ class User < ApplicationRecord
   has_many :contracts, through: :organizer_position_invites
   has_many :organizer_positions
   has_many :reader_organizer_positions, -> { where(organizer_positions: { role: :reader }) }, class_name: "OrganizerPosition", inverse_of: :user
-  has_many :organizer_position_deletion_requests, inverse_of: :submitted_by
-  has_many :organizer_position_deletion_requests, inverse_of: :closed_by
   has_many :webauthn_credentials
   has_many :mailbox_addresses
   has_many :api_tokens
   has_many :email_updates, class_name: "User::EmailUpdate", inverse_of: :user
-  has_many :email_updates_created, class_name: "User::EmailUpdate", inverse_of: :updated_by
+  has_many :ledger_items, class_name: "Ledger::Item", inverse_of: :author
 
   has_many :affiliations, class_name: "Event::Affiliation", inverse_of: :affiliable, as: :affiliable
   accepts_nested_attributes_for :affiliations
@@ -127,9 +129,6 @@ class User < ApplicationRecord
 
   has_many :event_groups, class_name: "Event::Group"
 
-  has_many :g_suite_accounts, inverse_of: :fulfilled_by
-  has_many :g_suite_accounts, inverse_of: :creator
-
   has_many :emburse_transfers
   has_many :emburse_card_requests
   has_many :emburse_cards
@@ -145,7 +144,6 @@ class User < ApplicationRecord
   has_many :reimbursement_events, -> { distinct }, through: :reimbursement_reports, source: :event
   has_many :created_reimbursement_reports, class_name: "Reimbursement::Report", foreign_key: "invited_by_id", inverse_of: :inviter
   has_many :assigned_reimbursement_reports, class_name: "Reimbursement::Report", foreign_key: "reviewer_id", inverse_of: :reviewer
-  has_many :approved_expenses, class_name: "Reimbursement::Expense", inverse_of: :approved_by
 
   has_many :jobs, as: :entity, class_name: "Employee"
   has_many :job_payments, through: :jobs, source: :payments, class_name: "Employee::Payment"
@@ -178,9 +176,14 @@ class User < ApplicationRecord
   has_many :legal_entity_users
   has_many :legal_entities, through: :legal_entity_users
   # has_one :through needs a singular intermediate, so hop through a person-scoped join row.
-  has_one :person_legal_entity_user, -> { where(legal_entity_id: LegalEntity.where(entity_type: :person).select(:id)) }, class_name: "LegalEntityUser", inverse_of: :user
+  has_one :person_legal_entity_user, -> { where(legal_entity_id: LegalEntity.not_archived.where(entity_type: :person).select(:id)) }, class_name: "LegalEntityUser", inverse_of: :user
   has_one :personal_legal_entity, through: :person_legal_entity_user, source: :legal_entity
   has_one :default_payout_method, through: :personal_legal_entity
+
+  has_many :payments_received, through: :legal_entities, source: :payments
+  has_many :payroll_positions, through: :legal_entities
+
+  has_many :managing_payroll_positions, class_name: "Payroll::Position", inverse_of: :manager
 
   has_encrypted :birthday, type: :date
 
@@ -189,6 +192,8 @@ class User < ApplicationRecord
   include HasTasks
 
   before_save :sync_teenager_columns, if: :should_sync_teenager_columns?
+
+  before_save :clear_pretend_is_not_admin, if: -> { pretend_is_not_admin? && !admin_override_pretend? }
 
   before_create :format_number
   before_save :on_phone_number_update
@@ -205,24 +210,45 @@ class User < ApplicationRecord
 
   after_update :update_draft_applications, if: -> { birthday_previously_changed? }
 
+  after_update :update_legal_entity_name, if: -> { full_name_previously_changed? }
+
   before_update :set_default_seasonal_theme
 
   validates_presence_of :full_name, if: -> { full_name_in_database.present? }
   validates_presence_of :birthday, if: -> { birthday_ciphertext_in_database.present? }
 
+  validate :must_be_13_or_older, if: :will_save_change_to_birthday?
+
+  def must_be_13_or_older
+    return if birthday.blank?
+
+    calculated_age = age_on(Date.current)
+    if calculated_age && calculated_age < 13
+      errors.add(:birthday, "You must be at least 13 years old")
+    end
+  end
+
   validates :full_name, format: {
     with: /\A[a-zA-ZàáâäãåąčćęèéêëėįìíîïłńòóôöõøùúûüųūÿýżźñçčšžÀÁÂÄÃÅĄĆČĖĘÈÉÊËÌÍÎÏĮŁŃÒÓÔÖÕØÙÚÛÜŲŪŸÝŻŹÑßÇŒÆČŠŽ∂ð.,'-]+ [a-zA-ZàáâäãåąčćęèéêëėįìíîïłńòóôöõøùúûüųūÿýżźñçčšžÀÁÂÄÃÅĄĆČĖĘÈÉÊËÌÍÎÏĮŁŃÒÓÔÖÕØÙÚÛÜŲŪŸÝŻŹÑßÇŒÆČŠŽ∂ð.,' -]+\z/,
-    message: "must contain your first and last name, and can't contain special characters.", allow_blank: true,
+    message: "must contain your first and last name, and only contain characters in the latin alphabet.", allow_blank: true,
   }
 
   validates :email, uniqueness: true, presence: true
   validates_email_format_of :email
   normalizes :email, with: ->(email) { email.strip.downcase }
-  validates :email, nondisposable: true, on: :create
+  EMAIL_TYPO_MESSAGE = lambda do |user, _|
+    fix = EmailTypoDomains.suggestion_for(user.email)
+    fix ? "looks like a typo. Did you mean #{user.email.sub(/@.+/, "@#{fix}")}?" : Nondisposable.configuration.error_message
+  end
+  validates :email, nondisposable: { message: EMAIL_TYPO_MESSAGE }, on: :create
 
   validates :phone_number, phone: { allow_blank: true }
 
   validates :preferred_name, length: { maximum: 30 }
+  validates :preferred_name, format: {
+    with: /\A[a-zA-ZàáâäãåąčćęèéêëėįìíîïłńòóôöõøùúûüųūÿýżźñçčšžÀÁÂÄÃÅĄĆČĖĘÈÉÊËÌÍÎÏĮŁŃÒÓÔÖÕØÙÚÛÜŲŪŸÝŻŹÑßÇŒÆČŠŽ∂ð.,' -]+\z/,
+    message: "must only contain characters in the latin alphabet.", allow_blank: true,
+  }, if: :preferred_name_changed?
 
   validates(:session_validity_preference, presence: true, inclusion: { in: SessionsHelper::SESSION_DURATION_OPTIONS.values })
 
@@ -241,7 +267,7 @@ class User < ApplicationRecord
     name
     slug "url" do |slug| "https://hcb.hackclub.com/users/#{slug}/admin" end
     email
-    transactions_missing_receipt_count "Missing Receipts"
+    card_charges_missing_receipt "Missing Receipts" do |items| items.count end
   end
 
   SYSTEM_USER_EMAIL = "bank@hackclub.com"
@@ -252,16 +278,6 @@ class User < ApplicationRecord
   end
 
   after_save do
-    if use_sms_auth_previously_changed?
-      if use_sms_auth
-        create_activity(key: "user.enabled_sms_auth")
-        User::SecurityMailer.security_configuration_changed(user: self, change: "SMS authentication was enabled").deliver_later
-      else
-        create_activity(key: "user.disabled_sms_auth")
-        User::SecurityMailer.security_configuration_changed(user: self, change: "SMS authentication was disabled").deliver_later
-      end
-    end
-
     if use_two_factor_authentication_previously_changed?
       change = use_two_factor_authentication? ? "Two-factor authentication was enabled" : "Two-factor authentication was disabled"
       User::SecurityMailer.security_configuration_changed(user: self, change:).deliver_later
@@ -272,17 +288,29 @@ class User < ApplicationRecord
     end
   end
 
-  scope :last_seen_within, ->(ago) { joins(:user_sessions).where(user_sessions: { impersonated_by_id: nil, last_seen_at: ago.. }).distinct }
+  scope :last_seen_within, ->(ago) {
+    where(id: User::Session.not_impersonated.where(last_seen_at: ago..).select(:user_id))
+      .or(where(id: ApiToken.from_trusted_application.where(last_used_at: ago..).select(:user_id)))
+  }
   scope :currently_online, -> { last_seen_within(15.minutes.ago) }
   scope :active, -> { last_seen_within(30.days.ago) }
   scope :active_teenager, -> { last_seen_within(30.days.ago).where(teenager: true) }
   def active? = last_seen_at && (last_seen_at >= 30.days.ago)
 
-  # a auditor is an admin who can only view things.
+  # true if this user has any admin-only comments left on their profile.
+  # relies on `comments` being preloaded to avoid N+1s when checked in a loop.
+  def admin_comments?
+    comments.to_a.any?(&:admin_only?)
+  end
+
+  # an auditor is an admin who can only view things.
   # auditor? takes into account an admin user's preference
   # to pretend to be a non-admin, normal user
-  def auditor?
-    ["auditor", "admin", "superadmin"].include?(self.access_level) && !self.pretend_is_not_admin
+  def auditor?(override_pretend: false)
+    has_auditor_role = ["auditor", "admin", "superadmin"].include?(self.access_level)
+    return has_auditor_role if override_pretend
+
+    has_auditor_role && !self.pretend_is_not_admin
   end
 
   # admin? by default, takes into account an admin user's preference
@@ -300,6 +328,9 @@ class User < ApplicationRecord
     ["auditor", "admin", "superadmin"].include?(self.access_level)
   end
 
+  # make_admin! and remove_admin! are used from the Rails console to grant
+  # and revoke admin access. Nothing in the codebase calls remove_admin!,
+  # so please don't remove it as dead code.
   def make_admin!
     admin!
   end
@@ -345,6 +376,35 @@ class User < ApplicationRecord
     words.any? ? words.map(&:first).join.upcase : name
   end
 
+  # HCB stores no timezone preference, so this infers one from sessions, whose
+  # timezone the browser reports at sign-in. A guess, only ever for presenting a
+  # time back to the user. Never compute a deadline from it.
+  #
+  # Takes the most common value across recent sessions rather than the latest, so
+  # a trip does not repoint someone's timezone for a fortnight after they get
+  # home. Ties go to the more recent. A VPN needs no handling: the browser reads
+  # this from the operating system, not from the IP address, so tunnelling through
+  # another country does not change it.
+  #
+  # Most values are IANA names, but some browsers report things ActiveSupport
+  # cannot resolve ("Etc/Unknown", "UTC+480", bare offsets). Those are skipped in
+  # favour of the next best candidate rather than falling straight to the default.
+  DEFAULT_TIMEZONE = ActiveSupport::TimeZone["America/New_York"]
+  TIMEZONE_SESSION_SAMPLE = 20
+
+  def assumed_timezone
+    reported = user_sessions.where.not(timezone: [nil, ""])
+                            .order(Arel.sql("COALESCE(last_seen_at, created_at) DESC"))
+                            .limit(TIMEZONE_SESSION_SAMPLE)
+                            .pluck(:timezone)
+
+    reported.tally
+            .sort_by { |zone, count| [-count, reported.index(zone)] }
+            .each { |zone, _count| return ActiveSupport::TimeZone[zone] || next }
+
+    DEFAULT_TIMEZONE
+  end
+
   # gary@hackclub.com → g***y@hackclub.com
   # gt@hackclub.com → g*@hackclub.com
   # g@hackclub.com → g@hackclub.com
@@ -375,25 +435,63 @@ class User < ApplicationRecord
     !seasonal_themes_enabled?
   end
 
+  # Memoized since the settings dropdown renders on many pages.
+  def show_tax_settings?
+    return @show_tax_settings if defined?(@show_tax_settings)
+
+    @show_tax_settings = legal_entities.any? { |le| le.tax_form_required? || le.completed_tax_form? }
+  end
+
+  # Whether this user is allowed to issue stripe cards and activate card grants.
+  # Admins can grant `phone_number_verification_bypassed` to unblock a user who
+  # can't complete SMS verification; it deliberately leaves the number itself
+  # unverified.
+  def phone_number_verified_or_bypassed?
+    phone_number_verified? || phone_number_verification_bypassed?
+  end
+
+  def phone_number_for_stripe
+    return nil unless phone_number_verified?
+    return nil unless StripeCardholder.phone_number_supported?(phone_number)
+
+    phone_number
+  end
+
   def locked?
     locked_at.present?
   end
 
   def locked_by
-    User.find_by(id: self.versions.where_object_changes_from(locked_at: nil).last.whodunnit)
+    # find(nil) returns ActiveRecord::RecordNotFound
+    # find_by(id: nil) returns nil
+    User.find_by(id: self.versions.where_object_changes_from(locked_at: nil).last&.whodunnit)
   end
 
   def lock!
     update!(locked_at: Time.now)
 
+    stripe_cards.active.find_each(&:freeze!)
+
     # Invalidate all sessions
     user_sessions.update_all(signed_out_at: Time.now, expiration_at: Time.now)
-    # Invalidate all API tokens
-    api_tokens.accessible.update_all(revoked_at: Time.current)
+    revoke_api_access!
   end
 
   def unlock!
+    # Tokens revoked by `lock!` stay revoked; OAuth apps have to be re-authorized.
     update!(locked_at: nil)
+  end
+
+  # Revokes every API token, not only the accessible ones: an expired OAuth
+  # access token keeps its refresh token on the same row, and Doorkeeper's
+  # refresh grant only checks that row's revocation, so skipping expired tokens
+  # would let OAuth clients keep minting new access tokens after a lock.
+  # Authorization codes and approved device codes can still be exchanged for a
+  # token too, so those go as well.
+  def revoke_api_access!
+    api_tokens.not_revoked.update_all(revoked_at: Time.current)
+    Doorkeeper::AccessGrant.where(resource_owner_id: id, revoked_at: nil).update_all(revoked_at: Time.current)
+    Doorkeeper::DeviceAuthorizationGrant::DeviceGrant.where(resource_owner_id: id).delete_all
   end
 
   def onboarding?
@@ -413,24 +511,12 @@ class User < ApplicationRecord
     User::ReceiptBin.new(self)
   end
 
-  def hcb_code_ids_missing_receipt
-    @hcb_code_ids_missing_receipt ||= begin
-      user_cards = stripe_cards.includes(event: :plan).where.not(plan: { type: Event::Plan::SalaryAccount.name }) + emburse_cards.includes(:emburse_transactions)
-      user_cards.flat_map { |card| card.local_hcb_codes.missing_receipt.receipt_required.pluck(:id) }
-    end
-  end
-
-  memo_wise def transactions_missing_receipt(from: nil, to: nil)
-    return HcbCode.none unless hcb_code_ids_missing_receipt.any?
-
-    user_hcb_codes = HcbCode.where(id: hcb_code_ids_missing_receipt)
-    user_hcb_codes = user_hcb_codes.where("created_at >= ?", from) if from
-    user_hcb_codes = user_hcb_codes.where("created_at <= ?", to) if to
-    user_hcb_codes.order(created_at: :desc)
-  end
-
-  memo_wise def transactions_missing_receipt_count(from: nil, to: nil)
-    transactions_missing_receipt(from:, to:).size
+  # This cardholder's Stripe card charges that still need a receipt, pending
+  # and settled alike: what the Receipt Bin lists, and what card locking counts
+  # (its outstanding pile is the settled, enforcement-era part of this; see
+  # CardLocking::CardholderBehavior). The item's own missing receipt logic.
+  def card_charges_missing_receipt
+    Ledger::Item.card_charges_for_cardholder(id).missing_receipt
   end
 
   def email_address_with_name(full_name: false)
@@ -484,7 +570,10 @@ class User < ApplicationRecord
   end
 
   def last_seen_at
-    user_sessions.not_impersonated.maximum(:last_seen_at)
+    [
+      user_sessions.not_impersonated.maximum(:last_seen_at),
+      api_tokens.from_trusted_application.maximum(:last_used_at)
+    ].compact.max
   end
 
   def last_login_at
@@ -562,34 +651,10 @@ class User < ApplicationRecord
     BackupCodeMailer.with(user_id: id).backup_codes_disabled.deliver_now
   end
 
-  def access_level_for(event, organizer_positions)
-    role = nil
-    access_level = nil
-    user_ops = organizer_positions.select { |op| op.user == self }
-    return nil if user_ops.empty?
-
-    user_ops.each do |op|
-      if role.nil? || OrganizerPosition.roles[op.role] > OrganizerPosition.roles[role]
-        role = op.role
-        access_level = op.event == event ? :direct : :indirect
-      end
-    end
-
-    { role:, access_level: }
-  end
-
   def needs_to_enable_2fa?
     admin_override_pretend? && !use_two_factor_authentication
   end
 
-  def can_update_payout_method?
-    return true if default_payout_method&.details.nil?
-    return true unless default_payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer)
-    return false if reimbursement_reports.reimbursement_requested.any?
-    return false if reimbursement_reports.joins(:payout_holding).where({ payout_holding: { aasm_state: :pending } }).any?
-
-    true
-  end
 
   def managed_active_teenagers_count
     User.active_teenager.joins(organizer_positions: :event).where(events: { id: managed_events }).distinct.count
@@ -640,6 +705,11 @@ class User < ApplicationRecord
     @manageable_events ||= accessible_events(roles: ["manager"])
   end
 
+  # Organizations this user can send an HCB transfer from.
+  def disbursement_source_events
+    manageable_events.not_hidden.not_demo_mode
+  end
+
   def reimbursement_event_options
     events.not_demo_mode.or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id))).uniq.pluck(:name, :id)
   end
@@ -653,17 +723,39 @@ class User < ApplicationRecord
   end
 
   def to_combobox_display
-    "#{full_name} (Email: #{email}, ID: #{id})"
+    full_name.presence&.strip || email
   end
 
   def unverified?
     !verified?
   end
 
+  def pending_payments_received
+    payments_received.pending_legal_entity + unassociated_payments_received
+  end
+
+  def unassociated_payments_received
+    Payment.pending_legal_entity.left_joins(payee: :legal_entity).where(
+      "(payees.legal_entity_id IS NULL OR legal_entities.managing_event_id IS NOT NULL) AND payees.email = :email",
+      email:
+    ).distinct
+  end
+
+  def onboarding_contractor_positions
+    Payroll::Position.where(aasm_state: :onboarding)
+                     .left_joins(payee: { legal_entity: :legal_entity_users })
+                     .where(
+                       "legal_entity_users.user_id = :uid OR ((payees.legal_entity_id IS NULL OR legal_entities.managing_event_id IS NOT NULL) AND payees.email = :email)",
+                       uid: id, email:
+                     )
+                     .includes(payee: :event)
+                     .distinct
+  end
+
   private
 
   def create_legal_entity
-    legal_entities.create!(entity_type: :person)
+    legal_entities.create!(entity_type: :person, name: full_name)
   end
 
   def auditors_must_be_verified
@@ -687,7 +779,7 @@ class User < ApplicationRecord
 
     cardholder.update!(
       stripe_email: email,
-      stripe_phone_number: phone_number_verified? ? phone_number : nil,
+      stripe_phone_number: phone_number_for_stripe,
     )
   end
 
@@ -729,14 +821,20 @@ class User < ApplicationRecord
   def on_phone_number_update
     # if we previously have a phone number and the phone number is not null
     if phone_number_changed?
-      # turn all this stuff off until they reverify
+      # turn this off until they reverify
       self.phone_number_verified = false
-      self.use_sms_auth = false
     end
   end
 
   def second_factor_present_for_2fa
-    if use_two_factor_authentication? && !use_sms_auth? && !totp.present? && webauthn_credentials.none?
+    return unless use_two_factor_authentication?
+    return if totp.present? || webauthn_credentials.any?
+
+    # on_phone_number_update marks a changed phone number as unverified after
+    # validation, so a changed number can't count as the second factor.
+    if persisted? && phone_number_changed? && phone_number_verified_was
+      errors.add(:phone_number, "can't be changed while it's your only second authentication factor. Add another factor or disable two-factor authentication first.")
+    elsif !phone_number_verified?
       errors.add(:use_two_factor_authentication, "can not be enabled without a second authentication factor")
     end
   end
@@ -766,6 +864,10 @@ class User < ApplicationRecord
     applications.draft.each { |application| application.update!(teen_led: is_teenager?) }
   end
 
+  def update_legal_entity_name
+    personal_legal_entity.update!(name: full_name)
+  end
+
   def should_sync_teenager_columns?
     new_record? || will_save_change_to_birthday? || pending_affiliation_changes?
   end
@@ -779,6 +881,10 @@ class User < ApplicationRecord
   def sync_teenager_columns
     self.teenager = is_teenager?
     self.joined_as_teenager = was_teenager_on_join?
+  end
+
+  def clear_pretend_is_not_admin
+    self.pretend_is_not_admin = false
   end
 
 end

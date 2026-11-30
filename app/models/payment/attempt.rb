@@ -8,13 +8,13 @@
 #  aasm_state       :string           not null
 #  deleted_at       :datetime
 #  failed_at        :datetime
-#  payout_type      :string
 #  sent_at          :datetime
 #  created_at       :datetime         not null
 #  updated_at       :datetime         not null
 #  payment_id       :bigint           not null
 #  payout_id        :bigint
 #  payout_method_id :bigint           not null
+#  payout_type      :string
 #
 # Indexes
 #
@@ -38,11 +38,15 @@ class Payment
     belongs_to :payout, polymorphic: true, optional: true
     belongs_to :payout_method, class_name: "LegalEntity::PayoutMethod"
 
-    scope :not_failed, -> { where.not(aasm_state: "failed" ) }
+    has_one :legal_entity, through: :payment
+
+    scope :active, -> { where.not(aasm_state: ["failed", "rejected", "canceled"] ) }
+    def active? = !(failed? || rejected? || canceled?)
 
     validate :other_attempts_failed
     validate :terminal_states_freeze_attempt, on: :update
     validate :transfer_matches_payout_method
+    validate :legal_entity_payable, on: :create
 
     aasm timestamps: true do
       state :pending, initial: true
@@ -51,6 +55,7 @@ class Payment
       state :sent
       state :successful
       state :failed
+      state :canceled
 
       event :mark_under_review do
         transitions from: :pending, to: :under_review, if: -> { payout.present? }
@@ -63,6 +68,25 @@ class Payment
         transitions from: :under_review, to: :sent
         after do
           payment.mark_sent!
+
+          fee = if payout.is_a?(WiseTransfer)
+                  if payout.ledger_item.nil?
+                    Rails.error.unexpected "Missing ledger item for WiseTransfer #{payout.id} on payment attempt #{id}"
+                    0
+                  else
+                    payout.ledger_item.amount_cents.abs - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
+                  end
+                elsif payout.is_a?(Wire) && payout.usd_amount_cents < payment.event.minimum_wire_amount_cents
+                  Wire::SMALL_WIRE_FEE_AMOUNT_CENTS
+                else
+                  0
+                end
+
+          if fee.positive?
+            Payment::AttemptMailer.with(attempt: self, fee:).sent_with_fee.deliver_later
+          elsif fee.negative?
+            Rails.error.unexpected "Negative fee (#{fee}) calculated for payment #{id}"
+          end
         end
       end
 
@@ -74,7 +98,7 @@ class Payment
       end
 
       event :mark_failed do
-        transitions from: :sent, to: :failed
+        transitions from: [:pending, :sent], to: :failed
         after do |reason: nil|
           Payment::AttemptMailer.with(attempt: self).failed_creator.deliver_later
           Payment::AttemptMailer.with(attempt: self, reason:).failed_payee.deliver_later
@@ -87,140 +111,117 @@ class Payment
           payment.mark_rejected!
         end
       end
+
+      # Only reject the attempt/payout, and reset the payment back to pending LE state
+      event :mark_rejected_retryable do
+        transitions from: :under_review, to: :rejected
+        after do
+          payout&.mark_rejected!
+          payment.mark_pending_legal_entity!
+        end
+      end
+
+      event :mark_canceled do
+        transitions from: [:pending, :under_review, :sent], to: :canceled, if: -> { payout.nil? || payout&.can_cancel? }
+        after do
+          payout&.cancel!
+        end
+      end
     end
 
     after_create :create_transfer!
+
+    def state_color
+      return "info" if pending? || under_review? || sent?
+      return "success" if successful?
+      return "error" if rejected? || failed?
+
+      "muted" # canceled
+    end
+
+    def state_text
+      return "Processing" if pending? || under_review?
+
+      return aasm_state.humanize
+    end
 
     private
 
     def create_transfer!
       self.with_lock do
-        payout_method = payment.legal_entity.default_payout_method
-        case payout_method.details
-        when LegalEntity::PayoutMethod::Check
-          safely do
-            check = payment.event.increase_checks.build(
-              memo: "Payment for \"#{payment.purpose}\"."[0...40],
-              amount: payment.estimate_usd_amount_cents,
-              payment_for: "Payment for \"#{payment.purpose}\".",
-              recipient_name: payment.payee.display_name,
-              recipient_email: payment.payee.email,
-              address_line1: payout_method.details.address_line1,
-              address_line2: payout_method.details.address_line2,
-              address_city: payout_method.details.address_city,
-              address_state: payout_method.details.address_state,
-              address_zip: payout_method.details.address_postal_code,
-              user: payment.creator
-            )
-
-            check.save!
-
-            self.payout = check
-            save!
-
-            Receipt.reupload(old_receiptable: payment, new_receiptable: check.local_hcb_code)
-          end
-        when LegalEntity::PayoutMethod::AchTransfer
-          safely do
-            ach_transfer = payment.event.ach_transfers.build(
-              amount: payment.estimate_usd_amount_cents,
-              payment_for: "Payment for \"#{payment.purpose}\".",
-              recipient_name: payment.payee.display_name,
-              recipient_email: payment.payee.email,
-              routing_number: payout_method.details.routing_number,
-              account_number: payout_method.details.account_number,
-              bank_name: (ColumnService.get("/institutions/#{payout_method.routing_number}")["full_name"] rescue "Bank Account"),
-              creator: payment.creator
-            )
-
-            ach_transfer.save!
-
-            self.payout = ach_transfer
-            save!
-
-            Receipt.reupload(old_receiptable: payment, new_receiptable: ach_transfer.local_hcb_code)
-          end
-        when LegalEntity::PayoutMethod::Wire
-          safely do
-            wire = payment.event.wires.build(
-              memo: "Payment for \"#{payment.purpose}\".",
-              payment_for: "Payment for #{payment.purpose}."[0...140],
-              amount_cents: payment.amount_cents,
-              address_line1: payout_method.details.address_line1,
-              address_line2: payout_method.details.address_line2,
-              address_city: payout_method.details.address_city,
-              address_state: payout_method.details.address_state,
-              address_postal_code: payout_method.details.address_postal_code,
-              recipient_country: payout_method.details.recipient_country,
-              recipient_name: payout_method.details.recipient_name.presence || payment.payee.display_name,
-              recipient_email: payment.payee.email,
-              account_number: payout_method.details.account_number,
-              bic_code: payout_method.details.bic_code,
-              recipient_information: payout_method.details.recipient_information.merge({
-                                                                                         purpose_code: Wire.payment_payment.purpose_code_for(payout_method.details.recipient_country),
-                                                                                         remittance_info: Wire.payment_remittance_info_for(payout_method.details.recipient_country),
-                                                                                       }),
-              currency:,
-              user: payment.creator
-            )
-
-            wire.save!
-
-            self.payout = wire
-            save!
-
-            Receipt.reupload(old_receiptable: payment, new_receiptable: wire.local_hcb_code)
-          end
-        when LegalEntity::PayoutMethod::WiseTransfer
-          safely do
-            wise = payment.event.wise_transfers.build(
-              memo: "Payment for \"#{payment.purpose}\"",
-              amount: payment.amount_cents,
-              payment_for: "Payment for \"#{payment.purpose}\"",
-              recipient_name: payment.payee.display_name,
-              recipient_email: payment.payee.email,
-              address_line1: payout_method.details.address_line1,
-              address_line2: payout_method.details.address_line2,
-              address_city: payout_method.details.address_city,
-              address_state: payout_method.details.address_state,
-              address_postal_code: payout_method.details.address_postal_code,
-              recipient_country: payout_method.details.recipient_country,
-              bank_name: payout_method.details.bank_name,
-              recipient_information: payout_method.details.recipient_information,
-              currency:,
-              user: payment.creator
-            )
-
-            wise.save!
-
-            self.payout = wise
-            save!
-
-            Receipt.reupload(old_receiptable: payment, new_receiptable: wise.local_hcb_code)
-          end
-        else
+        payout_method = legal_entity.default_payout_method
+        unless PAYOUT_METHOD_TRANSFER_MAPPING.key?(payout_method.details.class)
           raise ArgumentError, "🚨⚠️ unsupported payout method!"
         end
 
-        mark_under_review!
+        begin
+          # Savepoint so a failure here rolls back only the transfer (and its
+          # pending transaction), leaving the attempt itself persisted so it
+          # can be marked as failed below.
+          transaction(requires_new: true) do
+            transfer = payout_method.create_transfer(
+              payment.event,
+              amount: payment.amount_cents,
+              memo: "Payment for \"#{payment.purpose}\".",
+              payment_for: "Payment for \"#{payment.purpose}\".",
+              recipient_name: payment.payee.display_name,
+              recipient_email: payment.payee.email,
+              currency: payment.currency,
+              user: payment.creator,
+              purpose: :payment
+            )
+
+            # Attach the attempt before saving so the transfer's create
+            # callbacks (and any failure handling in them) can see it.
+            transfer.payment_attempt = self
+            self.payout = transfer
+            transfer.save!
+            save!
+
+            # The payment's receipts belong on the transfer's ledger item, which
+            # only exists once its pending transaction commits. Attempts are
+            # created inside their callers' transactions (the payment's lock,
+            # a payee reassignment), so wait for the outermost one. A
+            # rolled-back savepoint drops the block.
+            ActiveRecord.after_all_transactions_commit do
+              Receipt.reupload(old_receiptable: payment, new_receiptable: transfer.reload_ledger_item) # the association was cached as nil while the transfer's pending transaction was being created
+            end
+
+            mark_under_review!
+          end
+        rescue => e
+          Rails.error.report(e)
+
+          # Discard in-memory changes from the rolled-back savepoint (e.g. the
+          # unsaved payout) so they aren't autosaved by mark_failed!.
+          reload
+          payment.reload
+          mark_failed!
+        end
       end
     end
 
     def other_attempts_failed
-      if Payment::Attempt.not_failed.where(payment:).excluding(self).any?
-        errors.add(:base, "all other attempts for this payment must be failed before creating a new attempt")
+      if Payment::Attempt.active.where(payment:).excluding(self).any?
+        errors.add(:base, "all other attempts for this payment must be failed, rejected, or canceled before creating a new attempt")
       end
     end
 
     def terminal_states_freeze_attempt
-      if (failed? || successful? || rejected?) && !aasm_state_changed?
-        errors.add(:base, "failed, successful, or rejected payment attempts cannot be updated")
+      if (failed? || successful? || rejected? || canceled?) && !aasm_state_changed?
+        errors.add(:base, "failed, successful, rejected, or canceled payment attempts cannot be updated")
       end
     end
 
     def transfer_matches_payout_method
       if payout.present? && PAYOUT_METHOD_TRANSFER_MAPPING[payout_method.details.class] != payout.class
         errors.add(:base, "transfer type must match payout method")
+      end
+    end
+
+    def legal_entity_payable
+      unless legal_entity.payable?(requires_tax_form: payment.requires_tax_form)
+        errors.add(:legal_entity, "must be payable")
       end
     end
 

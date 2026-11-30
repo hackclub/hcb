@@ -18,6 +18,12 @@ module Reimbursement
       unlocked? && (admin? || manager? || creator?) && !record.is_fee?
     end
 
+    # Moving an expense into any report by URL or ID, rather than one listed in
+    # the "Move expense" form.
+    def admin_move?
+      admin?
+    end
+
     def approve?
       (admin? || (manager? && !creator?)) && record.report.submitted?
     end
@@ -26,8 +32,9 @@ module Reimbursement
       (admin? || (manager? && !creator?)) && record.report.submitted?
     end
 
+    # Guards the same nil == nil comparison as HcbCodePolicy#user_made_purchase?.
     def user_made_expense?
-      record&.report&.user == user
+      user.present? && record&.report&.user == user
     end
 
     alias receiptable_upload? user_made_expense?
