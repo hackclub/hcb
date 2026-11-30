@@ -57,6 +57,34 @@ RSpec.describe CommentsController do
     end
   end
 
+  describe "#create on a payment's payout" do
+    let(:user) { create(:user, :make_admin) }
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:payment) { create(:payment, :rejected, payee: create(:payee, event:, legal_entity: create(:legal_entity, :business))) }
+    let(:wire) { create(:wire, account_number: "DE89370400440532013000", event:) }
+    let(:hcb_code) { wire.local_hcb_code }
+
+    before do
+      stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+      create(:payment_attempt, :wire, payment:, payout: wire, aasm_state: "rejected", payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
+      create_session(user, verified: true)
+    end
+
+    def post_comment(comment_target)
+      post(:create, params: { hcb_code_id: hcb_code.hashid, comment: { commentable_type: "HcbCode", commentable_id: hcb_code.id, comment_target:, content: "Thanks!" } })
+    end
+
+    it "keeps a private comment on the transaction" do
+      expect { post_comment("private") }.to change { hcb_code.comments.count }.by(1)
+      expect(payment.comments).to be_empty
+    end
+
+    it "puts a shared comment on the payment" do
+      expect { post_comment("shared") }.to change { payment.comments.count }.by(1)
+      expect(hcb_code.comments).to be_empty
+    end
+  end
+
   describe "#destroy" do
     render_views
 

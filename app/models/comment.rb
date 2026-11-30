@@ -97,8 +97,7 @@ class Comment < ApplicationRecord
   end
 
   def shared?
-    # currently the only situation where we share comments at the moment. If we expand this, do something smarter
-    commentable_type == "Disbursement"
+    commentable_type.in?(%w[Disbursement Payment])
   end
 
   # This regex was stolen from URI::MailTo::EMAIL_REGEXP
