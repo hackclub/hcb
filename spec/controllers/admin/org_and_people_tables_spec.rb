@@ -10,7 +10,7 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(create(:user, :make_admin), verified: true) }
 
-  describe "index filter forms submit the same params as before" do
+  describe "index filter forms submit the params the controller reads" do
     {
       applications: %w[include_archived q],
       contracts: %w[q service status type],

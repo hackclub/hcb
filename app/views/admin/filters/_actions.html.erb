@@ -1,5 +1,27 @@
-<%# locals: (form:, label: "Search", export_count: nil, export_params: nil) %>
+<%#
+  The right-hand end of an admin filter bar: where you are in the results,
+  Clear, Export, and the submit button. A filter bar is a GET form with the
+  "card filter-form" classes holding rows of controls, ending in this:
+
+    render "admin/filters/actions", form:, collection: @users, export_count: @count
+
+  The other controls live alongside this partial in admin/filters/ (field,
+  select, toggle, date_range, event, user). For page-specific buttons before
+  Search, render this as a layout and pass them in the block:
+
+    render layout: "admin/filters/actions", locals: { form: } do ... end
+%>
+<%# locals: (form:, label: "Search", collection: nil, export_count: nil, export_params: nil) %>
 <div class="flex flex-wrap items-center gap-2 ml-auto">
+  <% if collection&.total_count&.positive? %>
+    <span class="flex items-center gap-1 text-sm muted tabular-nums whitespace-nowrap">
+      <%= link_to_prev_page collection, inline_icon("view-back", size: 20), class: "muted flex", "aria-label": "Previous page" %>
+      <%= number_with_delimiter(collection.offset_value + 1) %>–<%= number_with_delimiter(collection.offset_value + collection.size) %>
+      of <%= number_with_delimiter(collection.total_count) %>
+      <%= link_to_next_page collection, inline_icon("view-forward", size: 20), class: "muted flex", "aria-label": "Next page" %>
+    </span>
+  <% end %>
+
   <% if request.query_parameters.except("page").any? %>
     <%= link_to "Clear", request.path, class: "font-medium text-sm text-muted no-underline hover:text-blue focus:text-blue" %>
   <% end %>
@@ -11,6 +33,8 @@
       Export <%= pluralize export_count, "record" %>
     <% end %>
   <% end %>
+
+  <%= yield %>
 
   <%= form.submit label, class: "btn bg-info" %>
 </div>

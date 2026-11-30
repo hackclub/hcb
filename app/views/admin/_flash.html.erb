@@ -6,7 +6,7 @@
     <%# herb:key key %>
     <%# herb:state (dismissed: false) %>
     <article
-      role="alertdialog"
+      role="<%= key.in?(%w[error alert]) ? "alert" : "status" %>"
       class="flash flash--toast <%= key %> m-4 mt-0 flex items-center gap-2 shadow-lg"
       hidden="<%= dismissed %>"
       data-turbo-temporary>

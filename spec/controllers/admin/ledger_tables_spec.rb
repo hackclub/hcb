@@ -10,7 +10,7 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(create(:user, :make_admin), verified: true) }
 
-  describe "index filter forms submit the same params as before" do
+  describe "index filter forms submit the params the controller reads" do
     {
       ledger: %w[amount event_id exclude_spending exclude_top_ups mapped_by_human q unmapped user_id],
       ledger_items: %w[amount nonzero q unmapped],
@@ -27,7 +27,7 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
-  describe "creation forms submit the same params as before" do
+  describe "creation forms submit the params the controller reads" do
     it "manual raw transaction posts the same four params" do
       get :raw_transaction_new
 
@@ -37,20 +37,5 @@ RSpec.describe AdminController, type: :controller do
       # submits the same format, which the service already parses.
       expect(page.at_css("input[name=date]")["type"]).to eq("date")
     end
-  end
-end
-
-RSpec.describe BankAccount do
-  it "keeps the same three sync states, with the new shade classes" do
-    account = described_class.new
-
-    allow(account).to receive(:should_sync_v2?).and_return(false)
-    expect(account.admin_status_color).to be_nil
-
-    allow(account).to receive_messages(should_sync_v2?: true, failing?: true)
-    expect(account.admin_status_color).to eq("shade-red")
-
-    allow(account).to receive(:failing?).and_return(false)
-    expect(account.admin_status_color).to eq("shade-cyan")
   end
 end

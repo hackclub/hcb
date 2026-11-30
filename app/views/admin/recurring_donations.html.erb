@@ -1,13 +1,13 @@
 <% title "Recurring Donations" %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: recurring_donations_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: recurring_donations_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/event", event: @event %>
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :active, label: "Active", checked: @active %>
     <%= render "admin/filters/toggle", form:, name: :canceled, label: "Canceled", checked: @canceled %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @donations %>
   </div>
 <% end %>
 

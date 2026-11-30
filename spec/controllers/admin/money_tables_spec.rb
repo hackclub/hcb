@@ -10,7 +10,7 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(create(:user, :make_admin), verified: true) }
 
-  describe "index filter forms submit the same params as before" do
+  describe "index filter forms submit the params the controller reads" do
     {
       account_numbers: %w[account_number_type event_id q],
       ach: %w[event_id exclude_reimbursements pending q],
@@ -64,7 +64,7 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
-  describe "creation forms submit the same params as before" do
+  describe "creation forms submit the params the controller reads" do
     it "card design upload is still multipart with the same params" do
       get :stripe_card_personalization_design_new
 

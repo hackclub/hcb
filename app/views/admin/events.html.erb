@@ -3,25 +3,19 @@
 <% content_for(:admin_actions) do %>
   <%= link_to event_new_admin_index_path, class: "btn" do %>
     <%= inline_icon "plus" %>
-    New
+    New organization
   <% end %>
   <%= link_to event_new_from_airtable_admin_index_path, class: "btn" do %>
     <%= inline_icon "plus" %>
     New from Airtable
   <% end %>
-
-  <% if @events.total_count.positive? %>
-    <%= link_to "Export #{pluralize(@events.total_count, "record")}", params.to_unsafe_h.merge(format: :csv), class: "btn bg-muted" %>
-  <% else %>
-    <button type="button" class="btn bg-muted" disabled>Export <%= pluralize(@events.total_count, "record") %></button>
-  <% end %>
 <% end %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: events_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: events_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
   </div>
-  <%= render "admin/events_filter", form: %>
+  <%= render "admin/filters/events", form:, collection: @events, export_count: @events.total_count %>
 <% end %>
 
 <details class="card mt-2">

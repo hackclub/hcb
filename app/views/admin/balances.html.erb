@@ -1,11 +1,11 @@
 <% title "Organization Balances" %>
 
-<%= form_with local: true, action: :balances, method: :get, class: "card filter-form flex flex-col gap-2.5 p-3", data: { "turbo": "false" } do |form| %>
+<%= form_with local: true, action: :balances, method: :get, class: "card filter-form", data: { "turbo": "false" } do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
   </div>
 
-  <%= render "admin/events_filter", form:, actions: false %>
+  <%= render "admin/filters/events", form:, actions: false %>
 
   <div class="filter-form__grid">
     <%= render layout: "admin/filters/field", locals: { label: "Start date" } do %>
@@ -17,15 +17,11 @@
   </div>
 
   <div class="flex flex-wrap items-center gap-2">
-    <div class="flex flex-wrap items-center gap-2 ml-auto">
-      <% if request.query_parameters.except("page").any? %>
-        <%= link_to "Clear", request.path, class: "font-medium text-sm text-muted no-underline hover:text-blue focus:text-blue" %>
-      <% end %>
+    <%= render layout: "admin/filters/actions", locals: { form: } do %>
       <%= button_tag("Export CSV", value: "csv", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
       <%= button_tag("Export JSON", value: "json", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
       <%= button_tag("Export CSV (breakdown)", value: "true", name: "monthly_breakdown", type: "submit", formaction: "/admin/balances.csv", disable_with: false, formtarget: "_blank", class: "btn") %>
-      <%= form.submit "Search", class: "btn bg-info" %>
-    </div>
+    <% end %>
   </div>
 <% end %>
 

@@ -62,7 +62,7 @@ RSpec.describe PopoverHelper, type: :helper do
     it "adds the organization without touching the user-facing title" do
       event = build_stubbed(:event, name: "ExpensiCon 2023")
       hcb_code = HcbCode.new(hcb_code: "HCB-100-1")
-      allow(helper).to receive(:hcb_code_popover_data).with(hcb_code)
+      allow(helper).to receive(:hcb_code_popover_data).with(hcb_code, title: nil)
                                                       .and_return({ popover_title: "Donation of $5.00" })
       allow(hcb_code).to receive(:event).and_return(event)
 
@@ -70,6 +70,22 @@ RSpec.describe PopoverHelper, type: :helper do
 
       expect(data[:popover_title]).to eq("Donation of $5.00")
       expect(data[:popover_subtitle]).to eq("ExpensiCon 2023")
+    end
+
+    it "titles a transfer from its own columns" do
+      wire = build_stubbed(:wire, memo: "Venue deposit", amount_cents: 1_234_00)
+      create(:hcb_code, hcb_code: wire.hcb_code)
+
+      data = helper.admin_popover_data_for(wire)
+
+      expect(data[:modal]).to eq("shared_popover")
+      expect(data[:popover_title]).to eq("Venue deposit · $1,234.00")
+    end
+
+    it "doesn't create an HCB code just to render a popover" do
+      wire = build_stubbed(:wire)
+
+      expect { expect(helper.admin_popover_data_for(wire)).to eq({}) }.not_to change(HcbCode, :count)
     end
 
     it "omits the subtitle for records with no organization" do

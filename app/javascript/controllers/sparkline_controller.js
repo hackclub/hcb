@@ -3,7 +3,7 @@ import sparkline from '@fnando/sparkline'
 
 // Draws a small sparkline from inline data (no fetch). Each datapoint is
 // `{ date: "YYYY-MM-DD", value: <number> }`. On hover, the headline swaps to
-// that day's value and the "today" label swaps to "on <date>", restoring on
+// that day's value and the period label swaps to "on <date>", restoring on
 // mouse-out. `format` controls the value rendering ("money" = cents → currency,
 // else a plain count).
 export default class extends Controller {
@@ -29,6 +29,8 @@ export default class extends Controller {
   draw() {
     const points = this.dataValue
     if (!points || points.length === 0) return
+    // The library scales by the max value, so an all-zero series draws NaNs.
+    if (points.every(({ value }) => value === 0)) return
 
     // Match the SVG's coordinate space to its rendered width so the line spans
     // the full card instead of the static `width` attribute.

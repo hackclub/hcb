@@ -1,6 +1,6 @@
 <% title "Invoices" %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: invoices_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: invoices_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= render layout: "admin/filters/field", locals: { label: "Stripe invoice number" } do %>
@@ -15,7 +15,7 @@
     <%= render "admin/filters/toggle", form:, name: :missing_fee_reimbursement, label: "Missing fee reimbursement", checked: @missing_fee_reimbursement %>
     <%= render "admin/filters/toggle", form:, name: :past_due, label: "Past due", checked: @past_due %>
     <%= render "admin/filters/toggle", form:, name: :voided, label: "Voided", checked: @voided %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @invoices %>
   </div>
 <% end %>
 
@@ -53,7 +53,7 @@
         <td><%= invoice.status.upcase %></td>
         <td class="text-right"><%= invoice.fee_reimbursement_id %></td>
         <td>
-          <%= link_to "Process", invoice_process_admin_path(invoice.id), class: "btn", data: admin_process_popover_data(invoice) %>
+          <%= link_to "Process", invoice_process_admin_path(invoice.id), class: "btn btn-small", data: admin_process_popover_data(invoice) %>
         </td>
       </tr>
     <% end %>

@@ -1,12 +1,12 @@
 <% title "Applications (HCB)" %>
 
-<%= form_with local: true, class: "card filter-form flex flex-col gap-2.5 p-3", url: applications_admin_index_path, method: :get do |form| %>
+<%= form_with local: true, class: "card filter-form", url: applications_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :include_archived, label: "Include archived", checked: @include_archived %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/actions", form:, collection: @applications %>
   </div>
 <% end %>
 

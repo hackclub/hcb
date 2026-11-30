@@ -2,9 +2,17 @@
 <div class="card p-0 flex flex-col">
   <div class="flex items-center gap-2 p-4 pb-2">
     <h3 class="m-0 flex-1">Recent activity</h3>
-    <%= link_to my_activities_path, class: "flex items-center shrink-0 no-underline muted" do %>
-      See all
-      <%= inline_icon "view-forward" %>
+    <%# The full feed shows only your own activity unless you've switched it to everyone's. %>
+    <% if cookies[:admin_activities] == "everyone" %>
+      <%= link_to my_activities_path, class: "flex items-center shrink-0 no-underline muted" do %>
+        See all
+        <%= inline_icon "view-forward" %>
+      <% end %>
+    <% else %>
+      <%= button_to toggle_admin_activities_path, class: "flex items-center shrink-0 bg-transparent border-0 p-0 muted pointer", form_class: "shrink-0" do %>
+        See all
+        <%= inline_icon "view-forward" %>
+      <% end %>
     <% end %>
   </div>
 
