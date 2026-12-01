@@ -105,7 +105,7 @@
 }
 
 .user-menu-trigger--nudge {
-  border-radius: var(--radius-lg);
+  border-radius: 0.5rem;
   outline: 2px solid rgba(map-get($palette, primary), 0.4);
   outline-offset: 2px;
 

@@ -94,7 +94,7 @@
 
 .filterbar {
   box-shadow: var(--shadow-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   height: 36px;
   overflow-x: auto;
   display: flex;
@@ -103,7 +103,7 @@
 
 .pagination a,
 .filterbar__item {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   cursor: pointer;
   display: inline-flex;
   flex-shrink: 0;
