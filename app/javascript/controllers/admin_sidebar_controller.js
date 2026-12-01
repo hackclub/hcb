@@ -24,6 +24,17 @@ export default class extends Controller {
     this.unpeek = this.unpeek.bind(this)
   }
 
+  connect() {
+    // Turbo can restore a cached page from before the sidebar was toggled on
+    // another page, or with it mid-peek and no listeners left to close it.
+    this.element.classList.remove(this.peekClass)
+    this.element.classList.toggle(
+      this.collapsedClass,
+      document.cookie.split('; ').includes(`${COOKIE}=1`)
+    )
+    this.syncLabel()
+  }
+
   disconnect() {
     this.cancelPeek()
     this.stopTracking()
@@ -44,9 +55,14 @@ export default class extends Controller {
     // Leave open modals and popovers alone
     if (document.querySelector('dialog[open]')) return
     event.preventDefault()
-    this.collapsed
-      ? this.expand({ focus: false })
-      : this.collapse({ focus: false })
+    if (this.collapsed) {
+      this.expand({ focus: false })
+    } else {
+      // Focus inside would be lost once the sidebar hides.
+      this.collapse({
+        focus: this.sidebarTarget.contains(document.activeElement),
+      })
+    }
   }
 
   collapse({ focus = true } = {}) {
@@ -95,10 +111,8 @@ export default class extends Controller {
 
   track(event) {
     // Measure against where the sidebar ends up, not where it is mid-slide.
-    // Focus inside (e.g. typing in its search) also keeps it out.
     const inside =
       this.sidebarTarget.contains(event.target) ||
-      this.sidebarTarget.contains(document.activeElement) ||
       event.clientX <= this.sidebarTarget.offsetWidth
     inside ? this.cancelUnpeek() : this.unpeek()
   }
@@ -109,6 +123,8 @@ export default class extends Controller {
   }
 
   unpeek() {
+    // Stay out while something is typed into it (e.g. its search).
+    if (this.typingInside) return
     if (this.unpeekTimer) return
     this.unpeekTimer = setTimeout(() => this.hide(), UNPEEK_DELAY)
   }
@@ -129,6 +145,17 @@ export default class extends Controller {
     this.collapseButtonTarget.setAttribute(
       'aria-label',
       this.collapsed ? 'Keep sidebar open' : 'Hide sidebar'
+    )
+    for (const button of [this.collapseButtonTarget, this.expandButtonTarget]) {
+      button.setAttribute('aria-expanded', !this.collapsed)
+    }
+  }
+
+  get typingInside() {
+    const focused = document.activeElement
+    return (
+      this.sidebarTarget.contains(focused) &&
+      !!focused.closest('input, textarea, select, [contenteditable]')
     )
   }
 

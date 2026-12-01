@@ -83,6 +83,59 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Hide sidebar']")
   end
 
+  it "hides a peek once the pointer leaves, even after clicking something in it" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+    expect(page).to have_css("turbo-frame#admin_nav[complete]", visible: :all)
+
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
+    first("#admin_nav summary").click # takes focus
+
+    leave_sidebar
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+  end
+
+  it "doesn't bring back a peek or a stale collapsed state from Turbo's cache" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+    expect(page).to have_css("turbo-frame#admin_nav[complete]", visible: :all)
+
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
+    find("#sidebar a.dock__item", text: "Home").click
+    expect(page).to have_current_path(admin_index_path)
+
+    # Pin the sidebar open here, then go back to the cached, collapsed page.
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+
+    page.go_back
+    expect(page).to have_current_path(events_admin_index_path)
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-expanded=true]")
+  end
+
+  it "moves focus to the expand button when ` hides the sidebar from inside it" do
+    visit events_admin_index_path
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-expanded=true]")
+
+    page.execute_script(<<~JS)
+      const home = [...document.querySelectorAll("#sidebar a.dock__item")].find(a => a.textContent.trim() == "Home")
+      home.focus()
+      home.dispatchEvent(new KeyboardEvent("keydown", { key: "`", bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    expect(page).to have_css(".admin-app__expand:focus")
+    expect(page).to have_css(".admin-app__expand[aria-expanded=false]")
+  end
+
   it "doesn't peek when the pointer only sweeps past the edge" do
     page.driver.set_cookie("admin_sidebar_collapsed", "1")
     visit events_admin_index_path
@@ -126,8 +179,9 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     expect(page).to have_css("main.admin-app--sidebar-peek")
     expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
 
-    # Stays out while the search has focus, even with the pointer over the page.
+    # Stays out while the search has focus, even with the pointer over the page or out of the window.
     leave_sidebar
+    page.execute_script("document.documentElement.dispatchEvent(new MouseEvent('mouseleave'))")
     sleep 0.5 # past UNPEEK_DELAY
     expect(page).to have_css("main.admin-app--sidebar-peek")
 

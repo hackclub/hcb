@@ -16,7 +16,7 @@
     <main
       class="app admin-app flex flex-col lg:flex-row gap-0 w-full <%= "admin-app--sidebar-collapsed" if sidebar_collapsed %>"
       data-controller="admin-sidebar"
-      data-action="keydown@window->admin-sidebar#shortcut admin-nav-search:reveal->admin-sidebar#reveal"
+      data-action="keydown@window->admin-sidebar#shortcut admin-nav-search:reveal->admin-sidebar#reveal turbo:before-cache@document->admin-sidebar#hide"
       data-admin-sidebar-collapsed-class="admin-app--sidebar-collapsed"
       data-admin-sidebar-peek-class="admin-app--sidebar-peek">
       <%# While the sidebar is collapsed on desktop, hovering this strip along the window's left edge peeks it. %>
@@ -28,7 +28,8 @@
         data-action="admin-sidebar#expand"
         aria-label="Show sidebar"
         aria-keyshortcuts="`"
-        aria-controls="sidebar">
+        aria-controls="sidebar"
+        aria-expanded="<%= !sidebar_collapsed %>">
         <%= inline_icon "sidebar" %>
       </button>
       <div data-controller="sidebar">
@@ -63,7 +64,8 @@
                 data-action="admin-sidebar#toggle"
                 aria-label="<%= sidebar_collapsed ? "Keep sidebar open" : "Hide sidebar" %>"
                 aria-keyshortcuts="`"
-                aria-controls="sidebar">
+                aria-controls="sidebar"
+                aria-expanded="<%= !sidebar_collapsed %>">
                 <%= inline_icon "sidebar", size: 28 %>
               </button>
             </div>
