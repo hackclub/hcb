@@ -22,6 +22,7 @@ RSpec.describe AdminController, type: :controller do
   end
 
   def persist(record)
+    record.run_callbacks(:validation) { true } # fills in columns such as ledger_id, without the validators
     record.save!(validate: false)
     record
   end
