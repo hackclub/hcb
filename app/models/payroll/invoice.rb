@@ -8,6 +8,7 @@
 #  aasm_state          :string           not null
 #  amount_cents        :integer          not null
 #  approved_at         :datetime
+#  canceled_at         :datetime
 #  currency            :string           default("USD"), not null
 #  description         :text
 #  end_date            :date
@@ -61,6 +62,7 @@ module Payroll
       state :submitted, initial: true
       state :approved
       state :rejected
+      state :canceled
 
       event :mark_approved do
         after do |reviewed_by|
@@ -76,13 +78,37 @@ module Payroll
         end
         transitions from: :submitted, to: :rejected
       end
+
+      # The contractor withdrew the invoice before the organization reviewed it.
+      event :mark_canceled do
+        transitions from: :submitted, to: :canceled
+      end
     end
 
     def state_color
       case aasm_state.to_sym
       when :approved then "success"
       when :rejected then "error"
+      when :canceled then "muted"
       else "warning"
+      end
+    end
+
+    def reject(reviewed_by:)
+      with_lock do
+        next false unless submitted?
+
+        mark_rejected!(reviewed_by)
+        true
+      end
+    end
+
+    def cancel
+      with_lock do
+        next false unless submitted?
+
+        mark_canceled!
+        true
       end
     end
 

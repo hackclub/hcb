@@ -173,4 +173,8 @@ class UserPolicy < ApplicationPolicy
     user.admin?
   end
 
+  def clear_card_locking_suppression?
+    user.admin?
+  end
+
 end
