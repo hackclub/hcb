@@ -80,8 +80,8 @@ export default class extends Controller {
     if (target.isContentEditable) return
     // Leave open modals alone
     if (document.querySelector('dialog[open]')) return
-    // e.g. the sidebar is a closed drawer on narrow screens
-    if (!this.inputTarget.checkVisibility()) return
+    // Below desktop widths the sidebar is a drawer that's usually closed.
+    if (!window.matchMedia('(min-width: 1024px)').matches) return
 
     event.preventDefault()
     this.inputTarget.focus()
