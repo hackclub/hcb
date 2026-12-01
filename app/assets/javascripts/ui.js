@@ -89,19 +89,7 @@ $(document).on('input', '[name="invoice[item_amount]"]', () =>
   updateAmountPreview()
 )
 
-$(document).on(
-  'click',
-  '[data-behavior~=transaction_dedupe_info_trigger]',
-  e => {
-    const raw = $(e.target).closest('tr').data('json')
-    const json = JSON.stringify(raw, null, 2)
-    BK.s('transaction_dedupe_info_target').html(json)
-  }
-)
-
 $(document).on('click', function (e) {
-  if ($(e.target).data('behavior')?.includes('menu_input')) return
-
   const o = $(BK.openMenuSelector)
   const c = $(e.target).closest('[data-behavior~=menu_toggle]')
   if (o.length > 0 || c.length > 0) {
@@ -276,7 +264,6 @@ $(document).on('turbo:load', function () {
     $('[data-behavior~=hide_iframe]').hide()
   }
 
-  $('[data-behavior~=select_content]').on('click', e => e.target.select())
   BK.s('autohide').hide()
 
   if (BK.thereIs('login')) {
@@ -339,12 +326,6 @@ $(document).on('turbo:load', function () {
     },
   })
 
-  $(document).on('input', '[data-behavior~=extract_slug]', function (event) {
-    try {
-      event.target.value = new URL(event.target.value).pathname.split('/')[1]
-    } catch {}
-  })
-
   $('textarea:not([data-behavior~=no_autosize])')
     .each(function () {
       $(this).css({
@@ -364,21 +345,6 @@ $(document).on('turbo:load', function () {
     $(m).siblings('[data-behavior~=menu_content]').slideToggle(100)
 
     const o = $(m).attr('aria-expanded') === 'true'
-    if (o) {
-      // The menu is closing
-      // Clear all inputs in the menu
-      $(m)
-        .siblings('[data-behavior~=menu_content]')
-        .find('input[data-behavior~=menu_input')
-        .val('')
-    } else {
-      // The menu is opening
-      // Autofocus any inputs that should be autofocused
-      $(m)
-        .siblings('[data-behavior~=menu_content]')
-        .find('input[data-behavior~=menu_input--autofocus')
-        .focus()
-    }
     return $(m).attr('aria-expanded', !o)
   }
 
@@ -591,10 +557,6 @@ $(document).on(
     }
   }
 )
-
-$(document).on('click', '[data-behavior~=clear_input]', function (event) {
-  $(event.target).parent().find('input').get(0).value = ''
-})
 
 $(document).on('focus', '[data-behavior~=select_if_empty]', function (event) {
   if (event.target.value === '0.00') {
