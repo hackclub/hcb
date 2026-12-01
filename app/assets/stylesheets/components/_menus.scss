@@ -95,7 +95,7 @@
   // Because pseudo elements don't work with inputs
   input[type='submit'].menu__action:hover {
     @include gradient(info);
-    border-radius: var(--radius-lg);
+    border-radius: 6px;
   }
 
   .menu__toggle--arrowless &,
@@ -187,6 +187,10 @@
       }
     }
   }
+}
+
+.menu__content .admin-tools::before {
+  border-radius: calc(var(--radius-lg) + 2.5px);
 }
 
 .menu__content .admin-tools .menu__action {

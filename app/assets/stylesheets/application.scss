@@ -72,7 +72,7 @@ textarea {
 
 pre {
   background-color: map-get($palette, snow);
-  border-radius: var(--radius-lg);
+  border-radius: 4px;
   padding: 12px;
   font-size: 12px;
   white-space: pre-wrap;
@@ -412,7 +412,7 @@ summary {
 
   &::before {
     content: '';
-    border-radius: 0.5rem;
+    border-radius: var(--radius-xl);
     border: 2px dotted rgba(map-get($palette, warning), 0.3);
     inset: 0px;
     background: rgba(map-get($palette, pending), 0.08);
@@ -421,7 +421,9 @@ summary {
     z-index: 1;
   }
 
+  // Concentric with the radius-xl element it outlines
   &:not(td)::before {
+    border-radius: calc(var(--radius-xl) + 2.5px);
     top: -2.5px;
     right: -2.5px;
     bottom: -2.5px;
@@ -647,7 +649,7 @@ summary {
   display: flex;
   align-items: center;
   padding: 0.5rem 1rem;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   color: inherit;
   transition: background-color 0.125s ease-in-out;
   cursor: pointer;
@@ -713,7 +715,7 @@ summary {
   position: absolute;
   left: 0;
   bottom: 0;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   font-weight: 600;
   font-family:
     system-ui,
