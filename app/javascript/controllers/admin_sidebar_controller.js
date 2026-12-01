@@ -121,7 +121,7 @@ export default class extends Controller {
   syncLabel() {
     this.collapseButtonTarget.setAttribute(
       'aria-label',
-      this.collapsed ? 'Keep sidebar open (`)' : 'Hide sidebar (`)'
+      this.collapsed ? 'Keep sidebar open' : 'Hide sidebar'
     )
   }
 

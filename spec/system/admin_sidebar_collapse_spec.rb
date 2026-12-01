@@ -53,7 +53,7 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     hover_left_edge
     expect(page).to have_css("main.admin-app--sidebar-peek")
     expect(page).to have_css("#sidebar", visible: true)
-    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Keep sidebar open (`)']")
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Keep sidebar open']")
 
     leave_sidebar
     expect(page).to have_no_css("main.admin-app--sidebar-peek")
@@ -80,7 +80,7 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
 
     expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
     expect(main[:class]).not_to include("admin-app--sidebar-peek")
-    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Hide sidebar (`)']")
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Hide sidebar']")
   end
 
   it "doesn't peek when the pointer only sweeps past the edge" do
@@ -96,6 +96,10 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
 
   it "toggles with the backtick key, except while typing" do
     visit events_admin_index_path
+
+    find("[data-admin-sidebar-target=collapseButton]").hover
+    expect(page).to have_css("#tooltip-container.active", text: "Hide sidebar")
+    expect(page).to have_css("#tooltip-container kbd.tooltip__key", text: "`")
 
     find("body").send_keys("`")
     expect(page).to have_css("main.admin-app--sidebar-collapsed")
