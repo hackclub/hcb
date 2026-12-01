@@ -498,7 +498,9 @@ class Event < ApplicationRecord
   has_many :fees
   has_many :bank_fees
 
-  has_many :tags, -> { includes(:hcb_codes) }
+  # Organizers order their tags by hand on the settings page (sort_index);
+  # tags that have never been dragged sort last, in creation order.
+  has_many :tags, -> { order(:sort_index, :id) }
   has_and_belongs_to_many :event_tags
 
   has_many :event_scoped_tags_events, class_name: "Event::ScopedTagsEvent", dependent: :destroy
@@ -828,15 +830,6 @@ class Event < ApplicationRecord
   # Keep in sync with the `accepting_public_transfers` scope.
   def accepts_public_transfers?
     is_public? && !hidden? && !demo_mode? && !financially_frozen?
-  end
-
-  def filter_data
-    {
-      exists: true,
-      transparent: is_public?,
-      omitted: omit_stats?,
-      hidden: hidden?
-    }
   end
 
   def ready_for_fee?
