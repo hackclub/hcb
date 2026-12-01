@@ -72,7 +72,7 @@ textarea {
 
 pre {
   background-color: map-get($palette, snow);
-  border-radius: 4px;
+  border-radius: var(--radius-lg);
   padding: 12px;
   font-size: 12px;
   white-space: pre-wrap;
@@ -133,15 +133,13 @@ table {
 
 tr,
 .visual-table-row {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.0625);
-  border-bottom-width: 0.5px;
+  border-bottom: 0.5px solid var(--table-border);
 
   a {
     color: map-get($palette, slate);
   }
 
   thead & {
-    border-bottom: 2px solid rgba(0, 0, 0, 0.05);
     background-color: rgba(0, 0, 0, 0.01);
   }
 }
@@ -581,7 +579,9 @@ summary {
 
 @layer base {
   pre,
-  code {
+  code,
+  kbd,
+  samp {
     @apply font-mono;
   }
 }
@@ -647,7 +647,7 @@ summary {
   display: flex;
   align-items: center;
   padding: 0.5rem 1rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   color: inherit;
   transition: background-color 0.125s ease-in-out;
   cursor: pointer;
@@ -713,7 +713,7 @@ summary {
   position: absolute;
   left: 0;
   bottom: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xl);
   font-weight: 600;
   font-family:
     system-ui,

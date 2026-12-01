@@ -102,7 +102,7 @@
     gap: 0.625rem;
     margin-top: 1rem;
     padding: 0.625rem 0.75rem;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-xl);
     font-size: 0.875rem;
     background-color: rgba(map-get($palette, warning), 0.12);
 
@@ -224,7 +224,7 @@
     gap: 0.75rem;
     margin-top: 1.25rem;
     padding: 0.75rem 0.875rem;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-xl);
     background-color: map-get($palette, snow);
   }
 

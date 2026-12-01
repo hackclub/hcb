@@ -41,7 +41,7 @@
 .receipt--selected {
   margin: -10px;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-xl);
   box-sizing: content-box;
   margin-bottom: -2px;
 
@@ -134,41 +134,4 @@
 .receipt__icon--star,
 .receipt__icon--check {
   display: none;
-}
-
-.modal--popover--receipt-expanded
-  > turbo-frame
-  > :not(.receipt--expanded):not(header):not(.receipts_list),
-.modal--popover--receipt-expanded > .receipts_list > :not(.receipt--expanded),
-.modal--popover--receipt-expanded
-  > turbo-frame
-  > .receipts_list
-  > :not(.receipt--expanded) {
-  display: none !important;
-}
-
-.receipt--expanded > span > .receipt--image {
-  width: 100%;
-  cursor: default;
-}
-
-.receipt--expanded > span > .receipt__pdf-preview {
-  display: none;
-}
-
-.receipt--expanded > iframe {
-  display: block !important;
-}
-
-.receipt--expanded > span > .receipt__minimize {
-  display: inline-flex !important;
-}
-
-.receipt__minimize {
-  cursor: pointer;
-  display: none;
-  margin-right: 4px;
-  border: none;
-  height: 24px;
-  width: 24px;
 }

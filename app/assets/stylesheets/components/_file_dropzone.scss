@@ -42,7 +42,7 @@
       0 100%,
       0 100%,
       100% 20px;
-    border-radius: 4px;
+    border-radius: var(--radius-xl);
   }
   &.add-expense-dropzone {
     animation: border-dance 1s infinite linear;
@@ -63,7 +63,7 @@
       0 100%,
       0 100%,
       100% 20px;
-    border-radius: 4px;
+    border-radius: var(--radius-xl);
   }
 }
 

@@ -895,6 +895,18 @@ RSpec.describe EventsController do
         expect(rows.size).to eq(1)
         expect(rows.first.text).to include("Casey Contractor")
       end
+
+      it "sorts contractors by the requested column" do
+        create(:payroll_position, payee: create(:payee, event:, display_name: "Avery Contractor", email: "avery@example.com"))
+
+        get(:contractors, params: { event_id: event.slug, sort: "name", direction: "asc" })
+        names = table_container_rows(response.body).map(&:text)
+        expect(names.index { |t| t.include?("Avery") }).to be < names.index { |t| t.include?("Casey") }
+
+        get(:contractors, params: { event_id: event.slug, sort: "name", direction: "desc" })
+        names = table_container_rows(response.body).map(&:text)
+        expect(names.index { |t| t.include?("Casey") }).to be < names.index { |t| t.include?("Avery") }
+      end
     end
   end
 

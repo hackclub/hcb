@@ -200,20 +200,30 @@ summary.pop::-webkit-details-marker {
   color: map-get($palette, muted);
 }
 // User mentions, use the user_mention helper
-.mention {
-  color: map-get($palette, muted);
+.mention,
+.mention__menu,
+.mention__menu-btn {
   display: inline-flex;
   align-items: center;
-  font-weight: 500;
-  margin-right: 0.25rem;
-  text-decoration: none;
-  vertical-align: middle;
+  vertical-align: baseline;
   white-space: nowrap;
+}
+
+.mention {
+  color: map-get($palette, muted);
+  font-weight: 500;
+  text-decoration: none;
+
+  > span,
+  .mention__menu > .mention__menu-btn,
+  .mention__menu-btn > span {
+    align-self: baseline;
+  }
 
   img,
   img + svg {
+    flex-shrink: 0;
     width: 1.5rem;
-    vertical-align: middle;
     border-radius: 50%;
     overflow: hidden;
     user-select: none;
@@ -230,9 +240,6 @@ summary.pop::-webkit-details-marker {
     }
   }
 
-  svg:first-child {
-    vertical-align: bottom;
-  }
   &:hover {
     .mention__link {
       display: flex;

@@ -7,7 +7,7 @@
   background-color: $white;
   box-shadow: var(--shadow-border-sm);
   padding: 1rem;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   overflow: hidden;
   transition: 0.125s ease-in-out;
   transition-property: transform, box-shadow;
@@ -193,6 +193,18 @@
   z-index: 999;
 }
 
+// Let touches on a drag handle start a drag instead of scrolling the page.
+.draggable-handle {
+  touch-action: none;
+}
+
+// Cards without a handle are picked up with a long press on touch screens,
+// which must not open the link's preview menu or select the card's text.
+[data-controller~='sortable']:not([data-sortable-handle-value]) > .draggable {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
 .draggable-source--is-dragging .card,
 .draggable-source--is-dragging.card {
   opacity: 0.5;
@@ -291,6 +303,67 @@ a.card {
   &.error {
     color: map-get($palette, error);
     background-color: rgba(map-get($palette, error), 0.125);
+  }
+}
+
+// A flash that floats over the page instead of sitting in the flow. Slides up
+// on arrival, then back down on its own after 5 seconds or when closed. Errors
+// stay until closed, so they can't vanish before they're read.
+.flash--toast {
+  --flash-offset: 1rem;
+  animation:
+    flash-slide-in 0.5s,
+    flash-slide-out 0.5s 5s forwards;
+
+  // The flash tints are translucent, which is fine in the page flow but lets
+  // whatever is underneath show through a floating toast. Cover it with the
+  // same tint (flash text is the tint colour) mixed onto an opaque surface.
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: color-mix(in srgb, currentColor 12.5%, #{$white});
+
+    html[data-dark='true'] & {
+      background-color: color-mix(in srgb, currentColor 25%, #{$darkless});
+    }
+  }
+
+  &.error,
+  &.alert {
+    animation: flash-slide-in 0.5s;
+  }
+
+  // Dismissed with the close button.
+  &[hidden] {
+    translate: 0 calc(100% + var(--flash-offset));
+    display: none;
+    transition-property: translate, display;
+    transition-duration: 0.5s;
+    transition-behavior: allow-discrete;
+  }
+}
+
+@keyframes flash-slide-out {
+  to {
+    translate: 0 calc(100% + var(--flash-offset, 0));
+    visibility: hidden;
+    display: none;
+  }
+}
+
+@keyframes flash-slide-in {
+  from {
+    translate: 0 calc(100% + var(--flash-offset, 0));
+  }
+
+  to {
+    translate: 0 0;
   }
 }
 

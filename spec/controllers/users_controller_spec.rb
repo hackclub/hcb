@@ -94,6 +94,36 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#clear_card_locking_suppression" do
+    it "lets an admin clear a suppression early" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user, card_locking_suppressed_until: 5.hours.from_now)
+      create_session(admin_user, verified: true)
+
+      expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:)
+
+      delete(:clear_card_locking_suppression, params: { id: user.id })
+
+      expect(response).to redirect_to(admin_user_path(user))
+      expect(flash[:success]).to eq("Card locking suppression cleared.")
+      expect(user.reload.card_locking_suppressed_until).to be_nil
+    end
+
+    it "forbids a non-admin from clearing a suppression" do
+      requester = create(:user)
+      suppressed_until = 5.hours.from_now
+      user = create(:user, card_locking_suppressed_until: suppressed_until)
+      create_session(requester, verified: true)
+
+      expect(User::UpdateCardLockingJob).not_to receive(:perform_later)
+
+      delete(:clear_card_locking_suppression, params: { id: user.id })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(user.reload.card_locking_suppressed_until).to be_within(1.second).of(suppressed_until)
+    end
+  end
+
   describe "#edit_admin card locking control" do
     render_views
 
@@ -107,9 +137,23 @@ RSpec.describe UsersController do
       expect(response.body).to include(suppress_card_locking_user_path(user))
     end
 
-    it "hides the suppress control from a non-admin auditor" do
-      auditor = create(:user, :make_auditor)
+    it "only offers to clear a suppression while one is active" do
+      admin_user = create(:user, :make_admin)
       user = create(:user)
+      create_session(admin_user, verified: true)
+
+      get(:edit_admin, params: { id: user.id })
+      expect(response.body).not_to include(card_locking_suppression_user_path(user))
+
+      user.update!(card_locking_suppressed_until: 5.hours.from_now)
+
+      get(:edit_admin, params: { id: user.id })
+      expect(response.body).to include(card_locking_suppression_user_path(user))
+    end
+
+    it "hides the suppress and clear controls from a non-admin auditor" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user, card_locking_suppressed_until: 5.hours.from_now)
       create_session(auditor, verified: true)
 
       get(:edit_admin, params: { id: user.id })
@@ -119,6 +163,7 @@ RSpec.describe UsersController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Cards are currently")
       expect(response.body).not_to include(suppress_card_locking_user_path(user))
+      expect(response.body).not_to include(card_locking_suppression_user_path(user))
     end
 
     it "shows the current lock and suppression state" do
@@ -130,6 +175,41 @@ RSpec.describe UsersController do
 
       expect(response.body).to include("locked")
       expect(response.body).to include("Card locking is suppressed until")
+    end
+  end
+
+  describe "#edit_security" do
+    render_views
+
+    it "renders each two-factor method with its current state" do
+      user = create(:user)
+      create_session(user, verified: true)
+      User::Totp.create!(user:, aasm_state: "verified")
+      WebauthnCredential.create!(user:, name: "YubiKey 5C", authenticator_type: :cross_platform, public_key: "pk", sign_count: 0, webauthn_id: "abc")
+      user.generate_backup_codes!
+      user.activate_backup_codes!
+
+      get(:edit_security, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Two-factor authentication")
+      expect(response.body).to include(user_disable_totp_path(user))
+      expect(response.body).to include("YubiKey 5C")
+      expect(response.body).to include(user_disable_backup_codes_path(user))
+      expect(response.body).to include("Sign me out after")
+    end
+
+    it "renders the empty states before anything is set up" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      get(:edit_security, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(user_generate_totp_path(user))
+      expect(response.body).to include("Sign in with your fingerprint, face, or a hardware security key.")
+      expect(response.body).to include(user_generate_backup_codes_path(user))
+      expect(response.body).not_to include(user_disable_backup_codes_path(user))
     end
   end
 
