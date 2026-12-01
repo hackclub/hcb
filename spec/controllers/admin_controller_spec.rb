@@ -57,7 +57,58 @@ RSpec.describe AdminController do
 
       expect(flash[:error]).to be_nil
       expect(ach_transfer.reload).to be_scheduled
-      expect(Governance::Admin::Transfer::ApprovalAttempt.where(transfer: ach_transfer).pluck(:result)).to eq(["approved"])
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["approved"])
+    end
+
+    it "does not approve when the admin exceeds their limit" do
+      limit = create(:governance_admin_transfer_limit, amount_cents: 1)
+      ach_transfer = create(:ach_transfer, scheduled_on: 1.week.from_now, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_approve, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_present
+      expect(ach_transfer.reload).to be_pending
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["denied"])
+    end
+  end
+
+  describe "#ach_send_realtime" do
+    before do
+      allow(ColumnService).to receive(:post).with(/\/account-numbers\z/, anything).and_return(
+        { "id" => "acno_1234", "account_number" => "1234", "routing_number" => "1234", "bic" => "1234" }
+      )
+      allow(ColumnService).to receive(:post).with("/counterparties", anything).and_return({ "id" => "cpty_1234" })
+      allow(ColumnService).to receive(:post).with("/transfers/realtime", anything).and_return({ "id" => "rttr_1234" })
+    end
+
+    it "sends the transfer and records a single approval attempt" do
+      limit = create(:governance_admin_transfer_limit)
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_send_realtime, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_nil
+      expect(ach_transfer.reload).to be_in_transit
+      expect(ach_transfer).to be_realtime
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["approved"])
+    end
+
+    it "does not send when the admin exceeds their limit" do
+      limit = create(:governance_admin_transfer_limit, amount_cents: 1)
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_send_realtime, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_present
+      expect(ach_transfer.reload).to be_pending
+      expect(ColumnService).not_to have_received(:post).with("/transfers/realtime", anything)
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["denied"])
     end
   end
 
