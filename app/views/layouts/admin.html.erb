@@ -16,7 +16,7 @@
     <main
       class="app admin-app flex flex-col lg:flex-row gap-0 w-full <%= "admin-app--sidebar-collapsed" if sidebar_collapsed %>"
       data-controller="admin-sidebar"
-      data-action="keydown@window->admin-sidebar#shortcut"
+      data-action="keydown@window->admin-sidebar#shortcut admin-nav-search:reveal->admin-sidebar#reveal"
       data-admin-sidebar-collapsed-class="admin-app--sidebar-collapsed"
       data-admin-sidebar-peek-class="admin-app--sidebar-peek">
       <%# While the sidebar is collapsed on desktop, hovering this strip along the window's left edge peeks it. %>

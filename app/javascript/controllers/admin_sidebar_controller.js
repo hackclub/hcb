@@ -88,10 +88,17 @@ export default class extends Controller {
     document.documentElement.addEventListener('mouseleave', this.unpeek)
   }
 
+  // Peeks the collapsed sidebar for its search shortcut.
+  reveal() {
+    this.peek()
+  }
+
   track(event) {
     // Measure against where the sidebar ends up, not where it is mid-slide.
+    // Focus inside (e.g. typing in its search) also keeps it out.
     const inside =
       this.sidebarTarget.contains(event.target) ||
+      this.sidebarTarget.contains(document.activeElement) ||
       event.clientX <= this.sidebarTarget.offsetWidth
     inside ? this.cancelUnpeek() : this.unpeek()
   }

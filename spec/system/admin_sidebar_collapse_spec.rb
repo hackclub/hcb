@@ -113,6 +113,30 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
   end
 
+  it "peeks the collapsed sidebar to focus its search with Shift+/" do
+    visit events_admin_index_path
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    leave_sidebar
+
+    # Dispatched directly: Cuprite would also type the "?" into the newly focused field.
+    page.execute_script(<<~JS)
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
+
+    # Stays out while the search has focus, even with the pointer over the page.
+    leave_sidebar
+    sleep 0.5 # past UNPEEK_DELAY
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+
+    page.execute_script("document.activeElement.blur()")
+    leave_sidebar
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+  end
+
   it "doesn't peek on narrow screens" do
     page.driver.set_cookie("admin_sidebar_collapsed", "1")
     page.driver.resize(800, 900)
