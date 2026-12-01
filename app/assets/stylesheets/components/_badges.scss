@@ -199,15 +199,7 @@ summary.pop::-webkit-details-marker {
 .timestamp {
   color: map-get($palette, muted);
 }
-// User mentions, use the user_mention helper.
-//
-// A mention sits in running text (headings, sentences, table cells), so its
-// text has to share the surrounding baseline. The avatar and bolt are centered
-// on the name, and the name opts into baseline alignment, which makes the
-// whole inline-flex box take its baseline from the name rather than from the
-// bottom edge of the avatar. Callers shouldn't need any vertical-align or
-// margin overrides. The admin menu wraps the content in two extra spans, which
-// get the same treatment so the baseline passes through them.
+// User mentions, use the user_mention helper
 .mention,
 .mention__menu,
 .mention__menu-btn {
@@ -222,7 +214,6 @@ summary.pop::-webkit-details-marker {
   font-weight: 500;
   text-decoration: none;
 
-  // The name, and the menu spans that contain it.
   > span,
   .mention__menu > .mention__menu-btn,
   .mention__menu-btn > span {
@@ -244,7 +235,6 @@ summary.pop::-webkit-details-marker {
   img {
     margin-right: 0.5rem;
 
-    // The admin bolt tucks in between the avatar and the name.
     + svg {
       margin: 0 -0.2rem 0 -0.625rem;
     }
