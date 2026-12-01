@@ -104,7 +104,7 @@ class EventsController < ApplicationController
   def balance_chart
     authorize @event
 
-    render partial: "events/home/balance_chart", locals: { event: @event }
+    render partial: "events/home/balance_chart"
   end
 
   def balance_transactions
@@ -154,7 +154,7 @@ class EventsController < ApplicationController
   def money_flow_chart
     authorize @event
 
-    if @event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, @event, :reader)
+    if helpers.hq_without_reader_access?(@event)
       return render html: helpers.turbo_frame_tag("money_flow")
     end
 

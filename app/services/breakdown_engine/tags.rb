@@ -62,10 +62,16 @@ module BreakdownEngine
     private
 
     def tagged_items
-      items = Ledger::Item.joins(:ledger_item_tags).where(ledger_items_tags: { tag_id: @event.tags.select(:id) })
-      items = items.where(datetime: @start_date.to_date..) if @start_date.present?
-      items = items.where(datetime: ...@end_date.to_date.next_day) if @end_date.present?
-      items
+      ledgers = [@event.ledger, *Ledger.where(card_grant: @event.card_grants)]
+
+      items = Ledger::Query.new({
+                                  "$and": [
+                                    ({ datetime: { "$gte": @start_date.to_date } } if @start_date.present?),
+                                    ({ datetime: { "$lt": @end_date.to_date.next_day } } if @end_date.present?)
+                                  ].compact
+                                }).execute(ledgers:).unscope(:order)
+
+      items.joins(:ledger_item_tags).where(ledger_items_tags: { tag_id: @event.tags.select(:id) })
     end
 
   end

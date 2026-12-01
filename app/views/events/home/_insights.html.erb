@@ -2,7 +2,7 @@
 
 <%# The timeframe links navigate this frame, so the server re-renders the label and the charts' sources without moving the page. %>
 <%# For those requests `EventsController#show` renders this partial alone. %>
-<% timeframes = BreakdownEngine.timeframes_for(event) %>
+<% timeframes = BreakdownEngine.timeframes_for(event, years: !hq_without_reader_access?(event)) %>
 <% timeframe = params[:timeframe].presence_in(timeframes - ["All time"]) %>
 <%= turbo_frame_tag "insights", class: "contents" do %>
   <div class="flex justify-between items-center mb-2 mt-10">

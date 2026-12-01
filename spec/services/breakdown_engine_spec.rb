@@ -63,5 +63,11 @@ RSpec.describe BreakdownEngine do
 
       expect(described_class.timeframes_for(event)).not_to include("2025")
     end
+
+    it "skips calendar years when asked to" do
+      add_items(10, year: 2025)
+
+      expect(described_class.timeframes_for(event, years: false)).to eq(["All time", "Past year", "Past month"])
+    end
   end
 end

@@ -1,6 +1,13 @@
 import { sankey, sankeyLeft, sankeyLinkHorizontal } from 'd3-sankey'
 import PropTypes from 'prop-types'
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { USDollar, USDollarNoCents } from '../../common/money'
 import { useDarkMode } from './utils'
 
@@ -180,24 +187,43 @@ NodeLabel.propTypes = {
   colors: PropTypes.object.isRequired,
 }
 
-function FlowTooltip({ hovered, hub }) {
+const TOOLTIP_EDGE_GAP = 4
+
+function FlowTooltip({ hovered, hub, containerWidth }) {
+  const ref = useRef(null)
+  const [tooltipWidth, setTooltipWidth] = useState(0)
+
+  // Measured before paint so the tooltip can be kept inside the card, which clips overflow
+  useLayoutEffect(() => {
+    if (ref.current) setTooltipWidth(ref.current.offsetWidth)
+  }, [hovered?.item, containerWidth])
+
   if (!hovered) return null
 
   const { item, x, y } = hovered
+  const left = Math.max(
+    TOOLTIP_EDGE_GAP,
+    Math.min(
+      x - tooltipWidth / 2,
+      containerWidth - tooltipWidth - TOOLTIP_EDGE_GAP
+    )
+  )
   const isLink = item.source !== undefined
   const title = isLink ? `${item.source.name} → ${item.target.name}` : item.name
   const share = hub && hub.value > 0 ? item.value / hub.value : null
 
   return (
     <div
+      ref={ref}
       role="tooltip"
       style={{
         position: 'absolute',
-        left: x,
+        left,
         top: y,
-        transform: 'translate(-50%, calc(-100% - 12px))',
+        transform: 'translateY(calc(-100% - 12px))',
         pointerEvents: 'none',
-        whiteSpace: 'nowrap',
+        width: 'max-content',
+        maxWidth: containerWidth - TOOLTIP_EDGE_GAP * 2,
         color: 'white',
         background: '#1f2d3d',
         borderRadius: '8px',
@@ -228,6 +254,7 @@ FlowTooltip.propTypes = {
     y: PropTypes.number,
   }),
   hub: PropTypes.object,
+  containerWidth: PropTypes.number.isRequired,
 }
 
 export default function MoneyFlow({ data }) {
@@ -244,7 +271,7 @@ export default function MoneyFlow({ data }) {
 
   const colors = {
     text: isDark ? '#e0e6ed' : '#1f2d3d',
-    muted: '#8492a6',
+    muted: isDark ? '#8492a6' : '#5f6d82',
     surface: isDark ? '#252429' : '#ffffff',
   }
 
@@ -339,7 +366,7 @@ export default function MoneyFlow({ data }) {
         </svg>
       )}
 
-      <FlowTooltip hovered={hovered} hub={graph?.hub} />
+      <FlowTooltip hovered={hovered} hub={graph?.hub} containerWidth={width} />
 
       <table className="sr-only">
         <caption>Money flow</caption>

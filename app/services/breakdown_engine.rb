@@ -5,7 +5,7 @@ module BreakdownEngine
     "Past year"  => 1.year,
     "Past month" => 1.month
   }.freeze
-
+  MIN_ITEMS_PER_YEAR = 10
 
   def self.date_range(timeframe)
     if TIMEFRAMES.key?(timeframe)
@@ -18,13 +18,15 @@ module BreakdownEngine
     end
   end
 
-  def self.timeframes_for(event)
+  def self.timeframes_for(event, years: true)
     rolling = TIMEFRAMES.select { |_, duration| event.created_at < duration.ago }.keys
 
-    years = Rails.cache.fetch("breakdown_timeframe_years_#{event.id}", expires_in: 1.hour) do
+    return ["All time", *rolling] unless years
+
+    years = Rails.cache.fetch("breakdown_timeframe_years_#{event.id}", expires_in: 1.hour, race_condition_ttl: 1.minute) do
       Ledger::Query.new({}).execute(ledgers: [event.ledger]).unscope(:order)
                    .group(Arel.sql("EXTRACT(YEAR FROM ledger_items.datetime)"))
-                   .having("COUNT(*) >= ?", 10)
+                   .having("COUNT(*) >= ?", MIN_ITEMS_PER_YEAR)
                    .count
                    .keys
                    .map { |year| year.to_i.to_s }

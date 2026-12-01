@@ -6,10 +6,11 @@ RSpec.describe BreakdownEngine::Tags do
   let(:event) { create(:event) }
   let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
-  def tag_transaction(date:, amount_cents: -10_00)
+  def tag_transaction(date:, amount_cents: -10_00, ledger: event.ledger)
     item = create(:ledger_item)
-    item.update_columns(amount_cents:, datetime: date.in_time_zone)
-    Ledger::Item::Tag.create!(ledger_item: item, tag:)
+    Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
+    item.update_columns(amount_cents:, datetime: date.in_time_zone, ct_count: 1)
+    item.tags << tag
   end
 
   def run_for_year(year)
@@ -23,5 +24,13 @@ RSpec.describe BreakdownEngine::Tags do
     tag_transaction(date: Date.new(2026, 1, 1), amount_cents: -100_00)
 
     expect(run_for_year(2025)).to eq([{ name: "🍕 Snacks", truncated: "Snacks", value: 15.0 }])
+  end
+
+  it "includes tagged spending on the organization's card grants" do
+    allow_any_instance_of(CardGrant).to receive(:transfer_money)
+    card_grant = create(:card_grant, event:, stripe_card: nil)
+    tag_transaction(date: Date.current, amount_cents: -20_00, ledger: card_grant.ledger)
+
+    expect(described_class.new(event).run).to eq([{ name: "🍕 Snacks", truncated: "Snacks", value: 20.0 }])
   end
 end
