@@ -64,56 +64,34 @@
 
 <% if @failed_payments_count.positive? || @other_failed_legal_entities.any? %>
   <% other_failed_links = to_sentence(@other_failed_legal_entities.map { |le| link_to le.display_name, my_pay_path(legal_entity_id: le.id), class: "bold" }) %>
-  <div class="card border b--warning warning flex items-center justify-between gap-4 p-4 mb-4">
-    <span class="flex items-center gap-2">
-      <%= inline_icon "important", size: 32, class: "shrink-0" %>
-      <span>
-        <strong>Action required:</strong>
-        <% if @failed_payments_count.positive? %>
-          <%= @failed_payments_count == 1 ? "A payment" : "#{@failed_payments_count} payments" %> failed to send.
-          Update your payout method to reattempt <%= @failed_payments_count == 1 ? "it" : "them" %>.
-          <% if @other_failed_legal_entities.any? %>
-            Payments to <%= other_failed_links %> also failed to send.
-          <% end %>
-        <% elsif @other_failed_legal_entities.one? %>
-          <% count = @failed_payments_counts[@other_failed_legal_entities.first.id] %>
-          <%= count == 1 ? "A payment" : "#{count} payments" %> to <%= other_failed_links %> failed to send.
-          Switch to it to update its payout method.
-        <% else %>
-          Payments to <%= other_failed_links %> failed to send.
-          Switch to each to update its payout method.
-        <% end %>
-      </span>
-    </span>
+  <% if @failed_payments_count.positive? %>
+    <% action_label, action_path = "Update payout method", settings_payouts_path(legal_entity_id: @legal_entity.id) %>
+  <% elsif @other_failed_legal_entities.one? %>
+    <% action_label, action_path = "Switch to #{@other_failed_legal_entities.first.display_name}", my_pay_path(legal_entity_id: @other_failed_legal_entities.first.id) %>
+  <% end %>
+  <%= render "application/inline_callout", title: "Action required:", action_label:, action_path: do %>
     <% if @failed_payments_count.positive? %>
-      <%= link_to settings_payouts_path(legal_entity_id: @legal_entity.id), class: "bold nowrap flex items-center gap-1" do %>
-        Update payout method
-        <%= inline_icon "view-forward" %>
+      <%= @failed_payments_count == 1 ? "A payment" : "#{@failed_payments_count} payments" %> failed to send.
+      Update your payout method to reattempt <%= @failed_payments_count == 1 ? "it" : "them" %>.
+      <% if @other_failed_legal_entities.any? %>
+        Payments to <%= other_failed_links %> also failed to send.
       <% end %>
     <% elsif @other_failed_legal_entities.one? %>
-      <%= link_to my_pay_path(legal_entity_id: @other_failed_legal_entities.first.id), class: "bold nowrap flex items-center gap-1" do %>
-        Switch to <%= @other_failed_legal_entities.first.display_name %>
-        <%= inline_icon "view-forward" %>
-      <% end %>
+      <% count = @failed_payments_counts[@other_failed_legal_entities.first.id] %>
+      <%= count == 1 ? "A payment" : "#{count} payments" %> to <%= other_failed_links %> failed to send.
+      Switch to it to update its payout method.
+    <% else %>
+      Payments to <%= other_failed_links %> failed to send.
+      Switch to each to update its payout method.
     <% end %>
-  </div>
+  <% end %>
 <% end %>
 
 <% if @contractor_positions.any? %>
   <% if @tax_form_required %>
-    <div class="card border b--warning warning flex items-center justify-between gap-4 p-4 mb-4">
-      <span class="flex items-center gap-2">
-        <%= inline_icon "important", size: 32, class: "shrink-0" %>
-        <span>
-          <strong>Action required:</strong>
-          You haven't submitted your tax information yet. HCB requires this before releasing any payments.
-        </span>
-      </span>
-      <%= link_to tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "bold nowrap flex items-center gap-1" do %>
-        Complete tax form
-        <%= inline_icon "view-forward" %>
-      <% end %>
-    </div>
+    <%= render "application/inline_callout", title: "Action required:", action_label: "Complete tax form", action_path: tax_forms_path, action_method: :post, action_params: { legal_entity_id: @legal_entity.hashid } do %>
+      You haven't submitted your tax information yet. HCB requires this before releasing any payments.
+    <% end %>
   <% end %>
 
   <h2 class="mt-0 mb-2">Your contracts</h2>
