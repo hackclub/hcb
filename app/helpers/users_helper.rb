@@ -1,6 +1,16 @@
 # frozen_string_literal: true
 
 module UsersHelper
+  # Whether to point the user at HCB Wrapped (the nav banner, or any other nudge).
+  # `bank_wrapped` alone grants access to /wrapped; nudges also need
+  # `bank_wrapped_discoverability`, so Wrapped can be live before it's advertised.
+  def show_wrapped_nudge?(user = current_user)
+    return false unless user
+    return false unless Flipper.enabled?(:bank_wrapped, user) && Flipper.enabled?(:bank_wrapped_discoverability, user)
+
+    user.events.not_demo_mode.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any?
+  end
+
   def users_nav(selected: nil)
     has_events = current_user&.events&.exists?
 
