@@ -3,7 +3,8 @@ import { Controller } from '@hotwired/stimulus'
 // Filters the admin sidebar's links as you type. Matching sections open, and
 // sections, groups and links with no match hide. A query that matches a
 // section's name keeps all of that section's links. Enter follows the first
-// visible link and Escape clears the query.
+// visible link and Escape clears the query. Shift+/ (?) focuses the field
+// from anywhere on the page except another text field.
 //
 // The nav itself loads lazily into a turbo frame, so the filter re-runs
 // whenever that frame finishes loading.
@@ -69,6 +70,22 @@ export default class extends Controller {
       this.inputTarget.value = ''
       this.filter()
     }
+  }
+
+  focusShortcut(event) {
+    if (event.key !== '?' || event.repeat) return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const target = event.target
+    if (target.closest?.('input, textarea, select, [contenteditable]')) return
+    if (target.isContentEditable) return
+    // Leave open modals alone
+    if (document.querySelector('dialog[open]')) return
+    // e.g. the sidebar is a closed drawer on narrow screens
+    if (!this.inputTarget.checkVisibility()) return
+
+    event.preventDefault()
+    this.inputTarget.focus()
+    this.inputTarget.select()
   }
 
   // Re-apply the query once the lazily loaded nav arrives.
