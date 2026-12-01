@@ -5,7 +5,7 @@
 <% if embedded %>
   <div class="<%= form_class %>">
     <%= fields_for :user, user do |form| %>
-      <%= render "users/payout_form/fields", form:, user:, payout_method:, editing:, embedded: true, title:, required: %>
+      <%= render "users/payout_form/fields", form:, user:, payout_method:, editing:, embedded: true, title:, attempted:, required: %>
     <% end %>
   </div>
 <% else %>
@@ -17,6 +17,6 @@
     <% if creating && legal_entity %>
       <%= hidden_field_tag :legal_entity_id, legal_entity.id %>
     <% end %>
-    <%= render "users/payout_form/fields", form:, user:, payout_method:, editing:, embedded: false, title: %>
+    <%= render "users/payout_form/fields", form:, user:, payout_method:, editing:, embedded: false, title:, attempted: %>
   <% end %>
 <% end %>
