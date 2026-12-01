@@ -76,6 +76,8 @@ RSpec.describe "Transaction popover edge cases", type: :system do
   # Its content changes underneath, so a modal from what it showed before would cover what it shows now
   it "closes modals opened from it when it loads something else" do
     open_popover
+    # Loading the transaction moves what's added below it, which would make a click on that miss
+    expect(page).to have_css("#{popover} turbo-frame##{hcb_code.public_id}[complete]")
     html = ApplicationController.render(inline: <<~ERB)
       <%= modal "Related", id: "related" do %>
         <a href="#" id="relink">Show the transaction again</a>
