@@ -109,6 +109,53 @@
       height: 80vh;
       translate: 0 100%;
 
+      > header {
+        // Less room above the title than a centered modal's, the sheet's
+        // rounded top already setting it apart
+        padding-top: 1rem;
+        padding-bottom: 0.75rem;
+        // Holds the stacked buttons, so a short title doesn't let what's
+        // below it wrap around them
+        display: flow-root;
+
+        // The desktop size wraps a long title over half the sheet
+        h2 {
+          font-size: 1.5rem;
+          line-height: 1.2;
+          // The title wraps around the buttons on its own
+          padding-right: 0;
+        }
+
+        // Close on top and the external link under it, in one narrow column
+        // beside the title rather than a row eating into it. Icons the
+        // title's size, close together, their edges lined up with the content's
+        // (the -4px takes up the space around each icon), and the close icon centered
+        // on the title's first line.
+        .modal__close,
+        .modal__external {
+          width: 32px;
+          height: 32px;
+          margin: 0 0 0 0.75rem;
+
+          svg {
+            width: 24px;
+            height: 24px;
+          }
+        }
+
+        .modal__close {
+          margin-top: -2px;
+        }
+
+        .modal__external {
+          margin-top: 2px;
+        }
+
+        .modal__external {
+          clear: right;
+        }
+      }
+
       &[open]:not([data-closing]) {
         translate: none;
       }
@@ -235,12 +282,10 @@
     margin-left: -15px;
   }
 
+  // A bigger target to tap on phones, around an icon the same size
   @media screen and (max-width: 32em) {
     width: 40px;
     height: 40px;
-    svg {
-      transform: scale(1.25);
-    }
   }
 }
 
@@ -269,14 +314,12 @@
   @media screen and (max-width: 32em) {
     width: 40px;
     height: 40px;
-    transform: translateX(-18px);
+    // Right up against the close button, the pair reading as one group
+    transform: none;
 
-    svg {
-      transform: scale(1.25);
-    }
-
+    // Clear of the two buttons
     header:has(&) h2 {
-      padding-right: 112px;
+      padding-right: 88px;
     }
   }
 }
