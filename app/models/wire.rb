@@ -31,6 +31,7 @@
 #  updated_at                :datetime         not null
 #  column_id                 :text
 #  event_id                  :bigint           not null
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  user_id                   :bigint           not null
 #
@@ -38,12 +39,14 @@
 #
 #  index_wires_on_column_id             (column_id) UNIQUE
 #  index_wires_on_event_id              (event_id)
+#  index_wires_on_ledger_id             (ledger_id)
 #  index_wires_on_payment_recipient_id  (payment_recipient_id)
 #  index_wires_on_user_id               (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class Wire < ApplicationRecord
@@ -84,6 +87,10 @@ class Wire < ApplicationRecord
   end
 
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
 
   has_one :canonical_pending_transaction
@@ -272,6 +279,10 @@ class Wire < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   # Column wants a leading `+` with dashes after the country code, e.g.
   # `+55-21-99999-9999`
