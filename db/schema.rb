@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_200300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -34,6 +34,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "event_id"
     t.text "increase_id"
     t.date "invoiced_at"
+    t.bigint "ledger_id", null: false
     t.text "payment_for"
     t.bigint "payment_recipient_id"
     t.bigint "processor_id"
@@ -53,6 +54,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.index ["creator_id"], name: "index_ach_transfers_on_creator_id"
     t.index ["event_id"], name: "index_ach_transfers_on_event_id"
     t.index ["increase_id"], name: "index_ach_transfers_on_increase_id", unique: true
+    t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_ach_transfers_on_payment_recipient_id"
     t.index ["processor_id"], name: "index_ach_transfers_on_processor_id"
     t.index ["routing_number_bidx"], name: "index_ach_transfers_on_routing_number_bidx"
@@ -221,6 +223,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "created_at", null: false
     t.integer "expires_in"
     t.inet "ip_address"
+    t.datetime "last_used_at"
     t.text "refresh_token_bidx"
     t.text "refresh_token_ciphertext"
     t.datetime "revoked_at"
@@ -231,6 +234,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "user_id", null: false
     t.index ["application_id"], name: "index_api_tokens_on_application_id"
     t.index ["ip_address"], name: "index_api_tokens_on_ip_address"
+    t.index ["last_used_at"], name: "index_api_tokens_on_last_used_at"
     t.index ["refresh_token_bidx"], name: "index_api_tokens_on_refresh_token_bidx", unique: true
     t.index ["token_bidx"], name: "index_api_tokens_on_token_bidx", unique: true
     t.index ["user_id"], name: "index_api_tokens_on_user_id"
@@ -395,7 +399,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "raw_pending_bank_fee_transaction_id"
     t.bigint "raw_pending_column_transaction_id"
     t.bigint "raw_pending_donation_transaction_id"
-    t.bigint "raw_pending_fee_reimbursement_transaction_id"
     t.bigint "raw_pending_fee_revenue_transaction_id"
     t.bigint "raw_pending_incoming_disbursement_transaction_id"
     t.bigint "raw_pending_invoice_transaction_id"
@@ -418,7 +421,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.index ["raw_pending_column_transaction_id"], name: "idx_on_raw_pending_column_transaction_id_ceea9a99e1", unique: true
     t.index ["raw_pending_column_transaction_id"], name: "index_canonical_pending_txs_on_rpct_id"
     t.index ["raw_pending_donation_transaction_id"], name: "index_canonical_pending_txs_on_raw_pending_donation_tx_id"
-    t.index ["raw_pending_fee_reimbursement_transaction_id"], name: "index_cpts_on_raw_pending_fee_reimbursement_tx_id"
     t.index ["raw_pending_fee_revenue_transaction_id"], name: "index_canonical_pending_txs_on_raw_pending_fee_revenue_tx_id"
     t.index ["raw_pending_incoming_disbursement_transaction_id"], name: "index_cpts_on_raw_pending_incoming_disbursement_transaction_id"
     t.index ["raw_pending_invoice_transaction_id"], name: "index_canonical_pending_txs_on_raw_pending_invoice_tx_id"
@@ -467,6 +469,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "raw_pending_stripe_transaction_id"
     t.bigint "stripe_card_id"
     t.datetime "updated_at", null: false
+    t.index ["merchant_category"], name: "index_card_charges_on_merchant_category"
+    t.index ["merchant_network_id"], name: "index_card_charges_on_merchant_network_id"
     t.index ["raw_pending_stripe_transaction_id"], name: "index_card_charges_on_raw_pending_stripe_transaction_id", unique: true
     t.index ["stripe_card_id"], name: "index_card_charges_on_stripe_card_id"
   end
@@ -611,6 +615,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.string "emoji", null: false
     t.bigint "reactor_id", null: false
     t.datetime "updated_at", null: false
+    t.index ["comment_id", "reactor_id", "emoji"], name: "index_comment_reactions_unique_live_reaction", unique: true, where: "(deleted_at IS NULL)"
     t.index ["comment_id"], name: "index_comment_reactions_on_comment_id"
     t.index ["deleted_at"], name: "index_comment_reactions_on_deleted_at"
     t.index ["emoji"], name: "index_comment_reactions_on_emoji"
@@ -710,6 +715,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.integer "amount"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "deposited_at", precision: nil
+    t.bigint "destination_ledger_id", null: false
     t.bigint "destination_subledger_id"
     t.bigint "destination_transaction_category_id"
     t.datetime "errored_at", precision: nil
@@ -723,15 +729,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.date "scheduled_on"
     t.boolean "should_charge_fee", default: false
     t.bigint "source_event_id"
+    t.bigint "source_ledger_id", null: false
     t.bigint "source_subledger_id"
     t.bigint "source_transaction_category_id"
+    t.string "transfer_type"
     t.datetime "updated_at", precision: nil, null: false
+    t.index ["destination_ledger_id"], name: "index_disbursements_on_destination_ledger_id"
     t.index ["destination_subledger_id"], name: "index_disbursements_on_destination_subledger_id"
     t.index ["destination_transaction_category_id"], name: "index_disbursements_on_destination_transaction_category_id"
     t.index ["event_id"], name: "index_disbursements_on_event_id"
     t.index ["fulfilled_by_id"], name: "index_disbursements_on_fulfilled_by_id"
     t.index ["requested_by_id"], name: "index_disbursements_on_requested_by_id"
     t.index ["source_event_id"], name: "index_disbursements_on_source_event_id"
+    t.index ["source_ledger_id"], name: "index_disbursements_on_source_ledger_id"
     t.index ["source_subledger_id"], name: "index_disbursements_on_source_subledger_id"
     t.index ["source_transaction_category_id"], name: "index_disbursements_on_source_transaction_category_id"
   end
@@ -836,7 +846,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "event_id"
     t.boolean "fee_covered", default: false, null: false
     t.bigint "fee_reimbursement_id"
-    t.text "hcb_code"
     t.boolean "in_person", default: false
     t.datetime "in_transit_at"
     t.inet "ip_address"
@@ -1063,6 +1072,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "event_id", null: false
     t.boolean "generate_monthly_announcement", default: false, null: false
     t.boolean "hide_onboarding_message", default: false, null: false
+    t.string "subevent_name_prefix"
     t.string "subevent_plan"
     t.datetime "updated_at", null: false
     t.index ["event_id"], name: "index_event_configurations_on_event_id", unique: true
@@ -1103,6 +1113,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.string "type"
     t.datetime "updated_at", null: false
     t.index ["event_id"], name: "index_event_plans_on_event_id"
+  end
+
+  create_table "event_reimbursement_reviewer_opt_ins", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "event_id", null: false
+    t.bigint "organizer_position_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_id"], name: "index_event_reimbursement_reviewer_opt_ins_on_event_id"
+    t.index ["organizer_position_id", "event_id"], name: "idx_on_organizer_position_id_event_id_8a61c152af", unique: true
   end
 
   create_table "event_scoped_tags", force: :cascade do |t|
@@ -1173,6 +1192,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.text "public_message"
     t.boolean "public_reimbursement_page_enabled", default: false, null: false
     t.text "public_reimbursement_page_message"
+    t.string "reimbursement_reviewer_selection", default: "disabled", null: false
     t.boolean "reimbursements_require_organizer_peer_review", default: false, null: false
     t.integer "risk_level"
     t.string "short_name"
@@ -1197,13 +1217,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.index ["requested_by_id"], name: "index_exports_on_requested_by_id"
   end
 
+  create_table "fee_reimbursement_groups", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "key", null: false
+    t.datetime "updated_at", null: false
+    t.index ["key"], name: "index_fee_reimbursement_groups_on_key", unique: true
+  end
+
   create_table "fee_reimbursements", force: :cascade do |t|
     t.bigint "amount"
     t.datetime "created_at", precision: nil, null: false
+    t.bigint "fee_reimbursement_group_id"
     t.datetime "processed_at", precision: nil
     t.bigint "stripe_topup_id"
     t.string "transaction_memo"
     t.datetime "updated_at", precision: nil, null: false
+    t.index ["fee_reimbursement_group_id"], name: "index_fee_reimbursements_on_fee_reimbursement_group_id"
     t.index ["stripe_topup_id"], name: "index_fee_reimbursements_on_stripe_topup_id"
     t.index ["transaction_memo"], name: "index_fee_reimbursements_on_transaction_memo", unique: true
   end
@@ -1485,6 +1514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.string "increase_id"
     t.jsonb "increase_object"
     t.string "increase_status"
+    t.bigint "ledger_id", null: false
     t.string "memo"
     t.string "payment_for"
     t.bigint "payment_recipient_id"
@@ -1496,6 +1526,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.index "(((increase_object -> 'deposit'::text) ->> 'transaction_id'::text))", name: "index_increase_checks_on_transaction_id"
     t.index ["column_id"], name: "index_increase_checks_on_column_id", unique: true
     t.index ["event_id"], name: "index_increase_checks_on_event_id"
+    t.index ["ledger_id"], name: "index_increase_checks_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_increase_checks_on_payment_recipient_id"
     t.index ["user_id"], name: "index_increase_checks_on_user_id"
   end
@@ -1541,7 +1572,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "ending_balance"
     t.bigint "fee_reimbursement_id"
     t.datetime "finalized_at", precision: nil
-    t.text "hcb_code"
     t.text "hosted_invoice_url"
     t.text "invoice_pdf"
     t.bigint "item_amount"
@@ -1612,6 +1642,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.integer "ct_count", default: 0, null: false
     t.text "custom_memo"
     t.datetime "datetime", null: false
+    t.datetime "intended_at"
     t.bigint "linked_object_id"
     t.string "linked_object_type"
     t.datetime "marked_no_or_lost_receipt_at"
@@ -1619,6 +1650,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.integer "not_admin_only_comment_count", default: 0, null: false
     t.datetime "pending_at"
     t.integer "receipt_count", default: 0, null: false
+    t.datetime "receipt_due_at"
     t.boolean "receipt_required"
     t.datetime "settled_at"
     t.text "short_code"
@@ -1631,8 +1663,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.index ["datetime"], name: "index_ledger_items_on_datetime"
     t.index ["id"], name: "index_ledger_items_on_receipt_missing", where: "(receipt_required AND (marked_no_or_lost_receipt_at IS NULL) AND (receipt_count = 0))"
     t.index ["linked_object_type", "linked_object_id"], name: "index_ledger_items_on_linked_object"
+    t.index ["receipt_due_at"], name: "index_ledger_items_on_open_receipt_due_at", where: "((receipt_due_at IS NOT NULL) AND receipt_required AND (receipt_count = 0) AND (marked_no_or_lost_receipt_at IS NULL))"
     t.index ["short_code"], name: "index_ledger_items_on_short_code", unique: true
     t.index ["status"], name: "index_ledger_items_on_status"
+  end
+
+  create_table "ledger_items_tags", primary_key: ["ledger_item_id", "tag_id"], force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "ledger_item_id", null: false
+    t.bigint "tag_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["tag_id"], name: "index_ledger_items_tags_on_tag_id"
   end
 
   create_table "ledger_mappings", force: :cascade do |t|
@@ -1669,6 +1710,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "archived_at"
     t.string "banned_reason"
     t.datetime "created_at", null: false
+    t.boolean "electronic_consent"
+    t.datetime "electronic_consent_at"
     t.string "entity_type"
     t.bigint "managing_event_id"
     t.string "name"
@@ -1717,6 +1760,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.index ["event_id"], name: "index_lob_addresses_on_event_id"
   end
 
+  create_table "login_attempts", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "factor", null: false
+    t.inet "ip_address"
+    t.bigint "login_id", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.text "user_agent"
+    t.index ["created_at"], name: "index_login_attempts_on_created_at"
+    t.index ["login_id"], name: "index_login_attempts_on_login_id"
+  end
+
   create_table "login_codes", force: :cascade do |t|
     t.text "code"
     t.datetime "created_at", null: false
@@ -1741,8 +1796,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "user_id", null: false
     t.bigint "user_session_id"
     t.index ["referral_link_id"], name: "index_logins_on_referral_link_id"
+    t.index ["user_id", "created_at"], name: "index_logins_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_logins_on_user_id"
     t.index ["user_session_id"], name: "index_logins_on_user_session_id"
+  end
+
+  create_table "lost_receipt_items", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "description", null: false
+    t.integer "quantity", null: false
+    t.bigint "statement_id", null: false
+    t.integer "unit_amount_cents", null: false
+    t.datetime "updated_at", null: false
+    t.index ["statement_id"], name: "index_lost_receipt_items_on_statement_id"
+  end
+
+  create_table "lost_receipt_statements", force: :cascade do |t|
+    t.datetime "confirmed_at", null: false
+    t.datetime "created_at", null: false
+    t.date "date", null: false
+    t.string "merchant", null: false
+    t.text "purpose", null: false
+    t.bigint "receipt_id"
+    t.string "signer_name", null: false
+    t.bigint "submitter_id"
+    t.bigint "total_amount_cents", null: false
+    t.datetime "updated_at", null: false
+    t.index ["receipt_id"], name: "index_lost_receipt_statements_on_receipt_id", unique: true
+    t.index ["submitter_id"], name: "index_lost_receipt_statements_on_submitter_id"
   end
 
   create_table "mailbox_addresses", force: :cascade do |t|
@@ -1821,12 +1902,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.boolean "confidential", default: true, null: false
     t.datetime "created_at", null: false
     t.string "name", null: false
+    t.bigint "owner_id"
+    t.string "owner_type"
     t.text "redirect_uri", null: false
     t.string "scopes", default: "", null: false
     t.string "secret", null: false
     t.boolean "trusted", default: false, null: false
     t.string "uid", null: false
     t.datetime "updated_at", null: false
+    t.index ["owner_type", "owner_id"], name: "index_oauth_applications_on_owner"
     t.index ["uid"], name: "index_oauth_applications_on_uid", unique: true
   end
 
@@ -1952,10 +2036,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
 
   create_table "outgoing_twilio_messages", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.bigint "hcb_code_id"
+    t.bigint "ledger_item_id"
     t.bigint "twilio_message_id"
     t.datetime "updated_at", null: false
-    t.index ["hcb_code_id"], name: "index_outgoing_twilio_messages_on_hcb_code_id"
+    t.index ["ledger_item_id"], name: "index_outgoing_twilio_messages_on_ledger_item_id"
     t.index ["twilio_message_id"], name: "index_outgoing_twilio_messages_on_twilio_message_id"
   end
 
@@ -1969,7 +2053,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "updated_at", null: false
     t.index ["archived_at"], name: "index_payees_on_archived_at"
     t.index ["event_id"], name: "index_payees_on_event_id"
-    t.index ["legal_entity_id", "event_id"], name: "index_payees_on_legal_entity_id_and_event_id", unique: true
+    t.index ["legal_entity_id", "event_id"], name: "index_payees_on_legal_entity_id_and_event_id_not_archived", unique: true, where: "(archived_at IS NULL)"
     t.index ["legal_entity_id"], name: "index_payees_on_legal_entity_id"
   end
 
@@ -2040,14 +2124,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.string "aasm_state", null: false
     t.integer "amount_cents", null: false
     t.datetime "approved_at"
+    t.datetime "canceled_at"
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.text "description"
+    t.date "end_date"
     t.text "name", null: false
     t.bigint "payment_id"
     t.bigint "payroll_position_id", null: false
     t.datetime "rejected_at"
     t.bigint "reviewed_by_id"
+    t.date "start_date"
     t.datetime "updated_at", null: false
     t.index ["payment_id"], name: "index_payroll_invoices_on_payment_id"
     t.index ["payroll_position_id"], name: "index_payroll_invoices_on_payroll_position_id"
@@ -2056,6 +2143,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
 
   create_table "payroll_positions", force: :cascade do |t|
     t.string "aasm_state", null: false
+    t.boolean "combine_contract_attachment", default: true, null: false
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.text "description", null: false
@@ -2184,15 +2272,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.string "donation_transaction_id"
     t.string "state"
     t.datetime "updated_at", null: false
-  end
-
-  create_table "raw_pending_fee_reimbursement_transactions", force: :cascade do |t|
-    t.integer "amount_cents"
-    t.datetime "created_at", null: false
-    t.date "date_posted"
-    t.bigint "fee_reimbursement_id", null: false
-    t.datetime "updated_at", null: false
-    t.index ["fee_reimbursement_id"], name: "index_rp_fee_reimbursement_txs_on_fee_reimbursement_id"
   end
 
   create_table "raw_pending_fee_revenue_transactions", force: :cascade do |t|
@@ -2472,6 +2551,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.index ["user_id"], name: "index_reimbursement_reports_on_user_id"
   end
 
+  create_table "repayment_allocations", force: :cascade do |t|
+    t.integer "amount_cents", null: false
+    t.datetime "created_at", null: false
+    t.bigint "ledger_item_id", null: false
+    t.jsonb "previous_categories", default: {}, null: false
+    t.bigint "repayment_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ledger_item_id"], name: "index_repayment_allocations_on_ledger_item_id"
+    t.index ["repayment_id", "ledger_item_id"], name: "index_repayment_allocations_on_repayment_id_and_ledger_item_id", unique: true
+    t.index ["repayment_id"], name: "index_repayment_allocations_on_repayment_id"
+    t.check_constraint "amount_cents > 0", name: "repayment_allocations_positive_amount"
+  end
+
+  create_table "repayments", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id"
+    t.bigint "disbursement_id"
+    t.bigint "repaying_ledger_item_id"
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_repayments_on_created_by_id"
+    t.index ["disbursement_id"], name: "index_repayments_on_disbursement_id", unique: true
+    t.index ["repaying_ledger_item_id"], name: "index_repayments_on_repaying_ledger_item_id", unique: true
+    t.check_constraint "num_nonnulls(disbursement_id, repaying_ledger_item_id) = 1", name: "repayments_disbursement_or_repaying_ledger_item"
+  end
+
   create_table "sponsors", force: :cascade do |t|
     t.text "address_city"
     t.text "address_country", default: "US"
@@ -2614,12 +2718,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "accepted_at"
     t.datetime "created_at", null: false
     t.float "distance"
-    t.bigint "hcb_code_id", null: false
     t.datetime "ignored_at"
+    t.bigint "ledger_item_id", null: false
     t.bigint "receipt_id", null: false
     t.datetime "updated_at", null: false
-    t.index ["hcb_code_id"], name: "index_suggested_pairings_on_hcb_code_id"
-    t.index ["receipt_id", "hcb_code_id"], name: "index_suggested_pairings_on_receipt_id_and_hcb_code_id", unique: true
+    t.index ["ledger_item_id"], name: "index_suggested_pairings_on_ledger_item_id"
+    t.index ["receipt_id", "ledger_item_id"], name: "index_suggested_pairings_on_receipt_id_and_ledger_item_id", unique: true
     t.index ["receipt_id"], name: "index_suggested_pairings_on_receipt_id"
   end
 
@@ -2629,6 +2733,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.string "emoji", null: false
     t.bigint "event_id", null: false
     t.text "label"
+    t.integer "sort_index"
     t.datetime "updated_at", null: false
     t.index ["event_id"], name: "index_tags_on_event_id"
   end
@@ -2666,13 +2771,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "legal_entity_id", null: false
     t.datetime "sent_at"
     t.string "signing_url"
+    t.string "source", default: "taxbandits", null: false
     t.string "taxbandits_status"
     t.string "taxbandits_tin_matching_status"
     t.string "tin_hash"
     t.string "tin_type"
+    t.boolean "tin_verified", default: false, null: false
     t.datetime "updated_at", null: false
     t.index ["legal_entity_id"], name: "index_tax_forms_on_legal_entity_id"
     t.index ["tin_hash"], name: "index_tax_forms_on_tin_hash"
+    t.index ["tin_hash"], name: "index_tax_forms_unique_live_tax1099_tin_hash", unique: true, where: "(((source)::text = 'tax1099'::text) AND ((aasm_state)::text <> 'discarded'::text) AND (deleted_at IS NULL))"
   end
 
   create_table "tours", force: :cascade do |t|
@@ -2702,12 +2810,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "updated_at", null: false
     t.index ["categorizable_type", "categorizable_id"], name: "idx_on_categorizable_type_categorizable_id_f3e1245d19", unique: true
     t.index ["transaction_category_id"], name: "index_transaction_category_mappings_on_transaction_category_id"
-  end
-
-  create_table "transaction_csvs", force: :cascade do |t|
-    t.string "aasm_state", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
   end
 
   create_table "transactions", force: :cascade do |t|
@@ -2884,6 +2986,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "signed_out_at"
     t.string "timezone"
     t.datetime "updated_at", null: false
+    t.text "user_agent"
     t.bigint "user_id"
     t.boolean "verified", default: false, null: false
     t.bigint "webauthn_credential_id"
@@ -2936,7 +3039,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "subscribed_to_loops_at"
     t.boolean "teenager"
     t.datetime "updated_at", precision: nil, null: false
-    t.boolean "use_sms_auth", default: false
     t.boolean "use_two_factor_authentication", default: false
     t.boolean "verified", default: false, null: false
     t.string "webauthn_id"
@@ -2946,12 +3048,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   end
 
   create_table "versions", force: :cascade do |t|
+    t.bigint "api_token_id"
     t.datetime "created_at", precision: nil
     t.string "event", null: false
+    t.bigint "impersonated_by_id"
     t.bigint "item_id", null: false
     t.string "item_type", null: false
     t.jsonb "object"
     t.jsonb "object_changes"
+    t.bigint "user_session_id"
     t.string "whodunnit"
     t.index ["item_type", "item_id"], name: "index_versions_on_item_type_and_item_id"
   end
@@ -2996,6 +3101,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.bigint "event_id", null: false
+    t.bigint "ledger_id", null: false
     t.string "memo", null: false
     t.string "payment_for", null: false
     t.bigint "payment_recipient_id"
@@ -3010,6 +3116,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.bigint "user_id", null: false
     t.index ["column_id"], name: "index_wires_on_column_id", unique: true
     t.index ["event_id"], name: "index_wires_on_event_id"
+    t.index ["ledger_id"], name: "index_wires_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_wires_on_payment_recipient_id"
     t.index ["user_id"], name: "index_wires_on_user_id"
   end
@@ -3027,6 +3134,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.datetime "created_at", null: false
     t.string "currency", null: false
     t.bigint "event_id", null: false
+    t.bigint "ledger_id", null: false
     t.string "payment_for", null: false
     t.integer "quoted_usd_amount_cents"
     t.integer "recipient_country", null: false
@@ -3042,10 +3150,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
     t.text "wise_id"
     t.text "wise_recipient_id"
     t.index ["event_id"], name: "index_wise_transfers_on_event_id"
+    t.index ["ledger_id"], name: "index_wise_transfers_on_ledger_id"
     t.index ["user_id"], name: "index_wise_transfers_on_user_id"
   end
 
   add_foreign_key "ach_transfers", "events"
+  add_foreign_key "ach_transfers", "ledgers"
   add_foreign_key "ach_transfers", "users", column: "creator_id"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
@@ -3090,6 +3200,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "contracts", "documents"
   add_foreign_key "disbursements", "events"
   add_foreign_key "disbursements", "events", column: "source_event_id"
+  add_foreign_key "disbursements", "ledgers", column: "destination_ledger_id"
+  add_foreign_key "disbursements", "ledgers", column: "source_ledger_id"
   add_foreign_key "disbursements", "transaction_categories", column: "destination_transaction_category_id"
   add_foreign_key "disbursements", "transaction_categories", column: "source_transaction_category_id"
   add_foreign_key "disbursements", "users", column: "fulfilled_by_id"
@@ -3128,11 +3240,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "event_group_memberships", "events"
   add_foreign_key "event_groups", "users"
   add_foreign_key "event_plans", "events"
+  add_foreign_key "event_reimbursement_reviewer_opt_ins", "events"
+  add_foreign_key "event_reimbursement_reviewer_opt_ins", "organizer_positions"
   add_foreign_key "event_scoped_tags", "events", column: "parent_event_id"
   add_foreign_key "event_scoped_tags_events", "event_scoped_tags"
   add_foreign_key "event_scoped_tags_events", "events"
   add_foreign_key "events", "users", column: "point_of_contact_id"
   add_foreign_key "exports", "users", column: "requested_by_id"
+  add_foreign_key "fee_reimbursements", "fee_reimbursement_groups"
   add_foreign_key "fee_relationships", "events"
   add_foreign_key "fees", "canonical_event_mappings"
   add_foreign_key "g_suite_accounts", "g_suites"
@@ -3158,6 +3273,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "hcb_codes", "ledger_items", on_delete: :nullify
   add_foreign_key "increase_account_numbers", "events"
   add_foreign_key "increase_checks", "events"
+  add_foreign_key "increase_checks", "ledgers"
   add_foreign_key "increase_checks", "users"
   add_foreign_key "invoices", "fee_reimbursements"
   add_foreign_key "invoices", "invoice_payouts", column: "payout_id"
@@ -3167,6 +3283,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "invoices", "users", column: "manually_marked_as_paid_user_id"
   add_foreign_key "invoices", "users", column: "voided_by_id"
   add_foreign_key "ledger_items", "users", column: "author_id"
+  add_foreign_key "ledger_items_tags", "ledger_items"
+  add_foreign_key "ledger_items_tags", "tags"
   add_foreign_key "ledger_mappings", "ledger_items"
   add_foreign_key "ledger_mappings", "ledgers"
   add_foreign_key "ledger_mappings", "ledgers", column: ["ledger_id", "on_primary_ledger"], primary_key: ["id", "primary"], name: "fk_ledger_mappings_primary_match"
@@ -3174,7 +3292,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "ledgers", "card_grants"
   add_foreign_key "ledgers", "events"
   add_foreign_key "lob_addresses", "events"
+  add_foreign_key "login_attempts", "logins"
   add_foreign_key "login_codes", "users"
+  add_foreign_key "lost_receipt_items", "lost_receipt_statements", column: "statement_id"
+  add_foreign_key "lost_receipt_statements", "receipts"
+  add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"
@@ -3196,6 +3318,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "organizer_positions", "contracts", column: "fiscal_sponsorship_contract_id"
   add_foreign_key "organizer_positions", "events"
   add_foreign_key "organizer_positions", "users"
+  add_foreign_key "outgoing_twilio_messages", "ledger_items", on_delete: :nullify
   add_foreign_key "payment_recipients", "events"
   add_foreign_key "paypal_transfers", "events"
   add_foreign_key "paypal_transfers", "users"
@@ -3208,7 +3331,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "personal_transactions", "users", column: "reporter_id"
   add_foreign_key "raffles", "raffles", column: "referring_raffle_id"
   add_foreign_key "raffles", "users"
-  add_foreign_key "raw_pending_fee_reimbursement_transactions", "fee_reimbursements"
   add_foreign_key "raw_pending_fee_revenue_transactions", "fee_revenues"
   add_foreign_key "raw_pending_incoming_disbursement_transactions", "disbursements"
   add_foreign_key "raw_pending_outgoing_disbursement_transactions", "disbursements"
@@ -3229,6 +3351,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "reimbursement_reports", "legal_entity_payout_methods", on_delete: :nullify
   add_foreign_key "reimbursement_reports", "users"
   add_foreign_key "reimbursement_reports", "users", column: "invited_by_id"
+  add_foreign_key "repayment_allocations", "ledger_items"
+  add_foreign_key "repayment_allocations", "repayments"
+  add_foreign_key "repayments", "disbursements"
+  add_foreign_key "repayments", "ledger_items", column: "repaying_ledger_item_id"
+  add_foreign_key "repayments", "users", column: "created_by_id"
   add_foreign_key "sponsors", "events"
   add_foreign_key "stripe_authorizations", "stripe_cards"
   add_foreign_key "stripe_card_personalization_designs", "events"
@@ -3237,6 +3364,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "stripe_cards", "stripe_cardholders"
   add_foreign_key "stripe_cards", "users", column: "last_frozen_by_id"
   add_foreign_key "subledgers", "events"
+  add_foreign_key "suggested_pairings", "ledger_items", on_delete: :cascade
   add_foreign_key "transaction_category_mappings", "transaction_categories"
   add_foreign_key "transactions", "ach_transfers"
   add_foreign_key "transactions", "bank_accounts"
@@ -3256,8 +3384,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_140226) do
   add_foreign_key "w9s", "users", column: "uploaded_by_id"
   add_foreign_key "webauthn_credentials", "users"
   add_foreign_key "wires", "events"
+  add_foreign_key "wires", "ledgers"
   add_foreign_key "wires", "users"
   add_foreign_key "wise_transfers", "events"
+  add_foreign_key "wise_transfers", "ledgers"
   add_foreign_key "wise_transfers", "users"
   create_function :hcb_code_type, sql_definition: <<-'SQL'
       CREATE OR REPLACE FUNCTION public.hcb_code_type(hcb_code text)

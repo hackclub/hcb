@@ -31,6 +31,7 @@
 #  updated_at                :datetime         not null
 #  column_id                 :text
 #  event_id                  :bigint           not null
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  user_id                   :bigint           not null
 #
@@ -38,20 +39,27 @@
 #
 #  index_wires_on_column_id             (column_id) UNIQUE
 #  index_wires_on_event_id              (event_id)
+#  index_wires_on_ledger_id             (ledger_id)
 #  index_wires_on_payment_recipient_id  (payment_recipient_id)
 #  index_wires_on_user_id               (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class Wire < ApplicationRecord
+  SMALL_WIRE_FEE_AMOUNT_CENTS = 25_00
+
   has_paper_trail
   include HasPaperTrailHelpers
 
   include PgSearch::Model
   pg_search_scope :search_recipient, against: [:recipient_name, :recipient_email]
+  # For viewers who can't see the recipient's email (see
+  # `EventsController#transfers`).
+  pg_search_scope :public_search_recipient, against: [:recipient_name]
   has_encrypted :account_number, :bic_code
   blind_index :account_number, :bic_code
 
@@ -79,6 +87,10 @@ class Wire < ApplicationRecord
   end
 
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
 
   has_one :canonical_pending_transaction
@@ -205,9 +217,11 @@ class Wire < ApplicationRecord
       routing_number_type: "bic",
       routing_number: bic_code,
       account_number:,
+      account_type: recipient_information["account_type"],
       wire: {
         beneficiary_name: recipient_name,
         beneficiary_email: recipient_email,
+        beneficiary_phone:,
         beneficiary_address: {
           line_1: address_line1,
           line_2: address_line2,
@@ -219,8 +233,7 @@ class Wire < ApplicationRecord
         beneficiary_legal_id: recipient_information["legal_id"],
         beneficiary_type: recipient_information["legal_type"],
         local_bank_code: recipient_information["local_bank_code"],
-        local_account_number: recipient_information["local_account_number"],
-        account_type: recipient_information["account_type"]
+        local_account_number: recipient_information["local_account_number"]
       }.compact_blank
     }.compact_blank)
 
@@ -256,6 +269,24 @@ class Wire < ApplicationRecord
     return nil unless column_id.present?
 
     @column_wire_details ||= ColumnService.international_wire(column_id)
+  end
+
+  private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
+
+  # Column wants a leading `+` with dashes after the country code, e.g.
+  # `+55-21-99999-9999`
+  def beneficiary_phone
+    phone = recipient_information["phone"]
+    return nil if phone.blank?
+
+    parsed = Phonelib.parse(phone, recipient_country)
+    return phone unless parsed.valid?
+
+    parsed.international.tr(" ", "-")
   end
 
 end

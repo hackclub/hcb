@@ -119,17 +119,17 @@
 
     <% if @application.may_mark_rejected? %>
       <% admin_tool do %>
-        <button type="button" class="btn bg-primary tooltipped tooltipped--w" data-behavior="modal_trigger" data-modal="reject_application" aria-label="Reject this application and send a rejection email">
+        <button type="button" class="btn bg-primary tooltipped tooltipped--w" data-modal="reject_application" aria-label="Reject this application and send a rejection email">
           Reject
         </button>
 
-        <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="reject_application">
-          <%= modal_header "Reject application" %>
+        <%= modal "Reject application", id: "reject_application" do %>
           <h3 class="text-lg">Choose a template</h3>
           <div class="flex flex-col gap-3">
             <% @application.rejection_messages.each do |key, value| %>
               <details>
-                <summary><%= key.to_s.humanize.titleize %> rejection message</summary>
+                <% rejection_message_title = { legal: "Legal/Political" }.fetch(key, key.to_s.humanize.titleize) %>
+                <summary><%= rejection_message_title %> rejection message</summary>
 
                 <%= form_with model: false, url: admin_reject_application_path(@application), method: :post, class: "card mt-2" do |form| %>
                   <div class="field">
@@ -145,14 +145,15 @@
                       This message will be sent to the applicant in the rejection email
                     </p>
                     <%= form.text_area :rejection_message, value:, class: "min-h-[300px] w-full max-w-full" %>
+                    <%= form.hidden_field :rejection_reason, value: key %>
                   </div>
                   <%= form.submit "Reject", class: "btn bg-primary" %>
-                </details>
-              <% end %>
+                <% end %>
+              </details>
 
             <% end %>
           </div>
-        </section>
+        <% end %>
       <% end %>
     <% end %>
   </div>

@@ -62,11 +62,18 @@ module StripeCardholderService
     end
 
     def phone_number
-      @current_user.phone_number if @current_user.phone_number_verified?
+      @current_user.phone_number_for_stripe
     end
 
     def name
-      @current_user.safe_name
+      @name ||= begin
+        name = @current_user.safe_name
+        # safe_name falls back to the legal name when the preferred name is too
+        # long for Stripe, so label whichever one was actually used.
+        field = @current_user.preferred_name.present? && name != @current_user.full_name ? "preferred name" : "legal name"
+        StripeCardholder.ensure_latin_name!(name, field:)
+        name
+      end
     end
 
     def cardholder_type

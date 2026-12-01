@@ -28,23 +28,29 @@
 #  created_at                       :datetime         not null
 #  updated_at                       :datetime         not null
 #  event_id                         :bigint           not null
+#  ledger_id                        :bigint           not null
 #  user_id                          :bigint           not null
 #  wise_id                          :text
 #  wise_recipient_id                :text
 #
 # Indexes
 #
-#  index_wise_transfers_on_event_id  (event_id)
-#  index_wise_transfers_on_user_id   (user_id)
+#  index_wise_transfers_on_event_id   (event_id)
+#  index_wise_transfers_on_ledger_id  (ledger_id)
+#  index_wise_transfers_on_user_id    (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class WiseTransfer < ApplicationRecord
   include PgSearch::Model
   pg_search_scope :search_recipient, against: [:recipient_name, :recipient_email]
+  # For viewers who can't see the recipient's email (see
+  # `EventsController#transfers`).
+  pg_search_scope :public_search_recipient, against: [:recipient_name]
 
   has_encrypted :recipient_information, type: :json
 
@@ -61,6 +67,10 @@ class WiseTransfer < ApplicationRecord
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
   has_paper_trail
   include HasPaperTrailHelpers
@@ -86,9 +96,6 @@ class WiseTransfer < ApplicationRecord
   validates(:wise_id, format: { with: WISE_ID_FORMAT, message: "is not a valid Wise ID" }, allow_nil: true)
   validates(:wise_id, presence: true, if: :processed?)
 
-  WISE_RECIPIENT_ID_FORMAT = /\A[\h-]{36}\z/
-  before_validation(:normalize_wise_recipient_id)
-  validates(:wise_recipient_id, format: { with: WISE_RECIPIENT_ID_FORMAT, message: "is not a valid Wise recipient ID" }, allow_nil: true)
   validates(:wise_recipient_id, presence: true, if: :processed?)
 
   after_create do
@@ -127,6 +134,7 @@ class WiseTransfer < ApplicationRecord
       after do
         canonical_pending_transaction.decline!
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
+        create_activity(key: "wise_transfer.rejected")
       end
       transitions from: [:pending, :approved], to: :rejected
     end
@@ -149,11 +157,15 @@ class WiseTransfer < ApplicationRecord
     event :mark_failed do
       transitions from: [:pending, :approved, :sent, :approved], to: :failed
       after do |reason = nil|
-        if payment_attempt.present?
+        if reimbursement_payout_holding.present?
+          ReimbursementMailer.with(reimbursement_payout_holding:, reason:).wise_transfer_failed.deliver_later
+          reimbursement_payout_holding.mark_failed!
+        elsif payment_attempt.present?
           payment_attempt.mark_failed!(reason:)
         else
           WiseTransferMailer.with(wise_transfer: self, reason:).notify_failed.deliver_later
         end
+        create_activity(key: "wise_transfer.failed", owner: nil)
 
         update(return_reason: reason)
         canonical_pending_transaction.decline!
@@ -271,12 +283,6 @@ class WiseTransfer < ApplicationRecord
     "https://wise.com/transactions/activities/by-resource/TRANSFER/#{CGI.escape(wise_id)}"
   end
 
-  def wise_recipient_url
-    return nil unless wise_recipient_id.present?
-
-    "https://wise.com/recipients/#{CGI.escape(wise_recipient_id)}"
-  end
-
   def can_cancel?
     pending?
   end
@@ -286,6 +292,10 @@ class WiseTransfer < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   WISE_ID_REGEXPS = [
     /wise\.com\/transactions\/activities\/by-resource\/transfer\/(\d+)/i,
@@ -310,22 +320,6 @@ class WiseTransfer < ApplicationRecord
         break
       end
     end
-  end
-
-  WISE_RECIPIENT_ID_REGEXP = /wise\.com\/recipients\/([\h-]{36})/
-
-  def normalize_wise_recipient_id
-    return unless wise_recipient_id_changed? && wise_recipient_id.present?
-
-    normalized = wise_recipient_id.strip
-
-    if normalized =~ WISE_RECIPIENT_ID_FORMAT
-      self.wise_recipient_id = normalized
-      return
-    end
-
-    match = WISE_RECIPIENT_ID_REGEXP.match(normalized)
-    self.wise_recipient_id = match[1] if match
   end
 
 end

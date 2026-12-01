@@ -45,15 +45,15 @@ class UserPolicy < ApplicationPolicy
     user.auditor? || record == user
   end
 
+  def edit_tax?
+    user.auditor? || record == user
+  end
+
   def edit_featurepreviews?
     user.auditor? || record == user
   end
 
   def edit_security?
-    user.auditor? || record == user
-  end
-
-  def pay?
     user.auditor? || record == user
   end
 
@@ -69,6 +69,10 @@ class UserPolicy < ApplicationPolicy
     user.auditor? || (record == user && user.admin_override_pretend?)
   end
 
+  def audit_log?
+    user.auditor?
+  end
+
   def admin_details?
     user.auditor?
   end
@@ -82,6 +86,10 @@ class UserPolicy < ApplicationPolicy
   end
 
   def admin_details_disbursements?
+    admin_details?
+  end
+
+  def admin_details_emails?
     admin_details?
   end
 
@@ -129,10 +137,6 @@ class UserPolicy < ApplicationPolicy
     user.admin? || record == user
   end
 
-  def toggle_sms_auth?
-    user.admin? || record == user
-  end
-
   def start_sms_auth_verification?
     user.admin? || record == user
   end
@@ -166,6 +170,10 @@ class UserPolicy < ApplicationPolicy
   end
 
   def suppress_card_locking?
+    user.admin?
+  end
+
+  def clear_card_locking_suppression?
     user.admin?
   end
 

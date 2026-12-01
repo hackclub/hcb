@@ -29,6 +29,7 @@
 #  column_id               :string
 #  event_id                :bigint           not null
 #  increase_id             :string
+#  ledger_id               :bigint           not null
 #  payment_recipient_id    :bigint
 #  user_id                 :bigint
 #
@@ -36,6 +37,7 @@
 #
 #  index_increase_checks_on_column_id             (column_id) UNIQUE
 #  index_increase_checks_on_event_id              (event_id)
+#  index_increase_checks_on_ledger_id             (ledger_id)
 #  index_increase_checks_on_payment_recipient_id  (payment_recipient_id)
 #  index_increase_checks_on_transaction_id        ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
 #  index_increase_checks_on_user_id               (user_id)
@@ -43,6 +45,7 @@
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class IncreaseCheck < ApplicationRecord
@@ -126,6 +129,10 @@ class IncreaseCheck < ApplicationRecord
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user, optional: true
 
   def payment_recipient_attributes
@@ -216,7 +223,7 @@ class IncreaseCheck < ApplicationRecord
   end
 
   validate do
-    if (address_line1.length + address_line2.length) > 50
+    if (address_line1.to_s.length + address_line2.to_s.length) > 50
       errors.add(:base, "Address line one and line two's combined length can not exceed 50 characters.")
     end
   end
@@ -367,6 +374,10 @@ class IncreaseCheck < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   def send_column!(idempotency_key = self.id.to_s)
     account_number_id = (event.column_account_number || event.create_column_account_number)&.column_id

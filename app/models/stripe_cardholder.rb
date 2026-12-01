@@ -42,7 +42,7 @@ class StripeCardholder < ApplicationRecord
   alias_method :authorizations, :stripe_authorizations
   alias_method :transactions, :stripe_authorizations
 
-  validates_uniqueness_of :stripe_id
+  validates_uniqueness_of :stripe_id, allow_nil: true, allow_blank: true
 
   validates :stripe_billing_address_line1, presence: true, on: :update
   validates :stripe_billing_address_city, presence: true, on: :update
@@ -64,6 +64,7 @@ class StripeCardholder < ApplicationRecord
   after_validation :update_cardholder_in_stripe, on: :update, if: -> { errors.none? }
 
   before_validation :set_default_billing_address
+  before_validation :clear_unsupported_phone_number
 
   def state
     return :success if remote_status == "active"
@@ -106,6 +107,12 @@ class StripeCardholder < ApplicationRecord
     country: "US"
   }.freeze
 
+  SMS_SUPPORTED = %w[+1 +44].freeze
+
+  def self.phone_number_supported?(phone_number)
+    Phonelib.parse(phone_number).e164.to_s.start_with?(*SMS_SUPPORTED)
+  end
+
   def default_billing_address?
     DEFAULT_BILLING_ADDRESS.all? do |key, value|
       self.public_send(:"address_#{key}") == value
@@ -121,14 +128,29 @@ class StripeCardholder < ApplicationRecord
   end
 
   def self.first_name(user)
-    clean_name(user.first_name(legal: true))
+    clean_name(user.first_name(legal: true), field: "legal first name")
   end
 
   def self.last_name(user)
-    clean_name(user.last_name(legal: true))
+    clean_name(user.last_name(legal: true), field: "legal last name")
   end
 
-  def self.clean_name(name)
+  # Stripe only accepts Latin letters in cardholder names. Accented Latin
+  # letters (é, ñ, ø) are fine since they get transliterated, but letters from
+  # other scripts (李, Иван) can't be, so tell the user which name to fix.
+  def self.ensure_latin_name!(name, field: "name")
+    non_latin = name.to_s.scan(/[\p{L}&&\P{Latin}]/).uniq
+    return if non_latin.none?
+
+    raise Errors::StripeInvalidNameError, <<~MSG.squish
+      Your #{field} has non-Latin characters (#{non_latin.first(3).join(", ")}).
+      Card names can only use Latin letters. Please update it in your settings.
+    MSG
+  end
+
+  def self.clean_name(name, field: "name")
+    ensure_latin_name!(name, field:)
+
     name = ActiveSupport::Inflector.transliterate(name || "")
 
     # Remove invalid characters
@@ -150,6 +172,13 @@ class StripeCardholder < ApplicationRecord
       method = :"address_#{key}"
       self.public_send(:"#{method}=", value) if self.public_send(method).blank?
     end
+  end
+
+  def clear_unsupported_phone_number
+    return if stripe_phone_number.blank?
+    return if StripeCardholder.phone_number_supported?(stripe_phone_number)
+
+    self.stripe_phone_number = nil
   end
 
   def update_cardholder_in_stripe

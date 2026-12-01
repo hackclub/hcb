@@ -122,6 +122,114 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe "#retryable?" do
+    let(:user) { create(:user) }
+
+    before do
+      create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    end
+
+    def report_with_failed_payout(payout_method)
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, currency: payout_method.currency)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+      report
+    end
+
+    it "is true for a failed payout to a supported method" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+
+    it "is false when the payout has not failed" do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = create(:reimbursement_report, user:)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled)
+
+      expect(report).not_to be_retryable
+    end
+
+    it "is false once the payout method has been removed" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = report_with_failed_payout(payout_method)
+
+      payout_method.archive!
+
+      expect(report.reload).not_to be_retryable
+    end
+
+    it "is true for a Wise payout, which the admin button excludes separately" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build(:wise_transfer_payout_method_details))
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+  end
+
+  describe "submitting" do
+    let(:user) { create(:user) }
+    let(:report) do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      create(:reimbursement_report, user:)
+    end
+
+    def add_expense(**attributes)
+      expense = report.expenses.create!(value: 12.34, memo: "Stickers", **attributes)
+      ReceiptService::Create.new(
+        receiptable: expense,
+        uploader: user,
+        attachments: [file_fixture("receipt.png")],
+        upload_method: :receipts_page
+      ).run!
+      expense
+    end
+
+    it "requires every expense to have a category" do
+      add_expense(category: "Project Supplies")
+      uncategorized = add_expense
+
+      expect(report.missing_categories?).to be(true)
+      expect(report.may_mark_submitted?).to be(false)
+
+      uncategorized.update!(category: "Prizes")
+
+      expect(report.missing_categories?).to be(false)
+      expect(report.may_mark_submitted?).to be(true)
+    end
+
+    context "when the payout method is a Wise transfer in an unsupported currency" do
+      let(:report) do
+        details = create(:wise_transfer_payout_method_details, currency: "CNY", account_type: "alipay", allow_unsupported_recipient: true)
+        user.personal_legal_entity.payout_methods.create!(default: true, details:)
+        create(:reimbursement_report, user:, currency: "CNY")
+      end
+
+      it "can't be submitted as a new report" do
+        add_expense(category: "Project Supplies")
+
+        expect(report.unsupported_payout_method?).to be(true)
+        expect(report.may_mark_submitted?).to be(false)
+      end
+
+      it "doesn't block a report that was already submitted" do
+        add_expense(category: "Project Supplies")
+        report.update_columns(aasm_state: "reimbursement_requested")
+
+        expect(report.unsupported_payout_method?).to be(false)
+        expect(report.may_mark_submitted?).to be(true)
+      end
+    end
+
+    it "does not require a category on fees" do
+      add_expense(category: "Project Supplies")
+      report.expenses.create!(value: 1, memo: "Wise fee", type: Reimbursement::Expense::Fee.name)
+
+      expect(report.missing_categories?).to be(false)
+    end
+  end
+
   describe "the invitation email" do
     it "is sent when somebody else invited the user" do
       inviter = create(:user)
@@ -146,6 +254,63 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect {
         create(:reimbursement_report, user: create(:user), event: nil, inviter: nil)
       }.not_to have_enqueued_mail(ReimbursementMailer, :invitation)
+    end
+  end
+
+  describe "#expenses_missing_category" do
+    it "returns non-fee expenses without a category" do
+      report = create(:reimbursement_report)
+      uncategorized = create(:reimbursement_expense, report:, category: nil)
+      create(:reimbursement_expense, report:, category: "Software")
+
+      expect(report.expenses_missing_category).to contain_exactly(uncategorized)
+      expect(report.missing_categories?).to be(true)
+      expect(uncategorized.missing_category?).to be(true)
+    end
+
+    it "is empty when every expense has a category" do
+      report = create(:reimbursement_report)
+      create(:reimbursement_expense, report:, category: "Travel")
+
+      expect(report.expenses_missing_category).to be_empty
+      expect(report.missing_categories?).to be(false)
+    end
+  end
+  describe "#convert_to_wise_transfer!" do
+    let(:user) { create(:user) }
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:report) do
+      user.personal_legal_entity.payout_methods.create!(
+        default: true,
+        details: LegalEntity::PayoutMethod::WiseTransfer.new(
+          address_line1: "1 Main St", address_city: "London", address_state: "England",
+          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP"
+        )
+      )
+      create(:reimbursement_report, user:, event:, currency: "GBP", aasm_state: :reimbursement_requested)
+    end
+
+    before do
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+      allow(WiseTransfer).to receive(:generate_quote) { |money| Money.from_amount(money.amount * 2, "USD") }
+    end
+
+    it "copies the expenses' receipts onto the Wise transfer's ledger item" do
+      expense = report.expenses.create!(value: 12.34, memo: "Stickers", aasm_state: :approved)
+      ReceiptService::Create.new(
+        receiptable: expense,
+        uploader: user,
+        attachments: [file_fixture("receipt.png")],
+        upload_method: :receipts_page
+      ).run!
+
+      wise_transfer = report.convert_to_wise_transfer!(as: user)
+
+      expect(report.reload).to be_rejected
+      hcb_code = wise_transfer.local_hcb_code.reload
+      expect(hcb_code.ledger_item).to be_present
+      expect(hcb_code.ledger_item.receipts.count).to eq(1)
+      expect(Receipt.where(receiptable: hcb_code)).to be_empty
     end
   end
 end
