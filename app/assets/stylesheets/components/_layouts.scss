@@ -95,8 +95,7 @@
 // Below 1024px the sidebar is the usual drawer, so none of this applies there.
 // Doubled up with `.admin-app` to beat `.pop`'s display on the expand button.
 .admin-app .admin-app__sidebar-edge,
-.admin-app .admin-app__expand,
-.admin-app .admin-app__collapse-pin {
+.admin-app .admin-app__expand {
   display: none;
 }
 
@@ -131,21 +130,13 @@
       position: fixed;
       top: 0;
       left: 0;
-      width: 0.75rem;
+      width: 0.5rem;
       height: 100dvh;
       // Under the sidebar, which covers it once peeked.
       z-index: 9;
     }
 
     .admin-app__expand {
-      display: inline-flex;
-    }
-
-    .admin-app__collapse-hide {
-      display: none;
-    }
-
-    .admin-app__collapse-pin {
       display: inline-flex;
     }
   }
@@ -156,10 +147,6 @@
 
   &:hover {
     background: rgba(200, 200, 200, 0.2);
-  }
-
-  .admin-app__collapse-hide {
-    display: inline-flex;
   }
 
   svg {

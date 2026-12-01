@@ -2,14 +2,18 @@ import { Controller } from '@hotwired/stimulus'
 
 const COOKIE = 'admin_sidebar_collapsed'
 const DESKTOP = '(min-width: 1024px)'
-// Grace period before a peeked sidebar hides, so brushing past its edge
-// (or crossing into a menu it opened) doesn't flicker it shut.
-const UNPEEK_DELAY = 200
+// How long the pointer has to rest on the window's left edge before the
+// sidebar peeks, so sweeping past it (to the browser's back button, another
+// window, a table's first column) doesn't throw the sidebar over the page.
+const PEEK_DELAY = 350
+// Grace period before a peeked sidebar hides, so overshooting its edge
+// doesn't snap it shut.
+const UNPEEK_DELAY = 300
 
 // Lets admins collapse the sidebar on desktop. The layout renders the
 // collapsed state from a cookie so pages load without a flash; while
-// collapsed, hovering the left edge of the window peeks the sidebar over the
-// page until the pointer leaves it. Mobile keeps the sidebar controller's
+// collapsed, resting the pointer on the left edge of the window peeks the
+// sidebar over the page until the pointer leaves it. Mobile keeps the sidebar controller's
 // drawer, and these classes only take effect at desktop widths.
 export default class extends Controller {
   static targets = ['sidebar', 'collapseButton', 'expandButton']
@@ -21,6 +25,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.cancelPeek()
     this.stopTracking()
   }
 
@@ -32,6 +37,7 @@ export default class extends Controller {
     this.element.classList.add(this.collapsedClass)
     this.hide()
     this.persist(true)
+    this.syncLabel()
     this.expandButtonTarget.focus()
   }
 
@@ -39,7 +45,19 @@ export default class extends Controller {
     this.element.classList.remove(this.collapsedClass)
     this.hide()
     this.persist(false)
+    this.syncLabel()
     this.collapseButtonTarget.focus()
+  }
+
+  peekSoon(event) {
+    // A held button means a drag or text selection is passing through.
+    if (event.buttons) return
+    this.cancelPeek()
+    this.peekTimer = setTimeout(() => this.peek(), PEEK_DELAY)
+  }
+
+  cancelPeek() {
+    clearTimeout(this.peekTimer)
   }
 
   peek() {
@@ -81,6 +99,14 @@ export default class extends Controller {
     this.cancelUnpeek()
     document.removeEventListener('mousemove', this.track)
     document.documentElement.removeEventListener('mouseleave', this.unpeek)
+  }
+
+  // While collapsed the button only shows on a peek, where it pins the sidebar.
+  syncLabel() {
+    this.collapseButtonTarget.setAttribute(
+      'aria-label',
+      this.collapsed ? 'Keep sidebar open' : 'Hide sidebar'
+    )
   }
 
   get collapsed() {

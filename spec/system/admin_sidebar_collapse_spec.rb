@@ -30,6 +30,14 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
   end
 
   def hover_left_edge = move_mouse(x: 2)
+
+  # Clicks land on coordinates, so let the sidebar finish sliding in first.
+  def wait_for_sidebar_in_place
+    page.document.synchronize do
+      left = page.evaluate_script("document.getElementById('sidebar').getBoundingClientRect().left")
+      raise Capybara::ExpectationNotMet, "sidebar still sliding" unless left.zero?
+    end
+  end
   def leave_sidebar = move_mouse(x: 900)
 
   it "collapses, peeks on hover, and remembers the choice across pages" do
@@ -42,8 +50,9 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     expect(page).to have_css("#sidebar", visible: :hidden)
 
     hover_left_edge
-    expect(main[:class]).to include("admin-app--sidebar-peek")
+    expect(page).to have_css("main.admin-app--sidebar-peek")
     expect(page).to have_css("#sidebar", visible: true)
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Keep sidebar open']")
 
     leave_sidebar
     expect(page).to have_no_css("main.admin-app--sidebar-peek")
@@ -64,9 +73,23 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     visit events_admin_index_path
 
     hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
     find("[data-admin-sidebar-target=collapseButton]").click
 
     expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+    expect(main[:class]).not_to include("admin-app--sidebar-peek")
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Hide sidebar']")
+  end
+
+  it "doesn't peek when the pointer only sweeps past the edge" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+
+    hover_left_edge
+    leave_sidebar
+    sleep 0.5 # longer than the peek delay
+
     expect(main[:class]).not_to include("admin-app--sidebar-peek")
   end
 
@@ -77,6 +100,7 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
 
     expect(page).to have_no_css(".admin-app__expand", visible: true)
     hover_left_edge
+    sleep 0.5 # longer than the peek delay
     expect(main[:class]).not_to include("admin-app--sidebar-peek")
   end
 end

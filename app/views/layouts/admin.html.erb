@@ -19,15 +19,15 @@
       data-admin-sidebar-collapsed-class="admin-app--sidebar-collapsed"
       data-admin-sidebar-peek-class="admin-app--sidebar-peek">
       <%# While the sidebar is collapsed on desktop, hovering this strip along the window's left edge peeks it. %>
-      <div class="admin-app__sidebar-edge" data-action="mouseenter->admin-sidebar#peek" aria-hidden="true"></div>
+      <div class="admin-app__sidebar-edge" data-action="mouseenter->admin-sidebar#peekSoon mouseleave->admin-sidebar#cancelPeek" aria-hidden="true"></div>
       <button
         type="button"
-        class="admin-app__expand fixed top-4 pop left-4 z-10 backdrop-blur-xl"
+        class="admin-app__expand fixed top-4 pop left-4 z-10 backdrop-blur-xl tooltipped tooltipped--e"
         data-admin-sidebar-target="expandButton"
-        data-action="click->admin-sidebar#expand mouseenter->admin-sidebar#peek"
+        data-action="admin-sidebar#expand"
         aria-label="Show sidebar"
         aria-controls="sidebar">
-        <%= inline_icon "menu" %>
+        <%= inline_icon "sidebar" %>
       </button>
       <div data-controller="sidebar">
         <button
@@ -56,12 +56,12 @@
               <span class="text-xl font-bold">HCB Admin</span>
               <button
                 type="button"
-                class="admin-app__collapse hidden lg:inline-flex ml-auto p-1 rounded-lg border-none bg-transparent text-muted cursor-pointer"
+                class="admin-app__collapse hidden lg:inline-flex ml-auto p-0.5 rounded-lg border-none bg-transparent text-muted cursor-pointer tooltipped tooltipped--w"
                 data-admin-sidebar-target="collapseButton"
                 data-action="admin-sidebar#toggle"
+                aria-label="<%= sidebar_collapsed ? "Keep sidebar open" : "Hide sidebar" %>"
                 aria-controls="sidebar">
-                <span class="admin-app__collapse-hide tooltipped tooltipped--w" aria-label="Hide sidebar"><%= inline_icon "view-back", size: 24 %></span>
-                <span class="admin-app__collapse-pin tooltipped tooltipped--w" aria-label="Keep sidebar open"><%= inline_icon "pin", size: 24 %></span>
+                <%= inline_icon "sidebar", size: 28 %>
               </button>
             </div>
 
