@@ -31,7 +31,10 @@ RSpec.describe AdminController, type: :controller do
         WiseTransfer.new(**common_attrs, **address_attrs, currency: "USD", quoted_usd_amount_cents: 5_500)
       end
 
-    record.save!(validate: false) unless record.persisted?
+    unless record.persisted?
+      record.run_callbacks(:validation) { true } # fills in columns such as ledger_id, without the validators
+      record.save!(validate: false)
+    end
     record
   end
 
