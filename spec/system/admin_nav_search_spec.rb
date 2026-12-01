@@ -54,6 +54,24 @@ RSpec.describe "Searching the admin sidebar", type: :system do
     expect(page).to have_no_text("No matching pages")
     expect(visible_links).to eq(all_links)
 
+    # Shift+/ focuses the search, but not while typing in another field.
+    # Cuprite sends the "?" character as its own event after keydown, so it would land in the newly
+    # focused field. Browsers drop it once keydown is cancelled, so dispatch keydown on its own.
+    canceled = page.evaluate_script(<<~JS)
+      !document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true, cancelable: true }))
+    JS
+    expect(canceled).to be(true)
+    expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
+
+    page.execute_script(<<~JS)
+      const other = document.createElement("input")
+      other.id = "other-input"
+      document.querySelector("#main").prepend(other)
+    JS
+    find("#other-input").send_keys("?")
+    expect(find("#other-input").value).to eq("?")
+    expect(page).to have_css("#other-input:focus")
+
     search.fill_in(with: "ledger items")
     search.send_keys(:enter)
     expect(page).to have_current_path(ledger_items_admin_index_path, ignore_query: true)
