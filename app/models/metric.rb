@@ -115,7 +115,7 @@ class Metric < ApplicationRecord
   end
 
   def self.year
-    2025
+    2026
   end
 
 end

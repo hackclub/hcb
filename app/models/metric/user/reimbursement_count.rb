@@ -29,7 +29,7 @@ class Metric
       include Subject
 
       def calculate
-        user.reimbursement_reports.where(aasm_state: %i[submitted reimbursement_requested reimbursement_approved reimbursed]).count
+        user.reimbursement_reports.where(aasm_state: %i[submitted reimbursement_requested reimbursement_approved reimbursed]).where("EXTRACT(YEAR FROM submitted_at) = ?", Metric.year).count
       end
 
     end

@@ -28,6 +28,10 @@ class Metric
     class SpendingByLocation < Metric
       include AppWide
 
+      # Every location is geocoded one Mapbox request at a time, and a year has
+      # thousands of them. Wrapped only needs the top few, so stop there.
+      LIMIT = 10
+
       def calculate
         RawStripeTransaction.select(
           "CASE
@@ -70,6 +74,7 @@ class Metric
           END"
                             )
                             .order(Arel.sql("SUM(amount_cents) * -1 DESC"))
+                            .limit(LIMIT)
                             .each_with_object({}) { |item, hash| hash[self.geocode(item[:location])] = item[:amount_spent] }
 
       end
