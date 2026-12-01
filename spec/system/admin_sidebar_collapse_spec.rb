@@ -1,0 +1,82 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Collapsing the admin sidebar", type: :system do
+  let(:user) { create(:user, :make_admin) }
+  let(:main) { find("main.admin-app") }
+
+  before do
+    # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite. Re-calling
+    # `driven_by :cuprite` keeps the session the shared hook already opened, so use a driver of our own.
+    Capybara.register_driver(:cuprite_admin_sidebar) do |app|
+      Capybara::Cuprite::Driver.new(
+        app,
+        window_size: [1400, 900],
+        timeout: 15,
+        process_timeout: 60,
+        js_errors: false,
+        url_whitelist: [/\Ahttp:\/\/127\.0\.0\.1:\d+\//],
+      )
+    end
+    Capybara.current_driver = :cuprite_admin_sidebar
+    allow_any_instance_of(ApplicationController).to receive(:find_current_session)
+      .and_return(create(:user_session, user:, expiration_at: 1.day.from_now, verified: true))
+    allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
+  end
+
+  def move_mouse(x:, y: 450)
+    page.driver.browser.mouse.move(x:, y:)
+  end
+
+  def hover_left_edge = move_mouse(x: 2)
+  def leave_sidebar = move_mouse(x: 900)
+
+  it "collapses, peeks on hover, and remembers the choice across pages" do
+    visit events_admin_index_path
+    expect(page).to have_no_css(".admin-app__expand", visible: true)
+
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(main[:class]).to include("admin-app--sidebar-collapsed")
+    expect(page).to have_css(".admin-app__expand", visible: true)
+    expect(page).to have_css("#sidebar", visible: :hidden)
+
+    hover_left_edge
+    expect(main[:class]).to include("admin-app--sidebar-peek")
+    expect(page).to have_css("#sidebar", visible: true)
+
+    leave_sidebar
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css("#sidebar", visible: :hidden)
+
+    visit users_admin_index_path
+    expect(main[:class]).to include("admin-app--sidebar-collapsed")
+
+    find(".admin-app__expand").click
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+
+    visit events_admin_index_path
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+  end
+
+  it "pins the sidebar open from a peek" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+
+    hover_left_edge
+    find("[data-admin-sidebar-target=collapseButton]").click
+
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+    expect(main[:class]).not_to include("admin-app--sidebar-peek")
+  end
+
+  it "doesn't peek on narrow screens" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    page.driver.resize(800, 900)
+    visit events_admin_index_path
+
+    expect(page).to have_no_css(".admin-app__expand", visible: true)
+    hover_left_edge
+    expect(main[:class]).not_to include("admin-app--sidebar-peek")
+  end
+end

@@ -24,5 +24,18 @@ RSpec.describe AdminController, type: :controller do
       expect(frame["src"]).to eq(nav_admin_index_path(title: "Organizations"))
       expect(frame["target"]).to eq("_top")
     end
+
+    it "renders the sidebar expanded by default" do
+      get :events
+
+      expect(page.at_css("main.admin-app")["class"]).not_to include("admin-app--sidebar-collapsed")
+    end
+
+    it "renders the sidebar collapsed when the admin collapsed it" do
+      request.cookies[:admin_sidebar_collapsed] = "1"
+      get :events
+
+      expect(page.at_css("main.admin-app")["class"]).to include("admin-app--sidebar-collapsed")
+    end
   end
 end

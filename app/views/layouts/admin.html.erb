@@ -12,7 +12,23 @@
     <% title = content_for?(:title) ? yield(:title) : nil %>
     <% nav = Admin::Nav.new(page_title: title) %>
 
-    <main class="app flex flex-col lg:flex-row gap-0 w-full">
+    <% sidebar_collapsed = cookies[:admin_sidebar_collapsed] == "1" %>
+    <main
+      class="app admin-app flex flex-col lg:flex-row gap-0 w-full <%= "admin-app--sidebar-collapsed" if sidebar_collapsed %>"
+      data-controller="admin-sidebar"
+      data-admin-sidebar-collapsed-class="admin-app--sidebar-collapsed"
+      data-admin-sidebar-peek-class="admin-app--sidebar-peek">
+      <%# While the sidebar is collapsed on desktop, hovering this strip along the window's left edge peeks it. %>
+      <div class="admin-app__sidebar-edge" data-action="mouseenter->admin-sidebar#peek" aria-hidden="true"></div>
+      <button
+        type="button"
+        class="admin-app__expand fixed top-4 pop left-4 z-10 backdrop-blur-xl"
+        data-admin-sidebar-target="expandButton"
+        data-action="click->admin-sidebar#expand mouseenter->admin-sidebar#peek"
+        aria-label="Show sidebar"
+        aria-controls="sidebar">
+        <%= inline_icon "menu" %>
+      </button>
       <div data-controller="sidebar">
         <button
           class="fixed top-4 pop left-4 z-10 lg:hidden backdrop-blur-xl"
@@ -28,12 +44,25 @@
           class="sidebar--overlay lg:hidden overlay--hidden"
           data-action="click->sidebar#close">
         </div>
-        <aside class="sidebar select-none" id="sidebar" data-sidebar-target="sidebar">
+        <aside
+          class="sidebar select-none"
+          id="sidebar"
+          data-sidebar-target="sidebar"
+          data-admin-sidebar-target="sidebar">
           <div class="sidebar--scroll-container">
             <div class="flex items-center gap-3 mb-2 pt-4">
               <%= render "application/logo" %>
               <span class="-mx-1.5 text-xl opacity-40">/</span>
               <span class="text-xl font-bold">HCB Admin</span>
+              <button
+                type="button"
+                class="admin-app__collapse hidden lg:inline-flex ml-auto p-1 rounded-lg border-none bg-transparent text-muted cursor-pointer"
+                data-admin-sidebar-target="collapseButton"
+                data-action="admin-sidebar#toggle"
+                aria-controls="sidebar">
+                <span class="admin-app__collapse-hide tooltipped tooltipped--w" aria-label="Hide sidebar"><%= inline_icon "view-back", size: 24 %></span>
+                <span class="admin-app__collapse-pin tooltipped tooltipped--w" aria-label="Keep sidebar open"><%= inline_icon "pin", size: 24 %></span>
+              </button>
             </div>
 
             <div class="dock flex mt-4">
@@ -68,7 +97,7 @@
         </aside>
       </div>
 
-      <article class="flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
+      <article class="admin-app__content flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
         <%= render(partial: "admin/flash") %>
         <%# Tables scroll sideways inside `.table-scroll`, so they don't need the viewport cap.
             Clip rather than scroll here: a scroll container would stop `.table-footer`

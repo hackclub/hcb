@@ -91,6 +91,82 @@
   }
 }
 
+// The admin layout can collapse its sidebar on desktop (admin_sidebar_controller).
+// Below 1024px the sidebar is the usual drawer, so none of this applies there.
+// Doubled up with `.admin-app` to beat `.pop`'s display on the expand button.
+.admin-app .admin-app__sidebar-edge,
+.admin-app .admin-app__expand,
+.admin-app .admin-app__collapse-pin {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .admin-app__content {
+    transition: padding-left 0.3s;
+  }
+
+  .admin-app--sidebar-collapsed {
+    .sidebar {
+      left: -18rem !important;
+      // Hidden from tabbing and assistive tech once it has slid away.
+      visibility: hidden;
+      transition:
+        left 0.3s,
+        visibility 0s 0.3s;
+    }
+
+    &.admin-app--sidebar-peek .sidebar {
+      left: 0 !important;
+      visibility: visible;
+      transition: left 0.3s;
+    }
+
+    .admin-app__content {
+      // Clears the expand button in the top-left corner.
+      padding-left: 3rem;
+    }
+
+    .admin-app__sidebar-edge {
+      display: block;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0.75rem;
+      height: 100dvh;
+      // Under the sidebar, which covers it once peeked.
+      z-index: 9;
+    }
+
+    .admin-app__expand {
+      display: inline-flex;
+    }
+
+    .admin-app__collapse-hide {
+      display: none;
+    }
+
+    .admin-app__collapse-pin {
+      display: inline-flex;
+    }
+  }
+}
+
+.admin-app__collapse {
+  transition: background 0.2s;
+
+  &:hover {
+    background: rgba(200, 200, 200, 0.2);
+  }
+
+  .admin-app__collapse-hide {
+    display: inline-flex;
+  }
+
+  svg {
+    fill: currentColor;
+  }
+}
+
 .user-menu-trigger {
   display: flex;
   align-items: center;
