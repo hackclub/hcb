@@ -87,6 +87,15 @@ $palette: (
     var(--shadow-border), 0 1px 1px rgba(0, 0, 0, 0.02),
     0 8px 16px -4px rgba(0, 0, 0, 0.04), 0 24px 32px -8px rgba(0, 0, 0, 0.06);
 
+  // Radius scale, by role:
+  //   sm   tiny chips, tags, keycaps, small images
+  //   lg   rows nested inside a rounded container (menu items, list rows,
+  //        segmented-control items), code blocks, tooltips
+  //   xl   controls (buttons, inputs, .pop, dropzones, option tiles) and
+  //        surfaces (cards, tables, callouts, menus, popovers)
+  //   2xl  modals and sheets
+  //   9999px for pills and avatars
+  // md is legacy; prefer one of the above.
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;

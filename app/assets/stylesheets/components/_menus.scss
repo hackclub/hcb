@@ -95,7 +95,7 @@
   // Because pseudo elements don't work with inputs
   input[type='submit'].menu__action:hover {
     @include gradient(info);
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
   }
 
   .menu__toggle--arrowless &,
