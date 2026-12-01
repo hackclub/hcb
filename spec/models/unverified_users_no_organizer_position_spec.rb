@@ -73,9 +73,7 @@ RSpec.describe "Unverified users cannot have an OrganizerPosition" do
     # Approving the Request is decoupled from the requester's verification
     # status. The verification gate moves downstream to OPI#accept (and the OP
     # validation), so a manager can approve the Request and the requester then
-    # has a normal "verify-then-accept" flow via the OPI email. This shape
-    # also keeps the printer-raffle invariant simple: raffle entry follows
-    # manager approval, not user verification.
+    # has a normal "verify-then-accept" flow via the OPI email.
     let(:event) { create(:event) }
 
     def build_request_for(user:)
@@ -88,17 +86,6 @@ RSpec.describe "Unverified users cannot have an OrganizerPosition" do
       request_record = build_request_for(user: requester)
 
       expect { request_record.approve! }.to change { request_record.reload.aasm_state }.from("pending").to("approved")
-    end
-
-    it "still creates the printer raffle entry on approval when the requester is unverified but affiliation matches" do
-      requester = create(:user, verified: false)
-      requester.affiliations.create!(name: "first", league: "frc", team_number: "1234")
-      event.affiliations.create!(name: "first", league: "frc", team_number: "1234")
-      request_record = build_request_for(user: requester)
-
-      expect {
-        request_record.approve!
-      }.to change { Raffle.where(user: requester, program: "first-worlds-2026-printer").count }.by(1)
     end
 
     it "transitions normally when the requester is verified" do

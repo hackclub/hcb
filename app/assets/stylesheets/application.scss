@@ -133,15 +133,13 @@ table {
 
 tr,
 .visual-table-row {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.0625);
-  border-bottom-width: 0.5px;
+  border-bottom: 0.5px solid var(--table-border);
 
   a {
     color: map-get($palette, slate);
   }
 
   thead & {
-    border-bottom: 2px solid rgba(0, 0, 0, 0.05);
     background-color: rgba(0, 0, 0, 0.01);
   }
 }

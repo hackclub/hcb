@@ -450,7 +450,6 @@ module Reimbursement
           allow_unsupported_recipient: true, # already approved, so let it through
         )
 
-        comments.create!(content: "Converted to Wise transfer by @#{as.email} for processing: #{Rails.application.routes.url_helpers.hcb_code_url(transfer.local_hcb_code)}", user: User.system_user)
         transfer.local_hcb_code.comments.create!(content: "Created from reimbursement report #{Rails.application.routes.url_helpers.reimbursement_report_url(hashid)}", user: User.system_user)
 
         mark_rejected!(skip_mailer: true)
@@ -458,13 +457,16 @@ module Reimbursement
         transfer
       end
 
-      # The receipts belong on the transfer's ledger item, which only exists
-      # once its pending transaction commits, so copy them after the
-      # transaction above.
+      # The transfer's ledger item only exists once its pending transaction
+      # commits, so the comment linking to it and the receipts that belong on it
+      # both wait until after the transaction above.
+      ledger_item = wise_transfer.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
+      comments.create!(content: "Converted to Wise transfer by @#{as.email} for processing: #{Rails.application.routes.url_helpers.ledger_item_url(ledger_item)}", user: User.system_user)
+
       expenses.each do |expense|
         expense.receipts.each do |receipt|
           ::ReceiptService::Create.new(
-            receiptable: wise_transfer.reload_ledger_item, # the association was cached as nil while the transfer's pending transaction was being created
+            receiptable: ledger_item,
             uploader: as,
             attachments: [receipt.file.blob],
             upload_method: :duplicate
@@ -473,6 +475,24 @@ module Reimbursement
       end
 
       wise_transfer
+    end
+
+    # Whether a failed payout can be sent again by settling its holding so the
+    # nightly job picks it up. A removed (archived) method is treated like a
+    # missing one: the report still points at it until the user saves new
+    # payout info, and the nightly job would otherwise pay out to it.
+    #
+    # This diverges from Reimbursement::ReportsController#retry on purpose:
+    # Wise payouts are retryable (resaving Wise info resubmits them through
+    # the nightly job like any other method), but the admin "Retry payout"
+    # button isn't allowed for them yet, so the controller refuses Wise on
+    # top of these checks rather than this method claiming Wise reports
+    # can't be retried.
+    def retryable?
+      return false unless payout_holding&.failed?
+      return false if payout_method.blank? || payout_method.unsupported? || payout_method.archived?
+
+      true
     end
 
     private
