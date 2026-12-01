@@ -170,6 +170,7 @@
             <th>Description</th>
             <th>Period</th>
             <th class="text-right">Amount</th>
+            <th><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -183,6 +184,9 @@
               </td>
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
               <td class="text-right"><%= render_money invoice.amount_cents %></td>
+              <td class="text-right">
+                <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
+              </td>
             </tr>
           <% end %>
         </tbody>
