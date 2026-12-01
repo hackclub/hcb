@@ -62,6 +62,23 @@
   </div>
 </div>
 
+<% if @failed_payments_count.positive? %>
+  <div class="card border b--warning warning flex items-center justify-between gap-4 p-4 mb-4">
+    <span class="flex items-center gap-2">
+      <%= inline_icon "important", size: 32, class: "shrink-0" %>
+      <span>
+        <strong>Action required:</strong>
+        <%= @failed_payments_count == 1 ? "A payment" : "#{@failed_payments_count} payments" %> failed to send.
+        Update your payout method to reattempt <%= @failed_payments_count == 1 ? "it" : "them" %>.
+      </span>
+    </span>
+    <%= link_to settings_payouts_path(legal_entity_id: @legal_entity.id), class: "bold nowrap flex items-center gap-1" do %>
+      Update payout method
+      <%= inline_icon "view-forward" %>
+    <% end %>
+  </div>
+<% end %>
+
 <% if @contractor_positions.any? %>
   <% if @tax_form_required %>
     <div class="card border b--warning warning flex items-center justify-between gap-4 p-4 mb-4">
@@ -225,7 +242,7 @@
           <tr class="clickable">
             <td>
               <span class="ml0 badge bg-<%= payment.state_color %>">
-                <%= payment.aasm_state.humanize %>
+                <%= payment.state_text %>
               </span>
             </td>
             <td><%= format_date payment.created_at %></td>

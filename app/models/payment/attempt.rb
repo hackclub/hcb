@@ -98,8 +98,14 @@ class Payment
       end
 
       event :mark_failed do
-        transitions from: [:pending, :sent], to: :failed
-        after do |reason: nil|
+        transitions from: [:pending, :under_review, :sent], to: :failed
+        after do |options = {}|
+          reason = options[:reason]
+
+          # If this attempt transitioned directly from under_review,
+          # the payment still needs to be bumped to sent.
+          payment.mark_sent!(notify: false) if payment.under_review?
+
           Payment::AttemptMailer.with(attempt: self).failed_creator.deliver_later
           Payment::AttemptMailer.with(attempt: self, reason:).failed_payee.deliver_later
         end

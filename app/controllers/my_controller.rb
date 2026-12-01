@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class MyController < ApplicationController
-  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed] # do not force pundit
+  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :pay_icon, :feed] # do not force pundit
   skip_before_action :signed_in_user, only: [:cards, :reimbursements]
   before_action :signed_in_or_unverified_user, only: [:cards, :reimbursements]
   before_action :set_reimbursement_reports, only: [:reimbursements, :reimbursements_section, :reimbursements_icon]
@@ -153,6 +153,12 @@ class MyController < ApplicationController
     render :reimbursements_icon, layout: false
   end
 
+  def pay_icon
+    @failed_payments_count = current_user.payments_received.awaiting_retry.count
+
+    render :pay_icon, layout: false
+  end
+
   def payroll
     @jobs = current_user.jobs
     @payout_method = current_user.default_payout_method&.details
@@ -173,6 +179,8 @@ class MyController < ApplicationController
     @payout_method = @legal_entity.default_payout_method
 
     all_payments = @legal_entity.payments
+
+    @failed_payments_count = all_payments.awaiting_retry.count
 
     @stats = {
       deposited: all_payments.where(aasm_state: "successful").sum(:amount_cents),

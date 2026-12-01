@@ -69,6 +69,7 @@ module UsersHelper
         path: my_pay_path,
         icon: "payment",
         tooltip: "See payments made to you",
+        async_badge: my_pay_icon_path,
         selected: selected == :pay
       }
     end

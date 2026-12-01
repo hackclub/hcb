@@ -194,6 +194,37 @@ RSpec.describe Payment::Attempt, type: :model do
       it "accepts an optional reason" do
         expect { attempt.mark_failed!(reason: "Receipt is insufficient for this payment") }.not_to raise_error
       end
+
+      it "passes the reason to the failed_payee mailer" do
+        attempt.mark_failed!(reason: "Account closed")
+        expect(Payment::AttemptMailer).to have_received(:with).with(attempt:, reason: "Account closed")
+      end
+
+      it "leaves the payment's state alone when the attempt was already sent" do
+        attempt.payment.update_columns(aasm_state: "sent")
+        attempt.mark_failed!
+        expect(attempt.payment.reload).to be_sent
+      end
+
+      context "when the attempt fails while under review" do
+        let(:attempt) { create(:payment_attempt, aasm_state: "under_review") }
+
+        before do
+          attempt.payment.update_columns(aasm_state: "under_review")
+          allow(PaymentMailer).to receive(:with).and_return(double.as_null_object)
+        end
+
+        it "moves the payment to sent so it can be retried" do
+          attempt.mark_failed!
+          expect(attempt).to be_failed
+          expect(attempt.payment.reload).to be_sent
+        end
+
+        it "does not send the payment's sent email" do
+          attempt.mark_failed!
+          expect(PaymentMailer).not_to have_received(:with)
+        end
+      end
     end
   end
 
