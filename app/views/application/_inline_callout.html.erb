@@ -2,7 +2,7 @@
 
 <% color = type == "error" ? "primary" : type %>
 
-<div class="card border b--<%= color %> <%= color %> flex items-center justify-between gap-4 p-4 mb-4 <%= local_assigns[:class] %>">
+<div class="card border b--<%= color %> <%= color %> flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4 p-4 mb-4 <%= local_assigns[:class] %>">
   <span class="flex items-center gap-2">
     <%= inline_icon icon, size: 32, class: "shrink-0" %>
     <span>
@@ -14,12 +14,12 @@
   </span>
   <% if action_label.present? && action_path.present? %>
     <% if action_method.to_sym == :get %>
-      <%= link_to action_path, class: "bold nowrap flex items-center gap-1" do %>
+      <%= link_to action_path, class: "bold nowrap flex items-center gap-1 shrink-0 ml-10 sm:ml-0" do %>
         <%= action_label %>
         <%= inline_icon "view-forward" %>
       <% end %>
     <% else %>
-      <%= button_to action_path, method: action_method, params: action_params, class: "link-button !no-underline !font-bold nowrap !flex items-center gap-1", form_class: "shrink-0" do %>
+      <%= button_to action_path, method: action_method, params: action_params, class: "link-button !no-underline !font-bold nowrap !flex items-center gap-1", form_class: "shrink-0 ml-10 sm:ml-0" do %>
         <%= action_label %>
         <%= inline_icon "view-forward" %>
       <% end %>

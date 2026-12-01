@@ -65,9 +65,12 @@
 <% if @failed_payments_count.positive? || @other_failed_legal_entities.any? %>
   <% other_failed_links = to_sentence(@other_failed_legal_entities.map { |le| link_to le.display_name, my_pay_path(legal_entity_id: le.id), class: "bold" }) %>
   <% if @failed_payments_count.positive? %>
-    <% action_label, action_path = "Update payout method", settings_payouts_path(legal_entity_id: @legal_entity.id) %>
+    <% action_label = "Update payout method" %>
+    <% action_path = settings_payouts_path(legal_entity_id: @legal_entity.id) %>
   <% elsif @other_failed_legal_entities.one? %>
-    <% action_label, action_path = "Switch to #{@other_failed_legal_entities.first.display_name}", my_pay_path(legal_entity_id: @other_failed_legal_entities.first.id) %>
+    <% switch_to = @other_failed_legal_entities.first %>
+    <% action_label = "Switch to #{switch_to.display_name}" %>
+    <% action_path = my_pay_path(legal_entity_id: switch_to.id) %>
   <% end %>
   <%= render "application/inline_callout", title: "Action required:", action_label:, action_path: do %>
     <% if @failed_payments_count.positive? %>
