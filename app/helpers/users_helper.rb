@@ -186,7 +186,7 @@ module UsersHelper
   end
 
   def user_mention(user, default_name: "No User", click_to_mention: false, comment_mention: false, default_image: nil, **options)
-    name = content_tag :span, (user&.initial_name || default_name)
+    name = content_tag :span, (user&.initial_name || default_name), class: "mention__name"
     viewer = defined?(current_user) ? current_user : nil
     avi = avatar_for(user, click_to_mention:, default_image:, **(options[:avatar] || {}))
 
