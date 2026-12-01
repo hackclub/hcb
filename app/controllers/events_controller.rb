@@ -1412,6 +1412,11 @@ class EventsController < ApplicationController
 
     @items = ledger_query.execute(ledgers: @ledgers)
                          .page(params[:page]).per(@per)
+
+    # Unlike the old transactions page, every filter is safe here: the running
+    # balance is computed over the whole ledger, not the filtered page.
+    @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
+    @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
   rescue Pundit::NotAuthorizedError
     return head :not_found
   end
