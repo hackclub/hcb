@@ -72,7 +72,7 @@ textarea {
 
 pre {
   background-color: map-get($palette, snow);
-  border-radius: var(--radius-lg);
+  border-radius: 4px;
   padding: 12px;
   font-size: 12px;
   white-space: pre-wrap;
@@ -649,7 +649,7 @@ summary {
   display: flex;
   align-items: center;
   padding: 0.5rem 1rem;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   color: inherit;
   transition: background-color 0.125s ease-in-out;
   cursor: pointer;
@@ -715,7 +715,7 @@ summary {
   position: absolute;
   left: 0;
   bottom: 0;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   font-weight: 600;
   font-family:
     system-ui,
