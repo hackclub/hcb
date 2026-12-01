@@ -546,7 +546,6 @@ def seed_card(event, cardholder, status:, name:, subledger: nil, last4: nil)
                         stripe_id: "ic_seed_#{SecureRandom.hex(5)}", stripe_brand: "Visa", stripe_exp_month: rand(1..12),
                         stripe_exp_year: 2030, last4: last4 || rand(1000..9999).to_s, stripe_status: status,
                         initially_activated: true, name:)
-  card.skip_notify_user = true
   card.save!
   card
 end
@@ -634,9 +633,9 @@ def populate_event!(event, admin:, organizers:, scale: 20)
     seed_donation(event, rd.amount, name: nil, email: nil, created_at: rand(1..20).days.ago, recurring: rd)
   end
   # refunded & failed edge states
-  refunded = Donation.create!(event:, amount: 3_000, status: "succeeded", created_at: 7.days.ago, name: fake_name, email: fake_email("refund"), url_hash: SecureRandom.hex(8), stripe_payment_intent_id: "pi_seed_#{SecureRandom.hex(8)}")
-  refunded.mark_in_transit!
-  refunded.mark_refunded!
+  # A refunded donation was paid first, so it has a pending transaction and a
+  # ledger item like any other donation (pages link to it unconditionally).
+  seed_donation(event, 3_000, name: fake_name, email: fake_email("refund"), created_at: 7.days.ago).mark_refunded!
   Donation.create!(event:, amount: 6_000, status: "failed", created_at: 5.days.ago, name: fake_name, email: fake_email("failed"), url_hash: SecureRandom.hex(8), stripe_payment_intent_id: "pi_seed_#{SecureRandom.hex(8)}").mark_failed!
 
   # --- sponsors + invoices (open / paid / manual / void) ---
@@ -680,7 +679,8 @@ def populate_event!(event, admin:, organizers:, scale: 20)
                           address_line2: "", address_city: "West Hollywood", address_state: "CA", address_zip: "90069").mark_approved!
   end
   # Wire validation performs Column bank-country lookups; skip them (still fronts a pending txn).
-  Wire.new(event:, user: admin, amount_cents: 500_00, currency: "USD", memo: "International vendor", payment_for: "Merch printing",
+  # Skipping validation also skips the before_validation that assigns the ledger.
+  Wire.new(event:, ledger: event.ledger, user: admin, amount_cents: 500_00, currency: "USD", memo: "International vendor", payment_for: "Merch printing",
            recipient_name: Faker::Company.name, recipient_email: fake_email("wire"), account_number: "DE89370400440532013000", bic_code: "DEUTDEFF",
            address_line1: "10 Alexanderplatz", address_line2: "", address_city: "Berlin", address_state: "BE", address_postal_code: "10178", recipient_country: "DE").save!(validate: false)
   # PayPal transfers can't be validated (model blocks new ones); create unvalidated.
@@ -704,7 +704,7 @@ def populate_event!(event, admin:, organizers:, scale: 20)
     next unless i.zero?
 
     position = Payroll::Position.create!(payee:, title: "Backend Engineer", description: "API work for the program", rate_cents: 8_500, currency: "USD", rate_unit: "hour", start_date: Date.current, end_date: 3.months.from_now, aasm_state: "onboarded")
-    payroll_invoice = Payroll::Invoice.create!(payroll_position: position, amount_cents: 500_00, currency: "USD", name: "Monthly hours", aasm_state: "approved", approved_at: 1.day.ago)
+    payroll_invoice = Payroll::Invoice.create!(payroll_position: position, amount_cents: 500_00, currency: "USD", name: "Monthly hours", start_date: position.start_date, end_date: Date.current, aasm_state: "approved", approved_at: 1.day.ago)
     payment = Payment.create!(payee:, creator: admin, amount_cents: payroll_invoice.amount_cents, currency: "USD", purpose: payroll_invoice.name, aasm_state: "successful", sent_at: 2.hours.ago, successful_at: 1.hour.ago)
     payroll_invoice.update!(payment:)
     contract = Contract::PayrollPosition.create!(contractable: position, external_service: :manual, include_videos: false)
@@ -732,7 +732,7 @@ def populate_event!(event, admin:, organizers:, scale: 20)
   Tag.create!(event:, label: "Hardware", emoji: "🔧", color: "green")
   event.canonical_pending_transactions.limit(6).each_with_index do |cpt, i|
     hcb = cpt.local_hcb_code
-    hcb.tags << travel_tag if i.even?
+    cpt.ledger_item.tags << travel_tag if i.even?
     Comment.create!(commentable: hcb, user: organizer, content: ["Please add a receipt for this.", "Reimbursed to organizer.", "Confirmed with vendor."].sample, admin_only: i.even?)
   end
   Announcement.create!(event:, author: admin, title: "Welcome to #{event.name}!", published_at: rand(1..10).days.ago,
@@ -792,7 +792,7 @@ unless Payee.exists?(event: non_transparent_event, legal_entity: admin.personal_
   # The signed-in admin as a contractor, with an active payroll position & signed contract.
   admin_payee = seed_contractor(non_transparent_event, admin)
   position = Payroll::Position.create!(payee: admin_payee, title: "Program Contractor", description: "Ongoing engineering & operations support", rate_cents: 9_500, currency: "USD", rate_unit: "hour", start_date: 1.month.ago.to_date, end_date: 5.months.from_now, aasm_state: "onboarded")
-  Payroll::Invoice.create!(payroll_position: position, amount_cents: 760_00, currency: "USD", name: "Monthly hours", aasm_state: "approved", approved_at: 2.days.ago)
+  Payroll::Invoice.create!(payroll_position: position, amount_cents: 760_00, currency: "USD", name: "Monthly hours", start_date: position.start_date, end_date: Date.current, aasm_state: "approved", approved_at: 2.days.ago)
   contract = Contract::PayrollPosition.create!(contractable: position, external_service: :manual, include_videos: false)
   contract.parties.create!(user: admin, role: :organizer)
   contract.parties.create!(external_email: admin_payee.email, role: :contractor)
@@ -816,7 +816,7 @@ suborg = seed_org("bay-area-hacks-south-bay", "Bay Area Hacks — South Bay Chap
 seed_member(suborg, devon, :manager, admin)
 unless suborg.canonical_pending_transactions.exists?
   DisbursementService::Create.new(source_event_id: flagship.id, destination_event_id: suborg.id,
-                                  name: "Seed funding for South Bay chapter", amount: "1500.00", requested_by_id: admin.id, fronted: true).run
+                                  name: "Seed funding for South Bay chapter", amount: "1500.00", requested_by_id: admin.id, fronted: true, transfer_type: "transfer").run
   4.times { |i| seed_donation(suborg, [1_000, 5_000, 10_000].sample, name: fake_name, email: fake_email("sub#{i}"), created_at: rand(1..14).days.ago) }
 end
 
@@ -894,5 +894,18 @@ GLOBALLY_ENABLED_FEATURES.each { |feature| Flipper.enable(feature) }
 Event.find_each do |event|
   event.plan.update(type: Event::Plan::HackClubAffiliate.name) unless event.plan.card_grants_enabled?
 end
+
+# Every page that lists these records links to their ledger item, so one
+# without a ledger item 500s (e.g. UrlGenerationError on ledger_item_path).
+# Fail loudly here instead of in the browser. Failed and still-pending donations
+# never get a pending transaction, in production too, so they're exempt.
+missing_ledger_items = {
+  "Donation"      => Donation.where.not(aasm_state: %w[pending failed]),
+  "AchTransfer"   => AchTransfer.all,
+  "IncreaseCheck" => IncreaseCheck.all,
+  "Wire"          => Wire.all,
+  "Invoice"       => Invoice.all,
+}.transform_values { |relation| relation.where.missing(:ledger_item).pluck(:id) }.reject { |_, ids| ids.empty? }
+raise "Seeded records are missing ledger items: #{missing_ledger_items.inspect}" if missing_ledger_items.any?
 
 puts "Done!"
