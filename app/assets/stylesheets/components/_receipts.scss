@@ -328,6 +328,7 @@
   justify-content: center;
   gap: 0.25rem;
   font-size: 0.875rem;
+  white-space: nowrap;
   color: map-get($palette, muted);
   text-decoration: none;
 
@@ -444,14 +445,19 @@
   .receipt-dropzone {
     position: relative;
     flex-direction: row;
-    background-color: transparent;
+    // White, with the same shadow, like the receipt cards beside it
+    background-color: $white;
+    box-shadow: var(--shadow-border-sm);
+
+    [data-dark='true'] & {
+      background-color: #252429; // $darkless, as on .card
+    }
     transition:
       border-color 0.125s ease-in-out,
       background-color 0.125s ease-in-out;
 
     &:hover,
     &:focus-within {
-      background-color: rgba(map-get($palette, primary), 0.03);
       border-color: rgba(map-get($palette, primary), 0.45);
 
       .receipt-dropzone__icon {
@@ -493,6 +499,11 @@
 
     .receipt-dropzone__extra {
       display: none;
+    }
+
+    // Small enough that "What counts as a receipt?" fits on one line
+    .receipt-dropzone__help {
+      font-size: 0.8125rem;
     }
 
     .receipt-dropzone__actions {
