@@ -24,5 +24,15 @@ RSpec.describe AdminController, type: :controller do
       expect(frame["src"]).to eq(nav_admin_index_path(title: "Organizations"))
       expect(frame["target"]).to eq("_top")
     end
+
+    it "has a search field that filters the sidebar links" do
+      get :events
+
+      scope = page.at_css("[data-controller~='admin-nav-search']")
+      input = scope.at_css("input[type=search][data-admin-nav-search-target=input]")
+      expect(input["aria-controls"]).to eq("admin_nav_links")
+      expect(scope.at_css("#admin_nav_links turbo-frame#admin_nav")).to be_present
+      expect(scope.at_css("#admin_nav_links a[href='#{blazer_path}']")).to be_present
+    end
   end
 end
