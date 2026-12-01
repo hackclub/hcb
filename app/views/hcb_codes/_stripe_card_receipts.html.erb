@@ -1,7 +1,6 @@
-<%# locals: () %>
+<%# locals: (banner_id:) %>
 
 <% unless @hcb_code.stripe_refund? %>
-  <% banner_id = @frame ? dom_id(@hcb_code, :popover_stripe_card_receipts) : "#{@ledger_instance}_stripe_card_receipts" %>
   <% if @hcb_code.receipts.any? %>
     <p class="card__banner bg-success white bold flex items-center mt0 mb0" id="<%= banner_id %>">
       <%= inline_icon "checkmark", size: 24, class: "mr2" %>

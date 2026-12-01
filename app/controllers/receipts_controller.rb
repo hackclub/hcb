@@ -330,10 +330,12 @@ class ReceiptsController < ApplicationController
       # the ledger item show page has replaced the HCB code transaction page.
       # The ledger equivalent is streamed below.
       unless @hcb_code.stripe_refund?
+        banner_id = @frame ? helpers.dom_id(@hcb_code, :popover_stripe_card_receipts) : "#{@ledger_instance}_stripe_card_receipts"
         streams.append(
           turbo_stream.replace(
-            @frame ? [@hcb_code, :popover_stripe_card_receipts] : "#{@ledger_instance}_stripe_card_receipts",
+            banner_id,
             partial: "hcb_codes/stripe_card_receipts",
+            locals: { banner_id: }
           )
         )
       end
@@ -376,14 +378,18 @@ class ReceiptsController < ApplicationController
         )
       )
 
-      list_id = @frame ? helpers.dom_id(ledger_item, :popover_receipts_list) : "#{@ledger_instance}_receipts_list"
-      streams.append(
-        turbo_stream.replace(
-          list_id,
-          partial: "receipts/list_v2",
-          locals: { list_id:, receipts: ledger_item.receipts, popover: (@frame && ledger_item.hcb_code.present? ? "HcbCode:#{ledger_item.hcb_code.hashid}" : nil), transaction_show_receipt_button: @show_receipt_button, transaction_show_author_img: @show_author_img }
+      # Both popovers key their list by the HCB code when there is one, and the
+      # block above already streamed it.
+      unless @frame && @hcb_code
+        list_id = @frame ? helpers.dom_id(ledger_item, :popover_receipts_list) : "#{@ledger_instance}_receipts_list"
+        streams.append(
+          turbo_stream.replace(
+            list_id,
+            partial: "receipts/list_v2",
+            locals: { list_id:, receipts: ledger_item.receipts, popover: nil, transaction_show_receipt_button: @show_receipt_button, transaction_show_author_img: @show_author_img }
+          )
         )
-      )
+      end
     end
 
     # Update the receipt count on the item's ledger row, if it's on the page

@@ -80,8 +80,8 @@ RSpec.describe ReceiptsController do
       expect(list_stream&.at_css("ul##{list_id} [data-receipt-id='#{ledger_item.reload.receipts.sole.id}']")&.text).to include("receipt.png")
       banner_id = ActionView::RecordIdentifier.dom_id(hcb_code, :popover_stripe_card_receipts)
       expect(fragment.at_css("turbo-stream[action='replace'][target='#{banner_id}'] p##{banner_id}")&.text&.squish).to eq("1 receipt added")
-      expect(fragment.at_css("turbo-stream[target='_receipts_list']")).to be_nil
-      expect(fragment.at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form'] input[name='popover']")["value"]).to eq("HcbCode:#{hcb_code.hashid}")
+      expect(fragment.css("turbo-stream[target*='receipts_list']").size).to eq(1)
+      expect(fragment.at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form'] input[name='popover']")&.[]("value")).to eq("HcbCode:#{hcb_code.hashid}")
     end
 
     it "renders a dropped receipt in a Stripe refund's popover" do
