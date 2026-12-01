@@ -321,6 +321,64 @@ RSpec.describe EventsController do
         expect(response.body).not_to include("Declined with no amount")
       end
 
+      context "type filter" do
+        # An item with no linked object is a raw bank account transaction.
+        # Mapping triggers a refresh that recomputes the amount and status from
+        # the (absent) canonical transactions, so pin them afterwards; see the
+        # spec above.
+        let!(:bank_transaction) do
+          create(:ledger_item, custom_memo: "Raw bank transaction", datetime: Time.current).tap do |item|
+            Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+            item.update_columns(status: "settled", amount_cents: -500, ct_count: 1)
+          end
+        end
+        let!(:bank_fee_item) do
+          bank_fee = create(:bank_fee, event:)
+          create(:ledger_item, custom_memo: "Fee ledger item", datetime: Time.current).tap do |item|
+            Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+            item.update_columns(status: "settled", amount_cents: -500, ct_count: 1, linked_object_type: "BankFee", linked_object_id: bank_fee.id)
+          end
+        end
+
+        it "offers a filter for every linked object type and for raw bank transactions" do
+          get(:ledger, params: { event_id: event.slug })
+
+          menu = Nokogiri::HTML5(response.body).at_css("[data-tabs-target='tab']#type")
+          offered = menu.css("a").map { |link| Rack::Utils.parse_query(URI(link["href"]).query)["type"] }
+          expect(offered).to include("bank_account_transaction")
+          expect(menu.text).to include("Bank account transaction")
+
+          filterable = offered.flat_map do |type|
+            SetLedgerFilters::TYPE_PREDICATES.fetch(type).values.flatten
+          end
+          expect(filterable).to match_array(Ledger::Item::LINKED_OBJECT_TYPES + [nil])
+        end
+
+        it "lists only items with no linked object for bank_account_transaction" do
+          get(:ledger, params: { event_id: event.slug, type: "bank_account_transaction" })
+
+          expect(response.body).to include("Raw bank transaction")
+          expect(response.body).not_to include("Fee ledger item")
+        end
+
+        it "lists only the linked object type for a linked type" do
+          get(:ledger, params: { event_id: event.slug, type: "fiscal_sponsorship_fee" })
+
+          expect(response.body).to include("Fee ledger item")
+          expect(response.body).not_to include("Raw bank transaction")
+        end
+
+        # An unknown type used to compile to `linked_object_type IS NULL`, the
+        # bank account transaction filter.
+        it "filters nothing for an unknown type" do
+          get(:ledger, params: { event_id: event.slug, type: "refund" })
+
+          expect(response.body).to include("Raw bank transaction")
+          expect(response.body).to include("Fee ledger item")
+          expect(Nokogiri::HTML5(response.body).at_css(".filter-menu__chips")).to be_nil
+        end
+      end
+
       context "receipt drag and drop" do
         let!(:hcb_code) { create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code }
 

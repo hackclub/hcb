@@ -11,19 +11,29 @@ module SetLedgerFilters
     missing_receipts merchant direction category
   ].freeze
 
+  # One entry per `Ledger::Item::LINKED_OBJECT_TYPES` value, keyed by the
+  # `type` param the filter menu links to. Keep the two in sync: a linked
+  # object type with no entry here can't be filtered for, and an unknown
+  # `type` param filters nothing (see `set_ledger_filters`).
   TYPE_PREDICATES = {
-    "ach_transfer"           => { "$eq": "AchTransfer" },
-    "mailed_check"           => { "$in": ["Check", "IncreaseCheck"] },
-    "hcb_transfer"           => { "$in": ["Disbursement::Outgoing", "Disbursement::Incoming"] },
-    "card_charge"            => { "$eq": "CardCharge" },
-    "check_deposit"          => { "$eq": "CheckDeposit" },
-    "donation"               => { "$eq": "Donation" },
-    "invoice"                => { "$eq": "Invoice" },
-    "fiscal_sponsorship_fee" => { "$eq": "BankFee" },
-    "reimbursement"          => { "$eq": "Reimbursement::ExpensePayout" },
-    "wire"                   => { "$eq": "Wire" },
-    "paypal_transfer"        => { "$eq": "PaypalTransfer" },
-    "wise_transfer"          => { "$eq": "WiseTransfer" }
+    "ach_transfer"                 => { "$eq": "AchTransfer" },
+    # Raw bank transactions have no linked object. `nil` compiles to IS NULL.
+    "bank_account_transaction"     => { "$eq": nil },
+    "card_charge"                  => { "$eq": "CardCharge" },
+    "check_deposit"                => { "$eq": "CheckDeposit" },
+    "donation"                     => { "$eq": "Donation" },
+    "fee_revenue"                  => { "$eq": "FeeRevenue" },
+    "fiscal_sponsorship_fee"       => { "$eq": "BankFee" },
+    "hcb_transfer"                 => { "$in": ["Disbursement::Outgoing", "Disbursement::Incoming"] },
+    "invoice"                      => { "$eq": "Invoice" },
+    "mailed_check"                 => { "$in": ["Check", "IncreaseCheck"] },
+    "paypal_transfer"              => { "$eq": "PaypalTransfer" },
+    "reimbursement"                => { "$eq": "Reimbursement::ExpensePayout" },
+    "reimbursement_payout_holding" => { "$eq": "Reimbursement::PayoutHolding" },
+    "stripe_fee_reimbursement"     => { "$eq": "FeeReimbursementGroup" },
+    "stripe_service_fee"           => { "$eq": "StripeServiceFee" },
+    "wire"                         => { "$eq": "Wire" },
+    "wise_transfer"                => { "$eq": "WiseTransfer" }
   }.freeze
 
   # Zero-amount items are subject to a status allowlist.
@@ -63,7 +73,10 @@ module SetLedgerFilters
         @tag = Tag.find_by(event_id: @event.id, label: params[:tag])
       end
 
-      @type = params[:type].presence
+      # An unknown type filters nothing. Looking it up in TYPE_PREDICATES anyway
+      # would give `linked_object_type: nil`, i.e. the bank account transaction
+      # filter.
+      @type = params[:type].presence_in(TYPE_PREDICATES.keys)
       @start_date = params[:start].presence
       @end_date = params[:end].presence
       @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
