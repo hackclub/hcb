@@ -1,3 +1,5 @@
+const plugin = require('tailwindcss/plugin')
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
@@ -102,4 +104,15 @@ module.exports = {
     },
   },
   darkMode: ['selector', '[data-dark="true"]'],
+  plugins: [
+    // `sm:`, except inside the popover. The popover is narrow even on a wide
+    // screen, so what it shows keeps the mobile layout there (the ledger rows,
+    // say, whose memo the desktop columns would squeeze to nothing).
+    plugin(({ addVariant, theme }) => {
+      addVariant(
+        'wide',
+        `@media (min-width: ${theme('screens.sm')}) { &:where(:not(.modal--popover *)) }`
+      )
+    }),
+  ],
 }

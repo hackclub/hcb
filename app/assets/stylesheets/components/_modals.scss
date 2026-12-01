@@ -101,11 +101,23 @@
       }
     }
 
+    // A sheet that slides up from the bottom, and back down when closed
     @media (max-width: 48em) {
       border-radius: $sheet-radius;
       width: 100vw;
       max-width: 100vw;
       height: 80vh;
+      translate: 0 100%;
+
+      &[open]:not([data-closing]) {
+        translate: none;
+      }
+
+      @starting-style {
+        &[open]:not([data-closing]) {
+          translate: 0 100%;
+        }
+      }
     }
   }
 

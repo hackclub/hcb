@@ -32,11 +32,7 @@ RSpec.describe "Card popovers", type: :system do
 
     # Clicking a transaction used to close and reopen the popover, and the
     # close handler emptied the body it had just been filled with.
-    #
-    # Dispatched from script rather than with the mouse: hovering the row
-    # reveals its "Add tag" button, and in the narrow card popover that can
-    # squeeze the memo link to nothing, so a mouse click lands on the button.
-    find("#{popover} [data-popover-frame-id='#{item.public_id}']").execute_script("this.click()")
+    find("#{popover} [data-popover-frame-id='#{item.public_id}']").click
 
     expect(page).to have_css("#{popover} turbo-frame##{item.public_id}[complete]")
     expect(page).to have_no_css(card_frame)
@@ -47,5 +43,19 @@ RSpec.describe "Card popovers", type: :system do
     expect(page).to have_css("#{card_frame}[complete]")
     expect(page).to have_no_css("#{popover} turbo-frame##{item.public_id}")
     expect(page).to have_current_path(event_cards_overview_path(event, popover: stripe_card_path(card)))
+  end
+
+  it "lays out the card's transactions as on mobile, on a wide screen too" do
+    find("[data-popover-frame-id='stripe_card_#{card.public_id}']").click
+    expect(page).to have_css("#{card_frame}[complete]")
+
+    within(card_frame) do
+      # The date moves from its own column to the line under the memo
+      expect(page).to have_no_css("th", text: "Date")
+      expect(page).to have_css(".transaction__memo time", text: charge.created_at.strftime("%b %-d"))
+      # so the memo keeps the room the columns took, which cut it to an ellipsis
+      memo = find("[data-popover-frame-id='#{item.public_id}'] span", match: :first)
+      expect(memo.evaluate_script("this.scrollWidth <= this.clientWidth")).to be(true)
+    end
   end
 end

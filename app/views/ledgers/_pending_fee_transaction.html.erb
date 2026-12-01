@@ -10,12 +10,12 @@
         <%= inline_icon "bank-icon", size: 32 %>
       </div>
     </td>
-    <td class="hidden sm:table-cell"><%= format_date now %></td>
+    <td class="hidden wide:table-cell"><%= format_date now %></td>
     <td class="transaction__memo transaction__memo--fluid">
       <div>
         <div class="flex-auto min-w-0">
           <div class="flex items-center gap-[1ch] min-w-0">
-            <%= badge_for "Pending", class: "#{badge_class} hidden sm:inline-flex" %>
+            <%= badge_for "Pending", class: "#{badge_class} hidden wide:inline-flex" %>
             Fiscal sponsorship
           </div>
 
@@ -30,6 +30,6 @@
         <%= render_money(-1 * ledger.fronted_fee_balance_cents) %>
       </span>
     </td>
-    <td class="hidden sm:table-cell"></td>
+    <td class="hidden wide:table-cell"></td>
   </tr>
 <% end %>
