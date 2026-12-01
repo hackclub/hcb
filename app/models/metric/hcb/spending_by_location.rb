@@ -75,7 +75,7 @@ class Metric
                             )
                             .order(Arel.sql("SUM(amount_cents) * -1 DESC"))
                             .limit(LIMIT)
-                            .each_with_object({}) { |item, hash| hash[self.geocode(item[:location])] = item[:amount_spent] }
+                            .then { |rows| sum_by_geocoded_location(rows) }
 
       end
 

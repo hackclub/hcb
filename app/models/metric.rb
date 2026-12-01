@@ -98,6 +98,12 @@ class Metric < ApplicationRecord
     return loc_array[0, loc_array.length - 1].join(" - ")
   end
 
+  # Geocoding maps several ZIPs to the same city, so add their amounts together
+  # rather than letting later rows overwrite earlier ones.
+  def sum_by_geocoded_location(rows)
+    rows.each_with_object(Hash.new(0)) { |row, totals| totals[geocode(row[:location])] += row[:amount_spent] }.to_h
+  end
+
   def self.queue_for_later_from(subject)
     metric = self.order(completed_at: :desc, updated_at: :desc).find_or_create_by!(subject:, year: Metric.year)
 

@@ -29,7 +29,9 @@ class Metric
       include Subject
 
       def calculate
-        user.reimbursement_reports.where(aasm_state: %i[submitted reimbursement_requested reimbursement_approved reimbursed]).where("EXTRACT(YEAR FROM submitted_at) = ?", Metric.year).count
+        # Counts the same reports as ReimbursementAmount (paid this year), so the
+        # slide's count and amount always describe the same reports.
+        user.reimbursement_reports.reimbursed.where("EXTRACT(YEAR FROM reimbursed_at) = ?", Metric.year).count
       end
 
     end
