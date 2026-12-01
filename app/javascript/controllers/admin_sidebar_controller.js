@@ -33,20 +33,36 @@ export default class extends Controller {
     this.collapsed ? this.expand() : this.collapse()
   }
 
-  collapse() {
+  // ` toggles the sidebar, unless it's being typed somewhere.
+  shortcut(event) {
+    if (event.key !== '`' || event.repeat) return
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    if (!window.matchMedia(DESKTOP).matches) return
+    const target = event.target
+    if (target.closest?.('input, textarea, select, [contenteditable]')) return
+    if (target.isContentEditable) return
+    // Leave open modals and popovers alone
+    if (document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    this.collapsed
+      ? this.expand({ focus: false })
+      : this.collapse({ focus: false })
+  }
+
+  collapse({ focus = true } = {}) {
     this.element.classList.add(this.collapsedClass)
     this.hide()
     this.persist(true)
     this.syncLabel()
-    this.expandButtonTarget.focus()
+    if (focus) this.expandButtonTarget.focus()
   }
 
-  expand() {
+  expand({ focus = true } = {}) {
     this.element.classList.remove(this.collapsedClass)
     this.hide()
     this.persist(false)
     this.syncLabel()
-    this.collapseButtonTarget.focus()
+    if (focus) this.collapseButtonTarget.focus()
   }
 
   peekSoon(event) {
@@ -105,7 +121,7 @@ export default class extends Controller {
   syncLabel() {
     this.collapseButtonTarget.setAttribute(
       'aria-label',
-      this.collapsed ? 'Keep sidebar open' : 'Hide sidebar'
+      this.collapsed ? 'Keep sidebar open (`)' : 'Hide sidebar (`)'
     )
   }
 
