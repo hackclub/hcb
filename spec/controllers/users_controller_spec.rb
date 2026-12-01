@@ -94,6 +94,36 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#clear_card_locking_suppression" do
+    it "lets an admin clear a suppression early" do
+      admin_user = create(:user, :make_admin)
+      user = create(:user, card_locking_suppressed_until: 5.hours.from_now)
+      create_session(admin_user, verified: true)
+
+      expect(User::UpdateCardLockingJob).to receive(:perform_later).with(user:)
+
+      delete(:clear_card_locking_suppression, params: { id: user.id })
+
+      expect(response).to redirect_to(admin_user_path(user))
+      expect(flash[:success]).to eq("Card locking suppression cleared.")
+      expect(user.reload.card_locking_suppressed_until).to be_nil
+    end
+
+    it "forbids a non-admin from clearing a suppression" do
+      requester = create(:user)
+      suppressed_until = 5.hours.from_now
+      user = create(:user, card_locking_suppressed_until: suppressed_until)
+      create_session(requester, verified: true)
+
+      expect(User::UpdateCardLockingJob).not_to receive(:perform_later)
+
+      delete(:clear_card_locking_suppression, params: { id: user.id })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(user.reload.card_locking_suppressed_until).to be_within(1.second).of(suppressed_until)
+    end
+  end
+
   describe "#edit_admin card locking control" do
     render_views
 
@@ -107,9 +137,23 @@ RSpec.describe UsersController do
       expect(response.body).to include(suppress_card_locking_user_path(user))
     end
 
-    it "hides the suppress control from a non-admin auditor" do
-      auditor = create(:user, :make_auditor)
+    it "only offers to clear a suppression while one is active" do
+      admin_user = create(:user, :make_admin)
       user = create(:user)
+      create_session(admin_user, verified: true)
+
+      get(:edit_admin, params: { id: user.id })
+      expect(response.body).not_to include(card_locking_suppression_user_path(user))
+
+      user.update!(card_locking_suppressed_until: 5.hours.from_now)
+
+      get(:edit_admin, params: { id: user.id })
+      expect(response.body).to include(card_locking_suppression_user_path(user))
+    end
+
+    it "hides the suppress and clear controls from a non-admin auditor" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user, card_locking_suppressed_until: 5.hours.from_now)
       create_session(auditor, verified: true)
 
       get(:edit_admin, params: { id: user.id })
@@ -119,6 +163,7 @@ RSpec.describe UsersController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Cards are currently")
       expect(response.body).not_to include(suppress_card_locking_user_path(user))
+      expect(response.body).not_to include(card_locking_suppression_user_path(user))
     end
 
     it "shows the current lock and suppression state" do
