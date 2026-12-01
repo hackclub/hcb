@@ -38,6 +38,7 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
       raise Capybara::ExpectationNotMet, "sidebar still sliding" unless left.zero?
     end
   end
+
   def leave_sidebar = move_mouse(x: 900)
 
   it "collapses, peeks on hover, and remembers the choice across pages" do
