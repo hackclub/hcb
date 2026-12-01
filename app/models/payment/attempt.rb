@@ -137,6 +137,17 @@ class Payment
 
     after_create :create_transfer!
 
+    # Called by the payout when it has been sent out. Already sent/successful
+    # attempts are skipped (e.g. an ACH going deposited -> in_transit), but
+    # any other state means the payout and the attempt have diverged, so
+    # report it rather than silently skipping.
+    def payout_sent!
+      return mark_sent! if may_mark_sent?
+      return if sent? || successful?
+
+      Rails.error.unexpected "#{payout_type} #{payout_id} was sent, but its payment attempt #{id} is #{aasm_state}"
+    end
+
     def state_color
       return "info" if pending? || under_review? || sent?
       return "success" if successful?

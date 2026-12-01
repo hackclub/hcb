@@ -130,7 +130,7 @@ class Wire < ApplicationRecord
     event :mark_approved do
       after do
         WireMailer.with(wire: self).notify_recipient.deliver_later if self.send_email_notification
-        payment_attempt.mark_sent! if payment_attempt&.may_mark_sent?
+        payment_attempt&.payout_sent!
       end
       transitions from: :pending, to: :approved
     end

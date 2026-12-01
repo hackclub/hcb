@@ -142,7 +142,7 @@ class WiseTransfer < ApplicationRecord
     event :mark_sent do
       after do
         canonical_pending_transaction.update(amount_cents: -usd_amount_cents)
-        payment_attempt.mark_sent! if payment_attempt&.may_mark_sent?
+        payment_attempt&.payout_sent!
       end
       transitions from: [:approved], to: :sent
     end

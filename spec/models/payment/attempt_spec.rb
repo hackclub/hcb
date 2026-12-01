@@ -228,6 +228,46 @@ RSpec.describe Payment::Attempt, type: :model do
     end
   end
 
+  describe "#payout_sent!" do
+    let(:attempt) { create(:payment_attempt, aasm_state: state) }
+
+    before { allow(Rails.error).to receive(:unexpected) }
+
+    context "when the attempt is under review" do
+      let(:state) { "under_review" }
+
+      it "marks the attempt as sent" do
+        expect(attempt).to receive(:mark_sent!)
+        attempt.payout_sent!
+        expect(Rails.error).not_to have_received(:unexpected)
+      end
+    end
+
+    %w[sent successful].each do |already_sent_state|
+      context "when the attempt is already #{already_sent_state}" do
+        let(:state) { already_sent_state }
+
+        it "does nothing" do
+          attempt.payout_sent!
+          expect(attempt.reload.aasm_state).to eq(already_sent_state)
+          expect(Rails.error).not_to have_received(:unexpected)
+        end
+      end
+    end
+
+    %w[pending failed rejected canceled].each do |diverged_state|
+      context "when the attempt is #{diverged_state}" do
+        let(:state) { diverged_state }
+
+        it "reports the mismatch without changing the attempt" do
+          attempt.payout_sent!
+          expect(attempt.reload.aasm_state).to eq(diverged_state)
+          expect(Rails.error).to have_received(:unexpected).with(/payment attempt #{attempt.id} is #{diverged_state}/)
+        end
+      end
+    end
+  end
+
   describe "#transfer_matches_payout_method validation" do
     {
       check_payout_method_details: IncreaseCheck,

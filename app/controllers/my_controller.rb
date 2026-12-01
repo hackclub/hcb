@@ -180,7 +180,14 @@ class MyController < ApplicationController
 
     all_payments = @legal_entity.payments
 
-    @failed_payments_count = all_payments.awaiting_retry.count
+
+    @failed_payments_counts = Payment.awaiting_retry
+                                     .joins(:payee)
+                                     .where(payees: { legal_entity_id: @legal_entities.select(:id) })
+                                     .group("payees.legal_entity_id")
+                                     .count
+    @failed_payments_count = @failed_payments_counts.fetch(@legal_entity.id, 0)
+    @other_failed_legal_entities = @legal_entities.where(id: @failed_payments_counts.keys).excluding(@legal_entity).to_a
 
     @stats = {
       deposited: all_payments.where(aasm_state: "successful").sum(:amount_cents),
