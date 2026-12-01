@@ -7,8 +7,9 @@ RSpec.describe BreakdownEngine::Tags do
   let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
   def tag_transaction(date:, amount_cents: -10_00)
-    hcb_code = create(:canonical_transaction, date:, amount_cents:).local_hcb_code.tap(&:reload)
-    HcbCodeTag.create!(hcb_code:, tag:)
+    item = create(:ledger_item)
+    item.update_columns(amount_cents:, datetime: date.in_time_zone)
+    Ledger::Item::Tag.create!(ledger_item: item, tag:)
   end
 
   def run_for_year(year)

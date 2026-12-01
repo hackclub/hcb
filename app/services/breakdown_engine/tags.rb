@@ -9,15 +9,10 @@ module BreakdownEngine
     end
 
     def run
-      tags = @event.tags.includes(hcb_codes: [:canonical_transactions, :canonical_pending_transactions]).each_with_object([]) do |tag, array|
-        transactions = tag.hcb_codes.select do |hcb_code|
-          next false unless @start_date.nil? || (hcb_code.date && hcb_code.date >= @start_date.to_date)
-          next false unless @end_date.nil? || (hcb_code.date && hcb_code.date <= @end_date.to_date)
+      amounts = tagged_items.group("ledger_items_tags.tag_id").sum("ledger_items.amount_cents")
 
-          true
-        end
-
-        amount_cents_sum = transactions.sum(&:amount_cents).abs
+      tags = @event.tags.where(id: amounts.keys).each_with_object([]) do |tag, array|
+        amount_cents_sum = amounts[tag.id].abs
         next if amount_cents_sum == 0
 
         array << {
@@ -64,6 +59,14 @@ module BreakdownEngine
       tags
     end
 
+    private
+
+    def tagged_items
+      items = Ledger::Item.joins(:ledger_item_tags).where(ledger_items_tags: { tag_id: @event.tags.select(:id) })
+      items = items.where(datetime: @start_date.to_date..) if @start_date.present?
+      items = items.where(datetime: ...@end_date.to_date.next_day) if @end_date.present?
+      items
+    end
 
   end
 end
