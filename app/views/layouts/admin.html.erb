@@ -51,7 +51,7 @@
           id="sidebar"
           data-sidebar-target="sidebar"
           data-admin-sidebar-target="sidebar">
-          <div class="sidebar--scroll-container">
+          <div class="sidebar--scroll-container" data-controller="admin-nav-search">
             <div class="flex items-center gap-3 mb-2 pt-4">
               <%= render "application/logo" %>
               <span class="-mx-1.5 text-xl opacity-40">/</span>
@@ -68,31 +68,42 @@
               </button>
             </div>
 
-            <div class="dock flex mt-4">
-              <%= link_to admin_index_path, class: "dock__item", 'aria-current': current_page?(admin_index_path) ? "page" : "false" do %>
-                <%= inline_icon "home", size: 32, style: "padding: 0" %>
-                <span class="flex-grow">Home</span>
-              <% end %>
-            </div>
+            <%= search_field_tag :admin_nav_search, nil,
+                  placeholder: "Search pages…",
+                  autocomplete: "off",
+                  class: "w-100 mb-1",
+                  aria: { label: "Search admin pages", controls: "admin_nav_links" },
+                  data: { admin_nav_search_target: "input", action: "input->admin-nav-search#filter keydown->admin-nav-search#keydown" } %>
 
-            <%= turbo_frame_tag "admin_nav", src: nav_admin_index_path(title:), target: "_top", class: "w-100" do %>
-              <%= render partial: "admin/nav", locals: { nav:, skeleton: true } %>
-            <% end %>
+            <div id="admin_nav_links" data-admin-nav-search-target="nav">
+              <div class="dock flex mt-2">
+                <%= link_to admin_index_path, class: "dock__item", 'aria-current': current_page?(admin_index_path) ? "page" : "false" do %>
+                  <%= inline_icon "home", size: 32, style: "padding: 0" %>
+                  <span class="flex-grow">Home</span>
+                <% end %>
+              </div>
 
-            <div class="dock flex">
-              <span class="mx-1 dock__section" data-nav-group-header>Resources</span>
-              <%= link_to flipper_path, class: "dock__item" do %>
-                <%= inline_icon "flag", size: 32, style: "padding: 0" %>
-                <span class="flex-grow">Feature Flags</span>
+              <%= turbo_frame_tag "admin_nav", src: nav_admin_index_path(title:), target: "_top", class: "w-100", data: { action: "turbo:frame-load->admin-nav-search#navLoaded" } do %>
+                <%= render partial: "admin/nav", locals: { nav:, skeleton: true } %>
               <% end %>
-              <%= link_to blazer_path, class: "dock__item" do %>
-                <%= inline_icon "terminal", size: 32, style: "padding: 0" %>
-                <span class="flex-grow">Queries</span>
-              <% end %>
-              <%= link_to my_inbox_path, class: "dock__item" do %>
-                <%= inline_icon "receipt", size: 32, style: "padding: 0" %>
-                <span class="flex-grow">Receipts</span>
-              <% end %>
+
+              <div class="dock flex">
+                <span class="mx-1 dock__section" data-nav-group-header>Resources</span>
+                <%= link_to flipper_path, class: "dock__item" do %>
+                  <%= inline_icon "flag", size: 32, style: "padding: 0" %>
+                  <span class="flex-grow">Feature Flags</span>
+                <% end %>
+                <%= link_to blazer_path, class: "dock__item" do %>
+                  <%= inline_icon "terminal", size: 32, style: "padding: 0" %>
+                  <span class="flex-grow">Queries</span>
+                <% end %>
+                <%= link_to my_inbox_path, class: "dock__item" do %>
+                  <%= inline_icon "receipt", size: 32, style: "padding: 0" %>
+                  <span class="flex-grow">Receipts</span>
+                <% end %>
+              </div>
+
+              <p class="muted text-sm px-1 mt-2" data-admin-nav-search-target="empty" hidden>No matching pages</p>
             </div>
           </div>
           <div class="flex h-[1px] w-full bg-gray-200 dark:bg-neutral-700"></div>
