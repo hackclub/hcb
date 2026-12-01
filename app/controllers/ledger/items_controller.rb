@@ -93,7 +93,7 @@ class Ledger
     end
 
     def toggle_tag
-      tag = Tag.find(params[:tag_id])
+      tag = Tag.find_by_hashid!(params[:tag_id])
       @event = tag.event
 
       authorize tag

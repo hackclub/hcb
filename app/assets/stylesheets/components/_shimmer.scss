@@ -4,7 +4,7 @@
   height: 300px;
   position: relative;
   overflow: hidden;
-  border-radius: calc(0.5rem + 4px);
+  border-radius: var(--radius-xl);
 }
 
 .shimmer__main {

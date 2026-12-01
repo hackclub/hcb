@@ -103,7 +103,7 @@ class Contract
               if prefills["grant_amount_cents"].present?
                 {
                   name: "Grant Amount",
-                  default_value: ActionController::Base.helpers.number_to_currency(prefills["grant_amount_cents"] / 100.0)
+                  default_value: ApplicationController.helpers.render_money(prefills["grant_amount_cents"])
                 }
               else
                 nil
