@@ -128,6 +128,7 @@ Multiple `require_oauth2_scope` calls for the same action **accumulate** — the
 | `<capability>` | A narrow, single-purpose capability that doesn't map cleanly to read/write of one resource | `user_lookup`, `event_followers` |
 | `admin:read` / `admin:write` | Admin-level data or actions (see [Admin Scopes](#admin-scopes)) | `admin:read`, `admin:write` |
 | `admin:<resource>:read` / `admin:<resource>:write` | The same admin level, but limited to one resource's endpoints - only comments exist for now | `admin:comments:read`, `admin:comments:write` |
+| `admin:blazer` | Running Blazer queries, and nothing else. `admin:read` also grants it (see [Blazer Scope in standards.md](./standards.md#blazer-scope)) | `admin:blazer` |
 
 Guidelines:
 
