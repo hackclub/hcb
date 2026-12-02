@@ -3,6 +3,43 @@
 require "rails_helper"
 
 RSpec.describe Api::V4::BlazerQueriesController do
+  describe "#show" do
+    let(:query) { Blazer::Query.create!(name: "Echo", statement: "SELECT {value}::int AS value", data_source: "main") }
+
+    def show_query(viewer:, scopes:)
+      token = create(:api_token, user: viewer, scopes:)
+      request.headers["Authorization"] = "Bearer #{token.token}"
+      get(:show, params: { id: query.id }, as: :json)
+    end
+
+    it "returns the query's name, SQL and variables for an auditor whose token carries admin:blazer" do
+      show_query(viewer: create(:user, :make_auditor), scopes: "restricted admin:blazer")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include(
+        "id"        => query.id,
+        "object"    => "blazer_query",
+        "name"      => "Echo",
+        "statement" => "SELECT {value}::int AS value",
+        "variables" => ["value"]
+      )
+    end
+
+    it "returns 403 for a non-auditor even when the token carries admin:blazer" do
+      show_query(viewer: create(:user), scopes: "admin:blazer")
+
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "returns 404 for a query that doesn't exist" do
+      token = create(:api_token, user: create(:user, :make_auditor), scopes: "admin:blazer")
+      request.headers["Authorization"] = "Bearer #{token.token}"
+      get(:show, params: { id: 0 }, as: :json)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "#run" do
     let(:query) { Blazer::Query.create!(name: "Echo", statement: "SELECT {value}::int AS value", data_source: "main") }
 

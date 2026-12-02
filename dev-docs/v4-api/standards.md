@@ -483,9 +483,9 @@ These behave exactly like `admin:read` / `admin:write`, but only within the comm
 
 | Scope          | Description |
 |----------------|-------------|
-| `admin:blazer` | Run saved Blazer queries via `POST /api/v4/blazer/queries/:id/run` (pass query variables as a `variables` object). Requires an auditor (or higher) user. |
+| `admin:blazer` | View a saved Blazer query's name, SQL and variables via `GET /api/v4/blazer/queries/:id`, and run it via `POST /api/v4/blazer/queries/:id/run` (pass query variables as a `variables` object). Requires an auditor (or higher) user. |
 
-`admin:blazer` is exclusive to Blazer: it grants nothing else in the API. The blanket `admin:read` scope also grants Blazer access. A `restricted` token must carry `admin:blazer` for this endpoint, even if it also has `admin:read`.
+`admin:blazer` is exclusive to Blazer: it grants nothing else in the API. The blanket `admin:read` scope also grants Blazer access. A `restricted` token must carry `admin:blazer` for these endpoints, even if it also has `admin:read`.
 
 ### Implementation Notes
 
