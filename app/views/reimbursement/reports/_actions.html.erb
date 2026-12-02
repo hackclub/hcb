@@ -84,7 +84,7 @@
         </div>
       <% end %>
 
-      <div style="flex-grow: 1;" class="flex sm:justify-end" id="action-right">
+      <div style="flex-grow: 1;" class="flex sm:justify-end gap-2" id="action-right">
         <% wise_payout_returned = report.payout_holding&.failed? && report.payout_holding.wise_transfer.present? %>
         <% if wise_payout_returned %>
           <%# A returned Wise payout isn't retried, so editing payout details wouldn't help: the report is cancelled once the refund is mapped. %>
@@ -151,6 +151,24 @@
             <% else %>
               <% button_hint = capture do %>
                 <span class="bold">Warning:</span> <%= user.first_name %>'s <%= report.payout_method&.human_kind || "payout" %> information was flagged as invalid, please ask them to edit their payout settings and HCB will retry the payment.
+              <% end %>
+            <% end %>
+          <% end %>
+          <%# Wise is excluded here and in the controller, not in `retryable?`; see the note on Reimbursement::Report#retryable?. %>
+          <% if report.retryable? && !payout_method.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
+            <% admin_tool("overflow-visible") do %>
+              <% if policy(report).retry? %>
+                <%= link_to reimbursement_report_retry_path(report), class: "btn bg-success whitespace-nowrap", data: { turbo_method: :post, turbo_confirm: "This will retry the failed payout using the stored payout method." } do %>
+                  <%= inline_icon "send" %>
+                  Retry payout
+                <% end %>
+              <% else %>
+                <div class="tooltipped tooltipped--n" aria-label="Only admins can retry payouts.">
+                  <div class="btn bg-success disabled whitespace-nowrap">
+                    <%= inline_icon "send" %>
+                    Retry payout
+                  </div>
+                </div>
               <% end %>
             <% end %>
           <% end %>
