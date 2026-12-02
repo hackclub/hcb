@@ -1,4 +1,4 @@
-<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true) %>
+<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true, running_balances: nil) %>
 
 <% date = time_tag(item.datetime, item.datetime.strftime("%b %e, %Y")) %>
 
@@ -75,6 +75,10 @@
       <% end %>
     </span>
   </td>
+  <% if running_balances %>
+    <%# Every item on the page is on the ledger the balances were summed over, so a missing key is a bug %>
+    <td class="nowrap text-right hidden sm:table-cell"><%= render_money running_balances.fetch(item.id) %></td>
+  <% end %>
   <% if show_author %>
     <td class="hidden sm:table-cell pr-4">
       <% if item.author.present? %>
