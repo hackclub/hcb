@@ -35,11 +35,11 @@ class UsersController < ApplicationController
     :edit_security, :edit_notifications, :edit_integrations,
     :generate_totp, :enable_totp, :disable_totp,
     :generate_backup_codes, :activate_backup_codes, :disable_backup_codes,
-    :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
+    :edit_admin, :audit_log, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
     :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
     :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts,
     :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions,
-    :suppress_card_locking, :reset_billing_address
+    :suppress_card_locking, :clear_card_locking_suppression, :reset_billing_address
   ]
   before_action :set_legal_entity, only: [:edit_payout, :edit_tax]
   wrap_parameters format: :url_encoded_form
@@ -272,6 +272,10 @@ class UsersController < ApplicationController
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
   end
 
+  def audit_log
+    authorize @user
+  end
+
   def admin_details
     authorize @user
 
@@ -373,6 +377,17 @@ class UsersController < ApplicationController
     User::UpdateCardLockingJob.perform_later(user: @user)
 
     redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppressed for #{hours}h." }
+  end
+
+  # Ends a suppression early. The job re-evaluates the lock, so a cardholder
+  # whose receipts are still overdue is locked again straight away.
+  def clear_card_locking_suppression
+    authorize @user
+
+    @user.update!(card_locking_suppressed_until: nil)
+    User::UpdateCardLockingJob.perform_later(user: @user)
+
+    redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppression cleared." }
   end
 
   def update

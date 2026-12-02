@@ -1,3 +1,5 @@
+<% title @item.pretty_title %>
+
 <% if @item.primary_ledger&.event.present? %>
   <% @event = @item.primary_ledger.event %>
   <%= render "events/nav" %>
@@ -116,7 +118,6 @@
           turbo: true
         }
               receipt_upload_form_config[:restricted_dropzone] = true if @frame
-              receipt_upload_form_config[:inline_linking] = true if @frame
               receipt_upload_form_config[:upload_method] = "transaction_popover" if @frame
               receipt_upload_form_config[:popover] = "HcbCode:#{@item.hcb_code.hashid}" if @frame && @item.hcb_code.present?
               render partial: "receipts/form_v3", locals: receipt_upload_form_config
