@@ -481,11 +481,11 @@ These behave exactly like `admin:read` / `admin:write`, but only within the comm
 
 ### Blazer Scope
 
-| Scope          | Description |
-|----------------|-------------|
-| `admin:blazer` | View a saved Blazer query's name, SQL and variables via `GET /api/v4/blazer/queries/:id`, and run it via `POST /api/v4/blazer/queries/:id/run` (pass query variables as a `variables` object). Requires an auditor (or higher) user. |
+| Scope               | Description |
+|---------------------|-------------|
+| `admin:blazer:read` | View a saved Blazer query's name, SQL and variables via `GET /api/v4/blazer/queries/:id`, and run it via `POST /api/v4/blazer/queries/:id/run` (pass query variables as a `variables` object of strings or numbers). Requires an auditor (or higher) user. |
 
-`admin:blazer` is exclusive to Blazer: it grants nothing else in the API. The blanket `admin:read` scope also grants Blazer access. A `restricted` token must carry `admin:blazer` for these endpoints, even if it also has `admin:read`.
+`admin:blazer:read` grants nothing else in the API. Unlike the other limited admin scopes, the blanket `admin:read` scope does **not** grant Blazer access: running saved SQL against the whole database is a bigger capability, so a token must request `admin:blazer:read` explicitly. Query IDs are the same integer IDs used in Blazer UI URLs, since Blazer queries aren't `PublicIdentifiable`.
 
 ### Implementation Notes
 
