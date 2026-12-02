@@ -931,10 +931,10 @@ GEM
       event_emitter
       mutex_m
       websocket
-    websocket-driver (0.8.2)
+    websocket-driver (0.9.1)
       base64
-      websocket-extensions (>= 0.1.0)
-    websocket-extensions (0.1.5)
+      websocket-extensions (>= 0.2.0)
+    websocket-extensions (0.3.0)
     whitesimilarity (0.0.2)
     write_xlsx (1.12.3)
       nkf
