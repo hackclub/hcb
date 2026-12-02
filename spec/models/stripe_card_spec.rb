@@ -86,8 +86,8 @@ RSpec.describe StripeCard, type: :model do
     end
 
     before do
-      allow(StripeService::Issuing::Card).to receive(:update) do |_id, params|
-        card = [original, replacement].find { |c| c.stripe_id == _id }
+      allow(StripeService::Issuing::Card).to receive(:update) do |stripe_id, params|
+        card = [original, replacement].find { |c| c.stripe_id == stripe_id }
         card.stripe_status = params[:status].to_s
       end
       allow(original).to receive(:sync_from_stripe!) { original }
