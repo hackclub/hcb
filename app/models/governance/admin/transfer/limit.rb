@@ -46,15 +46,30 @@ module Governance
         validates :user, uniqueness: true
         validate :user_is_admin, on: :create
 
+        # How much of the usual limit approvals in the current window have used.
+        # The parts of those approvals that boosts paid for don't count, so a
+        # boost expiring or being revoked after it's used doesn't eat into the
+        # usual limit.
         monetize def used_amount_cents
-          approval_attempts.approved.where(created_at: self.class.current_window).sum(:attempted_amount_cents)
+          approved = approval_attempts.approved.where(created_at: self.class.current_window)
+
+          approved.sum(:attempted_amount_cents) - Boost::Usage.where(approval_attempt: approved).sum(:amount_cents)
         end
 
-        monetize def boost_amount_cents = boosts.active.sum(:amount_cents)
+        # Never negative, even if the usual limit was lowered after it was used.
+        monetize def usual_remaining_amount_cents = [amount_cents - used_amount_cents, 0].max
+
+        # What's left of the boosts that haven't expired. Each boost can only be
+        # used once.
+        monetize def boost_amount_cents
+          active = boosts.active
+
+          active.sum(:amount_cents) - Boost::Usage.where(boost: active).sum(:amount_cents)
+        end
 
         monetize def effective_amount_cents = amount_cents + boost_amount_cents
 
-        monetize def remaining_amount_cents = effective_amount_cents - used_amount_cents
+        monetize def remaining_amount_cents = usual_remaining_amount_cents + boost_amount_cents
 
         def self.current_window
           current_window_started_at..current_window_ended_at

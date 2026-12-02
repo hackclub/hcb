@@ -52,6 +52,11 @@ module Governance
                    foreign_key: "governance_admin_transfer_limit_id",
                    inverse_of: :approval_attempts
 
+        has_many :boost_usages,
+                 class_name: "Governance::Admin::Transfer::Limit::Boost::Usage",
+                 foreign_key: "governance_admin_transfer_approval_attempt_id",
+                 inverse_of: :approval_attempt
+
         belongs_to :user
         belongs_to :transfer, polymorphic: true
 

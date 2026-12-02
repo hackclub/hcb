@@ -40,6 +40,11 @@ module Governance
                      inverse_of: :boosts
           belongs_to :granted_by, class_name: "User"
 
+          has_many :usages,
+                   class_name: "Governance::Admin::Transfer::Limit::Boost::Usage",
+                   foreign_key: "governance_admin_transfer_limit_boost_id",
+                   inverse_of: :boost
+
           attribute :duration_in_hours, :integer, default: DEFAULT_DURATION_IN_HOURS
           validates :duration_in_hours, numericality: { only_integer: true, in: MINIMUM_DURATION_IN_HOURS..MAXIMUM_DURATION_IN_HOURS }, on: :create
           before_validation :set_expires_at, on: :create
@@ -54,6 +59,10 @@ module Governance
           def active?
             expires_at.future?
           end
+
+          monetize def used_amount_cents = usages.sum(:amount_cents)
+
+          monetize def remaining_amount_cents = amount_cents - used_amount_cents
 
           def revoke!
             update!(expires_at: Time.current)
