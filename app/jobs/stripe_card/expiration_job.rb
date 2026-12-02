@@ -5,9 +5,11 @@ class StripeCard
     queue_as :low
     def perform
       today = Date.current
-      cards = StripeCard.where.not(stripe_status: %w[canceled deleted]).where.not(stripe_id: nil)
+      cards = StripeCard.where.not(stripe_status: %w[canceled deleted]).where.not(stripe_id: nil).where.missing(:card_grant)
 
       cards.where("(stripe_exp_year, stripe_exp_month) < (?, ?)", today.year, today.month).find_each do |card|
+        next if card.frozen?
+
         card.cancel!
         # cards that expired last month (we dont notify for older ones)
         notify(card, :expired) if card.expires_on == today.prev_month.end_of_month

@@ -28,6 +28,14 @@ module StripeCardService
       @stripe_personalization_design_id = @stripe_card_personalization_design_id ? StripeCard::PersonalizationDesign.find(@stripe_card_personalization_design_id).stripe_id : nil
     end
 
+    # Runs the checks `run` would, without creating anything, so a caller can
+    # check before doing something it can't undo
+    def validate!
+      raise ArgumentError, "not permitted under spend only plan" if event.unapproved?
+
+      StripeCard.new(event:, **attrs).validate!
+    end
+
     def run
       raise ArgumentError, "not permitted under spend only plan" if event.unapproved?
 

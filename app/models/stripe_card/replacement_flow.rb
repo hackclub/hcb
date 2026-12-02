@@ -126,6 +126,8 @@ class StripeCard
     def requires_confirmation?(step)
       # Nothing to confirm about canceling a card that's already canceled
       return false if step == "confirm" && stripe_card.canceled?
+      # Choosing a reason is gated by its radio buttons being required
+      return false if step == "reason" && chooses_reason?
 
       CONFIRMATION_STEPS.include?(step)
     end

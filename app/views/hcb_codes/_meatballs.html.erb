@@ -74,7 +74,7 @@
         <% end %>
       <% end %>
       <% if dispute_flow %>
-        <%= link_to new_stripe_card_replacement_path(dispute_card, **dispute_flow.params), data: { behavior: "modal_trigger", modal: dispute_flow.dom_id(:modal) } do %>
+        <%= link_to new_stripe_card_replacement_path(dispute_card, **dispute_flow.params), data: { modal: dispute_flow.dom_id(:modal) } do %>
           <%= inline_icon "flag-fill", size: 24 %>
           Dispute this transaction
         <% end %>

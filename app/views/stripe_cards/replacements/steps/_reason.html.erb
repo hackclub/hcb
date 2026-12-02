@@ -10,7 +10,7 @@
   </ul>
 
   <div class="field field--checkbox mt-4 mb-0">
-    <input type="checkbox" id="<%= flow.dom_id(:reason_confirmation) %>" data-action="form-disable#run" data-form-disable-target="radioButton">
+    <input type="checkbox" id="<%= flow.dom_id(:reason_confirmation) %>" data-herb-set="confirmed=$value">
     <label for="<%= flow.dom_id(:reason_confirmation) %>">
       My card is damaged, and it hasn't been lost, stolen, or seen by anyone else.
     </label>
@@ -22,7 +22,7 @@
   <div class="field field--options max-w-none mb-0">
     <% { "lost" => ["search", "It's lost", "You can't find it"], "stolen" => ["spy", "It was stolen", "Someone took it or used it without permission"] }.slice(*flow.reasons).each do |reason, (icon, label, description)| %>
       <% id = flow.dom_id("reason_#{reason}") %>
-      <%= radio_button_tag :reason, reason, flow.reason == reason, id:, required: true, data: { action: "form-disable#run", form_disable_target: "radioButton" } %>
+      <%= radio_button_tag :reason, reason, flow.reason == reason, id:, required: true %>
       <label for="<%= id %>">
         <%= inline_icon icon, size: 28 %>
         <strong><%= label %></strong>
@@ -38,7 +38,7 @@
   </p>
 
   <div class="field field--checkbox mt-4 mb-0">
-    <input type="checkbox" id="<%= flow.dom_id(:reason_confirmation) %>" data-action="form-disable#run" data-form-disable-target="radioButton">
+    <input type="checkbox" id="<%= flow.dom_id(:reason_confirmation) %>" data-herb-set="confirmed=$value">
     <label for="<%= flow.dom_id(:reason_confirmation) %>">
       My card details were stolen or seen by someone else.
     </label>

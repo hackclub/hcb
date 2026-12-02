@@ -156,15 +156,7 @@ module Api
           return render json: { error: "Card is canceled." }, status: :unprocessable_content
         end
 
-        # If this replaces another card, attempt to cancel the old card.
-        if @stripe_card.replacement_for
-          suppress(Stripe::InvalidRequestError) do
-            @stripe_card.replacement_for.cancel!
-          end
-        end
-
-        @stripe_card.update(initially_activated: true)
-        @stripe_card.defrost!
+        @stripe_card.activate!
 
         render json: { success: "Card activated!" }
       end

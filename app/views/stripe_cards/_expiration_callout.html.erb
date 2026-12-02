@@ -35,7 +35,7 @@
           </span>
           <%= link_to new_stripe_card_replacement_path(card, **flow.params),
                       class: "btn btn-small bg-primary",
-                      data: { behavior: "modal_trigger", modal: flow.dom_id(:modal) } do %>
+                      data: { modal: flow.dom_id(:modal) } do %>
             <%= inline_icon "card-add" %>
             Order replacement
           <% end %>

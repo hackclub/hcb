@@ -104,7 +104,7 @@ class StripeCard < ApplicationRecord
   enum :card_type, { virtual: 0, physical: 1 }
   enum :spending_limit_interval, { daily: 0, weekly: 1, monthly: 2, yearly: 3, per_authorization: 4, all_time: 5 }
   # https://docs.stripe.com/issuing/cards/replacements
-  enum :replacement_reason, { expired: "expired", damaged: "damaged", lost: "lost", stolen: "stolen" }, prefix: :replaced_for, validate: { allow_nil: true }
+  enum :replacement_reason, { expired: "expired", damaged: "damaged", lost: "lost", stolen: "stolen", fulfillment_error: "fulfillment_error" }, prefix: :replaced_for, validate: { allow_nil: true }
 
   delegate :stripe_name, to: :stripe_cardholder
 
@@ -234,6 +234,33 @@ class StripeCard < ApplicationRecord
     card_grant.cancel! if card_grant&.active?
   end
 
+  # Activates a card once it's arrived. A replacement takes over from the card it
+  # replaces, canceling it, and keeps any freeze on it, so activating a
+  # replacement can't undo a freeze put on the card it replaces.
+  def activate!(frozen_by: nil)
+    predecessor = replacement_for
+    frozen_by ||= predecessor.last_frozen_by if predecessor&.frozen?
+
+    if predecessor && !predecessor.canceled?
+      begin
+        predecessor.cancel!
+      rescue Stripe::InvalidRequestError
+        predecessor.sync_from_stripe!
+        predecessor.save!
+      end
+    end
+
+    update!(initially_activated: true)
+
+    if frozen_by.nil?
+      defrost!
+    elsif frozen?
+      update!(last_frozen_by: frozen_by)
+    else
+      freeze!(frozen_by:)
+    end
+  end
+
   def frozen?
     initially_activated? && stripe_status == "inactive"
   end
@@ -346,7 +373,8 @@ class StripeCard < ApplicationRecord
 
     if stripe_obj[:replacement_for]
       self.replacement_for = StripeCard.find_by(stripe_id: stripe_obj[:replacement_for])
-      self.replacement_reason = stripe_obj[:replacement_reason]
+      # Skip values Stripe adds later, which would fail validation and drop the whole sync
+      self.replacement_reason = stripe_obj[:replacement_reason] if self.class.replacement_reasons.key?(stripe_obj[:replacement_reason])
     end
 
     self
@@ -422,7 +450,9 @@ class StripeCard < ApplicationRecord
     return false unless initially_activated?
     return false if card_grant.present?
     return false if canceled? && !canceled_for_expiration?
-    return false if live_replacement?
+    # Once replaced, this card's number lives on in the replacement, which may
+    # since have been reported lost or stolen
+    return false if replacements.exists?
 
     true
   end

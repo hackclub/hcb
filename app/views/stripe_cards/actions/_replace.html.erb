@@ -4,7 +4,7 @@
 <% if flow.available? && policy(stripe_card).public_send(flow.policy_query) %>
   <%= link_to new_stripe_card_replacement_path(stripe_card, **flow.params),
               class: "btn btn--list-item",
-              data: { behavior: "modal_trigger", modal: flow.dom_id(:modal) } do %>
+              data: { modal: flow.dom_id(:modal) } do %>
     <%= inline_icon icon %>
     <div>
       <p><strong><%= label %></strong></p>

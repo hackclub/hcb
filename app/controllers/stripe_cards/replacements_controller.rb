@@ -2,6 +2,8 @@
 
 module StripeCards
   class ReplacementsController < ApplicationController
+    class AlreadyReplacedError < StandardError; end
+
     before_action :set_stripe_card
     before_action :set_dispute
     before_action :set_flow, only: :new
@@ -17,21 +19,36 @@ module StripeCards
     end
 
     def create
-      authorize @stripe_card, StripeCard::ReplacementFlow.policy_query_for(@reason)
+      policy_query = StripeCard::ReplacementFlow.policy_query_for(@reason)
+      authorize @stripe_card, policy_query
 
       was_canceled = @stripe_card.canceled?
       replacement_ids = @stripe_card.replacements.ids
+      failure = nil
 
-      replacement = ::StripeCardService::Replace.new(
-        stripe_card: @stripe_card,
-        reason: @reason,
-        ip_address: current_session.ip,
-        shipping_address: params.fetch(:shipping_address, {}).permit(:name, :line1, :line2, :city, :state, :postal_code).to_h
-      ).run
+      replacement = @stripe_card.with_lock do
+        raise AlreadyReplacedError unless policy(@stripe_card).public_send(policy_query)
+
+        ::StripeCardService::Replace.new(
+          stripe_card: @stripe_card,
+          reason: @reason,
+          ip_address: current_session.ip,
+          shipping_address: params.fetch(:shipping_address, {}).permit(:name, :line1, :line2, :city, :state, :postal_code).to_h
+        ).run
+      rescue AlreadyReplacedError
+        raise
+      rescue => e
+        # Raised outside the lock, so what was already done on Stripe (like canceling the card) stays recorded here
+        failure = e
+        nil
+      end
+      raise failure if failure
 
       flash[:success] = success_message(replacement)
       redirect_to @dispute ? dispute_hcb_code_path(@dispute) : replacement
-    rescue ::StripeCardService::Replace::InvalidShippingAddressError => e
+    rescue AlreadyReplacedError
+      redirect_to @dispute ? dispute_hcb_code_path(@dispute) : (@stripe_card.replacement || @stripe_card), flash: { info: "This card has already been replaced." }
+    rescue ::StripeCardService::Replace::InvalidShippingAddressError, ::StripeCardService::Replace::InvalidReplacementError => e
       redirect_to @stripe_card, flash: { error: e.message }
     rescue ::StripeCardService::Replace::OrderFailedError => e
       Rails.error.report(e)
@@ -51,7 +68,9 @@ module StripeCards
     private
 
     def success_message(replacement)
-      if ::StripeCardService::Replace::CANCEL_FIRST_REASONS.include?(@reason)
+      if replacement.virtual? && replacement.frozen?
+        "Your replacement card is ready, and frozen like the card it replaces."
+      elsif ::StripeCardService::Replace::CANCEL_FIRST_REASONS.include?(@reason)
         if replacement.virtual?
           "Your card was canceled, and your replacement card with a new card number is ready to use."
         else

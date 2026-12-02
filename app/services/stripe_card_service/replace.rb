@@ -13,6 +13,8 @@ module StripeCardService
 
     class OrderFailedError < StandardError; end
 
+    class InvalidReplacementError < StandardError; end
+
     def initialize(stripe_card:, reason:, ip_address:, shipping_address: nil)
       @stripe_card = stripe_card
       @reason = reason.to_s
@@ -27,10 +29,21 @@ module StripeCardService
       raise ArgumentError, "a lost or stolen card needs a new card number" if @reason == "expired" && canceled_as_lost_or_stolen?
 
       validate_shipping_address! if @stripe_card.physical?
+      # Before anything is canceled, so a replacement that can't be ordered leaves the card as it was
+      validate_replacement!
+
+      # A freeze carries over to the replacement, which can't be read once the card is canceled
+      @frozen_by = @stripe_card.last_frozen_by if @stripe_card.frozen?
 
       return order_replacement! unless CANCEL_FIRST_REASONS.include?(@reason)
 
       @stripe_card.replacement.cancel!(cancellation_reason: @reason) if @stripe_card.live_replacement?
+      # A replacement for an expired or damaged card that hasn't been activated yet
+      # shares its number with the card it replaces, which is still active
+      predecessor = @stripe_card.replacement_for
+      if predecessor && !predecessor.canceled? && (@stripe_card.replaced_for_expired? || @stripe_card.replaced_for_damaged?)
+        predecessor.cancel!(cancellation_reason: @reason)
+      end
       @stripe_card.cancel!(cancellation_reason: @reason)
 
       begin
@@ -51,7 +64,11 @@ module StripeCardService
     end
 
     def create_replacement!
-      StripeCardService::Create.new(
+      create_service.run
+    end
+
+    def create_service
+      @create_service ||= StripeCardService::Create.new(
         current_user: @stripe_card.user,
         ip_address: @ip_address,
         event_id: @stripe_card.event_id,
@@ -59,21 +76,19 @@ module StripeCardService
         replacement_for: @stripe_card,
         replacement_reason: @reason,
         **shipping_attrs
-      ).run
+      )
+    end
+
+    def validate_replacement!
+      create_service.validate!
+    rescue ActiveRecord::RecordInvalid => e
+      raise InvalidReplacementError, e.record.errors.full_messages.to_sentence
+    rescue ArgumentError
+      raise InvalidReplacementError, "#{@stripe_card.event.name} can't issue new cards right now."
     end
 
     def activate!(replacement)
-      replacement.update!(initially_activated: true)
-      replacement.defrost!
-
-      return if @stripe_card.canceled?
-
-      begin
-        @stripe_card.cancel!
-      rescue Stripe::InvalidRequestError
-        @stripe_card.sync_from_stripe!
-        @stripe_card.save!
-      end
+      replacement.activate!(frozen_by: @frozen_by)
     end
 
     def canceled_as_lost_or_stolen?
