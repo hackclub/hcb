@@ -37,32 +37,31 @@
 <div class="flex flex-col gap-4 -mt-3">
   <% if organizer_signed_in?(as: :member) %>
     <div class="flex max-w-full overflow-auto whitespace-nowrap scrollbar-hidden mt-3">
-      <%= link_to event_transfers_new_path(@event), class: "list-badge quick-action ml-0", data: { behavior: "modal_trigger", modal: "send_transfer" } do %>
+      <%= link_to event_transfers_new_path(@event), class: "list-badge quick-action ml-0", data: { modal: "send_transfer" } do %>
         <%= inline_icon "payment-transfer", size: 20 %>
         Transfer money
       <% end %>
       <%= render "events/transfers/modal" %>
       <%= render "card_grants/create_modal" if @event.plan.card_grants_enabled? %>
 
-      <%= link_to event_reimbursements_path(@event), class: "list-badge quick-action", data: { behavior: "modal_trigger", modal: "create_reimbursement" } do %>
+      <%= link_to event_reimbursements_path(@event), class: "list-badge quick-action", data: { modal: "create_reimbursement" } do %>
         <%= inline_icon "attachment", size: 20 %>
         Get reimbursed
       <% end %>
       <%= render "reimbursement/reports/create_form", modal_id: "create_reimbursement" %>
 
       <% if policy(@event.check_deposits.build).create? %>
-        <%= link_to event_check_deposits_path(@event), class: "list-badge quick-action", data: { behavior: "modal_trigger", modal: "deposit_check" }  do %>
+        <%= link_to event_check_deposits_path(@event), class: "list-badge quick-action", data: { modal: "deposit_check" }  do %>
           <%= inline_icon "cheque", size: 20 %>
           Deposit a check
         <% end %>
-        <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="deposit_check">
-          <%= modal_header "Deposit a check" %>
+        <%= modal "Deposit a check", id: "deposit_check" do %>
           <%= render "check_deposits/new", event: @event %>
-        </section>
+        <% end %>
       <% end %>
 
       <% if policy(@event).account_number? %>
-        <%= link_to account_number_event_path(@event), class: "list-badge quick-action", data: { behavior: "modal_trigger", modal: "account_number" } do %>
+        <%= link_to account_number_event_path(@event), class: "list-badge quick-action", data: { modal: "account_number" } do %>
           <%= inline_icon "bank-account", size: 20 %>
           Account numbers
         <% end %>
@@ -70,7 +69,7 @@
       <% end %>
 
       <% if InvoicePolicy.new(current_user, @event).create? %>
-        <%= link_to new_event_invoice_path(@event), class: "list-badge quick-action", data: { behavior: "modal_trigger", modal: "new_invoice" } do %>
+        <%= link_to new_event_invoice_path(@event), class: "list-badge quick-action", data: { modal: "new_invoice" } do %>
           <%= inline_icon "briefcase", size: 20 %>
           Send an invoice
         <% end %>
@@ -83,7 +82,7 @@
     <%= render "events/request_call_modal", auto_open: @requesting_call if @requesting_call %>
 
     <% unless @event.config.hide_onboarding_message %>
-      <div class="relative card my-3 text-center sm:text-left flex items-center flex-col sm:flex-row gap-5">
+      <div class="relative card text-center sm:text-left flex items-center flex-col sm:flex-row gap-5">
         <div class="flex-1">
           <p class="my-0 text-lg font-[700]">Schedule an onboarding call</p>
           <p class="my-0 text-md max-w-2xl">If you would like, you can schedule a call with a member of the HCB team to learn more about the platform, or <%= link_to "hide this message", hide_onboarding_message_event_path(@event), data: { turbo_method: :post } %>.</p>
@@ -107,7 +106,7 @@
 
   <%= render "events/mission_statement", event: @event %>
 
-  <%= turbo_frame_tag "balance_transactions", src: event_balance_transactions_path(@event), class: "flex-1 homepage-row empty:hidden flex gap-4 mb-4", loading: "lazy", target: "_top" do %>
+  <%= turbo_frame_tag "balance_transactions", src: event_balance_transactions_path(@event), class: "flex-1 homepage-row empty:hidden flex gap-4", loading: "lazy", target: "_top" do %>
     <div class="card card--breakdown p-0 text-center flex-1 flex flex-col items-center justify-center min-h-[422px]">
       <%= render partial: "application/loading_container" %>
     </div>
@@ -116,7 +115,7 @@
     </div>
   <% end %>
 
-  <div class="flex gap-4 flex-col sm:flex-row mb-4" style="max-width:100%">
+  <div class="flex gap-4 flex-col sm:flex-row" style="max-width:100%">
     <%= turbo_frame_tag "recent_activity", src: event_recent_activity_path(@event), class: "flex-1 homepage-row empty:hidden flex gap-4 flex-col sm:max-w-[50%]", loading: "lazy", target: "_top" do %>
       <div class="card card--breakdown p-0 text-center flex-1 flex flex-col items-center justify-center" style="flex: 1;min-height: 305px">
         <%= render partial: "application/loading_container" %>
