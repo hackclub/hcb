@@ -29,10 +29,8 @@ module ReceiptService
       match = ::ReceiptService::Match.new(receipt: @receipt, extracted: @extracted,
                                           candidates: candidates.first(::ReceiptService::Match::MAX_CANDIDATES))
 
-      # The Ruby matcher's answer is unused here (the pairings below are scored the same way, for every candidate);
-      # the call is what lets the model read the receipt alongside it, when it should. Even a receipt the OCR
-      # couldn't read goes through it, so the model can read the file itself.
-      match.call
+      # Even a receipt the OCR couldn't read goes through the match, so the model can read the file itself.
+      match.shadow!
       return nil unless has_text
 
       pairings = ledger_items.zip(candidates).map do |ledger_item, candidate|

@@ -20,7 +20,7 @@ RSpec.describe "Receipt matching with Coolhand" do
 
   def run_match
     match = ReceiptService::Match.new(receipt:, extracted: receipt, candidates: [ReceiptService::Match.candidate(ledger_item)])
-    match.call
+    match.shadow!
   end
 
   # RubyLLM talks to OpenAI's Responses API for this model.

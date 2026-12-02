@@ -117,8 +117,10 @@ module ReceiptService
 
     def call
       scored = @candidates.each_with_index.filter_map { |candidate, index| (d = distance(candidate)) && [candidate, d, index] }
+      # Ties go to the first candidate (the newest charge), not an arbitrary one. This pick is only what's recorded
+      # and compared with the model's: the receipt bin and email auto-attach rank with #distance and never see it.
       best, best_distance = scored.select { |_, d, _| d <= MAX_DISTANCE }
-                                  .min_by { |_, d, index| [d, index] } # ties go to the first candidate, not an arbitrary one
+                                  .min_by { |_, d, index| [d, index] }
 
       {
         ledger_item_id: best&.fetch(:ledger_item_id),
@@ -126,6 +128,11 @@ module ReceiptService
         rationale: nil
       }
     end
+
+    # Runs the match for the model's sake. The Ruby answer is returned, but Suggest doesn't use it (it scores every
+    # candidate itself with #distance); the call is what lets the model read the receipt alongside the matcher,
+    # when shadow? allows. A name of its own so a call whose result is dropped reads as meant, not as a bug.
+    def shadow! = call
 
     # The Coolhand client_unique_id of the request that read a receipt (extract_features), which feedback on its
     # suggested memo names (see ReceiptMatch::Feedback). Extraction runs once per receipt, so it's stable.
