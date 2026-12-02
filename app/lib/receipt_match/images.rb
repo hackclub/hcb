@@ -20,8 +20,12 @@ module ReceiptMatch
       Tempfile.create(["receipt", ".img"], binmode: true) do |source|
         source.write(file.data)
         source.flush
-        scaled = ImageProcessing::MiniMagick.source(source.path).resize_to_limit(MAX_EDGE, MAX_EDGE).convert!("jpeg")
-        Squishling::Image.new(data: File.binread(scaled.path), media_type: "image/jpeg")
+        # The output gets its own block-scoped file: left to image_processing, it would be a Tempfile nobody closes
+        # until the GC finalizer runs, one open descriptor per shadow run.
+        Tempfile.create(["receipt", ".jpeg"], binmode: true) do |scaled|
+          ImageProcessing::MiniMagick.source(source.path).resize_to_limit(MAX_EDGE, MAX_EDGE).convert("jpeg").call(destination: scaled.path)
+          Squishling::Image.new(data: File.binread(scaled.path), media_type: "image/jpeg")
+        end
       end
     end
 
