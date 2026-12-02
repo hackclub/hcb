@@ -145,7 +145,14 @@ class GSuiteAccountsController < ApplicationController
     ).run
 
     if result.success?
-      flash[:success] = "#{helpers.pluralize(result.g_suite_accounts.count, "Google Workspace account")} created."
+      messages = []
+      if result.queued_count.positive?
+        messages << "Creating #{helpers.pluralize(result.queued_count, "Google Workspace account")}. We'll email you the results when it's done."
+      end
+      if result.skipped_addresses.any?
+        messages << "Skipped #{result.skipped_addresses.size} that already #{result.skipped_addresses.one? ? "exists" : "exist"}: #{result.skipped_addresses.to_sentence}."
+      end
+      flash[:success] = messages.join(" ")
       redirect_to event_g_suite_overview_path(event_id: @event.slug)
     else
       flash.now[:error] = result.errors.join(". ")

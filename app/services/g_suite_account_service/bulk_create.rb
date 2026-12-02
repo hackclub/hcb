@@ -19,7 +19,7 @@ module GSuiteAccountService
     MAX_FILE_SIZE_BYTES = 1.megabyte
     USERNAME_FORMAT = /\A[a-z0-9_'-](?:[a-z0-9._'-]*[a-z0-9_'-])?\z/
 
-    Result = Struct.new(:success?, :g_suite_accounts, :errors, keyword_init: true)
+    Result = Struct.new(:success?, :queued_count, :skipped_addresses, :errors, keyword_init: true)
 
     def initialize(g_suite:, csv_file:, current_user:)
       @g_suite = g_suite
@@ -29,17 +29,17 @@ module GSuiteAccountService
 
     def run
       rows, header_mapping = parse_csv
-      attributes = validate_rows!(rows, header_mapping)
-      create_accounts(attributes)
+      to_create, skipped_addresses = validate_rows!(rows, header_mapping)
+      enqueue(to_create, skipped_addresses)
     rescue ValidationError => e
-      Result.new(success?: false, g_suite_accounts: [], errors: e.errors)
+      failure(e.errors)
     rescue CSV::MalformedCSVError => e
-      Result.new(success?: false, g_suite_accounts: [], errors: ["Invalid CSV format: #{e.message}"])
+      failure(["Invalid CSV format: #{e.message}"])
     rescue Encoding::UndefinedConversionError, Encoding::InvalidByteSequenceError
-      Result.new(success?: false, g_suite_accounts: [], errors: ["Invalid file: please upload a valid UTF-8 encoded CSV file"])
+      failure(["Invalid file: please upload a valid UTF-8 encoded CSV file"])
     rescue ArgumentError => e
       if e.message.include?("invalid byte sequence")
-        Result.new(success?: false, g_suite_accounts: [], errors: ["Invalid file: please upload a valid UTF-8 encoded CSV file"])
+        failure(["Invalid file: please upload a valid UTF-8 encoded CSV file"])
       else
         raise
       end
@@ -92,26 +92,28 @@ module GSuiteAccountService
         raise ValidationError.new(["CSV file has no data rows"])
       end
 
-      remaining = @g_suite.max_accounts - @g_suite.accounts.count
-      if rows.size > remaining
-        errors << "This upload would create #{rows.size} accounts, but #{@g_suite.domain} only has room for #{[remaining, 0].max} more (quota of #{@g_suite.max_accounts})"
-      end
-
       existing_addresses = @g_suite.accounts.pluck(:address).map(&:downcase).to_set
       existing_aliases = GSuiteAlias.joins(:g_suite_account).where(g_suite_account: { g_suite_id: @g_suite.id }).pluck(:address).map(&:downcase).to_set
       seen_addresses = {}
+      to_create = []
+      skipped_addresses = []
 
-      attributes = rows.map do |row, line_number|
+      rows.each do |row, line_number|
         attrs = extract_attributes(row, header_mapping)
         address_problem = address_error(attrs, line_number)
+        full_address = "#{attrs[:address]}@#{@g_suite.domain}".downcase if address_problem.nil?
+
+        if full_address && existing_addresses.include?(full_address) && !seen_addresses.key?(full_address)
+          # Already created, most likely by an earlier upload of this CSV.
+          seen_addresses[full_address] = line_number
+          skipped_addresses << full_address
+          next
+        end
+
         row_errors = [*address_problem, *validate_row(attrs, line_number)]
 
-        if address_problem.nil?
-          full_address = "#{attrs[:address]}@#{@g_suite.domain}".downcase
-
-          if existing_addresses.include?(full_address)
-            row_errors << "Row #{line_number}: an account already exists for #{full_address}"
-          elsif existing_aliases.include?(full_address)
+        if full_address
+          if existing_aliases.include?(full_address)
             row_errors << "Row #{line_number}: an alias already exists for #{full_address}"
           elsif seen_addresses.key?(full_address)
             row_errors << "Row #{line_number}: #{full_address} is a duplicate of row #{seen_addresses[full_address]}"
@@ -121,7 +123,12 @@ module GSuiteAccountService
         end
 
         errors.concat(row_errors)
-        [attrs, line_number]
+        to_create << attrs.merge(line_number:)
+      end
+
+      remaining = @g_suite.max_accounts - @g_suite.accounts.count
+      if to_create.size > remaining
+        errors.unshift("This upload would create #{to_create.size} accounts, but #{@g_suite.domain} only has room for #{[remaining, 0].max} more (quota of #{@g_suite.max_accounts})")
       end
 
       if errors.any?
@@ -133,7 +140,7 @@ module GSuiteAccountService
         raise ValidationError.new(errors)
       end
 
-      attributes
+      [to_create, skipped_addresses]
     end
 
     def extract_attributes(row, header_mapping)
@@ -206,32 +213,16 @@ module GSuiteAccountService
       row[original_header]
     end
 
-    def create_accounts(attributes)
-      created = []
-
-      attributes.each_with_index do |(attrs, line_number), index|
-        created << GSuiteAccountService::Create.new(
-          g_suite: @g_suite,
-          current_user: @current_user,
-          **attrs
-        ).run
-      rescue => e
-        Rails.error.report(e)
-
-        message = "Row #{line_number} (#{attrs[:address]}@#{@g_suite.domain}) failed: #{e.message}."
-        message += if created.empty?
-                     " No accounts were created"
-                   elsif created.one?
-                     " The 1 account before it was created"
-                   else
-                     " The #{created.size} accounts before it were created"
-                   end
-        message += "; the remaining rows were not processed" if index < attributes.size - 1
-
-        return Result.new(success?: false, g_suite_accounts: created, errors: [message])
+    def enqueue(to_create, skipped_addresses)
+      if to_create.any?
+        GSuite::BulkCreateAccountsJob.perform_later(g_suite: @g_suite, current_user: @current_user, rows: to_create)
       end
 
-      Result.new(success?: true, g_suite_accounts: created, errors: [])
+      Result.new(success?: true, queued_count: to_create.size, skipped_addresses:, errors: [])
+    end
+
+    def failure(errors)
+      Result.new(success?: false, queued_count: 0, skipped_addresses: [], errors:)
     end
 
   end

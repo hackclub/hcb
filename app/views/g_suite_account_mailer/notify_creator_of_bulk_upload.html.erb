@@ -1,0 +1,46 @@
+<p>Hi there,</p>
+
+<p>
+  Your bulk upload of Google Workspace accounts for <%= @g_suite.event.name %> (<%= @g_suite.domain %>) has finished.
+  <%= pluralize(@created.size, "account") %> <%= @created.one? ? "was" : "were" %> created<% if @skipped.any? %>, <%= @skipped.size %> already existed and <%= @skipped.one? ? "was" : "were" %> skipped<% end %><% if @failed.any? %>, and <%= @failed.size %> failed<% end %>.
+</p>
+
+<% if @failed.any? %>
+  <p>
+    <strong>These rows failed:</strong>
+  </p>
+  <ul>
+    <% @failed.each do |result| %>
+      <li>Row <%= result[:line_number] %> (<%= result[:address] %>): <%= result[:message] %></li>
+    <% end %>
+  </ul>
+  <p>
+    You can fix these rows and upload the same CSV again. Rows for accounts that were already created will be skipped.
+  </p>
+<% end %>
+
+<% if @created.any? %>
+  <p>
+    <strong>Created:</strong>
+  </p>
+  <ul>
+    <% @created.each do |result| %>
+      <li><%= result[:address] %></li>
+    <% end %>
+  </ul>
+<% end %>
+
+<% if @skipped.any? %>
+  <p>
+    <strong>Skipped (already existed):</strong>
+  </p>
+  <ul>
+    <% @skipped.each do |result| %>
+      <li><%= result[:address] %></li>
+    <% end %>
+  </ul>
+<% end %>
+
+<p>
+  <%= link_to "View accounts on HCB", event_g_suite_overview_url(event_id: @g_suite.event.slug) %>
+</p>
