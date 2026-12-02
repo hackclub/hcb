@@ -485,9 +485,9 @@ RSpec.describe MyController do
             get :inbox
 
             expect(response.body).to include("+ Add tag")
-            expect(response.body).to include(ledger_item_toggle_tag_path(charge))
-            expect(response.body).not_to include("Create tag")
-            expect(response.body).not_to include("tags__divider")
+            # Without `create`, the menu it loads has no Create tag link (see
+            # Ledger::ItemsController#tag_menu)
+            expect(response.body).to include(%(src="#{ledger_item_tag_menu_path(charge)}"))
           end
 
           it "omits the menu when the org has no tags to offer" do

@@ -93,6 +93,46 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       end
     end
 
+    describe "GET #tag_menu" do
+      let!(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
+      let(:frame) { Nokogiri::HTML5(response.body).at_css("turbo-frame##{ActionView::RecordIdentifier.dom_id(item, :tag_menu)}") }
+
+      it "lists the event's tags to toggle, checking the item's, each with a delete button" do
+        item.tags << tag
+
+        get :tag_menu, params: { item_id: item.hashid }
+
+        expect(response).to be_successful
+        expect(frame).to be_present
+        expect(frame.to_html).to include(ledger_item_toggle_tag_path(item))
+        expect(frame.to_html).to include(%(action="#{event_tag_path(event, tag)}"))
+        expect(frame.text.squish).to include("Snacks ✓")
+      end
+
+      it "ends the list with a divider and the Create tag link when the page can create tags" do
+        get :tag_menu, params: { item_id: item.hashid, create: true }
+
+        expect(frame.to_html).to include("tags__divider")
+        expect(frame.text).to include("Create tag")
+      end
+
+      it "offers the Create tag link alone, with no divider, when the org has no tags yet" do
+        tag.destroy!
+
+        get :tag_menu, params: { item_id: item.hashid, create: true }
+
+        expect(frame.text).to include("Create tag")
+        expect(frame.to_html).not_to include("tags__divider")
+      end
+
+      it "leaves out the Create tag link and its divider on a page without the modal" do
+        get :tag_menu, params: { item_id: item.hashid }
+
+        expect(frame.text).not_to include("Create tag")
+        expect(frame.to_html).not_to include("tags__divider")
+      end
+    end
+
     describe "GET #dispute" do
       it "sends a disputable transaction to the dispute form with a link to the item" do
         create(:canonical_transaction, amount_cents: -500, date: 10.days.ago, ledger_item_id: item.id)
@@ -477,6 +517,15 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
       expect(response).to redirect_to(root_path)
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    it "denies the add-tag menu" do
+      event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted")
+
+      get :tag_menu, params: { item_id: item.hashid }
+
+      expect(response).to redirect_to(root_path)
+      expect(response.body).not_to include(ledger_item_toggle_tag_path(item))
     end
   end
 end

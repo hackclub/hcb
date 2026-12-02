@@ -96,16 +96,17 @@ RSpec.describe LedgersController, type: :controller do
         tag
       end
 
-      it "lists the event's tags to toggle, each with a delete button for an admin" do
+      it "loads the menu on open instead of rendering every tag into the row" do
         get :show, params: { id: ledger.to_param }
 
         expect(response).to be_successful
         expect(response.body).to include("+ Add tag")
-        expect(response.body).to include(ledger_item_toggle_tag_path(item))
-        expect(response.body).to include(delete_button)
+        expect(response.body).to include(ERB::Util.html_escape(ledger_item_tag_menu_path(item, create: true)))
+        expect(response.body).not_to include(ledger_item_toggle_tag_path(item))
+        expect(response.body).not_to include(delete_button)
       end
 
-      it "offers the delete button to a member who may delete the tag" do
+      it "offers the menu to a member" do
         create(:organizer_position, event:, user: (member_user = create(:user)), role: :member)
         create_session(member_user, verified: true)
 
@@ -113,24 +114,14 @@ RSpec.describe LedgersController, type: :controller do
 
         expect(response).to be_successful
         expect(response.body).to include("+ Add tag")
-        expect(response.body).to include(delete_button)
       end
 
-      it "ends the list with a divider and the Create tag link on the org's own page" do
-        get :show, params: { id: ledger.to_param }
-
-        expect(response.body).to include("tags__divider")
-        expect(response.body).to include("Create tag")
-      end
-
-      it "offers the Create tag link alone, with no divider, when the org has no tags yet" do
+      it "offers the menu when the org has no tags yet, for its Create tag link" do
         tag.destroy!
 
         get :show, params: { id: ledger.to_param }
 
         expect(response.body).to include("+ Add tag")
-        expect(response.body).to include("Create tag")
-        expect(response.body).not_to include("tags__divider")
       end
     end
   end
