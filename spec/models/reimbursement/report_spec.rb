@@ -355,12 +355,16 @@ RSpec.describe Reimbursement::Report, type: :model do
       end
     end
 
-    it "logs a reimbursed activity when the payout is created" do
-      report.update_columns(aasm_state: "reimbursement_approved")
+    it "waits for the payout to be sent before logging the report as reimbursed" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      report.update_columns(aasm_state: "reimbursement_requested")
+      report.expenses.create!(value: 12.34, memo: "Stickers", category: "Project Supplies", aasm_state: :approved)
 
-      report.mark_reimbursed!
+      report.mark_reimbursement_approved!
 
-      expect(activities(:reimbursed).sole).to have_attributes(owner: user, recipient: user, event_id: event.id)
+      expect(report.reload).to be_reimbursed
+      expect(activities(:approved).count).to eq(1)
+      expect(activities(:reimbursed)).to be_empty
     end
 
     it "logs a reversed activity when the payout fails" do

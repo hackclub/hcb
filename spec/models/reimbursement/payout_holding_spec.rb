@@ -8,6 +8,34 @@ RSpec.describe Reimbursement::PayoutHolding, type: :model do
   let(:report) { create(:reimbursement_report) }
   let(:payout_holding) { described_class.create!(report:, amount_cents: 130_00, aasm_state: :sent) }
 
+  describe "#mark_sent" do
+    let(:user) { create(:user) }
+    let(:event) { create(:event) }
+    let(:report) { create(:reimbursement_report, user:, event:, aasm_state: :reimbursed) }
+    let(:payout_holding) { described_class.create!(report:, amount_cents: 130_00, aasm_state: :settled) }
+
+    def reimbursed_activities
+      PublicActivity::Activity.where(trackable: report, key: "reimbursement_report.reimbursed")
+    end
+
+    it "logs the report as reimbursed in the submitter's feed and the report's organization" do
+      PublicActivity.with_tracking { payout_holding.mark_sent! }
+
+      expect(reimbursed_activities.sole).to have_attributes(owner: user, recipient: user, event_id: event.id)
+    end
+
+    it "logs it again when a failed payout is sent again" do
+      PublicActivity.with_tracking do
+        payout_holding.mark_sent!
+        payout_holding.update_columns(aasm_state: "failed")
+        payout_holding.mark_settled!
+        payout_holding.mark_sent!
+      end
+
+      expect(reimbursed_activities.count).to eq(2)
+    end
+  end
+
   describe "#mark_failed", versioning: true do
     it "schedules a reminder after 3, 7, and 14 days tied to this failure" do
       freeze_time do
