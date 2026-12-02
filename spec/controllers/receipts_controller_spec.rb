@@ -105,7 +105,7 @@ RSpec.describe ReceiptsController do
       expect(list_stream&.at_css("ul##{list_id} [data-receipt-id='#{ledger_item.reload.receipts.sole.id}']")).to be_present
     end
 
-    it "keeps inline linking on the popover form of a ledger item with no HCB code" do
+    it "keeps receipt bin linking on the popover form of a ledger item with no HCB code" do
       create_session(create(:user, :make_admin), verified: true)
       ledger_item = create(:ledger_item)
 
@@ -117,7 +117,7 @@ RSpec.describe ReceiptsController do
            }, format: :turbo_stream)
 
       form_stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")
-      expect(form_stream&.at_css("[data-action='panel-swap#showSelect']")).to be_present
+      expect(form_stream&.at_css("a[data-modal^='link_receipt_#{ActionView::RecordIdentifier.dom_id(ledger_item)}']")).to be_present
       expect(form_stream.at_css("input[name='popover']")&.[]("value")).to be_blank
     end
   end
