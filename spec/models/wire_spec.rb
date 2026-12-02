@@ -146,4 +146,24 @@ RSpec.describe Wire, type: :model do
       end
     end
   end
+
+  describe "#mark_approved" do
+    it "tells the payment attempt whether the small wire fee was charged" do
+      wire = build(:wire, :pending, send_email_notification: false)
+      attempt = double("payment_attempt", present?: true)
+      allow(wire).to receive(:payment_attempt).and_return(attempt)
+
+      expect(attempt).to receive(:mark_sent!).with(true)
+      wire.mark_approved(true)
+    end
+
+    it "defaults to no fee" do
+      wire = build(:wire, :pending, send_email_notification: false)
+      attempt = double("payment_attempt", present?: true)
+      allow(wire).to receive(:payment_attempt).and_return(attempt)
+
+      expect(attempt).to receive(:mark_sent!).with(false)
+      wire.mark_approved
+    end
+  end
 end

@@ -137,7 +137,7 @@ RSpec.describe WiresController do
 
     it "charges the fee as a disbursement to HCB Operations with a comment linking to the wire" do
       wire = create_wire(amount_cents: 100_00)
-      allow_any_instance_of(Wire).to receive(:send_wire!)
+      expect_any_instance_of(Wire).to receive(:send_wire!).with(small_wire_fee_charged: true)
 
       post(:send_wire, params: { id: wire.id, fee_decision: "charge" })
 
@@ -166,6 +166,85 @@ RSpec.describe WiresController do
 
       expect(flash[:error]).to eq("This wire has already been processed.")
       expect(Disbursement.count).to eq(1)
+    end
+
+    it "sends the wire without a fee and leaves an admin comment when ops waives it" do
+      wire = create_wire(amount_cents: 100_00)
+      expect_any_instance_of(Wire).to receive(:send_wire!).with(small_wire_fee_charged: false)
+
+      post(:send_wire, params: { id: wire.id, fee_decision: "waive" })
+
+      expect(flash[:success]).to eq("Thanks for approving that wire.")
+      expect(Disbursement.count).to eq(0)
+      comment = wire.local_hcb_code.comments.sole
+      expect(comment).to be_admin_only
+      expect(comment.content).to include("Made an exception")
+    end
+
+    it "asks for a fee choice before recording an approval attempt" do
+      wire = create_wire(amount_cents: 100_00)
+      expect_any_instance_of(GovernanceService::Admin::Transfer::Approval).not_to receive(:ensure_may_approve!)
+      expect_any_instance_of(Wire).not_to receive(:send_wire!)
+
+      post(:send_wire, params: { id: wire.id })
+
+      expect(flash[:error]).to eq("Choose whether to charge #{event.name} the $25.00 fee for this wire.")
+      expect(wire.reload).to be_pending
+    end
+
+    it "refuses a forced charge on a wire of at least $500" do
+      wire = create_wire(amount_cents: 500_00)
+      expect_any_instance_of(Wire).not_to receive(:send_wire!)
+
+      post(:send_wire, params: { id: wire.id, fee_decision: "charge" })
+
+      expect(flash[:error]).to eq("This wire wasn't sent: it's at least $500.00, so there's no fee. Reload the page and try again.")
+      expect(Disbursement.count).to eq(0)
+    end
+
+    it "sends a wire of at least $500 without a fee choice" do
+      wire = create_wire(amount_cents: 500_00)
+      expect_any_instance_of(Wire).to receive(:send_wire!).with(small_wire_fee_charged: false)
+
+      post(:send_wire, params: { id: wire.id })
+
+      expect(flash[:success]).to eq("Thanks for approving that wire.")
+      expect(Disbursement.count).to eq(0)
+    end
+
+    context "when the organization's fee is waived" do
+      before { allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(true) }
+
+      it "sends a small wire without a fee choice" do
+        wire = create_wire(amount_cents: 100_00)
+        expect_any_instance_of(Wire).to receive(:send_wire!).with(small_wire_fee_charged: false)
+
+        post(:send_wire, params: { id: wire.id })
+
+        expect(flash[:success]).to eq("Thanks for approving that wire.")
+        expect(Disbursement.count).to eq(0)
+      end
+
+      it "refuses a forced charge" do
+        wire = create_wire(amount_cents: 100_00)
+        expect_any_instance_of(Wire).not_to receive(:send_wire!)
+
+        post(:send_wire, params: { id: wire.id, fee_decision: "charge" })
+
+        expect(flash[:error]).to eq("This wire wasn't sent: #{event.name}'s fee is waived. Reload the page and try again.")
+        expect(Disbursement.count).to eq(0)
+      end
+    end
+
+    it "rolls the fee back when sending the wire fails" do
+      wire = create_wire(amount_cents: 100_00)
+      allow_any_instance_of(Wire).to receive(:send_wire!).and_raise(ArgumentError, "Column is down")
+
+      post(:send_wire, params: { id: wire.id, fee_decision: "charge" })
+
+      expect(flash[:error]).to eq("Column is down")
+      expect(Disbursement.count).to eq(0)
+      expect(wire.reload).to be_pending
     end
 
     context "with a reimbursement wire" do
@@ -198,7 +277,7 @@ RSpec.describe WiresController do
 
         post(:send_wire, params: { id: wire.id, fee_decision: "charge" })
 
-        expect(flash[:error]).to eq("This wire's fee can't be charged to any organization, so the wire wasn't sent.")
+        expect(flash[:error]).to eq("This wire wasn't sent: it has no organization to charge the fee to. Reload the page and try again.")
         expect(Disbursement.count).to eq(0)
         expect(wire.reload).to be_pending
       end

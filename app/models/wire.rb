@@ -129,9 +129,9 @@ class Wire < ApplicationRecord
     state :failed
 
     event :mark_approved do
-      after do
+      after do |small_wire_fee_charged = false|
         WireMailer.with(wire: self).notify_recipient.deliver_later if self.send_email_notification
-        payment_attempt.mark_sent! if payment_attempt.present?
+        payment_attempt.mark_sent!(small_wire_fee_charged) if payment_attempt.present?
       end
       transitions from: :pending, to: :approved
     end
@@ -227,7 +227,7 @@ class Wire < ApplicationRecord
     below_minimum? && fee_event.present? && !fee_event.wire_fee_waived?
   end
 
-  def send_wire!
+  def send_wire!(small_wire_fee_charged: false)
     return unless may_mark_approved?
 
     account_number_id = (event.column_account_number || event.create_column_account_number)&.column_id
@@ -273,7 +273,7 @@ class Wire < ApplicationRecord
 
     self.column_id = column_wire_transfer["id"]
     self.uetr = column_wire_transfer["uetr"]
-    mark_approved
+    mark_approved(small_wire_fee_charged)
     save!
   end
 
