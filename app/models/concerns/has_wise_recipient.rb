@@ -177,6 +177,16 @@ module HasWiseRecipient
     "https://wise.com/recipients/#{CGI.escape(wise_recipient_id)}"
   end
 
+  def recipient_birthday_is_valid_date
+    # KRW and ZAR collected this with a native date field before it was universal, so older records hold ISO dates.
+    # Maintenance::ConvertIsoWiseRecipientBirthdaysTask rewrites them; once it's run, only MM/DD/YYYY needs accepting.
+    format = recipient_birthday.include?("-") ? "%Y-%m-%d" : "%m/%d/%Y"
+    date = Date.strptime(recipient_birthday, format)
+    errors.add(:recipient_birthday, "can't be in the future") if date > Date.current
+  rescue Date::Error
+    errors.add(:recipient_birthday, "must be a valid date in MM/DD/YYYY format")
+  end
+
   # Admins paste the recipient's Wise URL (e.g. https://wise.com/recipients/<uuid>?new=undefined),
   # so keep only the UUID
   def normalize_wise_recipient_id

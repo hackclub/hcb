@@ -143,6 +143,7 @@ RSpec.describe AdminController do
         recipient_name: "Fiona Hackworth",
         recipient_email: "fiona@example.com",
         payment_for: "Speaker fee",
+        recipient_birthday: "01/15/1990",
         # Both are required once the transfer has been sent.
         wise_id: "1234567",
         wise_recipient_id: "0199a1f0-7c3a-4a0b-9b2e-6d1f8a3c5e47",
