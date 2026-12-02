@@ -14,13 +14,18 @@ RSpec.describe Receipt::SendMatchFeedbackJob do
   it "sends the feedback to Coolhand" do
     described_class.perform_now(attributes)
 
-    expect(feedback_service).to have_received(:create_feedback).with(client_unique_id: "receipt-match:abc.1", sentiment: "like", creator_type: "human")
+    expect(feedback_service).to have_received(:create_feedback)
+      .with({ client_unique_id: "receipt-match:abc.1", sentiment: "like", creator_type: "human" }, raise_on_error: true)
   end
 
-  it "doesn't retry, or fail, when Coolhand doesn't accept it" do
-    allow(feedback_service).to receive(:create_feedback).and_return(nil)
+  it "reports a send Coolhand doesn't accept, without retrying or failing" do
+    error = Coolhand::Error.new("the log failed to send")
+    allow(feedback_service).to receive(:create_feedback).and_raise(error)
+    allow(Rails.error).to receive(:report)
 
     expect { described_class.perform_now(attributes) }.not_to have_enqueued_job(described_class)
+
+    expect(Rails.error).to have_received(:report).with(error, handled: true, context: { client_unique_id: "receipt-match:abc.1" })
   end
 
   it "sends nothing when Coolhand isn't set up" do
