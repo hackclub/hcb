@@ -71,8 +71,8 @@ RSpec.describe ReceiptsController do
     end
 
     def file_input
-      Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='receipt_upload_form'] template").inner_html
-               .then { |html| Nokogiri::HTML5.fragment(html).at_css("input[type='file']") }
+      form = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='receipt_upload_form'] template").inner_html
+      Nokogiri::HTML5.fragment(form).at_css("input[type='file']")
     end
 
     it "saves an auditor's CSV to their receipt bin" do
