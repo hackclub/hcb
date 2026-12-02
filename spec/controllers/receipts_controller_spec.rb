@@ -59,6 +59,52 @@ RSpec.describe ReceiptsController do
     end
   end
 
+  describe "#create with a CSV" do
+    render_views
+
+    def upload_csv
+      post(:create, params: {
+             upload_method: "receipt_center",
+             file: [fixture_file_upload("receipt.csv", "text/csv")]
+           }, format: :turbo_stream)
+    end
+
+    def file_input
+      Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='receipt_upload_form'] template").inner_html
+               .then { |html| Nokogiri::HTML5.fragment(html).at_css("input[type='file']") }
+    end
+
+    it "saves an auditor's CSV to their receipt bin" do
+      user = create(:user, :make_auditor)
+      create_session(user, verified: true)
+
+      expect { upload_csv }.to change(Receipt, :count).by(1)
+
+      receipt = Receipt.last
+      expect(receipt.user).to eq(user)
+      expect(receipt.receiptable).to be_nil
+      expect(receipt.file.content_type).to eq("text/csv")
+      expect(receipt.file.filename.to_s).to eq("receipt.csv")
+    end
+
+    it "offers CSVs in an auditor's file picker" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      upload_csv
+
+      expect(file_input["accept"].split(",")).to include(".csv")
+    end
+
+    it "turns away a CSV from someone who isn't an auditor" do
+      create_session(create(:user), verified: true)
+
+      expect { upload_csv }.not_to change(Receipt, :count)
+
+      expect(response.body).to include("cannot be a CSV")
+      expect(file_input["accept"].split(",")).not_to include(".csv")
+    end
+  end
+
   # Receipts are moving onto ledger items (#14106); the controller has to drive
   # the same HCB code specific streams and redirects from either receiptable.
   describe "with a Ledger::Item receiptable" do

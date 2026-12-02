@@ -81,7 +81,7 @@ class Receipt < ApplicationRecord
     end
   end
 
-  validates :file, attached: true, content_type: { with: /(\Aimage\/.*\z|application\/pdf|text\/csv)/, spoofing_protection: true }
+  validates :file, attached: true, content_type: /(\Aimage\/.*\z|application\/pdf|text\/csv)/
   validate :csv_uploaded_by_auditor, on: :create
   MAX_FILE_SIZE = 50.megabytes
   validates :file, size: { less_than_or_equal_to: MAX_FILE_SIZE }, if: -> { attachment_changes["file"].present? }

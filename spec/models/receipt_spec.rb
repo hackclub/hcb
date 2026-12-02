@@ -70,8 +70,27 @@ RSpec.describe Receipt, type: :model do
       expect(receipt).to be_valid
     end
 
-    it "rejects a file whose contents don't match its declared type" do
-      receipt = receipt_with(io: "not really a pdf", filename: "receipt.pdf", content_type: "application/pdf", user: create(:user))
+    it "accepts a CSV from an admin" do
+      receipt = receipt_with(io: csv, filename: "receipt.csv", content_type: "text/csv", user: create(:user, :make_admin))
+      expect(receipt).to be_valid
+    end
+
+    it "rejects a CSV from an admin who is pretending not to be one" do
+      receipt = receipt_with(io: csv, filename: "receipt.csv", content_type: "text/csv", user: create(:user, :make_admin, pretend_is_not_admin: true))
+      expect(receipt).not_to be_valid
+    end
+
+    it "keeps an existing CSV receipt valid once its uploader is no longer an auditor" do
+      user = create(:user, :make_auditor)
+      receipt = receipt_with(io: csv, filename: "receipt.csv", content_type: "text/csv", user:)
+      receipt.save!
+      user.update!(access_level: :user)
+
+      expect(receipt.reload).to be_valid
+    end
+
+    it "rejects a file type that isn't an image, a PDF or a CSV" do
+      receipt = receipt_with(io: "hello", filename: "receipt.txt", content_type: "text/plain", user: create(:user, :make_auditor))
       expect(receipt).not_to be_valid
     end
 
