@@ -68,11 +68,6 @@ class Ledger
         results = results.where(id: Ledger::Mapping.where(ledger_id: ledgers).select(:ledger_item_id))
       end
 
-      # Pending items sort first regardless of datetime.
-      pending_first = Arel::Nodes::Case.new
-                                       .when(Ledger::Item.arel_table[:status].eq(Ledger::Item.statuses[:pending])).then(0)
-                                       .else(1)
-
       # Everything a ledger row renders: the item partial reads all of these per
       # item, so preloading them here is what keeps a ledger page's query count
       # flat in the number of rows. Callers that render something else (the API
@@ -95,8 +90,34 @@ class Ledger
       # JOINed — and includes makes pluck/count attempt exactly that join
       # (EagerLoadPolymorphicError). It also costs one query per distinct
       # linked_object_type in the result, not one per row.
-      results.order(pending_first.asc, datetime: :desc, created_at: :desc, id: :desc)
+      results.order(self.class.pending_first.asc, datetime: :desc, created_at: :desc, id: :desc)
              .preload(:author, :linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
+    end
+
+    # Pending items sort first regardless of datetime.
+    def self.pending_first
+      Arel::Nodes::Case.new
+                       .when(Ledger::Item.arel_table[:status].eq(Ledger::Item.statuses[:pending])).then(0)
+                       .else(1)
+    end
+
+    # The balance of `ledgers` once each of `items` had landed, keyed by item
+    # id. The sum runs over every item on the ledgers, not just the rows of a
+    # filtered page, so the figure beside a row is the ledger's balance at that
+    # point however the page is filtered. Items accumulate in the reverse of
+    # the order #execute renders them in, so the newest row's running balance
+    # is Ledger#balance_cents.
+    def self.running_balance_cents(items:, ledgers:)
+      ids = items.map(&:id)
+      return {} if ids.empty?
+
+      table = Ledger::Item.arel_table
+      window = Arel::Nodes::Window.new.order(pending_first.desc, table[:datetime].asc, table[:created_at].asc, table[:id].asc)
+      window.rows(Arel::Nodes::Preceding.new) # returns the frame, not the window
+      running = Arel::Nodes::As.new(table[:amount_cents].sum.over(window), Arel.sql("running_balance_cents"))
+
+      balances = new({}).execute(ledgers:).unscope(:order, :preload).select(table[:id], running)
+      Ledger::Item.from(balances, :ledger_items).where(id: ids).pluck(:id, Arel.sql("running_balance_cents")).to_h
     end
 
     def self.sanitize_query(query_hash)

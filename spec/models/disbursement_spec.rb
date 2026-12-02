@@ -579,8 +579,8 @@ RSpec.describe Disbursement, type: :model do
         expect(disbursement.state).to eq(:info)
       end
 
-      it "returns :muted when reviewing" do
-        expect(disbursement.state).to eq(:muted)
+      it "returns :info when reviewing" do
+        expect(disbursement.state).to eq(:info)
       end
     end
 

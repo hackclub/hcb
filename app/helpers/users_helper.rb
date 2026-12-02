@@ -1,6 +1,16 @@
 # frozen_string_literal: true
 
 module UsersHelper
+  # Whether to point the user at HCB Wrapped (the nav banner, or any other nudge).
+  # `bank_wrapped` alone grants access to /wrapped; nudges also need
+  # `bank_wrapped_discoverability`, so Wrapped can be live before it's advertised.
+  def show_wrapped_nudge?(user = current_user)
+    return false unless user
+    return false unless Flipper.enabled?(:bank_wrapped, user) && Flipper.enabled?(:bank_wrapped_discoverability, user)
+
+    user.events.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any?
+  end
+
   def users_nav(selected: nil)
     has_events = current_user&.events&.exists?
 
@@ -186,7 +196,7 @@ module UsersHelper
   end
 
   def user_mention(user, default_name: "No User", click_to_mention: false, comment_mention: false, default_image: nil, **options)
-    name = content_tag :span, (user&.initial_name || default_name)
+    name = content_tag :span, (user&.initial_name || default_name), class: "mention__name"
     viewer = defined?(current_user) ? current_user : nil
     avi = avatar_for(user, click_to_mention:, default_image:, **(options[:avatar] || {}))
 
@@ -222,7 +232,7 @@ module UsersHelper
       button = content_tag(
         :span,
         content,
-        class: "*:align-middle menu__toggle menu__toggle--arrowless overflow-visible mention__menu-btn",
+        class: "menu__toggle menu__toggle--arrowless overflow-visible mention__menu-btn",
         data: {
           "menu-target": "toggle",
           action: "contextmenu->menu#toggle click->menu#toggle"
