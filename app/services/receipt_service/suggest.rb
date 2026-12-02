@@ -79,9 +79,10 @@ module ReceiptService
       @receipt.user
     end
 
-    # The user's card charges missing a receipt: the Receipt Bin's pile.
+    # The user's card charges missing a receipt: the Receipt Bin's pile, in the order it shows them, so the
+    # MAX_CANDIDATES cap keeps the newest and a tie goes to the most recent charge.
     def potential_ledger_items
-      user.card_charges_missing_receipt
+      user.card_charges_missing_receipt.order(datetime: :desc)
     end
 
   end

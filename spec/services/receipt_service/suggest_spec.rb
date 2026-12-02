@@ -65,6 +65,20 @@ RSpec.describe ReceiptService::Suggest do
       expect(receipt.reload.receiptable).to eq(hcb_code.ledger_item)
     end
 
+    it "offers the newest charges when there are more than the matcher takes" do
+      stub_const("ReceiptService::Match::MAX_CANDIDATES", 1)
+      older, newer = 2.times.map { create_pending_card_charge.ledger_item }
+      older.update_columns(datetime: 2.days.ago)
+      newer.update_columns(datetime: 1.day.ago)
+      allow(user).to receive(:card_charges_missing_receipt).and_return(Ledger::Item.where(id: [older.id, newer.id]))
+      fake = fake_squishling { |llm| llm.step("gpt-5.6-terra").reply(ledger_item_id: nil, confidence: 0.0, rationale: nil) }
+
+      described_class.new(receipt:).run!
+
+      expect(fake.requests.sole.system_prompt).to include(newer.public_id)
+      expect(fake.requests.sole.system_prompt).not_to include(older.public_id)
+    end
+
     it "doesn't match a receipt that's already on a transaction" do
       hcb_code = create_pending_card_charge
       receipt.update!(receiptable: hcb_code.ledger_item)
