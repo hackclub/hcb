@@ -10,7 +10,9 @@ A receipt can be attached straight to a transaction, or sent to the user's **rec
 4. The receipt bin shows the closest pairing per receipt when its distance is 50 or less (`User::ReceiptBin`). An emailed receipt within 20 of a charge is attached automatically (`Suggest::AUTO_ATTACH_DISTANCE`).
 5. The person accepts, ignores, or attaches the receipt somewhere else themselves.
 
-Receipts already on a transaction aren't matched. The candidates are `user.card_charges_missing_receipt` (ledger items), capped at `Match::MAX_CANDIDATES`.
+Receipts already on a transaction aren't matched, and matching runs only when a receipt is created. So a receipt attached at upload and later sent to the bin (`ReceiptsController#reverse`) gets no suggestions. Before this, every receipt was matched at upload, so a reversed one showed the pairings written back then, stale by the time anyone saw them.
+
+The candidates are `user.card_charges_missing_receipt` (ledger items), newest first, capped at `Match::MAX_CANDIDATES`. A candidate whose Stripe merchant data has no name just misses the merchant-name check. The old matcher raised on one, which failed the whole run and left the receipt without suggestions.
 
 ## The experiment
 
@@ -46,7 +48,7 @@ Requests are matched to feedback by `client_unique_id`, and neither id holds per
 
 ## Deploying
 
-There's no feature flag: the shadow run happens for every receipt that goes to the bin. It sends the receipt's file to the model provider, and Coolhand stores the requests it captures, so receipt contents leave the app. Confirm Coolhand's retention and deletion terms before deploying with a `COOLHAND__API_KEY`. Without the key Coolhand doesn't start, and the shadow run still happens, unlogged.
+There's no feature flag: the shadow run happens for every receipt that goes to the bin. It sends the receipt's file to the model provider, and Coolhand stores the requests it captures, so receipt contents leave the app. Confirm Coolhand's retention and deletion terms before deploying with a `COOLHAND__API_KEY`. Without the key Coolhand doesn't start: the shadow run still happens and its Ahoy event is still written, but no request is captured, so there's nothing to look at or send feedback on there.
 
 ## Testing
 
