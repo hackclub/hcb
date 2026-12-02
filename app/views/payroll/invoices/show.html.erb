@@ -62,7 +62,7 @@
             <strong style="font-weight: 600;">Paid</strong>
             <%= render_money ledger_item.amount_cents.abs %>
           </div>
-        <% elsif !@invoice.rejected? && (fee_details = @invoice.estimated_fee_details).present? %>
+        <% elsif !@invoice.rejected? && !@invoice.canceled? && (fee_details = @invoice.estimated_fee_details).present? %>
           <div style="grid-template-columns: 7rem auto;">
             <strong style="font-weight: 600;">Est. fee</strong>
             <span>

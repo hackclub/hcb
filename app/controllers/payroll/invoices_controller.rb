@@ -3,7 +3,7 @@
 module Payroll
   class InvoicesController < ApplicationController
     before_action :set_position, only: [:new, :create]
-    before_action :set_invoice, only: [:show, :approve, :reject]
+    before_action :set_invoice, only: [:show, :approve, :reject, :cancel]
 
     def new
       @invoice = @position.invoices.build
@@ -75,7 +75,7 @@ module Payroll
       if @invoice.approve(reviewed_by: current_user)
         flash[:success] = "Invoice approved! #{helpers.possessive(@invoice.payroll_position.payee.display_name)} payment will be sent after HCB review."
       elsif !@invoice.submitted?
-        flash[:error] = "This invoice has already been reviewed."
+        flash[:error] = already_reviewed_message
       else
         flash[:error] = insufficient_balance_message(@event)
       end
@@ -86,14 +86,27 @@ module Payroll
     def reject
       authorize @invoice
 
-      if @invoice.submitted?
-        @invoice.mark_rejected!(current_user)
+      if @invoice.reject(reviewed_by: current_user)
         flash[:success] = "Invoice rejected."
       else
-        flash[:error] = "This invoice has already been reviewed."
+        flash[:error] = already_reviewed_message
       end
 
       redirect_to payroll_invoice_path(@invoice)
+    end
+
+    def cancel
+      authorize @invoice
+
+      if @invoice.cancel
+        flash[:success] = "Invoice canceled."
+      elsif @invoice.canceled?
+        flash[:error] = "This invoice has already been canceled."
+      else
+        flash[:error] = "This invoice has already been #{@invoice.aasm_state} by #{@event.name} and can no longer be canceled."
+      end
+
+      redirect_to my_pay_path
     end
 
     private
@@ -113,6 +126,12 @@ module Payroll
     # The form targets _top so success can redirect; errors re-render only the form, inside its modal.
     def render_form_error
       render turbo_stream: turbo_stream.replace([@position, :invoice_form], template: "payroll/invoices/new"), status: :unprocessable_content
+    end
+
+    def already_reviewed_message
+      return "This invoice was canceled by the contractor." if @invoice.canceled?
+
+      "This invoice has already been reviewed."
     end
 
     def insufficient_balance_message(event)

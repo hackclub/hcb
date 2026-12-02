@@ -144,7 +144,7 @@
                 a render argument as a computed read, even inside an action string. %>
             <% attachment_input_html = { data: { herb_set: "change->selected_file=$value" } } %>
             <% attachment_clear_html = { data: { herb_set: "selected_file=''" } } %>
-            <%= render "events/transfers/attach_receipt", form:, disabled:, required: false, accept: ".pdf,application/pdf",
+            <%= render "events/transfers/attach_receipt", form:, event:, disabled:, required: false, accept: ".pdf,application/pdf",
                   label: "Attachment (optional)", hint: "Attach a statement of work or agreement (PDF)",
                   input_html: attachment_input_html, clear_html: attachment_clear_html %>
 

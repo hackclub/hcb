@@ -82,4 +82,21 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       end
     end
   end
+
+  describe "#cancel?" do
+    it "is allowed for the contractor, even after the position ends" do
+      create(:legal_entity_user, legal_entity:, user: contractor = create(:user))
+      position.update_column(:aasm_state, "terminated")
+
+      expect(described_class.new(contractor, invoice).cancel?).to eq(true)
+    end
+
+    it "is denied for an organizer who can review the position" do
+      expect(described_class.new(organizer, invoice).cancel?).to eq(false)
+    end
+
+    it "is denied for a user with no relation to the position" do
+      expect(described_class.new(create(:user), invoice).cancel?).to eq(false)
+    end
+  end
 end

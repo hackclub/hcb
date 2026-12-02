@@ -119,7 +119,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled: %>
     </fieldset>
 
     <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="payment" hidden>
@@ -146,7 +146,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled:, input_html: { id: "disbursement_payment_file" } %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, input_html: { id: "disbursement_payment_file" } %>
     </fieldset>
   </div>
 
