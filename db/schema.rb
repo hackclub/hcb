@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_200300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -34,7 +34,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.bigint "event_id"
     t.text "increase_id"
     t.date "invoiced_at"
-    t.bigint "ledger_id"
+    t.bigint "ledger_id", null: false
     t.text "payment_for"
     t.bigint "payment_recipient_id"
     t.bigint "processor_id"
@@ -1514,7 +1514,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.string "increase_id"
     t.jsonb "increase_object"
     t.string "increase_status"
-    t.bigint "ledger_id"
+    t.bigint "ledger_id", null: false
     t.string "memo"
     t.string "payment_for"
     t.bigint "payment_recipient_id"
@@ -3101,7 +3101,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.datetime "created_at", null: false
     t.string "currency", default: "USD", null: false
     t.bigint "event_id", null: false
-    t.bigint "ledger_id"
+    t.bigint "ledger_id", null: false
     t.string "memo", null: false
     t.string "payment_for", null: false
     t.bigint "payment_recipient_id"
@@ -3134,7 +3134,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_180731) do
     t.datetime "created_at", null: false
     t.string "currency", null: false
     t.bigint "event_id", null: false
-    t.bigint "ledger_id"
+    t.bigint "ledger_id", null: false
     t.string "payment_for", null: false
     t.integer "quoted_usd_amount_cents"
     t.integer "recipient_country", null: false
