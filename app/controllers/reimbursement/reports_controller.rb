@@ -309,7 +309,7 @@ module Reimbursement
               approved_at: Time.now
             )
           end
-          @report.mark_reimbursement_approved!
+          @report.mark_reimbursement_approved!(approved_by: current_user)
         end
         flash[:success] = "Reimbursement has been approved; the team & report creator will be notified."
       rescue => e

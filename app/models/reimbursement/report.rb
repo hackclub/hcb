@@ -169,9 +169,11 @@ module Reimbursement
             expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen?
           end
         end
-        after do
+        after do |options = {}|
+          # Fetched first so a missing approver fails before anything is sent.
+          approved_by = options.fetch(:approved_by)
           ReimbursementMailer.with(report: self).reimbursement_approved.deliver_later
-          create_activity(key: "reimbursement_report.approved", owner: user, recipient: user, event_id: event&.id)
+          create_activity(key: "reimbursement_report.approved", owner: approved_by, recipient: user, event_id: event&.id)
           reimburse!
         end
       end
@@ -181,10 +183,10 @@ module Reimbursement
         # AASM passes event arguments as one positional hash, which a block won't
         # unpack into keyword arguments, so read them from `options` instead.
         after do |options = {}|
+          track_activity = options.fetch(:track_activity, true)
+          rejected_by = options.fetch(:rejected_by) if track_activity
           ReimbursementMailer.with(report: self).rejected.deliver_later unless options[:skip_mailer]
-          if options.fetch(:track_activity, true)
-            create_activity(key: "reimbursement_report.rejected", owner: options[:rejected_by] || User.system_user, recipient: user, event_id: event&.id)
-          end
+          create_activity(key: "reimbursement_report.rejected", owner: rejected_by, recipient: user, event_id: event&.id) if track_activity
         end
       end
 

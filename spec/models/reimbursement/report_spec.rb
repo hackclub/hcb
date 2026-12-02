@@ -286,13 +286,10 @@ RSpec.describe Reimbursement::Report, type: :model do
   describe "activity tracking" do
     let(:user) { create(:user) }
     let(:event) { create(:event, :with_positive_balance, organizers: [user]) }
-    let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
     let(:report) do
       user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
       create(:reimbursement_report, user:, event:)
     end
-
-    before { allow(User).to receive(:system_user).and_return(system_user) }
 
     around { |example| PublicActivity.with_tracking { example.run } }
 
@@ -329,14 +326,27 @@ RSpec.describe Reimbursement::Report, type: :model do
       end
     end
 
-    it "logs an approved activity that feeds can show" do
-      report.update_columns(aasm_state: "reimbursement_requested")
-      report.expenses.create!(value: 12.34, memo: "Stickers", category: "Project Supplies", aasm_state: :approved)
-      allow(report).to receive(:reimburse!)
+    describe "approving" do
+      before do
+        report.update_columns(aasm_state: "reimbursement_requested")
+        report.expenses.create!(value: 12.34, memo: "Stickers", category: "Project Supplies", aasm_state: :approved)
+        allow(report).to receive(:reimburse!)
+      end
 
-      report.mark_reimbursement_approved!
+      it "logs an approved activity owned by whoever approved it" do
+        approver = create(:user)
 
-      expect(activities(:approved).sole).to have_attributes(owner: user, recipient: user, event_id: event.id)
+        report.mark_reimbursement_approved!(approved_by: approver)
+
+        expect(activities(:approved).sole).to have_attributes(owner: approver, recipient: user, event_id: event.id)
+      end
+
+      it "requires an approver, and leaves the report unapproved without one" do
+        expect { report.mark_reimbursement_approved! }.to raise_error(KeyError, /approved_by/)
+
+        expect(report.reload).to be_reimbursement_requested
+        expect(activities(:approved)).to be_empty
+      end
     end
 
     describe "rejecting" do
@@ -348,10 +358,13 @@ RSpec.describe Reimbursement::Report, type: :model do
         expect(activities(:rejected).sole).to have_attributes(owner: rejecter, recipient: user, event_id: event.id)
       end
 
-      it "attributes the rejection to the system user when no one is given" do
-        report.mark_rejected!
+      it "requires a rejecter, and leaves the report open without one" do
+        report.update_columns(aasm_state: "submitted")
 
-        expect(activities(:rejected).sole.owner).to eq(system_user)
+        expect { report.mark_rejected! }.to raise_error(KeyError, /rejected_by/)
+
+        expect(report.reload).to be_submitted
+        expect(activities(:rejected)).to be_empty
       end
     end
 
@@ -360,7 +373,7 @@ RSpec.describe Reimbursement::Report, type: :model do
       report.update_columns(aasm_state: "reimbursement_requested")
       report.expenses.create!(value: 12.34, memo: "Stickers", category: "Project Supplies", aasm_state: :approved)
 
-      report.mark_reimbursement_approved!
+      report.mark_reimbursement_approved!(approved_by: create(:user))
 
       expect(report.reload).to be_reimbursed
       expect(activities(:approved).count).to eq(1)
