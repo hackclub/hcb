@@ -19,8 +19,8 @@ RSpec.describe ReceiptService::Match do
   end
 
   describe "the Ruby matcher" do
-    def matcher_for(*candidates, **options)
-      described_class.new(receipt:, candidates:, **options)
+    def matcher_for(*candidates, extracted: receipt, **options)
+      described_class.new(receipt:, candidates:, extracted:, **options)
     end
 
     it "picks the closest candidate" do
@@ -92,7 +92,7 @@ RSpec.describe ReceiptService::Match do
     let(:candidates) { [candidate("near"), candidate("other", card_last4: "1111")] }
 
     # not `match`, which RSpec's a_string_matching calls
-    subject(:matcher) { described_class.new(receipt:, candidates:) }
+    subject(:matcher) { described_class.new(receipt:, candidates:, extracted: receipt) }
 
     def attach(io:, filename:, content_type:)
       receipt.file.attach(io:, filename:, content_type:)
@@ -159,7 +159,7 @@ RSpec.describe ReceiptService::Match do
     it "gives each call an id of its own, so a retried job's feedback finds the right request" do
       fake_squishling { |llm| llm.step(:any).reply(ledger_item_id: nil, confidence: 0.0, rationale: nil) }
 
-      2.times { described_class.new(receipt:, candidates:).call }
+      2.times { described_class.new(receipt:, candidates:, extracted: receipt).call }
 
       expect(match_runs.map { |run| run.properties["call_id"] }.uniq.size).to eq(2)
     end

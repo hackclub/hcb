@@ -107,9 +107,9 @@ module ReceiptService
     end
 
     # receipt: the receipt being matched. candidates: Match.candidate for each of the user's charges missing a
-    # receipt (at most MAX_CANDIDATES). extracted: the receipt once ReceiptService::Extract has read it, or nil
-    # when it hasn't (nothing to compare then).
-    def initialize(receipt:, candidates: [], extracted: receipt)
+    # receipt (at most MAX_CANDIDATES). extracted: the receipt once ReceiptService::Extract has read it (the same
+    # record, passed by whoever ran the extraction), or nil when it hasn't been read (nothing to compare then).
+    def initialize(receipt:, candidates: [], extracted: nil)
       @receipt = receipt
       @candidates = candidates
       @extracted = extracted
