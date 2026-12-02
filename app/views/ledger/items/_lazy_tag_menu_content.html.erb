@@ -1,0 +1,22 @@
+<%# locals: (item:) %>
+
+<%#
+  A ledger row's "+ Add tag" menu, whose tags load when it opens
+  (Ledger::ItemsController#tag_menu). Rendered in place, every row would carry
+  a toggle and a delete form for each of the org's tags: on a big org's ledger,
+  tens of thousands of elements the browser has to style on every change.
+
+  The <template> keeps the frame out of the page until menu_controller.js
+  clones it in, so nothing loads until then, and each open loads the item's
+  current tags. `create` says whether this page renders the create_tag modal
+  (see ledger/items/_tag_menu_list).
+%>
+<template data-menu-target="content">
+  <div class="menu__content menu__content--2 menu__content--compact menu__content--left text-sm">
+    <%= turbo_frame_tag dom_id(item, :tag_menu), src: ledger_item_tag_menu_path(item, create: (true if @event.present?)), target: "_top" do %>
+      <div class="flex items-center justify-center p-2">
+        <img src="/icons/loading.svg" alt="Loading" width="24" height="24" class="dark:invert">
+      </div>
+    <% end %>
+  </div>
+</template>

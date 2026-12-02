@@ -77,6 +77,11 @@ export default class extends Controller {
     })
 
     this.computePosition(true)
+    // A menu whose items load on open (a ledger row's tags) grows once they're
+    // in, which autoUpdate only notices with `updateOnResize`, so placed again then
+    this.content.addEventListener('turbo:frame-load', () =>
+      this.computePosition(false)
+    )
     this.cleanup = autoUpdate(
       this.toggleTarget,
       this.content,

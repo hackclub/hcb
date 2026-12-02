@@ -92,6 +92,18 @@ class Ledger
       render partial: "ledger/items/memo/stream", locals: { item: @item }, formats: :turbo_stream
     end
 
+    # The "+ Add tag" menu of a ledger row, loaded when it opens (see
+    # ledger/items/_lazy_tag_menu_content). `create` is set when the page renders
+    # the create_tag modal for the item's event, which the "Create tag" link opens.
+    def tag_menu
+      authorize @item, :toggle_tag?
+
+      @tag_event = @item.primary_ledger&.event || @item.primary_ledger&.card_grant&.event
+      @event = @tag_event if params[:create].present?
+
+      render :tag_menu, layout: false
+    end
+
     def toggle_tag
       tag = Tag.find_by_hashid!(params[:tag_id])
       @event = tag.event
