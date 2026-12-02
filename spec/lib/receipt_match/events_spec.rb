@@ -121,25 +121,15 @@ RSpec.describe ReceiptMatch::Events do
     end
   end
 
-  describe ".forget" do
-    it "deletes a receipt's runs and events, and only that receipt's" do
-      described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked)
-      other_receipt = create_bin_receipt(user:)
-      create_match_run(receipt: other_receipt, llm: picked)
-
-      described_class.forget(receipt)
-
-      expect(Ahoy::Event.where("properties @> ?", { receipt_id: receipt.id }.to_json)).to be_empty
-      expect(Ahoy::Event.where("properties @> ?", { receipt_id: other_receipt.id }.to_json).count).to eq(1)
-    end
-
-    it "happens when the receipt is destroyed" do
-      described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked)
-
+  describe "a receipt's events" do
+    it "outlive it, so a deletion is recorded once the receipt is gone" do
       receipt.destroy!
 
-      expect(match_runs.count).to eq(0)
-      expect(match_events.count).to eq(0)
+      described_class.record!(receipt:, kind: "receipt_deleted")
+
+      expect(match_runs.count).to eq(1)
+      expect(match_events.sole).to have_attributes(name: "Receipt deleted from bin", user_id: user.id)
+      expect(match_events.sole.properties).to include("receipt_id" => receipt.id)
     end
   end
 end

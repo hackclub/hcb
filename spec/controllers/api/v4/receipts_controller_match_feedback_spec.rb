@@ -12,11 +12,13 @@ RSpec.describe Api::V4::ReceiptsController do
     create_match_run(receipt:, llm: create(:ledger_item))
   end
 
-  it "records a receipt deleted from the bin, and still sends the feedback" do
+  it "records a receipt deleted from the bin once it's gone, keeps its run, and sends the feedback" do
     expect { delete(:destroy, params: { id: receipt.public_id, format: :json }) }.to have_enqueued_job(Receipt::SendMatchFeedbackJob)
 
     expect(response).to have_http_status(:ok), response.body
     expect(Receipt.exists?(receipt.id)).to be(false)
+    expect(match_events.sole).to have_attributes(name: "Receipt deleted from bin", user_id: user.id)
+    expect(match_runs.count).to eq(1)
   end
 
   it "records nothing for a receipt that was on a transaction" do

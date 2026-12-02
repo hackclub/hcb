@@ -4,8 +4,8 @@ module ReceiptMatch
   # What happens around receipt matching, kept as Ahoy events (HCB's generic event log, see
   # config/initializers/ahoy.rb): each shadow run of ReceiptService::Match, and what people do with a suggestion.
   # The human ones are also sent to Coolhand as feedback on the LLM request they say something about (see Feedback
-  # and Receipt::SendMatchFeedbackJob). The events are the ground truth for evaluating matching. Ahoy events have no
-  # foreign key, so a receipt's go with it explicitly (see Receipt and .forget).
+  # and Receipt::SendMatchFeedbackJob). The events are the ground truth for evaluating matching, so they outlive the
+  # receipt: a receipt deleted from the bin is a data point about the match (see receipt_deleted), not one to erase.
   module Events
 
     RUN = "Receipt match run"
@@ -75,8 +75,8 @@ module ReceiptMatch
       event = Ahoy::Event.create!(name: NAMES.fetch(kind), user_id: actor.id, time: Time.current,
                                   properties: { receipt_id: receipt.id, ledger_item_id: ledger_item&.id, human:, **payload })
 
-      # The job is given the feedback itself rather than found from the event: deleting a receipt deletes its events,
-      # and the feedback on that deletion still has to go out.
+      # The job is given the feedback itself rather than found from the event: a deletion is recorded once its receipt
+      # is gone, so there would be no receipt to build it from later.
       feedback = Feedback.for(kind:, receipt:, run:, ledger_item:, user: actor, payload:)
       Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys) if human && feedback.present?
       event
@@ -106,11 +106,6 @@ module ReceiptMatch
     # The properties of the receipt's latest shadow run, or nil.
     def self.latest_run(receipt)
       for_receipt(receipt, RUN).order(:id).last&.properties
-    end
-
-    # A receipt's events go with it (privacy: Ahoy events have no foreign key to cascade from).
-    def self.forget(receipt)
-      for_receipt(receipt, [RUN, *NAMES.values]).delete_all
     end
 
     def self.for_receipt(receipt, names)

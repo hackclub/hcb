@@ -14,10 +14,10 @@ class ReceiptsController < ApplicationController
     @hcb_code = @receipt.hcb_code
     authorize @receipt
 
-    # A receipt deleted from the bin was never wanted by any of the user's transactions. Recorded first: the
-    # receipt's match events go with it, though the feedback on them is already on its way.
-    ReceiptMatch::Events.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if @receiptable.nil?
     success = @receipt.destroy
+    # A receipt deleted from the bin was never wanted by any of the user's transactions. Recorded once it's gone, so a
+    # failed delete says nothing.
+    ReceiptMatch::Events.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if success && @receiptable.nil?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }

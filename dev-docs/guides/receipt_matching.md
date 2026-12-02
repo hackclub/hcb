@@ -31,7 +31,7 @@ Everything is an Ahoy event (the app's generic event log, so no new tables), wri
 - **A shadow run** ("Receipt match run"): what each path picked, whether they agreed, any error, and the id of the model's request.
 - **What people do with a suggestion**: accepted, ignored, reversed, attached by hand, the receipt deleted from the bin, and the suggested memo kept or edited.
 
-A receipt's events are deleted with it (`Receipt` calls `ReceiptMatch::Events.forget`), since Ahoy events have no foreign key to cascade from.
+A receipt's events outlive it. Ahoy events have no foreign key to cascade from, and nothing should: a receipt deleted from the bin is itself an event, recorded once the receipt is gone, and the run it answers stays so the deletion can be scored against what the model picked. Deleting the run along with the receipt would drop exactly the receipts nobody wanted from the evaluation.
 
 ## Coolhand
 

@@ -34,8 +34,9 @@ module Api
         @receipt = Receipt.find_by_public_id(params[:id]) || Receipt.find_by_hashid!(params[:id]) # TODO: remove hash ID after mobile app update
         authorize @receipt
 
-        ReceiptMatch::Events.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if @receipt.receiptable.nil?
+        in_bin = @receipt.receiptable.nil?
         @receipt.destroy!
+        ReceiptMatch::Events.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if in_bin
         render json: { message: "Receipt successfully deleted" }, status: :ok
       end
 

@@ -70,8 +70,6 @@ class Receipt < ApplicationRecord
   end
 
   has_many :suggested_pairings, dependent: :destroy
-  # The shadow run and feedback events about this receipt (Ahoy events, which have no foreign key to cascade from).
-  before_destroy { ReceiptMatch::Events.forget(self) }
 
   # add a size to this array for it to be preprocessed
   # Receipt#preview first checks to see if a preprocessed
