@@ -212,8 +212,19 @@ class Wire < ApplicationRecord
     usd_amount_cents < MINIMUM_AMOUNT_CENTS
   end
 
+  # The organization a small wire's fee should come from. Reimbursement wires
+  # are sent from Reimbursement Clearinghouse, so their fee comes from the
+  # report's organization instead. Never returns the clearinghouse.
+  def small_wire_fee_event
+    fee_event = reimbursement_payout_holding.present? ? reimbursement_payout_holding.report.event : event
+    return nil if fee_event.nil? || fee_event.id == EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING
+
+    fee_event
+  end
+
   def fee_chargeable?
-    below_minimum? && !event.wire_fee_waived?
+    fee_event = small_wire_fee_event
+    below_minimum? && fee_event.present? && !fee_event.wire_fee_waived?
   end
 
   def send_wire!
