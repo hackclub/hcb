@@ -1001,7 +1001,7 @@ DEPENDENCIES
   chronic
   comma (~> 4.8)
   console1984
-  coolhand (~> 0.13)
+  coolhand (~> 0.13.0)
   countries
   country_select (~> 8.0)
   cssbundling-rails (~> 1.4)
@@ -1095,7 +1095,7 @@ DEPENDENCIES
   rubocop
   rubocop-rails (~> 2.30)
   ruby-limiter
-  ruby_llm (~> 2.2)
+  ruby_llm (~> 2.2.3)
   rubyzip (>= 2.3.0, < 3.0)
   safely_block
   secure_headers
@@ -1103,7 +1103,7 @@ DEPENDENCIES
   sidekiq-cron (~> 2.4)
   simplecov
   sprockets-rails (~> 3.5)
-  squishling (~> 0.8)
+  squishling (~> 0.8.1)
   stackprof
   stripe (= 11.7.0)
   strong_migrations (~> 2)
