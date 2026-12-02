@@ -50,7 +50,7 @@
   <% end %>
 
   <% pending_fee_transaction = render partial: "ledgers/pending_fee_transaction", locals: { ledger:, running_balances: } if show_fee && ledger.present? %>
-  <% if items.load.any? || pending_fee_transaction.present? %>
+  <% if items.present? || pending_fee_transaction.present? %>
     <div class="table-container">
       <table>
         <thead>
