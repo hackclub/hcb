@@ -118,7 +118,7 @@
           <% elsif admin_signed_in? %>
             <%= link_to payouts_user_path(user), class: "btn bg-warning", data: { modal: "edit_payout" } do %>
               <%= inline_icon "profile" %>
-              <%= report.payout_holding&.failed? ? "Edit" : "Add" %> <%= user.first_name %>'s payout information
+              <%= report.payout_holding&.failed? || report.payout_method.present? ? "Edit" : "Add" %> <%= user.first_name %>'s payout information
               <% button_hint = capture do %>
                 <span class="bold">Status:</span> before <%= user.first_name %> can be reimbursed, they need to
                 <% if report.unsupported_payout_method? %>

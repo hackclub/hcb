@@ -155,6 +155,15 @@ RSpec.describe Reimbursement::ReportsController do
         expect(response.body).not_to include("Approve &amp; send Wise reimbursement")
       end
 
+      it "offers admins an Edit button, since the method exists and only needs a field" do
+        create_session(create(:user, :make_admin), verified: true)
+
+        get(:show, params: { id: report.id })
+
+        button = Nokogiri::HTML5(response.body).at_css("a[data-modal='edit_payout']")
+        expect(button.text.squish).to start_with("Edit Fiona's payout information")
+      end
+
       it "tells organizers they're waiting on the submitter" do
         manager = create(:user)
         create(:organizer_position, user: manager, event:, role: :manager)
