@@ -69,7 +69,7 @@ module ReceiptMatch
       run = latest_run(receipt)
       if kind.in?(MEMO_KINDS)
         return unless receipt.data_extracted? && receipt.suggested_memo.present?
-      elsif run.nil? || run["request_id"].nil?
+      elsif run.nil?
         return
       end
 
@@ -108,9 +108,11 @@ module ReceiptMatch
       nil
     end
 
-    # The properties of the receipt's latest shadow run, or nil.
+    # The properties of the receipt's latest shadow run that reached the model (so there is a request to give feedback
+    # on), or nil. A later run that failed before a request, as a re-suggestion can on a transient LLM error, doesn't
+    # hide it: what the person does is still feedback on the answer the model gave.
     def self.latest_run(receipt)
-      for_receipt(receipt, RUN).order(:id).last&.properties
+      for_receipt(receipt, RUN).where("properties ->> 'request_id' IS NOT NULL").order(:id).last&.properties
     end
 
     def self.for_receipt(receipt, names)

@@ -39,6 +39,14 @@ RSpec.describe ReceiptMatch::Events do
       expect(described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked)).to be_nil
     end
 
+    it "judges against the latest run that reached the model, when a later re-run failed before a request" do
+      Ahoy::Event.create!(name: described_class::RUN, user_id: user.id, time: Time.current,
+                          properties: { receipt_id: receipt.id, call_id: "x", request_id: nil, error_class: "Squishling::LLMError" })
+
+      expect { described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked) }
+        .to have_enqueued_job(Receipt::SendMatchFeedbackJob).with(a_hash_including("client_unique_id" => run["request_id"]))
+    end
+
     it "never fails what the person was doing" do
       allow(Ahoy::Event).to receive(:create!).and_raise(ActiveRecord::StatementInvalid)
 
