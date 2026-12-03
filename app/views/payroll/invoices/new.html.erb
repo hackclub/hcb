@@ -69,7 +69,7 @@
 
       <div class="menu__divider my-0"></div>
 
-      <%= render "events/transfers/attach_receipt", form:, required: true,
+      <%= render "events/transfers/attach_receipt", form:, event: @position.event, required: true,
             label: "Invoice or timesheet", hint: "Attach an invoice, timesheet, or other supporting document" %>
     </div>
 
