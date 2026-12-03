@@ -1,0 +1,34 @@
+<%# locals: (version:) %>
+
+<% changes = version.changeset.slice("memo", "amount_cents", "category", "description", "type").select { |field, change| change.first != change.second && change.any? { |value| value.present? && value != 0 } } %>
+<% if changes.any? %>
+  <% expense_number = version.changeset["expense_number"]&.second || version.object&.dig("expense_number") %>
+  <li class="conversation_item mt2" style="margin-bottom: 24px;">
+    <div class="flex flex-row items-center" style="gap: 16px">
+      <div class="pop bg-smoke-important no_hover relative z-[2]">
+        <%= inline_icon "post", width: 30 %>
+      </div>
+      <div style="display: flex; align-items: center; gap: 4px">
+        <span class="muted">
+          <%= user_mention User.find_by(id: version.whodunnit), hide_avatar: true, default_name: "HCB", default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png" %>
+        </span>
+        <span class="align-middle">
+          <%= version.event == "create" ? "added" : "edited" %> expense <%= link_to "##{expense_number}", "##{expense_number}" %>
+        </span>
+        <span class="tooltipped tooltipped--n align-middle timestamp" aria-label="<%= version.created_at.strftime("%b %e, %Y") %>">
+          <%= time_ago_in_words version.created_at %> ago</span>
+      </div>
+    </div>
+    <ul class="list-reset" style="margin-left: 52px;">
+      <% changes.each do |field, (before, after)| %>
+        <% before, after = [before, after].map { |cents| cents && Money.new(cents, @report.currency).format } if field == "amount_cents" %>
+        <% before, after = [before, after].map { |type| type&.demodulize&.sub("Expense", "Standard") } if field == "type" %>
+        <li>
+          <strong class="muted"><%= render_audit_log_field(field) %>:</strong>
+          <%= render_audit_log_value(field, before, color: "primary") %> →
+          <%= render_audit_log_value(field, after, color: "success") %>
+        </li>
+      <% end %>
+    </ul>
+  </li>
+<% end %>
