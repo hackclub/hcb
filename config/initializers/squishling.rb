@@ -8,6 +8,9 @@
 # uses RubyLLM too, with its own settings.)
 RubyLLM.configure do |config|
   config.openai_api_key = Credentials.fetch(:OPENAI, :RECEIPT_EXTRACTION)
+  config.request_timeout = 60
+  config.max_retries = 0
+  config.logger = Rails.logger
 end
 
 Squishling.configure do |config|
