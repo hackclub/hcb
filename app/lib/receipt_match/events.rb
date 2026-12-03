@@ -55,6 +55,10 @@ module ReceiptMatch
           llm_seconds: metadata[:llm_seconds]
         }
       )
+    rescue => e
+      # Telemetry, and on the inline runner this hook is part of the call: it must not fail the suggestion.
+      Rails.error.report(e, context: { call_id: metadata[:call_id] }, handled: true)
+      nil
     end
 
     # Records what someone did, and sends it to Coolhand as feedback when it says something about an LLM request: a

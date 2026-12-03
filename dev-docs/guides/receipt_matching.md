@@ -21,6 +21,7 @@ The candidates are `user.card_charges_missing_receipt` (ledger items), newest fi
 - Its Ruby code (the scoring) answers every call, as it always has.
 - Alongside it, a model reads the receipt's file and the same candidates, and picks a charge too. Its answer is recorded and compared, and never shown to anyone. It runs only for receipts still in the bin (`shadow?`).
 - It gets the file and the candidates, and nothing the OCR or the extraction produced, so the two paths are independent readings of the same receipt.
+- It runs inside the call, in the Sidekiq job that suggests (`Receipt::SuggestPairingsJob`, or the routing job behind `ReceiptBinMailbox`), so no web request waits on a model and the run is recorded before anything is judged against it (`config/initializers/squishling.rb`).
 
 **Don't change the baseline.** `Extract.features`, the LLM call `Extract` makes, keeps the model, prompt, truncation and parsing it has always had, because the model is measured against it. Only its transport changed (RubyLLM, pinned to the same chat-completions request). A spec pins the request.
 

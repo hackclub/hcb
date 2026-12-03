@@ -130,6 +130,17 @@ RSpec.describe ReceiptMatch::Events do
   end
 
   describe ".record_run!" do
+    it "never fails the call it reports on when the run can't be written" do
+      allow(Ahoy::Event).to receive(:create!).and_raise(ActiveRecord::StatementInvalid)
+      allow(Rails.error).to receive(:report)
+
+      result = described_class.record_run!(ruby: Struct.new(:ledger_item_id).new(nil), llm: nil, match: nil, error: nil,
+                                           metadata: { call_id: described_class.call_id_for(receipt) })
+
+      expect(result).to be_nil
+      expect(Rails.error).to have_received(:report).with(an_instance_of(ActiveRecord::StatementInvalid), hash_including(handled: true))
+    end
+
     it "ignores a call that wasn't one of ours" do
       result = Struct.new(:ledger_item_id, :confidence).new("a", 0.5)
 

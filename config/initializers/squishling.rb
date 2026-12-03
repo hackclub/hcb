@@ -16,17 +16,14 @@ end
 Squishling.configure do |config|
   config.adapter = :ruby_llm
 
-  # Run the LLM on Squishling's built-in thread pool (2 threads, at most 100 pending runs) after the Ruby
-  # result is ready, so the LLM's latency never delays the caller. Some callers matter here: the receipt
-  # bin's email mailbox must reply once the Ruby match is known, and a web request (quick expense uploads)
-  # must not wait on a model.
-  #
-  # We chose this over running the shadow in a Sidekiq job (`apprentice_runner = :inline` inside a job) to keep
-  # the call sites unchanged and add no job. The tradeoffs: a pending run is lost if the process is killed
-  # (deploys give pending runs 5 seconds to finish), and each worker thread can hold a database connection
-  # (it runs in the Rails executor), so keep the pool sized for it. That's acceptable because a shadow run is
-  # a measurement: a lost run costs a data point, never a user-visible result. Revisit if runs are being dropped.
-  config.apprentice_runner = :thread
+  # The shadow run happens inside the call, once the Ruby result is ready. Every call that shadows is already in a
+  # Sidekiq job (Receipt::SuggestPairingsJob, or the routing job that runs ReceiptBinMailbox; a quick-expense upload
+  # attaches its receipt to the expense, so it never shadows), so the model's latency lands on the job and never on
+  # a web request, and the run keeps Sidekiq's retry and shutdown semantics. It also means the run is recorded
+  # before anything is judged against it: an emailed receipt attached automatically is feedback on the run that
+  # just finished. Squishling's thread pool would move only the HTTP call off the job (the file is read and scaled
+  # before dispatch), hold database connections from threads the pool isn't sized for, and drop runs with a log line.
+  config.apprentice_runner = :inline
 
   config.logger = Rails.logger
 
