@@ -3,13 +3,14 @@
 
 <%= form_with model: details, scope: :payout_method_details, url: complete_details_payout_method_path(payout_method), method: :patch, data: { turbo_frame: "_top" } do |form| %>
   <% details.required_field_definitions(payout_method.missing_required_fields).each do |field| %>
+    <%# Unique per method, since several can need completing on one page %>
+    <% id = form.field_id(field[:key], payout_method.id) %>
     <div class="field">
-      <%= form.label field[:key], field[:label] %>
+      <%= form.label field[:key], field[:label], for: field[:type] == :segmented_date ? "#{id}_month" : id %>
       <% if field[:type] == :segmented_date %>
-        <%# Unique per method, since several can need completing on one page %>
-        <%= render "wise_transfers/segmented_date_field", form:, field:, input_options: { required: true, id: form.field_id(field[:key], payout_method.id) } %>
+        <%= render "wise_transfers/segmented_date_field", form:, field:, input_options: { required: true, id: } %>
       <% else %>
-        <%= form.public_send(field[:type], field[:key], placeholder: field[:placeholder], pattern: field[:pattern], required: true) %>
+        <%= form.public_send(field[:type], field[:key], placeholder: field[:placeholder], pattern: field[:pattern], required: true, id:) %>
       <% end %>
     </div>
   <% end %>

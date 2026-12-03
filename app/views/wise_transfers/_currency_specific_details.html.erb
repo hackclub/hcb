@@ -30,7 +30,8 @@
             <fieldset class="contents" <% unless shown %> hidden disabled <% end %> data-state-switch-target="case" data-state-switch-name="selected_account_type" data-state-switch-unless="<%= hidden_for.join(" ") %>">
           <% end %>
             <div class="field <%= "flex flex-row-reverse items-center justify-end gap-2" if field[:type] == :check_box %>">
-              <%= form.label field[:key], field[:label], (field[:label_options] || {}).merge(for: id) %>
+              <%# A date's hidden input can't take focus, so its label points at the first box %>
+              <%= form.label field[:key], field[:label], (field[:label_options] || {}).merge(for: field[:type] == :segmented_date ? "#{id}_month" : id) %>
               <% if field[:type] == :select %>
                 <%= form.select field[:key], field[:options].to_a, { disabled:, prompt: "Select one..." },
                                 { id:, data: ({ herb_set: "selected_account_type=$value" } if field[:key] == "account_type") } %>

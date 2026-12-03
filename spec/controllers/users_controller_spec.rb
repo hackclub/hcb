@@ -111,6 +111,26 @@ RSpec.describe UsersController do
       expect(response.body).to include("missing the recipient&#39;s date of birth")
       expect(form.css("input[name^='payout_method_details']").map { |input| input["name"] }).to eq(["payout_method_details[recipient_birthday]"])
     end
+
+    it "points every date of birth label at the month box in its own form" do
+      user = create(:user)
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+      payout_method.details.update!(recipient_birthday: nil)
+      create_session(user, verified: true)
+
+      get(:edit_payout)
+
+      body = Nokogiri::HTML5(response.body)
+      complete_details_form = body.at_css("form[action='#{complete_details_payout_method_path(payout_method)}']")
+      labels = body.css("label").select { |label| label.text.squish == "Recipient's date of birth" }
+      # The complete details form, plus the Edit and Add method forms' copy for each currency
+      expect(labels.size).to be > 1
+      expect(labels).to include(complete_details_form.at_css("label"))
+      labels.each do |label|
+        target = label.ancestors("form").first.at_css("[id='#{label["for"]}']")
+        expect(target&.[]("data-segmented-data-input-target")).to eq("month"), "label for=#{label["for"].inspect} doesn't point at a month box"
+      end
+    end
   end
 
   describe "#clear_card_locking_suppression" do
