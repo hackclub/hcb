@@ -476,6 +476,7 @@ Rails.application.routes.draw do
     end
   end
   resources :stripe_cards, only: %i[edit update create index show] do
+    get :event_search, on: :collection
     member do
       post "freeze"
       post "defrost"

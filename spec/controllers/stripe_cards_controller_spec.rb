@@ -239,4 +239,41 @@ RSpec.describe StripeCardsController do
       expect(card.reload.last_frozen_by).to eq(User.system_user)
     end
   end
+
+  describe "#event_search" do
+    let(:user) { create(:user) }
+    let!(:zebra) { create(:event, name: "Zebra Club") }
+    let!(:aardvark) { create(:event, name: "Aardvark Society") }
+
+    before do
+      create(:organizer_position, user:, event: zebra, sort_index: 0)
+      create(:organizer_position, user:, event: aardvark, sort_index: 1)
+      create_session(user, verified: true)
+    end
+
+    def labels = response.parsed_body.pluck("label")
+
+    it "lists the user's organizations in their order" do
+      get :event_search, format: :json
+
+      expect(labels).to eq(["Zebra Club", "Aardvark Society"])
+    end
+
+    it "filters by name" do
+      get :event_search, params: { q: "aard" }, format: :json
+
+      expect(labels).to eq(["Aardvark Society"])
+    end
+
+    it "leaves out organizations the user can only read, demo organizations and others' organizations" do
+      create(:organizer_position, user:, event: create(:event, name: "Read Only"), role: :reader)
+      create(:organizer_position, user:, event: create(:event, name: "Demo", demo_mode: true))
+      create(:event, name: "Someone Else's")
+
+      get :event_search, format: :json
+
+      expect(labels).to eq(["Zebra Club", "Aardvark Society"])
+    end
+  end
+
 end
