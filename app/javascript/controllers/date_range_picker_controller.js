@@ -653,7 +653,7 @@ export default class extends Controller {
       'data-role': `typed-${which}`,
       // Forms get type="text" for their input styles; filter menus use .input
       type: popover ? 'text' : null,
-      class: popover ? null : 'input text-center text-sm',
+      class: popover ? null : 'input text-center text-sm !px-1',
       'aria-haspopup': popover ? 'dialog' : null,
       'aria-expanded': popover ? 'false' : null,
       'aria-controls': popover ? this.calendarId : null,
