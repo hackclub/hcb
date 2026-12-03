@@ -39,7 +39,6 @@
               turbo: true
             }
                   receipt_upload_form_config[:restricted_dropzone] = true if @frame
-                  receipt_upload_form_config[:inline_linking] = true if @frame
                   receipt_upload_form_config[:upload_method] = "transaction_popover" if @frame
                   receipt_upload_form_config[:popover] = "HcbCode:#{@hcb_code.hashid}" if @frame
                   receipt_upload_form_config[:show_receipt_button] = @transaction_show_receipt_button

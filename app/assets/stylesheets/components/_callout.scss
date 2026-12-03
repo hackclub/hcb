@@ -53,7 +53,7 @@
 .callout--warning,
 .callout--error,
 .callout--success {
-  border-radius: var(--radius-xl);
+  border-radius: 8px;
   border: 1px solid;
 
   &:not(.callout) {
