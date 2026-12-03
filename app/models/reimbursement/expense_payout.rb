@@ -76,7 +76,7 @@ module Reimbursement
       end
 
       event :mark_reversed do
-        transitions from: :settled, to: :reversed
+        transitions from: [:in_transit, :settled], to: :reversed
       end
     end
 
@@ -101,7 +101,9 @@ module Reimbursement
     end
 
     def reverse!
-      raise ArgumentError, "must be a settled expense payout" unless settled?
+      # in_transit means the book transfer has already been posted to Column; we just haven't
+      # imported the canonical transaction yet. It's safe to reverse in either state.
+      raise ArgumentError, "must be an in transit or settled expense payout" unless in_transit? || settled?
 
       ActiveRecord::Base.transaction do
 
