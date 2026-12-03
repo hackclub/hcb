@@ -110,4 +110,65 @@ describe InvoicesController do
     end
   end
 
+  describe "actions on an existing invoice" do
+    let(:user) { create(:user, :admin) }
+    let(:invoice) { create(:invoice) }
+
+    before do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      create_session(user, verified: true)
+    end
+
+    it "shows the invoice by hashid" do
+      get :show, params: { id: invoice.hashid }
+
+      expect(response).to redirect_to(hcb_code_path(invoice.local_hcb_code.hashid))
+    end
+
+    it "rejects the slug the show route used to take" do
+      expect { get :show, params: { id: invoice.slug } }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+
+    it "archives the invoice by hashid" do
+      post :archive, params: { invoice_id: invoice.hashid }
+
+      expect(invoice.reload.archived_by).to eq(user)
+      expect(response).to redirect_to(invoice_path(invoice.hashid))
+    end
+
+    it "un-archives the invoice by hashid" do
+      invoice.update!(archived_at: Time.current, archived_by: user)
+
+      post :unarchive, params: { invoice_id: invoice.hashid }
+
+      expect(invoice.reload.archived_at).to be_nil
+      expect(response).to redirect_to(invoice_path(invoice.hashid))
+    end
+
+    it "voids the invoice by hashid" do
+      expect(InvoiceService::MarkVoid).to receive(:new).with(invoice_id: invoice.id, user:).and_return(instance_double(InvoiceService::MarkVoid, run: true))
+
+      post :void, params: { invoice_id: invoice.hashid }
+
+      expect(response).to redirect_to(invoice_path(invoice.hashid))
+    end
+
+    it "manually marks the invoice as paid by hashid" do
+      expect(InvoiceService::MarkVoid).to receive(:new).with(invoice_id: invoice.id, user:).and_return(instance_double(InvoiceService::MarkVoid, run: true))
+
+      post :manually_mark_as_paid, params: { invoice_id: invoice.hashid, manually_marked_as_paid_reason: "Paid by check" }
+
+      expect(invoice.reload.manually_marked_as_paid_reason).to eq("Paid by check")
+      expect(response).to redirect_to(ledger_item_path(invoice.ledger_item))
+    end
+
+    it "refunds the invoice by hashid" do
+      expect {
+        post :refund, params: { id: invoice.hashid, amount: "10.00" }
+      }.to have_enqueued_job(Invoice::RefundJob).with(invoice, 10_00, user)
+
+      expect(response).to redirect_to(ledger_item_path(invoice.ledger_item))
+    end
+  end
+
 end

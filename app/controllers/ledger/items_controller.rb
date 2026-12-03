@@ -124,12 +124,12 @@ class Ledger
 
       if personal_tx.save
         flash[:success] = "We've sent an invoice for repayment to #{personal_tx.invoice.sponsor.contact_email}."
-        return redirect_to personal_tx.invoice
+        return redirect_to invoice_path(personal_tx.invoice.hashid)
       end
 
       if (existing = @item.reload_personal_transaction)
         flash[:error] = "A repayment invoice already exists for this transaction."
-        redirect_to existing.invoice
+        redirect_to invoice_path(existing.invoice.hashid)
       else
         flash[:error] = personal_tx.errors.full_messages.to_sentence
         redirect_to @item.hcb_code
