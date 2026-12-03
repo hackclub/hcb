@@ -32,7 +32,8 @@ class LegalEntity
       REQUIRED_RECIPIENT_FIELDS = %w[recipient_birthday].freeze
 
       validate :required_recipient_fields_present, on: [:create, :complete_details]
-      validate :recipient_birthday_is_valid_date, on: [:create, :complete_details], if: -> { recipient_birthday.present? }
+      # Unlike the presence check, this runs on every save: a date that's there should always be a real one
+      validate :recipient_birthday_is_valid_date, if: -> { recipient_birthday.present? }
 
       def self.permitted_attributes
         [:address_line1, :address_line2, :address_city, :address_state, :address_postal_code,

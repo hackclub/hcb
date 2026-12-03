@@ -33,6 +33,13 @@ RSpec.describe LegalEntity::PayoutMethod::WiseTransfer, type: :model do
       expect(details.errors[:recipient_birthday]).to include("can't be in the future")
     end
 
+    it "checks a date of birth on a plain update too" do
+      details = create(:wise_transfer_payout_method_details)
+
+      expect(details.update(recipient_birthday: "13/45/1990")).to be(false)
+      expect(details.update(recipient_birthday: 1.year.from_now.strftime("%m/%d/%Y"))).to be(false)
+    end
+
     it "keeps existing records without a date of birth saveable and reports the missing field" do
       details = create(:wise_transfer_payout_method_details)
       details.update!(recipient_birthday: nil)

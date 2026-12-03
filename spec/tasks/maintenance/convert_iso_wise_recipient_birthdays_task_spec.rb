@@ -5,7 +5,9 @@ require "rails_helper"
 RSpec.describe Maintenance::ConvertIsoWiseRecipientBirthdaysTask do
   def payout_method_with_birthday(birthday)
     details = create(:wise_transfer_payout_method_details)
-    details.update!(recipient_birthday: birthday)
+    # Skips validation, since some of these are the bad values older records can hold
+    details.recipient_birthday = birthday
+    details.save!(validate: false)
     details
   end
 
