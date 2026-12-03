@@ -426,19 +426,21 @@
     // Stretch the tile to the row's height so it lines up with the cards
     > div,
     > div > form,
-    > div > form > div,
-    .receipt-dropzone {
+    > div > form > div {
       display: flex;
       flex-direction: column;
       flex: 1;
       margin-bottom: 0;
     }
+
+    // Grow to fill the tile, but keep its own row/column layout (set below)
+    .receipt-dropzone {
+      flex: 1;
+    }
   }
 
-  // No receipts yet, or picking from the Receipt Bin inline: use the full row
-  &:not(:has(.receipt)) > .receipt-uploader,
-  &:has([data-panel-swap-target='select']:not([style*='display: none']))
-    > .receipt-uploader {
+  // No receipts yet: use the full row
+  &:not(:has(.receipt)) > .receipt-uploader {
     grid-column: 1 / -1;
   }
 
