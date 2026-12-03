@@ -72,6 +72,8 @@ export default class extends Controller {
     this.editableTargets.forEach(group => {
       group.querySelectorAll('input, select, textarea').forEach(field => {
         if (field.type === 'hidden') return
+        if (field.getAttribute('role') === 'combobox')
+          return this.comboboxFor(field).reset()
 
         if (field.tagName === 'SELECT') {
           const option =
@@ -88,6 +90,8 @@ export default class extends Controller {
   // Sets a field as if it had been typed in, so the herb states and
   // validations that listen to it follow.
   fill(field, value) {
+    const combobox = this.comboboxFor(field)
+    if (combobox) return combobox.selectValue(value)
     if (field.value === value) return
 
     field.value = value
@@ -95,6 +99,16 @@ export default class extends Controller {
       new Event(field.tagName === 'SELECT' ? 'change' : 'input', {
         bubbles: true,
       })
+    )
+  }
+
+  // A combobox submits through a hidden field and shows a label, so it's set
+  // through its controller rather than by value.
+  comboboxFor(field) {
+    const element = field.closest('[data-controller~="combobox"]')
+    return (
+      element &&
+      this.application.getControllerForElementAndIdentifier(element, 'combobox')
     )
   }
 

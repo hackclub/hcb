@@ -21,27 +21,34 @@ RSpec.describe "Transfer recipient fields", type: :system do
   describe "wire form" do
     before { visit new_event_wire_path(event) }
 
+    def choose_country(name)
+      field = find("#wire_recipient_country")
+      field.fill_in(with: name)
+      expect(page).to have_css("[role=option].combobox__option--navigated", text: name)
+      field.send_keys(:enter)
+    end
+
     it "asks for the selected country's details" do
-      select "India", from: "wire_recipient_country"
+      choose_country "India"
 
       expect(page).to have_field("wire_local_bank_code_in")
       expect(page).to have_no_field("wire_local_bank_code_ca")
       expect(page).to have_field("wire_local_bank_code_ca", visible: :hidden, disabled: true)
 
-      select "Canada", from: "wire_recipient_country"
+      choose_country "Canada"
 
       expect(page).to have_field("wire_local_bank_code_ca")
       expect(page).to have_field("wire_local_bank_code_in", visible: :hidden, disabled: true)
     end
 
     it "points domestic transfers to ACH" do
-      select "United States", from: "wire_recipient_country"
+      choose_country "United States"
 
       expect(page).to have_text("Use ACH for domestic US transfers")
       expect(page).to have_no_field("wire_bic_code")
       expect(page).to have_button("Send wire", disabled: true)
 
-      select "India", from: "wire_recipient_country"
+      choose_country "India"
 
       expect(page).to have_no_text("Use ACH for domestic US transfers")
       expect(page).to have_field("wire_bic_code")
