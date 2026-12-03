@@ -228,4 +228,64 @@ RSpec.describe Payroll::InvoicesController do
       expect(invoice.reviewed_by).to eq(organizer)
     end
   end
+
+  describe "POST #cancel" do
+    let(:contractor) { create(:user) }
+    let(:invoice) { position.invoices.create!(name: "Engineering hours", amount_cents: 50_00, currency: position.currency, start_date: position.start_date, end_date: position.start_date) }
+
+    before { create(:legal_entity_user, legal_entity:, user: contractor) }
+
+    context "as the contractor" do
+      before { create_session(contractor, verified: true) }
+
+      it "cancels a pending invoice and returns to the pay page" do
+        post :cancel, params: { id: invoice.hashid }
+
+        expect(invoice.reload).to be_canceled
+        expect(flash[:success]).to eq("Invoice canceled.")
+        expect(response).to redirect_to(my_pay_path)
+      end
+
+      it "can't cancel an invoice that was already approved" do
+        stub_balance(100_00)
+        invoice.approve(reviewed_by: organizer)
+
+        post :cancel, params: { id: invoice.hashid }
+
+        expect(invoice.reload).to be_approved
+        expect(flash[:error]).to eq("This invoice has already been approved by #{event.name} and can no longer be canceled.")
+      end
+
+      it "says so when the invoice was already canceled" do
+        invoice.cancel
+
+        post :cancel, params: { id: invoice.hashid }
+
+        expect(flash[:error]).to eq("This invoice has already been canceled.")
+      end
+    end
+
+    context "as an organizer" do
+      before { create_session(organizer, verified: true) }
+
+      it "can't cancel the contractor's invoice" do
+        post :cancel, params: { id: invoice.hashid }
+
+        expect(invoice.reload).to be_submitted
+      end
+
+      it "can't approve or reject an invoice the contractor canceled" do
+        stub_balance(100_00)
+        invoice.cancel
+
+        expect { post :approve, params: { id: invoice.hashid } }.not_to change(Payment, :count)
+        expect(flash[:error]).to eq("This invoice was canceled by the contractor.")
+
+        post :reject, params: { id: invoice.hashid }
+        expect(invoice.reload).to be_canceled
+        expect(invoice.reviewed_by).to be_nil
+        expect(flash[:error]).to eq("This invoice was canceled by the contractor.")
+      end
+    end
+  end
 end
