@@ -17,7 +17,7 @@ Rails.application.routes.draw do
   end
   constraints AuditorConstraint do
     mount Audits1984::Engine => "/console"
-    # mount Blazer::Engine, at: "blazer"
+    mount Blazer::Engine, at: "blazer"
     mount SchemaEndpoint.instance => "/schema"
   end
   get "/sidekiq", to: redirect("users/auth") # fallback if adminconstraint fails, meaning user is not signed in
