@@ -24,20 +24,40 @@ export default class extends Controller {
   connect() {
     this.min = this.#clampDay(this.#parseDate(this.minValue))
     this.max = this.#clampDay(this.#parseDate(this.maxValue))
-    this.start = this.#clampDay(this.#parseDate(this.initialStartValue))
-    this.end = this.#clampDay(this.#parseDate(this.initialEndValue))
     this.hovered = null
-    // Opens on a month with days you can pick
-    this.view = this.#clampToBounds(this.start || new Date())
-    this.typedStart = this.#formatDate(this.start)
-    this.typedEnd = this.#formatDate(this.end)
     this.calendarId = `date-range-picker-${Math.random().toString(36).slice(2)}`
-    this.emittedRange = this.#rangeKey()
+    this.#loadInitialRange()
     this.#render()
+
+    this.form = this.element.closest('form')
+    this.form?.addEventListener('reset', this.#reset)
   }
 
   disconnect() {
     this.#closePopover({ animate: false })
+    this.form?.removeEventListener('reset', this.#reset)
+  }
+
+  #loadInitialRange() {
+    this.start = this.#clampDay(this.#parseDate(this.initialStartValue))
+    this.end = this.#clampDay(this.#parseDate(this.initialEndValue))
+    // Opens on a month with days you can pick
+    this.view = this.#clampToBounds(this.start || new Date())
+    this.typedStart = this.#formatDate(this.start)
+    this.typedEnd = this.#formatDate(this.end)
+    this.emittedRange = this.#rangeKey()
+  }
+
+  // form.reset() puts the inputs back as the page drew them; the calendar follows.
+  // The range goes first, so closing the calendar has no change to announce.
+  #reset = () => {
+    this.#loadInitialRange()
+    this.#closePopover({ animate: false })
+    // The reset event comes before the inputs are reset
+    setTimeout(() => {
+      this.#syncInputs()
+      this.#renderCalendar()
+    })
   }
 
   get #isPopover() {
