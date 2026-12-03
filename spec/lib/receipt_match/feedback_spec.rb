@@ -9,8 +9,8 @@ RSpec.describe ReceiptMatch::Feedback do
   let(:receipt) { create_bin_receipt(user:) }
   let(:run) { create_match_run(receipt:, llm: picked) }
 
-  def feedback_for(kind, ledger_item: nil, run: self.run, **payload)
-    described_class.for(kind:, receipt:, run:, ledger_item:, user:, payload:)
+  def feedback_for(kind, ledger_item: nil, run: self.run, memo: nil)
+    described_class.for(kind:, receipt:, run:, ledger_item:, user:, memo:)
   end
 
   describe "on the model's answer" do

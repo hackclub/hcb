@@ -27,7 +27,8 @@ RSpec.describe HcbCodesController, type: :controller do
     patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "Coffee for the team" } }
 
     expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
-    expect(match_events.sole.properties).to include("memo" => "Coffee for the team")
+    expect(match_events.sole.properties).not_to have_key("memo")
+    expect(Receipt::SendMatchFeedbackJob).to have_been_enqueued.with(hash_including("revised_output" => "Coffee for the team"))
   end
 
   it "records nothing when the memo it already showed is saved back" do

@@ -61,8 +61,10 @@ module ReceiptMatch
     # Records what someone did, and sends it to Coolhand as feedback when it says something about an LLM request: a
     # match event, when the model has answered for this receipt; a memo event, when the receipt has a suggested memo.
     # Otherwise it does nothing, so callers can call it unconditionally. user: whoever did it (the receipt's owner
-    # unless said otherwise). Recording is telemetry: it never fails what the person was doing.
-    def self.record!(receipt:, kind:, ledger_item: nil, human: true, user: nil, **payload)
+    # unless said otherwise). memo: what they wrote instead of the suggested memo (memo_edited); it goes to Coolhand
+    # as the revised output and not into the event, which holds ids and nothing a person typed. Recording is
+    # telemetry: it never fails what the person was doing.
+    def self.record!(receipt:, kind:, ledger_item: nil, human: true, user: nil, memo: nil)
       kind = kind.to_s
       run = latest_run(receipt)
       if kind.in?(MEMO_KINDS)
@@ -73,11 +75,11 @@ module ReceiptMatch
 
       actor = user || receipt.user
       event = Ahoy::Event.create!(name: NAMES.fetch(kind), user_id: actor.id, time: Time.current,
-                                  properties: { receipt_id: receipt.id, ledger_item_id: ledger_item&.id, human:, **payload })
+                                  properties: { receipt_id: receipt.id, ledger_item_id: ledger_item&.id, human: })
 
       # The job is given the feedback itself rather than found from the event: a deletion is recorded once its receipt
       # is gone, so there would be no receipt to build it from later.
-      feedback = Feedback.for(kind:, receipt:, run:, ledger_item:, user: actor, payload:)
+      feedback = Feedback.for(kind:, receipt:, run:, ledger_item:, user: actor, memo:)
       Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys) if human && feedback.present?
       event
     rescue => e

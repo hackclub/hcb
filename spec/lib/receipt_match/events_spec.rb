@@ -99,7 +99,8 @@ RSpec.describe ReceiptMatch::Events do
       described_class.record_memo!(ledger_item: picked, previous_memo: nil, displayed_memo: "STICKER MULE", memo: "Stickers")
 
       expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
-      expect(match_events.sole.properties).to include("memo" => "Stickers")
+      expect(match_events.sole.properties).not_to have_key("memo") # a person's text goes to Coolhand, not the event log
+      expect(Receipt::SendMatchFeedbackJob).to have_been_enqueued.with(hash_including("revised_output" => "Stickers"))
     end
 
     it "records nothing when the memo the transaction showed is saved back as it was" do

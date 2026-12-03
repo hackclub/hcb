@@ -8,25 +8,26 @@ module ReceiptMatch
   module Feedback
 
     # Nil when the event says nothing about an LLM request (an ignored suggestion that wasn't the model's, say).
-    def self.for(kind:, receipt:, run:, ledger_item:, user:, payload:)
+    # memo: what the person wrote (memo_edited), sent as the revised output.
+    def self.for(kind:, receipt:, run:, ledger_item:, user:, memo: nil)
       attributes = if kind.in?(Events::MEMO_KINDS)
-                     memo(kind, receipt, payload)
+                     memo_feedback(kind, receipt, memo)
                    else
                      match(kind, run, ledger_item)
                    end
       attributes&.merge(creator_type: "human", creator_unique_id: "hcb-user:#{user.hashid}")
     end
 
-    def self.memo(kind, receipt, payload)
+    def self.memo_feedback(kind, receipt, memo)
       base = { client_unique_id: ReceiptService::Match.extract_client_id(receipt) }
       case kind
       when "memo_accepted"
         base.merge(sentiment: "like", explanation: "The user kept the suggested memo as it was.")
       when "memo_edited"
-        base.merge(sentiment: "dislike", explanation: "The user wrote their own memo instead of the suggested one.", revised_output: payload[:memo])
+        base.merge(sentiment: "dislike", explanation: "The user wrote their own memo instead of the suggested one.", revised_output: memo)
       end
     end
-    private_class_method :memo
+    private_class_method :memo_feedback
 
     def self.match(kind, run, ledger_item)
       return if run.nil? || run["request_id"].nil?
