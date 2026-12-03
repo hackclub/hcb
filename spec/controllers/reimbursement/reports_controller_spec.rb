@@ -958,9 +958,11 @@ RSpec.describe Reimbursement::ReportsController do
         report = create(:reimbursement_report, currency: "EUR")
         expense = create(:reimbursement_expense, report:, memo: "Draft memo", value: 10)
         expense.update!(memo: "Train ticket")
+        fee = create(:reimbursement_expense, report:, memo: "Wise transfer fee")
         report.update!(aasm_state: :submitted)
 
         PaperTrail.request(whodunnit: admin.id) { expense.update!(value: 7.5, memo: "Train ticket (capped)") }
+        fee.destroy
 
         create_session(admin, verified: true)
         get(:show, params: { id: report.id })
@@ -973,6 +975,7 @@ RSpec.describe Reimbursement::ReportsController do
         expect(edit).to include("Amount: €10.00 → €7.50")
         expect(edit).to include("Memo: Train ticket → Train ticket (capped)")
         expect(timeline.join).not_to include("Draft memo")
+        expect(timeline.join).not_to include("Wise transfer fee")
       end
     end
 

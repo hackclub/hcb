@@ -10,7 +10,7 @@
     <%# expense edits are shown once the report is first submitted, so drafting doesn't flood the timeline %>
     <% first_submitted_at = versions.find { |version| version.changeset["aasm_state"]&.second == "submitted" }&.created_at %>
     <% expense_versions = first_submitted_at.nil? ? [] : @report.expenses.with_deleted.includes(:versions).flat_map(&:versions).select do |version|
-         version.created_at >= first_submitted_at &&
+         version.event != "destroy" && version.created_at >= first_submitted_at &&
            (version.changeset["reimbursement_report_id"]&.second || version.object&.dig("reimbursement_report_id")) == @report.id
        end %>
     <% (versions + comments + expense_versions).sort_by(&:created_at).each do |item| %>
