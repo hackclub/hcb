@@ -154,6 +154,5 @@
 // the outline inside the bar and above the selected tab for admin-only tabs.
 .filterbar > .admin-tools::before {
   inset: 2px;
-  border-radius: var(--radius-md);
   z-index: 2;
 }
