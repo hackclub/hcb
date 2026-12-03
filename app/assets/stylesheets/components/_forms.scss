@@ -74,6 +74,26 @@ textarea {
   }
 }
 
+// The date range picker in forms: one field holding both dates
+.input-group--date-range {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 0.875rem;
+
+  & input {
+    width: 6.5rem;
+    min-height: 0;
+    padding: 0;
+    font-size: inherit;
+    text-align: center;
+  }
+}
+
+// Its calendar, wide enough for the month name and arrows on phones
+.menu__content.date-range-calendar {
+  min-width: 16rem;
+}
+
 [data-dark='true'] select:not([multiple]) option {
   background-color: $darkless;
 }
