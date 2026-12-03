@@ -37,19 +37,24 @@ window.Turbo = Turbo
 // or loading something else, or the page changing under it) cancels its
 // request, which makes reading the rest of the response fail. Turbo reads it
 // without catching that, so it would surface as an uncaught error. The frame
-// is gone, so there's nothing to render: it reads as empty instead.
+// is gone, so there's nothing to render: it reads as empty instead. That goes
+// for any aborted read of a frame's response, which never renders either way.
 document.addEventListener(
   'turbo:before-fetch-response',
   ({ target, detail: { fetchResponse } }) => {
     if (target.localName !== 'turbo-frame') return
 
-    const { get } = Object.getOwnPropertyDescriptor(
+    // Turbo's own getter, which a later Turbo might rename or move
+    const read = Object.getOwnPropertyDescriptor(
       Object.getPrototypeOf(fetchResponse),
       'responseHTML'
-    )
+    )?.get
+    if (!read) return
+
     Object.defineProperty(fetchResponse, 'responseHTML', {
+      configurable: true,
       get: () =>
-        get.call(fetchResponse).catch(error => {
+        read.call(fetchResponse).catch(error => {
           if (error.name !== 'AbortError') throw error
         }),
     })

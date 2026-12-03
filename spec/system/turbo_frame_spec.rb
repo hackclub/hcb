@@ -5,7 +5,8 @@ require "rails_helper"
 RSpec.describe "Turbo frames", type: :system do
   let(:user) { create(:user) }
 
-  # Sends the start of a frame's response, then the rest a while later, so the frame can be removed in between
+  # Sends the start of a frame's response, then the rest a while later, so the frame can be removed in between.
+  # Capybara starts a separate server for each app, so the stand-in only serves this spec.
   around do |example|
     original = Capybara.app
     rails = Rails.application
@@ -14,7 +15,7 @@ RSpec.describe "Turbo frames", type: :system do
 
       body = Enumerator.new do |chunks|
         chunks << %(<html><head></head><body><turbo-frame id="slow">)
-        sleep 2
+        sleep 2 # well past the removal, even on a slow runner
         chunks << "Loaded</turbo-frame></body></html>"
       end
       [200, { "content-type" => "text/html; charset=utf-8" }, body]
@@ -39,7 +40,7 @@ RSpec.describe "Turbo frames", type: :system do
     JS
 
     expect(page).to have_no_css("turbo-frame#slow", visible: :all)
-    # Long enough for the rest of the response to have been due
+    # Gives a rejected read of the response time to surface as an uncaught error
     expect(evaluate_async_script("setTimeout(() => arguments[0](true), 1000)")).to be(true)
   end
 end
