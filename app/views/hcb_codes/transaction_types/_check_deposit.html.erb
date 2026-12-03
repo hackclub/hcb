@@ -62,7 +62,7 @@
       <% if @hcb_code.check_deposit.estimated_arrival_date&.after?(2.days.ago) %>
         <div>
           <strong>Estimated arrival</strong>
-          <%= @hcb_code.check_deposit.estimated_arrival_date.strftime("%b %e, %Y") %>
+          <%= format_date @hcb_code.check_deposit.estimated_arrival_date %>
         </div>
       <% end %>
     <% end %>
