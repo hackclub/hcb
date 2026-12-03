@@ -2,7 +2,7 @@
 
 module Reimbursement
   module ExpensesHelper
-    # Every expense on a report renders its own "Move expense" form, so these
+    # Every expense on a report renders its own "Move expense" form, so the
     # options are memoized to query once per request rather than once per expense.
     # rubocop:disable Rails/HelperInstanceVariable
     def move_expense_report_options(report)
@@ -13,10 +13,6 @@ module Reimbursement
         reports = reports.where(event_id: report.event_id) unless admin_signed_in? || current_user == report.user
         reports.order(created_at: :desc).pluck(:name, :id)
       end
-    end
-
-    def move_expense_event_options
-      @move_expense_event_options ||= current_user.events.not_hidden.filter_demo_mode(false).pluck(:name, :id)
     end
     # rubocop:enable Rails/HelperInstanceVariable
 
