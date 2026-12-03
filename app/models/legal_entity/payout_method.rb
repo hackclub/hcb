@@ -141,8 +141,16 @@ class LegalEntity
     end
 
     def complete_details!(attrs)
-      details.assign_attributes(attrs.slice(*missing_required_fields))
-      details.save!(context: :complete_details)
+      completing = missing_required_fields
+      details.assign_attributes(attrs.slice(*completing))
+
+      # Only the fields being completed can fail it. The form shows nothing else, and the method is often locked
+      # by a report, so an older record breaking some other rule couldn't be fixed from there.
+      details.validate(:complete_details)
+      details.errors.attribute_names.reject { |attribute| attribute.to_s.in?(completing) }.each { |attribute| details.errors.delete(attribute) }
+      raise ActiveRecord::RecordInvalid, details if details.errors.any?
+
+      details.save!(validate: false)
       refresh_pending_payments if default?
     end
 

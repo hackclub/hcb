@@ -274,6 +274,20 @@ RSpec.describe LegalEntity::PayoutMethod, type: :model do
         expect { payout_method.complete_details!({ "recipient_birthday" => "" }) }.to raise_error(ActiveRecord::RecordInvalid)
       end
 
+      it "rejects a date of birth that isn't a real date" do
+        expect { payout_method.complete_details!({ "recipient_birthday" => "13/45/1990" }) }
+          .to raise_error(ActiveRecord::RecordInvalid, /MM\/DD\/YYYY/)
+      end
+
+      it "completes an older method that breaks a rule the form doesn't ask about" do
+        payout_method.details.update_columns(address_line1: nil)
+
+        payout_method.complete_details!({ "recipient_birthday" => "01/15/1990" })
+
+        expect(payout_method.details.reload.recipient_birthday).to eq("01/15/1990")
+        expect(payout_method.reload).to be_ready_for_payout
+      end
+
       it "releases held payments" do
         expect(legal_entity).to receive(:refresh_pending_contractors_payments!)
         payout_method.complete_details!({ "recipient_birthday" => "01/15/1990" })
