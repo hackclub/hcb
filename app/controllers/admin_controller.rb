@@ -455,6 +455,38 @@ class AdminController < Admin::BaseController
     }
   end
 
+  # Sent Wise transfers to map a transaction to, newest first. Matches the
+  # recipient, the organization, an amount (in USD or the transfer's currency)
+  # or an ID.
+  def wise_transfer_search
+    q = params[:q].to_s.strip.presence
+    transfers = WiseTransfer.sent.includes(:event).reorder(sent_at: :desc, id: :desc)
+
+    if q
+      pattern = "%#{WiseTransfer.sanitize_sql_like(q)}%"
+      matches = WiseTransfer.where("recipient_name ILIKE :pattern OR recipient_email ILIKE :pattern", pattern:)
+                            .or(WiseTransfer.where(event_id: Event.where("name ILIKE :pattern OR slug ILIKE :pattern", pattern:).select(:id)))
+
+      amount = q.delete("$,")
+      if amount.match?(/\A\d+(\.\d{1,2})?\z/)
+        cents = (BigDecimal(amount) * 100).to_i
+        matches = matches.or(WiseTransfer.where(usd_amount_cents: cents)).or(WiseTransfer.where(amount_cents: cents))
+      end
+      matches = matches.or(WiseTransfer.where(id: q.to_i)) if q.match?(/\A\d+\z/)
+
+      transfers = transfers.where(id: matches.select(:id))
+    end
+
+    render json: combobox_page(transfers).map { |transfer|
+      {
+        value: transfer.id.to_s,
+        label: helpers.combobox_display(transfer),
+        sublabel: ("Sent #{helpers.format_datetime(transfer.sent_at)}" if transfer.sent_at),
+        badge: helpers.combobox_badge(transfer)
+      }
+    }
+  end
+
   def pending_ledger
     @page = params[:page] || 1
     @per = safe_per(100)

@@ -164,6 +164,74 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#wise_transfer_search" do
+    let(:admin) { create(:user, :make_admin) }
+
+    def create_wise_transfer(event: create(:event), aasm_state: "sent", sent_at: Time.current, **attributes)
+      WiseTransfer.create!(
+        event:,
+        user: admin,
+        aasm_state:,
+        sent_at:,
+        amount_cents: 100_00,
+        currency: "GBP",
+        recipient_country: "GB",
+        recipient_name: "Fiona Hackworth",
+        recipient_email: "fiona@example.com",
+        payment_for: "Speaker fee",
+        wise_id: "1234567",
+        wise_recipient_id: "0199a1f0-7c3a-4a0b-9b2e-6d1f8a3c5e47",
+        # Set so the after_create hook skips generate_quote!, which would
+        # otherwise reach for a live exchange rate.
+        quoted_usd_amount_cents: 130_00,
+        usd_amount_cents: 130_00,
+        **attributes
+      )
+    end
+
+    def values = response.parsed_body.pluck("value")
+
+    before { create_session(admin, verified: true) }
+
+    it "lists sent transfers, newest first, labelled like the old dropdown" do
+      older = create_wise_transfer(sent_at: 2.days.ago)
+      newer = create_wise_transfer(sent_at: 1.day.ago)
+      create_wise_transfer(aasm_state: "deposited")
+
+      get :wise_transfer_search, format: :json
+
+      expect(values).to eq([newer.id.to_s, older.id.to_s])
+      expect(response.parsed_body.first).to include("label" => newer.admin_dropdown_description, "badge" => "ID: #{newer.id}")
+    end
+
+    it "matches the recipient, the organization, an amount or an ID" do
+      by_recipient = create_wise_transfer(recipient_name: "Orpheus Dino")
+      by_event = create_wise_transfer(event: create(:event, name: "Assemble"))
+      by_amount = create_wise_transfer(usd_amount_cents: 4_321_00)
+      create_wise_transfer
+
+      { "orpheus" => by_recipient, "assem" => by_event, "$4,321.00" => by_amount, by_amount.id.to_s => by_amount }.each do |q, transfer|
+        get :wise_transfer_search, params: { q: }, format: :json
+
+        expect(values).to eq([transfer.id.to_s]), "searching #{q.inspect}"
+      end
+    end
+
+    context "on the transaction page" do
+      render_views
+
+      it "renders a combobox instead of listing every sent transfer" do
+        transfer = create_wise_transfer
+
+        get :transaction, params: { id: create(:canonical_transaction, transaction_source: create(:raw_csv_transaction)).id }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('id="set_wise_transfer_id"')
+        expect(response.body).not_to include(transfer.admin_dropdown_description)
+      end
+    end
+  end
+
   describe "#ach_start_approval" do
     render_views
 

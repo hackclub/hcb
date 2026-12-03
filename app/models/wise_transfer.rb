@@ -189,6 +189,10 @@ class WiseTransfer < ApplicationRecord
     "#{usd_amount.format} (#{Money.from_cents(amount_cents, currency).format} #{currency}) to #{recipient_name} (#{recipient_email}) from #{event.name}"
   end
 
+  def to_combobox_display
+    admin_dropdown_description
+  end
+
   def status_color
     if pending?
       :muted
