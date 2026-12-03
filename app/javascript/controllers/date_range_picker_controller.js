@@ -14,6 +14,7 @@ export default class extends Controller {
     min: String,
     max: String,
     required: Boolean,
+    disabled: Boolean,
     // "inline" renders the calendar in place (used in filter menus);
     // "popover" shows it under the inputs on focus (used in forms).
     mode: { type: String, default: 'inline' },
@@ -31,6 +32,7 @@ export default class extends Controller {
     this.typedStart = this.#formatDate(this.start)
     this.typedEnd = this.#formatDate(this.end)
     this.calendarId = `date-range-picker-${Math.random().toString(36).slice(2)}`
+    this.emittedRange = this.#rangeKey()
     this.#render()
   }
 
@@ -67,6 +69,8 @@ export default class extends Controller {
   #popoverClosed() {
     this.closeFloating = null
     this.#setExpanded(false)
+    // Closed with only a start picked: that's the change
+    this.#emitChange()
     // Closed with Escape from inside the calendar: back to the field, not <body>
     if (this.$calendar.contains(document.activeElement))
       this.#focusWithoutOpening(this.lastInput || this.$typedStart)
@@ -603,13 +607,19 @@ export default class extends Controller {
     window.location.href = url.toString()
   }
 
+  #rangeKey() {
+    return `${this.#formatDate(this.start)}/${this.#formatDate(this.end)}`
+  }
+
+  // `date-range-picker:change`, once a change is done: a range picked, a date
+  // typed, or the calendar closed partway. Not on the first click of a range,
+  // so a form can submit on it (`date-range-picker:change->form#submit`).
   #emitChange() {
-    this.element.dispatchEvent(
-      new CustomEvent('daterange:change', {
-        bubbles: true,
-        detail: { start: this.start, end: this.end },
-      })
-    )
+    if (this.#isOpen && this.start && !this.end) return
+    const range = this.#rangeKey()
+    if (range === this.emittedRange) return
+    this.emittedRange = range
+    this.dispatch('change', { detail: { start: this.start, end: this.end } })
   }
 
   #escape(value) {
@@ -637,6 +647,7 @@ export default class extends Controller {
           : this.placeholderEndValue,
       value: which === 'start' ? this.typedStart : this.typedEnd,
       id: id || null,
+      'aria-label': which === 'start' ? 'Start date' : 'End date',
       autocomplete: 'off',
       inputmode: 'numeric',
       'data-role': `typed-${which}`,
@@ -651,7 +662,11 @@ export default class extends Controller {
       .filter(([, value]) => value !== null)
       .map(([name, value]) => `${name}="${this.#escape(value)}"`)
       .join(' ')
-    return `<input ${html} ${this.requiredValue ? 'required' : ''} />`
+    const flags = [
+      this.requiredValue && 'required',
+      this.disabledValue && 'disabled',
+    ].filter(Boolean)
+    return `<input ${html} ${flags.join(' ')} />`
   }
 
   #template() {
