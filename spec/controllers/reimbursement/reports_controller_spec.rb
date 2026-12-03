@@ -166,6 +166,45 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#teammate_search" do
+    let(:user) { create(:user, full_name: "Fiona Hackworth") }
+    let(:event) { create(:event) }
+
+    before do
+      create(:organizer_position, user:, event:)
+      create(:organizer_position, user: create(:user, full_name: "Zed Zimmerman"), event:)
+      create(:organizer_position, user: create(:user, full_name: "Alice Adams"), event:)
+      create(:organizer_position, user: create(:user, full_name: "Elsewhere Person"), event: create(:event))
+    end
+
+    def labels = response.parsed_body.pluck("label")
+
+    it "lists the organization's other members by name, valued by email" do
+      create_session(user, verified: true)
+
+      get :teammate_search, params: { event_id: event.id }, format: :json
+
+      expect(labels).to eq(["Alice Adams", "Zed Zimmerman"])
+      expect(response.parsed_body.first["value"]).to eq(User.find_by(full_name: "Alice Adams").email)
+    end
+
+    it "filters by name or email" do
+      create_session(user, verified: true)
+
+      get :teammate_search, params: { event_id: event.id, q: "zim" }, format: :json
+
+      expect(labels).to eq(["Zed Zimmerman"])
+    end
+
+    it "doesn't list an organization's members to an outsider" do
+      create_session(create(:user), verified: true)
+
+      get :teammate_search, params: { event_id: event.id }, format: :json
+
+      expect(response.parsed_body).not_to be_an(Array)
+    end
+  end
+
   describe "#update" do
     context "when event_id is changed to an event the user does not belong to" do
       it "blocks the event change and leaves the report on its original event" do

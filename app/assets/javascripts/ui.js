@@ -385,7 +385,11 @@ $(document).on('turbo:load', function () {
   }
 
   if (BK.s('reimbursement_report_create_form_type_selection').length) {
-    const dropdownInput = $('#reimbursement_report_user_email')
+    // A combobox: its hidden field holds the picked teammate's email
+    const dropdownInput = $('#reimbursement_report_user_email').closest(
+      '.combobox'
+    )
+    const dropdownValue = () => dropdownInput.find('input[type=hidden]').val()
     const dropdownInputLabel = $('label[for="reimbursement_report_user_email"]')
     const emailInput = $('#reimbursement_report_email')
     const emailInputLabel = $('label[for="reimbursement_report_email"]')
@@ -438,7 +442,7 @@ $(document).on('turbo:load', function () {
 
     $(forOrganizerInput).on('change', e => {
       if (e.target.checked) {
-        emailInput.val(dropdownInput.val())
+        emailInput.val(dropdownValue())
         setReviewerDefault(true)
         externalInputWrapper.slideUp({
           complete: () => {
@@ -474,8 +478,8 @@ $(document).on('turbo:load', function () {
       }
     })
 
-    $(dropdownInput).on('change', e => {
-      emailInput.val(e.target.value)
+    dropdownInput.on('combobox:change', () => {
+      emailInput.val(dropdownValue())
     })
   }
 
