@@ -7,7 +7,6 @@ module ReceiptMatch
   # and Receipt::SendMatchFeedbackJob). The events are the ground truth for evaluating matching, so they outlive the
   # receipt: a receipt deleted from the bin is a data point about the match (see receipt_deleted), not one to erase.
   module Events
-
     RUN = "Receipt match run"
 
     NAMES = {
