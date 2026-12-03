@@ -28,6 +28,45 @@ describe InvoicesController do
     end
   end
 
+  describe "sponsor_search" do
+    before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer) }
+
+    let(:user) { create(:user) }
+    let(:event) { create(:event, organizers: [user]) }
+    let!(:acme) { create(:sponsor, event:, name: "Acme Corp", contact_email: "billing@acme.com") }
+    let!(:globex) { create(:sponsor, event:, name: "Globex", contact_email: "ap@globex.com") }
+
+    before { create_session(user, verified: true) }
+
+    it "lists the event's sponsors after the new sponsor option" do
+      get :sponsor_search, params: { event_id: event.friendly_id }, format: :json
+
+      options = response.parsed_body
+      expect(options.pluck("value")).to eq([InvoicesController::NEW_SPONSOR_VALUE, acme.id, globex.id])
+      expect(options.second["sponsor"]).to include("id" => acme.id, "contact_email" => "billing@acme.com")
+    end
+
+    it "filters by query and puts the new sponsor option last" do
+      get :sponsor_search, params: { event_id: event.friendly_id, q: "glob" }, format: :json
+
+      expect(response.parsed_body.pluck("value")).to eq([globex.id, InvoicesController::NEW_SPONSOR_VALUE])
+    end
+
+    it "doesn't list other events' sponsors" do
+      create(:sponsor, name: "Elsewhere Inc")
+
+      get :sponsor_search, params: { event_id: event.friendly_id, q: "Elsewhere" }, format: :json
+
+      expect(response.parsed_body.pluck("value")).to eq([InvoicesController::NEW_SPONSOR_VALUE])
+    end
+
+    it "renders the form with a sponsor combobox" do
+      get :new, params: { event_id: event.friendly_id }
+
+      expect(response.body).to include('id="invoice_sponsor_choice"')
+    end
+  end
+
   describe "create" do
     let(:user) { create(:user) }
     let(:event) { create(:event, organizers: [user]) }

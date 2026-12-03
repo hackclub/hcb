@@ -1103,6 +1103,7 @@ Rails.application.routes.draw do
     resources :documents, only: [:index]
     get "fiscal_sponsorship_letter", to: "documents#fiscal_sponsorship_letter"
     get "verification_letter", to: "documents#verification_letter"
+    get "invoices/sponsor_search", to: "invoices#sponsor_search", as: :invoice_sponsor_search
     resources :invoices, only: [:new, :create, :index]
     resources :tags, only: [:create, :update, :destroy] do
       post :set_index, on: :member
