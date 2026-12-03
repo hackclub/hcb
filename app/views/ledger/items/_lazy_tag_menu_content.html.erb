@@ -19,7 +19,7 @@
                         data: {
                           controller: "lazy-frame",
                           lazy_frame_message_value: "Couldn't load tags. Try reloading the page.",
-                          action: "turbo:frame-load->lazy-frame#loaded turbo:frame-missing->lazy-frame#failed turbo:fetch-request-error->lazy-frame#failed"
+                          action: "turbo:frame-load->lazy-frame#loaded turbo:before-fetch-response->lazy-frame#checkResponse turbo:frame-missing->lazy-frame#failed turbo:fetch-request-error->lazy-frame#failed"
                         } do %>
       <div class="flex items-center justify-center p-2" data-lazy-frame-target="loading">
         <img src="/icons/loading.svg" alt="Loading tags" width="24" height="24" class="dark:invert">
