@@ -29,6 +29,10 @@ RSpec.describe "Renaming a transaction from its page", type: :system do
     find(memo_input).fill_in(with: memo).send_keys(:enter)
   end
 
+  it "titles the tab after the transaction" do
+    expect(page).to have_title("Card charge of $12.34 – HCB")
+  end
+
   it "swaps the heading between the charge's description and the memo without a reload" do
     expect(page).to have_css(heading, text: "Purchase at")
     # The AI button sits between the status badge and the rename button

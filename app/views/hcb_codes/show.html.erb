@@ -36,7 +36,6 @@
             turbo: true
           }
                 receipt_upload_form_config[:restricted_dropzone] = true if @frame
-                receipt_upload_form_config[:inline_linking] = true if @frame
                 receipt_upload_form_config[:upload_method] = "transaction_popover" if @frame
                 receipt_upload_form_config[:popover] = "HcbCode:#{@hcb_code.hashid}" if @frame
                 receipt_upload_form_config[:show_receipt_button] = @transaction_show_receipt_button
@@ -45,8 +44,6 @@
           end %>
     <% end %>
   <% end %>
-
-  <%= turbo_frame_tag :subscriptions, src: subscriptions_transactions_hcb_code_path(@hcb_code, receipt_upload: (true unless @frame)) if @hcb_code.stripe_card? %>
 
   <%= render "comments/list", comments: @hcb_code.all_comments, viewing_commentable: @hcb_code %>
   <% if @hcb_code.shared_commentable? %>

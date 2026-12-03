@@ -1016,6 +1016,9 @@ class EventsController < ApplicationController
                        @contractors.public_search_recipient(params[:q])
                      end
     end
+
+    @table_columns = CONTRACTOR_COLUMNS.select { |c| !c[:details] || policy(@event).contractor_details? }
+    @contractors = sorted_contractors(@contractors.to_a, @table_columns)
   end
 
   def sub_organizations
@@ -1412,6 +1415,11 @@ class EventsController < ApplicationController
     return locate_ledger_item if params[:locate].present? && auditor_signed_in?
 
     @items = @items.page(params[:page]).per(@per)
+
+    # Unlike the old transactions page, every filter is safe here: the running
+    # balance is computed over the whole ledger, not the filtered page.
+    @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
+    @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
   rescue Pundit::NotAuthorizedError
     return head :not_found
   end
@@ -1449,7 +1457,6 @@ class EventsController < ApplicationController
     @frame = params[:frame]
     @activities_before = params[:activities_before] || Time.now
     @activities = PublicActivity::Activity.for_event(@event).before(@activities_before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25) if @settings_tab == "audit_log"
-    @affiliations = @event.affiliations if @settings_tab == "affiliations"
 
     CardGrantSetting.find_or_create_by!(event: @event) if @settings_tab == "card_grants"
   end
@@ -1779,6 +1786,28 @@ class EventsController < ApplicationController
 
   def set_event_follow
     @event_follow = Event::Follow.where({ user_id: current_user.id, event_id: @event.id }).first if current_user
+  end
+
+  # Rate and total paid are only shown (and sortable) for viewers allowed to see
+  # contractor details.
+  CONTRACTOR_COLUMNS = [
+    { key: "status", sort_by: ->(c) { c.status_text.to_s.downcase } },
+    { key: "name", sort_by: ->(c) { c.payee.display_name.to_s.downcase } },
+    { key: "period", sort_by: ->(c) { [c.start_date, c.end_date] } },
+    { key: "rate", details: true, sort_by: ->(c) { c.rate_cents } },
+    { key: "purpose", sort_by: ->(c) { c.description.to_s.downcase } },
+    { key: "total_paid", display: "Total paid", right: true, details: true, sort_by: ->(c) { c.payee.total_paid_cents } },
+  ].freeze
+  private_constant :CONTRACTOR_COLUMNS
+
+  # Status and total paid are computed in Ruby, so contractors are sorted in
+  # memory. Without a sort param they stay newest first.
+  def sorted_contractors(contractors, columns)
+    column = columns.find { |c| c[:key] == params[:sort] } if organizer_signed_in?
+    return contractors unless column
+
+    sorted = contractors.sort_by { |c| [column[:sort_by].call(c), c.created_at] }
+    params[:direction] == "asc" ? sorted : sorted.reverse
   end
 
   # Recipients' email addresses on the transfers and payments pages are only
