@@ -5,6 +5,33 @@ require "rails_helper"
 RSpec.describe Reimbursement::ExpensesController do
   include SessionSupport
 
+  describe "#move_event_search" do
+    let(:user) { create(:user) }
+
+    before do
+      create(:organizer_position, user:, event: create(:event, name: "Zulu Club"))
+      create(:organizer_position, user:, event: create(:event, name: "Alpha Club"))
+      create(:organizer_position, user:, event: create(:event, name: "Hidden Org", hidden_at: Time.current))
+      create(:organizer_position, user:, event: create(:event, name: "Demo Org", demo_mode: true))
+      create(:event, name: "Someone Else's Org")
+      create_session(user, verified: true)
+    end
+
+    def labels = response.parsed_body.pluck("label")
+
+    it "lists the user's visible, non-demo organizations by name" do
+      get :move_event_search, format: :json
+
+      expect(labels).to eq(["Alpha Club", "Zulu Club"])
+    end
+
+    it "filters by name" do
+      get :move_event_search, params: { q: "zul" }, format: :json
+
+      expect(labels).to eq(["Zulu Club"])
+    end
+  end
+
   describe "#create" do
     it "categorizes new mileage expenses as Mileage" do
       user = create(:user)

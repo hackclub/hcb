@@ -13,12 +13,13 @@
     <% end %>
   </div>
   <div class="field event-select-target">
-    <%= form.label :event_id, "Create a new report", class: "mt2 bold" %>
-    <%= form.select(
-          :event_id,
-          move_expense_event_options,
-          { prompt: "Select an event…", required: false }, data: { herb_set: "selected_event_id=$value" }
-        ) %>
+    <%# Every expense on the page renders this form, so the id names the expense. %>
+    <% event_picker_id = "#{form.field_id(:event_id)}_#{expense.id}" %>
+    <%= form.label :event_id, "Create a new report", class: "mt2 bold", for: event_picker_id %>
+    <%= combobox_tag form.field_name(:event_id), move_event_search_reimbursement_expenses_path,
+                     id: event_picker_id,
+                     placeholder: "Search organizations…",
+                     hidden_data: { herb_set: "change->selected_event_id=$value" } %>
     <% unless admin_signed_in? %>
       <span class="muted mt1">You can transfer an expense to any report of yours.</span>
     <% end %>
