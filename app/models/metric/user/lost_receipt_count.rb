@@ -29,7 +29,7 @@ class Metric
       include Subject
 
       def calculate
-        user.card_charges_missing_receipt.count
+        user.card_charges_missing_receipt.where("EXTRACT(YEAR FROM ledger_items.datetime) = ?", Metric.year).count
       end
 
     end
