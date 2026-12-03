@@ -6,6 +6,21 @@ RSpec.describe HcbCodesController, type: :controller do
   include SessionSupport
   render_views
 
+  describe "GET #attach_receipt" do
+    it "links to the lost receipt form on the signed upload page" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+
+      secret = hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day)
+      get :attach_receipt, params: { id: hcb_code.hashid, s: secret }
+
+      expect(response).to be_successful
+      link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
+      expect(link["href"]).to include("s=#{secret}")
+    end
+  end
+
   describe "GET #show" do
     let(:event) {
       event = create(:event)
@@ -268,6 +283,34 @@ RSpec.describe HcbCodesController, type: :controller do
       let(:process_path) { paypal_transfer_process_admin_path(transfer) }
 
       it_behaves_like "a Process button for staff"
+    end
+  end
+
+  describe "GET #dispute" do
+    let(:event) { create(:event) }
+    let(:member) { create(:user) }
+
+    before do
+      create(:organizer_position, event:, user: member, role: :member)
+      create_session(member, verified: true)
+    end
+
+    it "sends a disputable transaction to the dispute form with its code" do
+      hcb_code = create(:canonical_transaction, event:, amount_cents: -500, date: 10.days.ago).local_hcb_code
+
+      get :dispute, params: { id: hcb_code.hashid }
+
+      expect(response).to redirect_to(a_string_starting_with("https://forms.hackclub.com/"))
+      expect(response.location).to include("prefill_Transaction+Code=#{CGI.escape(hcb_code.hashid)}")
+    end
+
+    it "explains why a transaction can't be disputed" do
+      hcb_code = create(:canonical_transaction, event:, amount_cents: -500, date: 91.days.ago).local_hcb_code
+
+      get :dispute, params: { id: hcb_code.hashid }
+
+      expect(response).to redirect_to(hcb_code_path(hcb_code))
+      expect(flash[:error]).to eq("Bank account transactions older than 90 days can not be disputed.")
     end
   end
 end

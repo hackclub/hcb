@@ -16,10 +16,10 @@
       <% if policy(event).update? %>
         <%# This is intentionally outside of the menu component because Stimulus destroys components from the DOM when menus are closed %>
         <%= form.file_field :background_image, id: "event_background_image", class: "!hidden" %>
-        <div data-controller="menu" class="z-[1] event_settings__banner--edit rounded-md">
+        <div data-controller="menu" class="z-[1] event_settings__banner--edit">
           <button
             type="button"
-            data-action="menu#toggle click@document->menu#close keydown@document->menu#keydown"
+            data-action="menu#toggle"
             data-menu-target="toggle"
             class="pop menu__toggle">
             <%= inline_icon "photo", size: 24 %>
@@ -49,10 +49,10 @@
         <% if policy(event).update? %>
           <%# This is intentionally outside of the menu component because Stimulus destroys components from the DOM when menus are closed %>
           <%= form.file_field :logo, disabled:, id: "event_logo", class: "!hidden" %>
-          <div data-controller="menu" class="event_settings__logo--edit z-[1] rounded-md">
+          <div data-controller="menu" class="event_settings__logo--edit z-[1]">
             <button
               type="button"
-              data-action="menu#toggle click@document->menu#close keydown@document->menu#keydown"
+              data-action="menu#toggle"
               data-menu-target="toggle"
               class="pop menu__toggle">
               <%= inline_icon "photo", size: 24 %>
@@ -168,7 +168,7 @@
     <div class="field">
       <%= form.label :stripe_card_logo, "Card logo" %>
       <p class="h5 muted mt0 mb2">
-        Displayed in the top right of each of your organization's cards. A logo needs to be a single colour image with a transparent background.
+        Displayed in the top right of each of your organization's cards. A logo needs to be a single color image with a transparent background.
         The file must be a PNG, with dimensions of up to 1000px by 200px and a file size no greater than 512kb. Logos are reviewed by our card issuer, Stripe.
       </p>
       <% if event.stripe_card_logo.persisted? %>

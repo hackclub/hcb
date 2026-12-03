@@ -10,7 +10,7 @@
       <div data-controller="menu" data-menu-append-to-value="#tags-chart">
         <button
           class="whitespace-nowrap homepage-eyebrow my-0 border-0 bg-transparent flex items-center cursor-pointer"
-          data-action="menu#toggle click@document->menu#close keydown@document->menu#keydown"
+          data-action="menu#toggle"
           data-menu-target="toggle">
           <span><%= timeframe || "All time" %></span>
           <%= inline_icon "down-caret", size: 20 %>
@@ -32,12 +32,12 @@
   </div>
 
   <div class="homepage-row">
-    <%= turbo_frame_tag "merchants", src: event_merchants_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100 mb-4" do %>
+    <%= turbo_frame_tag "merchants", src: event_merchants_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100" do %>
       <div class="p-0 min-h-96 text-center flex-1 flex flex-col items-center justify-center" style="flex: 1">
         <%= render partial: "application/loading_container" %>
       </div>
     <% end %>
-    <%= turbo_frame_tag "categories", src: event_categories_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100 mb-4" do %>
+    <%= turbo_frame_tag "categories", src: event_categories_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100" do %>
       <div class="p-0 min-h-96 text-center flex-1 flex flex-col items-center justify-center" style="flex: 1">
         <%= render partial: "application/loading_container" %>
       </div>
@@ -45,12 +45,12 @@
   </div>
 
   <div class="homepage-row">
-    <%= turbo_frame_tag "tags", src: event_tags_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100 mb-4" do %>
+    <%= turbo_frame_tag "tags", src: event_tags_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100" do %>
       <div class="p-0 min-h-96 text-center flex-1 flex flex-col items-center justify-center" style="flex: 1">
         <%= render partial: "application/loading_container" %>
       </div>
     <% end %>
-    <%= turbo_frame_tag "users", src: event_users_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100 mb-4" do %>
+    <%= turbo_frame_tag "users", src: event_users_chart_path(event, timeframe:), loading: "lazy", class: "empty:hidden card card--breakdown w-100" do %>
       <div class="p-0 min-h-96 text-center flex-1 flex flex-col items-center justify-center" style="flex: 1">
         <%= render partial: "application/loading_container" %>
       </div>
