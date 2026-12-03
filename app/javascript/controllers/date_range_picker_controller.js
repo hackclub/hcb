@@ -13,6 +13,8 @@ export default class extends Controller {
     idEnd: String,
     min: String,
     max: String,
+    // A later limit for the start only, like a contract that can't start too far out
+    startMax: String,
     required: Boolean,
     disabled: Boolean,
     // "inline" renders the calendar in place (used in filter menus);
@@ -24,6 +26,7 @@ export default class extends Controller {
   connect() {
     this.min = this.#clampDay(this.#parseDate(this.minValue))
     this.max = this.#clampDay(this.#parseDate(this.maxValue))
+    this.startMax = this.#clampDay(this.#parseDate(this.startMaxValue))
     this.hovered = null
     this.calendarId = `date-range-picker-${Math.random().toString(36).slice(2)}`
     this.#loadInitialRange()
@@ -122,6 +125,23 @@ export default class extends Controller {
     )
   }
 
+  #isAfterStartMax(day) {
+    return Boolean(this.startMax) && this.#isBefore(this.startMax, day)
+  }
+
+  // The next click starts a range: there's none yet, or it replaces a whole one
+  get #isPickingStart() {
+    return !this.start || Boolean(this.end)
+  }
+
+  // Days a click can't use right now
+  #isUnpickable(day) {
+    return (
+      this.#isOutOfBounds(day) ||
+      (this.#isPickingStart && this.#isAfterStartMax(day))
+    )
+  }
+
   #clampToBounds(date) {
     const day = this.#clampDay(date)
     if (this.min && this.#isBefore(day, this.min)) return this.min
@@ -142,6 +162,8 @@ export default class extends Controller {
         message = `Pick a date on or after ${this.#formatDate(this.min)}.`
       else if (this.max && this.#isBefore(this.max, day))
         message = `Pick a date on or before ${this.#formatDate(this.max)}.`
+      else if (input === this.$typedStart && this.#isAfterStartMax(day))
+        message = `Pick a start date on or before ${this.#formatDate(this.startMax)}.`
     }
     input.setCustomValidity(message)
   }
@@ -333,7 +355,7 @@ export default class extends Controller {
       if (!step || !day) return
       event.preventDefault()
       const next = this.#shiftDay(day, step)
-      if (!this.#isOutOfBounds(next)) this.#focusDay(next)
+      if (!this.#isUnpickable(next)) this.#focusDay(next)
     })
 
     if (this.#isPopover) {
@@ -386,7 +408,6 @@ export default class extends Controller {
       const isSelectedEnd = this.end && this.#isSameDay(day, this.end)
       const isInRange = this.#inRange(day)
       const isOutsideCurrentMonth = day.getMonth() !== monthStart.getMonth()
-      const isDisabled = this.#isOutOfBounds(day)
 
       const backgroundClasses = isInRange
         ? 'bg-info text-white'
@@ -398,8 +419,7 @@ export default class extends Controller {
       const button = document.createElement('button')
       button.type = 'button'
       button.setAttribute('aria-label', day.toDateString())
-      button.disabled = isDisabled
-      button.className = `border-0 relative ${backgroundClasses} ${textClasses} ${isDisabled ? 'line-through opacity-40 cursor-not-allowed' : ''} h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black`
+      button.className = `border-0 relative ${backgroundClasses} ${textClasses} disabled:line-through disabled:opacity-40 disabled:cursor-not-allowed h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black`
       button.__day = this.#clampDay(day)
 
       button.addEventListener('click', event => {
@@ -450,6 +470,8 @@ export default class extends Controller {
       const isEnd = this.#isSameDay(day, this.end)
       // A lone start shows up too, before there's a range
       const isHighlighted = this.#inRange(day) || isStart || isEnd
+      // Here, not when drawn: with startMax, it changes between clicks
+      button.disabled = this.#isUnpickable(day)
 
       button.classList.toggle('bg-info', isHighlighted)
       button.classList.toggle('text-white', isHighlighted)
@@ -502,7 +524,7 @@ export default class extends Controller {
   }
 
   #pickDay(day) {
-    if (this.#isOutOfBounds(day)) return
+    if (this.#isUnpickable(day)) return
 
     const previousViewMonth = this.view.getMonth()
     const previousViewYear = this.view.getFullYear()
