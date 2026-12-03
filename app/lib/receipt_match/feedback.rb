@@ -19,7 +19,7 @@ module ReceiptMatch
     end
 
     def self.memo_feedback(kind, receipt, memo)
-      base = { client_unique_id: ReceiptService::Match.extract_client_id(receipt) }
+      base = { client_unique_id: ReceiptService::Extract.client_id(receipt) }
       case kind
       when "memo_accepted"
         base.merge(sentiment: "like", explanation: "The user kept the suggested memo as it was.")

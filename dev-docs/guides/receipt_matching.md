@@ -22,7 +22,7 @@ The candidates are `user.card_charges_missing_receipt` (ledger items), newest fi
 - Alongside it, a model reads the receipt's file and the same candidates, and picks a charge too. Its answer is recorded and compared, and never shown to anyone. It runs only for receipts still in the bin (`shadow?`).
 - It gets the file and the candidates, and nothing the OCR or the extraction produced, so the two paths are independent readings of the same receipt.
 
-**Don't change the baseline.** `Match.extract_features`, the call `Extract` makes, keeps the model, prompt, truncation and parsing it has always had, because the model is measured against it. Only its transport changed (RubyLLM, pinned to the same chat-completions request). A spec pins the request.
+**Don't change the baseline.** `Extract.features`, the LLM call `Extract` makes, keeps the model, prompt, truncation and parsing it has always had, because the model is measured against it. Only its transport changed (RubyLLM, pinned to the same chat-completions request). A spec pins the request.
 
 ## What's recorded
 
@@ -37,7 +37,7 @@ A receipt's events outlive it. Ahoy events have no foreign key to cascade from, 
 
 [Coolhand](https://coolhandlabs.com) monitors all of the app's LLM calls (`config/initializers/coolhand.rb`), not only these. Squishling files each squished call under its own workload on its own once Coolhand is configured.
 
-- **To look at results:** the workloads are `ReceiptService::Match#call` (the model) and `ReceiptService::Match.extract_features` (the baseline's reading).
+- **To look at results:** the workloads are `ReceiptService::Match#call` (the model) and `ReceiptService::Extract.features` (the baseline's reading).
 - **Feedback on the model's request:** Squishling sends the Ruby result as feedback (creator `squishling`), and `ReceiptMatch::Feedback` sends what people did (creator `hcb-user:…`) via `Receipt::SendMatchFeedbackJob`. A lost send costs a data point and nothing else.
 - **Feedback on the suggested memo** goes to the extraction request.
 

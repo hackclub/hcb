@@ -4,10 +4,11 @@ module ReceiptService
   # Which of a user's card charges that are missing a receipt does a receipt belong to?
   #
   # This is a Squishling class in apprentice mode (https://github.com/Coolhand-Labs/squishling): the Ruby
-  # implementation below is the matching the receipt bin has always done (OCR text, read into features by an LLM,
-  # scored against each candidate), and it answers every call. When `apprentice_mode: { when: }` allows it, a model
-  # reads the receipt's file alongside it, on the same candidates. The two answers are compared and reported to
-  # Coolhand, so the model can be measured against this code before it serves anything.
+  # implementation below is the matching the receipt bin has always done (OCR text, read into features by an LLM in
+  # ReceiptService::Extract, scored against each candidate), and it answers every call. When
+  # `apprentice_mode: { when: }` allows it, a model reads the receipt's file alongside it, on the same candidates. The
+  # two answers are compared and reported to Coolhand, so the model can be measured against this code before it
+  # serves anything.
   # See dev-docs/guides/receipt_matching.md.
   #
   # The model gets the receipt's file and the candidates (listed in its prompt), and nothing the OCR or the
@@ -25,7 +26,7 @@ module ReceiptService
 
         Read these from the receipt, and compare them with each candidate:
 
-        #{MATCHING_FEATURES.map { |name| "- #{name}#{" (#{FEATURES[name]})" if FEATURES[name]}" }.join("\n")}
+        #{MATCHING_FEATURES.map { |name| "- #{name}#{" (#{Extract::FEATURES[name]})" if Extract::FEATURES[name]}" }.join("\n")}
 
         Card statements often show a different merchant name than the receipt does, and a transaction's amount can
         differ from the receipt's total (tips, foreign currency), so weigh all of the evidence together.
@@ -41,32 +42,8 @@ module ReceiptService
     # Candidates beyond this many (most recent first) aren't offered to either path.
     MAX_CANDIDATES = 200
 
-    # What each feature of a receipt means. The baseline's extraction prompt lists all of them, and the model's
-    # purpose the ones it reads to match, so the guidance is the same words in both.
-    FEATURES = {
-      subtotal_amount_cents: nil,
-      total_amount_cents: "the amount likely to be charged to a credit card",
-      currency: "3-digit ISO 4217 currency code",
-      card_last_four: nil,
-      date: "in the format of YYYY-MM-DD",
-      merchant_url: "URL for merchant's primary website including https, if available",
-      merchant_name: "short recognizable concise common name without identifiers or order numbers",
-      merchant_zip_code: "if available",
-      transaction_memo: "a good memo includes quantity (if it's more than one), the item(s) purchased, and the merchant. pretend someone will use the memos in the sentence, \"In this transaction, I purchased (a) <memo>\" where <memo> is what you generate. some good examples are \"🏷️ 5,000 Event stickers from StickerMule\", \"💧 Office water supply from Culligan\", \"🔌 USB-C cable for MacBook\", \"💾 10 Airtable team seats for December\", and \"🚕 Uber to SFO Airport\". avoid generic quantifiers like \"multiple\", \"many\", or \"assorted\", using improper capitalization, unnecessarily verbose descriptions, addresses, and transaction/merchant/order IDs. Ensure memos are less than 60 characters."
-    }.freeze
-
-    # The features the model reads off the receipt to choose a candidate.
+    # The features the model reads off the receipt to choose a candidate, in the words Extract::FEATURES gives them.
     MATCHING_FEATURES = %i[total_amount_cents date card_last_four merchant_name merchant_zip_code].freeze
-
-    # The baseline's system prompt for reading a receipt's text. Don't change it (or EXTRACTION_MODEL, or how
-    # extract_features asks): the baseline is what the model is measured against.
-    EXTRACTION_PROMPT = [
-      "You are a helpful assistant that extracts important features from receipts. You must extract the following features in JSON format:",
-      FEATURES.map { |name, guidance| guidance ? "#{name} // #{guidance}" : name.to_s }.join("\n"),
-      "If you can't extract a feature, or if you can't find any features, return null for the respective keys."
-    ].join("\n\n").concat("\n").freeze
-
-    EXTRACTION_MODEL = "gpt-5.6-luna"
 
     squishling model: "gpt-5.6-terra",
                # Each call is named after its receipt, so feedback and the run's event can find it (the id goes to
@@ -133,47 +110,6 @@ module ReceiptService
     # candidate itself with #distance); the call is what lets the model read the receipt alongside the matcher,
     # when shadow? allows. A name of its own so a call whose result is dropped reads as meant, not as a bug.
     def shadow! = call
-
-    # The Coolhand client_unique_id of the request that read a receipt (extract_features), which feedback on its
-    # suggested memo names (see ReceiptMatch::Feedback). Extraction runs once per receipt, so it's stable.
-    def self.extract_client_id(receipt)
-      "receipt-extract:#{receipt.id}"
-    end
-
-    # The baseline's reading of a receipt: its text into FEATURES, as JSON, by EXTRACTION_MODEL. It's done as it
-    # always was (the same model, prompt, truncation and parsing, no schema, no retries) so the baseline stays
-    # comparable; only the transport is RubyLLM, pinned to the same request (chat completions, a system message).
-    # Returns the features, or nil when the model's answer isn't JSON. Named in Coolhand after the receipt, so
-    # feedback on its suggested memo can find it.
-    def self.extract_features(receipt, text)
-      context = RubyLLM.context do |config|
-        config.openai_api_key = Credentials.fetch(:OPENAI, :RECEIPT_EXTRACTION)
-        config.openai_use_system_role = true
-        config.max_retries = 0
-        config.request_timeout = 60
-      end
-      chat = context.chat(model: EXTRACTION_MODEL, provider: :openai, protocol: :chat_completions).with_instructions(EXTRACTION_PROMPT)
-
-      response = Coolhand.with_context(
-        reporter: "hcb",
-        workload: { key: "ReceiptService::Match.extract_features", name: "ReceiptService::Match.extract_features",
-                    description: "Reads a receipt's text into structured features and a suggested memo"
-},
-        template: { key: "ReceiptService::Match.extract_features/chat", name: "ReceiptService::Match.extract_features · chat" },
-        client_unique_id: extract_client_id(receipt)
-      ) { chat.ask(text.truncate(80_000, omission: "...#{text.last(40_000)}")) }
-
-      ai_response = response.content
-      if ai_response.starts_with?("```json") && ai_response.ends_with?("```")
-        ai_response = ai_response[7..-4]
-      end
-
-      begin
-        JSON.parse(ai_response).yield_self { |r| r.is_a?(Array) ? r.first : r }.with_indifferent_access # JSON given by ChatGPT, may fail. The `yield_self` handles ChatGPT returning an array.
-      rescue JSON::ParserError
-        nil
-      end
-    end
 
     # A candidate charge as plain data (it is sent to the LLM as JSON, so never an ActiveRecord object).
     def self.candidate(ledger_item)

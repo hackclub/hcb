@@ -83,7 +83,7 @@ RSpec.describe ReceiptService::Extract do
 
       described_class.new(receipt:).run!
 
-      expect(ReceiptService::Match::EXTRACTION_PROMPT).to eq(original_prompt)
+      expect(ReceiptService::Extract::PROMPT).to eq(original_prompt)
       body = JSON.parse(request.body)
       expect(body.except("stream")).to eq(
         "model"    => "gpt-5.6-luna",
@@ -145,7 +145,7 @@ RSpec.describe ReceiptService::Extract do
       described_class.new(receipt:).run!
 
       expect(declared).to include(reporter: "hcb", client_unique_id: "receipt-extract:#{receipt.id}",
-                                  workload: a_hash_including(key: "ReceiptService::Match.extract_features"))
+                                  workload: a_hash_including(key: "ReceiptService::Extract.features"))
     end
   end
 

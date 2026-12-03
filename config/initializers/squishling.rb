@@ -4,7 +4,7 @@
 # mode for receipt matching (ReceiptService::Match): the Ruby implementation answers every call and the LLM runs
 # alongside it on the same inputs, so the model can be measured before it serves anything.
 
-# Squishling reaches OpenAI through RubyLLM. (ReceiptService::Match.extract_features, the baseline's own LLM call,
+# Squishling reaches OpenAI through RubyLLM. (ReceiptService::Extract.features, the baseline's own LLM call,
 # uses RubyLLM too, with its own settings.)
 RubyLLM.configure do |config|
   config.openai_api_key = Credentials.fetch(:OPENAI, :RECEIPT_EXTRACTION)
