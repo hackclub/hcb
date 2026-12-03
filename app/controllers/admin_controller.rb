@@ -481,7 +481,7 @@ class AdminController < Admin::BaseController
       {
         value: transfer.id.to_s,
         label: helpers.combobox_display(transfer),
-        sublabel: ("Sent #{helpers.format_datetime(transfer.sent_at)}" if transfer.sent_at),
+        sublabel: ("Sent #{transfer.sent_at.utc.strftime("%b %-d, %Y, %-l:%M %p UTC")}" if transfer.sent_at),
         badge: helpers.combobox_badge(transfer)
       }
     }

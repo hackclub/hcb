@@ -204,6 +204,14 @@ RSpec.describe AdminController do
       expect(response.parsed_body.first).to include("label" => newer.admin_dropdown_description, "badge" => "ID: #{newer.id}")
     end
 
+    it "shows when a transfer was sent as plain text, since the combobox escapes its labels" do
+      create_wise_transfer(sent_at: Time.utc(2026, 12, 2, 15, 4))
+
+      get :wise_transfer_search, format: :json
+
+      expect(response.parsed_body.first["sublabel"]).to eq("Sent Dec 2, 2026, 3:04 PM UTC")
+    end
+
     it "matches the recipient, the organization, an amount or an ID" do
       by_recipient = create_wise_transfer(recipient_name: "Orpheus Dino")
       by_event = create_wise_transfer(event: create(:event, name: "Assemble"))
