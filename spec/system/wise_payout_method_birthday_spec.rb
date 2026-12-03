@@ -122,6 +122,18 @@ RSpec.describe "Wise payout method date of birth", type: :system do
       expect(stored_birthday).to eq(picked.strftime("%m/%d/%Y"))
     end
 
+    it "opens the calendar on the date typed into the boxes" do
+      within complete_details_form do
+        tab_into(:month)
+        type("03", "14", "1995")
+        find("[data-menu-target=toggle]").click
+      end
+
+      calendar = find(".menu__content [data-controller=date-range-picker]")
+      expect(calendar).to have_css("[data-role=month-title]", text: "March 1995")
+      expect(calendar).to have_css("button[aria-label='Tue Mar 14 1995'] span.font-semibold")
+    end
+
     it "explains why an impossible date wasn't saved" do
       within complete_details_form do
         tab_into(:month)

@@ -76,10 +76,16 @@ export default class extends Controller {
     const month = this.monthTarget.value
     const day = this.dayTarget.value
     const year = this.yearTarget.value
-    this.hiddenTarget.value =
+    const value =
       month.length === 2 && day.length === 2 && year.length === 4
         ? `${month}/${day}/${year}`
         : ''
+    this.hiddenTarget.value = value
+    // The menu builds a fresh calendar from this one each time it opens, so it opens on the date typed here
+    const picker = this.element
+      .closest('[data-controller~="menu"]')
+      ?.querySelector('[data-controller~="date-range-picker"]')
+    if (picker) picker.dataset.dateRangePickerInitialStartValue = value
     this.hiddenTarget.dispatchEvent(new Event('change', { bubbles: true }))
   }
 
