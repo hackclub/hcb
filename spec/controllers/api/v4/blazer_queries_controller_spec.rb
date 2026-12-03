@@ -35,6 +35,18 @@ RSpec.describe Api::V4::BlazerQueriesController do
       )
     end
 
+    it "doesn't list the UI-only cohort_period variable for a cohort analysis query" do
+      cohort = Blazer::Query.create!(
+        name: "Cohort",
+        statement: "/* cohort analysis */ SELECT {start} AS user_id, now() AS conversion_time",
+        data_source: "main"
+      )
+
+      show_query(viewer: auditor, scopes: "admin:blazer:read", id: cohort.id)
+
+      expect(response.parsed_body["variables"]).to eq(["start"])
+    end
+
     it "returns 403 for a non-auditor even when the token carries admin:blazer:read" do
       show_query(viewer: create(:user), scopes: "admin:blazer:read")
 
@@ -77,6 +89,7 @@ RSpec.describe Api::V4::BlazerQueriesController do
         "columns"  => ["value"],
         "rows"     => [[42]]
       )
+      expect(response.parsed_body).not_to have_key("cached_at")
     end
 
     it "works for a restricted token carrying admin:blazer:read" do
