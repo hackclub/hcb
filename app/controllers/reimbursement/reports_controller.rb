@@ -4,6 +4,7 @@ module Reimbursement
   class ReportsController < ApplicationController
     include SetEvent
     include Admin::TransferApprovable
+    include ComboboxSearchable
 
     before_action :set_report_user_and_event, except: [:create, :quick_expense, :start, :finished]
     before_action :set_event, only: [:start, :finished]
@@ -193,6 +194,32 @@ module Reimbursement
         flash.now[:error] = @report.errors.full_messages.to_sentence
         render :edit, status: :unprocessable_content
       end
+    end
+
+    # Backs the organization combobox on the edit form: where the report can be moved.
+    def move_event_search
+      authorize @report, :edit?
+
+      q = params[:q].to_s.strip.presence
+      events = if admin_signed_in?
+                 Event.not_demo_mode.reorder(Event::CUSTOM_SORT, :id)
+               else
+                 Event.where(id: @report.event_id)
+                      .or(Event.where(id: current_user.events.not_hidden.filter_demo_mode(false).select(:id)))
+                      .reorder(:name, :id)
+               end
+      if q
+        pattern = "%#{Event.sanitize_sql_like(q)}%"
+        sql = "events.name ILIKE :pattern OR events.slug ILIKE :pattern"
+        sql += " OR CAST(events.id AS TEXT) = :q" if admin_signed_in?
+        events = events.where(sql, pattern:, q:)
+      end
+
+      options = combobox_page(events.select(:id, :name, :slug)).map do |event|
+        { value: event.id, label: helpers.combobox_display(event), badge: helpers.combobox_badge(event) }
+      end
+
+      render json: options
     end
 
     # The following routes handle state changes for the reports.
@@ -529,6 +556,8 @@ module Reimbursement
 
     def update_reimbursement_report_params
       reimbursement_report_params = params.require(:reimbursement_report).permit(:report_name, :event_id, :maximum_amount, :reviewer_id).compact
+      # A cleared organization picker means "leave it", not "remove it".
+      reimbursement_report_params.delete(:event_id) if reimbursement_report_params[:event_id].blank?
       reimbursement_report_params.delete(:maximum_amount) unless policy(@report).set_maximum_amount?
       reimbursement_report_params.delete(:reviewer_id) unless policy(@report).set_reviewer? || policy(@report).set_own_reviewer?
       reimbursement_report_params

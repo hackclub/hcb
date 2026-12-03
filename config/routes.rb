@@ -615,6 +615,7 @@ Rails.application.routes.draw do
       post "draft"
       get "wise_transfer_quote"
       get "wise_transfer_breakdown"
+      get "move_event_search"
       collection do
         post "quick_expense"
         get "/:event_name/finished", to: "reports#finished", as: "finished"

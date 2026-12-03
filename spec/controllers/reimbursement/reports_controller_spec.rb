@@ -129,7 +129,7 @@ RSpec.describe Reimbursement::ReportsController do
     render_views
 
     context "when the report is backed by a card grant" do
-      it "disables the organization select and explains why" do
+      it "disables the organization picker and explains why" do
         admin = create(:user, :make_admin)
         event = create(:event)
         card_grant = create(:card_grant, event:, user: admin, sent_by: admin)
@@ -138,17 +138,17 @@ RSpec.describe Reimbursement::ReportsController do
         create_session(admin, verified: true)
 
         get(:edit, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        picker = Nokogiri::HTML5(response.body).at_css("input#reimbursement_report_event_id[role=combobox]")
 
         expect(response).to have_http_status(:ok)
-        expect(select_tag).to be_present
-        expect(select_tag).to include('disabled="disabled"')
+        expect(picker).to be_present
+        expect(picker["disabled"]).to be_present
         expect(response.body).to include("backed by a card grant")
       end
     end
 
     context "when the report is not backed by a card grant" do
-      it "leaves the organization select enabled" do
+      it "leaves the organization picker enabled" do
         admin = create(:user, :make_admin)
         event = create(:event)
         report = create(:reimbursement_report, user: admin, event:)
@@ -156,17 +156,80 @@ RSpec.describe Reimbursement::ReportsController do
         create_session(admin, verified: true)
 
         get(:edit, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        picker = Nokogiri::HTML5(response.body).at_css("input#reimbursement_report_event_id[role=combobox]")
 
         expect(response).to have_http_status(:ok)
-        expect(select_tag).to be_present
-        expect(select_tag).not_to include("disabled")
+        expect(picker).to be_present
+        expect(picker["disabled"]).to be_nil
         expect(response.body).not_to include("backed by a card grant")
       end
     end
   end
 
+  describe "#move_event_search" do
+    let(:user) { create(:user) }
+    let(:current_event) { create(:event, name: "Current Org") }
+    let(:report) { create(:reimbursement_report, user:, event: current_event) }
+
+    before do
+      create(:organizer_position, user:, event: current_event)
+      create(:organizer_position, user:, event: create(:event, name: "Bravo Club"))
+      create(:organizer_position, user:, event: create(:event, name: "Hidden Org", hidden_at: Time.current))
+      create(:organizer_position, user:, event: create(:event, name: "Demo Org", demo_mode: true))
+      create(:event, name: "Someone Else's Org")
+    end
+
+    def labels = response.parsed_body.pluck("label")
+
+    it "lists the report's organization and the user's other visible organizations" do
+      create_session(user, verified: true)
+
+      get :move_event_search, params: { report_id: report.id }, format: :json
+
+      expect(labels).to eq(["Bravo Club", "Current Org"])
+    end
+
+    it "filters by name" do
+      create_session(user, verified: true)
+
+      get :move_event_search, params: { report_id: report.id, q: "brav" }, format: :json
+
+      expect(labels).to eq(["Bravo Club"])
+    end
+
+    it "searches every non-demo organization for admins" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :move_event_search, params: { report_id: report.id, q: "Someone" }, format: :json
+
+      expect(labels).to eq(["Someone Else's Org"])
+    end
+
+    it "lists nothing to someone who can't edit the report" do
+      create_session(create(:user), verified: true)
+
+      get :move_event_search, params: { report_id: report.id }, format: :json
+
+      expect(response.body).not_to include("Bravo Club")
+    end
+  end
+
   describe "#update" do
+    context "when the organization picker is submitted empty" do
+      it "leaves the report on its organization" do
+        user = create(:user)
+        event = create(:event)
+        create(:organizer_position, user:, event:)
+        report = create(:reimbursement_report, user:, event:)
+
+        create_session(user, verified: true)
+
+        patch(:update, params: { id: report.id, reimbursement_report: { report_name: "Renamed", event_id: "" } })
+
+        expect(report.reload).to have_attributes(event:, name: "Renamed")
+      end
+    end
+
     context "when event_id is changed to an event the user does not belong to" do
       it "blocks the event change and leaves the report on its original event" do
         attacker = create(:user)
@@ -936,19 +999,19 @@ RSpec.describe Reimbursement::ReportsController do
     end
 
     context "when the viewer is the creator of a report with no event" do
-      it "renders the edit icon and leaves the organization select enabled" do
+      it "renders the edit icon and leaves the organization picker enabled" do
         creator = create(:user)
         report = create(:reimbursement_report, user: creator, event: nil)
 
         create_session(creator, verified: true)
 
         get(:show, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        picker = Nokogiri::HTML5(response.body).at_css("input#reimbursement_report_event_id[role=combobox]")
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Edit this report&#39;s properties.")
-        expect(select_tag).to be_present
-        expect(select_tag).not_to include("disabled")
+        expect(picker).to be_present
+        expect(picker["disabled"]).to be_nil
       end
     end
 
