@@ -93,15 +93,24 @@ class Ledger
     end
 
     # The "+ Add tag" menu of a ledger row, loaded when it opens (see
-    # ledger/items/_lazy_tag_menu_content). `create` is set when the page renders
-    # the create_tag modal for the item's event, which the "Create tag" link opens.
+    # ledger/items/_lazy_tag_menu_content). `create` says the page renders the
+    # create_tag modal that the "Create tag" link opens; it grants nothing, as
+    # TagPolicy#create? still decides whether the link shows.
     def tag_menu
       authorize @item, :toggle_tag?
 
-      @tag_event = @item.primary_ledger&.event || @item.primary_ledger&.card_grant&.event
-      @event = @tag_event if params[:create].present?
+      # toggle_tag? already needs an event, so this only spells that out
+      @tag_event = @item.primary_event
+      return head :not_found if @tag_event.nil?
+
+      @can_create_tag = params[:create].present? && TagPolicy.new(current_user, @tag_event).create?
 
       render :tag_menu, layout: false
+    rescue Pundit::NotAuthorizedError
+      # Not the usual redirect with a flash: the menu would discard the page it
+      # lands on, and the flash would wait for the next one. The menu says it
+      # couldn't load instead (see lazy_frame_controller.js).
+      head :forbidden
     end
 
     def toggle_tag

@@ -96,6 +96,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
     describe "GET #tag_menu" do
       let!(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
       let(:frame) { Nokogiri::HTML5(response.body).at_css("turbo-frame##{ActionView::RecordIdentifier.dom_id(item, :tag_menu)}") }
+      let(:create_link) { frame.at_css("a[data-modal='create_tag']") }
 
       it "lists the event's tags to toggle, checking the item's, each with a delete button" do
         item.tags << tag
@@ -104,16 +105,47 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
         expect(response).to be_successful
         expect(frame).to be_present
-        expect(frame.to_html).to include(ledger_item_toggle_tag_path(item))
-        expect(frame.to_html).to include(%(action="#{event_tag_path(event, tag)}"))
+        expect(frame.at_css("form[action='#{ledger_item_toggle_tag_path(item)}'] input[name='tag_id'][value='#{tag.hashid}']")).to be_present
+        expect(frame.at_css("form[action='#{event_tag_path(event, tag)}']")).to be_present
         expect(frame.text.squish).to include("Snacks ✓")
+      end
+
+      it "leaves unchecked the tags the item doesn't have" do
+        get :tag_menu, params: { item_id: item.hashid }
+
+        expect(frame.text.squish).to include("Snacks")
+        expect(frame.text).not_to include("✓")
+      end
+
+      it "lists only the item's own event's tags" do
+        create(:event).tags.create!(label: "Elsewhere", emoji: "🚫", color: "red")
+
+        get :tag_menu, params: { item_id: item.hashid }
+
+        expect(frame.text).not_to include("Elsewhere")
+      end
+
+      it "counts each tag's transactions for its delete confirmation in one query" do
+        item.tags << tag
+        other = event.tags.create!(label: "Travel", emoji: "✈️", color: "blue")
+
+        count_queries = 0
+        counter = ->(*, payload) { count_queries += 1 if payload[:sql].include?("COUNT(") }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          get :tag_menu, params: { item_id: item.hashid }
+        end
+
+        expect(count_queries).to eq(1)
+        expect(frame.at_css("form[action='#{event_tag_path(event, tag)}']")["data-turbo-confirm"]).to include("removed from 1 transaction")
+        expect(frame.at_css("form[action='#{event_tag_path(event, other)}']")["data-turbo-confirm"]).not_to include("removed from")
       end
 
       it "ends the list with a divider and the Create tag link when the page can create tags" do
         get :tag_menu, params: { item_id: item.hashid, create: true }
 
-        expect(frame.to_html).to include("tags__divider")
-        expect(frame.text).to include("Create tag")
+        expect(frame.at_css(".tags__divider")).to be_present
+        expect(create_link.text.squish).to eq("Create tag")
+        expect(create_link["data-set-field-content-value"]).to eq(item.hashid)
       end
 
       it "offers the Create tag link alone, with no divider, when the org has no tags yet" do
@@ -121,15 +153,48 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
         get :tag_menu, params: { item_id: item.hashid, create: true }
 
-        expect(frame.text).to include("Create tag")
-        expect(frame.to_html).not_to include("tags__divider")
+        expect(create_link).to be_present
+        expect(frame.at_css(".tags__divider")).to be_nil
       end
 
       it "leaves out the Create tag link and its divider on a page without the modal" do
         get :tag_menu, params: { item_id: item.hashid }
 
-        expect(frame.text).not_to include("Create tag")
-        expect(frame.to_html).not_to include("tags__divider")
+        expect(create_link).to be_nil
+        expect(frame.at_css(".tags__divider")).to be_nil
+      end
+
+      it "lets an admin outside the org toggle and delete tags" do
+        create_session(create(:user, :make_admin), verified: true)
+
+        get :tag_menu, params: { item_id: item.hashid, create: true }
+
+        expect(response).to be_successful
+        expect(frame.at_css("form[action='#{event_tag_path(event, tag)}']")).to be_present
+        expect(create_link).to be_present
+      end
+
+      it "serves a card grant's item its event's tags" do
+        allow_any_instance_of(CardGrant).to receive(:transfer_money)
+        grant_item = create(:ledger_item)
+        create(:ledger_mapping, :on_primary, ledger: create(:card_grant, event:).ledger, ledger_item: grant_item)
+
+        get :tag_menu, params: { item_id: grant_item.hashid }
+
+        expect(response).to be_successful
+        expect(Nokogiri::HTML5(response.body).text).to include("Snacks")
+      end
+
+      it "denies a member of another org, whatever `create` says, without a flash for the next page" do
+        other_user = create(:user)
+        create(:organizer_position, event: create(:event), user: other_user, role: :member)
+        create_session(other_user, verified: true)
+
+        get :tag_menu, params: { item_id: item.hashid, create: true }
+
+        expect(response).to have_http_status(:forbidden)
+        expect(response.body).to be_empty
+        expect(flash[:error]).to be_nil
       end
     end
 
@@ -524,8 +589,8 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
       get :tag_menu, params: { item_id: item.hashid }
 
-      expect(response).to redirect_to(root_path)
-      expect(response.body).not_to include(ledger_item_toggle_tag_path(item))
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).to be_empty
     end
   end
 end

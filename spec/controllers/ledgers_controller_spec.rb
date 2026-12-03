@@ -101,7 +101,8 @@ RSpec.describe LedgersController, type: :controller do
 
         expect(response).to be_successful
         expect(response.body).to include("+ Add tag")
-        expect(response.body).to include(ERB::Util.html_escape(ledger_item_tag_menu_path(item, create: true)))
+        frame = Nokogiri::HTML5(response.body).at_css("template turbo-frame##{ActionView::RecordIdentifier.dom_id(item, :tag_menu)}")
+        expect(frame["src"]).to eq(ledger_item_tag_menu_path(item, create: true))
         expect(response.body).not_to include(ledger_item_toggle_tag_path(item))
         expect(response.body).not_to include(delete_button)
       end

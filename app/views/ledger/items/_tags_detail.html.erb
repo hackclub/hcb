@@ -9,11 +9,11 @@
   Pass `wrap: true` from a partial with no details list to put the row in; the
   row then brings its own section, and nothing renders when the row is empty.
 %>
-<% event = item.primary_ledger&.event || item.primary_ledger&.card_grant&.event %>
+<% event = item.primary_event %>
 <%#
   The page sets @event only for an event-owned ledger (ledger/items/show), so
   a card grant's item gets no "Create tag" link in its menu (see
-  ledger/items/_tag_menu_content) and, without tags to toggle, no menu at all.
+  ledger/items/_tag_menu_items) and, without tags to toggle, no menu at all.
 %>
 <% can_toggle = event.present? && policy(item).toggle_tag? && (event.tags.any? || @event.present?) %>
 <% if event.present? && !event.demo_mode? && (item.tags.any? || can_toggle) %>
@@ -28,7 +28,9 @@
         <% if can_toggle %>
           <div data-controller="menu">
             <button class="list-badge add-tag-badge ml0 menu__toggle menu__toggle--arrowless h-full" style="height: 1.6rem" data-menu-target="toggle" data-action="menu#toggle">+ Add tag</button>
-            <%= render "ledger/items/tag_menu_content", item:, event: %>
+            <div class="menu__content menu__content--2 menu__content--compact menu__content--left text-sm" data-menu-target="content">
+              <%= render "ledger/items/tag_menu_items", item:, event:, can_create_tag: @event.present? && TagPolicy.new(current_user, @event).create? %>
+            </div>
           </div>
         <% end %>
       </div>
