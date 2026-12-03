@@ -4,8 +4,9 @@ module Reimbursement
   class ReportsController < ApplicationController
     include SetEvent
     include Admin::TransferApprovable
+    include ComboboxSearchable
 
-    before_action :set_report_user_and_event, except: [:create, :quick_expense, :start, :finished]
+    before_action :set_report_user_and_event, except: [:create, :quick_expense, :start, :finished, :new_event_search]
     before_action :set_event, only: [:start, :finished]
     skip_before_action :signed_in_user, only: [:show, :start, :create, :finished]
     skip_after_action :verify_authorized, only: [:start, :finished]
@@ -193,6 +194,25 @@ module Reimbursement
         flash.now[:error] = @report.errors.full_messages.to_sentence
         render :edit, status: :unprocessable_content
       end
+    end
+
+    # Backs the organization combobox on the "Start a report" form when no
+    # organization is chosen yet (e.g. from /my/reimbursements).
+    def new_event_search
+      skip_authorization # only lists organizations the user can already report to
+
+      q = params[:q].to_s.strip.presence
+      events = current_user.reimbursement_report_events
+      if q
+        pattern = "%#{Event.sanitize_sql_like(q)}%"
+        events = events.where("events.name ILIKE :pattern OR events.slug ILIKE :pattern", pattern:)
+      end
+
+      options = combobox_page(events.select(:id, :name, :slug)).map do |event|
+        { value: event.id, label: helpers.combobox_display(event), badge: helpers.combobox_badge(event) }
+      end
+
+      render json: options
     end
 
     # The following routes handle state changes for the reports.
