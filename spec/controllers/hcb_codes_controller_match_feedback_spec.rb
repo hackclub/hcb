@@ -29,4 +29,10 @@ RSpec.describe HcbCodesController, type: :controller do
     expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
     expect(match_events.sole.properties).to include("memo" => "Coffee for the team")
   end
+
+  it "records nothing when the memo it already showed is saved back" do
+    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: hcb_code.memo } }
+
+    expect(match_events.count).to eq(0)
+  end
 end

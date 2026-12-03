@@ -88,7 +88,7 @@ RSpec.describe ReceiptMatch::Events do
     it "records accepting the suggestion when the memo is kept as it was" do
       receipt.update!(suggested_memo: "🏷️ Event stickers", data_extracted: true)
 
-      described_class.record_memo!(ledger_item: picked, previous_memo: nil, memo: "🏷️ Event stickers")
+      described_class.record_memo!(ledger_item: picked, previous_memo: nil, displayed_memo: "STICKER MULE", memo: "🏷️ Event stickers")
 
       expect(match_events.sole).to have_attributes(name: "Receipt memo accepted")
     end
@@ -96,17 +96,25 @@ RSpec.describe ReceiptMatch::Events do
     it "records editing it when the memo is something else, with the user's memo" do
       receipt.update!(suggested_memo: "🏷️ Event stickers", data_extracted: true)
 
-      described_class.record_memo!(ledger_item: picked, previous_memo: nil, memo: "Stickers")
+      described_class.record_memo!(ledger_item: picked, previous_memo: nil, displayed_memo: "STICKER MULE", memo: "Stickers")
 
       expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
       expect(match_events.sole.properties).to include("memo" => "Stickers")
     end
 
+    it "records nothing when the memo the transaction showed is saved back as it was" do
+      receipt.update!(suggested_memo: "🏷️ Event stickers", data_extracted: true)
+
+      described_class.record_memo!(ledger_item: picked, previous_memo: nil, displayed_memo: "STICKER MULE", memo: "STICKER MULE ")
+
+      expect(match_events.count).to eq(0)
+    end
+
     it "records nothing when the transaction already had a memo of its own, or the memo was cleared" do
       receipt.update!(suggested_memo: "🏷️ Event stickers", data_extracted: true)
 
-      described_class.record_memo!(ledger_item: picked, previous_memo: "Mine", memo: "Stickers")
-      described_class.record_memo!(ledger_item: picked, previous_memo: nil, memo: nil)
+      described_class.record_memo!(ledger_item: picked, previous_memo: "Mine", displayed_memo: "Mine", memo: "Stickers")
+      described_class.record_memo!(ledger_item: picked, previous_memo: nil, displayed_memo: "STICKER MULE", memo: nil)
 
       expect(match_events.count).to eq(0)
     end

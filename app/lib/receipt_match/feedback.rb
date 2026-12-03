@@ -23,7 +23,7 @@ module ReceiptMatch
       when "memo_accepted"
         base.merge(sentiment: "like", explanation: "The user kept the suggested memo as it was.")
       when "memo_edited"
-        base.merge(sentiment: "dislike", explanation: "The user changed the suggested memo.", revised_output: payload[:memo])
+        base.merge(sentiment: "dislike", explanation: "The user wrote their own memo instead of the suggested one.", revised_output: payload[:memo])
       end
     end
     private_class_method :memo

@@ -86,9 +86,12 @@ module ReceiptMatch
     end
 
     # Someone saved a memo on a transaction. If a receipt had suggested one and none was in use yet (the AI memo icon
-    # was showing), keeping it as it was is accepting the suggestion, and anything else is editing it.
-    def self.record_memo!(ledger_item:, previous_memo:, memo:, user: nil)
-      return if ledger_item.nil? || memo.blank? || previous_memo.present?
+    # was showing), saving the suggestion is accepting it, and saving a memo of their own is turning it down. Saving
+    # back the memo the form showed (displayed_memo: clicking in and out, or Escape on the HCB code form) says nothing
+    # about the suggestion and isn't recorded.
+    def self.record_memo!(ledger_item:, previous_memo:, displayed_memo:, memo:, user: nil)
+      memo = memo.to_s.strip
+      return if ledger_item.nil? || memo.blank? || previous_memo.present? || memo == displayed_memo.to_s.strip
 
       receipt = ledger_item.receipts.where.not(suggested_memo: [nil, ""]).order(:id).last
       return if receipt.nil?

@@ -31,6 +31,12 @@ RSpec.describe Ledger::ItemsController, type: :controller do
     expect(match_events.sole.properties).to include("memo" => "Coffee for the team")
   end
 
+  it "records nothing when the memo it already showed is saved back" do
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: item.memo } }
+
+    expect(match_events.count).to eq(0)
+  end
+
   it "records nothing when the transaction already had a memo of its own" do
     item.update_custom_memo!("Mine")
 
