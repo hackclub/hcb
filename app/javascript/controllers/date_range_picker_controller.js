@@ -1,4 +1,13 @@
 import { Controller } from '@hotwired/stimulus'
+import {
+  autoUpdate,
+  computePosition,
+  flip,
+  offset,
+  size,
+} from '@floating-ui/dom'
+import gsap from 'gsap'
+import { addLayer, removeLayer } from '../layers'
 
 export default class extends Controller {
   static values = {
@@ -8,9 +17,20 @@ export default class extends Controller {
     placeholderEnd: { type: String, default: 'YYYY-MM-DD' },
     nameStart: String,
     nameEnd: String,
+    idStart: String,
+    idEnd: String,
+    min: String,
+    max: String,
+    required: Boolean,
+    // "inline" renders the calendar in place (used in filter menus);
+    // "popover" shows it under the inputs on focus (used in forms).
+    mode: { type: String, default: 'inline' },
+    filterButton: { type: Boolean, default: true },
   }
 
   connect() {
+    this.min = this.#clampDay(this.#parseDate(this.minValue))
+    this.max = this.#clampDay(this.#parseDate(this.maxValue))
     this.start = this.#clampDay(this.#parseDate(this.initialStartValue))
     this.end = this.#clampDay(this.#parseDate(this.initialEndValue))
     this.hovered = null
@@ -18,6 +38,113 @@ export default class extends Controller {
     this.typedStart = this.#formatDate(this.start)
     this.typedEnd = this.#formatDate(this.end)
     this.#render()
+
+    // Added to the page only while open, like the menu controller
+    this.closeOnOutsideClick = event => {
+      if (
+        !this.element.contains(event.target) &&
+        !this.$calendar?.contains(event.target)
+      )
+        this.#closePopover()
+    }
+  }
+
+  disconnect() {
+    this.#closePopover({ animate: false })
+  }
+
+  get #isPopover() {
+    return this.modeValue === 'popover'
+  }
+
+  // Opens the calendar like a menu (see menu_controller.js): moved out to the
+  // body (or the modal it's in) so the card can't clip it, and positioned
+  // under the inputs with floating-ui
+  #openPopover() {
+    if (!this.#isPopover || this.isOpen) return
+    this.isOpen = true
+
+    const anchor = this.$inputs
+    const modal = this.element.closest('dialog')
+    ;(modal || document.body).appendChild(this.$calendar)
+    this.strategy = modal ? 'fixed' : 'absolute'
+    Object.assign(this.$calendar.style, {
+      position: this.strategy,
+      display: 'block',
+      opacity: '',
+      pointerEvents: '',
+      transition: '',
+      left: 0,
+      top: 0,
+    })
+
+    this.#positionPopover(true)
+    this.cleanupPosition = autoUpdate(anchor, this.$calendar, () =>
+      this.#positionPopover(false)
+    )
+    addLayer(this, () => this.#closePopover())
+    document.addEventListener('click', this.closeOnOutsideClick)
+  }
+
+  #positionPopover(firstTime) {
+    const calendar = this.$calendar
+    computePosition(this.$inputs, calendar, {
+      placement: 'bottom-end',
+      strategy: this.strategy,
+      middleware: [
+        offset(10),
+        flip({ padding: 4 }),
+        size({
+          padding: 5,
+          apply({ availableHeight, availableWidth, elements }) {
+            Object.assign(elements.floating.style, {
+              maxHeight: `${availableHeight}px`,
+              maxWidth: `${availableWidth}px`,
+            })
+          },
+        }),
+      ],
+    }).then(({ x, y, placement }) => {
+      if (!this.isOpen) return
+      Object.assign(calendar.style, { top: `${y}px`, left: `${x}px` })
+      if (!firstTime) return
+      this.hiddenOffset = { y: placement.includes('top') ? -12 : 12 }
+      gsap.from(calendar, { ...this.hiddenOffset, duration: 0.15 })
+    })
+  }
+
+  #closePopover({ animate = true } = {}) {
+    if (!this.isOpen) return
+    this.isOpen = false
+
+    const calendar = this.$calendar
+    if (animate) {
+      calendar.style.pointerEvents = 'none'
+      calendar.style.transition = 'opacity 0.15s ease'
+      calendar.style.opacity = '0'
+      gsap.to(calendar, {
+        ...this.hiddenOffset,
+        duration: 0.15,
+        overwrite: true,
+        onComplete: () => {
+          if (!this.isOpen) calendar.remove()
+        },
+      })
+    } else {
+      calendar.remove()
+    }
+
+    this.cleanupPosition?.()
+    this.cleanupPosition = undefined
+    removeLayer(this)
+    document.removeEventListener('click', this.closeOnOutsideClick)
+  }
+
+  #isOutOfBounds(day) {
+    return (
+      (this.min && this.#isBefore(day, this.min)) ||
+      (this.max && this.#isBefore(this.max, day))
+    )
   }
 
   #startOfMonth(date) {
@@ -130,6 +257,14 @@ export default class extends Controller {
     this.$nextBtn = this.element.querySelector('[data-role="next-month"]')
     this.$monthTitle = this.element.querySelector('[data-role="month-title"]')
     this.$weeksGrid = this.element.querySelector('[data-role="weeks"]')
+    this.$calendar = this.element.querySelector('[data-role="calendar"]')
+    this.$inputs = this.element.querySelector('[data-role="inputs"]')
+    if (this.#isPopover) this.$calendar.remove()
+
+    if (this.#isPopover) {
+      this.$typedStart.addEventListener('focus', () => this.#openPopover())
+      this.$typedEnd.addEventListener('focus', () => this.#openPopover())
+    }
 
     this.$typedStart.addEventListener('input', event => {
       this.typedStart = this.$typedStart.value = this.#formatInputDate(
@@ -146,11 +281,13 @@ export default class extends Controller {
     this.$typedStart.addEventListener('blur', () => this.#commitTyped('start'))
     this.$typedEnd.addEventListener('blur', () => this.#commitTyped('end'))
 
-    this.$prevBtn.addEventListener('click', () => {
+    this.$prevBtn.addEventListener('click', event => {
+      event.stopPropagation()
       this.view = this.#addMonths(this.view, -1)
       this.#renderCalendar()
     })
-    this.$nextBtn.addEventListener('click', () => {
+    this.$nextBtn.addEventListener('click', event => {
+      event.stopPropagation()
       this.view = this.#addMonths(this.view, 1)
       this.#renderCalendar()
     })
@@ -184,6 +321,7 @@ export default class extends Controller {
       const isSelectedEnd = this.end && this.#isSameDay(day, this.end)
       const isInRange = this.#inRange(day)
       const isOutsideCurrentMonth = day.getMonth() !== monthStart.getMonth()
+      const isDisabled = this.#isOutOfBounds(day)
 
       const backgroundClasses = isInRange
         ? 'bg-info text-white'
@@ -195,7 +333,8 @@ export default class extends Controller {
       const button = document.createElement('button')
       button.type = 'button'
       button.setAttribute('aria-label', day.toDateString())
-      button.className = `border-0 relative ${backgroundClasses} ${textClasses} h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black`
+      button.disabled = isDisabled
+      button.className = `border-0 relative ${backgroundClasses} ${textClasses} ${isDisabled ? 'opacity-40 cursor-not-allowed' : ''} h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black`
       button.__day = this.#clampDay(day)
 
       button.addEventListener('click', event => {
@@ -204,6 +343,7 @@ export default class extends Controller {
       })
 
       button.addEventListener('mouseenter', () => {
+        if (button.disabled) return
         this.hovered = button.__day
         this.#paintHover()
       })
@@ -295,6 +435,8 @@ export default class extends Controller {
   }
 
   #pickDay(day) {
+    if (this.#isOutOfBounds(day)) return
+
     const previousViewMonth = this.view.getMonth()
     const previousViewYear = this.view.getFullYear()
 
@@ -327,6 +469,8 @@ export default class extends Controller {
     }
 
     this.#emitChange()
+
+    if (this.start && this.end) this.#closePopover()
   }
 
   #inRange(day) {
@@ -352,12 +496,17 @@ export default class extends Controller {
     const inputField =
       whichField === 'start' ? this.$typedStart : this.$typedEnd
 
-    if (!parsedDate) {
+    const day = this.#clampDay(parsedDate)
+
+    if (!day || this.#isOutOfBounds(day)) {
       inputField.value = ''
+      if (whichField === 'start') this.start = null
+      else this.end = null
+      this.typedStart = this.#formatDate(this.start)
+      this.typedEnd = this.#formatDate(this.end)
+      this.#paintHover()
       return
     }
-
-    const day = this.#clampDay(parsedDate)
 
     if (whichField === 'start') {
       if (this.end && this.#isBefore(this.end, day)) this.end = null
@@ -411,20 +560,31 @@ export default class extends Controller {
     )
   }
 
+  #inputAttributes(which) {
+    const id = which === 'start' ? this.idStartValue : this.idEndValue
+    return [
+      'autocomplete="off"',
+      'inputmode="numeric"',
+      id ? `id="${id}"` : '',
+      this.requiredValue ? 'required' : '',
+    ].join(' ')
+  }
+
   #template() {
+    const popover = this.#isPopover
     return `
-      <div class="w-full max-w-xl">
-        <div class="flex items-center gap-2 mb-3">
-          <div class="relative flex-1">
-            <input name="${this.nameStartValue}" class="input text-center text-sm" data-role="typed-start" placeholder="${this.placeholderStartValue}" value="${this.typedStart ?? ''}" />
+      <div class="${popover ? 'w-fit' : 'w-full max-w-xl'}">
+        <div data-role="inputs" class="${popover ? 'input !w-fit flex items-center gap-1 py-0' : 'flex items-center gap-2 mb-3'}">
+          <div class="relative ${popover ? 'flex-none' : 'flex-1'}">
+            <input name="${this.nameStartValue}" class="input text-center text-sm ${popover ? '!w-[6.5rem] !p-0 !border-none !shadow-none !min-h-0 !bg-transparent' : ''}" data-role="typed-start" placeholder="${this.placeholderStartValue}" value="${this.typedStart ?? ''}" ${this.#inputAttributes('start')} />
           </div>
-          <span class="text-gray-400 select-none">to</span>
-          <div class="relative flex-1">
-            <input name="${this.nameEndValue}" class="input text-center text-sm" data-role="typed-end" placeholder="${this.placeholderEndValue}" value="${this.typedEnd ?? ''}" />
+          <span class="text-gray-400 select-none ${popover ? 'text-sm' : ''}">to</span>
+          <div class="relative ${popover ? 'flex-none' : 'flex-1'}">
+            <input name="${this.nameEndValue}" class="input text-center text-sm ${popover ? '!w-[6.5rem] !p-0 !border-none !shadow-none !min-h-0 !bg-transparent' : ''}" data-role="typed-end" placeholder="${this.placeholderEndValue}" value="${this.typedEnd ?? ''}" ${this.#inputAttributes('end')} />
           </div>
         </div>
 
-        <div>
+        <div data-role="calendar" class="${popover ? 'menu__content menu__content--2' : ''}">
           <div class="flex items-center justify-between pb-2 px-1">
             <button type="button" data-role="prev-month" class="pop">←</button>
             <div data-role="month-title" class="text-lg font-[700]"></div>
@@ -436,7 +596,7 @@ export default class extends Controller {
           </div>
 
           <div data-role="weeks" class="grid grid-cols-7 gap-0 py-2"></div>
-          <button type="button" data-action="click->date-range-picker#submitFilter" class="btn w-full">Filter</button>
+          ${this.filterButtonValue ? '<button type="button" data-action="click->date-range-picker#submitFilter" class="btn w-full">Filter</button>' : ''}
         </div>
       </div>
     `
