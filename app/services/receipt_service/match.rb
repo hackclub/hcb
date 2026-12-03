@@ -48,13 +48,13 @@ module ReceiptService
     squishling model: "gpt-5.6-terra",
                # Each call is named after its receipt, so feedback and the run's event can find it (the id goes to
                # Coolhand as the request's client_unique_id, so it holds no personal data).
-               call_id: ->(**) { ReceiptMatch::Events.call_id_for(@receipt) },
+               call_id: ->(**) { ReceiptService::MatchLog.call_id_for(@receipt) },
                apprentice_mode: {
                  when: ->(**) { shadow? },
                  # Both paths agree when they pick the same transaction (or both pick none).
                  compare: ->(ruby, llm, **) { ruby.ledger_item_id == llm.ledger_item_id },
                  report: ->(ruby:, llm:, match:, error:, metadata:, **) {
-                   ReceiptMatch::Events.record_run!(ruby:, llm:, match:, error:, metadata:)
+                   ReceiptService::MatchLog.record_run!(ruby:, llm:, match:, error:, metadata:)
                  }
                }
 
@@ -64,7 +64,7 @@ module ReceiptService
     squish_context :file
 
     squish_sanitize do |value:, **|
-      ReceiptMatch::Images.picture?(value) ? ReceiptMatch::Images.scale(value) : value
+      ReceiptService::ReceiptImage.picture?(value) ? ReceiptService::ReceiptImage.scale(value) : value
     end
 
     # The transactions to choose from, as the data the matcher itself uses (see Match.candidate). It goes in the

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe ReceiptMatch::Events do
+RSpec.describe ReceiptService::MatchLog do
   let(:user) { create(:user) }
   let(:picked) { create(:ledger_item) } # the transaction the model picked
   let(:receipt) { create_bin_receipt(user:) }

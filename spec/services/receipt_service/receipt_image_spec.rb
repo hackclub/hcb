@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe ReceiptMatch::Images do
+RSpec.describe ReceiptService::ReceiptImage do
   let(:png) { Squishling::Image.new(data: File.binread(file_fixture("receipt.png"))) }
 
   let(:tiff_document) do
@@ -29,7 +29,7 @@ RSpec.describe ReceiptMatch::Images do
 
   describe ".scale" do
     it "scales a photo larger than the limit down to a JPEG, keeping its proportions" do
-      stub_const("ReceiptMatch::Images::MAX_EDGE", 100) # the fixture is a little over 100px, so no need for a huge image
+      stub_const("ReceiptService::ReceiptImage::MAX_EDGE", 100) # the fixture is a little over 100px, so no need for a huge image
       width, height = dimensions(png)
 
       scaled = described_class.scale(png)

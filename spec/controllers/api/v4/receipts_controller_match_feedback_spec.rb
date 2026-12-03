@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# What Api::V4::ReceiptsController#destroy tells ReceiptMatch::Events (see receipts_controller_spec.rb for the rest of it).
+# What Api::V4::ReceiptsController#destroy tells ReceiptService::MatchLog (see receipts_controller_spec.rb for the rest of it).
 RSpec.describe Api::V4::ReceiptsController do
   let(:user) { create(:user) }
   let(:receipt) { create_bin_receipt(user:) }

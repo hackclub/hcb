@@ -6,7 +6,7 @@ class SuggestedPairingsController < ApplicationController
     authorize @pairing
 
     @pairing.mark_ignored!
-    ReceiptMatch::Events.record!(receipt: @pairing.receipt, kind: "suggestion_ignored", ledger_item: @pairing.ledger_item, user: current_user)
+    ReceiptService::MatchLog.record!(receipt: @pairing.receipt, kind: "suggestion_ignored", ledger_item: @pairing.ledger_item, user: current_user)
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -25,12 +25,12 @@ class SuggestedPairingsController < ApplicationController
 
     @receiptable = @pairing.ledger_item
     @receipt = @pairing.receipt
-    ReceiptMatch::Events.record!(receipt: @receipt, kind: "suggestion_accepted", ledger_item: @receiptable, user: current_user)
+    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "suggestion_accepted", ledger_item: @receiptable, user: current_user)
 
     if params[:memo] == "true"
       custom_memo = @receipt.suggested_memo
       @receiptable.update_custom_memo!(custom_memo)
-      ReceiptMatch::Events.record!(receipt: @receipt, kind: "memo_accepted", ledger_item: @receiptable, user: current_user)
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "memo_accepted", ledger_item: @receiptable, user: current_user)
     end
 
     respond_to do |format|

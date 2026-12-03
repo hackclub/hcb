@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# What Ledger::ItemsController#rename tells ReceiptMatch::Events about a suggested memo (see items_controller_spec.rb
+# What Ledger::ItemsController#rename tells ReceiptService::MatchLog about a suggested memo (see items_controller_spec.rb
 # for the rest of it).
 RSpec.describe Ledger::ItemsController, type: :controller do
   include SessionSupport

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# What ReceiptsController tells ReceiptMatch::Events (see receipts_controller_spec.rb for the rest of it).
+# What ReceiptsController tells ReceiptService::MatchLog (see receipts_controller_spec.rb for the rest of it).
 RSpec.describe ReceiptsController, type: :controller do
   include SessionSupport
 

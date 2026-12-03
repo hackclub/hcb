@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# What SuggestedPairingsController tells ReceiptMatch::Events (see suggested_pairings_controller_spec.rb for the rest of it).
+# What SuggestedPairingsController tells ReceiptService::MatchLog (see suggested_pairings_controller_spec.rb for the rest of it).
 RSpec.describe SuggestedPairingsController, type: :controller do
   include SessionSupport
 

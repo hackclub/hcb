@@ -119,7 +119,7 @@ module ReceiptService
     end
 
     # The Coolhand client_unique_id of the request that read a receipt (.features), which feedback on its
-    # suggested memo names (see ReceiptMatch::Feedback). Extraction runs once per receipt, so it's stable.
+    # suggested memo names (see ReceiptService::MatchFeedback). Extraction runs once per receipt, so it's stable.
     def self.client_id(receipt)
       "receipt-extract:#{receipt.id}"
     end

@@ -61,7 +61,7 @@ module ReceiptService
                                                            .select { |pairing| pairing.ledger_item.missing_receipt? }
                                                            .first
             pair.mark_accepted!
-            ReceiptMatch::Events.record!(receipt: @receipt, kind: "auto_attached", ledger_item: pair.ledger_item, human: false)
+            ReceiptService::MatchLog.record!(receipt: @receipt, kind: "auto_attached", ledger_item: pair.ledger_item, human: false)
 
             return pair
           end

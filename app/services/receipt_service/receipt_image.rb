@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-module ReceiptMatch
+module ReceiptService
   # Squishling reads a receipt's file as it is (ReceiptService::Match passes the attachment): a PDF goes to the model
   # as a document, text as text. Images are the exception: this scales them down to JPEGs (and converts the formats a
   # model can't read, such as an iPhone's HEIC or a fax's TIFF), so a request stays small enough for Coolhand to
   # capture whole.
-  module Images
+  module ReceiptImage
 
     MAX_EDGE = 1024
 

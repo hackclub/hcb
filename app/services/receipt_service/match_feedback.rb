@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
-module ReceiptMatch
-  # The Coolhand feedback for something a person did (see Events), as the attributes of
+module ReceiptService
+  # The Coolhand feedback for something a person did (see MatchLog), as the attributes of
   # Coolhand.feedback_service.create_feedback. The feedback is about the model's answer: "like" when the person's
   # choice is what the model picked, "dislike" with the person's choice as the revised output when it isn't. Ignoring
   # is only a weak negative, and only for the very transaction the model picked.
-  module Feedback
+  module MatchFeedback
 
     # Nil when the event says nothing about an LLM request (an ignored suggestion that wasn't the model's, say).
     # memo: what the person wrote (memo_edited), sent as the revised output.
     def self.for(kind:, receipt:, run:, ledger_item:, user:, memo: nil)
-      attributes = if kind.in?(Events::MEMO_KINDS)
+      attributes = if kind.in?(MatchLog::MEMO_KINDS)
                      memo_feedback(kind, receipt, memo)
                    else
                      match(kind, run, ledger_item)

@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-module ReceiptMatch
+module ReceiptService
   # What happens around receipt matching, kept as Ahoy events (HCB's generic event log, see
   # config/initializers/ahoy.rb): each shadow run of ReceiptService::Match, and what people do with a suggestion.
-  # The human ones are also sent to Coolhand as feedback on the LLM request they say something about (see Feedback
+  # The human ones are also sent to Coolhand as feedback on the LLM request they say something about (see MatchFeedback
   # and Receipt::SendMatchFeedbackJob). The events are the ground truth for evaluating matching, so they outlive the
   # receipt: a receipt deleted from the bin is a data point about the match (see receipt_deleted), not one to erase.
-  module Events
+  module MatchLog
     RUN = "Receipt match run"
 
     NAMES = {
@@ -82,7 +82,7 @@ module ReceiptMatch
 
       # The job is given the feedback itself rather than found from the event: a deletion is recorded once its receipt
       # is gone, so there would be no receipt to build it from later.
-      feedback = Feedback.for(kind:, receipt:, run:, ledger_item:, user: actor, memo:)
+      feedback = MatchFeedback.for(kind:, receipt:, run:, ledger_item:, user: actor, memo:)
       Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys) if human && feedback.present?
       event
     rescue => e

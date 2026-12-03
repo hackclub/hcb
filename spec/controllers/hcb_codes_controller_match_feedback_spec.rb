@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# What HcbCodesController#update tells ReceiptMatch::Events about a suggested memo (see hcb_codes_controller_spec.rb
+# What HcbCodesController#update tells ReceiptService::MatchLog about a suggested memo (see hcb_codes_controller_spec.rb
 # for the rest of it).
 RSpec.describe HcbCodesController, type: :controller do
   include SessionSupport

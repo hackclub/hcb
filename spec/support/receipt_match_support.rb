@@ -25,8 +25,8 @@ module ReceiptMatchSupport
   # A finished shadow run in which the model picked `llm` (a ledger item, or nil for none) and the Ruby matcher `ruby`.
   # Returns its properties.
   def create_match_run(receipt:, llm:, ruby: llm)
-    call_id = ReceiptMatch::Events.call_id_for(receipt)
-    Ahoy::Event.create!(name: ReceiptMatch::Events::RUN, user_id: receipt.user_id, time: Time.current,
+    call_id = ReceiptService::MatchLog.call_id_for(receipt)
+    Ahoy::Event.create!(name: ReceiptService::MatchLog::RUN, user_id: receipt.user_id, time: Time.current,
                         properties: { receipt_id: receipt.id, call_id:, request_id: "#{call_id}.1", ruby_ledger_item_id: ruby&.public_id,
                                       llm_ledger_item_id: llm&.public_id, agreed: ruby&.id == llm&.id
 }).properties
@@ -34,12 +34,12 @@ module ReceiptMatchSupport
 
   # The shadow runs recorded so far, as Ahoy events.
   def match_runs
-    Ahoy::Event.where(name: ReceiptMatch::Events::RUN)
+    Ahoy::Event.where(name: ReceiptService::MatchLog::RUN)
   end
 
   # The events recorded about people's reactions (not the shadow runs), as Ahoy events.
   def match_events
-    Ahoy::Event.where(name: ReceiptMatch::Events::NAMES.values)
+    Ahoy::Event.where(name: ReceiptService::MatchLog::NAMES.values)
   end
 
 end

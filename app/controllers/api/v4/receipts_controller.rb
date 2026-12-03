@@ -36,7 +36,7 @@ module Api
 
         in_bin = @receipt.receiptable.nil?
         @receipt.destroy!
-        ReceiptMatch::Events.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if in_bin
+        ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if in_bin
         render json: { message: "Receipt successfully deleted" }, status: :ok
       end
 

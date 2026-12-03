@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe ReceiptMatch::Feedback do
+RSpec.describe ReceiptService::MatchFeedback do
   let(:user) { create(:user) }
   let(:picked) { create(:ledger_item) } # the transaction the model picked
   let(:other) { create(:ledger_item) }

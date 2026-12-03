@@ -27,7 +27,7 @@ The candidates are `user.card_charges_missing_receipt` (ledger items), newest fi
 
 ## What's recorded
 
-Everything is an Ahoy event (the app's generic event log, so no new tables), written by `ReceiptMatch::Events`:
+Everything is an Ahoy event (the app's generic event log, so no new tables), written by `ReceiptService::MatchLog`:
 
 - **A shadow run** ("Receipt match run"): what each path picked, whether they agreed, any error, and the id of the model's request.
 - **What people do with a suggestion**: accepted, ignored, reversed, attached by hand, the receipt deleted from the bin, and the suggested memo kept or edited.
@@ -39,7 +39,7 @@ A receipt's events outlive it. Ahoy events have no foreign key to cascade from, 
 [Coolhand](https://coolhandlabs.com) monitors all of the app's LLM calls (`config/initializers/coolhand.rb`), not only these. Squishling files each squished call under its own workload on its own once Coolhand is configured.
 
 - **To look at results:** the workloads are `ReceiptService::Match#call` (the model) and `ReceiptService::Extract.features` (the baseline's reading).
-- **Feedback on the model's request:** Squishling sends the Ruby result as feedback (creator `squishling`), and `ReceiptMatch::Feedback` sends what people did (creator `hcb-user:…`) via `Receipt::SendMatchFeedbackJob`. A lost send costs a data point and nothing else.
+- **Feedback on the model's request:** Squishling sends the Ruby result as feedback (creator `squishling`), and `ReceiptService::MatchFeedback` sends what people did (creator `hcb-user:…`) via `Receipt::SendMatchFeedbackJob`. A lost send costs a data point and nothing else.
 - **Feedback on the suggested memo** goes to the extraction request.
 
 Requests are matched to feedback by `client_unique_id`, and neither id holds personal data:
@@ -53,4 +53,4 @@ There's no feature flag: the shadow run happens for every receipt that goes to t
 
 ## Testing
 
-`spec/support/squishling_support.rb` forbids real provider calls in every spec and runs shadow runs inline. Script a model's answer with `fake_squishling` (see `spec/services/receipt_service/match_spec.rb`). `spec/lib/receipt_match/coolhand_integration_spec.rb` runs the real Squishling adapter and Coolhand client with only the HTTP endpoints stubbed. Coolhand is off in the test environment unless a spec turns it on.
+`spec/support/squishling_support.rb` forbids real provider calls in every spec and runs shadow runs inline. Script a model's answer with `fake_squishling` (see `spec/services/receipt_service/match_spec.rb`). `spec/services/receipt_service/coolhand_integration_spec.rb` runs the real Squishling adapter and Coolhand client with only the HTTP endpoints stubbed. Coolhand is off in the test environment unless a spec turns it on.
