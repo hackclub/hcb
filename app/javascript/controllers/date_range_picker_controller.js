@@ -682,7 +682,7 @@ export default class extends Controller {
         <div data-role="calendar" ${popover ? `id="${this.calendarId}" role="dialog" aria-label="Choose dates" class="menu__content menu__content--2 date-range-calendar"` : ''}>
           <div class="flex items-center justify-between pb-2 px-1">
             <button type="button" data-role="prev-month" class="pop disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Previous month">←</button>
-            <div data-role="month-title" class="text-lg font-[700]" aria-live="polite"></div>
+            <div data-role="month-title" class="text-base font-[700] whitespace-nowrap" aria-live="polite"></div>
             <button type="button" data-role="next-month" class="pop disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Next month">→</button>
           </div>
 
