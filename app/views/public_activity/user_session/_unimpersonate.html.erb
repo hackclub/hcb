@@ -1,0 +1,10 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<% if current_user.auditor? %>
+  <% impersonated_user = activity.trackable&.user(allow_unverified: true) %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
+    stopped impersonating <%= link_to impersonated_user.name, admin_user_path(impersonated_user) if impersonated_user %> on HCB
+  <% end %>
+<% end %>
