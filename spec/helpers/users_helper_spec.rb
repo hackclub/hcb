@@ -87,4 +87,51 @@ RSpec.describe UsersHelper, type: :helper do
       end
     end
   end
+
+  describe "#show_wrapped_nudge?" do
+    let(:user) { create(:user) }
+
+    before { create(:reimbursement_report, user:) }
+
+    after do
+      Flipper.disable(:bank_wrapped)
+      Flipper.disable(:bank_wrapped_discoverability)
+    end
+
+    it "nudges when both bank_wrapped and bank_wrapped_discoverability are on" do
+      Flipper.enable(:bank_wrapped, user)
+      Flipper.enable(:bank_wrapped_discoverability, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(true)
+    end
+
+    # Wrapped can be live for people with the link before we advertise it.
+    it "doesn't nudge with bank_wrapped alone" do
+      Flipper.enable(:bank_wrapped, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(false)
+    end
+
+    # Never point someone at a page they can't open.
+    it "doesn't nudge with bank_wrapped_discoverability alone" do
+      Flipper.enable(:bank_wrapped_discoverability, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(false)
+    end
+
+    it "doesn't nudge someone with nothing to show" do
+      other = create(:user)
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(other)).to be(false)
+    end
+
+    it "doesn't nudge when signed out" do
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(nil)).to be(false)
+    end
+  end
 end
