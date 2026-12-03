@@ -189,6 +189,10 @@
   }
 }
 
+.menu__content .admin-tools::before {
+  border-radius: calc(var(--radius-lg) + 2.5px);
+}
+
 .menu__content .admin-tools .menu__action {
   &:hover,
   &:focus,

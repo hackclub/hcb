@@ -147,13 +147,6 @@ $grant-hairline: rgba(200, 200, 200, 0.35);
   &:is(a, .mention) {
     color: inherit;
   }
-
-  // `.mention` carries a trailing margin meant for inline prose; drop it so
-  // avatars line up flush with the values above and below.
-  &.mention,
-  .mention {
-    margin-right: 0;
-  }
 }
 
 // State notices (canceled, frozen, instructions, fraud check…) stack under the
