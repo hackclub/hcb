@@ -76,7 +76,7 @@ module Reimbursement
       end
 
       event :mark_reversed do
-        transitions from: [:in_transit, :settled], to: :reversed
+        transitions from: [:pending, :in_transit, :settled], to: :reversed
       end
     end
 
@@ -101,11 +101,19 @@ module Reimbursement
     end
 
     def reverse!
-      # in_transit means the book transfer has already been posted to Column; we just haven't
-      # imported the canonical transaction yet. It's safe to reverse in either state.
-      raise ArgumentError, "must be an in transit or settled expense payout" unless in_transit? || settled?
-
       ActiveRecord::Base.transaction do
+        # A pending expense payout hasn't sent its book transfer yet (that happens in the nightly
+        # ProcessSingle run), so no money has moved. Declining the pending transaction is enough.
+        # Once it's marked reversed, the nightly job (which only picks up pending payouts) won't send it.
+        if pending?
+          mark_reversed!
+          canonical_pending_transaction.decline!
+          next
+        end
+
+        # in_transit means the book transfer has already been posted to Column; settled means we've
+        # also imported the canonical transaction. Either way, the money has moved and must be sent back.
+        raise ArgumentError, "must be a pending, in transit, or settled expense payout" unless in_transit? || settled?
 
         mark_reversed!
 

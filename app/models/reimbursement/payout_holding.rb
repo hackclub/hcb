@@ -131,9 +131,9 @@ module Reimbursement
       raise ArgumentError, "a check must have been rejected / stopped" unless increase_check.nil? || increase_check.column_rejected? || increase_check.column_stopped?
       raise ArgumentError, "a wire must have been rejected / failed" unless wire.nil? || wire.rejected? || wire.failed?
       raise ArgumentError, "a Wise transfer must have been rejected / failed" unless wise_transfer.nil? || wise_transfer.rejected? || wise_transfer.failed?
-      # Expense payouts only need their book transfer to have been sent (in_transit). Whether we've
-      # imported the resulting canonical transaction yet (settled) doesn't matter for reversing.
-      raise ArgumentError, "expense payouts must be in transit or settled" unless expense_payouts.all? { |ep| ep.in_transit? || ep.settled? }
+      # Expense payouts can be reversed in any non-reversed state: pending ones are just declined
+      # (no book transfer was sent), in transit / settled ones get a reverse book transfer.
+      raise ArgumentError, "expense payouts must not already be reversed" if expense_payouts.any?(&:reversed?)
 
       ActiveRecord::Base.transaction do
 
