@@ -447,6 +447,7 @@ class AdminController < Admin::BaseController
   def user_search
     @q = params[:q].presence
     users = @q.present? ? User.search_name(@q) : User.order(:full_name, :id)
+    users = users.admin if params[:admins] == "true"
     users = combobox_page(users.select(:id, :full_name, :email))
 
     # A nameless user is already labelled by their email.
