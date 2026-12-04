@@ -13,7 +13,7 @@ module SetLedgerFilters
 
   FILTER_TYPES = %w[
     ach_transfer card_charge check_deposit donation fiscal_sponsorship_fee hcb_transfer
-    invoice mailed_check paypal_transfer refund reimbursement wire wise_transfer
+    invoice mailed_check paypal_transfer reimbursement wire wise_transfer
   ].freeze
 
   TYPE_PREDICATES = {

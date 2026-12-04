@@ -9,6 +9,8 @@ module LedgerFiltersHelper
     when "direction" then { amount_cents: { (value == "revenue" ? "$gt" : "$lt") => 0 } }
     when "category" then { category: { "$eq": value.slug } }
     when "merchant" then { merchant: { "$eq": value } }
+    when "start" then { datetime: { "$gte": value.to_date.iso8601 } }
+    when "end" then { datetime: { "$lt": value.to_date.next_day.iso8601 } }
     when "missing_receipts"
       {
         "$and": [
@@ -25,7 +27,7 @@ module LedgerFiltersHelper
   end
 
   def ledger_filter_clauses(**values)
-    values.to_h { |filter, value| [filter, ledger_filter_clause(filter, value)] }
+    values.compact.to_h { |filter, value| [filter, ledger_filter_clause(filter, value)] }
   end
 
   def ledger_filter_option(filter, value, **options, &)
