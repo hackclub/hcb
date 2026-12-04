@@ -84,6 +84,7 @@ class StripeCardPolicy < ApplicationPolicy
     return false if record.card_grant.present?
     return false if record.event&.financially_frozen?
     return false if record.user&.locked?
+
     # Including the freeze on the card an unactivated replacement replaces,
     # which replacing it would otherwise escape
     frozen_by = record.effective_frozen_by
