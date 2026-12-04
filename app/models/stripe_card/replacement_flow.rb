@@ -58,7 +58,7 @@ class StripeCard
       @reason = reasons.include?(reason.to_s) ? reason.to_s : (reasons.first if reasons.one?)
       # Entered on the shipping step and carried through the steps after it
       @shipping_address = (shipping_address || {}).to_h.symbolize_keys.slice(*SHIPPING_ADDRESS_FIELDS)
-                                                  .transform_values { |value| value.to_s.strip.presence }.compact
+                          .transform_values { |value| value.to_s.strip.presence }.compact
     end
 
     def title
