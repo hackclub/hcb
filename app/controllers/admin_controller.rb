@@ -1221,7 +1221,8 @@ class AdminController < Admin::BaseController
     ).run
 
     redirect_to invoices_admin_index_path, flash: { success: "Marked invoice #{@invoice.number} as paid" }
-  rescue ActiveRecord::RecordNotFound
+  rescue ActiveRecord::RecordNotFound, Governance::Admin::Transfer::ApprovalAttempt::DeniedError
+    # Let the 404 and Admin::TransferApprovable's quiet denial redirect handle these.
     raise
   rescue => e
     Rails.error.report(e)

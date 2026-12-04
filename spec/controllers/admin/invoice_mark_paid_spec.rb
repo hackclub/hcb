@@ -54,6 +54,17 @@ RSpec.describe AdminController, type: :controller do
       expect(flash[:error]).to eq("Stripe said no")
     end
 
+    it "leaves governance denials to the quiet redirect instead of reporting them" do
+      stub_invoice
+      denial = Governance::Admin::Transfer::ApprovalAttempt::DeniedError.new("Over your daily limit")
+      allow(InvoiceService::MarkPaid).to receive(:new).and_raise(denial)
+      expect(Rails.error).not_to receive(:report)
+
+      post :invoice_mark_paid, params: { id: 7, reason: "check" }
+
+      expect(flash[:error]).to eq("Over your daily limit")
+    end
+
     it "404s for an invoice that doesn't exist rather than erroring in the rescue" do
       allow(Invoice).to receive(:find).and_raise(ActiveRecord::RecordNotFound)
       expect(InvoiceService::MarkPaid).not_to receive(:new)
