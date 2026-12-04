@@ -1,0 +1,107 @@
+<% receiptable = @statement.receiptable %>
+<% hcb_code = receiptable.try(:receipt_hcb_code) %>
+<% event = (hcb_code || receiptable).try(:event) %>
+<% charged = receiptable.try(:amount_cents)&.abs %>
+<% cardholder = (hcb_code || receiptable).try(:stripe_cardholder)&.user %>
+<% memo = hcb_code&.memo.presence %>
+<% show_memo = memo.present? && !memo.strip.casecmp?(@statement.merchant.to_s.strip) %>
+<% money = ->(cents) { Money.new(cents, "USD").format } %>
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Statement in lieu of lost receipt</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px 20px;
+        color: black;
+        background: white;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      a { color: #1155cc; }
+      h1 { margin: 8px 0 2px; font-size: 22px; }
+      h4 { margin: 0; font-weight: 400; font-size: 13px; }
+      .doc-title { margin-top: 16px; font-size: 15px; }
+      .meta { margin-top: 18px; line-height: 1.7; }
+      .text { white-space: pre-wrap; overflow-wrap: break-word; }
+      table { width: 100%; margin-top: 22px; border-collapse: collapse; }
+      thead { display: table-header-group; }
+      th { background: #ec3750; color: #fff; font-weight: 400; text-align: left; padding: 6px 8px; }
+      td { padding: 6px 8px; border: none; vertical-align: top; }
+      tbody tr { page-break-inside: avoid; }
+      tbody tr:nth-child(even) { background-color: #ececec; }
+      .num { text-align: right; white-space: nowrap; }
+      tr.total td { background: white; border-top: 2px solid black; font-weight: bold; padding-top: 8px; }
+      .certification { margin-top: 28px; page-break-inside: avoid; }
+    </style>
+  </head>
+  <body>
+    <div>
+      <%= image_tag pdf_asset_base64("logo-production.png"), width: 72, height: 72, alt: "HCB" %>
+      <div>
+        <h1>The Hack Foundation</h1>
+        <h4>
+          8605 Santa Monica Blvd #86294<br>
+          West Hollywood, CA 90069
+        </h4>
+      </div>
+      <div class="doc-title">
+        <b>Statement in lieu of lost receipt</b><% if event %> for <b><%= event.name %></b><% end %>
+      </div>
+    </div>
+
+    <div class="meta">
+      <% if cardholder %>
+        <div><b>Cardholder:</b> <%= cardholder.full_name %></div>
+      <% end %>
+      <div><b>Merchant:</b> <%= @statement.merchant %></div>
+      <div><b>Purchase date:</b> <%= @statement.date.strftime("%B %-d, %Y") %></div>
+      <div>
+        <b>Transaction:</b>
+        <% if hcb_code %>
+          <%= [(money.(charged) if charged), (memo if show_memo)].compact.join(", ") %>
+          (<%= link_to "View transaction", hcb_code_url(hcb_code) %>)
+        <% else %>
+          <%= [(money.(charged) if charged), receiptable.to_global_id].compact.join(", ") %>
+        <% end %>
+      </div>
+      <div class="text"><b>Purpose:</b> <%= @statement.purpose %></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th class="num" style="width: 60px;">Qty</th>
+          <th class="num" style="width: 100px;">Price each</th>
+          <th class="num" style="width: 100px;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @statement.items.each do |item| %>
+          <tr>
+            <td class="text"><%= item.description %></td>
+            <td class="num"><%= item.quantity %></td>
+            <td class="num"><%= money.(item.unit_amount_cents) %></td>
+            <td class="num"><%= money.(item.total_amount_cents) %></td>
+          </tr>
+        <% end %>
+        <tr class="total">
+          <td colspan="3">Total (USD)</td>
+          <td class="num"><%= money.(@statement.total_amount_cents) %></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="certification">
+      <p><%= LostReceipt::Statement::CONFIRMATION %></p>
+      <p>
+        <b><%= @statement.signer_name %></b><br>
+        <%= @statement.confirmed_at.utc.strftime("%B %-d, %Y at %H:%M UTC") %>
+      </p>
+    </div>
+  </body>
+</html>

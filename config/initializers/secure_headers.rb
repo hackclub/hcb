@@ -71,6 +71,9 @@ csp = {
   # Blanket https: — images come from too many CDNs and user uploads to enumerate.
   img_src: ["'self'", "data:", "blob:", "https:"],
 
+  # HCB Wrapped's background music is on the Hack Club CDN, which redirects to its storage host.
+  media_src: ["'self'", "https://cdn.hackclub.com", "https://user-cdn.hackclub-assets.com"],
+
   connect_src: ["'self'"] + %w[
     https://api.stripe.com https://m.stripe.network https://r.stripe.com https://*.js.stripe.com
     https://link.com https://*.link.com
