@@ -8,7 +8,7 @@ module UsersHelper
     return false unless user
     return false unless Flipper.enabled?(:bank_wrapped, user) && Flipper.enabled?(:bank_wrapped_discoverability, user)
 
-    user.events.not_demo_mode.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any?
+    user.events.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any?
   end
 
   def users_nav(selected: nil)
