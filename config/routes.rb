@@ -802,6 +802,10 @@ Rails.application.routes.draw do
 
         resources :tags, only: [:index, :show, :create, :destroy]
 
+        resources :blazer_queries, path: "blazer/queries", only: [:show] do
+          post :run, on: :member
+        end
+
         resources :receipts, only: [:create, :index, :destroy]
 
         get "cards/designs", to: "stripe_cards/personalization_designs#index"
