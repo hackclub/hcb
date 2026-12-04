@@ -59,6 +59,7 @@ RSpec.describe StripeCard, type: :model do
       expect(card_grant.reload.one_time_use).to be(false)
     end
   end
+
   describe "#replaceable_for_expiration?" do
     let(:today) { Date.current }
     let(:card) do
@@ -214,5 +215,49 @@ RSpec.describe StripeCard, type: :model do
 
   it "accepts every replacement reason Stripe sends" do
     expect(StripeCard.replacement_reasons.keys).to include("fulfillment_error")
+  end
+
+  describe "#total_spent" do
+    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+
+    # An approved Stripe authorization as the webhook imports it, with the
+    # status Stripe reports for it.
+    def authorize(amount_cents:, status:)
+      raw_pending_stripe_transaction = create(
+        :raw_pending_stripe_transaction, amount_cents:, date_posted: Date.current,
+        stripe_transaction: {
+          "card"                 => { "id" => stripe_card.stripe_id },
+          "approved"             => true,
+          "status"               => status,
+          "authorization_method" => "online",
+          "merchant_data"        => { "name" => "goBILDA", "category" => "bakeries" }
+        }
+      )
+      cpt = PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::Stripe.new(raw_pending_stripe_transaction:).run
+      PendingEventMappingEngine::Map::Single::Stripe.new(canonical_pending_transaction: cpt).run
+      cpt
+    end
+
+    def settle(amount_cents:)
+      raw_stripe_transaction = create(:raw_stripe_transaction, stripe_card:, stripe_authorization_id: SecureRandom.hex(8))
+      create(:canonical_transaction, amount_cents:, transaction_source: raw_stripe_transaction)
+    end
+
+    it "counts a charge the merchant captured before it settled, along with pending and settled charges" do
+      authorize(amount_cents: -20_00, status: "pending")
+      # Stripe closes the authorization on capture; the settled transaction only
+      # arrives with the next import.
+      authorize(amount_cents: -19_00, status: "closed")
+      settle(amount_cents: -5_00)
+
+      expect(stripe_card.total_spent).to eq(44_00)
+    end
+
+    it "does not count a declined authorization" do
+      authorize(amount_cents: -20_00, status: "pending")
+      authorize(amount_cents: -19_00, status: "closed").decline!
+
+      expect(stripe_card.total_spent).to eq(20_00)
+    end
   end
 end
