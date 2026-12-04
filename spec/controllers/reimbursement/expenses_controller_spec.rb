@@ -20,6 +20,21 @@ RSpec.describe Reimbursement::ExpensesController do
     end
   end
 
+  describe "#destroy", versioning: true do
+    it "soft-deletes the expense and records who removed it" do
+      user = create(:user)
+      report = create(:reimbursement_report, user:)
+      expense = create(:reimbursement_expense, report:)
+
+      create_session(user, verified: true)
+
+      delete(:destroy, params: { id: expense.id })
+
+      expect(Reimbursement::Expense.with_deleted.find(expense.id).deleted_at).to be_present
+      expect(expense.versions.last).to have_attributes(event: "destroy", whodunnit: user.id.to_s)
+    end
+  end
+
   describe "#update" do
     context "when event_id points to an event the user does not belong to" do
       it "blocks the event change and leaves expense state untouched" do

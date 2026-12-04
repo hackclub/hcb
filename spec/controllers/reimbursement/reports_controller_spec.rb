@@ -952,6 +952,39 @@ RSpec.describe Reimbursement::ReportsController do
       end
     end
 
+    context "when expenses were edited after the report was submitted", versioning: true do
+      it "shows the expense edits and removals in the timeline, but not edits made while drafting or removed fees" do
+        admin = create(:user, :make_admin, full_name: "Ops Person")
+        report = create(:reimbursement_report, currency: "EUR")
+        expense = create(:reimbursement_expense, report:, memo: "Draft memo", value: 10)
+        expense.update!(memo: "Train ticket")
+        hotel = create(:reimbursement_expense, report:, memo: "Hotel", value: 40)
+        fee = create(:reimbursement_expense, report:, memo: "Wise transfer fee", type: Reimbursement::Expense::Fee.name)
+        report.update!(aasm_state: :submitted)
+
+        PaperTrail.request(whodunnit: admin.id) { expense.update!(value: 7.5, memo: "Train ticket (capped)") }
+        PaperTrail.request(whodunnit: report.user.id) { hotel.destroy }
+        fee.destroy
+
+        create_session(admin, verified: true)
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        timeline = Nokogiri::HTML5(response.body).css(".comments .conversation_item").map { |item| item.text.squish }
+        edit = timeline.find { |text| text.include?("edited expense ##{expense.expense_number}") }
+
+        expect(edit).to include("Ops P")
+        expect(edit).to include("Amount: €10.00 → €7.50")
+        expect(edit).to include("Memo: Train ticket → Train ticket (capped)")
+        removal = timeline.find { |text| text.include?("removed expense ##{hotel.expense_number}") }
+
+        expect(removal).to include("Memo: Hotel")
+        expect(removal).to include("Amount: €40.00")
+        expect(timeline.join).not_to include("Draft memo")
+        expect(timeline.join).not_to include("Wise transfer fee")
+      end
+    end
+
   end
 
   describe "#update maximum amount and reviewer" do
