@@ -159,6 +159,12 @@ $(document).keydown(function (e) {
   const showTooltip = trigger => {
     const container = tooltip()
     if (!container) return
+    // local-time puts the full date on a <time>'s `title`; show it in our
+    // tooltip instead of the browser's
+    if (!trigger.hasAttribute('aria-label') && trigger.title) {
+      trigger.setAttribute('aria-label', trigger.title)
+      trigger.removeAttribute('title')
+    }
     const label = trigger.getAttribute('aria-label')?.trim()
     if (!label) return
 

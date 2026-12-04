@@ -10,7 +10,7 @@
       <p class="mb-0 mt-2 sm:!my-0"><%= link_to announcement.event.name, event_announcement_overview_path(announcement.event) %></p>
     <% end %>
     <p class="homepage-eyebrow -order-1 sm:order-1 text-sm text-gray-500 sm:ml-auto mt-1 mb-2 sm:!my-0">
-      <%= (announcement.draft? ? announcement.created_at : announcement.published_at).strftime("%B %e, %Y") %>
+      <%= format_date(announcement.draft? ? announcement.created_at : announcement.published_at) %>
     </p>
   </div>
   <hr class="my-1 dark:!border-slate border-smoke">

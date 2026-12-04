@@ -29,7 +29,7 @@
           Date
         </strong>
         <span>
-          <%= @item.datetime.strftime("%b %e, %Y") %>
+          <%= format_date @item.datetime %>
         </span>
       </div>
       <% if @item.hcb_code.present? %>
