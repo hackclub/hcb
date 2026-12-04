@@ -177,6 +177,8 @@
   <div>
     <h3>Process</h3>
 
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @ach_transfer %>
+
     <% if @ach_transfer.pending? %>
       <fieldset class="px-6 py-3">
         <% verb = @ach_transfer.scheduled_on.present? ? "Approve" : "Send" %>

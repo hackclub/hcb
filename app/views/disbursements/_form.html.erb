@@ -94,7 +94,7 @@
             </div>
           </div>
           <strong class="shrink-0" data-transfer-type-target="repaidAmount" <% if repaid_ledger_items.empty? %> hidden<% end %>><%= render_money(repaid_ledger_items.sum { |item| -item.amount_cents }) %></strong>
-          <button type="button" id="repayment_picker_trigger" class="btn btn-small shrink-0" data-behavior="modal_trigger" data-modal="repayment_picker" data-transfer-type-target="pickButton" <% unless disbursement.destination_event %> disabled<% end %>>
+          <button type="button" id="repayment_picker_trigger" class="btn btn-small shrink-0" data-modal="repayment_picker" data-transfer-type-target="pickButton" <% unless disbursement.destination_event %> disabled<% end %>>
             <span data-transfer-type-target="chooseLabel" <% if repaid_ledger_items.any? %> hidden<% end %>>Choose</span>
             <span data-transfer-type-target="changeLabel" <% if repaid_ledger_items.empty? %> hidden<% end %>>Change</span>
           </button>
@@ -119,7 +119,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, required: false, hint: "Optional" %>
     </fieldset>
 
     <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="payment" hidden>
@@ -146,7 +146,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled:, input_html: { id: "disbursement_payment_file" } %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, input_html: { id: "disbursement_payment_file" } %>
     </fieldset>
   </div>
 
