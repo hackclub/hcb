@@ -39,6 +39,7 @@ module Payroll
     include Receiptable
     include HasPeriod
     include Hashid::Rails
+    include Commentable
 
     has_paper_trail
 
@@ -137,6 +138,36 @@ module Payroll
 
     def marked_no_or_lost_receipt_at
       nil
+    end
+
+    # The contractor's side of the thread: members of the payee's legal entity,
+    # plus the person the payee was invited as if they haven't joined it yet.
+    def contractor_users
+      payee = payroll_position.payee
+      User.where(id: payee.legal_entity&.users&.select(:id)).or(User.where(email: payee.email))
+    end
+
+    # Everyone with a stake in the invoice hears about new comments: the
+    # contractor, the organizers handling it, and anyone already in the thread.
+    # Admin-only comments stay between the auditors among them.
+    def comment_recipients_for(comment)
+      users = contractor_users.to_a
+      users << payroll_position.manager
+      users << reviewed_by
+      users += comments.map(&:user)
+      users += comments.flat_map(&:mentioned_users)
+
+      users = users.compact.uniq
+      users = users.select(&:auditor?) if comment.admin_only?
+      users.excluding(comment.user).reject(&:no_threads?).map(&:email_address_with_name)
+    end
+
+    def comment_mentionable(current_user: nil)
+      (event.users + contractor_users + comments.includes(:user).map(&:user)).uniq
+    end
+
+    def comment_mailer_subject
+      "New comment on #{name}."
     end
 
     def estimated_fee_details

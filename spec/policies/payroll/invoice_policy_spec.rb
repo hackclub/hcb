@@ -73,11 +73,18 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       end
     end
 
-    it "is denied for outsiders, signed-out visitors, and contractors outside the organization" do
-      contractor = create(:user)
-      create(:legal_entity_user, legal_entity:, user: contractor)
+    it "is allowed for the contractor, who follows its comments there" do
+      member = create(:user)
+      create(:legal_entity_user, legal_entity:, user: member)
+      invited = create(:user, email: payee.email)
 
-      [create(:user), nil, contractor].each do |user|
+      [member, invited].each do |user|
+        expect(described_class.new(user, invoice).show?).to eq(true)
+      end
+    end
+
+    it "is denied for outsiders and signed-out visitors" do
+      [create(:user), nil].each do |user|
         expect(described_class.new(user, invoice).show?).to eq(false)
       end
     end

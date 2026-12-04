@@ -105,6 +105,17 @@ RSpec.describe "Contractor invoice review", type: :system do
       expect(Payment.count).to eq(0)
     end
 
+    it "leaves a comment for the contractor on the invoice" do
+      invoice = create_invoice("Week 1 hours")
+      open_invoice(invoice)
+
+      fill_in "comment_textarea", with: "Could you add the dates to this?"
+      click_button "Add comment"
+
+      expect(page).to have_css(".comments", text: "Could you add the dates to this?", wait: 10)
+      expect(invoice.comments.sole).to have_attributes(user: manager, content: "Could you add the dates to this?")
+    end
+
     it "rejects only after the confirmation" do
       invoice = create_invoice("Week 1 hours")
       open_invoice(invoice)

@@ -36,6 +36,40 @@ RSpec.describe CommentsController do
     end
   end
 
+  describe "#create on a contractor's invoice" do
+    let(:event) { create(:event) }
+    let(:legal_entity) { create(:legal_entity) }
+    let(:payee) { create(:payee, event:, legal_entity:) }
+    let(:position) { create(:payroll_position, payee:, aasm_state: :onboarded) }
+    let(:invoice) { position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date) }
+
+    before { allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL)) }
+
+    def post_comment
+      post(:create, params: { payroll_invoice_id: invoice.hashid, comment: { commentable_type: "Payroll::Invoice", commentable_id: invoice.id, content: "Added the dates." } })
+    end
+
+    it "lets the contractor comment, even though they aren't in the organization" do
+      contractor = create(:user)
+      create(:legal_entity_user, legal_entity:, user: contractor)
+      create_session(contractor, verified: true)
+
+      post_comment
+
+      expect(response).to redirect_to(payroll_invoice_path(invoice))
+      expect(invoice.comments.sole).to have_attributes(user: contractor, content: "Added the dates.")
+    end
+
+    it "denies users outside the organization" do
+      create_session(create(:user), verified: true)
+
+      post_comment
+
+      expect(response).to redirect_to(root_path)
+      expect(invoice.comments).to be_empty
+    end
+  end
+
   describe "#create on a transfer between organizations" do
     let(:user) { create(:user, :make_admin) }
     let(:disbursement) { create(:disbursement) }

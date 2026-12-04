@@ -256,6 +256,30 @@ RSpec.describe Payroll::InvoicesController do
       end
     end
 
+    context "as the contractor" do
+      let(:contractor) { create(:user) }
+
+      before do
+        create(:legal_entity_user, legal_entity:, user: contractor)
+        create_session(contractor, verified: true)
+      end
+
+      it "shows the invoice and its comments, without the organization's navigation or review actions" do
+        Comment.create!(commentable: invoice, user: organizer, content: "Could you add the dates to this?")
+
+        get :show, params: { id: invoice.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("$5,000.00")
+        expect(response.body).to include("Could you add the dates to this?")
+        expect(response.body).to include(payroll_invoice_comments_path(invoice))
+        expect(response.body).to include("Back to My Pay")
+        expect(response.body).not_to include(payroll_position_path(position))
+        expect(response.body).not_to include(event_path(event))
+        expect(response.body).not_to include(approve_payroll_invoice_path(invoice))
+      end
+    end
+
     it "is not visible to users outside the organization" do
       create_session(create(:user), verified: true)
 

@@ -1,10 +1,18 @@
 <% title "Invoice from #{@position.payee.display_name}" %>
-<%= render "events/nav", selected: :contractors %>
+<%# The contractor can see their own invoice, but nothing else of the organization's, so they get no way into it %>
+<%= render "events/nav", selected: :contractors if policy(@position).show? %>
 
 <div class="mb-4">
-  <%= link_to payroll_position_path(@position), class: "btn btn-small bg-muted" do %>
-    <%= inline_icon "view-back", size: 20 %>
-    Back to <%= possessive(@position.payee.display_name) %> contract
+  <% if policy(@position).show? %>
+    <%= link_to payroll_position_path(@position), class: "btn btn-small bg-muted" do %>
+      <%= inline_icon "view-back", size: 20 %>
+      Back to <%= possessive(@position.payee.display_name) %> contract
+    <% end %>
+  <% else %>
+    <%= link_to my_pay_path, class: "btn btn-small bg-muted" do %>
+      <%= inline_icon "view-back", size: 20 %>
+      Back to My Pay
+    <% end %>
   <% end %>
 </div>
 
@@ -40,6 +48,13 @@
         </p>
       </div>
     <% end %>
+
+    <%# Where the contractor and the organization sort out questions about the invoice %>
+    <div>
+      <h2>Comments</h2>
+      <%= render "comments/list", comments: @invoice.comments %>
+      <%= render "comments/form", commentable: @invoice %>
+    </div>
   </section>
 
   <aside class="w-full md:w-[22rem] md:sticky md:top-4 flex-shrink-0">
