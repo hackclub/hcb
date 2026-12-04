@@ -128,10 +128,12 @@ module Maintenance
       recipients.sort_by(&:updated_at).reverse.filter_map { |recipient| recipient.name.presence }.first
     end
 
-    # Newest transfer first, one per distinct set of details.
+    # Newest transfer first, one per distinct set of details. The account
+    # holder's name isn't part of what makes details distinct: the same account
+    # under two spellings is one method, carrying the newest spelling.
     def payout_details_for(transfers)
       transfers.map { |transfer| [transfer, detail_attributes(transfer)] }
-               .uniq { |_transfer, details| details }
+               .uniq { |_transfer, (details_class, attributes)| [details_class, attributes.except(:recipient_name)] }
     end
 
     # Details that no longer pass validation are logged and left behind.
@@ -174,6 +176,9 @@ module Maintenance
         }]
       when Wire
         [LegalEntity::PayoutMethod::Wire, {
+          # The account holder, which can differ between one email's accounts;
+          # without it create_transfer falls back to the payee's single name.
+          recipient_name: transfer.recipient_name,
           account_number: transfer.account_number,
           bic_code: transfer.bic_code,
           address_line1: transfer.address_line1,

@@ -216,6 +216,27 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect(details.recipient_information).to eq("phone" => "1234567890")
   end
 
+  it "keeps each wire account's own holder name when one email was paid under several" do
+    stub_column_institution(country_code: "GB")
+    paid_wire(recipient_name: "Orpheus Ltd", account_number: "GB94BARC10201530093459", created_at: 2.days.ago)
+    paid_wire(recipient_name: "Orpheus")
+
+    run_task
+
+    names = legal_entity.payout_methods.map { |method| [method.details.account_number, method.details.recipient_name] }
+    expect(names).to contain_exactly(["GB29NWBK60161331926819", "Orpheus"], ["GB94BARC10201530093459", "Orpheus Ltd"])
+  end
+
+  it "imports one account paid under two spellings of a name once, under the newest" do
+    stub_column_institution(country_code: "GB")
+    paid_wire(recipient_name: "Orpheus H.", created_at: 2.days.ago)
+    paid_wire(recipient_name: "Orpheus")
+
+    run_task
+
+    expect(legal_entity.payout_methods.sole.details.recipient_name).to eq("Orpheus")
+  end
+
   it "leaves behind a wire whose details no longer make a valid method" do
     stub_column_institution(country_code: "GB")
     # SWIFT only carries the English alphabet, a rule added after this wire went out.

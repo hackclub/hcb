@@ -86,6 +86,29 @@ RSpec.describe Tax::Form, type: :model do
       expect(untyped).to be_payable
     end
 
+    # A W-8 needn't carry a TIN, but it still says what kind of entity filed it.
+    it "teaches an entity with no type the type on a form that has no TIN" do
+      allow(TaxbanditsService).to receive(:get_submission).and_return(
+        "FormType"  => "FormW8BEN",
+        "FormW8Ben" => {
+          "FormData" => {
+            "USTIN"            => nil,
+            "ForeignTIN"       => nil,
+            "PermanentAddress" => { "Country" => "DE" },
+            "MailAdd"          => { "Address1" => "1 Str", "City" => "Berlin", "ZipCd" => "10115", "Country" => "DE" }
+          }
+        }
+      )
+      untyped = create(:legal_entity, entity_type: nil)
+      untyped_form = create(:tax_form, :sent, legal_entity: untyped)
+
+      untyped_form.mark_completed!
+
+      expect(untyped_form.reload.tin_hash).to be_nil
+      expect(untyped.reload.entity_type).to eq("person")
+      expect(untyped.tin_hash).to be_nil
+    end
+
     it "fingerprints the same taxpayer identically across two forms" do
       form.mark_completed!
 
