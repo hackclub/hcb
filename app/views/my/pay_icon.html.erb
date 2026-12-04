@@ -1,0 +1,7 @@
+<%= turbo_frame_tag "/my/pay_icon" do %>
+  <% if @failed_payments_count != 0 %>
+    <div class="dock__item--badge">
+      <%= @failed_payments_count %>
+    </div>
+  <% end %>
+<% end %>

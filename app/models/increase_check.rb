@@ -190,7 +190,7 @@ class IncreaseCheck < ApplicationRecord
       after_commit do
         IncreaseCheckMailer.with(check: self).notify_recipient.deliver_later if self.send_email_notification
         employee_payment.mark_paid! if employee_payment.present?
-        payment_attempt.mark_sent! if payment_attempt.present?
+        payment_attempt&.payout_sent!
       end
     end
 
