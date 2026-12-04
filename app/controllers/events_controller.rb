@@ -294,7 +294,7 @@ class EventsController < ApplicationController
     elsif @filter
       @all_positions = @all_positions.where(role: @filter)
     end
-    @positions = @all_positions.includes(:user).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
+    @positions = @all_positions.includes(:event, :fiscal_sponsorship_contract, user: { profile_picture_attachment: :blob }, organizer_position_invite: [:sender, :user]).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
 
     if @event.parent
       # `ancestor_organizer_positions` covers this organization as well as its
@@ -527,7 +527,7 @@ class EventsController < ApplicationController
     per_page = safe_per(18)
     grouped = !(params[:user] || @q)
 
-    all_stripe_cards = all_stripe_cards.includes(:card_grant, stripe_cardholder: { user: { profile_picture_attachment: :blob } })
+    all_stripe_cards = all_stripe_cards.includes(:card_grant, personalization_design: { logo_attachment: :blob }, user: { profile_picture_attachment: :blob }, stripe_cardholder: :user)
                                        .order("stripe_status asc, created_at desc")
 
     if current_user.present?
@@ -1051,7 +1051,7 @@ class EventsController < ApplicationController
           # top level point at this organization, which has no row of its own.
           csv << ["ID", "Name", "Slug", "Balance", "Tags", "Parent ID"]
 
-          Event.where(id: visible_descendant_ids).includes(:scoped_tags, :parent).find_each do |e|
+          Event.where(id: visible_descendant_ids).includes(:ledger, :scoped_tags, :parent).find_each do |e|
             tags_for_parent = e.scoped_tags.select { |tag| tag.parent_event_id == e.parent_id }
             csv << [e.public_id, e.name, e.slug, e.balance_v2_cents / 100.0, tags_for_parent.map(&:name).join(", "), e.parent&.public_id].map { |value| SafeCsv.sanitize(value) }
           end
