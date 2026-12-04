@@ -87,7 +87,10 @@ class Ledger
       authorize @item
 
       memo = params.require(:ledger_item).permit(:memo)[:memo].presence
+      previous_memo = @item.custom_memo
+      displayed_memo = @item.memo # what the rename form was filled with; refresh! rewrites it below
       @item.update_custom_memo!(memo)
+      ReceiptService::MatchLog.record_memo!(ledger_item: @item, previous_memo:, displayed_memo:, memo:, user: current_user)
 
       render partial: "ledger/items/memo/stream", locals: { item: @item }, formats: :turbo_stream
     end
