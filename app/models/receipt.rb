@@ -5,6 +5,7 @@
 # Table name: receipts
 #
 #  id                              :bigint           not null, primary key
+#  assigned_at                     :datetime
 #  data_extracted                  :boolean          default(FALSE), not null
 #  extracted_card_last4_ciphertext :text
 #  extracted_currency              :string
@@ -121,6 +122,13 @@ class Receipt < ApplicationRecord
       # After the commit, not inside it: saving a second copy of the old receiptable in the same
       # transaction makes Rails skip the deferred touch that recounts the ledger item's receipts.
       clear_lost_receipt_marker_without_statement(previous)
+    end
+    self.assigned_at = Time.current if receiptable.present?
+  end
+
+  before_update do
+    if receiptable_id_changed? && receiptable_id_was.nil? && receiptable_id.present?
+      self.assigned_at = Time.current
     end
   end
 
