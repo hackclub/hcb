@@ -17,12 +17,15 @@
         data: { controller: "form" },
         class: "mb-0 flex-grow flex items-center gap-4"
       ) do |form| %>
-    <div class="flex gap-2 items-center w-fit text-nowrap">
-      <%= form.label(:start, "From") %>
-      <%= form.date_field :start, value: statement_of_activity.start_date, data: { action: "change->form#submit" }, class: "mb-0" %>
-      <%= form.label(:end, "To") %>
-      <%= form.date_field :end, value: statement_of_activity.end_date, data: { action: "change->form#submit" }, class: "mb-0" %>
-    </div>
+    <div
+      data-controller="date-range-picker"
+      data-date-range-picker-mode-value="popover"
+      data-date-range-picker-filter-button-value="false"
+      data-date-range-picker-initial-start-value="<%= statement_of_activity.start_date.iso8601 %>"
+      data-date-range-picker-initial-end-value="<%= statement_of_activity.end_date.iso8601 %>"
+      data-date-range-picker-name-start-value="start"
+      data-date-range-picker-name-end-value="end"
+      data-action="date-range-picker:change->form#submit"></div>
 
     <div>
       <% if statement_of_activity.supports_descendants? %>
