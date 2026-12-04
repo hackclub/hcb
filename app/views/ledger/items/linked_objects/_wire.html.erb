@@ -77,6 +77,15 @@
         </p>
       <% end %>
 
+      <% if wire.column_id.present? && organizer_signed_in?(wire.event) %>
+        <p>
+          <strong>Tracking link</strong>
+          <%= copy_to_clipboard wire.tracking_url, class: "btn btn-small bg-info w-fit" do %>
+            <%= inline_icon "link", size: 20 %> Copy tracking link
+          <% end %>
+        </p>
+      <% end %>
+
       <p>
         <strong>Amount (<%= wire.currency %>)</strong>
         <%= Money.from_cents(wire.amount_cents, wire.currency).format %>

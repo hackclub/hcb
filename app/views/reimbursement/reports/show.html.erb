@@ -19,6 +19,9 @@
       <% end %>
       <%= "from #{@event.name}" if @event && @use_user_nav %> for
     </span>
+    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && policy(wire).track? %>
+      <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
+    <% end %>
     <% if @report.reviewer.present? && @report.submitted? %>
       <span class="ml0 badge bg-<%= @report.status_color %>">Review requested from <%= @report.reviewer.initial_name %></span>
     <% else %>

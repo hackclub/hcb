@@ -257,6 +257,14 @@ class Wire < ApplicationRecord
     save!
   end
 
+  # Long enough for a slow wire or a return to settle; organizers can copy a fresh link after that.
+  TRACKING_LINK_EXPIRY = 90.days
+
+  # Lets the recipient follow the wire without an HCB account.
+  def tracking_url
+    Rails.application.routes.url_helpers.track_wire_url(self, s: signed_id(purpose: :tracking, expires_in: TRACKING_LINK_EXPIRY))
+  end
+
   def can_cancel?
     pending?
   end
