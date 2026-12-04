@@ -90,7 +90,8 @@ function layout(fullData, width) {
     data.nodes.filter((_, i) => !sources.has(i)).length,
     1
   )
-  const height = Math.max(320, tallestColumn * ROW_HEIGHT)
+  const nodesBottom = Math.max(320, tallestColumn * ROW_HEIGHT) - 8
+  const height = nodesBottom + 20
   const labelMargin = compact ? 80 : width < 720 ? 104 : 128
   // Compact charts label the hub above its bar, as there's no room beside it
   const top = compact ? 44 : 24
@@ -104,7 +105,7 @@ function layout(fullData, width) {
     .linkSort(null)
     .extent([
       [labelMargin, top],
-      [width - labelMargin, height - 8],
+      [width - labelMargin, nodesBottom],
     ])({
     nodes: data.nodes.map(node => ({ ...node })),
     links: data.links.map(link => ({ ...link })),
