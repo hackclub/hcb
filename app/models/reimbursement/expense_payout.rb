@@ -101,7 +101,11 @@ module Reimbursement
     end
 
     def reverse!
-      ActiveRecord::Base.transaction do
+      # Locking the row (SELECT ... FOR UPDATE + reload) serialises this against the nightly
+      # ExpensePayoutService::ProcessSingle run, which takes the same lock before sending the
+      # book transfer. Whichever side commits first decides the state the other one sees, so a
+      # payout can't be declined here as pending while the book transfer goes out anyway.
+      with_lock do
         # A pending expense payout hasn't sent its book transfer yet (that happens in the nightly
         # ProcessSingle run), so no money has moved. Declining the pending transaction is enough.
         # Once it's marked reversed, the nightly job (which only picks up pending payouts) won't send it.
