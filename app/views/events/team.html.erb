@@ -50,8 +50,9 @@
       <% if @indirect_access.present? %>
         <div class="grid">
           <% @indirect_access.each do |user, role| %>
-            <span class="flex">
-              <%= user_mention(user) %><%= role == "manager" ? "can manage" : "can view" %>
+            <span class="flex items-center gap-1">
+              <%= user_mention(user) %>
+              <span><%= role == "manager" ? "can manage" : "can view" %></span>
             </span>
           <% end %>
         </div>

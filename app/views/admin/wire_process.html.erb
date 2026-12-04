@@ -153,6 +153,8 @@
   <div>
     <h3>Process</h3>
 
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wire %>
+
     <% if @wire.pending? %>
       <fieldset class="p-4">
         <legend class="py-0 px-2">Send</legend>
