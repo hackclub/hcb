@@ -166,6 +166,34 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#new_event_search" do
+    let(:user) { create(:user) }
+
+    before do
+      create(:organizer_position, user:, event: create(:event, name: "Zulu Club"))
+      create(:organizer_position, user:, event: create(:event, name: "Alpha Club"))
+      create(:organizer_position, user:, event: create(:event, name: "Demo Org", demo_mode: true))
+      public_event = create(:event, name: "Public Org", public_reimbursement_page_enabled: true)
+      create(:reimbursement_report, user:, event: public_event)
+      create(:event, name: "Someone Else's Org")
+      create_session(user, verified: true)
+    end
+
+    def labels = response.parsed_body.pluck("label")
+
+    it "lists the user's organizations and public ones they've been reimbursed by, by name" do
+      get :new_event_search, format: :json
+
+      expect(labels).to eq(["Alpha Club", "Public Org", "Zulu Club"])
+    end
+
+    it "filters by name" do
+      get :new_event_search, params: { q: "zul" }, format: :json
+
+      expect(labels).to eq(["Zulu Club"])
+    end
+  end
+
   describe "#update" do
     context "when event_id is changed to an event the user does not belong to" do
       it "blocks the event change and leaves the report on its original event" do
