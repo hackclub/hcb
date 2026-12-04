@@ -33,7 +33,7 @@ module StripeCards
           stripe_card: @stripe_card,
           reason: @reason,
           ip_address: current_session.ip,
-          shipping_address: params.fetch(:shipping_address, {}).permit(:name, :line1, :line2, :city, :state, :postal_code).to_h
+          shipping_address: params.fetch(:shipping_address, {}).permit(*StripeCard::ReplacementFlow::SHIPPING_ADDRESS_FIELDS).to_h
         ).run
       rescue AlreadyReplacedError
         raise
@@ -45,9 +45,12 @@ module StripeCards
       raise failure if failure
 
       flash[:success] = success_message(replacement)
-      redirect_to @dispute ? dispute_hcb_code_path(@dispute) : replacement
+      # The dispute form is on another site, which would swallow this flash, so
+      # the replacement's page links to it instead
+      redirect_to stripe_card_path(replacement, dispute: @dispute&.hashid)
     rescue AlreadyReplacedError
-      redirect_to @dispute ? dispute_hcb_code_path(@dispute) : (@stripe_card.replacement || @stripe_card), flash: { info: "This card has already been replaced." }
+      replacement = @stripe_card.replacement
+      redirect_to replacement ? stripe_card_path(replacement, dispute: @dispute&.hashid) : @stripe_card, flash: { info: "This card has already been replaced." }
     rescue ::StripeCardService::Replace::InvalidShippingAddressError, ::StripeCardService::Replace::InvalidReplacementError => e
       redirect_to @stripe_card, flash: { error: e.message }
     rescue ::StripeCardService::Replace::OrderFailedError => e
@@ -97,7 +100,8 @@ module StripeCards
         raise ActionController::BadRequest, "Unsupported replacement flow"
       end
 
-      @flow = StripeCard::ReplacementFlow.new(stripe_card: @stripe_card, flow: params[:flow], reason: params[:reason], dispute: @dispute)
+      @flow = StripeCard::ReplacementFlow.new(stripe_card: @stripe_card, flow: params[:flow], reason: params[:reason], dispute: @dispute,
+                                              shipping_address: params.fetch(:shipping_address, {}).permit(*StripeCard::ReplacementFlow::SHIPPING_ADDRESS_FIELDS).to_h)
     end
 
     def set_dispute

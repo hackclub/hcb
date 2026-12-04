@@ -28,6 +28,9 @@ class StripeCardPolicy < ApplicationPolicy
   # For damaged cards.
   def replace?
     return false if record.canceled?
+    # An unactivated card shares its number with the card it replaces, which
+    # replacing it again would leave active (StripeCard#activate! cancels only the card it replaces)
+    return false unless record.initially_activated?
     return false if record.live_replacement?
 
     can_replace?
@@ -81,7 +84,10 @@ class StripeCardPolicy < ApplicationPolicy
     return false if record.card_grant.present?
     return false if record.event&.financially_frozen?
     return false if record.user&.locked?
-    return false if record.frozen? && !defrost?
+    # Including the freeze on the card an unactivated replacement replaces,
+    # which replacing it would otherwise escape
+    frozen_by = record.effective_frozen_by
+    return false if frozen_by.present? && frozen_by != user && !admin_or_manager?
 
     user&.admin? || member_and_cardholder?
   end

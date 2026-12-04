@@ -7,19 +7,19 @@ class StripeCard
       "damaged" => {
         title: "Replace damaged card",
         reasons: %w[damaged],
-        steps: %w[reason new_card confirm shipping],
+        steps: %w[reason new_card shipping confirm],
         policy: :replace?,
       },
       "losten"  => {
         title: "Replace lost or stolen card",
         reasons: %w[lost stolen],
-        steps: %w[reason new_card confirm shipping],
+        steps: %w[reason new_card shipping confirm],
         policy: :replace_lost_or_stolen?,
       },
       "expired" => {
         title: "Replace expiring card",
         reasons: %w[expired],
-        steps: %w[new_card confirm shipping],
+        steps: %w[new_card shipping confirm],
         policy: :replace_expired?,
       },
     }.freeze
@@ -34,7 +34,9 @@ class StripeCard
       "shipping"    => "stripe_cards/replacements/steps/shipping",
     }.freeze
 
-    attr_reader :stripe_card, :key, :reason, :dispute
+    SHIPPING_ADDRESS_FIELDS = %i[name line1 line2 city state postal_code].freeze
+
+    attr_reader :stripe_card, :key, :reason, :dispute, :shipping_address
 
     PHYSICAL_ONLY_REASONS = %w[lost damaged].freeze
 
@@ -46,7 +48,7 @@ class StripeCard
       FLOWS.values.find { |flow| flow[:reasons].include?(reason.to_s) }&.fetch(:policy)
     end
 
-    def initialize(stripe_card:, flow:, reason: nil, dispute: nil)
+    def initialize(stripe_card:, flow:, reason: nil, dispute: nil, shipping_address: nil)
       raise ArgumentError, "#{flow.inspect} is not a supported replacement flow" unless self.class.supported?(flow)
       raise ArgumentError, "can only dispute this card's transactions" if dispute && dispute.stripe_card != stripe_card
 
@@ -54,6 +56,9 @@ class StripeCard
       @key = flow.to_s
       @dispute = dispute
       @reason = reasons.include?(reason.to_s) ? reason.to_s : (reasons.first if reasons.one?)
+      # Entered on the shipping step and carried through the steps after it
+      @shipping_address = (shipping_address || {}).to_h.symbolize_keys.slice(*SHIPPING_ADDRESS_FIELDS)
+                                                  .transform_values { |value| value.to_s.strip.presence }.compact
     end
 
     def title
@@ -92,7 +97,8 @@ class StripeCard
     def steps
       steps = FLOWS.fetch(key)[:steps]
       steps -= %w[shipping] if stripe_card.virtual?
-      steps = ["compromised", *steps] if dispute
+      # A dispute comes with its reason (see hcb_codes/_meatballs), and the compromised step explains it
+      steps = ["compromised", *(steps - %w[reason])] if dispute && reason
       steps
     end
 
@@ -102,6 +108,9 @@ class StripeCard
 
       reason_index = steps.index("reason")
       return "reason" if reason.nil? && reason_index && steps.index(step) > reason_index
+
+      shipping_index = steps.index("shipping")
+      return "shipping" if shipping_index && steps.index(step) > shipping_index && !shipping_address_complete?
 
       step
     end
@@ -133,7 +142,11 @@ class StripeCard
     end
 
     def params(step: nil)
-      { flow: key, reason:, dispute: dispute&.hashid, step: }.compact
+      { flow: key, reason:, dispute: dispute&.hashid, step:, shipping_address: shipping_address.presence }.compact
+    end
+
+    def shipping_address_complete?
+      StripeCardService::Replace::REQUIRED_SHIPPING_FIELDS.all? { |field| shipping_address[field].present? }
     end
 
     def damaged?

@@ -32,8 +32,10 @@ module StripeCardService
       # Before anything is canceled, so a replacement that can't be ordered leaves the card as it was
       validate_replacement!
 
-      # A freeze carries over to the replacement, which can't be read once the card is canceled
-      @frozen_by = @stripe_card.last_frozen_by if @stripe_card.frozen?
+      # A freeze carries over to the replacement, and can't be read once the card
+      # is canceled. This includes the freeze on the card an unactivated
+      # replacement replaces, which is canceled below too.
+      @frozen_by = @stripe_card.effective_frozen_by
 
       return order_replacement! unless CANCEL_FIRST_REASONS.include?(@reason)
 
@@ -58,7 +60,13 @@ module StripeCardService
     def order_replacement!
       replacement = create_replacement!
       replacement.update(name: @stripe_card.name) if @stripe_card.name.present?
-      activate!(replacement) if replacement.virtual?
+      if replacement.virtual?
+        activate!(replacement)
+      elsif @frozen_by
+        # Recorded so activating it keeps the freeze, even once the card it
+        # replaces is canceled (see StripeCard#effective_frozen_by)
+        replacement.update!(last_frozen_by: @frozen_by)
+      end
 
       replacement
     end
@@ -75,8 +83,23 @@ module StripeCardService
         card_type: @stripe_card.card_type,
         replacement_for: @stripe_card,
         replacement_reason: @reason,
+        cash_withdrawal_enabled: @stripe_card.cash_withdrawal_enabled,
+        spending_controls:,
         **shipping_attrs
       )
+    end
+
+    SPENDING_CONTROL_KEYS = %i[allowed_categories blocked_categories allowed_merchant_countries blocked_merchant_countries spending_limits].freeze
+
+    # Carries over limits an admin set on the card being replaced
+    def spending_controls
+      # Not the card's memoized stripe_obj, which canceling it would then sync from
+      controls = ::Stripe::Issuing::Card.retrieve(id: @stripe_card.stripe_id)[:spending_controls]
+      return if controls.blank?
+
+      controls = controls.to_hash.symbolize_keys.slice(*SPENDING_CONTROL_KEYS).compact
+      controls[:spending_limits] = controls[:spending_limits]&.map { |limit| limit.to_hash.symbolize_keys.compact }
+      controls.compact.presence
     end
 
     def validate_replacement!
@@ -92,9 +115,7 @@ module StripeCardService
     end
 
     def canceled_as_lost_or_stolen?
-      return false unless @stripe_card.canceled?
-
-      CANCEL_FIRST_REASONS.include?(::Stripe::Issuing::Card.retrieve(id: @stripe_card.stripe_id).cancellation_reason)
+      @stripe_card.canceled? && CANCEL_FIRST_REASONS.include?(@stripe_card.cancellation_reason)
     end
 
     def validate_shipping_address!

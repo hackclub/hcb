@@ -69,11 +69,77 @@ RSpec.describe StripeCard, type: :model do
       expect(card.replaceable_for_expiration?).to be(true)
     end
 
-    it "is false once the card has been replaced, even if that replacement was canceled" do
+    def replace(**attrs)
       create(:stripe_card, :with_stripe_id, event: card.event, stripe_cardholder: card.stripe_cardholder,
-                                            replacement_for: card, replacement_reason: "expired", stripe_status: "canceled")
+                                            replacement_for: card, replacement_reason: "expired", **attrs)
+    end
+
+    it "is false once the card has been replaced, even if that replacement was since canceled" do
+      replace(stripe_status: "canceled", initially_activated: true)
 
       expect(card.reload.replaceable_for_expiration?).to be(false)
+    end
+
+    it "is false while a replacement is on its way" do
+      replace(stripe_status: "inactive")
+
+      expect(card.reload.replaceable_for_expiration?).to be(false)
+    end
+
+    it "is true when its replacement was canceled before it was activated, like when it's lost in shipping" do
+      replace(stripe_status: "canceled")
+
+      expect(card.reload.replaceable_for_expiration?).to be(true)
+    end
+
+    it "is false when a replacement was ordered because the card was lost or stolen" do
+      replace(stripe_status: "canceled", replacement_reason: "stolen")
+
+      expect(card.reload.replaceable_for_expiration?).to be(false)
+    end
+  end
+
+  describe "#canceled_for_expiration?" do
+    let(:last_month) { Date.current.prev_month }
+    let(:card) do
+      create(:stripe_card, :with_stripe_id, initially_activated: true, stripe_status: "canceled",
+                                            stripe_exp_month: last_month.month, stripe_exp_year: last_month.year)
+    end
+
+    it "is true for a card canceled because it expired" do
+      card.update!(cancellation_reason: "expired")
+
+      expect(card.canceled_for_expiration?).to be(true)
+    end
+
+    # Like by an admin, a manager, or from the Stripe dashboard
+    it "is false for a card canceled after it expired, for another reason" do
+      card.update!(canceled_at: Time.current)
+
+      expect(card.canceled_for_expiration?).to be(false)
+    end
+  end
+
+  describe "#cancel!" do
+    let(:card) { create(:stripe_card, :with_stripe_id, initially_activated: true) }
+
+    before do
+      allow(StripeService::Issuing::Card).to receive(:update)
+      allow(card).to receive(:sync_from_stripe!) { card.tap { card.stripe_status = "canceled" } }
+    end
+
+    it "records why the card was canceled, telling Stripe only reasons it knows" do
+      card.cancel!(cancellation_reason: :expired)
+
+      expect(StripeService::Issuing::Card).to have_received(:update).with(card.stripe_id, { status: :canceled })
+      expect(card.reload).to be_canceled_as_expired
+    end
+
+    it "tells Stripe when a card was lost or stolen" do
+      card.cancel!(cancellation_reason: "stolen")
+
+      expect(StripeService::Issuing::Card).to have_received(:update).with(card.stripe_id, { status: :canceled, cancellation_reason: "stolen" })
+      expect(card.reload).to be_canceled_as_stolen
     end
   end
 
@@ -110,6 +176,39 @@ RSpec.describe StripeCard, type: :model do
       expect(original.reload).to be_canceled
       expect(replacement.reload).to be_frozen
       expect(replacement.last_frozen_by).to eq(manager)
+    end
+
+    it "keeps a freeze when nobody's recorded as having frozen the card" do
+      system_user = create(:user, id: User::SYSTEM_USER_ID)
+      original.update!(stripe_status: "inactive", last_frozen_by: nil)
+
+      replacement.activate!
+
+      expect(replacement.reload).to be_frozen
+      expect(replacement.last_frozen_by).to eq(system_user)
+    end
+
+    # Like a physical card ordered to replace a frozen card reported lost or stolen
+    it "keeps a freeze recorded on it when it was ordered, after the card it replaces was canceled" do
+      original.update!(stripe_status: "canceled")
+      replacement.update!(last_frozen_by: manager)
+
+      replacement.activate!
+
+      expect(replacement.reload).to be_frozen
+      expect(replacement.last_frozen_by).to eq(manager)
+    end
+
+    # Like a virtual replacement, which Stripe makes active from the start, canceling the card it replaces
+    it "doesn't cancel or activate again what Stripe already has" do
+      replacement.update!(stripe_status: "active", initially_activated: true)
+      allow(original).to receive(:sync_from_stripe!) { original.tap { original.stripe_status = "canceled" } }
+
+      replacement.activate!
+
+      expect(original.reload).to be_canceled
+      expect(replacement.reload).to be_active
+      expect(StripeService::Issuing::Card).not_to have_received(:update)
     end
   end
 

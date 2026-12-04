@@ -8,7 +8,8 @@ module StripeCardService
                    stripe_shipping_address_state: nil, stripe_shipping_address_line1: nil,
                    stripe_shipping_address_line2: nil, stripe_shipping_address_postal_code: nil,
                    stripe_shipping_address_country: "US", stripe_card_personalization_design_id: nil,
-                   replacement_for: nil, replacement_reason: nil)
+                   replacement_for: nil, replacement_reason: nil,
+                   spending_controls: nil, cash_withdrawal_enabled: nil)
       @current_user = current_user
       @ip_address = ip_address
       @event_id = event_id
@@ -25,6 +26,8 @@ module StripeCardService
       @stripe_card_personalization_design_id = stripe_card_personalization_design_id
       @replacement_for = replacement_for
       @replacement_reason = replacement_reason
+      @spending_controls = spending_controls
+      @cash_withdrawal_enabled = cash_withdrawal_enabled
       @stripe_personalization_design_id = @stripe_card_personalization_design_id ? StripeCard::PersonalizationDesign.find(@stripe_card_personalization_design_id).stripe_id : nil
     end
 
@@ -41,7 +44,10 @@ module StripeCardService
 
       stripe_cardholder
 
-      ActiveRecord::Base.transaction do
+      # A savepoint, so that when this runs inside a caller's transaction (like
+      # StripeCardService::Replace under a row lock), a card Stripe refuses to
+      # create is rolled back here rather than committed without a Stripe card
+      ActiveRecord::Base.transaction(requires_new: true) do
         card = event.stripe_cards.create!(attrs)
 
         remote_stripe_card = create_remote_stripe_card!
@@ -69,7 +75,8 @@ module StripeCardService
         stripe_shipping_address_line2: formatted_stripe_shipping_address_line2,
         stripe_shipping_address_postal_code: @stripe_shipping_address_postal_code,
         replacement_for: @replacement_for,
-        replacement_reason: @replacement_reason
+        replacement_reason: @replacement_reason,
+        cash_withdrawal_enabled: @cash_withdrawal_enabled
       }.compact
 
       attrs[:stripe_card_personalization_design_id] = @stripe_card_personalization_design_id if physical?
@@ -93,7 +100,7 @@ module StripeCardService
         second_line: event.short_name(length: 24).gsub(/\s/, " ").gsub(/[^a-zA-Z0-9\/\-&:().' ]/, "").strip,
         currency: "usd",
         status: "active",
-        spending_controls: {
+        spending_controls: @spending_controls || {
           spending_limits: [
             {
               interval: "daily",

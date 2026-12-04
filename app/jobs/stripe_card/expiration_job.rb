@@ -10,7 +10,7 @@ class StripeCard
       cards.where("(stripe_exp_year, stripe_exp_month) < (?, ?)", today.year, today.month).find_each do |card|
         next if card.frozen?
 
-        card.cancel!
+        card.cancel!(cancellation_reason: :expired)
         # cards that expired last month (we dont notify for older ones)
         notify(card, :expired) if card.expires_on == today.prev_month.end_of_month
       rescue => e
@@ -19,8 +19,9 @@ class StripeCard
 
       # ~3 months before expiry
       reminder_month = today + 2.months
-      cards.where(stripe_exp_year: reminder_month.year, stripe_exp_month: reminder_month.month).find_each do |card|
-        notify(card, :expiring_soon)
+      # Marked as sent so running this again doesn't send another
+      cards.where(stripe_exp_year: reminder_month.year, stripe_exp_month: reminder_month.month, expiration_reminder_sent_at: nil).find_each do |card|
+        card.update!(expiration_reminder_sent_at: Time.current) if notify(card, :expiring_soon)
       rescue => e
         report(e, card)
       end
@@ -33,9 +34,10 @@ class StripeCard
     end
 
     def notify(card, email)
-      return unless StripeCardPolicy.new(card.user, card).replace_expired?
+      return false unless StripeCardPolicy.new(card.user, card).replace_expired?
 
       StripeCardMailer.with(card_id: card.id).public_send(email).deliver_later
+      true
     end
 
   end

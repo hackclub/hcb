@@ -2,17 +2,9 @@
   <%# The reason step renders its own reason inputs when the cardholder picks one %>
   <% picks_reason = @flow.chooses_reason? && @step == "reason" %>
 
-  <%# Ordering from a dispute redirects on to the dispute form on another site,
-      which Turbo can't follow, so that submits as a regular form %>
-  <% form_data = if @flow.last_step?(@step)
-                   @flow.dispute ? { turbo: "false" } : { turbo_frame: "_top" }
-                 else
-                   {}
-                 end %>
-
   <%= form_with url: @flow.last_step?(@step) ? stripe_card_replacement_path(@stripe_card) : new_stripe_card_replacement_path(@stripe_card),
                 method: @flow.last_step?(@step) ? :post : :get,
-                data: form_data do %>
+                data: @flow.last_step?(@step) ? { turbo_frame: "_top" } : {} do %>
     <%= hidden_field_tag :dispute, @flow.dispute.hashid, id: nil if @flow.dispute %>
     <% if @flow.last_step?(@step) %>
       <%= hidden_field_tag :reason, @flow.reason, id: nil %>
@@ -20,6 +12,12 @@
       <%= hidden_field_tag :flow, @flow.key, id: nil %>
       <%= hidden_field_tag :step, @flow.next_step(@step), id: nil %>
       <%= hidden_field_tag :reason, @flow.reason, id: nil unless picks_reason %>
+    <% end %>
+    <%# Entered on the shipping step, which renders its own inputs %>
+    <% unless @step == "shipping" %>
+      <% @flow.shipping_address.each do |field, value| %>
+        <%= hidden_field_tag "shipping_address[#{field}]", value, id: nil %>
+      <% end %>
     <% end %>
 
     <div class="flex items-center gap-3 mb-4">

@@ -31,6 +31,19 @@
   <% end %>
 </ol>
 
+<% if stripe_card.physical? && flow.shipping_address_complete? %>
+  <% address = flow.shipping_address %>
+  <p class="mb-0"><strong>Shipping to</strong></p>
+  <address class="not-italic mt-0">
+    <%= address[:name] %><br>
+    <%= address[:line1] %><br>
+    <% if address[:line2].present? %>
+      <%= address[:line2] %><br>
+    <% end %>
+    <%= address[:city] %>, <%= address[:state].upcase %> <%= address[:postal_code] %>
+  </address>
+<% end %>
+
 <% if flow.requires_confirmation?("confirm") %>
   <div class="field field--checkbox mt-4 mb-0">
     <input type="checkbox" id="<%= flow.dom_id(:confirmation) %>" data-herb-set="confirmed=$value">

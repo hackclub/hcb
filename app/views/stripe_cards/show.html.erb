@@ -4,6 +4,17 @@
 <%= turbo_frame_tag "stripe_card_#{@card.public_id}" do %>
   <%= render partial: "stripe_cards/canceled_warning", locals: { stripe_card: @card } %>
   <%= render partial: "stripe_cards/replacement_pending", locals: { stripe_card: @card } %>
+  <% if @dispute %>
+    <%= render "application/callout", type: "info", title: "Next, dispute the transaction" do %>
+      <p class="mt-0">
+        Your card has been replaced. To dispute the transaction that prompted this, fill out the dispute form.
+      </p>
+      <%= link_to dispute_hcb_code_path(@dispute), class: "btn btn-small bg-primary", target: "_blank" do %>
+        <%= inline_icon "flag-fill" %>
+        Open dispute form
+      <% end %>
+    <% end %>
+  <% end %>
   <%= render "stripe_cards/expiration_callout", stripe_cards: [@card] %>
 
   <turbo-frame id="details">

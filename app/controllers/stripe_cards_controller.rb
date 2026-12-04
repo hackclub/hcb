@@ -84,6 +84,12 @@ class StripeCardsController < ApplicationController
     @show_card_details = params[:show_details] == "true"
     @event = @card.event
 
+    # Replacing a card from a dispute lands here, with the dispute itself still to file
+    if params[:dispute].present? && @card.replacement_for.present?
+      hcb_code = HcbCode.find_by_hashid(params[:dispute])
+      @dispute = hcb_code if hcb_code&.stripe_card == @card.replacement_for
+    end
+
     # Grant cards (viewable here by auditors) keep their charges on the card
     # grant's ledger rather than the event's.
     @per = safe_per(25)

@@ -12,7 +12,7 @@
       Back
     <% end %>
   <% elsif step == "compromised" %>
-    <%= link_to dispute_hcb_code_path(flow.dispute), class: "btn bg-muted", data: { turbo: false } do %>
+    <%= link_to dispute_hcb_code_path(flow.dispute), class: "btn bg-muted", target: "_blank" do %>
       <%= inline_icon "flag-fill" %>
       No, just dispute the transaction
     <% end %>

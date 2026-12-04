@@ -3,9 +3,6 @@
 <% flaggable = (hcb_code.stripe_card? || hcb_code.stripe_force_capture?) && hcb_code.stripe_card.present? && hcb_code.ledger_item.present? && !hcb_code.ledger_item.personal_transaction.present? %>
 <% open_invoice = hcb_code.invoice? && hcb_code.invoice.open_v2? %>
 <% disputable = can_dispute?(hcb_code:) %>
-<%# Disputing a charge on a card that can be replaced first offers to replace it, since its details may be compromised %>
-<% dispute_card = hcb_code.stripe_card if disputable && hcb_code.stripe_card? %>
-<% dispute_flow = StripeCard::ReplacementFlow.new(stripe_card: dispute_card, flow: "losten", reason: "stolen", dispute: hcb_code) if dispute_card && policy(dispute_card).replace_lost_or_stolen? %>
 <% reversible_disbursement = hcb_code.incoming_disbursement? && hcb_code.incoming_disbursement.present? && policy(hcb_code.incoming_disbursement.destination_event).create_transfer? && hcb_code.ledger_item&.repaying_repayment.nil? %>
 <% repayable = hcb_code.ledger_item.present? && hcb_code.event.present? && policy(Disbursement.new(destination_event: hcb_code.event)).repay? && Repayment.unrepaid_ledger_items(hcb_code.event).exists?(id: hcb_code.ledger_item.id) %>
 <%# Only offered when there's something of the same amount to match it with. A transfer's sender links it through the incoming side. %>
@@ -18,6 +15,11 @@
 
 <%# A transfer's sender can link it as a repayment without being a member here; everything else is for members. %>
 <% disputable = flaggable = pinnable = open_invoice = reversible_disbursement = repayable = allowable_on_card = allowable_on_event = false unless organizer_signed_in?(as: :member) %>
+
+<%# Disputing a charge on a card that can be replaced first offers to replace it, since its details may be compromised.
+    Worked out after `disputable` is settled, since both the menu's trigger and the modal below key off it. %>
+<% dispute_card = hcb_code.stripe_card if disputable && hcb_code.stripe_card? %>
+<% dispute_flow = StripeCard::ReplacementFlow.new(stripe_card: dispute_card, flow: "losten", reason: "stolen", dispute: hcb_code) if dispute_card && policy(dispute_card).replace_lost_or_stolen? %>
 
 <% if disputable || flaggable || pinnable || open_invoice || reversible_disbursement || repayable || markable_repayment || allowable_on_card || allowable_on_event %>
   <div data-controller="menu" data-menu-placement-value="bottom-end">
@@ -101,7 +103,7 @@
 <% end %>
 
 <%# Same condition as the menu above, which holds this modal's trigger %>
-<% if dispute_flow && organizer_signed_in?(as: :member) %>
+<% if dispute_flow %>
   <%= render "stripe_cards/actions/replacement_modal", flow: dispute_flow %>
 <% end %>
 
