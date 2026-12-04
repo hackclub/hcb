@@ -95,7 +95,7 @@
       </td>
       <td>
         <%= form_with model: false, local: true, url: set_wise_transfer_path(@canonical_transaction), method: :post do |form| %>
-          <%= form.collection_select(:wise_transfer_id, WiseTransfer.sent + [@canonical_transaction.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: @canonical_transaction.wise_transfer&.id }, { style: "width: 300px;" }) %>
+          <%= combobox_tag :wise_transfer_id, wise_transfer_search_admin_index_path, id: "set_wise_transfer_id", placeholder: "Search by recipient, organization, amount or ID", class: "!max-w-full !min-w-72", selected: @canonical_transaction.wise_transfer %>
           <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg } %>
         <% end %>
       </td>
