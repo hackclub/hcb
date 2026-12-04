@@ -91,6 +91,7 @@
   </div>
 
   <% if @item.accepts_receipts? %>
+    <%= render "application/section_title", title: "Receipts" %>
     <%# Emailing, the signed upload link and the SMS are all keyed to the HCB code, so an item nothing has mapped to yet has none of them %>
     <% if @item.hcb_code.present? %>
       <% admin_tool("mt1 p-3") do %>
@@ -109,22 +110,26 @@
       <% end %>
     <% end %>
 
-    <%= render "receipts/list_v2", receipts: @item.receipts, popover: (@frame && @item.hcb_code.present? ? "HcbCode:#{@item.hcb_code.hashid}" : nil), transaction_show_receipt_button: true, transaction_show_author_img: true %>
-    <%= begin receipt_upload_form_config = {
-          receiptable: @item,
-          enable_linking: true,
-          upload_method: "transaction_page",
-          include_spacing: true,
-          turbo: true
-        }
-              receipt_upload_form_config[:restricted_dropzone] = true if @frame
-              receipt_upload_form_config[:upload_method] = "transaction_popover" if @frame
-              receipt_upload_form_config[:popover] = "HcbCode:#{@item.hcb_code.hashid}" if @frame && @item.hcb_code.present?
-              render partial: "receipts/form_v3", locals: receipt_upload_form_config
-        end %>
+    <%# One grid: the receipt cards, then the upload form as an "add" tile at the end (see .receipts-gallery) %>
+    <div class="receipts-gallery">
+      <%= render "receipts/list_v2", receipts: @item.receipts, popover: (@frame && @item.hcb_code.present? ? "HcbCode:#{@item.hcb_code.hashid}" : nil), transaction_show_receipt_button: true, transaction_show_author_img: true %>
+      <%= begin receipt_upload_form_config = {
+            receiptable: @item,
+            enable_linking: true,
+            upload_method: "transaction_page",
+            include_spacing: true,
+            turbo: true
+          }
+                receipt_upload_form_config[:restricted_dropzone] = true if @frame
+                receipt_upload_form_config[:upload_method] = "transaction_popover" if @frame
+                receipt_upload_form_config[:popover] = "HcbCode:#{@item.hcb_code.hashid}" if @frame && @item.hcb_code.present?
+                render partial: "receipts/form_v3", locals: receipt_upload_form_config
+          end %>
+    </div>
   <% end %>
 
   <% if @item.hcb_code.present? %>
+    <%= render "application/section_title", title: "Comments" %>
     <%= render "comments/list", comments: @item.hcb_code.all_comments, viewing_commentable: @item.hcb_code %>
     <% viewing_disbursement = @item.hcb_code.outgoing_disbursement || @item.hcb_code.incoming_disbursement %>
     <% if viewing_disbursement.present? %>

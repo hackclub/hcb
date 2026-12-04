@@ -1,7 +1,7 @@
 <% instance = local_assigns.__id__ %>
 <%# `instance` is only unique within one response; scope by receiptable so a popover (separate request) can't open another transaction's picker %>
 <% link_modal_id = ["link_receipt", (dom_id(receiptable) if defined?(receiptable)), ("popover" if local_assigns[:popover].present?), instance].compact.join("_") %>
-<div id="<%= defined?(receiptable) ? "#{receiptable.id}_" : "" %>receipt_upload_form">
+<div id="<%= defined?(receiptable) ? "#{receiptable.id}_" : "" %>receipt_upload_form" class="receipt-uploader">
   <div class="<%= "mb3" if defined?(include_spacing) %>" style="position: relative;">
     <%= form_with model: false, url: receipts_path, method: :post, remote: true, class: "flex flex-col justify-center#{" my-inbox-dropzone" if defined?(restricted_dropzone)}", data: {
           turbo: defined?(turbo) ? turbo : "false",
@@ -20,7 +20,9 @@
           "file-drop-max-bytes-value" => Receipt::MAX_FILE_SIZE
         }.compact do |form| %>
 
-      <div class="card flex flex-col<%= " pt0" if defined?(show_banner) && defined?(receiptable) && (receiptable.receipts.any? || receiptable.no_or_lost_receipt?) %>">
+      <% has_banner = defined?(show_banner) && defined?(receiptable) && (receiptable.receipts.any? || receiptable.no_or_lost_receipt?) %>
+      <%# Without a banner, the dashed drop zone is the card; wrapping it in another card doubles the border %>
+      <div class="flex flex-col<%= " card pt0" if has_banner %>">
         <% if defined?(show_banner) %>
           <% if defined?(receiptable) && receiptable.receipts.any? %>
             <p class="card__banner bg-success white bold flex items-center mt0 mb2">
@@ -35,7 +37,7 @@
             </p>
           <% end %>
         <% end %>
-        <div class="container container--md pt2">
+        <div class="receipt-dropzone <%= has_banner ? "receipt-dropzone--in-card" : "bg-white dark:bg-darkless" %>">
 
           <% if local_assigns[:redirect_url] %>
             <%= form.hidden_field :redirect_url, value: local_assigns[:redirect_url] %>
@@ -61,7 +63,23 @@
                                 "file-drop-target" => "fileInput",
                                 "action"           => "change->file-drop#checkSize change->form#submit"
                               } %>
-          <span class="flex items-center justify-center flex-row flex-wrap gap-2">
+          <div class="receipt-dropzone__body">
+            <div class="receipt-dropzone__icon" aria-hidden="true">
+              <%= inline_icon "plus", size: 28 %>
+            </div>
+            <div class="receipt-dropzone__text">
+              <p class="receipt-dropzone__title">Add a receipt</p>
+              <p class="receipt-dropzone__hint">
+                Drop a file <%= defined?(restricted_dropzone) ? "here" : "anywhere on this page" %><%= " or paste it" if defined?(global_paste) && global_paste %>
+                <span class="receipt-dropzone__extra">
+                  <br>
+                  Images or PDFs up to <span class="receipt-dropzone__nowrap"><%= number_to_human_size Receipt::MAX_FILE_SIZE %></span>
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <span class="receipt-dropzone__actions">
             <% additional_classes = [].tap do |array|
                  array << "bg-success" if local_assigns[:success]
                  array << "bg-error" if local_assigns[:error]
@@ -72,35 +90,34 @@
               <% if local_assigns[:success] || local_assigns[:error] %>
                 <span id="upload-receipt-button-text" data-reset-after-target="label"><%= local_assigns[:success] || local_assigns[:error] %></span>
               <% else %>
-                <span>Upload receipt</span>
+                <span>Upload<span class="receipt-dropzone__extra"> receipt</span></span>
               <% end %>
             <% end %>
             <% if defined?(enable_linking) %>
               <%= link_to my_receipts_upload_path(current_user), class: "btn bg-primary #{"disabled" if defined?(receiptable) && !ReceiptablePolicy.new(current_user, receiptable).link_modal?}", data: { modal: link_modal_id } do %>
                 <%= inline_icon "payment-docs" %>
-                <span>Select from Receipt Bin</span>
+                <span><span class="receipt-dropzone__extra">Select from </span>Receipt Bin</span>
               <% end %>
             <% end %>
+            <span class="receipt-dropzone__links">
+              <a href="https://help.hcb.hackclub.com/en/collections/19657949-receipts-compliance" class="receipt-dropzone__help" target="_blank">
+                <%= inline_icon "help", size: 16 %>
+                What counts as a receipt?
+              </a>
+              <% if defined?(receiptable) && receiptable.try(:has_attribute?, :marked_no_or_lost_receipt_at) && (receiptable&.missing_receipt? || (admin_signed_in? && !receiptable&.no_or_lost_receipt?)) %>
+                <% lost_receipt_path = receiptable_lost_receipt_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, s: local_assigns[:secret], return_to: (request.original_url if request.get? && !turbo_frame_request?)) %>
+                <%= link_to lost_receipt_path, class: "receipt-dropzone__help", data: { turbo_frame: "_top" } do %>
+                  <%= inline_icon "forbidden", size: 16 %>
+                  No/lost receipt?
+                <% end %>
+              <% end %>
+            </span>
           </span>
 
-          <p class="center error break-words" role="alert" hidden data-file-drop-target="sizeError"></p>
-
-          <p class="center muted">Or drag & drop your receipt here (find more info for receipts on <a href="https://help.hcb.hackclub.com/en/collections/19657949-receipts-compliance" class="link">our help page</a>)</p>
+          <p class="receipt-dropzone__error error break-words" role="alert" hidden data-file-drop-target="sizeError"></p>
         </div>
       </div>
 
-    <% end %>
-
-    <% if defined?(receiptable) && receiptable.try(:has_attribute?, :marked_no_or_lost_receipt_at) && (receiptable&.missing_receipt? || (admin_signed_in? && !receiptable&.no_or_lost_receipt?)) %>
-      <div class="flex muted justify-end items-center mt1">
-        <%= inline_icon "forbidden", size: 20 %>
-        <% lost_receipt_path = receiptable_lost_receipt_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, s: local_assigns[:secret], return_to: (request.original_url if request.get? && !turbo_frame_request?)) %>
-        <%= link_to lost_receipt_path, data: { turbo_frame: "_top" } do %>
-          <small class="mt0 mb0">
-            No/lost receipt?
-          </small>
-        <% end %>
-      </div>
     <% end %>
   </div>
 
