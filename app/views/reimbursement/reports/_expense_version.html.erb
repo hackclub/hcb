@@ -1,4 +1,4 @@
-<%# locals: (version:) %>
+<%# locals: (version:, expense:) %>
 
 <% changes = version.changeset.slice("memo", "amount_cents", "category", "description", "type").select { |field, change| change.first != change.second && change.any? { |value| value.present? && value != 0 } } %>
 <% if changes.any? %>
@@ -13,7 +13,12 @@
           <%= user_mention User.find_by(id: version.whodunnit), hide_avatar: true, default_name: "HCB", default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png" %>
         </span>
         <span class="align-middle">
-          <%= version.event == "create" ? "added" : "edited" %> expense <%= link_to "##{expense_number}", "##{expense_number}" %>
+          <%= version.event == "create" ? "added" : "edited" %> expense
+          <% if expense.deleted? %>
+            #<%= expense_number %> (deleted)
+          <% else %>
+            <%= link_to "##{expense_number}", "##{expense_number}" %>
+          <% end %>
         </span>
         <span class="tooltipped tooltipped--n align-middle timestamp" aria-label="<%= version.created_at.strftime("%b %e, %Y") %>">
           <%= time_ago_in_words version.created_at %> ago</span>
