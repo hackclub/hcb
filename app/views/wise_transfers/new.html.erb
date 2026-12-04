@@ -92,7 +92,7 @@
       </div>
 
       <%= render "wise_transfers/currency_specific_details", form:, disabled:, state: { selected_currency: selected_currency, selected_account_type: selected_account_type } %>
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: @event, disabled: %>
     </div>
   </div>
 

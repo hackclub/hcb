@@ -16,7 +16,7 @@ textarea {
   @apply dark:border-gray-700 border-gray-200;
   -webkit-appearance: none;
   background-color: transparent;
-  border-radius: var(--radius-xl);
+  border-radius: 6px;
   border: 1px solid rgba(200, 200, 200, 0.3);
   color: inherit;
   display: block;
@@ -101,8 +101,6 @@ select {
       @extend .pop;
       @apply px-4 font-bold;
       width: auto;
-      // Same radius as .btn and .pop
-      border-radius: var(--radius-xl);
     }
 
     [data-file-upload-target='preview'].active {
@@ -113,7 +111,8 @@ select {
 
     & [data-file-upload-target='clear'] {
       @extend .pop;
-      border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
       display: none;
     }
 
@@ -149,7 +148,7 @@ input[type='number'] {
     display: block;
     padding: 0.25rem 1rem;
     cursor: pointer;
-    border-radius: var(--radius-xl);
+    border-radius: 6px;
 
     color: map-get($palette, info);
     border: 1px dashed map-get($palette, info);
@@ -197,7 +196,7 @@ input[type='number'] {
   label {
     background-color: $smoke;
     color: $muted;
-    border-radius: var(--radius-xl);
+    border-radius: 0.5rem;
     padding: 1rem;
     height: 7.5rem;
     display: flex;
@@ -356,7 +355,7 @@ $checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
   align-items: flex-start;
   gap: 0.625rem;
   padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-border);
   cursor: pointer;
   transition: 0.125s ease-in-out;
@@ -595,7 +594,7 @@ form:not(.no-error-styling) .field--options .field_with_errors > label {
   justify-content: center;
   gap: 0.25rem;
   padding: 1rem;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   text-align: center;
   line-height: 1.25;
   color: map-get($palette, info);
@@ -640,7 +639,6 @@ form:not(.no-error-styling) .field--options .field_with_errors > label {
 textarea.card {
   max-width: none;
   border: 0;
-  border-radius: var(--radius-xl); // match buttons and .pop
   transition: 0.2s ease box-shadow;
 
   &:focus {
@@ -675,7 +673,7 @@ form section.grid--split {
   position: absolute !important;
   top: 110%;
   left: 0px;
-  border-radius: var(--radius-xl);
+  border-radius: 0.75rem;
   padding: 0.3rem !important;
 
   display: none;

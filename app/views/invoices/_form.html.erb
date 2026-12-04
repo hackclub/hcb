@@ -128,7 +128,7 @@
         <div class="field">
           <%# `max` is the most a card can pay: invoices of MAX_CARD_AMOUNT or more need a bank transfer. %>
           <div
-            class="flex input !max-w-full !py-0 items-center border border-gray-200 dark:bg-darkless dark:border-0 px-3"
+            class="flex input !max-w-full !py-0 items-center border border-gray-200 dark:bg-darkless dark:border-0 rounded-lg px-3"
             data-controller="amount-limit"
             data-amount-limit-max-value="<%= Invoice::MAX_CARD_AMOUNT - 1 %>"
             data-amount-limit-state-value="card_limit">
