@@ -54,6 +54,7 @@
       <% end %>
     </div>
   <% end %>
+  <%= render "stripe_cards/expiration_callout", stripe_cards: current_user.stripe_cards.order(:created_at) %>
   <%= modal "Order a card", id: "order_card" do %>
     <%= render "stripe_cards/form", stripe_card: StripeCard.new %>
   <% end %>

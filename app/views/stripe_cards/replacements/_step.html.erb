@@ -1,0 +1,44 @@
+<%# locals: (flow:, stripe_card:, step:) %>
+<%# herb:slots client %>
+<%# herb:state (confirmed: false) %>
+
+<%# The step's checkbox (see steps/_reason and steps/_confirm) sets `confirmed`, which gates its submit button %>
+<%= render StripeCard::ReplacementFlow::STEP_PARTIALS.fetch(step), flow:, stripe_card: %>
+
+<div class="flex items-center justify-between gap-2 mt-6">
+  <% if flow.previous_step(step) %>
+    <%= link_to new_stripe_card_replacement_path(stripe_card, **flow.params(step: flow.previous_step(step))), class: "btn bg-muted" do %>
+      <%= inline_icon "view-back" %>
+      Back
+    <% end %>
+  <% elsif step == "compromised" %>
+    <%= link_to dispute_hcb_code_path(flow.dispute), class: "btn bg-muted", data: { turbo: false } do %>
+      <%= inline_icon "flag-fill" %>
+      No, just dispute the transaction
+    <% end %>
+  <% else %>
+    <span></span>
+  <% end %>
+
+  <% if flow.requires_confirmation?(step) %>
+    <button type="submit" class="btn bg-primary" disabled="<%= !confirmed %>">
+      <% if flow.last_step?(step) %>
+        <%= inline_icon "card-add" %>
+        Order replacement card
+      <% else %>
+        Continue
+        <%= inline_icon "view-forward" %>
+      <% end %>
+    </button>
+  <% else %>
+    <button type="submit" class="btn bg-primary">
+      <% if flow.last_step?(step) %>
+        <%= inline_icon "card-add" %>
+        Order replacement card
+      <% else %>
+        Continue
+        <%= inline_icon "view-forward" %>
+      <% end %>
+    </button>
+  <% end %>
+</div>

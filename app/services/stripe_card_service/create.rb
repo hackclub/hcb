@@ -7,7 +7,8 @@ module StripeCardService
                    stripe_shipping_name: nil, stripe_shipping_address_city: nil,
                    stripe_shipping_address_state: nil, stripe_shipping_address_line1: nil,
                    stripe_shipping_address_line2: nil, stripe_shipping_address_postal_code: nil,
-                   stripe_shipping_address_country: "US", stripe_card_personalization_design_id: nil)
+                   stripe_shipping_address_country: "US", stripe_card_personalization_design_id: nil,
+                   replacement_for: nil, replacement_reason: nil)
       @current_user = current_user
       @ip_address = ip_address
       @event_id = event_id
@@ -22,7 +23,17 @@ module StripeCardService
       @stripe_shipping_address_postal_code = stripe_shipping_address_postal_code
       @stripe_shipping_address_country = stripe_shipping_address_country
       @stripe_card_personalization_design_id = stripe_card_personalization_design_id
+      @replacement_for = replacement_for
+      @replacement_reason = replacement_reason
       @stripe_personalization_design_id = @stripe_card_personalization_design_id ? StripeCard::PersonalizationDesign.find(@stripe_card_personalization_design_id).stripe_id : nil
+    end
+
+    # Runs the checks `run` would, without creating anything, so a caller can
+    # check before doing something it can't undo
+    def validate!
+      raise ArgumentError, "not permitted under spend only plan" if event.unapproved?
+
+      StripeCard.new(event:, **attrs).validate!
     end
 
     def run
@@ -56,7 +67,9 @@ module StripeCardService
         stripe_shipping_address_country: @stripe_shipping_address_country,
         stripe_shipping_address_line1: @stripe_shipping_address_line1,
         stripe_shipping_address_line2: formatted_stripe_shipping_address_line2,
-        stripe_shipping_address_postal_code: @stripe_shipping_address_postal_code
+        stripe_shipping_address_postal_code: @stripe_shipping_address_postal_code,
+        replacement_for: @replacement_for,
+        replacement_reason: @replacement_reason
       }.compact
 
       attrs[:stripe_card_personalization_design_id] = @stripe_card_personalization_design_id if physical?
@@ -89,6 +102,10 @@ module StripeCardService
           ]
         }
       }
+      if @replacement_for
+        attrs[:replacement_for] = @replacement_for.stripe_id
+        attrs[:replacement_reason] = @replacement_reason
+      end
       if physical?
         attrs[:status] = "inactive"
         attrs[:shipping] = {
