@@ -257,22 +257,26 @@
 <% if @report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && @report.expenses.select { |e| e.type == Reimbursement::Expense::Fee.name }.empty? %>
   <%= render "application/callout",
       type: "info",
-      icon: "wise",
-      title: "Important information about Wise reimbursements",
-      class: "!border-[#9FE870] [&>div.flex]:text-[#163300] dark:[&>div.flex]:text-[#9FE870] mt-4 mb-0" do %>
-    We've integrated Wise into HCB to offer international reimbursements to over 100 countries. HCB never charges fees on reimbursements, however Wise will charge processing fees to your organization.
+      icon: "bank-account",
+      title: "How this reimbursement is paid",
+      class: "mt-4 mb-0" do %>
+    <p class="text-sm mt-0 mb-3">
+      This reimbursement is sent directly to <%= @report.user == current_user ? "your" : "#{@report.user.first_name}'s" %> bank account as a local bank transfer via Wise. <strong>No Wise account is needed.</strong> HCB never charges fees. Wise's processing fee (estimated below) is paid by <%= @report.event&.name || "the organization" %>, not deducted from the payout.
+    </p>
 
     <%= turbo_frame_tag :wise_transfer_quote, loading: :lazy, src: reimbursement_report_wise_transfer_quote_path(@report) do %>
-      <div class="flex flex-row items-center mt-2 md:max-w-[50%]">
-        <div style="flex-grow: 1;">
-          <label class="bold" for="reimbursement_expense_memo">Memo</label>
-          <input required="required" type="text" value="Estimated Wise fee" name="reimbursement_expense[memo]" readonly="">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+        <div>
+          <label class="text-sm font-semibold block mb-1" for="reimbursement_expense_memo">Memo</label>
+          <input required="required" type="text" value="Transfer fee (Wise)" name="reimbursement_expense[memo]" class="!max-w-full" readonly="">
         </div>
 
-        <span class="bold muted flex self-end items-center justify-center ml1" style="width: 1rem; height: 48px;">$</span>
-        <div class="ml1">
-          <label class="bold" for="reimbursement_expense_value">Amount (USD)</label>
-          <input value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
+        <div>
+          <label class="text-sm font-semibold block mb-1" for="reimbursement_expense_value">Estimated fee (USD)</label>
+          <div class="input flex items-center gap-1.5 py-0 !max-w-full">
+            <span class="muted font-semibold">$</span>
+            <input value="Loading..." type="text" name="reimbursement_expense[value]" class="!p-0 !border-none !shadow-none !min-h-0" readonly="">
+          </div>
         </div>
       </div>
     <% end %>

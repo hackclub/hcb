@@ -568,6 +568,10 @@ legend {
     max-width: 36rem;
   }
 
+  &:has(.badge--corner) {
+    grid-auto-rows: 1fr;
+  }
+
   strong {
     margin-top: 0.25rem;
     margin-bottom: 0.25rem;
@@ -612,6 +616,10 @@ form:not(.no-error-styling) .field--options .field_with_errors > label {
   svg {
     width: 24px;
     height: 24px;
+  }
+
+  &:has(.badge--corner) {
+    padding-top: 2rem;
   }
 }
 .field--options input:disabled + label,

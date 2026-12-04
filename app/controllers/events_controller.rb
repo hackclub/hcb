@@ -1841,7 +1841,7 @@ class EventsController < ApplicationController
     transfer_type_display = {
       "ach"           => "ACH",
       "mailed_check"  => "Mailed check",
-      "wise_transfer" => "Wise transfer",
+      "wise_transfer" => "Local bank transfer (via Wise)",
       "wire_transfer" => "Wire transfer",
       "hcb_transfer"  => "HCB transfer",
       "paypal"        => "PayPal"

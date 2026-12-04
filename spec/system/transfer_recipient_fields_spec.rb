@@ -64,7 +64,7 @@ RSpec.describe "Transfer recipient fields", type: :system do
 
       expect(page).to have_field("wise_transfer_interac_email_cad")
       expect(page).to have_field("wise_transfer_institution_number_cad", visible: :hidden, disabled: true)
-      expect(page).to have_text("Wise transfers via Interac are currently not supported")
+      expect(page).to have_text("Payouts to Interac accounts aren't currently supported")
     end
   end
 end

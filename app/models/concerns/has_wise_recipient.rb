@@ -18,7 +18,7 @@ module HasWiseRecipient
 
     validate do
       unless currency.in?(AVAILABLE_CURRENCIES)
-        errors.add(:currency, "is not supported for Wise transfers")
+        errors.add(:currency, "is not supported for local bank transfers")
       end
     end
 
@@ -210,7 +210,7 @@ module HasWiseRecipient
     rail = UNSUPPORTED_ACCOUNT_TYPES[account_type]
     return nil unless rail
 
-    "Wise transfers via #{rail} are currently not supported due to technical difficulties on Wise's side. We recommend using a local bank transfer via Wise instead. If that isn't possible, please send an international wire."
+    "Payouts to #{rail} accounts aren't currently supported due to technical difficulties on Wise's side. Please choose a regular bank account type (such as an account number or IBAN) instead. If that isn't possible, please send an international wire."
   end
 
   # Kept in AVAILABLE_CURRENCIES so existing transfers and payout methods stay valid; only new ones are blocked.
