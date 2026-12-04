@@ -69,16 +69,15 @@ export default class extends Controller {
       this.errorsTarget.innerText = errors.join('')
       this.errorsTarget.parentElement.classList.remove('hidden')
     } else {
-      this.inputTarget.value = ''
+      if (this.hasInputTarget) this.inputTarget.value = ''
       this.errorsTarget.parentElement.classList.add('hidden')
       closeModal(this.element)
     }
   }
 
+  // From the date range picker in announcements/modals/_date_inputs
   getDateParameters() {
-    return {
-      start_date: this.inputTargets.find(t => t.name == 'start_date').value,
-      end_date: this.inputTargets.find(t => t.name == 'end_date').value,
-    }
+    const value = name => this.element.querySelector(`[name="${name}"]`).value
+    return { start_date: value('start_date'), end_date: value('end_date') }
   }
 }
