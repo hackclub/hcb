@@ -1368,6 +1368,7 @@ class EventsController < ApplicationController
     authorize @event
 
     @merchant = params[:merchant]
+    @filters = parse_ledger_filters || {}
 
     @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) do
       merchants_hash = {}

@@ -8,7 +8,12 @@ module SetLedgerFilters
   # rather than filtering one.
   FILTER_PARAMS = %i[
     tag user type start end minimum_amount maximum_amount
-    missing_receipts merchant direction category
+    missing_receipts merchant direction category filters
+  ].freeze
+
+  FILTER_TYPES = %w[
+    ach_transfer card_charge check_deposit donation fiscal_sponsorship_fee hcb_transfer
+    invoice mailed_check paypal_transfer refund reimbursement wire wise_transfer
   ].freeze
 
   TYPE_PREDICATES = {
@@ -35,6 +40,9 @@ module SetLedgerFilters
   }.freeze
 
   included do
+    rescue_from Ledger::Query::Error, with: :render_invalid_filters
+    helper_method :ledger_filter_applied?
+
     private
 
     # Filtering is what makes a transparent organization expensive to read
@@ -48,6 +56,10 @@ module SetLedgerFilters
       return unless @ledger_filters_disabled
       return if FILTER_PARAMS.none? { |name| params[name].present? }
 
+      render_invalid_filters
+    end
+
+    def render_invalid_filters
       render plain: "Invalid parameters. Please try again", status: :bad_request
     end
 
@@ -59,19 +71,8 @@ module SetLedgerFilters
       reject_disabled_filters
       return if performed?
 
-      if params[:tag]
-        @tag = Tag.find_by(event_id: @event.id, label: params[:tag])
-      end
-
-      @type = params[:type].presence
-      @start_date = params[:start].presence
-      @end_date = params[:end].presence
-      @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
-      @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
-      @missing_receipts = params[:missing_receipts].present?
-      @merchant = params[:merchant].presence
-      @direction = params[:direction].presence
-      @category = TransactionCategory.find_by(slug: params[:category])
+      @filters = parse_ledger_filters
+      return render_invalid_filters unless @filters
 
       @ledger = @event.ledger
       @ledgers = if @use_card_grant_ledgers
@@ -90,7 +91,17 @@ module SetLedgerFilters
                    .with_attached_profile_picture
                    .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
 
-      @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
+      @tag = @event.tags.find { |tag| ledger_filter_applied?(:tag, tag) }
+      @user = @users.find { |user| ledger_filter_applied?(:user, user) }
+      @type = FILTER_TYPES.find { |type| ledger_filter_applied?(:type, type) }
+      @direction = %w[revenue expenses].find { |direction| ledger_filter_applied?(:direction, direction) }
+      @category = TransactionCategory.all.find { |category| ledger_filter_applied?(:category, category) }
+      @missing_receipts = ledger_filter_applied?(:missing_receipts, true)
+      @merchant = ledger_filter_value("merchant", "merchant", "$eq")
+      @start_date = ledger_filter_date("start", "datetime", "$gte")
+      @end_date = ledger_filter_date("end", "datetime", "$lt")&.prev_day
+      @minimum_amount = ledger_filter_money("minimum_amount", "$or", 0, "amount_cents", "$gte")
+      @maximum_amount = ledger_filter_money("maximum_amount", "amount_cents", "$lte")
 
       if @merchant
         merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
@@ -99,48 +110,40 @@ module SetLedgerFilters
       end
     end
 
+    def parse_ledger_filters
+      return {} if params[:filters].blank?
+
+      filters = JSON.parse(Base64.urlsafe_decode64(params[:filters].to_s).force_encoding(Encoding::UTF_8))
+      filters if filters.is_a?(Hash) && filters.values.all?(Hash)
+    rescue ArgumentError, JSON::ParserError
+      nil
+    end
+
+    def ledger_filter_applied?(filter, value)
+      @filters[filter.to_s] == helpers.ledger_filter_clause(filter, value)
+    end
+
+    def ledger_filter_value(*path)
+      @filters.dig(*path)
+    rescue TypeError
+      nil
+    end
+
+    def ledger_filter_date(*path)
+      Date.iso8601(ledger_filter_value(*path).to_s)
+    rescue Date::Error
+      nil
+    end
+
+    def ledger_filter_money(*path)
+      cents = ledger_filter_value(*path)
+      Money.new(cents) if cents.is_a?(Integer)
+    end
+
     def ledger_query
-      query = []
+      search = params[:q].present? ? [{ memo: { "$search": params[:q] } }] : []
 
-      query << { memo: { "$search": params[:q] } } if params[:q].present?
-
-      if @direction.present? || @minimum_amount.present? || @maximum_amount.present?
-        if @direction == "revenue"
-          query << { amount_cents: { "$gt": 0 } }
-        elsif @direction == "expenses"
-          query << { amount_cents: { "$lt": 0 } }
-        end
-
-        if @minimum_amount.present?
-          query << { "$or": [{ amount_cents: { "$gte": @minimum_amount.cents } }, { amount_cents: { "$lte": -@minimum_amount.cents } }] }
-        end
-
-        if @maximum_amount.present?
-          # Multiple operators on one field are AND-combined: |amount| <= max
-          query << { amount_cents: { "$lte": @maximum_amount.cents, "$gte": -@maximum_amount.cents } }
-        end
-      end
-
-      if @missing_receipts
-        query << { receipt_count: { "$eq": 0 } }
-        query << { receipt_required: { "$eq": true } }
-        query << { marked_no_or_lost_receipt_at: { "$eq": nil } }
-      end
-
-      query << { datetime: { "$gte": @start_date.to_date } } if @start_date.present?
-      # Whole-day inclusive end bound, matching the old transactions page
-      query << { datetime: { "$lt": @end_date.to_date.next_day } } if @end_date.present?
-
-      query << { author: { "$eq": @user&.slug || params[:user] } } if params[:user].present?
-
-      query << { tag: { "$eq": @tag.id } } if @tag.present?
-      query << { category: { "$eq": @category.slug } } if @category.present?
-      query << { merchant: { "$eq": @merchant } } if @merchant.present?
-
-      query << { linked_object_type: TYPE_PREDICATES[@type] } if @type.present?
-
-      query << VISIBLE
-      Ledger::Query.new({ "$and": query })
+      Ledger::Query.new({ "$and": [*search, *@filters.values, VISIBLE] })
     end
 
   end

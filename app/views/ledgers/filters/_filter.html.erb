@@ -1,12 +1,12 @@
 <%# locals: () %>
 
-<% filter_applied = @user || @type || @start_date || @end_date || @minimum_amount || @maximum_amount || @tag || @missing_receipts || @direction || @category || @merchant %>
+<% filter_applied = @filters.any? %>
 
 <div class="flex flex-row justify-between items-center width-100 gap-2 mb-2">
   <%= form_with(model: false, local: true, method: :get, class: "flex-auto") do |form| %>
       <%= render "events/filters/search", form:, klass: "" %>
-    <% if @tag %>
-      <%= form.hidden_field :tag, value: @tag.label %>
+    <% if params[:filters].present? %>
+      <%= form.hidden_field :filters, value: params[:filters] %>
     <% end %>
   <% end %>
 
@@ -98,7 +98,7 @@
 </div>
 
 <% if filter_applied %>
-  <div class="flex items-center mb-2 filter-menu">
+  <div class="flex items-center mb-2 filter-menu" data-controller="ledger-filters" data-ledger-filters-filters-value="<%= @filters.to_json %>">
     <%= render partial: "ledgers/filters/filter_menu" %>
 
     <%= link_to event_ledger_path(@event), class: "-ml-2 pop muted tooltipped tooltipped--s", aria: { label: "Clear filters" }, data: { turbo_prefetch: "false" } do %>
@@ -113,7 +113,7 @@
           </div>
           <%= @tag.label %>
 
-          <%= link_to event_ledger_path(@event, upsert_query_params(tag: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:tag, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -123,7 +123,7 @@
           <%= avatar_for @user, size: 18 %>
           <%= @user.name %>
 
-          <%= link_to event_ledger_path(@event, upsert_query_params(user: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:user, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -131,7 +131,7 @@
       <% if @type %>
         <div class="badge badge-large bg-muted">
           <%= @type.humanize.gsub("Ach", "ACH").gsub("Paypal", "PayPal").gsub("Hcb", "HCB") %>
-          <%= link_to event_ledger_path(@event, upsert_query_params(type: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:type, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -139,7 +139,7 @@
       <% if @direction %>
         <div class="badge badge-large bg-muted">
           <%= @direction.humanize.gsub("In", "Incoming").gsub("Out", "Outgoing") %>
-          <%= link_to event_ledger_path(@event, upsert_query_params(direction: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:direction, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -151,7 +151,7 @@
           <%= @end_date && @start_date ? " and " : "" %>
           <%= @end_date&.to_datetime&.strftime("%m/%d/%Y") || "" %>
 
-          <%= link_to event_ledger_path(@event, upsert_query_params(start: nil, end: nil, commit: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:start, :end, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -163,7 +163,7 @@
           <%= @minimum_amount && @maximum_amount ? " and " : "" %>
           <%= render_money @maximum_amount if @maximum_amount %>
 
-          <%= link_to event_ledger_path(@event, upsert_query_params(minimum_amount: nil, maximum_amount: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:minimum_amount, :maximum_amount, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -171,7 +171,7 @@
       <% if @category %>
         <div class="badge badge-large bg-muted">
           <%= @category.definition.label %>
-          <%= link_to event_ledger_path(@event, upsert_query_params(category: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:category, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -179,7 +179,7 @@
       <% if @merchant %>
         <div class="badge badge-large bg-muted">
           <%= @merchant_name %>
-          <%= link_to event_ledger_path(@event, upsert_query_params(merchant: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:merchant, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
@@ -187,7 +187,7 @@
       <% if @missing_receipts %>
         <div class="badge badge-large bg-muted">
           Missing receipts
-          <%= link_to event_ledger_path(@event, upsert_query_params(missing_receipts: nil)), class: "flex items-center", data: { turbo_prefetch: "false" } do %>
+          <%= ledger_filter_removal(:missing_receipts, class: "flex items-center bg-transparent border-none p-0 cursor-pointer text-inherit") do %>
             <%= inline_icon "view-close", size: 20 %>
           <% end %>
         </div>
