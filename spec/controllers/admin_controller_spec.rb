@@ -378,6 +378,16 @@ RSpec.describe AdminController do
       expect(option).to include("label" => "Hack Club HQ", "badge" => "ID: #{event.id}")
     end
 
+    it "lists only admins when asked to, for point-of-contact pickers" do
+      admin = create(:user, :make_admin, full_name: "Admin Person")
+      create_session(admin, verified: true)
+      create(:user, full_name: "Regular Person")
+
+      get(:user_search, params: { q: "Person", admins: "true" }, format: :json)
+
+      expect(JSON.parse(response.body).pluck("label")).to eq(["Admin Person"])
+    end
+
     it "never shows a non-admin auditor the ID" do
       auditor = create(:user, :make_auditor)
       create_session(auditor, verified: true)
