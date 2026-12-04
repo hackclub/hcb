@@ -43,6 +43,68 @@ RSpec.describe AdminController do
       expect(response.body).to include("Source mission statement")
       expect(response.body).to include("Destination mission statement")
       expect(response.body).to include("Approval history")
+      expect(response.body).to include("No approval attempts recorded.")
+    end
+
+    it "renders each approval attempt in the approval history" do
+      viewer = create(:user, :make_admin)
+      approver = create(:user, :make_admin)
+      impersonated_admin = create(:user, :make_admin)
+      impersonator = create(:user, :make_admin)
+      disbursement = create(:disbursement)
+
+      request_context = Governance::RequestContext.create!(
+        user: impersonated_admin,
+        impersonator:,
+        authentication_session: create(:user_session, user: impersonated_admin),
+        request_id: SecureRandom.uuid,
+        ip_address: "127.0.0.1",
+        user_agent: "RSpec",
+        controller_name: "admin",
+        action_name: "disbursement_approve",
+        http_method: "POST",
+        path: "/admin/disbursement_approve",
+        occurred_at: Time.current
+      )
+
+      create_attempt = ->(user:, created_at:, **attributes) do
+        Governance::Admin::Transfer::ApprovalAttempt.create!(
+          transfer: disbursement,
+          user:,
+          limit: Governance::Admin::Transfer::Limit.find_by(user:) || create(:governance_admin_transfer_limit, user:),
+          attempted_amount_cents: 123_45,
+          current_limit_amount_cents: 1_000_00,
+          current_limit_used_amount_cents: 950_00,
+          current_limit_remaining_amount_cents: 50_00,
+          current_limit_window_started_at: created_at - 1.day,
+          current_limit_window_ended_at: created_at,
+          created_at:,
+          **attributes
+        )
+      end
+
+      create_attempt.call(user: approver, result: :approved, created_at: 3.hours.ago)
+      create_attempt.call(user: approver, result: :redundantly_approved, created_at: 2.hours.ago)
+      create_attempt.call(user: impersonated_admin, result: :denied, denial_reason: :impersonation, request_context:, created_at: 1.hour.ago)
+
+      create_session(viewer, verified: true)
+
+      get :disbursement_process, params: { id: disbursement.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("No approval attempts recorded.")
+
+      rows = Nokogiri::HTML(response.body)
+                     .xpath("//section[h4[normalize-space()='Approval history']]//tbody/tr")
+                     .map { |row| row.text.squish }
+
+      expect(rows.size).to eq(3)
+
+      # Newest first
+      expect(rows[0]).to include("Denied", "$123.45", "Attempted during an impersonation session", "Impersonated by #{impersonator.initial_name}", impersonated_admin.initial_name)
+      expect(rows[1]).to include("Re-approved", "$123.45", "Already approved by this admin", approver.initial_name)
+      expect(rows[2]).to include("Approved", "$123.45", approver.initial_name)
+      expect(rows[2]).not_to include("Re-approved", "Denied")
     end
   end
 

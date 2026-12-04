@@ -2,34 +2,34 @@
 
 <% approval_attempts = transfer.approval_attempts.includes(:user, request_context: :impersonator).order(created_at: :desc).load %>
 
-<section class="mt-6">
-  <h3>Approval history</h3>
+<section class="mb-6">
+  <h4>Approval history</h4>
 
   <% if approval_attempts.empty? %>
-    <p class="muted">No admin has attempted to approve this transfer yet.</p>
+    <p class="muted">No approval attempts recorded.</p>
   <% else %>
     <div class="overflow-x-auto">
       <table class="table--autosize">
         <thead>
           <tr>
-            <th>Date</th>
+            <th class="whitespace-nowrap">Date</th>
             <th>Admin</th>
-            <th>Amount</th>
-            <th class="text-right">Result</th>
+            <th class="whitespace-nowrap">Amount</th>
+            <th class="text-left">Result</th>
           </tr>
         </thead>
         <tbody>
           <% approval_attempts.each do |attempt| %>
             <tr>
-              <td><%= format_datetime attempt.created_at %></td>
+              <td class="whitespace-nowrap"><%= format_datetime attempt.created_at %></td>
               <td>
                 <%= user_mention attempt.user %>
                 <% if attempt.impersonated? %>
                   <small class="muted block">Impersonated by <%= user_mention attempt.impersonator %></small>
                 <% end %>
               </td>
-              <td><%= render_money attempt.attempted_amount_cents %></td>
-              <td class="text-right">
+              <td class="whitespace-nowrap"><%= render_money attempt.attempted_amount_cents %></td>
+              <td class="text-left">
                 <% if attempt.approved? %>
                   <span class="badge bg-success m-0">Approved</span>
                 <% elsif attempt.redundantly_approved? %>
@@ -37,7 +37,9 @@
                   <small class="muted block">Already approved by this admin; didn't use more of their limit</small>
                 <% else %>
                   <span class="badge bg-error m-0">Denied</span>
-                  <small class="muted block"><%= attempt.denial_message %></small>
+                  <% if attempt.denial_summary %>
+                    <small class="muted block"><%= attempt.denial_summary %></small>
+                  <% end %>
                 <% end %>
               </td>
             </tr>

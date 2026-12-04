@@ -135,6 +135,8 @@
 
 <h3>Instructions</h3>
 
+<%= render "governance/admin/transfer/approval_attempts/history", transfer: @disbursement %>
+
 <% if @disbursement.rejected? %>
   <p>Nothing more to do here. ✨</p>
 <% elsif @disbursement.pending? %>
@@ -181,5 +183,3 @@
     <p class="muted">You don't have permission to approve or reject this disbursement.</p>
   <% end %>
 <% end %>
-
-<%= render "governance/admin/transfer/approval_attempts/history", transfer: @disbursement %>

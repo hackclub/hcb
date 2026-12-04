@@ -163,6 +163,8 @@
   <div>
     <h3>Process</h3>
 
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wise_transfer %>
+
     <% if @wise_transfer.pending? %>
       <fieldset class="px-6 py-3">
         <legend class="py-0 px-2">Approve</legend>
@@ -303,7 +305,6 @@
       </fieldset>
     <% end %>
 
-    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wise_transfer %>
   </div>
 </div>
 

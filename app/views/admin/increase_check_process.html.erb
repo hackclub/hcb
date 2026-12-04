@@ -93,6 +93,8 @@
   <div>
     <h3>Process</h3>
 
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @check %>
+
     <% if @check.pending? %>
       <fieldset class="p-4">
         <legend class="py-0 px-2">Approve</legend>
@@ -128,7 +130,5 @@
     <% else %>
       <p>This check has been <b><%= @check.aasm.current_state.to_s.humanize(capitalize: false) %></b>. This check was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.</p>
     <% end %>
-
-    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @check %>
   </div>
 </div>
