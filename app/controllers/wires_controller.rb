@@ -66,23 +66,28 @@ class WiresController < ApplicationController
   def send_wire
     authorize @wire
 
+    fee_event = @wire.small_wire_fee_event
+    fee_chargeable = @wire.fee_chargeable?
+    raise ArgumentError, unchargeable_fee_message(fee_event) if params[:fee_decision] == "charge" && !fee_chargeable
+    if fee_chargeable && !params[:fee_decision].in?(%w[charge waive])
+      return redirect_to wire_process_admin_path(@wire), flash: { error: "Choose whether to charge #{fee_event.name} the #{helpers.render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} fee for this wire." }
+    end
+
+    charge_fee = fee_chargeable && params[:fee_decision] == "charge"
+
     ensure_admin_may_approve!(@wire, amount_cents: @wire.usd_amount_cents)
     ensure_legal_entity_payable!(@wire, classification: params[:classification])
 
-    @wire.send_wire!
+    @wire.with_lock do
+      raise ArgumentError, "This wire has already been processed." unless @wire.may_mark_approved?
 
-    if params[:charge_fee] == "1"
-      disbursement = DisbursementService::Create.new(
-        name: "Low-value wire transfer fee",
-        destination_event_id: EventMappingEngine::EventIds::HACK_CLUB_BANK,
-        source_event_id: @wire.event.id,
-        amount: Wire::SMALL_WIRE_FEE_AMOUNT_CENTS / 100.0,
-        requested_by_id: current_user.id,
-        fronted: @wire.event.plan.front_disbursements_enabled?,
-        transfer_type: "transfer"
-      ).run
+      if charge_fee
+        charge_small_wire_fee!(fee_event)
+      elsif fee_chargeable
+        @wire.local_hcb_code.comments.create!(content: "Made an exception: didn't charge the #{helpers.render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} fee for this wire under #{helpers.render_money Wire::MINIMUM_AMOUNT_CENTS}.", user: current_user, admin_only: true)
+      end
 
-      disbursement.comments.create!(content: "This #{helpers.render_money(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)} fee covers the cost of sending a wire under $500: #{ledger_item_url(@wire.ledger_item)}", user: current_user)
+      @wire.send_wire!(small_wire_fee_charged: charge_fee)
     end
 
     redirect_to wire_process_admin_path(@wire), flash: { success: "Thanks for approving that wire." }
@@ -104,6 +109,33 @@ class WiresController < ApplicationController
   end
 
   private
+
+  def unchargeable_fee_message(fee_event)
+    reason = if fee_event.nil?
+               "it has no organization to charge the fee to"
+             elsif !@wire.below_minimum?
+               "it's at least #{helpers.render_money Wire::MINIMUM_AMOUNT_CENTS}, so there's no fee"
+             else
+               "#{fee_event.name}'s fee is waived"
+             end
+
+    "This wire wasn't sent: #{reason}. Reload the page and try again."
+  end
+
+  def charge_small_wire_fee!(fee_event)
+    disbursement = DisbursementService::Create.new(
+      name: "Low-value wire transfer fee",
+      destination_event_id: EventMappingEngine::EventIds::HACK_CLUB_BANK,
+      source_event_id: fee_event.id,
+      amount: Wire::SMALL_WIRE_FEE_AMOUNT_CENTS / 100.0,
+      requested_by_id: current_user.id,
+      fronted: fee_event.plan.front_disbursements_enabled?,
+      transfer_type: "transfer"
+    ).run
+
+    wire_link = @wire.reimbursement_payout_holding.present? ? reimbursement_report_url(@wire.reimbursement_payout_holding.report) : ledger_item_url(@wire.ledger_item)
+    disbursement.comments.create!(content: "This #{helpers.render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} fee covers the cost of sending a wire under #{helpers.render_money Wire::MINIMUM_AMOUNT_CENTS}: #{wire_link}", user: current_user)
+  end
 
   def wire_params
     permitted = params.require(:wire).permit(
