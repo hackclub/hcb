@@ -5,7 +5,7 @@
 <% timeframes = BreakdownEngine.timeframes_for(event, years: !hq_without_reader_access?(event)) %>
 <% timeframe = params[:timeframe].presence_in(timeframes - ["All time"]) %>
 <%= turbo_frame_tag "insights", class: "contents" do %>
-  <div class="flex justify-between items-center mb-2 mt-10">
+  <div class="flex justify-between items-center mt-10">
     <h2 class="my-0 px-0">Insights</h2>
     <% if timeframes.size > 1 %>
       <div data-controller="menu" data-menu-append-to-value="#tags-chart">
