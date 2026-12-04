@@ -84,6 +84,11 @@ module Reimbursement
 
       event :mark_sent do
         transitions from: :settled, to: :sent
+        after do
+          # Logged on the report, since this holding belongs to the reimbursement
+          # clearing organization rather than the report's.
+          report.create_activity(key: "reimbursement_report.reimbursed", owner: report.user, recipient: report.user, event_id: report.event&.id)
+        end
       end
 
       event :mark_failed do

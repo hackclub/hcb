@@ -143,6 +143,7 @@ module Reimbursement
             ReimbursementMailer.with(report: self).review_requested.deliver_later
             create_activity(key: "reimbursement_report.review_requested", owner: user, recipient: reviewer.presence || event, event_id: event.id)
           else
+            create_activity(key: "reimbursement_report.submitted", owner: user, recipient: event, event_id: event.id)
             expenses.pending.each do |expense|
               expense.mark_approved!
             end
@@ -168,17 +169,24 @@ module Reimbursement
             expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen?
           end
         end
-        after do
+        after do |options = {}|
+          # Fetched first so a missing approver fails before anything is sent.
+          approved_by = options.fetch(:approved_by)
           ReimbursementMailer.with(report: self).reimbursement_approved.deliver_later
-          create_activity(key: "reimbursement_report.approved", owner: user)
+          create_activity(key: "reimbursement_report.approved", owner: approved_by, recipient: user, event_id: event&.id)
           reimburse!
         end
       end
 
       event :mark_rejected do
         transitions from: [:draft, :submitted, :reimbursement_requested], to: :rejected
-        after do |skip_mailer: false|
-          ReimbursementMailer.with(report: self).rejected.deliver_later unless skip_mailer
+        # AASM passes event arguments as one positional hash, which a block won't
+        # unpack into keyword arguments, so read them from `options` instead.
+        after do |options = {}|
+          track_activity = options.fetch(:track_activity, true)
+          rejected_by = options.fetch(:rejected_by) if track_activity
+          ReimbursementMailer.with(report: self).rejected.deliver_later unless options[:skip_mailer]
+          create_activity(key: "reimbursement_report.rejected", owner: rejected_by, recipient: user, event_id: event&.id) if track_activity
         end
       end
 
@@ -196,6 +204,9 @@ module Reimbursement
 
       event :mark_reversed do
         transitions from: :reimbursed, to: :reversed
+        after do
+          create_activity(key: "reimbursement_report.reversed", owner: user, recipient: user, event_id: event&.id)
+        end
       end
     end
 
@@ -452,7 +463,7 @@ module Reimbursement
 
         transfer.local_hcb_code.comments.create!(content: "Created from reimbursement report #{Rails.application.routes.url_helpers.reimbursement_report_url(hashid)}", user: User.system_user)
 
-        mark_rejected!(skip_mailer: true)
+        mark_rejected!(skip_mailer: true, track_activity: false)
 
         transfer
       end
