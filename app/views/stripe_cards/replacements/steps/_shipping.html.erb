@@ -6,7 +6,8 @@
                flow.shipping_address
              else
                { name: stripe_card.user.full_name, line1: source&.address_line1, line2: source&.address_line2, city: source&.address_city,
-                 state: source&.address_state, postal_code: source&.address_postal_code }
+                 state: source&.address_state, postal_code: source&.address_postal_code
+}
              end %>
 <% field_id = ->(field) { flow.dom_id("shipping_#{field}") } %>
 <% states = ISO3166::Country["US"].subdivisions.map { |code, subdivision| [subdivision.name, code] }.sort %>
