@@ -59,19 +59,19 @@
 
       <%# Show what is (or will be) paid, never amounts extracted from the contractor's own upload %>
       <section class="details break-words">
-        <div style="grid-template-columns: 7rem auto;">
-          <strong style="font-weight: 600;">Amount</strong>
+        <div class="!grid-cols-[7rem_auto]">
+          <strong class="!font-bold">Amount</strong>
           <%= render_money @invoice.amount_cents %>
         </div>
         <%# Matches the amount column on the contractor's page: the payout's real total once it's sent, an estimate until then %>
         <% if (ledger_item = @invoice.payment&.current_attempt&.payout&.ledger_item).present? %>
-          <div style="grid-template-columns: 7rem auto;">
-            <strong style="font-weight: 600;">Paid</strong>
+          <div class="!grid-cols-[7rem_auto]">
+            <strong class="!font-bold">Paid</strong>
             <%= render_money ledger_item.amount_cents.abs %>
           </div>
         <% elsif !@invoice.rejected? && !@invoice.canceled? && (fee_details = @invoice.estimated_fee_details).present? %>
-          <div style="grid-template-columns: 7rem auto;">
-            <strong style="font-weight: 600;">Est. fee</strong>
+          <div class="!grid-cols-[7rem_auto]">
+            <strong class="!font-bold">Est. fee</strong>
             <span>
               <%= render_money fee_details[:amount_cents] %>
               <span class="text-sm muted">(<%= fee_details[:reason] %>)</span>
@@ -79,35 +79,35 @@
           </div>
         <% end %>
         <% if @invoice.period_label %>
-          <div style="grid-template-columns: 7rem auto;">
-            <strong style="font-weight: 600;">Period</strong>
+          <div class="!grid-cols-[7rem_auto]">
+            <strong class="!font-bold">Period</strong>
             <%= @invoice.period_label %>
           </div>
         <% end %>
-        <div style="grid-template-columns: 7rem auto;">
-          <strong style="font-weight: 600;">Rate</strong>
+        <div class="!grid-cols-[7rem_auto]">
+          <strong class="!font-bold">Rate</strong>
           <%= "#{render_money @position.rate_cents}#{@position.rate_suffix}" %>
         </div>
-        <div style="grid-template-columns: 7rem auto;">
-          <strong style="font-weight: 600;">Submitted</strong>
+        <div class="!grid-cols-[7rem_auto]">
+          <strong class="!font-bold">Submitted</strong>
           <%= relative_timestamp @invoice.created_at %>
         </div>
         <%# An organizer may submit on the contractor's behalf, so name whoever uploaded it %>
         <% if (submitter = @receipts.first&.user).present? %>
-          <div style="grid-template-columns: 7rem auto;">
-            <strong style="font-weight: 600;">Submitted by</strong>
+          <div class="!grid-cols-[7rem_auto]">
+            <strong class="!font-bold">Submitted by</strong>
             <%= user_mention submitter %>
           </div>
         <% end %>
         <% if @invoice.reviewed_by.present? %>
-          <div style="grid-template-columns: 7rem auto;">
-            <strong style="font-weight: 600;">Reviewed by</strong>
+          <div class="!grid-cols-[7rem_auto]">
+            <strong class="!font-bold">Reviewed by</strong>
             <%= user_mention @invoice.reviewed_by %>
           </div>
         <% end %>
         <% if @invoice.payment.present? %>
-          <div style="grid-template-columns: 7rem auto;">
-            <strong style="font-weight: 600;">Payment</strong>
+          <div class="!grid-cols-[7rem_auto]">
+            <strong class="!font-bold">Payment</strong>
             <%= link_to @invoice.payment.state_text, payment_path(@invoice.payment) %>
           </div>
         <% end %>
