@@ -127,6 +127,17 @@ RSpec.describe UsersHelper, type: :helper do
       expect(helper.show_wrapped_nudge?(other)).to be(false)
     end
 
+    # Contractors can be paid through HCB without belonging to an organization.
+    it "nudges a contractor who has been paid through HCB" do
+      contractor = create(:user)
+      payee = create(:payee, legal_entity: create(:legal_entity_user, user: contractor).legal_entity)
+      create(:payment, :successful, payee:)
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(contractor)).to be(true)
+    end
+
     it "doesn't nudge when signed out" do
       Flipper.enable(:bank_wrapped)
       Flipper.enable(:bank_wrapped_discoverability)
