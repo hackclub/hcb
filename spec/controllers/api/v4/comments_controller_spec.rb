@@ -79,4 +79,50 @@ RSpec.describe Api::V4::CommentsController do
       expect(response).to have_http_status(:created)
     end
   end
+
+  describe "#destroy" do
+    let(:event) { create(:event) }
+    let(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
+    let(:author) { create(:user) }
+    let!(:comment) { create(:comment, commentable: hcb_code, user: author) }
+
+    before { create(:organizer_position, user: author, event:) }
+
+    def delete_comment(viewer:, scopes: "")
+      token = create(:api_token, user: viewer, scopes:)
+      request.headers["Authorization"] = "Bearer #{token.token}"
+      delete(:destroy, params: { id: comment.public_id }, as: :json)
+    end
+
+    it "lets the author delete their own comment" do
+      delete_comment(viewer: author)
+
+      expect(response).to have_http_status(:ok)
+      expect(comment.reload).to be_deleted
+    end
+
+    it "returns 403 for another member of the organization" do
+      other_member = create(:user)
+      create(:organizer_position, user: other_member, event:)
+
+      delete_comment(viewer: other_member)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(comment.reload).not_to be_deleted
+    end
+
+    it "lets an admin delete someone else's comment when the token carries admin:comments:write" do
+      delete_comment(viewer: create(:user, access_level: :admin), scopes: "admin:comments:write")
+
+      expect(response).to have_http_status(:ok)
+      expect(comment.reload).to be_deleted
+    end
+
+    it "returns 403 for an admin whose token carries only admin:comments:read" do
+      delete_comment(viewer: create(:user, access_level: :admin), scopes: "admin:comments:read")
+
+      expect(response).to have_http_status(:forbidden)
+      expect(comment.reload).not_to be_deleted
+    end
+  end
 end
