@@ -32,6 +32,7 @@ import './modal'
 
 import { Turbo } from '@hotwired/turbo-rails'
 window.Turbo = Turbo
+import './turbo_frame_abort'
 
 // Runs the `data-herb-*` actions and state in our reactive views. It
 // follows Turbo visits, frames and streams on its own.

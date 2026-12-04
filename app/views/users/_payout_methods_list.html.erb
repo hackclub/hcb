@@ -39,8 +39,6 @@
   </div>
 
   <%= modal "Add method", id: "add_payout_method_modal", class: "py", data: { controller: "turbo-frame-modal", action: "turbo:submit-end->turbo-frame-modal#submitEnd" } do %>
-    <div style="padding: 0 20px 20px;">
-      <%= render "users/payout_form/form", user:, legal_entity:, creating: true, attempted: (create_error ? attempted : nil) %>
-    </div>
+    <%= render "users/payout_form/add_method_form", user:, legal_entity:, attempted: (create_error ? attempted : nil) %>
   <% end %>
 </div>
