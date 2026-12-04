@@ -8,7 +8,7 @@
 
 <% content_for(:nav) do %>
   <% if !@event&.demo_mode? %>
-    <%= render partial: "ledger/items/create_tag", locals: { button: false } %>
+    <%= render "ledger/items/create_tag" %>
   <% end %>
 
   <nav class="dock flex mt-4 font-medium">

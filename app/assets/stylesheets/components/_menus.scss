@@ -197,7 +197,9 @@
   }
 }
 
+// `> turbo-frame > a`: a menu whose items load on open (ledger/items/_lazy_tag_menu_content)
 .menu__content > a,
+.menu__content > turbo-frame > a,
 .menu__action,
 .dropdown-button__menu label {
   &:not(.dropdown-button__menu label) {
@@ -254,6 +256,7 @@
 }
 
 .menu__content--compact > a,
+.menu__content--compact > turbo-frame > a,
 .menu__content--compact .menu__action {
   padding: 0.25rem 0.5rem !important;
 }

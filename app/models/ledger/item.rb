@@ -222,6 +222,13 @@ class Ledger
       expense_payout_receipts || super
     end
 
+    # The event owning the item's primary ledger, directly or through its card
+    # grant: the one whose tags the item may carry. Not `event`, which
+    # Receiptable and Comment duck-type with `try(:event)`.
+    def primary_event
+      primary_ledger&.event || primary_ledger&.card_grant&.event
+    end
+
     # Tags are event-scoped. When this item is remapped to a different event, any
     # tag belonging to an event it no longer touches is orphaned (hidden on the
     # new org's event-filtered views and impossible to remove via `toggle_tag`),
@@ -231,7 +238,7 @@ class Ledger
     def prune_tags_outside_event!
       reload
 
-      event = primary_ledger&.event || primary_ledger&.card_grant&.event
+      event = primary_event
       return if event.nil?
 
       ledger_item_tags.where.not(tag_id: event.tags.select(:id)).delete_all

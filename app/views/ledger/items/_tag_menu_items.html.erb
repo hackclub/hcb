@@ -1,0 +1,42 @@
+<%# locals: (item:, event:, can_create_tag:) %>
+
+<%#
+  The items of an item's "+ Add tag" menu: the event's tags (each a toggle,
+  with a delete button for someone who may delete tags) and the "Create tag"
+  link. Rendered in place on the ledger item page (ledger/items/_tags_detail)
+  and the HCB code page (hcb_codes/_tags), and on open for a ledger row
+  (Ledger::ItemsController#tag_menu).
+
+  The "Create tag" link opens the create_tag modal that events/_nav renders for
+  the page's event, so `can_create_tag` is false on a page without one (the
+  receipt bin, which lists charges across orgs): it offers only the event's
+  existing tags, with no divider under them.
+%>
+<% tags = event.tags.to_a %>
+<%# Every tag is the event's, so whoever may delete one may delete them all %>
+<% can_destroy = tags.any? && policy(tags.first).destroy? %>
+<% item_counts = can_destroy ? Tag.ledger_item_counts(tags) : {} %>
+<% tagged = item.tags.to_set %>
+<% tags.each do |tag| %>
+  <div class="flex items-center" data-tag="<%= tag.hashid %>">
+    <%= button_to ledger_item_toggle_tag_path(item), params: { tag_id: tag.hashid }, class: "menu__action #{tag_dom_id(item, tag, "_toggle")}", form_class: "flex-auto", form: { "data-turbo" => "true" } do %>
+      <%= render partial: "ledger/items/tag_icon", locals: { tag: } %>
+      <%= tag.label %>
+      <%= "✓" if tagged.include?(tag) %>
+    <% end %>
+    <% if can_destroy %>
+      <%= button_to event_tag_path(event, tag), class: "menu__action", method: :delete, title: "Delete this tag", form: { "data-turbo" => "true", "data-turbo-confirm" => tag.removal_confirmation_message(item_counts.fetch(tag.id, 0)), "data-turbo-confirm-danger" => true } do %>
+        <%= inline_icon "delete", size: 18, style: "margin: 0" %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>
+<% if can_create_tag %>
+  <% if tags.any? %>
+    <div class="menu__divider tags__divider"></div>
+  <% end %>
+  <%= link_to "#", class: "menu__input", data: { modal: "create_tag", controller: "set-field", action: "set-field#set menu#close", set_field_input_value: "create_tag_ledger_item_id", set_field_content_value: item.hashid } do %>
+    <%= inline_icon "plus", size: 15 %>
+    Create tag
+  <% end %>
+<% end %>
