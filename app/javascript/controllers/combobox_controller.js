@@ -1,8 +1,12 @@
 // Autocomplete combobox rendered by `ComboboxHelper#combobox_tag`. Searches
 // `urlValue` (`?q=&page=`, returning `[{ value, label, sublabel, badge, disabled }]`
 // in relevance order) and mirrors the chosen value into a hidden field.
+// An option with `placeholder: true` (like "New sponsor…") is a choice rather
+// than a name: once picked it shows as the placeholder, so it can't be edited
+// as text, and the empty field keeps it.
 
 import { Controller } from '@hotwired/stimulus'
+import { autoUpdate } from '@floating-ui/dom'
 
 // must equal the value of `PAGE_SIZE` in app/controllers/concerns/combobox_searchable.rb
 const PAGE_SIZE = 25
@@ -14,6 +18,7 @@ export default class extends Controller {
     selected: String,
     label: String,
     badge: String,
+    placeholder: Boolean,
   }
 
   initialize() {
@@ -29,15 +34,16 @@ export default class extends Controller {
     this.hasMore = false
     this.loading = false
     this.currentQuery = ''
+    this.defaultPlaceholder = this.inputTarget.placeholder
 
     if (this.selectedValue) {
-      this.selectedLabel = this.labelValue
       this.selectedOption = {
         value: this.selectedValue,
         label: this.labelValue,
         badge: this.badgeValue,
+        placeholder: this.placeholderValue,
       }
-      this.inputTarget.value = this.labelValue
+      this.showSelection(this.selectedOption)
       this.hiddenTarget.value = this.selectedValue
     } else {
       this.selectedLabel = ''
@@ -59,6 +65,7 @@ export default class extends Controller {
     document.removeEventListener('turbo:before-cache', this.onBeforeCache)
     clearTimeout(this.debounce)
     clearTimeout(this.blurTimeout)
+    this.stopFloating()
     this.debounce = null
     this.pending = false
     this.afterSearch = null
@@ -203,7 +210,11 @@ export default class extends Controller {
 
   open() {
     this.dismissed = false
-    if (this.query === this.selectedLabel && this.selectedOption) {
+    if (
+      this.query === this.selectedLabel &&
+      this.selectedOption &&
+      !this.selectedOption.placeholder
+    ) {
       this.inputTarget.select()
       this.options = [this.selectedOption]
       this.hasMore = false
@@ -368,16 +379,32 @@ export default class extends Controller {
     this.selectedValue = option.value
     this.labelValue = option.label
     this.badgeValue = option.badge ?? ''
-    this.selectedLabel = option.label
     this.selectedOption = option
     this.hiddenTarget.value = option.value
-    this.inputTarget.value = option.label
+    this.showSelection(option)
     this.hide()
     this.dispatch('change', { detail: { option } })
   }
 
+  // Shows `option` in the field: its label as text, or as the placeholder.
+  showSelection(option) {
+    const asPlaceholder = Boolean(option?.placeholder)
+    this.selectedLabel = option && !asPlaceholder ? option.label : ''
+    this.inputTarget.value = this.selectedLabel
+    this.inputTarget.placeholder = asPlaceholder
+      ? option.label
+      : this.defaultPlaceholder
+    this.inputTarget.classList.toggle('combobox__input--chosen', asPlaceholder)
+  }
+
   finalize() {
     const current = this.query
+    // Also keeps a placeholder option, whose label is empty.
+    if (current === this.selectedLabel && this.selectedOption) {
+      this.hiddenTarget.value = this.selectedValue
+      this.inputTarget.value = this.selectedLabel
+      return
+    }
     if (current === '') return this.clear()
     if (current === this.selectedLabel) {
       this.hiddenTarget.value = this.selectedValue
@@ -396,9 +423,8 @@ export default class extends Controller {
 
   clear() {
     this.selectedValue = ''
-    this.selectedLabel = ''
     this.selectedOption = null
-    this.inputTarget.value = ''
+    this.showSelection(null)
     this.hiddenTarget.value = ''
     this.renderBadge()
     this.dispatch('change', { detail: { option: null } })
@@ -523,9 +549,45 @@ export default class extends Controller {
   }
 
   show() {
-    if (!this.isOpen) this.place()
+    if (!this.isOpen) {
+      this.place()
+      this.startFloating()
+    }
     this.listboxTarget.removeAttribute('hidden')
     this.inputTarget.setAttribute('aria-expanded', 'true')
+  }
+
+  // A modal clips what overflows it, so there the list is fixed to the
+  // viewport instead, following the field as the modal scrolls or resizes.
+  // (Modals are untransformed once open, so fixed means the viewport.)
+  startFloating() {
+    if (this.stopAutoUpdate || !this.element.closest('dialog')) return
+    this.stopAutoUpdate = autoUpdate(this.element, this.listboxTarget, () =>
+      this.float()
+    )
+  }
+
+  float() {
+    const field = this.element.getBoundingClientRect()
+    const gap =
+      0.2 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const up = this.listboxTarget.classList.contains('combobox__listbox--up')
+    Object.assign(this.listboxTarget.style, {
+      position: 'fixed',
+      // Above a scrolling modal's sticky header and footer
+      zIndex: 1013,
+      left: `${field.left}px`,
+      width: `${field.width}px`,
+      top: up ? 'auto' : `${field.bottom + gap}px`,
+      bottom: up
+        ? `${document.documentElement.clientHeight - field.top + gap}px`
+        : 'auto',
+    })
+  }
+
+  stopFloating() {
+    this.stopAutoUpdate?.()
+    this.stopAutoUpdate = null
   }
 
   place() {
@@ -554,6 +616,7 @@ export default class extends Controller {
 
   hide() {
     this.dismissed = true
+    this.stopFloating()
     this.listboxTarget.setAttribute('hidden', '')
     this.inputTarget.setAttribute('aria-expanded', 'false')
     this.inputTarget.removeAttribute('aria-activedescendant')

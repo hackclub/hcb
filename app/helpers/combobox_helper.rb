@@ -10,7 +10,7 @@ module ComboboxHelper
     input_id = input_options.delete(:id) || name.to_s.gsub(/\W+/, "_").delete_suffix("_")
 
     listbox_id = "#{input_id}_listbox"
-    value, label, badge = combobox_selection(selected)
+    value, label, badge, placeholder = combobox_selection(selected)
 
     input = tag.input(
       type: "text", id: input_id, role: "combobox", class: "combobox__input",
@@ -26,6 +26,7 @@ module ComboboxHelper
       combobox_selected_value: value,
       combobox_label_value: label,
       combobox_badge_value: badge,
+      combobox_placeholder_value: placeholder.presence,
       **data.except(:controller)
     }
 
@@ -58,7 +59,7 @@ module ComboboxHelper
   def combobox_selection(selected)
     case selected
     when nil then []
-    when Hash then selected.symbolize_keys.values_at(:value, :label, :badge)
+    when Hash then selected.symbolize_keys.values_at(:value, :label, :badge, :placeholder)
     else [selected.id, combobox_display(selected), combobox_badge(selected)]
     end
   end
