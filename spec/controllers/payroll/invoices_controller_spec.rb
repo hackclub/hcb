@@ -256,37 +256,28 @@ RSpec.describe Payroll::InvoicesController do
       end
     end
 
-    context "as the contractor" do
-      let(:contractor) { create(:user) }
-
-      before do
-        create(:legal_entity_user, legal_entity:, user: contractor)
-        create_session(contractor, verified: true)
-      end
-
-      it "shows the invoice and its comments, without the organization's navigation or review actions" do
-        Comment.create!(commentable: invoice, user: organizer, content: "Could you add the dates to this?")
-
-        get :show, params: { id: invoice.hashid }
-
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to include("$5,000.00")
-        expect(response.body).to include("Could you add the dates to this?")
-        expect(response.body).to include(payroll_invoice_comments_path(invoice))
-        expect(response.body).to include("Back to My Pay")
-        expect(response.body).not_to include(payroll_position_path(position))
-        expect(response.body).not_to include(event_path(event))
-        expect(response.body).not_to include(approve_payroll_invoice_path(invoice))
-      end
-    end
-
-    it "is not visible to users outside the organization" do
-      create_session(create(:user), verified: true)
+    it "shows the organization's comments on the invoice" do
+      create_session(organizer, verified: true)
+      Comment.create!(commentable: invoice, user: organizer, content: "Hours look right, waiting on the dates")
 
       get :show, params: { id: invoice.hashid }
 
-      expect(response).to redirect_to(root_path)
-      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(response.body).to include("Hours look right, waiting on the dates")
+      expect(response.body).to include(payroll_invoice_comments_path(invoice))
+    end
+
+    it "is not visible to users outside the organization, including the contractor" do
+      contractor = create(:user)
+      create(:legal_entity_user, legal_entity:, user: contractor)
+
+      [create(:user), contractor].each do |user|
+        create_session(user, verified: true)
+
+        get :show, params: { id: invoice.hashid }
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      end
     end
 
     it "sends signed-out visitors to sign in" do

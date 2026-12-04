@@ -105,7 +105,7 @@ RSpec.describe "Contractor invoice review", type: :system do
       expect(Payment.count).to eq(0)
     end
 
-    it "leaves a comment for the contractor on the invoice" do
+    it "leaves a comment on the invoice" do
       invoice = create_invoice("Week 1 hours")
       open_invoice(invoice)
 

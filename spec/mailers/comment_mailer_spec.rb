@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe CommentMailer do
   describe "#notification" do
-    it "sends a comment on a contractor's invoice to the contractor and the organizers handling it" do
+    it "sends a comment on a contractor's invoice to the organizers handling it, never the contractor" do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
       event = create(:event, name: "Daydream")
       manager = create(:user, full_name: "Manager Person", email: "manager@example.com")
@@ -13,18 +13,21 @@ RSpec.describe CommentMailer do
       contractor = create(:user, full_name: "Contractor Person", email: "contractor@example.com")
       create(:legal_entity_user, legal_entity:, user: contractor)
       payee = create(:payee, event:, legal_entity:)
+      reviewer = create(:user, full_name: "Reviewer Person", email: "reviewer@example.com")
+      create(:organizer_position, event:, user: reviewer, role: :manager)
       position = create(:payroll_position, payee:, manager:, aasm_state: :onboarded)
       invoice = position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date)
-      comment = Comment.create!(commentable: invoice, user: manager, content: "Could you add the dates?")
+      invoice.mark_rejected!(reviewer)
+      comment = Comment.create!(commentable: invoice, user: manager, content: "Rejected: the dates are outside the contract.")
 
       mail = described_class.with(comment:).notification
 
-      expect(mail.bcc).to eq(["contractor@example.com"])
+      expect(mail.bcc).to eq(["reviewer@example.com"])
       expect(mail.subject).to eq("New comment on Hours.")
-      expect(mail.body.encoded).to include("Could you add the dates?")
+      expect(mail.body.encoded).to include("Rejected: the dates are outside the contract.")
       expect(mail.body.encoded).to include(payroll_invoice_url(invoice, anchor: "comment-#{comment.hashid}"))
 
-      reply = Comment.create!(commentable: invoice, user: contractor, content: "Done!")
+      reply = Comment.create!(commentable: invoice, user: reviewer, content: "Agreed.")
       expect(described_class.with(comment: reply).notification.bcc).to eq(["manager@example.com"])
     end
 

@@ -10,11 +10,11 @@ module Payroll
       contractor? || on_behalf?
     end
 
-    # Anyone who can see the contractor's page can see its invoices, and so can
-    # the contractor: the page holds the comment thread between them and the
-    # organization, even though they can't see the rest of the contractor's page.
+    # Anyone who can see the contractor's page can see its invoices. The
+    # contractor themselves sees their invoices from My Pay instead, and never
+    # the page, which holds the organization's own comment thread about them.
     def show?
-      payee? || Payroll::PositionPolicy.new(user, record.payroll_position).show?
+      Payroll::PositionPolicy.new(user, record.payroll_position).show?
     end
 
     def on_behalf?

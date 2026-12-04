@@ -46,26 +46,31 @@ RSpec.describe CommentsController do
     before { allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL)) }
 
     def post_comment
-      post(:create, params: { payroll_invoice_id: invoice.hashid, comment: { commentable_type: "Payroll::Invoice", commentable_id: invoice.id, content: "Added the dates." } })
+      post(:create, params: { payroll_invoice_id: invoice.hashid, comment: { commentable_type: "Payroll::Invoice", commentable_id: invoice.id, content: "Looks right." } })
     end
 
-    it "lets the contractor comment, even though they aren't in the organization" do
-      contractor = create(:user)
-      create(:legal_entity_user, legal_entity:, user: contractor)
-      create_session(contractor, verified: true)
+    it "lets an organizer comment" do
+      organizer = create(:user)
+      create(:organizer_position, event:, user: organizer)
+      create_session(organizer, verified: true)
 
       post_comment
 
       expect(response).to redirect_to(payroll_invoice_path(invoice))
-      expect(invoice.comments.sole).to have_attributes(user: contractor, content: "Added the dates.")
+      expect(invoice.comments.sole).to have_attributes(user: organizer, content: "Looks right.")
     end
 
-    it "denies users outside the organization" do
-      create_session(create(:user), verified: true)
+    it "denies the contractor being paid, along with anyone else outside the organization" do
+      contractor = create(:user)
+      create(:legal_entity_user, legal_entity:, user: contractor)
 
-      post_comment
+      [contractor, create(:user)].each do |user|
+        create_session(user, verified: true)
 
-      expect(response).to redirect_to(root_path)
+        post_comment
+
+        expect(response).to redirect_to(root_path)
+      end
       expect(invoice.comments).to be_empty
     end
   end

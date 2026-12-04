@@ -140,20 +140,12 @@ module Payroll
       nil
     end
 
-    # The contractor's side of the thread: members of the payee's legal entity,
-    # plus the person the payee was invited as if they haven't joined it yet.
-    def contractor_users
-      payee = payroll_position.payee
-      User.where(id: payee.legal_entity&.users&.select(:id)).or(User.where(email: payee.email))
-    end
-
-    # Everyone with a stake in the invoice hears about new comments: the
-    # contractor, the organizers handling it, and anyone already in the thread.
-    # Admin-only comments stay between the auditors among them.
+    # The thread is the organization's: the contractor never sees it, so they
+    # aren't told about it either. The organizers handling the invoice and
+    # anyone already in the thread hear about new comments; admin-only comments
+    # stay between the auditors among them.
     def comment_recipients_for(comment)
-      users = contractor_users.to_a
-      users << payroll_position.manager
-      users << reviewed_by
+      users = [payroll_position.manager, reviewed_by]
       users += comments.map(&:user)
       users += comments.flat_map(&:mentioned_users)
 
@@ -163,7 +155,7 @@ module Payroll
     end
 
     def comment_mentionable(current_user: nil)
-      (event.users + contractor_users + comments.includes(:user).map(&:user)).uniq
+      (event.users + comments.includes(:user).map(&:user)).uniq
     end
 
     def comment_mailer_subject

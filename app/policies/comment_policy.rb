@@ -57,9 +57,6 @@ class CommentPolicy < ApplicationPolicy
       end
     elsif record.commentable.is_a?(Event)
       user_list = []
-    elsif record.commentable.is_a?(Payroll::Invoice)
-      # The contractor isn't a member of the organization paying them
-      user_list = record.commentable.event.users + record.commentable.contractor_users
     else
       user_list = record.commentable.event.users
     end

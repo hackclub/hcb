@@ -175,7 +175,7 @@
         </thead>
         <tbody>
           <% @invoices.each do |invoice| %>
-            <tr class="clickable">
+            <tr>
               <td><span class="badge ml-0 bg-<%= invoice.state_color %>"><%= invoice.aasm_state.humanize %></span></td>
               <td><%= format_date invoice.created_at %></td>
               <td><strong><%= invoice.event.name %></strong></td>
@@ -183,12 +183,9 @@
                 <%= invoice.name %>
               </td>
               <td class="nowrap"><%= invoice.period_label || tag.span("—", class: "muted") %></td>
+              <td class="text-right"><%= render_money invoice.amount_cents %></td>
               <td class="text-right">
-                <%= render_money invoice.amount_cents %>
-                <%= link_to "", payroll_invoice_path(invoice), class: "stretched-link", aria: { label: "View invoice #{invoice.name}" }, data: { turbo_frame: "_top" } %>
-              </td>
-              <td class="text-right">
-                <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted relative z-10", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
+                <%= button_to "Cancel", cancel_payroll_invoice_path(invoice), class: "btn btn-small bg-muted", data: { turbo_confirm: "Cancel this invoice? #{invoice.event.name} will no longer be able to review it." } %>
               </td>
             </tr>
           <% end %>
@@ -235,8 +232,9 @@
             <td><%= payment.event.name %></td>
             <td style="max-width: 25ch;">
               <div class="overflow-hidden truncate" title="<%= payment.purpose %>"><%= payment.purpose %></div>
-              <% if payment.payroll_invoice.present? %>
-                <%= link_to "View invoice", payroll_invoice_path(payment.payroll_invoice), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>
+              <% invoice_receipt = payment.payroll_invoice&.receipts&.first %>
+              <% if invoice_receipt&.file&.attached? %>
+                <%= link_to "View invoice", url_for(invoice_receipt.file), class: "muted text-xs relative z-10", data: { turbo_frame: "_top" } %>
               <% end %>
             </td>
             <td class="text-right">
