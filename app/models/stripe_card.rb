@@ -65,6 +65,11 @@ class StripeCard < ApplicationRecord
 
   has_paper_trail
 
+  # Activities are logged by hand from `freeze!`, `defrost!`, `cancel!` and
+  # StripeCardService::Create. Cards are saved on every Stripe sync, so
+  # `tracked` callbacks would flood the feed.
+  include PublicActivity::Model
+
   validate :within_card_limit, on: :create
   validates :subledger, uniqueness: true, allow_nil: true
 
@@ -227,22 +232,36 @@ class StripeCard < ApplicationRecord
     return if frozen?
 
     StripeService::Issuing::Card.update(self.stripe_id, status: :inactive)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     self.last_frozen_by = frozen_by
     save!
+    record_activity("frozen", owner: frozen_by) if frozen?
   end
 
-  def defrost!
+  # Activating a physical card for the first time also goes through here.
+  # That isn't an unfreeze, so the activation flows pass `log_activity: false`.
+  def defrost!(defrosted_by: nil, log_activity: true)
+    was_frozen = frozen?
+
     StripeService::Issuing::Card.update(self.stripe_id, status: :active)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
+    record_activity("defrosted", owner: defrosted_by) if log_activity && was_frozen && active?
     card_grant.update(one_time_use: false) if card_grant&.one_time_use
   end
 
-  def cancel!
+  def cancel!(canceled_by: nil, log_activity: true)
+    was_canceled = canceled?
+
     StripeService::Issuing::Card.update(self.stripe_id, status: :canceled)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
+    # Cancelling the grant cancels this card again, which logs nothing
+    # because it's already cancelled.
+    record_activity("cancelled", owner: canceled_by) if log_activity && !was_canceled && canceled?
     card_grant.cancel! if card_grant&.active?
   end
 
@@ -336,9 +355,10 @@ class StripeCard < ApplicationRecord
         # force a refresh of the cache; otherwise, the card will be marked as
         # lost in shipping again since stripe_obj is cached
         @stripe_obj = nil
-        self.cancel!
+        self.cancel!(log_activity: false)
 
-        # `cancel!` calls `sync_from_stripe!`, so there is no need to continue
+        # `cancel!` calls `sync_from_stripe!`, so there is no need to continue.
+        # Changes picked up from Stripe never log activities.
         return self
       end
       self.stripe_shipping_address_city = stripe_obj[:shipping][:address][:city]
@@ -412,6 +432,18 @@ class StripeCard < ApplicationRecord
   end
 
   private
+
+  # `owner` defaults to HCB. It's looked up only when tracking is on, so
+  # callers that never log don't need the system user to exist. This runs
+  # after the card has changed on Stripe and here, so a failure is reported
+  # rather than raised; otherwise the caller would say the change failed.
+  def record_activity(action, owner:)
+    return unless public_activity_enabled?
+
+    Rails.error.handle do
+      create_activity(key: "stripe_card.#{action}", owner: owner || User.system_user, recipient: user, event_id:)
+    end
+  end
 
   def canonical_transaction_hcb_codes
     @canonical_transaction_hcb_codes ||= canonical_transactions.pluck(:hcb_code)

@@ -1,0 +1,10 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<% if activity.trackable.present? %>
+  <% by_hcb = activity.owner_id == User::SYSTEM_USER_ID %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card: activity.trackable, hide_owner: by_hcb } do %>
+    <%= "HCB" if by_hcb %> unfroze <%= render "public_activity/stripe_card/card", activity:, current_user: %>
+  <% end %>
+<% end %>

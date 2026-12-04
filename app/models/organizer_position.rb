@@ -67,7 +67,11 @@ class OrganizerPosition < ApplicationRecord
   after_update :opt_in_to_reimbursement_reviews, if: -> { role_previously_changed?(to: :manager) }
   after_update :opt_out_of_reimbursement_reviews, if: -> { role_previously_changed?(from: :manager) }
 
-  before_save -> { stripe_cards.active.find_each(&:freeze!) }, if: -> { will_save_change_to_role?(to: :reader) }
+  # Set by whoever changes the role, so the cards frozen below are credited
+  # to them in the activity feed instead of HCB.
+  attr_accessor :role_changed_by
+
+  before_save -> { stripe_cards.active.find_each { |card| card.freeze!(frozen_by: role_changed_by || User.system_user) } }, if: -> { will_save_change_to_role?(to: :reader) }
 
   def tourable_options
     {
