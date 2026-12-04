@@ -41,6 +41,20 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_no_text("SMALL COFFEE")
   end
 
+  it "filters the ledger by a date range from the calendar in the menu" do
+    click_on "Date"
+
+    # Inline: the menu is the popover, so the calendar shows without focusing a field
+    expect(page).to have_css("button[aria-label='Previous month']")
+    fill_in "start", with: "2020-01-01"
+    fill_in "end", with: "2020-01-31"
+    click_on "Filter transactions"
+
+    expect(page).to have_current_path(/start=2020-01-01/)
+    expect(page).to have_current_path(/end=2020-01-31/)
+    expect(page).to have_no_text("SMALL COFFEE")
+  end
+
   it "shows the unfiltered ledger again on Back after a popover was opened and closed" do
     page.driver.browser.keyboard.type(:escape) # closes the menu the setup opened
     click_on "TEST DONATION"
