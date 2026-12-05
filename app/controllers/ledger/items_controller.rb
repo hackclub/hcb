@@ -92,6 +92,15 @@ class Ledger
       render partial: "ledger/items/memo/stream", locals: { item: @item }, formats: :turbo_stream
     end
 
+    def tag_menu
+      authorize @item, :toggle_tag?
+
+      @tag_event = @item.primary_ledger&.event || @item.primary_ledger&.card_grant&.event
+      return head :not_found if @tag_event.demo_mode?
+
+      @event = @tag_event if params[:create_tag] == "true"
+    end
+
     def toggle_tag
       tag = Tag.find_by_hashid!(params[:tag_id])
       @event = tag.event
