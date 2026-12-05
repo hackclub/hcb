@@ -13,6 +13,7 @@ class Receipt
 
       owner = User.find_by(id: attributes["receipt_owner_id"])
       return unless owner && Flipper.enabled?(:receipt_matching_shadow, owner)
+      return if ::ReceiptService::MatchLog.reversed_match_request?(attributes["client_unique_id"])
 
       Coolhand.feedback_service.create_feedback(attributes.except("receipt_owner_id").symbolize_keys, raise_on_error: true)
     rescue Coolhand::Error => e

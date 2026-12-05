@@ -32,7 +32,7 @@ Everything is an Ahoy event (the app's generic event log, so no new tables), wri
 - **A shadow run** ("Receipt match run"): what each path picked, the offered IDs, whether the Ruby pick was offered, whether the picks agreed when comparable, any error, and the id of the model's request.
 - **What people do with a suggestion**: accepted, ignored, reversed, attached by hand, the receipt deleted from the bin, and the suggested memo kept, declined, or edited. Early actions without a previous model answer are recorded immediately and sent when an answer is available. A bin deletion is neutral rather than evidence of a bad match.
 
-Exclude post-reversal human feedback from evaluation: actions still refer to the latest completed run, which may predate the reversal if a new comparison is pending or skipped.
+After a receipt is moved back to the bin, its match actions and comparisons stay in Ahoy and no further match feedback goes to Coolhand, including previously queued match feedback. This avoids attributing decisions to the previous run until actions and runs share a suggestion-generation ID.
 
 A receipt's events outlive it. Ahoy events have no foreign key to cascade from, and nothing should: a receipt deleted from the bin is itself an event, recorded once the receipt is gone, and the run it answers stays so the deletion can be scored against what the model picked. Deleting the run along with the receipt would drop exactly the receipts nobody wanted from the evaluation.
 
@@ -42,7 +42,7 @@ A receipt's events outlive it. Ahoy events have no foreign key to cascade from, 
 
 - **To look at results:** the workloads are `ReceiptService::Match#call` (the model) and `ReceiptService::Extract.features` (the baseline's reading).
 - **Feedback on the model's request:** Squishling compares the Ruby result (creator `squishling`), and `ReceiptService::MatchFeedback` sends what people did (creator `hcb-user:…`) via `Receipt::SendMatchFeedbackJob`. Neither sends corrections naming a charge the model was not offered. A lost send costs a data point and nothing else.
-- **Feedback on the suggested memo** goes to the extraction request.
+- **Feedback on the suggested memo** goes to the extraction request. The transaction memo editor skips feedback when multiple receipts are attached; the rename still saves. Accept and Accept-with-memo identify the receipt directly.
 
 Requests are matched to feedback by `client_unique_id`, and neither id holds personal data:
 

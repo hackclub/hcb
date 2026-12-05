@@ -58,7 +58,7 @@ module ReceiptService
 
     def enqueue_shadow(candidates, ruby_result)
       Receipt::ShadowMatchJob.perform_later(@receipt.id, candidates, ruby_result)
-    rescue ActiveJob::EnqueueError, RedisClient::Error => e
+    rescue ActiveJob::EnqueueError, RedisClient::Error, ConnectionPool::TimeoutError => e
       Rails.error.report(e, handled: true, context: { receipt_id: @receipt.id })
     end
 

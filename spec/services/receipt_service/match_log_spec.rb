@@ -64,6 +64,28 @@ RSpec.describe ReceiptService::MatchLog do
       expect(match_events.sole).to have_attributes(name: "Receipt auto-attached")
     end
 
+    it "keeps post-reversal actions local even when a later shadow run has completed" do
+      described_class.record!(receipt:, kind: "reversed", ledger_item: picked)
+      create_match_run(receipt:, llm: picked)
+
+      expect { described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked) }
+        .not_to have_enqueued_job(Receipt::SendMatchFeedbackJob)
+      expect(match_events.last).to have_attributes(name: "Receipt suggestion accepted")
+      expect(match_events.last.properties).not_to have_key("awaiting_shadow")
+    end
+
+    it "keeps pending actions local when a reversal happens before the first shadow run completes" do
+      match_runs.delete_all
+      Flipper.enable_actor(:receipt_matching_shadow, user)
+      accepted = described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked)
+      expect(accepted.properties).to include("awaiting_shadow" => true)
+
+      described_class.record!(receipt:, kind: "reversed", ledger_item: picked)
+
+      expect { create_match_run(receipt:, llm: picked) }.not_to have_enqueued_job(Receipt::SendMatchFeedbackJob)
+      expect(accepted.reload.properties).not_to have_key("awaiting_shadow")
+    end
+
     it "records an event that says nothing about the model's answer, without sending feedback" do
       other = create(:ledger_item)
 

@@ -110,6 +110,18 @@ RSpec.describe "Receipt matching with Coolhand" do
     expect(JSON.parse(feedback["revised_output"])).to include("ledger_item_id" => ledger_item.public_id) # the Ruby matcher's pick
   end
 
+  it "captures the shadow run after reversal without sending comparison feedback" do
+    stub_request(:post, "https://api.openai.com/v1/responses").to_return(status: 200, body: model_reply(nil), headers: { "Content-Type" => "application/json" })
+    ReceiptService::MatchLog.record!(receipt:, kind: "reversed", ledger_item:)
+
+    run_match
+    Coolhand.flush
+
+    expect(match_runs.sole.properties).to include("agreed" => false)
+    expect(coolhand_logs.size).to eq(1)
+    expect(coolhand_feedback).to be_empty
+  end
+
   it "does not capture unrelated requests to the same provider endpoint" do
     url = "https://api.openai.com/v1/responses"
     stub_request(:post, url).to_return(status: 200, body: model_reply(nil), headers: { "Content-Type" => "application/json" })

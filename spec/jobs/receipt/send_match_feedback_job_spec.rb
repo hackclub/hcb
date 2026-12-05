@@ -28,6 +28,18 @@ RSpec.describe Receipt::SendMatchFeedbackJob do
       .with({ client_unique_id: "receipt-match:abc.1", sentiment: "like", creator_type: "human" }, raise_on_error: true)
   end
 
+  it "drops queued match feedback after a reversal without dropping memo feedback" do
+    receipt = create_bin_receipt(user: owner)
+    run = create_match_run(receipt:, llm: create(:ledger_item))
+    ReceiptService::MatchLog.record!(receipt:, kind: "reversed")
+
+    described_class.perform_now(attributes.merge("client_unique_id" => run["request_id"]))
+    expect(feedback_service).not_to have_received(:create_feedback)
+
+    described_class.perform_now(attributes.merge("client_unique_id" => "receipt-extract:#{receipt.id}"))
+    expect(feedback_service).to have_received(:create_feedback).once
+  end
+
   it "reports a send Coolhand doesn't accept, without retrying or failing" do
     error = Coolhand::Error.new("the log failed to send")
     allow(feedback_service).to receive(:create_feedback).and_raise(error)

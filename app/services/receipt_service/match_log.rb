@@ -72,8 +72,15 @@ module ReceiptService
     end
 
     def self.comparable_request?(call_id, request_id)
+      return false if reversed_match_request?(call_id)
+
       Ahoy::Event.where(name: RUN)
                  .where("properties @> ?", { call_id:, request_id:, ruby_pick_offered: true }.to_json).exists?
+    end
+
+    def self.reversed_match_request?(request_id)
+      receipt_id = request_id.to_s[CALL_ID_PATTERN, 1]
+      receipt_id && reversed?(receipt_id.to_i)
     end
 
     # Records what someone did, and sends it to Coolhand as feedback when it says something about an LLM request: a
@@ -85,16 +92,17 @@ module ReceiptService
     def self.record!(receipt:, kind:, ledger_item: nil, human: true, user: nil, memo: nil)
       kind = kind.to_s
       memo_event = kind.in?(MEMO_KINDS)
-      run = latest_run(receipt) unless memo_event
+      local_only = !memo_event && (kind == "reversed" || reversed?(receipt.id))
+      run = latest_run(receipt) unless memo_event || local_only
       if memo_event
         return unless receipt.data_extracted? && receipt.suggested_memo.present?
-      elsif run.nil? && !Flipper.enabled?(:receipt_matching_shadow, receipt.user)
+      elsif !local_only && run.nil? && !Flipper.enabled?(:receipt_matching_shadow, receipt.user)
         return
       end
 
       actor = user || receipt.user
       properties = { receipt_id: receipt.id, ledger_item_id: ledger_item&.id, human: }
-      properties[:awaiting_shadow] = true unless memo_event || run
+      properties[:awaiting_shadow] = true unless memo_event || local_only || run
       event = Ahoy::Event.create!(name: NAMES.fetch(kind), user_id: actor.id, time: Time.current,
                                   properties:)
 
@@ -102,7 +110,7 @@ module ReceiptService
         # A run may have finished between the first lookup and the event insert.
         complete_pending_event!(event, receipt, latest_run(receipt))
       elsif human
-        send_feedback(kind:, receipt:, run:, ledger_item:, user: actor, memo:)
+        send_feedback(kind:, receipt:, run:, ledger_item:, user: actor, memo:) unless local_only
       end
       event
     rescue => e
@@ -126,8 +134,13 @@ module ReceiptService
     private_class_method :complete_pending_event!
 
     def self.send_feedback(**arguments)
-      owner = arguments.fetch(:receipt).user
-      return if arguments.fetch(:kind).in?(MEMO_KINDS) && (!owner || !Flipper.enabled?(:receipt_matching_shadow, owner))
+      receipt = arguments.fetch(:receipt)
+      owner = receipt.user
+      if arguments.fetch(:kind).in?(MEMO_KINDS)
+        return unless owner && Flipper.enabled?(:receipt_matching_shadow, owner)
+      elsif reversed?(receipt.id)
+        return
+      end
 
       feedback = MatchFeedback.for(**arguments)
       Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys.merge("receipt_owner_id" => owner.id)) if owner && feedback.present?
@@ -140,8 +153,10 @@ module ReceiptService
       memo = memo.to_s.strip
       return if ledger_item.nil? || memo.blank? || previous_memo.present? || memo == displayed_memo.to_s.strip
 
-      receipt = ledger_item.receipts.where.not(suggested_memo: [nil, ""]).order(:id).last
-      return if receipt.nil?
+      receipts = ledger_item.receipts.limit(2).to_a
+      return unless receipts.one?
+
+      receipt = receipts.first
 
       if memo == receipt.suggested_memo
         record!(receipt:, kind: "memo_accepted", ledger_item:, user:)
@@ -164,6 +179,11 @@ module ReceiptService
       Ahoy::Event.where(name: names).where("properties @> ?", { receipt_id: receipt.id }.to_json)
     end
     private_class_method :for_receipt
+
+    def self.reversed?(receipt_id)
+      Ahoy::Event.where(name: NAMES.fetch("reversed")).where("properties @> ?", { receipt_id: }.to_json).exists?
+    end
+    private_class_method :reversed?
 
   end
 

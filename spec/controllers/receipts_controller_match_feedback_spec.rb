@@ -34,6 +34,7 @@ RSpec.describe ReceiptsController, type: :controller do
     expect(receipt.reload.receiptable).to be_nil
     expect(match_events.last).to have_attributes(name: "Receipt match reversed")
     expect(match_events.last.properties).to include("ledger_item_id" => ledger_item.id)
+    expect(Receipt::SendMatchFeedbackJob).not_to have_been_enqueued
   end
 
   it "records a receipt deleted from the bin, and still sends the feedback, though the receipt is gone" do

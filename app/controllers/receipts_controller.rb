@@ -223,7 +223,9 @@ class ReceiptsController < ApplicationController
     else
       success = @receipt.update(receiptable: nil)
     end
-    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "reversed", ledger_item: @receiptable, user: current_user) if success && @receiptable.is_a?(Ledger::Item)
+    if success && @receiptable.present?
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "reversed", ledger_item: (@receiptable if @receiptable.is_a?(Ledger::Item)), user: current_user)
+    end
     Receipt::SuggestPairingsJob.perform_later(@receipt, resuggestion: true) if success && @receiptable.present?
 
     respond_to do |format|
