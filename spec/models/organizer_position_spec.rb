@@ -29,6 +29,18 @@ RSpec.describe OrganizerPosition, type: :model do
     end
   end
 
+  describe ".role_at_least?" do
+    it "denies visitors without looking up organizer positions" do
+      event = build_stubbed(:event)
+      expect(event).not_to receive(:organizer_positions)
+      expect(event).not_to receive(:ancestor_organizer_positions)
+
+      [:reader, :member, :manager].each do |role|
+        expect(described_class.role_at_least?(nil, event, role)).to be(false)
+      end
+    end
+  end
+
   describe "reimbursement reviewer opt-ins" do
     it "follow the manager role" do
       position = create(:organizer_position, role: :member)
