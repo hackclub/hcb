@@ -94,5 +94,19 @@ RSpec.describe "Event ledger running balance", type: :request do
       expect(content.at_css("form[action='#{event_tag_path(event, tag)}']")).to be_present
       expect(content.text).to include("Create tag")
     end
+
+    it "checks tag menu permission once for all rows with the same owner" do
+      first = mapped_item(amount_cents: -3_00, memo: "snacks", datetime: Date.new(2024, 1, 2))
+      second = mapped_item(amount_cents: -5_00, memo: "drinks", datetime: Date.new(2024, 1, 3))
+      expect_any_instance_of(Ledger::ItemPolicy).to receive(:toggle_tag?).once.and_call_original
+
+      get event_ledger_path(event)
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML5(response.body)
+      [first, second].each do |item|
+        expect(page.at_css("template[data-menu-target='content'] #tag_menu_ledger_item_#{item.id}")).to be_present
+      end
+    end
   end
 end
