@@ -132,6 +132,27 @@ RSpec.describe "Receipt matching with Coolhand" do
     expect(coolhand_logs).to be_empty
   end
 
+  it "exports validation feedback only before reversal, while still capturing rejected requests afterward" do
+    stub_request(:post, "https://api.openai.com/v1/responses")
+      .to_return(status: 200, body: model_reply("unoffered"), headers: { "Content-Type" => "application/json" })
+
+    run_match
+    Coolhand.flush
+    expect(ReceiptMatchingCoolhandAgent.drain(timeout: 5)).to be(true)
+    expect(coolhand_feedback).not_to be_empty
+    expect(coolhand_feedback.first.fetch("llm_request_log_feedback")["explanation"]).to include("ledger_item_id must identify an offered candidate")
+    logged_requests = coolhand_logs.size
+    feedback_count = coolhand_feedback.size
+
+    ReceiptService::MatchLog.record!(receipt:, kind: "reversed", ledger_item:)
+    run_match
+    Coolhand.flush
+    expect(ReceiptMatchingCoolhandAgent.drain(timeout: 5)).to be(true)
+
+    expect(coolhand_logs.size).to be > logged_requests
+    expect(coolhand_feedback.size).to eq(feedback_count)
+  end
+
   it "only captures baseline OCR when the receipt owner is in the cohort" do
     completion = { choices: [{ message: { content: { transaction_memo: "Stickers" }.to_json } }] }.to_json
     stub_request(:post, "https://api.openai.com/v1/chat/completions")

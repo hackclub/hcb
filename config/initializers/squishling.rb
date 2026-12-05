@@ -21,6 +21,13 @@ class ReceiptMatchingCoolhandAgent < Squishling::OuterLoopAgents::Coolhand
     super
   end
 
+  def invalid_output(rejection)
+    return unless self.class.available?
+    return if rejection.label == "ReceiptService::Match#call" && ReceiptService::MatchLog.reversed_match_request?(rejection.call_id)
+
+    super
+  end
+
 end
 
 Squishling.configure do |config|
