@@ -84,6 +84,8 @@ export default class extends Controller {
     if (!window.matchMedia('(min-width: 1024px)').matches) return
 
     event.preventDefault()
+    // Lets a collapsed sidebar peek open so the field can take focus.
+    this.dispatch('reveal')
     this.inputTarget.focus()
     this.inputTarget.select()
   }
