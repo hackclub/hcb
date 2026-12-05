@@ -8,6 +8,9 @@ export default class extends Controller {
     placeholderEnd: { type: String, default: 'YYYY-MM-DD' },
     nameStart: String,
     nameEnd: String,
+    // The id of an element inside the filter form this picker belongs to. The
+    // menu clones the picker out of the form, so it can't find the form itself.
+    formAnchor: String,
   }
 
   connect() {
@@ -383,6 +386,23 @@ export default class extends Controller {
   }
 
   submitFilter() {
+    const form = this.hasFormAnchorValue
+      ? document.getElementById(this.formAnchorValue)?.closest('form')
+      : null
+
+    // Inside a filter form, submit the whole form so the other filters'
+    // current (possibly unsaved) values go along with the dates.
+    if (form) {
+      const setAll = (name, value) =>
+        form
+          .querySelectorAll(`[name="${CSS.escape(name)}"]`)
+          .forEach(input => (input.value = value))
+      setAll(this.nameStartValue, this.#formatDate(this.start))
+      setAll(this.nameEndValue, this.#formatDate(this.end))
+      form.requestSubmit()
+      return
+    }
+
     const params = new URLSearchParams()
 
     if (this.start)
