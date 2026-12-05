@@ -959,12 +959,6 @@ class EventsController < ApplicationController
 
   def reimbursements
     authorize @event
-    @total = @event.reimbursement_reports.to_calculate_total.where(currency: "USD").includes(:payout_holding).sum(&:amount_cents)
-    @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(&:amount_cents)
-    @total += Money.from_cents(@event.reimbursement_reports.pending.where.not(currency: "USD").sum(&:cached_wise_transfer_quote_amount)).cents
-    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(&:amount_cents)
-    @pending = @total - @reimbursed
-
     @format_reports_with_currency = @event.reimbursement_reports.where.not(currency: "USD").exists?
 
     @reports = @event.reimbursement_reports.visible
@@ -977,6 +971,14 @@ class EventsController < ApplicationController
     @reports = @reports.where("reimbursement_reports.created_at <= ?", params[:created_before]) if params[:created_before].present?
     @reports = @reports.where("reimbursement_reports.created_at >= ?", params[:created_after]) if params[:created_after].present?
     @reports = @reports.order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
+
+    usd_reports = @event.reimbursement_reports.to_calculate_total.where(currency: "USD").to_a
+    @amount_cents_by_report_id = Reimbursement::Report.amount_cents_by_report_id((usd_reports + @reports.to_a).uniq)
+    @total = usd_reports.sum { |report| @amount_cents_by_report_id.fetch(report.id) }
+    @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(&:amount_cents)
+    @total += Money.from_cents(@event.reimbursement_reports.pending.where.not(currency: "USD").sum(&:cached_wise_transfer_quote_amount)).cents
+    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(&:amount_cents)
+    @pending = @total - @reimbursed
 
     @filter_options = [
       { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },

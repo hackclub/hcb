@@ -678,6 +678,23 @@ RSpec.describe EventsController do
   describe "#reimbursements" do
     render_views
 
+    it "shows filtered report amounts without filtering the organization total" do
+      manager = create(:user)
+      event = create(:event)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create_session(manager, verified: true)
+      draft = create(:reimbursement_report, event:, name: "Office supplies")
+      submitted = create(:reimbursement_report, event:, name: "Workshop expenses", aasm_state: :submitted)
+      create(:reimbursement_expense, report: draft, value: 12.34)
+      create(:reimbursement_expense, report: submitted, value: 5)
+
+      get(:reimbursements, params: { event_id: event.slug, status: "draft" })
+
+      expect(response.body).to include("Office supplies", "$12.34")
+      expect(Nokogiri::HTML5(response.body).at_css(".statset .stat__value").text.strip).to eq("17.34")
+      expect(response.body).not_to include("Workshop expenses")
+    end
+
     it "only asks for a reviewer if the organization lets submitters pick one" do
       manager = create(:user)
       event = create(:event)

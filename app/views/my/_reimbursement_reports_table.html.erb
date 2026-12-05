@@ -1,4 +1,4 @@
-<%# locals: (reports:) %>
+<%# locals: (reports:, amount_cents_by_report_id:) %>
 
 <%# Each section of My reimbursements is its own table. A fixed layout keeps their columns lined up: Report takes the leftover width, everything else is pinned. %>
 <article class="table-container">
@@ -36,7 +36,7 @@
             <%= report.event&.name || "None" %>
           </td>
           <td>
-            <%= report.amount.format %>
+            <%= Money.from_cents(amount_cents_by_report_id.fetch(report.id), report.currency).format %>
           </td>
           <td class="text-right">
             <%= format_date report.created_at %>

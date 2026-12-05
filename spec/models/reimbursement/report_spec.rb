@@ -56,6 +56,27 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe ".amount_cents_by_report_id" do
+    it "matches individual totals for all expenses, approved expenses, caps, and empty reports" do
+      draft = create(:reimbursement_report)
+      capped = create(:reimbursement_report, aasm_state: :reimbursement_requested, maximum_amount_cents: 500)
+      foreign = create(:reimbursement_report, aasm_state: :reimbursement_approved, maximum_amount_cents: 500, currency: "CAD")
+      empty = create(:reimbursement_report, aasm_state: :reimbursement_requested)
+
+      [draft, capped, foreign].each do |report|
+        create(:reimbursement_expense, report:, value: 10, aasm_state: :approved)
+        create(:reimbursement_expense, report:, value: 6)
+        create(:reimbursement_expense, report:, value: 3, aasm_state: :approved, type: Reimbursement::Expense::Fee.name)
+        create(:reimbursement_expense, report:, value: 4, aasm_state: :approved).update_column(:deleted_at, Time.current)
+      end
+
+      reports = [draft, capped, foreign, empty]
+      totals = described_class.amount_cents_by_report_id(reports)
+      expect(totals).to eq(draft.id => 1600, capped.id => 500, foreign.id => 1000, empty.id => 0)
+      expect(totals).to eq(reports.index_by(&:id).transform_values(&:amount_cents))
+    end
+  end
+
   describe ".search" do
     let!(:report) do
       user = create(:user, full_name: "Orpheus Dinosaur", email: "orpheus@hackclub.com")

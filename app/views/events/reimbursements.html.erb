@@ -56,7 +56,7 @@
         </tr>
         </thead>
         <tbody>
-          <% @reports.order(created_at: :desc).each do |report| %>
+          <% @reports.each do |report| %>
             <tr class="clickable">
               <td>
                 <% if report.status_description %>
@@ -75,7 +75,7 @@
                 <%= user_mention report.user %>
               </td>
               <td class="text-right">
-                <%= report.amount.format(with_currency: @format_reports_with_currency) %>
+                <%= Money.from_cents(@amount_cents_by_report_id.fetch(report.id), report.currency).format(with_currency: @format_reports_with_currency) %>
               </td>
               <td class="text-right">
                 <%= format_date report.created_at %>

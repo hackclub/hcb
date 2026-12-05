@@ -147,6 +147,7 @@ class MyController < ApplicationController
     @reports = reimbursement_sections.fetch(@section)
                                      .order(created_at: :desc)
                                      .includes(:user, :event, :payout_holding)
+    @amount_cents_by_report_id = Reimbursement::Report.amount_cents_by_report_id(@reports.to_a)
   end
 
   def reimbursements_icon

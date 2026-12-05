@@ -273,15 +273,29 @@ module Reimbursement
     end
 
     def amount_cents
-      return amount_to_reimburse_cents if reimbursement_requested? || reimbursement_approved? || reimbursed?
+      return amount_to_reimburse_cents if amount_uses_approved_expenses?
 
       expenses.to_sum.sum(:amount_cents)
     end
 
-    def amount_to_reimburse_cents
-      return [expenses.approved.to_sum.sum(:amount_cents), maximum_amount_cents].min if maximum_amount_cents && currency == "USD"
+    def amount_uses_approved_expenses?
+      reimbursement_requested? || reimbursement_approved? || reimbursed?
+    end
 
-      expenses.approved.to_sum.sum(:amount_cents)
+    def amount_to_reimburse_cents(approved_expense_cents = expenses.approved.to_sum.sum(:amount_cents))
+      return [approved_expense_cents, maximum_amount_cents].min if maximum_amount_cents && currency == "USD"
+
+      approved_expense_cents
+    end
+
+    def self.amount_cents_by_report_id(reports)
+      approved_only, all_expenses = reports.partition(&:amount_uses_approved_expenses?)
+      sums = Expense.to_sum.where(reimbursement_report_id: all_expenses.map(&:id)).group(:reimbursement_report_id).sum(:amount_cents)
+      approved_sums = Expense.approved.to_sum.where(reimbursement_report_id: approved_only.map(&:id)).group(:reimbursement_report_id).sum(:amount_cents)
+
+      all_expenses.to_h { |report| [report.id, sums.fetch(report.id, 0)] }.merge(
+        approved_only.to_h { |report| [report.id, report.amount_to_reimburse_cents(approved_sums.fetch(report.id, 0))] }
+      )
     end
 
     def fees_charged_cents

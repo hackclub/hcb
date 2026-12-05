@@ -257,6 +257,19 @@ RSpec.describe MyController do
     end
   end
 
+  describe "GET #reimbursements_section" do
+    it "renders amounts for the current user's report rows" do
+      user = sign_in_verified
+      report = create(:reimbursement_report, user:, name: "Workshop materials")
+      create(:reimbursement_expense, report:, value: 9.87)
+      create(:reimbursement_report, user:, name: "Empty report")
+
+      get :reimbursements_section, params: { section: "mine" }
+
+      expect(response.body).to include("Workshop materials", "$9.87", "Empty report", "$0.00")
+    end
+  end
+
   describe "GET #inbox" do
     render_views(false)
 

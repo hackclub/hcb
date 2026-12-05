@@ -1,6 +1,6 @@
 <%= turbo_frame_tag :"my_reimbursements_#{@section}" do %>
   <% if @reports.present? %>
-    <%= render "my/reimbursement_reports_table", reports: @reports %>
+    <%= render "my/reimbursement_reports_table", reports: @reports, amount_cents_by_report_id: @amount_cents_by_report_id %>
   <% else %>
     <%= blankslate "No reports found!" %>
   <% end %>
