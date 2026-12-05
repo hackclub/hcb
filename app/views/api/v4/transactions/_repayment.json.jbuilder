@@ -6,7 +6,7 @@
 # see (a transfer from elsewhere), so its id is only shown when visible.
 side = lambda do |items|
   json.array! items do |item|
-    visible = item.hcb_code.present? && policy(item).show?
+    visible = repayment_item_visible?(item)
     json.id(visible ? item.hcb_code.public_id : nil)
     json.transfer item.linked_object_type.in?(["Disbursement::Outgoing", "Disbursement::Incoming"])
   end

@@ -19,7 +19,7 @@ object_shape(json, disbursement) do
 
   # The repaid expense is in the destination, which the viewer may not see.
   json.repays disbursement.repaid_ledger_items do |item|
-    visible = item.hcb_code.present? && policy(item).show?
+    visible = repayment_item_visible?(item)
     json.id(visible ? item.hcb_code.public_id : nil)
   end
 
