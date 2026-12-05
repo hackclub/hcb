@@ -97,6 +97,29 @@ RSpec.describe Api::V4::TransactionsController do
 
       expect(paged_ids).to eq(all_ids)
     end
+
+    it "paginates pending and settled legacy transactions without changing totals or order" do
+      pending = create_card_authorization.local_hcb_code
+      create_transaction(memo: "Another settled transaction")
+
+      all = with_engine(false) { get :index, params: { id: event.public_id }, format: :json }
+      all_ids = all.fetch("data").pluck("id")
+      expect(all_ids.first).to eq(pending.public_id)
+      expect(all_ids.size).to eq(3)
+
+      after = nil
+      paged_ids = 3.times.map do |index|
+        get :index, params: { id: event.public_id, limit: 1, after: }.compact, format: :json
+        body = response.parsed_body
+        expect(body["total_count"]).to eq(3)
+        expect(body["has_more"]).to eq(index < 2)
+        after = body.fetch("data").sole.fetch("id")
+      end
+
+      expect(paged_ids).to eq(all_ids)
+      get :index, params: { id: event.public_id, after: }, format: :json
+      expect(response.parsed_body).to include("total_count" => 3, "has_more" => false, "data" => [])
+    end
   end
 
   describe "#missing_receipt" do

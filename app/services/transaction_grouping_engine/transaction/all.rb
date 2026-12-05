@@ -25,6 +25,35 @@ module TransactionGroupingEngine
         all(limit:)
       end
 
+      def page(limit:, after_hcb_code: nil)
+        cursor = ActiveRecord::Base.connection.quote(after_hcb_code)
+        query = <<~SQL
+          WITH ranked AS (
+            SELECT grouped.*, ROW_NUMBER() OVER (ORDER BY #{grouped_order}) AS position
+            FROM (#{canonical_transactions_grouped_sql(ordered: false, include_ids: false)}) grouped
+          ), metadata AS (
+            SELECT COUNT(*) AS total_count, MIN(position) FILTER (WHERE hcb_code = #{cursor}) AS cursor_position
+            FROM ranked
+          )
+          SELECT metadata.*, page.*, #{transaction_ids_sql("page")}
+          FROM metadata
+          LEFT JOIN LATERAL (
+            SELECT * FROM ranked
+            WHERE position > COALESCE(metadata.cursor_position, 0)
+            ORDER BY position
+            LIMIT #{Integer(limit)}
+          ) page ON TRUE
+          ORDER BY page.position
+        SQL
+        rows = ActiveRecord::Base.connection.select_all(query).to_a
+        metadata = rows.first
+        {
+          total_count: metadata.fetch("total_count"),
+          cursor_found: after_hcb_code.nil? || metadata["cursor_position"].present?,
+          transactions: rows.filter_map { |row| build(row) if row["position"] }
+        }
+      end
+
       def daily_activity
         query = <<~SQL
           SELECT date, SUM(amount_cents) AS amount_cents, COUNT(*) AS transaction_count
@@ -191,9 +220,20 @@ module TransactionGroupingEngine
         "#{joins.join(" ")} where #{sanitized_conditions}"
       end
 
-      def canonical_transactions_grouped_sql(ordered: true)
+      def grouped_order
+        "#{@order_by == :mapped_at ? 'mapped_at' : 'date'} desc, pt_ids[1] desc, ct_ids[1] desc"
+      end
+
+      def transaction_ids_sql(table)
+        <<~SQL
+          (select array_to_json(array_agg(id order by date desc, id desc)) from canonical_pending_transactions where id = any(#{table}.pt_ids)) as canonical_pending_transaction_ids,
+          (select array_to_json(array_agg(id order by date desc, id desc)) from canonical_transactions where id = any(#{table}.ct_ids)) as canonical_transaction_ids
+        SQL
+      end
+
+      def canonical_transactions_grouped_sql(ordered: true, include_ids: true)
         order_by_mapped_at = @order_by == :mapped_at
-        order = "order by #{order_by_mapped_at ? "mapped_at" : "date"} desc, pt_ids[1] desc, ct_ids[1] desc" if ordered
+        order = "order by #{grouped_order}" if ordered
 
         pt_group_sql = <<~SQL
           select
@@ -290,8 +330,7 @@ module TransactionGroupingEngine
             ,q1.amount::float
             #{order_by_mapped_at ? ",q1.mapped_at" : ""}
             ,q1.date
-            ,(select array_to_json(array_agg(id order by date desc, id desc)) from canonical_pending_transactions where id = any(q1.pt_ids)) as canonical_pending_transaction_ids
-            ,(select array_to_json(array_agg(id order by date desc, id desc)) from canonical_transactions where id = any(q1.ct_ids)) as canonical_transaction_ids
+            #{",#{transaction_ids_sql("q1")}" if include_ids}
           from (
             #{pt_group_sql}
             union

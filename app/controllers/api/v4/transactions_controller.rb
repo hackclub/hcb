@@ -15,21 +15,7 @@ module Api
 
         return index_from_ledger if ledger_engine?
 
-        @settled_transactions = TransactionGroupingEngine::Transaction::All.new(**filters).run
-        @pending_transactions = PendingTransactionEngine::PendingTransaction::All.new(**filters).run
-
-        TransactionGroupingEngine::Transaction::FilterTypePreloader.new(
-          settled_transactions: @settled_transactions,
-          type: params[:type]
-        ).run!
-
-        type_results = ::EventsController.filter_transaction_type(params[:type], settled_transactions: @settled_transactions, pending_transactions: @pending_transactions)
-        @settled_transactions = type_results[:settled_transactions]
-        @pending_transactions = type_results[:pending_transactions]
-
-        @total_count = @pending_transactions.count + @settled_transactions.count
-        cursor_hcb_code = HcbCode.find_by_public_id(params[:after])&.hcb_code if params[:after].present?
-        @transactions = paginate_cursor(@pending_transactions + @settled_transactions) { |tx| tx.hcb_code == cursor_hcb_code ? params[:after] : nil }
+        @transactions = legacy_transaction_page
 
         if @transactions.any?
           page_settled = @transactions.select { |tx| tx.is_a?(CanonicalTransactionGrouped) }
@@ -123,6 +109,38 @@ module Api
       private
 
       LEDGER_PENDING_RANK = "(CASE WHEN ledger_items.status = 'pending' THEN 0 ELSE 1 END)"
+
+      def legacy_transaction_page
+        transaction_filters = filters
+        grouping = TransactionGroupingEngine::Transaction::All.new(**transaction_filters)
+        pending = PendingTransactionEngine::PendingTransaction::All.new(**transaction_filters).run
+        cursor_hcb_code = HcbCode.find_by_public_id(params[:after])&.hcb_code if params[:after].present?
+
+        if params[:type].present? || !pagination_limit.positive? || (params[:after] && cursor_hcb_code.nil?)
+          settled = grouping.run
+          TransactionGroupingEngine::Transaction::FilterTypePreloader.new(settled_transactions: settled, type: params[:type]).run!
+          transactions = ::EventsController.filter_transaction_type(params[:type], settled_transactions: settled, pending_transactions: pending)
+          return paginate_cursor(transactions[:pending_transactions] + transactions[:settled_transactions]) do |tx|
+            params[:after] if tx.hcb_code == cursor_hcb_code
+          end
+        end
+
+        limit = pagination_limit
+        pending_cursor = pending.index { |tx| tx.hcb_code == cursor_hcb_code } if cursor_hcb_code
+        if cursor_hcb_code && pending_cursor.nil?
+          pending_page = []
+          settled_cursor = cursor_hcb_code
+        else
+          pending_page = pending.drop(pending_cursor ? pending_cursor + 1 : 0).first(limit + 1)
+        end
+        settled_page = grouping.page(limit: [limit + 1 - pending_page.size, 0].max, after_hcb_code: settled_cursor)
+        raise ArgumentError, "After parameter '#{params[:after]}' not found" unless settled_page.fetch(:cursor_found)
+
+        @total_count = pending.size + settled_page.fetch(:total_count)
+        page = pending_page + settled_page.fetch(:transactions)
+        @has_more = page.size > limit
+        page.first(limit)
+      end
 
       def index_from_ledger
         limit = pagination_limit
