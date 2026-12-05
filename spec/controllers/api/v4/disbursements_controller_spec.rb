@@ -61,6 +61,27 @@ RSpec.describe Api::V4::DisbursementsController do
         repay(repaid_transaction_id: expense.local_hcb_code.public_id)
 
         expect(response).to have_http_status(:bad_request)
+        expect(response.parsed_body["messages"]).to eq(["That transaction can no longer be repaid."])
+        expect(Disbursement.count).to eq(0)
+      end
+
+      it "won't repay a transaction that doesn't exist" do
+        repay(repaid_transaction_id: "txn_doesnotexist")
+
+        expect(response).to have_http_status(:bad_request)
+        expect(response.parsed_body["messages"]).to eq(["That transaction can no longer be repaid."])
+        expect(Disbursement.count).to eq(0)
+      end
+
+      it "won't repay a transaction from another organization, even one the user can see" do
+        # The user is a member of the source, so this checks the lookup is
+        # limited to the recipient's expenses, not to what the user can see.
+        elsewhere = create(:canonical_transaction, event: source_event, amount_cents: -100_00)
+
+        repay(repaid_transaction_id: elsewhere.local_hcb_code.public_id)
+
+        expect(response).to have_http_status(:bad_request)
+        expect(response.parsed_body["messages"]).to eq(["That transaction can no longer be repaid."])
         expect(Disbursement.count).to eq(0)
       end
 

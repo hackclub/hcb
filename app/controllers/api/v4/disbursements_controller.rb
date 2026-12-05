@@ -19,10 +19,17 @@ module Api
 
         if transfer_type == "repayment"
           authorize @disbursement, :repay?
-          # Looked up among the destination's own expenses, so an id from
-          # elsewhere is treated as missing rather than revealed.
-          repaid_hcb_code = HcbCode.find_by_public_id(params[:repaid_transaction_id]) if params[:repaid_transaction_id].present?
-          repaid_ledger_item = Repayment.unrepaid_ledger_items(@destination_event).find_by(id: repaid_hcb_code.ledger_item_id) if repaid_hcb_code&.ledger_item_id
+
+          # Leaving the id out is the service's error ("Choose the transactions
+          # you're repaying"). An id that's given but isn't one of the
+          # destination's unrepaid expenses gets the same error whether it's
+          # made up, already repaid or from another organization, so it
+          # doesn't reveal what exists elsewhere. Same as the web.
+          if params[:repaid_transaction_id].present?
+            repaid_hcb_code = HcbCode.find_by_public_id(params[:repaid_transaction_id])
+            repaid_ledger_item = Repayment.unrepaid_ledger_items(@destination_event).find_by(id: repaid_hcb_code.ledger_item_id) if repaid_hcb_code&.ledger_item_id
+            raise DisbursementService::Create::UserError, "That transaction can no longer be repaid." if repaid_ledger_item.nil?
+          end
         end
 
         @disbursement = DisbursementService::Create.new(
