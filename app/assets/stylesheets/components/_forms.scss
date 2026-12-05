@@ -87,6 +87,20 @@ textarea {
     font-size: inherit;
     text-align: center;
   }
+
+  // iOS zooms into fields under 16px when they're focused
+  @media (pointer: coarse) {
+    font-size: 1rem;
+
+    & input {
+      width: 7.5rem;
+    }
+  }
+
+  &:has(input:disabled) {
+    cursor: no-drop;
+    color: map-get($palette, slate);
+  }
 }
 
 // Its calendar, wide enough for the month name and arrows on phones
