@@ -17,19 +17,24 @@ module BreakdownEngine
         heatmap[date.to_s] = 0
       end
 
-      settled_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run
-      pending_transactions = PendingTransactionEngine::PendingTransaction::All.new(event_id: @event.id).run
+      transactions_count = 0
+      grouped_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id, start_date: range.begin, end_date: range.end - 1)
+      grouped_transactions.daily_activity.each do |day|
+        heatmap[day["date"].to_s] = day["amount_cents"].to_i
+        transactions_count += day["transaction_count"]
+      end
 
-      all_transactions = settled_transactions.concat(pending_transactions)
-      transactions_in_range = all_transactions.select { |transaction| heatmap.key?(transaction.date.to_s) }
+      PendingTransactionEngine::PendingTransaction::All.new(event_id: @event.id).run.each do |transaction|
+        date = transaction.date.to_s
+        next unless heatmap.key?(date)
 
-      transactions_in_range.each do |transaction|
-        heatmap[transaction.date.to_s] += transaction.amount_cents
+        heatmap[date] += transaction.amount_cents
+        transactions_count += 1
       end
 
       {
         heatmap:,
-        transactions_count: transactions_in_range.size,
+        transactions_count:,
         maximum_positive_change: heatmap.values.max || 0,
         maximum_negative_change: heatmap.values.min || 0
       }

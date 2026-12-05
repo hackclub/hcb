@@ -110,11 +110,11 @@ class EventsController < ApplicationController
   def balance_transactions
     authorize @event
 
-    pending_transactions = _show_pending_transactions
-    canonical_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run
-    all_transactions = [*pending_transactions, *canonical_transactions]
-
-    @recent_transactions = all_transactions.first(6)
+    @recent_transactions = _show_pending_transactions.first(6)
+    remaining = 6 - @recent_transactions.size
+    if remaining.positive?
+      @recent_transactions += TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run(limit: remaining)
+    end
 
     render partial: "events/home/balance_transactions", locals: { heatmap: @heatmap, event: @event }
   end

@@ -57,6 +57,19 @@ RSpec.describe TransactionGroupingEngine::Transaction::All do
       end
     end
 
+    it "limits the result after grouping and ordering transactions" do
+      event = create(:event)
+      older, latest, newest_in_older_group = [3, 2, 1].map do |days_ago|
+        create(:canonical_transaction, date: days_ago.days.ago.to_date).tap do |transaction|
+          create(:canonical_event_mapping, event:, canonical_transaction: transaction)
+        end
+      end
+      newest_in_older_group.update_column(:hcb_code, older.hcb_code)
+
+      result = described_class.new(event_id: event.id).run(limit: 1).sole
+      expect(result.canonical_transaction_ids).to eq([latest.id])
+    end
+
     it "filters by the earliest date in a group without losing the group's newer transactions" do
       event = create(:event)
       older = create(:canonical_transaction, date: Date.new(2025, 1, 10), amount_cents: 1000)

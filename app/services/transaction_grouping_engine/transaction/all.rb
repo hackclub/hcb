@@ -21,8 +21,18 @@ module TransactionGroupingEngine
         @subledger = subledger
       end
 
-      def run
-        all
+      def run(limit: nil)
+        all(limit:)
+      end
+
+      def daily_activity
+        query = <<~SQL
+          SELECT date, SUM(amount_cents) AS amount_cents, COUNT(*) AS transaction_count
+          FROM (#{canonical_transactions_grouped_sql(ordered: false)}) grouped
+          GROUP BY date
+        SQL
+
+        ActiveRecord::Base.connection.select_all(query)
       end
 
       def running_balance_by_date
@@ -51,8 +61,8 @@ module TransactionGroupingEngine
         SQL
       end
 
-      def all
-        canonical_transactions_grouped.map do |ctg|
+      def all(limit: nil)
+        canonical_transactions_grouped(limit:).map do |ctg|
           build(ctg)
         end
       end
@@ -181,8 +191,9 @@ module TransactionGroupingEngine
         "#{joins.join(" ")} where #{sanitized_conditions}"
       end
 
-      def canonical_transactions_grouped_sql
+      def canonical_transactions_grouped_sql(ordered: true)
         order_by_mapped_at = @order_by == :mapped_at
+        order = "order by #{order_by_mapped_at ? "mapped_at" : "date"} desc, pt_ids[1] desc, ct_ids[1] desc" if ordered
 
         pt_group_sql = <<~SQL
           select
@@ -287,12 +298,14 @@ module TransactionGroupingEngine
             #{ct_group_sql}
           ) q1
           #{modifiers}
-          order by #{order_by_mapped_at ? "mapped_at" : "date"} desc, pt_ids[1] desc, ct_ids[1] desc
+          #{order}
         SQL
       end
 
-      def canonical_transactions_grouped
-        ActiveRecord::Base.connection.execute(canonical_transactions_grouped_sql)
+      def canonical_transactions_grouped(limit:)
+        query = canonical_transactions_grouped_sql
+        query += "LIMIT #{Integer(limit)}" if limit
+        ActiveRecord::Base.connection.execute(query)
       end
 
     end
