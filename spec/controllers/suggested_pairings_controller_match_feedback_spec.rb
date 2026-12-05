@@ -7,7 +7,7 @@ RSpec.describe SuggestedPairingsController, type: :controller do
   include SessionSupport
 
   let(:user) { create(:user) }
-  let(:ledger_item) { create(:ledger_item) }
+  let(:ledger_item) { create_card_charge(user:) }
   let(:receipt) { create_bin_receipt(user:, suggested_memo: "🏷️ Event stickers") }
   let!(:run) { create_match_run(receipt:, llm: ledger_item) }
   let(:pairing) { SuggestedPairing.create!(receipt:, ledger_item:, distance: 10, aasm_state: "unreviewed") }
@@ -18,11 +18,12 @@ RSpec.describe SuggestedPairingsController, type: :controller do
 
   describe "#accept" do
     it "records the acceptance as feedback on the model's answer" do
-      expect { post :accept, params: { id: pairing.id }, format: :turbo_stream }.to change(match_events, :count).by(1)
+      expect { post :accept, params: { id: pairing.id }, format: :turbo_stream }.to change(match_events, :count).by(2)
 
       expect(response).to be_successful
-      expect(match_events.last).to have_attributes(name: "Receipt suggestion accepted", user_id: user.id)
-      expect(match_events.last.properties).to include("receipt_id" => receipt.id, "ledger_item_id" => ledger_item.id)
+      expect(match_events.first).to have_attributes(name: "Receipt suggestion accepted", user_id: user.id)
+      expect(match_events.first.properties).to include("receipt_id" => receipt.id, "ledger_item_id" => ledger_item.id)
+      expect(match_events.last).to have_attributes(name: "Receipt memo declined", user_id: user.id)
       expect(receipt.reload.receiptable).to eq(ledger_item)
     end
 

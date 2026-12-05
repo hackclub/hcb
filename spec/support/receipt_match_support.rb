@@ -3,6 +3,7 @@
 # Builders for specs of receipt matching: a user's card charge missing a receipt, a receipt in their bin, and
 # the shadow run that read it.
 module ReceiptMatchSupport
+  MatchResult = Data.define(:ledger_item_id)
 
   # A card charge on the user's card, missing its receipt: its ledger item. It builds a whole card (an event, a
   # cardholder, a Stripe authorization): about half a second. Use `create(:ledger_item)` when only the item matters.
@@ -24,12 +25,11 @@ module ReceiptMatchSupport
 
   # A finished shadow run in which the model picked `llm` (a ledger item, or nil for none) and the Ruby matcher `ruby`.
   # Returns its properties.
-  def create_match_run(receipt:, llm:, ruby: llm)
+  def create_match_run(receipt:, llm:, ruby: llm, offered: [ruby, llm].compact.uniq)
     call_id = ReceiptService::MatchLog.call_id_for(receipt)
-    Ahoy::Event.create!(name: ReceiptService::MatchLog::RUN, user_id: receipt.user_id, time: Time.current,
-                        properties: { receipt_id: receipt.id, call_id:, request_id: "#{call_id}.1", ruby_ledger_item_id: ruby&.public_id,
-                                      llm_ledger_item_id: llm&.public_id, agreed: ruby&.id == llm&.id
-}).properties
+    ReceiptService::MatchLog.record_run!(ruby: MatchResult.new(ruby&.public_id), llm: MatchResult.new(llm&.public_id),
+                                         match: ruby&.id == llm&.id, error: nil, offered_ids: offered.map(&:public_id),
+                                         metadata: { call_id:, request_id: "#{call_id}.1", model: "test" }).properties
   end
 
   # The shadow runs recorded so far, as Ahoy events.

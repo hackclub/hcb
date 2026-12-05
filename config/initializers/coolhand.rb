@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
-# Coolhand (https://coolhandlabs.com) monitors our LLM calls and collects feedback on them. It patches Net::HTTP and
-# captures every request to an LLM host (OpenAI, Anthropic, and so on), so all of the app's LLM traffic is
-# monitored, with no wrapping at the call sites. Squishling's Coolhand outer-loop agent is picked up automatically once this
-# is configured, and files each squished call under a workload of its own.
+# Only receipt workloads opt in to Coolhand capture. Other requests, including card-grant pre-authorizations
+# with signed screenshot URLs, must not be captured.
 api_key = Credentials.fetch(:COOLHAND, :API_KEY)
 
 Coolhand.configure do |config|
@@ -12,6 +10,7 @@ Coolhand.configure do |config|
   # repo's secrets): specs must not send to Coolhand, and the patch would be made before WebMock swaps Net::HTTP,
   # so it would not see the requests a spec stubs. A spec that exercises Coolhand turns it on itself.
   config.enabled = api_key.present? && !Rails.env.test?
+  config.capture = false
   config.environment = Rails.env.to_s
   config.silent = !Rails.env.development?
   # Receipt files go to the LLM as base64 data URIs and would often exceed the default 1 MB cap, which

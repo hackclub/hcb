@@ -64,6 +64,28 @@ RSpec.describe ReceiptService::MatchLog do
       expect(match_events.sole).to have_attributes(name: "Receipt auto-attached")
     end
 
+    it "keeps post-reversal actions local even when a later shadow run has completed" do
+      described_class.record!(receipt:, kind: "reversed", ledger_item: picked)
+      create_match_run(receipt:, llm: picked)
+
+      expect { described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked) }
+        .not_to have_enqueued_job(Receipt::SendMatchFeedbackJob)
+      expect(match_events.last).to have_attributes(name: "Receipt suggestion accepted")
+      expect(match_events.last.properties).not_to have_key("awaiting_shadow")
+    end
+
+    it "keeps pending actions local when a reversal happens before the first shadow run completes" do
+      match_runs.delete_all
+      Flipper.enable_actor(:receipt_matching_shadow, user)
+      accepted = described_class.record!(receipt:, kind: "suggestion_accepted", ledger_item: picked)
+      expect(accepted.properties).to include("awaiting_shadow" => true)
+
+      described_class.record!(receipt:, kind: "reversed", ledger_item: picked)
+
+      expect { create_match_run(receipt:, llm: picked) }.not_to have_enqueued_job(Receipt::SendMatchFeedbackJob)
+      expect(accepted.reload.properties).not_to have_key("awaiting_shadow")
+    end
+
     it "records an event that says nothing about the model's answer, without sending feedback" do
       other = create(:ledger_item)
 
@@ -75,7 +97,17 @@ RSpec.describe ReceiptService::MatchLog do
   describe "memo events" do
     let(:receipt) { create_bin_receipt(user:, suggested_memo: "🏷️ Event stickers") }
 
+    it "keeps memo text out of feedback jobs when the receipt owner is not in the cohort" do
+      other_user = create(:user)
+      Flipper.enable_actor(:receipt_matching_shadow, other_user)
+
+      expect { described_class.record!(receipt:, kind: "memo_edited", ledger_item: picked, user: other_user, memo: "Stickers") }
+        .not_to have_enqueued_job(Receipt::SendMatchFeedbackJob)
+      expect(match_events.sole.properties).not_to have_key("memo")
+    end
+
     it "are recorded even for a receipt no match was run for, as feedback on the extraction request" do
+      Flipper.enable_actor(:receipt_matching_shadow, user)
       match_runs.delete_all
 
       expect { described_class.record!(receipt:, kind: "memo_accepted", ledger_item: picked) }
@@ -102,6 +134,7 @@ RSpec.describe ReceiptService::MatchLog do
     end
 
     it "records editing it when the memo is something else, with the user's memo" do
+      Flipper.enable_actor(:receipt_matching_shadow, user)
       receipt.update!(suggested_memo: "🏷️ Event stickers", data_extracted: true)
 
       described_class.record_memo!(ledger_item: picked, previous_memo: nil, displayed_memo: "STICKER MULE", memo: "Stickers")
