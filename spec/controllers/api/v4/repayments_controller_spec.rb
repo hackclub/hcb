@@ -46,6 +46,24 @@ RSpec.describe Api::V4::RepaymentsController do
 
       expect(response.parsed_body["data"]).to eq([])
     end
+
+    it "pages through candidates with the same time in a stable order" do
+      older = create(:canonical_transaction, event:, amount_cents: 100_00)
+      newer = create(:canonical_transaction, event:, amount_cents: 100_00)
+      # `update_all` skips the callback that recalculates `datetime`
+      Ledger::Item.where(id: [older.ledger_item.id, newer.ledger_item.id]).update_all(datetime: 1.day.ago)
+
+      get :candidates, params: params_for(expense, limit: 1), as: :json
+      first_page = response.parsed_body
+
+      get :candidates, params: params_for(expense, limit: 1, after: first_page["data"].sole["id"]), as: :json
+      second_page = response.parsed_body
+
+      expect(first_page["data"].pluck("id")).to eq([newer.local_hcb_code.public_id])
+      expect(first_page["has_more"]).to be(true)
+      expect(second_page["data"].pluck("id")).to eq([older.local_hcb_code.public_id])
+      expect(second_page["has_more"]).to be(false)
+    end
   end
 
   describe "#create" do

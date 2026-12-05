@@ -14,7 +14,9 @@ module Api
       def candidates
         authorize @ledger_item, :mark_repayment?
 
-        hcb_codes = Repayment.match_candidates(@ledger_item, current_user).includes(:hcb_code).order(datetime: :desc).filter_map(&:hcb_code)
+        # `id` breaks ties, so candidates with the same time keep their order
+        # from one page to the next and `after` doesn't skip or repeat one.
+        hcb_codes = Repayment.match_candidates(@ledger_item, current_user).includes(:hcb_code).order(datetime: :desc, id: :desc).filter_map(&:hcb_code)
         @transactions = resolve_engines(paginate_cursor(hcb_codes, &:public_id))
 
         render "api/v4/transactions/index"
