@@ -32,6 +32,8 @@ Everything is an Ahoy event (the app's generic event log, so no new tables), wri
 - **A shadow run** ("Receipt match run"): what each path picked, the offered IDs, whether the Ruby pick was offered, whether the picks agreed when comparable, any error, and the id of the model's request.
 - **What people do with a suggestion**: accepted, ignored, reversed, attached by hand, the receipt deleted from the bin, and the suggested memo kept, declined, or edited. Early actions without a previous model answer are recorded immediately and sent when an answer is available. A bin deletion is neutral rather than evidence of a bad match.
 
+Exclude post-reversal human feedback from evaluation: actions still refer to the latest completed run, which may predate the reversal if a new comparison is pending or skipped.
+
 A receipt's events outlive it. Ahoy events have no foreign key to cascade from, and nothing should: a receipt deleted from the bin is itself an event, recorded once the receipt is gone, and the run it answers stays so the deletion can be scored against what the model picked. Deleting the run along with the receipt would drop exactly the receipts nobody wanted from the evaluation.
 
 ## Coolhand
