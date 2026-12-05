@@ -13,6 +13,7 @@ module ApplicationHelper
   include GSuitesHelper
   include HcbCodeHelper
   include InvoicesHelper
+  include LedgerFiltersHelper
   include LegalEntitiesHelper
   include LoginsHelper
   include LogoHelper
