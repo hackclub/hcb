@@ -952,6 +952,55 @@ RSpec.describe Reimbursement::ReportsController do
       end
     end
 
+    context "when the report is closed" do
+      def form_controls
+        Nokogiri::HTML5(response.body).css("dialog#edit input[name^='reimbursement_report'], dialog#edit select")
+      end
+
+      let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+      let(:manager) { create(:user) }
+      let(:report) { create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursed, reviewer: manager, maximum_amount_cents: 500_00) }
+
+      before do
+        create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+        create(:organizer_position, user: manager, event:, role: :manager)
+        Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :sent)
+      end
+
+      it "shows the settings to a manager with every field disabled and no way to save" do
+        create_session(manager, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(response.body).to include("Report settings")
+        expect(form_controls.map { |control| control["name"] }).to contain_exactly(
+          "reimbursement_report[report_name]",
+          "reimbursement_report[report_to]",
+          "reimbursement_report[maximum_amount]",
+          "reimbursement_report[event_id]",
+          "reimbursement_report[reviewer_id]"
+        )
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        selected = Nokogiri::HTML5(response.body).css("select[name='reimbursement_report[reviewer_id]'] option[selected]")
+        expect(selected.map { |option| option["value"].to_i }).to eq([manager.id])
+      end
+
+      it "lets the creator, who is not an organizer, view the settings too" do
+        create_session(report.user, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        expect(response.body).not_to include("Delete report")
+      end
+    end
+
     context "when expenses were edited after the report was submitted", versioning: true do
       it "shows the expense edits in the timeline, but not edits made while drafting" do
         admin = create(:user, :make_admin, full_name: "Ops Person")
