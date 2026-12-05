@@ -733,6 +733,161 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#retry" do
+    before do
+      create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    end
+
+    def failed_payout_holding_for(report)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+    end
+
+    it "settles a failed payout so the nightly job re-creates it" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(response).to redirect_to(report)
+    end
+
+    it "does not let a non-admin retry a failed payout" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested)
+      payout_holding = failed_payout_holding_for(report)
+
+      create_session(report.user, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/not authorized/i)
+    end
+
+    it "refuses to retry a payout that has not failed" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested)
+      payout_holding = Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(flash[:error]).to match(/failed payouts/i)
+    end
+
+    it "refuses to retry a payout whose report has no payout method" do
+      admin = create(:user, :make_admin)
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, user: admin, event: create(:event))
+      allow(report).to receive(:payout_method).and_return(nil)
+      allow(Reimbursement::Report).to receive(:find).and_return(report)
+      payout_holding = failed_payout_holding_for(report)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/no payout method on file/i)
+    end
+
+    it "refuses to retry a payout whose payout method is unsupported" do
+      admin = create(:user, :make_admin)
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, user: admin, event: create(:event), currency: "USD")
+      check = admin.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_method = report.payout_method
+      allow(report).to receive(:payout_method).and_return(payout_method)
+      allow(payout_method).to receive(:unsupported?).and_return(true)
+      allow(Reimbursement::Report).to receive(:find).and_return(report)
+      payout_holding = failed_payout_holding_for(report)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/unsupported/i)
+    end
+
+    it "refuses to retry a wise payout" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "GBP")
+      wise = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:wise_transfer_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, wise.id)
+      payout_holding = failed_payout_holding_for(report)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/wise/i)
+    end
+
+    it "refuses to retry a payout whose payout method was removed" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      check.archive!
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/removed/i)
+    end
+
+    it "settles a failed ACH payout" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      ach = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:ach_transfer_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, ach.id)
+      payout_holding = failed_payout_holding_for(report)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(flash[:success]).to match(/nightly/i)
+    end
+
+    it "does not raise when the holding stops being failed before the lock is taken" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      allow(Reimbursement::Report).to receive(:find).and_return(report)
+      # The user resaves their payout settings (which settles failed holdings)
+      # between the controller loading the holding and locking it.
+      allow(payout_holding).to receive(:lock!).and_wrap_original do |lock, *args|
+        Reimbursement::PayoutHolding.find(payout_holding.id).mark_settled!
+        lock.call(*args)
+      end
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(flash[:error]).to match(/failed payouts/i)
+    end
+  end
+
   describe "#show" do
     render_views
 
@@ -794,6 +949,103 @@ RSpec.describe Reimbursement::ReportsController do
         expect(response.body).to include("Edit this report&#39;s properties.")
         expect(select_tag).to be_present
         expect(select_tag).not_to include("disabled")
+      end
+    end
+
+    context "when the report is closed" do
+      def form_controls
+        Nokogiri::HTML5(response.body).css("dialog#edit input[name^='reimbursement_report'], dialog#edit select")
+      end
+
+      let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+      let(:manager) { create(:user) }
+      let(:report) { create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursed, reviewer: manager, maximum_amount_cents: 500_00) }
+
+      before do
+        create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+        create(:organizer_position, user: manager, event:, role: :manager)
+        Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :sent)
+      end
+
+      it "shows the settings to a manager with every field disabled and no way to save" do
+        create_session(manager, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(response.body).to include("Report settings")
+        expect(form_controls.map { |control| control["name"] }).to contain_exactly(
+          "reimbursement_report[report_name]",
+          "reimbursement_report[report_to]",
+          "reimbursement_report[maximum_amount]",
+          "reimbursement_report[event_id]",
+          "reimbursement_report[reviewer_id]"
+        )
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        selected = Nokogiri::HTML5(response.body).css("select[name='reimbursement_report[reviewer_id]'] option[selected]")
+        expect(selected.map { |option| option["value"].to_i }).to eq([manager.id])
+      end
+
+      it "lets the creator, who is not an organizer, view the settings too" do
+        create_session(report.user, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        expect(response.body).not_to include("Delete report")
+      end
+    end
+
+    context "when expenses were edited after the report was submitted", versioning: true do
+      it "shows the expense edits in the timeline, but not edits made while drafting" do
+        admin = create(:user, :make_admin, full_name: "Ops Person")
+        report = create(:reimbursement_report, currency: "EUR")
+        expense = create(:reimbursement_expense, report:, memo: "Draft memo", value: 10)
+        expense.update!(memo: "Train ticket")
+        fee = create(:reimbursement_expense, report:, memo: "Wise transfer fee")
+        report.update!(aasm_state: :submitted)
+
+        PaperTrail.request(whodunnit: admin.id) { expense.update!(value: 7.5, memo: "Train ticket (capped)") }
+        fee.destroy
+
+        create_session(admin, verified: true)
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        timeline = Nokogiri::HTML5(response.body).css(".comments .conversation_item").map { |item| item.text.squish }
+        edit = timeline.find { |text| text.include?("edited expense ##{expense.expense_number}") }
+
+        expect(edit).to include("Ops P")
+        expect(edit).to include("Amount: €10.00 → €7.50")
+        expect(edit).to include("Memo: Train ticket → Train ticket (capped)")
+        expect(timeline.join).not_to include("Draft memo")
+        expect(timeline.join).not_to include("Wise transfer fee")
+      end
+
+      it "keeps the history of an expense that was later deleted, marked as deleted and without a link" do
+        admin = create(:user, :make_admin)
+        report = create(:reimbursement_report)
+        report.update!(aasm_state: :submitted)
+        expense = create(:reimbursement_expense, report:, memo: "Hotel", value: 80)
+        expense.update!(memo: "Hostel")
+        expense.destroy
+
+        create_session(admin, verified: true)
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        timeline = Nokogiri::HTML5(response.body).css(".comments .conversation_item")
+        edit = timeline.find { |item| item.text.squish.include?("edited expense ##{expense.expense_number}") }
+
+        expect(edit.text.squish).to include("edited expense ##{expense.expense_number} (deleted)")
+        expect(edit.text.squish).to include("Memo: Hotel → Hostel")
+        expect(edit.css("a[href='##{expense.expense_number}']")).to be_empty
+        expect(timeline.map { |item| item.text.squish }).not_to include(a_string_matching(/removed expense|destroy/))
       end
     end
 

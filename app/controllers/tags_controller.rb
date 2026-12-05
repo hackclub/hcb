@@ -32,7 +32,7 @@ class TagsController < ApplicationController
   end
 
   def update
-    tag = Tag.find(params[:id])
+    tag = Tag.find_by_hashid!(params[:id])
 
     authorize tag
 
@@ -44,7 +44,7 @@ class TagsController < ApplicationController
   # Drag-and-drop on the tags settings page: move one tag to `index` and
   # renumber the event's tags around it (see tag_sort_controller.js).
   def set_index
-    tag = @event.tags.find(params[:id])
+    tag = @event.tags.find_by_hashid!(params[:id])
 
     authorize tag, :update?
 
@@ -63,7 +63,7 @@ class TagsController < ApplicationController
   end
 
   def destroy
-    tag = Tag.find(params[:id])
+    tag = Tag.find_by_hashid!(params[:id])
 
     authorize tag
 
@@ -71,7 +71,7 @@ class TagsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream do
-        streams = [turbo_stream.remove_all("[data-tag='#{tag.id}']")]
+        streams = [turbo_stream.remove_all("[data-tag='#{tag.hashid}']")]
         streams << turbo_stream.remove_all(".tags__divider") if @event.tags.none?
         render turbo_stream: streams
       end

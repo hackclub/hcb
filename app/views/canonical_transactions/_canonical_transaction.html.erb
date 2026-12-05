@@ -109,8 +109,8 @@
             <button class="list-badge add-tag-badge ml0 menu__toggle menu__toggle--arrowless" data-menu-target="toggle" data-action="menu#toggle">+ Add tag</button>
             <div class="menu__content menu__content--2 menu__content--compact menu__content--left text-sm" data-menu-target="content">
               <% event.tags.each do |tag| %>
-                <div class="flex items-center" data-tag="<%= tag.id %>">
-                  <%= button_to ledger_item_toggle_tag_path(ledger_item), params: { tag_id: tag.id }, class: "menu__action #{tag_dom_id(ledger_item, tag, "_toggle")}", form_class: "flex-auto", form: { "data-turbo" => "true" } do %>
+                <div class="flex items-center" data-tag="<%= tag.hashid %>">
+                  <%= button_to ledger_item_toggle_tag_path(ledger_item), params: { tag_id: tag.hashid }, class: "menu__action #{tag_dom_id(ledger_item, tag, "_toggle")}", form_class: "flex-auto", form: { "data-turbo" => "true" } do %>
                     <%= render partial: "ledger/items/tag_icon", locals: { tag: } %>
                     <%= tag.label %>
                     <%= "✓" if tagged_with.include?(tag) %>

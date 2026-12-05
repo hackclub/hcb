@@ -31,7 +31,7 @@ class MyController < ApplicationController
     cookies[:my_cards_view] = params[:view] if params[:view].in?(%w[grid list])
     @view = cookies[:my_cards_view] || "grid"
 
-    cards_by_event = @stripe_cards.includes(:card_grant, event: [:plan, { logo_attachment: :blob }]).group_by(&:event)
+    cards_by_event = @stripe_cards.includes(:card_grant, :user, :stripe_cardholder, personalization_design: { logo_attachment: :blob }, event: [:plan, { logo_attachment: :blob }]).group_by(&:event)
     # Organizations with the most active cards come first
     @cards_by_event = cards_by_event.sort_by { |event, cards| [-cards.count(&:active?), event.name.downcase] }.to_h
   end
@@ -47,7 +47,7 @@ class MyController < ApplicationController
   def missing_receipts_list
     @missing = current_user.card_charges_missing_receipt
                            .order(datetime: :desc)
-                           .preload(:linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
+                           .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
 
     if @missing.any?
       render :missing_receipts_list, layout: !request.xhr?
@@ -110,10 +110,12 @@ class MyController < ApplicationController
     end
 
     # What the ledger row renders (see ledger/_item): the card charge for the
-    # merchant and the card, the HCB code for the upload affordances, the
-    # primary ledger's event (or its card grant's) for the org name.
+    # merchant and the card (and its cardholder, for Ledger::ItemPolicy#cardholder?),
+    # the HCB code for the upload affordances, the primary ledger's event (or its
+    # card grant's) for the org name. Every item here is a card charge, so the
+    # polymorphic linked_object can be preloaded through to the card.
     @items = pile.order(@grouping == "due_date" ? INBOX_DUE_DATE_ORDER : { datetime: :desc })
-                 .preload(:linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
+                 .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
                  .page(params[:page]).per(safe_per(15))
 
     if @grouping == "due_date"
@@ -126,7 +128,6 @@ class MyController < ApplicationController
 
     @mailbox_address = current_user.active_mailbox_address
     @receipts = Receipt.in_receipt_bin.with_attached_file.where(user: current_user)
-    @pairings = current_user.receipt_bin.suggested_receipt_pairings
 
     if flash[:popover]
       @popover = flash[:popover]
