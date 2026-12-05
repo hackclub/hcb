@@ -1,0 +1,66 @@
+<% page_md %>
+<%= render "events/nav", selected: :google_workspace %>
+
+<% title "Bulk create Google Workspace accounts" %>
+<h1>Bulk create Google Workspace accounts</h1>
+
+<div class="card p3 mb3">
+  <h3 class="mt0">CSV Template</h3>
+  <p class="muted">
+    Download CSV template to begin. The CSV must include all of the following columns:
+  </p>
+
+  <div class="overflow-x-auto">
+    <table class="min-w-0 mb2">
+      <thead>
+        <tr>
+          <th>Column</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>first_name</code></td>
+          <td>Account holder’s first name</td>
+        </tr>
+        <tr>
+          <td><code>last_name</code></td>
+          <td>Account holder’s last name</td>
+        </tr>
+        <tr>
+          <td><code>address</code></td>
+          <td>Username for the new account (e.g., <code><%= example_email_username %></code> for <code><%= example_email_username %>@<%= @g_suite.domain %></code>). A full address on <code>@<%= @g_suite.domain %></code> is also accepted.</td>
+        </tr>
+        <tr>
+          <td><code>backup_email</code></td>
+          <td>Email address the initial password will be sent to</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="muted mt0">
+    <%= pluralize(@g_suite.accounts.count, "account") %> of <%= @g_suite.max_accounts %> used.
+  </p>
+
+  <%= link_to event_g_suite_accounts_bulk_upload_template_path(@event), class: "btn btn--primary" do %>
+    <%= inline_icon "download" %>
+    Download CSV template
+  <% end %>
+</div>
+
+<div class="card p3">
+  <h3 class="mt0">Upload CSV</h3>
+
+  <%= form_with url: event_g_suite_accounts_bulk_upload_path(@event), method: :post, local: true, multipart: true do |form| %>
+    <div class="field--fileupload">
+      <%= form.label :csv_file, "Select CSV file", class: "field--fileupload__label" %>
+      <%= form.file_field :csv_file, accept: ".csv", required: true, class: "w-full field--fileupload__field" %>
+    </div>
+
+    <div class="flex items-center justify-between mt3">
+      <%= link_to "Cancel", event_g_suite_overview_path(event_id: @event.slug), class: "btn" %>
+      <%= form.submit "Upload and create accounts", class: "btn bg-success" %>
+    </div>
+  <% end %>
+</div>
