@@ -34,7 +34,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
   end
 
   def check_to(recipient, address_line1:, **attrs)
-    IncreaseCheck.insert!({ event_id: event.id, payment_recipient_id: recipient.id, aasm_state: "approved",
+    IncreaseCheck.insert!({ event_id: event.id, ledger_id: event.ledger.id, payment_recipient_id: recipient.id, aasm_state: "approved",
                             address_line1:, address_city: "West Hollywood", address_state: "CA", address_zip: "90069",
                             created_at: Time.current, updated_at: Time.current, **attrs
 })
