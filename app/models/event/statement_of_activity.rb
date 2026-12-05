@@ -206,7 +206,7 @@ class Event
       if category.slug == INTERNAL_TRANSFER_SLUG
         disbursement ? INTRA_ORG_TRANSFER : INTER_ORG_TRANSFER
       # A payment between two organizations in the statement is neither's
-      # revenue or expense. One marked as a repayment isn't in
+      # revenue or expense. A repayment isn't in
       # intra_organization_disbursements, so it keeps its category.
       elsif disbursement&.transfer_type_payment?
         INTRA_ORG_TRANSFER
@@ -216,8 +216,9 @@ class Event
     end
 
     # Transfers in the statement with both organizations in it, by id: those
-    # categorized as internal transfers, and payments. A payment marked as a
-    # repayment is left out, since its sides then report the repaid expense.
+    # categorized as internal transfers, and payments. A repayment is left out,
+    # whatever its category, since its sides then report the repaid expense:
+    # repayments_received already takes its incoming side out of revenue.
     memo_wise def intra_organization_disbursements
       event_ids = events.map(&:id)
       disbursement_transactions = transactions.where("canonical_transactions.hcb_code ~ ?", "^HCB-(500|550)-\\d+$")
@@ -226,12 +227,12 @@ class Event
                               .joins(:category_mapping)
                               .where(transaction_category_mappings: { category: TransactionCategory.where(slug: INTERNAL_TRANSFER_SLUG) })
                               .select(disbursement_id_sql)
-      # Marking a transfer as a repayment always links its incoming side (see Repayment.markable_item).
-      repaying_ids = Ledger::Item.where(linked_object_type: "Disbursement::Incoming", id: Repayment.select(:repaying_ledger_item_id)).select(:linked_object_id)
+      # A repayment transfer, or one marked as a repayment, is linked through its incoming side (see Repayment.markable_item).
+      repayment_ids = Repayment.received_ledger_items.where(linked_object_type: "Disbursement::Incoming").select(:linked_object_id)
 
-      in_scope = Disbursement.where(source_event_id: event_ids, event_id: event_ids)
+      in_scope = Disbursement.where(source_event_id: event_ids, event_id: event_ids).where.not(id: repayment_ids)
       in_scope.where(id: internal_transfer_ids)
-              .or(in_scope.transfer_type_payment.where(id: disbursement_transactions.select(disbursement_id_sql)).where.not(id: repaying_ids))
+              .or(in_scope.transfer_type_payment.where(id: disbursement_transactions.select(disbursement_id_sql)))
               .select(:id, :transfer_type)
               .index_by(&:id)
     end
