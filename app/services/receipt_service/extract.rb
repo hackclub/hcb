@@ -138,16 +138,12 @@ module ReceiptService
       end
       chat = context.chat(model: MODEL, provider: :openai, protocol: :chat_completions).with_instructions(PROMPT)
 
-      response = Coolhand.with_context(
-        reporter: "hcb",
-        workload: { key: "ReceiptService::Extract.features", name: "ReceiptService::Extract.features",
-                    description: "Reads a receipt's text into structured features and a suggested memo"
-},
-        template: { key: "ReceiptService::Extract.features/chat", name: "ReceiptService::Extract.features · chat" },
-        client_unique_id: client_id(receipt)
-      ) do
-        Coolhand.with_capture { chat.ask(text.truncate(80_000, omission: "...#{text.last(40_000)}")) }
-      end
+      prompt = text.truncate(80_000, omission: "...#{text.last(40_000)}")
+      response = if receipt.user && Flipper.enabled?(:receipt_matching_shadow, receipt.user)
+                   with_capture(receipt) { chat.ask(prompt) }
+                 else
+                   chat.ask(prompt)
+                 end
 
       ai_response = response.content
       if ai_response.starts_with?("```json") && ai_response.ends_with?("```")
@@ -160,6 +156,20 @@ module ReceiptService
         nil
       end
     end
+
+    def self.with_capture(receipt, &)
+      Coolhand.with_context(
+        reporter: "hcb",
+        workload: { key: "ReceiptService::Extract.features", name: "ReceiptService::Extract.features",
+                    description: "Reads a receipt's text into structured features and a suggested memo"
+},
+        template: { key: "ReceiptService::Extract.features/chat", name: "ReceiptService::Extract.features · chat" },
+        client_unique_id: client_id(receipt)
+      ) do
+        Coolhand.with_capture(&)
+      end
+    end
+    private_class_method :with_capture
 
   end
 end

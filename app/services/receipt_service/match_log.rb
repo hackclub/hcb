@@ -118,8 +118,11 @@ module ReceiptService
     private_class_method :complete_pending_event!
 
     def self.send_feedback(**arguments)
+      owner = arguments.fetch(:receipt).user
+      return if arguments.fetch(:kind).in?(MEMO_KINDS) && (!owner || !Flipper.enabled?(:receipt_matching_shadow, owner))
+
       feedback = MatchFeedback.for(**arguments)
-      Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys) if feedback.present?
+      Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys.merge("receipt_owner_id" => owner.id)) if owner && feedback.present?
     end
     private_class_method :send_feedback
 

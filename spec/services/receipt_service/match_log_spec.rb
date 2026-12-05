@@ -75,7 +75,17 @@ RSpec.describe ReceiptService::MatchLog do
   describe "memo events" do
     let(:receipt) { create_bin_receipt(user:, suggested_memo: "🏷️ Event stickers") }
 
+    it "keeps memo text out of feedback jobs when the receipt owner is not in the cohort" do
+      other_user = create(:user)
+      Flipper.enable_actor(:receipt_matching_shadow, other_user)
+
+      expect { described_class.record!(receipt:, kind: "memo_edited", ledger_item: picked, user: other_user, memo: "Stickers") }
+        .not_to have_enqueued_job(Receipt::SendMatchFeedbackJob)
+      expect(match_events.sole.properties).not_to have_key("memo")
+    end
+
     it "are recorded even for a receipt no match was run for, as feedback on the extraction request" do
+      Flipper.enable_actor(:receipt_matching_shadow, user)
       match_runs.delete_all
 
       expect { described_class.record!(receipt:, kind: "memo_accepted", ledger_item: picked) }
@@ -102,6 +112,7 @@ RSpec.describe ReceiptService::MatchLog do
     end
 
     it "records editing it when the memo is something else, with the user's memo" do
+      Flipper.enable_actor(:receipt_matching_shadow, user)
       receipt.update!(suggested_memo: "🏷️ Event stickers", data_extracted: true)
 
       described_class.record_memo!(ledger_item: picked, previous_memo: nil, displayed_memo: "STICKER MULE", memo: "Stickers")

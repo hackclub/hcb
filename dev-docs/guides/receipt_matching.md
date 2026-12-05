@@ -51,7 +51,7 @@ Requests are matched to feedback by `client_unique_id`, and neither id holds per
 
 The Flipper flag `receipt_matching_shadow` is off by default. Enable it only for a reviewed cohort after confirming that the receipt file may be sent to OpenAI. The shadow job allows up to 50 attempts per user per hour and skips when the cache counter is unavailable. Disabling the flag also stops queued jobs that have not begun.
 
-If `COOLHAND__API_KEY` is configured, Coolhand stores the baseline's receipt text and the shadow's receipt file and candidate data. Confirm the retention and deletion terms before configuring that key. Without it the flag can still enable the OpenAI shadow call and the run is logged in Ahoy, but Coolhand does not capture requests or receive feedback.
+With the flag off, baseline extraction still sends OCR text to OpenAI as before, but no receipt request or feedback goes to Coolhand, even if `COOLHAND__API_KEY` is configured. For flagged receipt owners with the key configured, Coolhand can store the baseline's OCR text, shadow receipt files and candidate data, and user-written memo feedback. Confirm the retention and deletion terms for all of these before enabling a cohort. Without the key, the flag can still enable the OpenAI shadow call and the run is logged in Ahoy.
 
 ## Testing
 

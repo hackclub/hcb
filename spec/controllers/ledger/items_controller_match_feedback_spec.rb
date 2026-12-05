@@ -25,6 +25,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   end
 
   it "records the suggested memo being edited, with what the person wrote" do
+    Flipper.enable_actor(:receipt_matching_shadow, user)
     patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "Coffee for the team", saw_suggestion: "true" } }
 
     expect(match_events.sole).to have_attributes(name: "Receipt memo edited")

@@ -103,4 +103,19 @@ RSpec.describe "Receipt matching with Coolhand" do
 
     expect(coolhand_logs).to be_empty
   end
+
+  it "only captures baseline OCR when the receipt owner is in the cohort" do
+    completion = { choices: [{ message: { content: { transaction_memo: "Stickers" }.to_json } }] }.to_json
+    stub_request(:post, "https://api.openai.com/v1/chat/completions")
+      .to_return(status: 200, body: completion, headers: { "Content-Type" => "application/json" })
+
+    expect(ReceiptService::Extract.features(receipt, "test OCR")).to include("transaction_memo" => "Stickers")
+    Coolhand.flush
+    expect(coolhand_logs).to be_empty
+
+    Flipper.enable_actor(:receipt_matching_shadow, user)
+    expect(ReceiptService::Extract.features(receipt, "test OCR")).to include("transaction_memo" => "Stickers")
+    Coolhand.flush
+    expect(coolhand_logs.sole.fetch("llm_request_log")).to include("client_unique_id" => ReceiptService::Extract.client_id(receipt))
+  end
 end

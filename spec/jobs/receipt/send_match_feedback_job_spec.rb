@@ -3,12 +3,22 @@
 require "rails_helper"
 
 RSpec.describe Receipt::SendMatchFeedbackJob do
-  let(:attributes) { { "client_unique_id" => "receipt-match:abc.1", "sentiment" => "like", "creator_type" => "human" } }
+  let(:owner) { create(:user) }
+  let(:attributes) { { "client_unique_id" => "receipt-match:abc.1", "sentiment" => "like", "creator_type" => "human", "receipt_owner_id" => owner.id } }
   let(:feedback_service) { instance_double(Coolhand::FeedbackService, create_feedback: { id: 1 }) }
 
   before do
+    Flipper.enable_actor(:receipt_matching_shadow, owner)
     allow(Coolhand.configuration).to receive_messages(enabled: true, api_key: "key")
     allow(Coolhand).to receive(:feedback_service).and_return(feedback_service)
+  end
+
+  it "drops already queued feedback after the owner is removed from the cohort" do
+    Flipper.disable_actor(:receipt_matching_shadow, owner)
+
+    described_class.perform_now(attributes.merge("client_unique_id" => "receipt-extract:123", "revised_output" => "a human memo"))
+
+    expect(feedback_service).not_to have_received(:create_feedback)
   end
 
   it "sends the feedback to Coolhand" do

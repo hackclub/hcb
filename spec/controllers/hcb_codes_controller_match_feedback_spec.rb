@@ -24,6 +24,7 @@ RSpec.describe HcbCodesController, type: :controller do
   end
 
   it "records the suggested memo being edited, with what the person wrote" do
+    Flipper.enable_actor(:receipt_matching_shadow, user)
     patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "Coffee for the team", saw_suggestion: "true" } }
 
     expect(match_events.sole).to have_attributes(name: "Receipt memo edited")

@@ -10,8 +10,10 @@ class Receipt
 
     def perform(attributes)
       return unless Coolhand.configuration.enabled && Coolhand.configuration.api_key.present?
+      owner = User.find_by(id: attributes["receipt_owner_id"])
+      return unless owner && Flipper.enabled?(:receipt_matching_shadow, owner)
 
-      Coolhand.feedback_service.create_feedback(attributes.symbolize_keys, raise_on_error: true)
+      Coolhand.feedback_service.create_feedback(attributes.except("receipt_owner_id").symbolize_keys, raise_on_error: true)
     rescue Coolhand::Error => e
       return if e.is_a?(Coolhand::HttpError) && e.status == 404 && attributes["client_unique_id"].start_with?("receipt-extract:")
 
