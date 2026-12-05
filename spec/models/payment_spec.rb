@@ -41,6 +41,14 @@ RSpec.describe Payment, type: :model do
         payment.mark_sent!
         expect(mail).to have_received(:deliver_later)
       end
+
+      it "skips the sent mailer when notify is false" do
+        mail = double("mail", deliver_later: true)
+        allow(PaymentMailer).to receive_message_chain(:with, :sent).and_return(mail)
+        payment.mark_sent!(notify: false)
+        expect(payment).to be_sent
+        expect(mail).not_to have_received(:deliver_later)
+      end
     end
 
     describe "#mark_rejected!" do
@@ -312,6 +320,78 @@ RSpec.describe Payment, type: :model do
 
       it "raises ArgumentError" do
         expect { payment.retry! }.to raise_error(ArgumentError, /no default payout method/)
+      end
+    end
+  end
+
+
+  describe ".awaiting_retry" do
+    def payment_in(state)
+      create(:payment, aasm_state: state)
+    end
+
+    def attempt_for(payment, state, created_at:)
+      create(:payment_attempt, payment:, aasm_state: state, created_at:)
+    end
+
+    it "includes sent payments whose latest attempt failed" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "includes payments pending on the legal entity whose latest attempt failed" do
+      payment = payment_in("pending_legal_entity")
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "excludes payments that have been reattempted since the failure" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "sent", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    it "includes payments whose latest attempt failed after an earlier failure" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "excludes payments whose latest attempt was rejected" do
+      payment = payment_in("pending_legal_entity")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "rejected", created_at: 1.hour.ago)
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    it "ignores soft-deleted attempts" do
+      payment = payment_in("sent")
+      attempt_for(payment, "failed", created_at: 2.hours.ago)
+      attempt_for(payment, "sent", created_at: 1.hour.ago).destroy
+
+      expect(Payment.awaiting_retry).to contain_exactly(payment)
+    end
+
+    it "excludes payments without any attempts" do
+      payment_in("pending_legal_entity")
+
+      expect(Payment.awaiting_retry).to be_empty
+    end
+
+    %w[under_review successful rejected canceled].each do |state|
+      it "excludes #{state} payments even when their latest attempt failed" do
+        payment = payment_in(state)
+        attempt_for(payment, "failed", created_at: 1.hour.ago)
+
+        expect(Payment.awaiting_retry).to be_empty
       end
     end
   end
