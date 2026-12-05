@@ -60,6 +60,10 @@ module ReceiptService
       pair = receipt.suggested_pairings.unreviewed.where("distance <= ?", AUTO_ATTACH_DISTANCE).closest_eligible_first.first
       return unless pair
 
+      ledger_item = Ledger::Item.missing_receipt.lock("FOR NO KEY UPDATE").find_by(id: pair.ledger_item_id)
+      return unless ledger_item
+
+      pair.ledger_item = ledger_item
       pair.mark_accepted!
       pair
     end

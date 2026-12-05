@@ -76,6 +76,31 @@ RSpec.describe ReceiptService::Suggest do
       expect(receipt.reload.receiptable).to eq(hcb_code.ledger_item)
     end
 
+    it "leaves the emailed receipt in the bin when the selected charge gets another receipt before acceptance" do
+      hcb_code = create_pending_card_charge
+      ledger_item = hcb_code.ledger_item
+      other_receipt = create_receipt_in_bin
+      receipt.update!(extracted_total_amount_cents: 12_34, extracted_card_last4: stripe_card.last4,
+                      extracted_date: hcb_code.date, extracted_merchant_name: "merchant 1")
+      allow(user).to receive(:card_charges_missing_receipt).and_return(Ledger::Item.where(id: ledger_item.id))
+      allow(SuggestedPairing).to receive(:closest_eligible_first).and_wrap_original do |method|
+        scope = method.call
+        allow(scope).to receive(:first).and_wrap_original do |first|
+          first.call.tap do
+            other_receipt.update!(receiptable: ledger_item)
+            ledger_item.reload.map!
+            expect(ledger_item.reload).not_to be_missing_receipt
+          end
+        end
+        scope
+      end
+
+      described_class.new(receipt:).run!
+
+      expect(receipt.reload.receiptable).to be_nil
+      expect(receipt.suggested_pairings.sole).to be_unreviewed
+    end
+
     it "offers the newest charges when there are more than the matcher takes" do
       Flipper.enable_actor(:receipt_matching_shadow, user)
       stub_const("ReceiptService::Match::MAX_CANDIDATES", 1)
