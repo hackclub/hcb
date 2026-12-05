@@ -26,7 +26,7 @@ class DisbursementsController < ApplicationController
       end
 
       format.pdf do
-        render_pdf "HCB Transfer ##{@disbursement.id} Confirmation Letter (#{@disbursement.source_event.name} to #{@disbursement.destination_event.name} on #{@disbursement.created_at})"
+        render_pdf "HCB Transfer ##{@disbursement.id} Confirmation Letter (#{@disbursement.source_event.name} to #{@disbursement.destination_event.name} on #{@disbursement.created_at})", fit_to_one_page: true
       end
 
       # not being used at the moment
@@ -122,7 +122,7 @@ class DisbursementsController < ApplicationController
     order_clauses.concat(base.order_values)
     order_clauses << Arel.sql("events.id ASC")
 
-    events = combobox_page(base.reorder(*order_clauses)).to_a
+    events = combobox_page(base.reorder(*order_clauses)).preload(:ledger, :plan).to_a
 
     options = events.map do |e|
       disabled_message = nil

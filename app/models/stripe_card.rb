@@ -176,12 +176,29 @@ class StripeCard < ApplicationRecord
     "•••• •••• •••• #{last4}"
   end
 
+  # Grant cards keep their charges on the card grant's ledger rather than the
+  # event's.
+  def ledger
+    card_grant&.ledger || event.ledger
+  end
+
+  # This card's charges as the card page lists them. Narrowing to one card has
+  # no expression in Ledger::Query, so it chains onto the executed relation. The
+  # charges go in as a relation, which lands as an IN (subquery) rather than a
+  # list of ids to carry around.
+  def ledger_items
+    Ledger::Query.new({ linked_object_type: "CardCharge" })
+                 .execute(ledgers: [ledger])
+                 .where(linked_object_id: card_charges.select(:id))
+  end
+
+  # Summing the same rows the card page lists keeps a charge counted through
+  # its whole life: Stripe closes an authorization the moment the merchant
+  # captures it, but the settled transaction only arrives with the next import,
+  # and for that stretch the pending-or-settled Stripe status had it as neither.
+  # Declined and released items carry a zero amount, so they add nothing.
   def total_spent
-    # pending authorizations + settled transactions
-    RawPendingStripeTransaction
-      .pending
-      .where("stripe_transaction->'card'->>'id' = ?", stripe_id)
-      .sum(:amount_cents).abs + canonical_transactions.sum(:amount_cents).abs
+    ledger_items.sum(:amount_cents).abs
   end
 
   def status_text

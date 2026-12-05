@@ -11,7 +11,6 @@
 #  anonymous                            :boolean          default(FALSE), not null
 #  email                                :text
 #  fee_covered                          :boolean          default(FALSE), not null
-#  hcb_code                             :text
 #  in_person                            :boolean          default(FALSE)
 #  in_transit_at                        :datetime
 #  ip_address                           :inet
@@ -100,8 +99,8 @@ class Donation < ApplicationRecord
   after_update_commit :refresh_ledger_item, if: -> { saved_change_to_name? || saved_change_to_anonymous? }
 
   validates :name, :email, presence: true, unless: -> { recurring? || in_person? } # recurring donations have a name/email in their `RecurringDonation` object
-  validates_email_format_of :email, on: :create, unless: -> { recurring? || in_person? } # recurring donations have an email in their `RecurringDonation` object
-  validates_email_format_of :email, on: :update, if: :will_save_change_to_email? # e.g. an admin correcting a donor's typo
+  validates :email, stripe_email: true, on: :create, unless: -> { recurring? || in_person? } # recurring donations have an email in their `RecurringDonation` object
+  validates :email, stripe_email: true, on: :update, if: :will_save_change_to_email? # e.g. an admin correcting a donor's typo
   validates :email, nondisposable: true, on: :create, unless: :subsequent_recurring_donation? # We have some historical recurring donations with disposable emails.
   validates_presence_of :amount
   validates :amount, numericality: { greater_than_or_equal_to: 100, less_than_or_equal_to: 999_999_99 }
@@ -140,10 +139,6 @@ class Donation < ApplicationRecord
     event :mark_failed do
       transitions from: [:pending, :in_transit], to: :failed
     end
-  end
-
-  def pending_expired?
-    local_hcb_code.has_pending_expired?
   end
 
   def set_fields_from_stripe_payment_intent(payment_intent)
@@ -195,14 +190,6 @@ class Donation < ApplicationRecord
 
   def includes_message?
     self.message.present?
-  end
-
-  def filter_data
-    {
-      in_transit: in_transit?,
-      deposited: deposited?,
-      exists: true
-    }
   end
 
   def send_receipt!
@@ -282,10 +269,6 @@ class Donation < ApplicationRecord
 
   def canonical_pending_transaction
     canonical_pending_transactions.first
-  end
-
-  def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code:)
   end
 
   def canonical_pending_transactions
