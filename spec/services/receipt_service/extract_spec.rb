@@ -169,6 +169,7 @@ RSpec.describe ReceiptService::Extract do
 
     it "names the request after the receipt in Coolhand, so feedback on the suggested memo can find it" do
       receipt = build_receipt
+      Flipper.enable_actor(:receipt_matching_shadow, receipt.user)
       declared = nil
       allow(Coolhand).to receive(:with_context).and_wrap_original do |original, **options, &block|
         declared = options

@@ -10,6 +10,7 @@ class Receipt
 
     def perform(attributes)
       return unless Coolhand.configuration.enabled && Coolhand.configuration.api_key.present?
+
       owner = User.find_by(id: attributes["receipt_owner_id"])
       return unless owner && Flipper.enabled?(:receipt_matching_shadow, owner)
 
