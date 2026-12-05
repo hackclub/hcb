@@ -135,6 +135,10 @@ column_statement_monthly_job:
   cron: "0 0 3 * *" # run third day of each month
   class: "Column::StatementJob"
 
+stripe_card_expiration_job:
+  cron: "0 8 1 * *" # run on the 1st of every month, since cards expire at the end of a month
+  class: "StripeCard::ExpirationJob"
+
 blazer_checks_nightly_job:
   cron: "0 8 * * *"
   class: "BlazerChecksJob"

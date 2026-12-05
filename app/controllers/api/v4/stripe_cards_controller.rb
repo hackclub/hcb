@@ -147,9 +147,8 @@ module Api
           return render json: { error: "Last four digits are required." }, status: :unprocessable_content
         end
 
-        # Find the correct card based on its last4
-        card = current_user.stripe_cardholder&.stripe_cards&.find_by(last4: params[:last4])
-        if card.nil? || card.id != @stripe_card.id
+        # so replacement cards share the same last4 with the replaced card, this handles that
+        unless current_user.stripe_cardholder&.stripe_cards&.where(last4: params[:last4])&.exists?(id: @stripe_card.id)
           return render json: { error: "Last four digits are incorrect." }, status: :unprocessable_content
         end
 
@@ -157,15 +156,7 @@ module Api
           return render json: { error: "Card is canceled." }, status: :unprocessable_content
         end
 
-        # If this replaces another card, attempt to cancel the old card.
-        if @stripe_card.replacement_for
-          suppress(Stripe::InvalidRequestError) do
-            @stripe_card.replacement_for.cancel!
-          end
-        end
-
-        @stripe_card.update(initially_activated: true)
-        @stripe_card.defrost!
+        @stripe_card.activate!
 
         render json: { success: "Card activated!" }
       end
