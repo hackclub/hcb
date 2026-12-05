@@ -39,7 +39,7 @@ module ReceiptService
       receipt = Receipt.find_by(id: metadata[:call_id].to_s[CALL_ID_PATTERN, 1]) # not one of our calls, or the receipt is gone
       return if receipt.nil?
 
-      Ahoy::Event.create!(
+      run = Ahoy::Event.create!(
         name: RUN,
         user_id: receipt.user_id,
         time: Time.current,
@@ -56,40 +56,72 @@ module ReceiptService
           llm_seconds: metadata[:llm_seconds]
         }
       )
+      if metadata[:request_id].present?
+        for_receipt(receipt, NAMES.values).where("properties @> ?", { awaiting_shadow: true }.to_json).find_each do |event|
+          complete_pending_event!(event, receipt, run.properties)
+        end
+      end
+      run
     rescue => e
-      # Telemetry, and on the inline runner this hook is part of the call: it must not fail the suggestion.
+      # Telemetry must not fail the shadow job.
       Rails.error.report(e, context: { call_id: metadata[:call_id] }, handled: true)
       nil
     end
 
     # Records what someone did, and sends it to Coolhand as feedback when it says something about an LLM request: a
-    # match event, when the model has answered for this receipt; a memo event, when the receipt has a suggested memo.
-    # Otherwise it does nothing, so callers can call it unconditionally. user: whoever did it (the receipt's owner
+    # match event, once the model has answered for this receipt; a memo event, when the receipt has a suggested memo.
+    # user: whoever did it (the receipt's owner
     # unless said otherwise). memo: what they wrote instead of the suggested memo (memo_edited); it goes to Coolhand
     # as the revised output and not into the event, which holds ids and nothing a person typed. Recording is
     # telemetry: it never fails what the person was doing.
     def self.record!(receipt:, kind:, ledger_item: nil, human: true, user: nil, memo: nil)
       kind = kind.to_s
-      run = latest_run(receipt)
-      if kind.in?(MEMO_KINDS)
+      memo_event = kind.in?(MEMO_KINDS)
+      run = latest_run(receipt) unless memo_event
+      if memo_event
         return unless receipt.data_extracted? && receipt.suggested_memo.present?
-      elsif run.nil?
+      elsif run.nil? && !Flipper.enabled?(:receipt_matching_shadow, receipt.user)
         return
       end
 
       actor = user || receipt.user
+      properties = { receipt_id: receipt.id, ledger_item_id: ledger_item&.id, human: }
+      properties[:awaiting_shadow] = true unless memo_event || run
       event = Ahoy::Event.create!(name: NAMES.fetch(kind), user_id: actor.id, time: Time.current,
-                                  properties: { receipt_id: receipt.id, ledger_item_id: ledger_item&.id, human: })
+                                  properties:)
 
-      # The job is given the feedback itself rather than found from the event: a deletion is recorded once its receipt
-      # is gone, so there would be no receipt to build it from later.
-      feedback = MatchFeedback.for(kind:, receipt:, run:, ledger_item:, user: actor, memo:)
-      Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys) if human && feedback.present?
+      if properties[:awaiting_shadow]
+        # A run may have finished between the first lookup and the event insert.
+        complete_pending_event!(event, receipt, latest_run(receipt))
+      elsif human
+        send_feedback(kind:, receipt:, run:, ledger_item:, user: actor, memo:)
+      end
       event
     rescue => e
       Rails.error.report(e, context: { receipt_id: receipt&.id, kind: }, handled: true)
       nil
     end
+
+    def self.complete_pending_event!(event, receipt, run)
+      return unless run
+
+      event.with_lock do
+        next unless event.properties["awaiting_shadow"]
+
+        if event.properties["human"] && event.user
+          ledger_item = Ledger::Item.find_by(id: event.properties["ledger_item_id"])
+          send_feedback(kind: NAMES.key(event.name), receipt:, run:, ledger_item:, user: event.user)
+        end
+        event.update!(properties: event.properties.except("awaiting_shadow"))
+      end
+    end
+    private_class_method :complete_pending_event!
+
+    def self.send_feedback(**arguments)
+      feedback = MatchFeedback.for(**arguments)
+      Receipt::SendMatchFeedbackJob.perform_later(feedback.deep_stringify_keys) if feedback.present?
+    end
+    private_class_method :send_feedback
 
     # Someone used the AI memo editor. Saving the original transaction memo (for example with Escape)
     # says nothing about the suggestion.

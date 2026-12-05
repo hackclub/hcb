@@ -9,8 +9,8 @@ RSpec.describe ReceiptService::Match do
   end
 
   def candidate(ledger_item_id, **overrides)
-    { ledger_item_id:, amount_cents: -12_34, merchant_amount_cents: nil, date: Date.new(2026, 11, 1), card_last4: "4242",
-      merchant_name: "ACME CORP", merchant_zip: "94110"
+    { ledger_item_id:, amount_cents: -12_34, merchant_amount_cents: nil, date: Date.new(2026, 11, 1), card_last_four: "4242",
+      merchant_name: "ACME CORP", merchant_zip_code: "94110"
 }.merge(overrides)
   end
 
@@ -24,7 +24,7 @@ RSpec.describe ReceiptService::Match do
     end
 
     it "picks the closest candidate" do
-      far = candidate("far", amount_cents: -99_99, card_last4: "1111", merchant_name: "OTHER")
+      far = candidate("far", amount_cents: -99_99, card_last_four: "1111", merchant_name: "OTHER")
       near = candidate("near")
 
       result = matcher_for(far, near).call
@@ -35,7 +35,7 @@ RSpec.describe ReceiptService::Match do
     end
 
     it "suggests nothing when every candidate is too far away" do
-      result = matcher_for(candidate("a", amount_cents: -1, card_last4: "1111", merchant_name: "OTHER", date: Date.new(2026, 1, 1), merchant_zip: "10001")).call
+      result = matcher_for(candidate("a", amount_cents: -1, card_last_four: "1111", merchant_name: "OTHER", date: Date.new(2026, 1, 1), merchant_zip_code: "10001")).call
 
       expect(result.ledger_item_id).to be_nil
       expect(result.confidence).to eq(0.0)
@@ -55,7 +55,7 @@ RSpec.describe ReceiptService::Match do
 
     it "gives partial credit for a date a few days off, and ignores the placeholder postal code" do
       off_by_three = matcher_for.distance(candidate("a", date: Date.new(2026, 11, 4)))
-      placeholder_zip = matcher_for.distance(candidate("a", merchant_zip: "00000"))
+      placeholder_zip = matcher_for.distance(candidate("a", merchant_zip_code: "00000"))
 
       expect(off_by_three).to be_within(0.01).of((0.2 + 0.8 * (3 / 5r)) * 100 / 600 * 100)
       expect(placeholder_zip).to eq(0.0)
@@ -89,7 +89,7 @@ RSpec.describe ReceiptService::Match do
                         extracted_merchant_name: "acme", data_extracted: true)
       end
     end
-    let(:candidates) { [candidate("near"), candidate("other", card_last4: "1111")] }
+    let(:candidates) { [candidate("near"), candidate("other", card_last_four: "1111")] }
 
     # not `match`, which RSpec's a_string_matching calls
     subject(:matcher) { described_class.new(receipt:, candidates:, extracted: receipt) }
@@ -170,6 +170,14 @@ RSpec.describe ReceiptService::Match do
       matcher.call
 
       expect(match_runs.sole.properties).to include("ruby_ledger_item_id" => "near", "llm_ledger_item_id" => nil, "agreed" => false)
+    end
+
+    it "does not record a model pick outside the offered candidates" do
+      fake_squishling { |llm| llm.step(:any).reply(ledger_item_id: "unoffered", confidence: 0.99, rationale: nil) }
+
+      expect(matcher.call.ledger_item_id).to eq("near")
+      expect(match_runs.sole.properties).to include("llm_ledger_item_id" => nil, "agreed" => nil)
+      expect(match_runs.sole.properties["error_class"]).to be_present
     end
 
     it "returns the Ruby answer even when the model fails, and records the failure" do

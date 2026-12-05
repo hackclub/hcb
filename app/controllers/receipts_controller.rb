@@ -15,8 +15,6 @@ class ReceiptsController < ApplicationController
     authorize @receipt
 
     success = @receipt.destroy
-    # A receipt deleted from the bin was never wanted by any of the user's transactions. Recorded once it's gone, so a
-    # failed delete says nothing.
     ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if success && @receiptable.nil?
 
     respond_to do |format|
@@ -226,6 +224,7 @@ class ReceiptsController < ApplicationController
       success = @receipt.update(receiptable: nil)
     end
     ReceiptService::MatchLog.record!(receipt: @receipt, kind: "reversed", ledger_item: @receiptable, user: current_user) if success && @receiptable.is_a?(Ledger::Item)
+    Receipt::SuggestPairingsJob.perform_later(@receipt, resuggestion: true) if success && @receiptable.present?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }

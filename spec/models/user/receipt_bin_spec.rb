@@ -35,5 +35,17 @@ RSpec.describe User::ReceiptBin do
 
       expect(user.receipt_bin.suggested_receipt_pairings).to be_empty
     end
+
+    it "picks the newest charge on a distance tie" do
+      receipt = create_receipt_in_bin
+      older, newer = [2.days.ago, 1.day.ago].map do |time|
+        hcb_code = create(:canonical_pending_transaction, amount_cents: -10_00).local_hcb_code
+        hcb_code.ledger_item.update_columns(datetime: time, receipt_required: true, receipt_count: 0)
+        create_pairing(receipt, hcb_code)
+      end
+
+      expect(user.receipt_bin.suggested_receipt_pairings).to eq([newer])
+      expect(user.receipt_bin.suggested_receipt_pairings).not_to include(older)
+    end
   end
 end

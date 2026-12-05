@@ -36,6 +36,9 @@ RSpec.describe "Receipt matching with Coolhand" do
   before do
     @adapter_before = Squishling.config.adapter
     @override_before = Squishling.config.adapter_override
+    @outer_loop_agent_before = Squishling.config.outer_loop_agent
+    @ruby_llm_key_before = RubyLLM.config.openai_api_key
+    @coolhand_before = %i[api_key enabled silent].index_with { |name| Coolhand.configuration.public_send(name) }
     RubyLLM.configure { |config| config.openai_api_key = "sk-test" }
 
     Coolhand.configure do |config|
@@ -60,17 +63,21 @@ RSpec.describe "Receipt matching with Coolhand" do
   end
 
   after do
+    Coolhand.flush
     Coolhand::NetHttpInterceptor.unpatch!
-    Coolhand.configuration.enabled = false
+    Coolhand.configure do |config|
+      @coolhand_before.each { |name, value| config.public_send(:"#{name}=", value) }
+    end
+    RubyLLM.configure { |config| config.openai_api_key = @ruby_llm_key_before }
     Squishling.configure do |config|
-      config.outer_loop_agent = false
+      config.outer_loop_agent = @outer_loop_agent_before
       config.adapter = @adapter_before
       config.adapter_override = @override_before
     end
   end
 
   it "tags the model request with the run's call id and sends the comparison as feedback on it" do
-    stub_request(:post, "https://api.openai.com/v1/responses").to_return(status: 200, body: model_reply("not-the-charge"), headers: { "Content-Type" => "application/json" })
+    stub_request(:post, "https://api.openai.com/v1/responses").to_return(status: 200, body: model_reply(nil), headers: { "Content-Type" => "application/json" })
 
     run_match
     Coolhand.flush
@@ -85,5 +92,15 @@ RSpec.describe "Receipt matching with Coolhand" do
     feedback = coolhand_feedback.sole.fetch("llm_request_log_feedback")
     expect(feedback).to include("client_unique_id" => run["request_id"], "sentiment" => "dislike")
     expect(JSON.parse(feedback["revised_output"])).to include("ledger_item_id" => ledger_item.public_id) # the Ruby matcher's pick
+  end
+
+  it "does not capture unrelated requests to the same provider endpoint" do
+    url = "https://api.openai.com/v1/responses"
+    stub_request(:post, url).to_return(status: 200, body: model_reply(nil), headers: { "Content-Type" => "application/json" })
+
+    Net::HTTP.post(URI(url), { model: "gpt-4.1" }.to_json, "Content-Type" => "application/json")
+    Coolhand.flush
+
+    expect(coolhand_logs).to be_empty
   end
 end

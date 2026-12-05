@@ -10,33 +10,33 @@ A receipt can be attached straight to a transaction, or sent to the user's **rec
 4. The receipt bin shows the closest pairing per receipt when its distance is 50 or less (`User::ReceiptBin`). An emailed receipt within 20 of a charge is attached automatically (`Suggest::AUTO_ATTACH_DISTANCE`).
 5. The person accepts, ignores, or attaches the receipt somewhere else themselves.
 
-Receipts already on a transaction aren't matched, and matching runs only when a receipt is created. So a receipt attached at upload and later sent to the bin (`ReceiptsController#reverse`) gets no suggestions. Before this, every receipt was matched at upload, so a reversed one showed the pairings written back then, stale by the time anyone saw them.
+Matching runs on upload and when a receipt is moved back to the bin. The latter reuses any extracted data, preserves reviewed pairings, and never auto-attaches the receipt again.
 
-The candidates are `user.card_charges_missing_receipt` (ledger items), newest first, capped at `Match::MAX_CANDIDATES`. A candidate whose Stripe merchant data has no name just misses the merchant-name check. The old matcher raised on one, which failed the whole run and left the receipt without suggestions.
+The Ruby matcher scores all of the user's eligible card charges missing a receipt. Equal scores favor the most recent charge. A candidate whose Stripe merchant data has no name misses the merchant-name check.
 
 ## The experiment
 
 `ReceiptService::Match` is a [Squishling](https://github.com/Coolhand-Labs/squishling) class in [apprentice mode](https://github.com/Coolhand-Labs/squishling/blob/main/docs/apprentice.md), so that a model can be measured against the code above without serving anyone:
 
-- Its Ruby code (the scoring) answers every call, as it always has.
-- Alongside it, a model reads the receipt's file and the same candidates, and picks a charge too. Its answer is recorded and compared, and never shown to anyone. It runs only for receipts still in the bin (`shadow?`).
+- The comparison uses the Ruby result actually offered in the receipt bin or used to auto-attach an email receipt.
+- A model reads the receipt file and the newest `Match::MAX_CANDIDATES` eligible charges. Its answer is recorded and compared, and never shown to anyone. A Ruby pick older than the model's candidate window can appear in the results.
 - It gets the file and the candidates, and nothing the OCR or the extraction produced, so the two paths are independent readings of the same receipt.
-- It runs inside the call, in the Sidekiq job that suggests (`Receipt::SuggestPairingsJob`, or the routing job behind `ReceiptBinMailbox`), so no web request waits on a model and the run is recorded before anything is judged against it (`config/initializers/squishling.rb`).
+- The low-priority `Receipt::ShadowMatchJob` runs after pairing writes and any email auto-attachment; the bin refresh and email reply don't wait for it. It uses the candidates and Ruby result from suggestion time. Deleted receipts are skipped.
 
-**Don't change the baseline.** `Extract.features`, the LLM call `Extract` makes, keeps the model, prompt, truncation and parsing it has always had, because the model is measured against it. Only its transport changed (RubyLLM, pinned to the same chat-completions request). A spec pins the request.
+The baseline extraction request is pinned in `spec/services/receipt_service/extract_spec.rb`.
 
 ## What's recorded
 
 Everything is an Ahoy event (the app's generic event log, so no new tables), written by `ReceiptService::MatchLog`:
 
 - **A shadow run** ("Receipt match run"): what each path picked, whether they agreed, any error, and the id of the model's request.
-- **What people do with a suggestion**: accepted, ignored, reversed, attached by hand, the receipt deleted from the bin, and the suggested memo kept or edited.
+- **What people do with a suggestion**: accepted, ignored, reversed, attached by hand, the receipt deleted from the bin, and the suggested memo kept, declined, or edited. Early actions without a previous model answer are recorded immediately and sent when an answer is available. A bin deletion is neutral rather than evidence of a bad match.
 
 A receipt's events outlive it. Ahoy events have no foreign key to cascade from, and nothing should: a receipt deleted from the bin is itself an event, recorded once the receipt is gone, and the run it answers stays so the deletion can be scored against what the model picked. Deleting the run along with the receipt would drop exactly the receipts nobody wanted from the evaluation.
 
 ## Coolhand
 
-[Coolhand](https://coolhandlabs.com) monitors all of the app's LLM calls (`config/initializers/coolhand.rb`), not only these. Squishling files each squished call under its own workload on its own once Coolhand is configured.
+[Coolhand](https://coolhandlabs.com) captures only the two receipt workloads below. Other LLM requests, including card-grant pre-authorization requests with signed screenshot URLs, do not opt in.
 
 - **To look at results:** the workloads are `ReceiptService::Match#call` (the model) and `ReceiptService::Extract.features` (the baseline's reading).
 - **Feedback on the model's request:** Squishling sends the Ruby result as feedback (creator `squishling`), and `ReceiptService::MatchFeedback` sends what people did (creator `hcb-user:…`) via `Receipt::SendMatchFeedbackJob`. A lost send costs a data point and nothing else.
@@ -45,11 +45,13 @@ A receipt's events outlive it. Ahoy events have no foreign key to cascade from, 
 Requests are matched to feedback by `client_unique_id`, and neither id holds personal data:
 
 - The model's request: `receipt-match:<receipt id>:<uuid>.<n>`. Squishling numbers a call's requests from 1, so feedback uses the request id recorded on the run event, not a guess.
-- The extraction request: `receipt-extract:<receipt id>`.
+- The extraction request: `receipt-extract:<receipt id>`. Retries can repeat this ID.
 
 ## Deploying
 
-There's no feature flag: the shadow run happens for every receipt that goes to the bin. It sends the receipt's file to the model provider, and Coolhand stores the requests it captures, so receipt contents leave the app. Confirm Coolhand's retention and deletion terms before deploying with a `COOLHAND__API_KEY`. Without the key Coolhand doesn't start: the shadow run still happens and its Ahoy event is still written, but no request is captured, so there's nothing to look at or send feedback on there.
+The Flipper flag `receipt_matching_shadow` is off by default. Enable it only for a reviewed cohort after confirming that the receipt file may be sent to OpenAI. The shadow job allows up to 50 attempts per user per hour and skips when the cache counter is unavailable. Disabling the flag also stops queued jobs that have not begun.
+
+If `COOLHAND__API_KEY` is configured, Coolhand stores the baseline's receipt text and the shadow's receipt file and candidate data. Confirm the retention and deletion terms before configuring that key. Without it the flag can still enable the OpenAI shadow call and the run is logged in Ahoy, but Coolhand does not capture requests or receive feedback.
 
 ## Testing
 

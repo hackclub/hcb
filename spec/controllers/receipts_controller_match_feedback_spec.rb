@@ -28,7 +28,8 @@ RSpec.describe ReceiptsController, type: :controller do
   it "records a match the user undid" do
     receipt.update!(receiptable: ledger_item)
 
-    post :reverse, params: { id: receipt.id }, format: :turbo_stream
+    expect { post :reverse, params: { id: receipt.id }, format: :turbo_stream }
+      .to have_enqueued_job(Receipt::SuggestPairingsJob).with(receipt, resuggestion: true)
 
     expect(receipt.reload.receiptable).to be_nil
     expect(match_events.last).to have_attributes(name: "Receipt match reversed")
