@@ -156,5 +156,16 @@ RSpec.describe Api::V4::RepaymentsController do
       expect(response.parsed_body["repayment"]["repays"].sole["id"]).to eq(expense.local_hcb_code.public_id)
       expect(Repayment.sole.repaying_ledger_item).to eq(incoming.ledger_item)
     end
+
+    it "can't be marked from the sender's side before a scheduled transfer is sent" do
+      scheduled = create(:disbursement, :scheduled, source_event: sender, event:, amount: 100_00)
+      outgoing = on_transfer_side(create(:canonical_transaction, event: sender, amount_cents: -100_00), scheduled.outgoing_disbursement)
+
+      post :create, params: { event_id: sender.public_id, transaction_id: outgoing.local_hcb_code.public_id, other_transaction_id: expense.local_hcb_code.public_id }, as: :json
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["messages"]).to eq(["This transfer hasn't been sent yet."])
+      expect(Repayment.count).to eq(0)
+    end
   end
 end

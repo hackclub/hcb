@@ -222,5 +222,72 @@ RSpec.describe Api::V4::TransactionsController do
         expect(by_id[income.local_hcb_code.public_id]["repayment"]["repays"].sole["id"]).to eq(expense.local_hcb_code.public_id)
       end
     end
+
+    context "by transfer" do
+      let(:sender) { create(:event) }
+
+      before do
+        # So the sender's side of the transfer is visible too
+        create(:organizer_position, user:, event: sender, role: :manager)
+      end
+
+      # A transaction standing in for one side of a transfer
+      def transfer_side(side, event:, amount_cents:)
+        ct = create(:canonical_transaction, event:, amount_cents:)
+        ct.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
+        ct
+      end
+
+      # A transfer sent as a repayment of the expense. The repayment is built
+      # with it, since a repayment transfer must match what it repays.
+      def repayment_transfer(*traits)
+        transfer = build(:disbursement, *traits, source_event: sender, event:, amount: 100_00, transfer_type: "repayment")
+        transfer.build_repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 100_00)
+        transfer.save!
+        transfer
+      end
+
+      def repayment_of(transaction)
+        get :show, params: { id: transaction.local_hcb_code.public_id }, as: :json
+        response.parsed_body["repayment"]
+      end
+
+      it "shows the transfer on both its sides and on what it repaid" do
+        transfer = repayment_transfer(:deposited)
+        incoming = transfer_side(transfer.incoming_disbursement, event:, amount_cents: 100_00)
+        outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "transfer" => true }])
+        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+      end
+
+      it "shows the sender's side of a scheduled transfer, which has no incoming side yet" do
+        transfer = repayment_transfer(:scheduled)
+        outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => outgoing.local_hcb_code.public_id, "transfer" => true }])
+      end
+
+      [:rejected, :errored].each do |state|
+        it "leaves out a transfer that was #{state}" do
+          transfer = repayment_transfer(state)
+          transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+
+          expect(repayment_of(expense)).to be_nil
+        end
+      end
+
+      it "shows what a transfer marked as a repayment afterwards repays, on both its sides" do
+        transfer = create(:disbursement, :deposited, source_event: sender, event:, amount: 100_00)
+        incoming = transfer_side(transfer.incoming_disbursement, event:, amount_cents: 100_00)
+        outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+        RepaymentService::Mark.new(ledger_item: incoming.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: user).run
+
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "transfer" => true }])
+        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+      end
+    end
   end
 end

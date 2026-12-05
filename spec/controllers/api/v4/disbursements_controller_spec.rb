@@ -92,6 +92,19 @@ RSpec.describe Api::V4::DisbursementsController do
         expect(Disbursement.count).to eq(0)
       end
 
+      it "hides the repaid transaction when the user can't see the recipient's ledger" do
+        # Public organizations accept transfers from anyone, but only their
+        # members can see their ledger.
+        public_event = create(:event, is_public: true)
+        public_expense = create(:canonical_transaction, event: public_event, amount_cents: -100_00)
+
+        post(:create, params: { event_id: source_event.public_id, to_organization_id: public_event.public_id, name: "Repaying", amount_cents: 100_00, transfer_type: "repayment", repaid_transaction_id: public_expense.local_hcb_code.public_id }, as: :json)
+
+        expect(response).to have_http_status(:created)
+        expect(Disbursement.last.repaid_ledger_items).to eq([public_expense.ledger_item])
+        expect(response.parsed_body["repays"]).to eq([{ "id" => nil }])
+      end
+
       it "is forbidden without access to the recipient's transactions" do
         private_event = create(:event, is_public: false)
         private_expense = create(:canonical_transaction, event: private_event, amount_cents: -100_00)
