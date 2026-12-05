@@ -102,6 +102,18 @@
         <%= link_to invoice.personal_transaction.ledger_item.memo, invoice.personal_transaction.ledger_item, data: { turbo_frame: "_top" } %>
       </p>
     <% end %>
+    <% if policy(sponsor).show? %>
+      <p>
+        <strong>Sponsor</strong>
+        <span>
+          <%= link_to sponsor.name, sponsor_path(sponsor), data: { turbo_frame: "_top" } %>
+          <% if policy(sponsor).edit? %>
+            <span class="muted">·</span>
+            <%= link_to "Edit", edit_sponsor_path(sponsor), class: "muted", data: { turbo_frame: "_top" } %>
+          <% end %>
+        </span>
+      </p>
+    <% end %>
     <p>
       <strong>Billed to</strong>
       <% if organizer_signed_in? %>

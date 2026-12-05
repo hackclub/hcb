@@ -9,9 +9,16 @@
       <%= badge_for @invoices.total_count, class: "bg-muted" %>
     </span>
 
+    <% if policy(@event).sponsors? %>
+      <%= link_to event_sponsors_path(@event), class: "!ml-0 sm:!ml-auto btn btn--icon" do %>
+        <%= inline_icon "people-2" %>
+        Sponsors
+      <% end %>
+    <% end %>
+
     <% if policy(@event).export_invoices? %>
       <% export_params = request.query_parameters.except("page", "report") %>
-      <div class="!ml-0 sm:!ml-auto" data-controller="menu" data-menu-placement-value="bottom-end">
+      <div class="!ml-0 <%= "sm:!ml-auto" unless policy(@event).sponsors? %>" data-controller="menu" data-menu-placement-value="bottom-end">
         <button
           type="button"
           class="btn menu__toggle overflow-visible"
@@ -30,7 +37,7 @@
 
     <% if InvoicePolicy.new(current_user, @event).create? %>
       <%= link_to new_event_invoice_path(event_id: @event.slug),
-          class: "!ml-0 #{"sm:!ml-auto" unless policy(@event).export_invoices?} btn btn--icon bg-success",
+          class: "!ml-0 #{"sm:!ml-auto" unless policy(@event).export_invoices? || policy(@event).sponsors?} btn btn--icon bg-success",
           data: { modal: "new_invoice" } do %>
         <%= inline_icon "send" %>
         Send an invoice

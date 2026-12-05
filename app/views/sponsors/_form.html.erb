@@ -12,40 +12,53 @@
   <%= form.hidden_field :event_id, value: params[:event_id] unless current_user&.auditor? %>
 
   <div class="field">
-    <%= form.label :name, "Name (use company name if applicable)" %>
-    <%= form.text_field :name, placeholder: "Raviga Capital" %>
+    <%= form.label :name, "Name" %>
+    <span class="muted mb-2 block text-sm">Use company name if applicable</span>
+    <%= form.text_field :name, placeholder: "Raviga Capital", required: true %>
   </div>
 
   <div class="field">
-    <%= form.label :contact_email, "Contact email (email to send invoice to)" %>
-    <%= form.email_field :contact_email, placeholder: "peter.gregory@ravigacapital.com" %>
+    <%= form.label :contact_email, "Contact email" %>
+    <span class="muted mb-2 block text-sm">Email invoices are sent to</span>
+    <%= form.email_field :contact_email, placeholder: "peter.gregory@ravigacapital.com", required: true %>
   </div>
 
-  <div class="field">
-    <%= form.label :address_line1, "Street address" %>
-    <%= form.text_field :address_line1, placeholder: "1 Letterman Drive" %>
+  <%= form.label :address_line1, "Street address" %>
+  <div class="flex gap-2">
+    <div class="field flex-auto">
+      <%= form.text_field :address_line1, placeholder: "1 Letterman Drive", required: true %>
+    </div>
+    <div class="field flex-auto">
+      <%= form.text_field :address_line2, placeholder: "Suite 500", "aria-label": "Street address line 2" %>
+    </div>
   </div>
 
-  <div class="field">
-    <%= form.text_field :address_line2, placeholder: "Suite 500" %>
+  <div class="flex gap-2">
+    <div class="field flex-auto">
+      <%= form.label :address_city, "City" %>
+      <%= form.text_field :address_city, placeholder: "San Francisco", required: true %>
+    </div>
+    <div class="field flex-auto">
+      <%= form.label :address_state, "State" %>
+      <%= form.text_field :address_state, placeholder: "CA", required: true %>
+    </div>
   </div>
 
-  <div class="field">
-    <%= form.label :address_city, "City" %>
-    <%= form.text_field :address_city, placeholder: "San Francisco" %>
+  <div class="flex gap-2">
+    <div class="field flex-auto">
+      <%= form.label :address_postal_code, "Zip code" %>
+      <%= form.text_field :address_postal_code, placeholder: "94129", required: true %>
+    </div>
+    <div class="field flex-auto">
+      <%= form.label :address_country, "Country" %>
+      <%= form.country_select :address_country, priority_countries: ["US"], priority_countries_divider: "", include_blank: "Select a country", required: true %>
+    </div>
   </div>
 
-  <div class="field">
-    <%= form.label :address_state, "State" %>
-    <%= form.text_field :address_state, placeholder: "CA" %>
-  </div>
-
-  <div class="field">
-    <%= form.label :address_postal_code, "ZIP" %>
-    <%= form.text_field :address_postal_code, placeholder: "94129" %>
-  </div>
-
-  <div class="actions">
-    <%= form.submit %>
+  <div class="actions flex items-center gap-3">
+    <%= form.submit sponsor.persisted? ? "Save changes" : "Create sponsor" %>
+    <% if sponsor.persisted? %>
+      <%= link_to "Cancel", sponsor_path(sponsor), class: "muted" %>
+    <% end %>
   </div>
 <% end %>
