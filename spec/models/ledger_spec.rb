@@ -307,11 +307,11 @@ RSpec.describe Ledger, type: :model do
       allow(ledger).to receive(:fronted_fee_balance_cents).and_return(0)
     end
 
-    def add_item(amount_cents, category_slug: nil, datetime: Time.current)
+    def add_item(amount_cents, category_slug: nil, datetime: Time.current, on: ledger)
       ct = create(:canonical_transaction, amount_cents:, date: datetime.to_date, memo: "Transaction of #{amount_cents}", category_slug:)
-      create(:canonical_event_mapping, canonical_transaction: ct, event: ledger.event)
+      create(:canonical_event_mapping, canonical_transaction: ct, event: on.event)
       item = create(:ledger_item, amount_cents:, datetime:, canonical_transactions: [ct])
-      Ledger::Mapping.create!(ledger: ledger, ledger_item: item, on_primary_ledger: true)
+      Ledger::Mapping.create!(ledger: on, ledger_item: item, on_primary_ledger: true)
       item
     end
 
@@ -360,18 +360,62 @@ RSpec.describe Ledger, type: :model do
 
     it "takes repayments off expenses instead of counting them as revenue" do
       add_item(2500)
-      add_item(-500, category_slug: "repayment") # the expense that was repaid
+      expense = add_item(-500)
       add_item(-300)
-      add_item(500, category_slug: "repayment") # the money paying it back
+      repay_by_marking(expense, repaying: add_item(500))
 
       expect(ledger.revenue_cents).to eq(2500)
       expect(ledger.expenses_cents).to eq(300)
       expect(ledger.revenue_cents - ledger.expenses_cents).to eq(ledger.available_balance_cents)
     end
 
+    it "takes repayment transfers off expenses" do
+      add_item(2500)
+      expense = add_item(-500)
+      repay_by_transfer(expense, incoming: add_item(500))
+
+      expect(ledger.revenue_cents).to eq(2500)
+      expect(ledger.expenses_cents).to eq(0)
+    end
+
+    it "finds repayments by their links, whatever they're categorized as" do
+      add_item(2500)
+      first, second = add_item(-500), add_item(-200) # no category
+      repay_by_marking(first, repaying: add_item(500, category_slug: "donations"))
+      repay_by_transfer(second, incoming: add_item(200))
+      add_item(100, category_slug: Repayment::CATEGORY_SLUG) # categorized by hand, but repays nothing
+
+      expect(ledger.revenue_cents).to eq(2600)
+      expect(ledger.expenses_cents).to eq(0)
+    end
+
+    # Another organization repays an expense here, and a third repays that
+    # organization's side of the transfer.
+    it "takes off a repayment whose sending side was itself repaid" do
+      sender = create(:event).ledger
+      allow(sender).to receive(:fronted_fee_balance_cents).and_return(0)
+      expense = add_item(-500)
+      repay_by_transfer(expense, incoming: add_item(500))
+      repay_by_transfer(add_item(-500, on: sender), incoming: add_item(500, on: sender))
+
+      expect(ledger.revenue_cents).to eq(0)
+      expect(ledger.expenses_cents).to eq(0)
+      expect(sender.revenue_cents).to eq(0)
+      expect(sender.expenses_cents).to eq(0)
+    end
+
+    it "counts rejected and errored repayment transfers as revenue" do
+      first, second = add_item(-500), add_item(-200)
+      repay_by_transfer(first, incoming: add_item(500), state: :rejected)
+      repay_by_transfer(second, incoming: add_item(200), state: :errored)
+
+      expect(ledger.revenue_cents).to eq(700)
+      expect(ledger.expenses_cents).to eq(700)
+    end
+
     it "only takes repayments within the date range off revenue" do
       add_item(2500)
-      add_item(500, category_slug: "repayment", datetime: 2.days.ago)
+      repay_by_marking(add_item(-500), repaying: add_item(500, datetime: 2.days.ago))
 
       expect(ledger.revenue_cents).to eq(2500)
       expect(ledger.revenue_cents(start_date: Date.current.beginning_of_day)).to eq(2500)
@@ -379,7 +423,7 @@ RSpec.describe Ledger, type: :model do
     end
 
     it "totals repayments once per date range" do
-      add_item(500, category_slug: "repayment")
+      repay_by_marking(add_item(-500), repaying: add_item(500))
 
       expect(ledger).to receive(:query_items).once.and_call_original
       2.times { ledger.repayments_received_cents }

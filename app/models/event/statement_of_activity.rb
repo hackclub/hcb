@@ -97,12 +97,7 @@ class Event
     end
 
     memo_wise def repayments_received
-      repayment_mappings = TransactionCategoryMapping.where(
-        categorizable_type: "CanonicalTransaction",
-        transaction_category_id: TransactionCategory.where(slug: Repayment::CATEGORY_SLUG).select(:id)
-      )
-
-      transactions.where("amount_cents > 0").where(id: repayment_mappings.select(:categorizable_id)).sum(:amount_cents)
+      transactions.where("amount_cents > 0").where(ledger_item_id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
     end
 
     memo_wise def xlsx
@@ -211,9 +206,9 @@ class Event
       if category.slug == INTERNAL_TRANSFER_SLUG
         disbursement ? INTRA_ORG_TRANSFER : INTER_ORG_TRANSFER
       # A payment between two organizations in the statement is neither's
-      # revenue or expense. A leg an admin set to repayment stays one, as
-      # repayments_received already takes it out of revenue.
-      elsif disbursement&.transfer_type_payment? && category.slug != Repayment::CATEGORY_SLUG
+      # revenue or expense. One marked as a repayment isn't in
+      # intra_organization_disbursements, so it keeps its category.
+      elsif disbursement&.transfer_type_payment?
         INTRA_ORG_TRANSFER
       else
         category

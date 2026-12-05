@@ -65,6 +65,12 @@ class Repayment < ApplicationRecord
   validate :repaying_transaction_is_money_in_on_the_same_ledger, on: :create, if: :repaying_ledger_item
   validate :allocations_match_repaying_amount, on: :create, if: :repaying_ledger_item
 
+  def self.received_ledger_items
+    live = not_failed
+    Ledger::Item.where(id: live.select(:repaying_ledger_item_id))
+                .or(Ledger::Item.where(linked_object_type: "Disbursement::Incoming", linked_object_id: live.select(:disbursement_id)))
+  end
+
   def self.repayable_ledger_items(event) = Allocation.repayable_ledger_items(event)
   def self.unrepaid_ledger_items(event) = Allocation.unrepaid_ledger_items(event)
 
