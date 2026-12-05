@@ -122,6 +122,30 @@ RSpec.describe Payment::Attempt, type: :model do
         attempt.mark_sent!
       end
 
+      context "with a wire payout" do
+        # The wire payout method looks up its BIC with Column when it's saved.
+        subject(:attempt) do
+          stub_request(:get, /\Ahttps:\/\/api\.column\.com\/institutions\//)
+            .to_return_json(status: 200, body: { country_code: "GB" })
+          build(:payment_attempt, :wire)
+        end
+
+        let(:payout) { Wire.new }
+
+        it "sends the fee email when ops charged the small wire fee" do
+          mail = double("mail", deliver_later: true)
+          expect(Payment::AttemptMailer).to receive(:with).with(attempt:, fee: Wire::SMALL_WIRE_FEE_AMOUNT_CENTS).and_return(double(sent_with_fee: mail))
+          attempt.mark_sent!(true)
+          expect(mail).to have_received(:deliver_later)
+        end
+
+        it "doesn't send the fee email when no fee was charged, even under the minimum" do
+          allow(payout).to receive(:usd_amount_cents).and_return(100_00)
+          expect(Payment::AttemptMailer).not_to receive(:with)
+          attempt.mark_sent!
+        end
+      end
+
       context "when a Wise transfer cost more than the payment amount" do
         subject(:attempt) { build(:payment_attempt, :wise) }
 
