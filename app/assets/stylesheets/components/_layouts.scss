@@ -100,24 +100,16 @@
 }
 
 @media (min-width: 1024px) {
-  .admin-app__content {
-    transition: padding-left 0.3s;
-  }
-
   .admin-app--sidebar-collapsed {
     .sidebar {
       left: -18rem !important;
       // Hidden from tabbing and assistive tech once it has slid away.
       visibility: hidden;
-      transition:
-        left 0.3s,
-        visibility 0s 0.3s;
     }
 
     &.admin-app--sidebar-peek .sidebar {
       left: 0 !important;
       visibility: visible;
-      transition: left 0.3s;
     }
 
     .admin-app__content {
@@ -139,7 +131,44 @@
     .admin-app__expand {
       display: inline-flex;
     }
+
+    // The peeked sidebar is translucent, so the button would show through it.
+    &.admin-app--sidebar-peek .admin-app__expand {
+      visibility: hidden;
+    }
   }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .admin-app__content {
+      transition: padding-left 0.3s;
+    }
+
+    .admin-app--sidebar-collapsed {
+      .sidebar {
+        transition:
+          left 0.3s,
+          visibility 0s 0.3s;
+      }
+
+      &.admin-app--sidebar-peek .sidebar {
+        transition: left 0.3s;
+      }
+    }
+  }
+
+  // Set while the controller corrects a page Turbo restored from its cache in
+  // the other state, so it doesn't animate into place.
+  .admin-app--sidebar-instant {
+    .sidebar,
+    .admin-app__content {
+      transition: none !important;
+    }
+  }
+}
+
+.admin-app .admin-app__expand:focus-visible {
+  outline: 2px solid map-get($palette, primary);
+  outline-offset: 2px;
 }
 
 .admin-app__collapse {

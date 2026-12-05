@@ -17,21 +17,29 @@ const UNPEEK_DELAY = 300
 // drawer, and these classes only take effect at desktop widths.
 export default class extends Controller {
   static targets = ['sidebar', 'collapseButton', 'expandButton']
-  static classes = ['collapsed', 'peek']
+  static classes = ['collapsed', 'peek', 'instant']
 
   initialize() {
     this.track = this.track.bind(this)
     this.unpeek = this.unpeek.bind(this)
+    this.focusLeft = this.focusLeft.bind(this)
   }
 
   connect() {
     // Turbo can restore a cached page from before the sidebar was toggled on
     // another page, or with it mid-peek and no listeners left to close it.
     this.element.classList.remove(this.peekClass)
-    this.element.classList.toggle(
-      this.collapsedClass,
-      document.cookie.split('; ').includes(`${COOKIE}=1`)
-    )
+    const collapsed = document.cookie.split('; ').includes(`${COOKIE}=1`)
+    if (collapsed !== this.collapsed) {
+      // Snap into place rather than animating from the cached state.
+      this.element.classList.add(this.instantClass)
+      this.element.classList.toggle(this.collapsedClass, collapsed)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          this.element.classList.remove(this.instantClass)
+        )
+      )
+    }
     this.syncLabel()
   }
 
@@ -102,6 +110,21 @@ export default class extends Controller {
     // pointer across the page instead.
     document.addEventListener('mousemove', this.track)
     document.documentElement.addEventListener('mouseleave', this.unpeek)
+    this.sidebarTarget.addEventListener('focusout', this.focusLeft)
+  }
+
+  // Escape closes a peeked sidebar, handing focus back to the expand button
+  // if it was inside.
+  dismiss() {
+    if (!this.element.classList.contains(this.peekClass)) return
+    if (document.querySelector('dialog[open]')) return
+    this.hide()
+  }
+
+  // Tabbing out of a peeked sidebar closes it.
+  focusLeft(event) {
+    const next = event.relatedTarget
+    if (next && !this.sidebarTarget.contains(next)) this.hide()
   }
 
   // Peeks the collapsed sidebar for its search shortcut.
@@ -123,21 +146,27 @@ export default class extends Controller {
   }
 
   unpeek() {
-    // Stay out while something is typed into it (e.g. its search).
-    if (this.typingInside) return
+    // Stay out while something is typed into it (e.g. its search), or while a
+    // keyboard user is working inside it.
+    if (this.typingInside || this.keyboardInside) return
     if (this.unpeekTimer) return
     this.unpeekTimer = setTimeout(() => this.hide(), UNPEEK_DELAY)
   }
 
   hide() {
+    const peeked = this.element.classList.contains(this.peekClass)
+    const focusInside = this.sidebarTarget.contains(document.activeElement)
     this.element.classList.remove(this.peekClass)
     this.stopTracking()
+    // Focus would otherwise be stranded in the now-hidden sidebar.
+    if (peeked && focusInside && this.collapsed) this.expandButtonTarget.focus()
   }
 
   stopTracking() {
     this.cancelUnpeek()
     document.removeEventListener('mousemove', this.track)
     document.documentElement.removeEventListener('mouseleave', this.unpeek)
+    this.sidebarTarget.removeEventListener('focusout', this.focusLeft)
   }
 
   // While collapsed the button only shows on a peek, where it pins the sidebar.
@@ -157,6 +186,10 @@ export default class extends Controller {
       this.sidebarTarget.contains(focused) &&
       !!focused.closest('input, textarea, select, [contenteditable]')
     )
+  }
+
+  get keyboardInside() {
+    return !!this.sidebarTarget.querySelector(':focus-visible')
   }
 
   get collapsed() {

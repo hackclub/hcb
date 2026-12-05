@@ -191,6 +191,38 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     expect(page).to have_css("main.admin-app--sidebar-collapsed")
   end
 
+  it "closes a peek with Escape and hands focus back to the expand button" do
+    visit events_admin_index_path
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    leave_sidebar
+
+    page.execute_script(<<~JS)
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
+
+    page.execute_script(<<~JS)
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css(".admin-app__expand:focus")
+  end
+
+  it "closes a peek when focus is tabbed out of it" do
+    visit events_admin_index_path
+    find("[data-admin-sidebar-target=collapseButton]").click
+    leave_sidebar
+
+    page.execute_script(<<~JS)
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+
+    page.execute_script("document.querySelector('.admin-app__content a[href]').focus()")
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+  end
+
   it "doesn't peek on narrow screens" do
     page.driver.set_cookie("admin_sidebar_collapsed", "1")
     page.driver.resize(800, 900)
