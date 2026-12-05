@@ -63,6 +63,15 @@ RSpec.describe LedgersController, type: :controller do
           expect(response).to be_successful
           expect(response.body).to include("data-action=\"click-&gt;memo#editOnShiftClick\"")
         end
+
+        it "reuses the memo's visibility check for the transaction popover" do
+          expect_any_instance_of(Ledger::ItemPolicy).to receive(:show?).once.and_call_original
+
+          get :show, params: { id: ledger.to_param }
+
+          expect(response).to be_successful
+          expect(Nokogiri::HTML(response.body).at_css("a[data-popover-frame-id='#{item.public_id}']")["data-popover-src"]).to eq(item.popover_path)
+        end
       end
 
       context "as a reader who can view the ledger but can't rename" do
