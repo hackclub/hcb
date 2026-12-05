@@ -289,5 +289,79 @@ RSpec.describe Api::V4::TransactionsController do
         expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
       end
     end
+
+    describe "in a list" do
+      # The same transactions, without repayments, in another organization
+      let(:unrepaid) { create(:event) }
+
+      before { create(:organizer_position, user:, event: unrepaid) }
+
+      # Expenses with money in from a transfer from another organization. With
+      # `repaid`, half the transfers were sent as repayments and half were
+      # marked afterwards. The transfer has its own HCB code, so its `repays`
+      # is rendered too.
+      def add_transactions(count, event:, repaid:)
+        count.times do
+          amount_cents = 100_00 + (@added = (@added || 0) + 1)
+          sent_as_repayment = repaid && @added.even?
+          sender = create(:event)
+          create(:organizer_position, user:, event: sender, role: :manager)
+          expense = create(:canonical_transaction, event:, amount_cents: -amount_cents)
+
+          transfer = build(:disbursement, :deposited, source_event: sender, event:, amount: amount_cents)
+          if sent_as_repayment
+            transfer.transfer_type = "repayment"
+            transfer.build_repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents:)
+          end
+          transfer.save!
+
+          incoming = create(:canonical_transaction, event:, amount_cents:)
+          incoming.ledger_item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+          # `write_hcb_code` gave it a code of its own, so move the transfer's onto it
+          incoming.local_hcb_code.update_columns(ledger_item_id: nil)
+          HcbCode.find_or_create_by!(hcb_code: transfer.incoming_hcb_code).update_columns(ledger_item_id: incoming.ledger_item.id)
+          incoming.update_columns(hcb_code: transfer.incoming_hcb_code)
+
+          next unless repaid && !sent_as_repayment
+
+          repayment = Repayment.new(repaying_ledger_item: incoming.ledger_item.reload, created_by: user)
+          repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents:)
+          repayment.save!(validate: false)
+        end
+      end
+
+      def queries_listing(event)
+        count = 0
+        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          get :index, params: { id: event.public_id }, as: :json
+        end
+        count
+      end
+
+      # What repayments add to listing the same transactions without them
+      def repayment_cost
+        queries_listing(event) - queries_listing(unrepaid)
+      end
+
+      [false, true].each do |ledger_engine|
+        it "costs the same however many transactions are repaid (ledger engine #{ledger_engine ? "on" : "off"})" do
+          with_engine(ledger_engine) do
+            add_transactions(2, event:, repaid: true)
+            add_transactions(2, event: unrepaid, repaid: false)
+            few = repayment_cost
+
+            add_transactions(3, event:, repaid: true)
+            add_transactions(3, event: unrepaid, repaid: false)
+            many = repayment_cost
+
+            get :index, params: { id: event.public_id }, as: :json
+            expect(response.parsed_body["data"].count { |tx| tx["repayment"] }).to eq(10)
+            # It can shrink by a query or so, when a batch of one record becomes a batch of several
+            expect(many).to be <= few
+          end
+        end
+      end
+    end
   end
 end
