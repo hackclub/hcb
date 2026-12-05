@@ -1,4 +1,4 @@
-<%# locals: (item:) %>
+<%# locals: (item:, lazy:) %>
 
 <%#
   Adapter between the ledger item view and the "add tag" affordance.
@@ -12,9 +12,10 @@
   a tag there.
 %>
 <% if event.present? && !event.demo_mode? && policy(item).toggle_tag? && (@event.present? || event.tags.any?) %>
-  <div class="hidden sm:block overflow-visible relative" style="margin-left: 0.5rem;" data-controller="menu" data-menu-update-on-resize-value="true">
+  <% lazy &&= owner == event %>
+  <div class="hidden sm:block overflow-visible relative" style="margin-left: 0.5rem;" data-controller="menu" data-menu-update-on-resize-value="<%= lazy %>">
     <button class="list-badge add-tag-badge !mx-0 menu__toggle menu__toggle--arrowless" data-menu-target="toggle" data-action="menu#toggle">+ Add tag</button>
-    <% if owner == event %>
+    <% if lazy %>
       <template data-menu-target="content">
         <%= render "ledger/items/tag_menu_content", item:, event:, lazy: true %>
       </template>
