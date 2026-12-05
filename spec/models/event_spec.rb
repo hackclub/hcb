@@ -205,6 +205,25 @@ RSpec.describe Event, type: :model do
 
       expect(grandchild.ancestor_ids).to eq([grandchild.id, child.id, root.id])
     end
+
+    it "reuses the read query across instances within the Active Record query cache" do
+      root = create(:event)
+      child = create(:event, parent: root)
+      same_child = described_class.find(child.id)
+      cache_hits = []
+      capture = lambda do |*, payload|
+        cache_hits << !!payload[:cached] if payload[:sql].include?("WITH RECURSIVE parent_events")
+      end
+
+      described_class.cache do
+        ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+          expect(child.ancestor_ids).to eq([child.id, root.id])
+          expect(same_child.ancestor_ids).to eq([child.id, root.id])
+        end
+      end
+
+      expect(cache_hits).to eq([false, true])
+    end
   end
 
   describe "#ancestors" do
