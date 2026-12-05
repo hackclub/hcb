@@ -1647,6 +1647,29 @@ RSpec.describe EventsController do
 
       expect(response).to have_http_status(:success)
     end
+
+    context "when rendering tag menus" do
+      render_views
+
+      it "defers both settled and pending menus for the owning event" do
+        sign_in_organizer_of(event)
+        tag = create(:tag, event:)
+        settled = create(:canonical_event_mapping, event:).canonical_transaction
+        pending = create(:canonical_pending_transaction, event:)
+        items = [settled, pending].map { |transaction| transaction.local_hcb_code.ledger_item }
+
+        get(:transactions_list, params: { event_id: event.slug })
+
+        expect(response).to have_http_status(:ok)
+        html = Nokogiri::HTML5(response.body)
+        expect(html.css("template[data-menu-target='content'] turbo-frame").map { |frame| frame["src"] })
+          .to match_array(items.map { |item| ledger_item_tag_menu_path(item, create_tag: true) })
+        items.each do |item|
+          expect(html.at_css("form[action='#{ledger_item_toggle_tag_path(item)}']")).to be_nil
+        end
+        expect(html.at_css("form[action='#{event_tag_path(event, tag)}']")).to be_nil
+      end
+    end
   end
 
   describe "#show" do

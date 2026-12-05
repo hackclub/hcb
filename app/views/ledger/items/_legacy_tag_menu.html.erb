@@ -1,0 +1,34 @@
+<%# locals: (ledger_item:, event:, tagged_with:, lazy:) %>
+
+<% if lazy %>
+  <% owner = ledger_item.primary_ledger&.event || ledger_item.primary_ledger&.card_grant&.event %>
+  <% lazy = owner == event && !event.demo_mode? %>
+<% end %>
+
+<div class="overflow-visible relative" style="margin-left: 0.5rem;" data-controller="menu" data-menu-update-on-resize-value="<%= lazy %>" data-menu-append-to-value="turbo-frame#ledger">
+  <button class="list-badge add-tag-badge ml0 menu__toggle menu__toggle--arrowless" data-menu-target="toggle" data-action="menu#toggle">+ Add tag</button>
+  <% if lazy %>
+    <template data-menu-target="content">
+      <%= render "ledger/items/tag_menu_content", item: ledger_item, event:, lazy: true %>
+    </template>
+  <% else %>
+    <div class="menu__content menu__content--2 menu__content--compact menu__content--left text-sm" data-menu-target="content">
+      <% event.tags.each do |tag| %>
+        <div class="flex items-center" data-tag="<%= tag.hashid %>">
+          <%= button_to ledger_item_toggle_tag_path(ledger_item), params: { tag_id: tag.hashid }, class: "menu__action #{tag_dom_id(ledger_item, tag, "_toggle")}", form_class: "flex-auto", form: { "data-turbo" => "true" } do %>
+            <%= render partial: "ledger/items/tag_icon", locals: { tag: } %>
+            <%= tag.label %>
+            <%= "✓" if tagged_with.include?(tag) %>
+          <% end %>
+          <%= button_to event_tag_path(event, tag), class: "menu__action", method: :delete, title: "Delete this tag", form: { "data-turbo" => "true", "data-turbo-confirm" => tag.removal_confirmation_message, "data-turbo-confirm-danger" => true } do %>
+            <%= inline_icon "delete", size: 18, style: "margin: 0" %>
+          <% end %>
+        </div>
+      <% end %>
+      <% if event.tags.any? %>
+        <div class="menu__divider tags__divider"></div>
+      <% end %>
+      <%= render partial: "ledger/items/create_tag", locals: { button: ledger_item&.hashid } %>
+    </div>
+  <% end %>
+</div>
