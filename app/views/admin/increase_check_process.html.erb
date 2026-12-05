@@ -52,6 +52,10 @@
         </div>
       </section>
 
+      <div class="card overflow-visible">
+        <%= render "governance/admin/transfer/approval_attempts/history", transfer: check %>
+      </div>
+
       <%= render "admin/review_receipts", hcb_code: %>
     </div>
 
