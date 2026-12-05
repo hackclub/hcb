@@ -166,12 +166,12 @@ module TransactionGroupingEngine
         end
 
         if @start_date
-          conditions << "#{date_select} >= cast(:start_date as date)"
+          conditions << "q1.date >= cast(:start_date as date)"
           query_params.merge!({ start_date: @start_date })
         end
 
         if @end_date
-          conditions << "#{date_select} <= cast(:end_date as date)"
+          conditions << "q1.date <= cast(:end_date as date)"
           query_params.merge!({ end_date: @end_date })
         end
 
@@ -179,26 +179,6 @@ module TransactionGroupingEngine
 
         sanitized_conditions = ActiveRecord::Base.sanitize_sql_array([conditions.join(" and "), query_params])
         "#{joins.join(" ")} where #{sanitized_conditions}"
-      end
-
-      def date_select
-        <<~SQL
-          (
-            select date
-            from (
-              select date
-              from (
-                select date from canonical_pending_transactions where id = any(q1.pt_ids) order by date asc, id asc limit 1
-              ) pt_raw
-              union
-              select date
-              from (
-                select date from canonical_transactions where id = any(q1.ct_ids) order by date asc, id asc limit 1
-              ) ct_raw
-            ) raw
-            order by date asc limit 1
-          )
-        SQL
       end
 
       def canonical_transactions_grouped_sql
@@ -209,6 +189,7 @@ module TransactionGroupingEngine
             array_agg(pt.id) as pt_ids
             ,array[]::bigint[] as ct_ids
             ,coalesce(pt.hcb_code, cast(pt.id as text)) as hcb_code
+            ,min(pt.date) as date
             ,sum(pt.amount_cents) as amount_cents
             ,sum(pt.amount_cents / 100.0)::float as amount
             #{order_by_mapped_at ? ",max(cpem.created_at) as mapped_at" : ""}
@@ -262,6 +243,7 @@ module TransactionGroupingEngine
             array[]::bigint[] as pt_ids
             ,array_agg(ct.id) as ct_ids
             ,coalesce(ct.hcb_code, cast(ct.id as text)) as hcb_code
+            ,min(ct.date) as date
             ,sum(ct.amount_cents) as amount_cents
             ,sum(ct.amount_cents / 100.0)::float as amount
             #{order_by_mapped_at ? ",max(cem.created_at) as mapped_at" : ""}
@@ -288,42 +270,6 @@ module TransactionGroupingEngine
             coalesce(ct.hcb_code, cast(ct.id as text)) -- handle edge case when hcb_code is null
         SQL
 
-        canonical_pending_transactions_select = <<~SQL
-          (
-            select json_agg(raw)
-            from (
-              select *, (amount_cents / 100.0) as amount from canonical_pending_transactions where id = any(q1.pt_ids) order by date desc, id desc
-            ) raw
-          )
-        SQL
-
-        canonical_pending_transaction_ids_select = <<~SQL
-          (
-            select array_to_json(array_agg(id))
-            from (
-              select id from canonical_pending_transactions where id = any(q1.pt_ids) order by date desc, id desc
-            ) raw
-          )
-        SQL
-
-        canonical_transactions_select = <<~SQL
-          (
-            select json_agg(raw)
-            from (
-              select *, (amount_cents / 100.0) as amount from canonical_transactions where id = any(q1.ct_ids) order by date desc, id desc
-            ) raw
-          )
-        SQL
-
-        canonical_transaction_ids_select = <<~SQL
-          (
-            select array_to_json(array_agg(id))
-            from (
-              select id from canonical_transactions where id = any(q1.ct_ids) order by date desc, id desc
-            ) raw
-          )
-        SQL
-
         <<~SQL
           select
             q1.ct_ids -- ct_ids and pt_ids in this query are mutually exclusive
@@ -332,11 +278,9 @@ module TransactionGroupingEngine
             ,q1.amount_cents
             ,q1.amount::float
             #{order_by_mapped_at ? ",q1.mapped_at" : ""}
-            ,(#{date_select}) as date
-            ,(#{canonical_pending_transaction_ids_select}) as canonical_pending_transaction_ids
-            ,(#{canonical_pending_transactions_select}) as canonical_pending_transactions
-            ,(#{canonical_transaction_ids_select}) as canonical_transaction_ids
-            ,(#{canonical_transactions_select}) as canonical_transactions
+            ,q1.date
+            ,(select array_to_json(array_agg(id order by date desc, id desc)) from canonical_pending_transactions where id = any(q1.pt_ids)) as canonical_pending_transaction_ids
+            ,(select array_to_json(array_agg(id order by date desc, id desc)) from canonical_transactions where id = any(q1.ct_ids)) as canonical_transaction_ids
           from (
             #{pt_group_sql}
             union

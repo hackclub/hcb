@@ -57,6 +57,21 @@ RSpec.describe TransactionGroupingEngine::Transaction::All do
       end
     end
 
+    it "filters by the earliest date in a group without losing the group's newer transactions" do
+      event = create(:event)
+      older = create(:canonical_transaction, date: Date.new(2025, 1, 10), amount_cents: 1000)
+      newer = create(:canonical_transaction, date: Date.new(2025, 1, 12), amount_cents: 250)
+      [older, newer].each { |ct| create(:canonical_event_mapping, event:, canonical_transaction: ct) }
+      newer.update_column(:hcb_code, older.hcb_code)
+
+      date = older.date
+      group = described_class.new(event_id: event.id, start_date: date, end_date: date).run.sole
+      expect(group.date.to_date).to eq(date)
+      expect(group.amount_cents).to eq(1250)
+      expect(group.canonical_transaction_ids).to eq([newer.id, older.id])
+      expect(described_class.new(event_id: event.id, start_date: newer.date).run).to be_empty
+    end
+
     it "escapes the search string" do
       event = create(:event)
 
