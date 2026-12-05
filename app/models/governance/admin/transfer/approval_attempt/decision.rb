@@ -43,6 +43,11 @@ module Governance
 
               # 4. Approve if no denial reasons were found
               self.result ||= :approved
+
+              # 5. Pay for whatever the usual limit can't cover from boosts
+              use_boosts
+
+              self.result
             end
 
           end
@@ -52,6 +57,25 @@ module Governance
             self.denial_reason = denial_reason
 
             self.result # return result
+          end
+
+          private
+
+          # Uses the boosts that expire soonest first. Relies on the same lock
+          # on the limit as `make_decision`.
+          def use_boosts
+            usual_remaining_amount_cents = current_limit_remaining_amount_cents - current_limit_boost_amount_cents
+            uncovered_amount_cents = attempted_amount_cents - usual_remaining_amount_cents
+
+            limit.boosts.active.order(:expires_at, :id).each do |boost|
+              break unless uncovered_amount_cents.positive?
+
+              amount_cents = [uncovered_amount_cents, boost.remaining_amount_cents].min
+              next unless amount_cents.positive?
+
+              boost_usages.build(boost:, amount_cents:)
+              uncovered_amount_cents -= amount_cents
+            end
           end
         end
 
