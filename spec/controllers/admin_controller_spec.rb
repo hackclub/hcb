@@ -174,6 +174,29 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#ledger" do
+    render_views
+
+    it "renders mapped events and users with one mapping query" do
+      admin = create(:user, :make_admin)
+      event = create(:event)
+      create_session(admin, verified: true)
+      2.times do |i|
+        transaction = create(:canonical_transaction, memo: "Ledger purchase #{i}", transaction_source_type: RawCsvTransaction.name)
+        create(:canonical_event_mapping, canonical_transaction: transaction, event:, user: admin)
+      end
+
+      mapping_queries = []
+      ActiveSupport::Notifications.subscribed(->(*args) { mapping_queries << args.last if args.last[:name] == "CanonicalEventMapping Load" }, "sql.active_record") do
+        get :ledger, params: { event_id: event.id, unmapped: "0" }
+      end
+
+      expect(response.body).to include("Ledger purchase 0", "Ledger purchase 1", admin.email)
+      expect(Nokogiri::HTML5(response.body).css("tbody td a[href='#{event_path(event)}']").size).to eq(2)
+      expect(mapping_queries.size).to eq(1)
+    end
+  end
+
   describe "#ledger_item" do
     it "redirects a raw database id to the ledger item's hashid page" do
       admin = create(:user, :make_admin)

@@ -60,7 +60,9 @@
     </thead>
     <tbody>
       <% @canonical_transactions.each do |ct| %>
-        <tr class="<%= "admin-bg-pending" unless ct.canonical_event_mapping || !ct.local_hcb_code.unknown? || ct.memo.include?("BUSBILLPAY") %>">
+        <% mapping = ct.canonical_event_mapping %>
+        <% mapped_event = mapping&.event %>
+        <tr class="<%= "admin-bg-pending" unless mapping || !ct.local_hcb_code.unknown? || ct.memo.include?("BUSBILLPAY") %>">
           <td>
             <%= form.check_box ct.id %>
           </td>
@@ -70,18 +72,18 @@
           <td><%= ct.bank_account_name %></td>
           <td class="nowrap"><%= ct.amount.format %></td>
           <td><%= ct.hcb_code %></td>
-          <td class="text-right"><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
+          <td class="text-right"><%= link_to mapped_event.id, mapped_event if mapped_event %></td>
           <td>
-            <%= link_to "Process", transaction_admin_path(ct) unless ct.event.present? %>
-            <%= link_to "View", transaction_admin_path(ct) if ct.event.present? %>
-            <% if !ct.event.present? && ct.memo.include?("BUSBILLPAY") %>
+            <%= link_to "Process", transaction_admin_path(ct) unless mapped_event.present? %>
+            <%= link_to "View", transaction_admin_path(ct) if mapped_event.present? %>
+            <% if !mapped_event.present? && ct.memo.include?("BUSBILLPAY") %>
               <br>
               🕐 This ACH should auto-map within 24 hours
             <% end %>
 
-            <% if ct.canonical_event_mapping.try(:user) %>
+            <% if mapping&.user %>
               <br>
-              <%= ct.canonical_event_mapping.try(:user).try(:email) %>
+              <%= mapping.user.email %>
             <% end %>
           </td>
         </tr>

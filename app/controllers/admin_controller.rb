@@ -394,7 +394,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
 
-    @canonical_transactions = relation.page(@page).per(@per).order(date: :desc)
+    @canonical_transactions = relation.preload(canonical_event_mapping: [:event, :user]).page(@page).per(@per).order(date: :desc)
   end
 
   def ledger_items
