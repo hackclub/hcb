@@ -17,11 +17,11 @@ class User
         .where(receipt_id: receipts.ids - ineligible_receipt_ids)
         .where("distance <= ?", ReceiptService::Match::MAX_DISTANCE)
         # Only get the closest pairing for each receipt
-        .closest_first
+        .closest_eligible_first
         .select("DISTINCT ON (suggested_pairings.receipt_id) suggested_pairings.*")
         # What the pairing card reads per item: the ledger row (see Ledger::Query#execute) plus the card's stripe_card through linked_object
         .preload(ledger_item: [:linked_object, :tags, :hcb_code, { primary_ledger: [:event, { card_grant: :event }] }])
-        .select { |pairing| pairing.ledger_item.missing_receipt? }
+        .to_a
     end
 
   end

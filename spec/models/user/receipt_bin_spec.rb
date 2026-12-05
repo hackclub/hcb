@@ -36,6 +36,16 @@ RSpec.describe User::ReceiptBin do
       expect(user.receipt_bin.suggested_receipt_pairings).to be_empty
     end
 
+    it "suggests the next closest pairing when the best-ranked charge already has a receipt" do
+      receipt = create_receipt_in_bin
+      stale = create_pairing(receipt, create(:canonical_pending_transaction).local_hcb_code, distance: 5)
+      stale.ledger_item.update_columns(receipt_required: true, receipt_count: 1)
+      eligible = create_pairing(receipt, create(:canonical_pending_transaction).local_hcb_code, distance: 10)
+      eligible.ledger_item.update_columns(receipt_required: true, receipt_count: 0)
+
+      expect(user.receipt_bin.suggested_receipt_pairings).to eq([eligible])
+    end
+
     it "picks the newest charge on a distance tie" do
       receipt = create_receipt_in_bin
       older, newer = [2.days.ago, 1.day.ago].map do |time|

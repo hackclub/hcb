@@ -57,8 +57,8 @@ module ReceiptService
     private
 
     def auto_attach(receipt)
-      pair = receipt.suggested_pairings.unreviewed.where("distance <= ?", AUTO_ATTACH_DISTANCE).closest_first.first
-      return unless pair&.ledger_item&.missing_receipt?
+      pair = receipt.suggested_pairings.unreviewed.where("distance <= ?", AUTO_ATTACH_DISTANCE).closest_eligible_first.first
+      return unless pair
 
       pair.mark_accepted!
       pair
