@@ -10,11 +10,11 @@ RSpec.describe AdminController, type: :controller do
   before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "the layout" do
-    it "links to Flipper, Blazer and the receipts inbox" do
+    it "links to Flipper and the receipts inbox" do
       get :events
 
       hrefs = page.css("a").map { |a| a["href"] }
-      expect(hrefs).to include(flipper_path, blazer_path, my_inbox_path)
+      expect(hrefs).to include(flipper_path, my_inbox_path)
     end
 
     it "loads the nav for the current page title" do
@@ -32,7 +32,7 @@ RSpec.describe AdminController, type: :controller do
       input = scope.at_css("input[type=search][data-admin-nav-search-target=input]")
       expect(input["aria-controls"]).to eq("admin_nav_links")
       expect(scope.at_css("#admin_nav_links turbo-frame#admin_nav")).to be_present
-      expect(scope.at_css("#admin_nav_links a[href='#{blazer_path}']")).to be_present
+      expect(scope.at_css("#admin_nav_links a[href='#{flipper_path}']")).to be_present
     end
   end
 end
