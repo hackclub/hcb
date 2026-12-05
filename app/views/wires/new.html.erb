@@ -138,7 +138,7 @@
         </div>
       </fieldset>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: @event, disabled: %>
     </div>
 
     <%= render "transfers/domestic_wire_warning", event: @event, state: { selected_recipient_country: selected_recipient_country } %>
