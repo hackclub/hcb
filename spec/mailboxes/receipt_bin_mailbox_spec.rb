@@ -64,6 +64,21 @@ RSpec.describe ReceiptBinMailbox do
       expect(confirmation_email.to).to contain_exactly(user.email)
       expect(confirmation_email.text_part.body.to_s).to include("We got your receipt")
     end
+
+    it "sends the confirmation even when the optional shadow job cannot be enqueued" do
+      user = create(:user, email: "test@example.com")
+      create_card_charge(user:)
+      Flipper.enable_actor(:receipt_matching_shadow, user)
+      allow(Receipt::ShadowMatchJob).to receive(:perform_later).and_raise(RedisClient::CannotConnectError)
+
+      sent_emails = capture_emails do
+        receive_email(to: "receipts@hackclub.com", from: user.email)
+      end
+
+      expect(Receipt::ShadowMatchJob).to have_received(:perform_later)
+      expect(user.receipts.count).to eq(1)
+      expect(sent_emails.sole.text_part.body.to_s).to include("We got your receipt")
+    end
   end
 
   context "with a mailbox address" do

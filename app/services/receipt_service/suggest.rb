@@ -48,13 +48,19 @@ module ReceiptService
       if shadow
         MatchLog.record!(receipt: fresh_receipt, kind: "auto_attached", ledger_item: auto_attached.ledger_item, human: false) if auto_attached
         ruby_result = Match.result_for(ruby_pick&.ledger_item&.public_id, ruby_pick&.distance)
-        Receipt::ShadowMatchJob.perform_later(@receipt.id, candidates.first(Match::MAX_CANDIDATES), ruby_result)
+        enqueue_shadow(candidates.first(Match::MAX_CANDIDATES), ruby_result)
       end
 
       auto_attached || saved_pairings
     end
 
     private
+
+    def enqueue_shadow(candidates, ruby_result)
+      Receipt::ShadowMatchJob.perform_later(@receipt.id, candidates, ruby_result)
+    rescue ActiveJob::EnqueueError, RedisClient::Error => e
+      Rails.error.report(e, handled: true, context: { receipt_id: @receipt.id })
+    end
 
     def auto_attach(receipt)
       pair = receipt.suggested_pairings.unreviewed.where("distance <= ?", AUTO_ATTACH_DISTANCE).closest_eligible_first.first
