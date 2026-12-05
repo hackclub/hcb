@@ -18,6 +18,7 @@
 
 <%= form_with local: true, url: set_event_multiple_transactions_path, method: :post do |form| %>
   <div class="table-container">
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -65,6 +66,7 @@
   <% if @canonical_transactions.empty? %>
     <%= blankslate "No transactions match your search parameters" %>
   <% end %>
+  </div>
 
   <div class="table-footer">
     <div class="flex-grow">
