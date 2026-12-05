@@ -12,8 +12,8 @@ module BreakdownEngine
       "Check"                        => "Checks",
       "IncreaseCheck"                => "Checks",
       "CheckDeposit"                 => "Check deposits",
-      "Disbursement::Outgoing"       => "Transfers out",
-      "Disbursement::Incoming"       => "Transfers in",
+      "Disbursement::Outgoing"       => "HCB transfers out",
+      "Disbursement::Incoming"       => "HCB transfers in",
       "StripeServiceFee"             => "Stripe fees",
       "BankFee"                      => "HCB fees",
       "FeeReimbursementGroup"        => "Stripe fees",
@@ -22,8 +22,23 @@ module BreakdownEngine
       "Reimbursement::PayoutHolding" => "Reimbursements",
     }.freeze
 
+    GUSTO = "Gusto"
+    CONTRACTOR_PAYMENT = "Employee::Payment"
+    UNLINKED = "Unlinked"
+    PAYROLL_LABELS = {
+      GUSTO              => "Gusto payroll",
+      CONTRACTOR_PAYMENT => "Contractor payments",
+    }.freeze
+    UNLINKED_INCOME = "Bank deposits"
+    UNLINKED_SPENDING = "Direct debits"
+    INCOME_LABELS = {
+      UNLINKED      => UNLINKED_INCOME,
+      "Stripe fees" => "Stripe fee reimbursements",
+    }.freeze
+
     EXPENSE_GROUPS = {
-      "Transfers" => ["ACH transfers", "Wires", "PayPal transfers", "Wise transfers", "Checks", "Transfers out", "Reimbursements"],
+      "Payroll"   => PAYROLL_LABELS.values,
+      "Transfers" => ["ACH transfers", "Wires", "PayPal transfers", "Wise transfers", "Checks", "HCB transfers out", "Reimbursements"],
       "Fees"      => ["HCB fees", "Stripe fees"],
     }.freeze
     CARD_GROUP = "Card spending"
@@ -35,12 +50,14 @@ module BreakdownEngine
       @event = event
       @start_date = start_date
       @end_date = end_date
+      @breakdowns = {}
     end
 
     def run
       net_cents_by_label = Hash.new(0)
-      non_card_totals.each do |linked_object_type, amount_cents|
-        net_cents_by_label[LABELS_BY_TYPE.fetch(linked_object_type, "Other")] += amount_cents
+      non_card_totals.each do |flow_type, amount_cents|
+        label = LABELS_BY_TYPE[flow_type] || PAYROLL_LABELS[flow_type] || (flow_type == UNLINKED ? UNLINKED : "Other")
+        net_cents_by_label[label] += amount_cents
       end
 
       net_cents_by_card_category = Hash.new(0)
@@ -50,7 +67,9 @@ module BreakdownEngine
       end
 
       income = consolidate(
-        net_cents_by_label.merge(net_cents_by_card_category) { |_, a, b| a + b }.select { |_, cents| cents.positive? },
+        net_cents_by_label.merge(net_cents_by_card_category) { |_, a, b| a + b }
+          .select { |_, cents| cents.positive? }
+          .transform_keys { |label| INCOME_LABELS.fetch(label, label) },
         other_label: "Other income"
       )
 
@@ -58,6 +77,7 @@ module BreakdownEngine
       net_cents_by_label.each do |label, cents|
         next unless cents.negative?
 
+        label = UNLINKED_SPENDING if label == UNLINKED
         group = EXPENSE_GROUPS.find { |_, labels| labels.include?(label) }&.first
         spending_by_group[group][label == "Other" ? "Other spending" : label] = cents.abs
       end
@@ -92,8 +112,28 @@ module BreakdownEngine
 
     def non_card_totals
       items({ linked_object_type: { "$ne": "CardCharge" } })
-        .group(:linked_object_type)
+        .group(Arel.sql(flow_type_sql))
         .sum(:amount_cents)
+    end
+
+    def flow_type_sql
+      <<~SQL.squish
+        CASE
+          WHEN ledger_items.linked_object_type IN ('AchTransfer', 'PaypalTransfer', 'IncreaseCheck') AND EXISTS (
+            SELECT 1 FROM employee_payments
+            WHERE employee_payments.payout_type = ledger_items.linked_object_type
+              AND employee_payments.payout_id = ledger_items.linked_object_id
+          ) THEN '#{CONTRACTOR_PAYMENT}'
+          WHEN ledger_items.linked_object_type IS NULL AND EXISTS (
+            SELECT 1 FROM canonical_transactions
+            WHERE canonical_transactions.ledger_item_id = ledger_items.id
+              AND canonical_transactions.transaction_source_type = 'RawColumnTransaction'
+              AND canonical_transactions.memo ~* '^\\s*GUSTO(\\s|$)'
+          ) THEN '#{GUSTO}'
+          WHEN ledger_items.linked_object_type IS NULL THEN '#{UNLINKED}'
+          ELSE ledger_items.linked_object_type
+        END
+      SQL
     end
 
     def gross_totals
@@ -124,7 +164,7 @@ module BreakdownEngine
       nodes = []
       links = []
       add_node = lambda do |name, kind|
-        nodes << { name:, kind: }
+        nodes << { name:, kind:, breakdown: @breakdowns[name] }.compact
         nodes.size - 1
       end
       add_link = ->(source, target, cents) { links << { source:, target:, value: cents / 100.0 } }
@@ -155,9 +195,17 @@ module BreakdownEngine
         label != "Other" && i < MAX_NODES - 1 && cents >= total * MIN_SHARE
       end
 
+      if folded.one? && folded.first.first != "Other"
+        kept += folded
+        folded = []
+      end
+
       result = kept.to_h
       other_cents = folded.sum { |_, cents| cents }
-      result[other_label] = other_cents if other_cents.positive?
+      if other_cents.positive?
+        result[other_label] = other_cents
+        @breakdowns[other_label] = folded.map { |label, cents| { name: label, value: cents / 100.0 } } unless folded.all? { |label, _| label == "Other" }
+      end
       result
     end
 
