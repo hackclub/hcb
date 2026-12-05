@@ -20,6 +20,7 @@ class ReceiptMatchingCoolhandAgent < Squishling::OuterLoopAgents::Coolhand
 
     super
   end
+
 end
 
 Squishling.configure do |config|

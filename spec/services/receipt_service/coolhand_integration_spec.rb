@@ -34,6 +34,8 @@ RSpec.describe "Receipt matching with Coolhand" do
   end
 
   before do
+    allow(Credentials).to receive(:fetch).and_call_original
+    allow(Credentials).to receive(:fetch).with(:OPENAI, :RECEIPT_EXTRACTION).and_return("sk-test")
     @adapter_before = Squishling.config.adapter
     @override_before = Squishling.config.adapter_override
     @outer_loop_agent_before = Squishling.config.outer_loop_agent
@@ -48,6 +50,7 @@ RSpec.describe "Receipt matching with Coolhand" do
     end
     Squishling.configure do |config|
       config.adapter = :ruby_llm
+      config.outer_loop_agent = ReceiptMatchingCoolhandAgent.new
       config.adapter_override = nil # the suite-wide guard (spec/support/squishling_support.rb) outranks config.adapter
     end
 
@@ -68,8 +71,9 @@ RSpec.describe "Receipt matching with Coolhand" do
     run_match(ruby_result: ReceiptService::Match.result_for(older_charge.public_id, 5))
     Coolhand.flush
 
-    expect(match_runs.sole.properties).to include("ruby_ledger_item_id" => older_charge.public_id, "ruby_pick_offered" => false,
-                                                "offered_ledger_item_ids" => [ledger_item.public_id], "agreed" => nil)
+    run = match_runs.sole.properties
+    expect(run).to include("ruby_ledger_item_id" => older_charge.public_id, "ruby_pick_offered" => false,
+                           "offered_ledger_item_ids" => [ledger_item.public_id], "agreed" => nil)
     expect(coolhand_logs.size).to eq(1)
     expect(coolhand_feedback).to be_empty
   end

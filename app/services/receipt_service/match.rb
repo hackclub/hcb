@@ -53,8 +53,8 @@ module ReceiptService
                  when: ->(**) { shadow? },
                  # Both paths agree when they pick the same transaction (or both pick none).
                  compare: ->(ruby, llm, **) { ruby.ledger_item_id == llm.ledger_item_id },
-                 report: ->(ruby:, llm:, match:, error:, metadata:, **) {
-                   ReceiptService::MatchLog.record_run!(ruby:, llm:, match:, error:, metadata:, offered_ids: @candidates.pluck(:ledger_item_id))
+                 report: ->(ruby:, llm:, match:, error:, metadata:, inputs:) {
+                   ReceiptService::MatchLog.record_run!(ruby:, llm:, match:, error:, metadata:, offered_ids: inputs.fetch(:offered_ids, []))
                  }
                }
 
@@ -65,6 +65,10 @@ module ReceiptService
 
     squish_sanitize do |value:, **|
       ReceiptService::ReceiptImage.picture?(value) ? ReceiptService::ReceiptImage.scale(value) : value
+    end
+
+    squish_sanitize do |value:, path:|
+      path == "arguments" ? value.except("offered_ids") : value
     end
 
     # The transactions to choose from, as the data the matcher itself uses (see Match.candidate). It goes in the
@@ -99,7 +103,7 @@ module ReceiptService
       @ruby_result = ruby_result
     end
 
-    def call
+    def call(offered_ids: nil)
       return @ruby_result if @ruby_result
 
       scored = @candidates.each_with_index.filter_map { |candidate, index| (d = distance(candidate)) && [candidate, d, index] }
@@ -118,7 +122,7 @@ module ReceiptService
     end
 
     def shadow!
-      Coolhand.with_capture { call }
+      Coolhand.with_capture { call(offered_ids: @candidates.pluck(:ledger_item_id)) }
     end
 
     # A candidate charge as plain data (it is sent to the LLM as JSON, so never an ActiveRecord object).

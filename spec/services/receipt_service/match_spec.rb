@@ -146,7 +146,7 @@ RSpec.describe ReceiptService::Match do
     it "names the call after the receipt, and records what each path picked under it and the request that answered" do
       fake_squishling { |llm| llm.step("gpt-5.6-terra").reply(ledger_item_id: "near", confidence: 0.8, rationale: nil) }
 
-      matcher.call
+      matcher.shadow!
 
       run = match_runs.sole
       call_id = run.properties["call_id"]
@@ -167,7 +167,7 @@ RSpec.describe ReceiptService::Match do
     it "records when the model picks differently" do
       fake_squishling { |llm| llm.step(:any).reply(ledger_item_id: nil, confidence: 0.0, rationale: nil) }
 
-      matcher.call
+      matcher.shadow!
 
       expect(match_runs.sole.properties).to include("ruby_ledger_item_id" => "near", "llm_ledger_item_id" => nil, "agreed" => false)
     end
