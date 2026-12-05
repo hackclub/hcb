@@ -73,6 +73,21 @@ RSpec.describe "Event ledger running balance", type: :request do
       expect(response.body).not_to include("Running balance")
     end
 
+    it "preloads the rows' primary mappings only once" do
+      mapped_item(amount_cents: 10_00, memo: "deposit", datetime: Date.new(2024, 1, 1))
+      mapped_item(amount_cents: -3_00, memo: "snacks", datetime: Date.new(2024, 1, 2))
+      queries = []
+      track_mappings = ->(event) { queries << event.payload[:sql] if event.payload[:name] == "Ledger::Mapping Load" }
+
+      ActiveSupport::Notifications.subscribed(track_mappings, "sql.active_record") do
+        get event_ledger_path(event)
+      end
+
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML5(response.body).css("tr.transaction").size).to eq(2)
+      expect(queries.size).to eq(1)
+    end
+
     it "renders tag menu actions only when the row's menu is requested" do
       item = mapped_item(amount_cents: -3_00, memo: "snacks", datetime: Date.new(2024, 1, 2))
       tag = create(:tag, event:, label: "Food")

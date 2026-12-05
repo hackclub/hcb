@@ -49,7 +49,9 @@
     <%= filter %>
   <% end %>
 
-  <% if items.present? %>
+  <%# Keep the relation for pagination, but render the loaded rows without preloading again. %>
+  <% rows = items.to_a %>
+  <% if rows.present? %>
     <div class="table-container">
       <table>
         <thead>
@@ -65,7 +67,7 @@
         </thead>
         <tbody>
           <%= render partial: "ledgers/pending_fee_transaction", locals: { ledger:, running_balances: } if show_fee && ledger.present? %>
-          <%= render partial: "ledger/item", locals: { show_author:, receipt_upload_button:, show_event_name:, running_balances:, lazy_tag_menu: }, collection: items, as: :item %>
+          <%= render partial: "ledger/item", locals: { show_author:, receipt_upload_button:, show_event_name:, running_balances:, lazy_tag_menu: }, collection: rows, as: :item %>
         </tbody>
       </table>
     </div>
