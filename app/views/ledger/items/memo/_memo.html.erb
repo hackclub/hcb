@@ -1,9 +1,11 @@
 <%# locals: (item:) -%>
 
-<% show_ledger_item = policy(item).show? %>
+<% memo_access_cache = @ledger_memo_access_cache ||= {} %>
+<% item_policy = policy(item) %>
+<% show_ledger_item = item_policy.show?(memo_access_cache:) %>
 <% if !show_ledger_item %>
   <span title="<%= item.memo %>"><%= render "ledger/items/memo/memo_text", item: %></span>
-<% elsif policy(item).rename? %>
+<% elsif item_policy.rename?(memo_access_cache:) %>
   <div class="flex gap-1" style="flex-grow: 1; min-height: 28px" data-controller="memo">
     <% link_data = ledger_item_popover_data(item, show_ledger_item:).merge(
          memo_target: "display",

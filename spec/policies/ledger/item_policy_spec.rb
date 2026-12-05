@@ -50,6 +50,16 @@ RSpec.describe Ledger::ItemPolicy, type: :policy do
       expect(described_class.new(grantee, transfer).show?).to be(false)
     end
 
+    it "reuses ledger visibility without sharing item-specific cardholder access" do
+      transfer = create(:ledger_item)
+      Ledger::Mapping.map_primary!(ledger: card_grant.ledger, ledger_item: transfer, mapped_by: create(:user, :make_admin))
+      memo_access_cache = {}
+      expect(LedgerPolicy).to receive(:new).with(grantee, card_grant.ledger).once.and_call_original
+
+      expect(described_class.new(grantee, transfer).show?(memo_access_cache:)).to be(false)
+      expect(described_class.new(grantee, item).show?(memo_access_cache:)).to be(true)
+    end
+
     it "refuses the grantee of another grant" do
       other_grantee = create(:user)
       create(:card_grant, event:, user: other_grantee)
@@ -78,6 +88,25 @@ RSpec.describe Ledger::ItemPolicy, type: :policy do
 
         expect(described_class.new(other_cardholder, item).show?).to be(false)
       end
+    end
+  end
+
+  describe "#rename?" do
+    it "reuses membership within an event but not across events" do
+      position = create(:organizer_position, event:, role: :member)
+      first_item, second_item = create_list(:ledger_item, 2)
+      [first_item, second_item].each do |ledger_item|
+        create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item:)
+      end
+      other_item = create(:ledger_item, :with_primary_ledger)
+      memo_access_cache = {}
+      expect(OrganizerPosition).to receive(:role_at_least?).with(position.user, event, :member).once.and_call_original
+      expect(OrganizerPosition).to receive(:role_at_least?).with(position.user, other_item.primary_ledger.event, :member).once.and_call_original
+
+      [first_item, second_item].each do |ledger_item|
+        expect(described_class.new(position.user, ledger_item).rename?(memo_access_cache:)).to be(true)
+      end
+      expect(described_class.new(position.user, other_item).rename?(memo_access_cache:)).to be(false)
     end
   end
 

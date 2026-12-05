@@ -2,9 +2,9 @@
 
 class Ledger
   class ItemPolicy < ApplicationPolicy
-    def show?
-      if record.primary_ledger
-        LedgerPolicy.new(user, record.primary_ledger).show? || cardholder?
+    def show?(memo_access_cache: nil)
+      if (ledger = record.primary_ledger)
+        memo_access(memo_access_cache, :show, ledger) { LedgerPolicy.new(user, ledger).show? } || cardholder?
       else
         # Item is unampped, only admins can see it
         user&.admin?
@@ -21,8 +21,8 @@ class Ledger
       admin_or_member?
     end
 
-    def rename?
-      admin_or_member?
+    def rename?(memo_access_cache: nil)
+      admin_or_member?(memo_access_cache:)
     end
 
     def invoice_as_personal_transaction?
@@ -51,6 +51,12 @@ class Ledger
 
     private
 
+    def memo_access(cache, action, scope)
+      return yield unless cache
+
+      cache.fetch([user, action, scope]) { |key| cache[key] = yield }
+    end
+
     # A cardholder needn't hold a position in the card's event (a grantee, or
     # someone whose card outlived their membership), but the charges on their
     # own card are theirs to see, as HcbCodePolicy#show? already lets the
@@ -68,8 +74,11 @@ class Ledger
       @event ||= record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
     end
 
-    def admin_or_member?
-      user&.admin? || OrganizerPosition.role_at_least?(user, record.primary_ledger&.event, :member)
+    def admin_or_member?(memo_access_cache: nil)
+      return true if user&.admin?
+
+      event = record.primary_ledger&.event
+      memo_access(memo_access_cache, :rename, event) { OrganizerPosition.role_at_least?(user, event, :member) }
     end
 
   end
