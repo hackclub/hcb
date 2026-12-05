@@ -41,6 +41,7 @@ RSpec.describe HQTransparencySeed do
     expect(event.canonical_pending_transactions.pluck(:memo, :date)).to eq([["Transaction", Date.new(2025, 9, 13)]])
 
     transaction = event.canonical_transactions.sole
+    expect(transaction).to have_attributes(transaction_source: nil, bank_account_name: "Csv")
     item = transaction.ledger_item
     expect(item).to have_attributes(memo: "public purchase", receipt_required: true, author: be_in(event.users))
     expect(item.tags.pluck(:label)).to eq(["Ops"])

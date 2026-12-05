@@ -114,7 +114,11 @@ class HQTransparencySeed
           hcb_code: code,
           ledger_item_id: item_id
         )
-        (transaction.fetch("pending") ? pending : settled) << attributes
+        if transaction.fetch("pending")
+          pending << attributes
+        else
+          settled << attributes.merge(transaction_source_type: RawCsvTransaction.name)
+        end
         { hcb_code: code, event_id: @event.id, ledger_item_id: item_id, short_code: item.fetch(:short_code) }
       end
 
