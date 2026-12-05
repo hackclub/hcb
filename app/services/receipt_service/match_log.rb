@@ -17,10 +17,11 @@ module ReceiptService
       "receipt_deleted"     => "Receipt deleted from bin",
       "auto_attached"       => "Receipt auto-attached",
       "memo_accepted"       => "Receipt memo accepted",
+      "memo_declined"       => "Receipt memo declined",
       "memo_edited"         => "Receipt memo edited"
     }.freeze
 
-    MEMO_KINDS = %w[memo_accepted memo_edited].freeze
+    MEMO_KINDS = %w[memo_accepted memo_declined memo_edited].freeze
 
     CALL_ID_PATTERN = /\Areceipt-match:(\d+):/
 
@@ -90,10 +91,8 @@ module ReceiptService
       nil
     end
 
-    # Someone saved a memo on a transaction. If a receipt had suggested one and none was in use yet (the AI memo icon
-    # was showing), saving the suggestion is accepting it, and saving a memo of their own is turning it down. Saving
-    # back the memo the form showed (displayed_memo: clicking in and out, or Escape on the HCB code form) says nothing
-    # about the suggestion and isn't recorded.
+    # Someone used the AI memo editor. Saving the original transaction memo (for example with Escape)
+    # says nothing about the suggestion.
     def self.record_memo!(ledger_item:, previous_memo:, displayed_memo:, memo:, user: nil)
       memo = memo.to_s.strip
       return if ledger_item.nil? || memo.blank? || previous_memo.present? || memo == displayed_memo.to_s.strip

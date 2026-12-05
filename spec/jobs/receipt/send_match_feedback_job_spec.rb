@@ -34,4 +34,11 @@ RSpec.describe Receipt::SendMatchFeedbackJob do
 
     described_class.perform_now(attributes)
   end
+
+  it "does not report feedback on a memo whose extraction wasn't captured" do
+    allow(feedback_service).to receive(:create_feedback).and_raise(Coolhand::HttpError.new("not found", status: 404))
+    expect(Rails.error).not_to receive(:report)
+
+    described_class.perform_now(attributes.merge("client_unique_id" => "receipt-extract:123"))
+  end
 end

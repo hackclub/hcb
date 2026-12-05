@@ -38,11 +38,11 @@ module ReceiptService
 
       # this line acts as a rate limit of sort.
       # see https://github.com/hackclub/hcb/issues/7167.
-      return if @receipt.user.receipts.where(created_at: 1.hour.ago.., data_extracted: true).count > 50 ||
+      return if @receipt.user.receipts.where(created_at: 1.hour.ago, data_extracted: true).count > 50 ||
                 (@receipt.receiptable.present? && @receipt.receiptable.receipts.where(data_extracted: true).count > 5)
 
       @textual_content = @receipt.textual_content || @receipt.extract_textual_content![:text]
-      if @textual_content.nil?
+      if @textual_content.blank?
         @receipt.update(data_extracted: true)
         return
       end
@@ -119,7 +119,7 @@ module ReceiptService
     end
 
     # The Coolhand client_unique_id of the request that read a receipt (.features), which feedback on its
-    # suggested memo names (see ReceiptService::MatchFeedback). Extraction runs once per receipt, so it's stable.
+    # suggested memo names (see ReceiptService::MatchFeedback). A job retry can repeat this ID.
     def self.client_id(receipt)
       "receipt-extract:#{receipt.id}"
     end
@@ -145,7 +145,9 @@ module ReceiptService
 },
         template: { key: "ReceiptService::Extract.features/chat", name: "ReceiptService::Extract.features · chat" },
         client_unique_id: client_id(receipt)
-      ) { chat.ask(text.truncate(80_000, omission: "...#{text.last(40_000)}")) }
+      ) do
+        Coolhand.with_capture { chat.ask(text.truncate(80_000, omission: "...#{text.last(40_000)}")) }
+      end
 
       ai_response = response.content
       if ai_response.starts_with?("```json") && ai_response.ends_with?("```")

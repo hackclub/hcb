@@ -31,6 +31,8 @@ class SuggestedPairingsController < ApplicationController
       custom_memo = @receipt.suggested_memo
       @receiptable.update_custom_memo!(custom_memo)
       ReceiptService::MatchLog.record!(receipt: @receipt, kind: "memo_accepted", ledger_item: @receiptable, user: current_user)
+    elsif @receipt.suggested_memo.present?
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "memo_declined", ledger_item: @receiptable, user: current_user)
     end
 
     respond_to do |format|

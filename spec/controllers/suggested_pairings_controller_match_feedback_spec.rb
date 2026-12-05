@@ -18,11 +18,12 @@ RSpec.describe SuggestedPairingsController, type: :controller do
 
   describe "#accept" do
     it "records the acceptance as feedback on the model's answer" do
-      expect { post :accept, params: { id: pairing.id }, format: :turbo_stream }.to change(match_events, :count).by(1)
+      expect { post :accept, params: { id: pairing.id }, format: :turbo_stream }.to change(match_events, :count).by(2)
 
       expect(response).to be_successful
-      expect(match_events.last).to have_attributes(name: "Receipt suggestion accepted", user_id: user.id)
-      expect(match_events.last.properties).to include("receipt_id" => receipt.id, "ledger_item_id" => ledger_item.id)
+      expect(match_events.first).to have_attributes(name: "Receipt suggestion accepted", user_id: user.id)
+      expect(match_events.first.properties).to include("receipt_id" => receipt.id, "ledger_item_id" => ledger_item.id)
+      expect(match_events.last).to have_attributes(name: "Receipt memo declined", user_id: user.id)
       expect(receipt.reload.receiptable).to eq(ledger_item)
     end
 

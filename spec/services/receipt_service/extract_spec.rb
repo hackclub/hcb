@@ -58,14 +58,13 @@ RSpec.describe ReceiptService::Extract do
       Receipt.insert_all(Array.new(count) { { user_id: user.id, data_extracted: true, created_at:, updated_at: created_at } })
     end
 
-    it "reads nothing more for a user with over fifty receipts read in the last hour" do
+    it "does not permanently skip extraction for a busy user" do
       receipt = build_receipt
       seed_extracted_receipts(receipt.user, 51, created_at: 10.minutes.ago)
 
-      expect(described_class.new(receipt:).run!).to be_nil
+      described_class.new(receipt:).run!
 
-      expect(receipt.reload.data_extracted?).to be(false)
-      expect(a_request(:post, "https://api.openai.com/v1/chat/completions")).not_to have_been_made
+      expect(receipt.reload.data_extracted?).to be(true)
     end
 
     it "counts only the last hour" do
@@ -76,6 +75,15 @@ RSpec.describe ReceiptService::Extract do
 
       expect(receipt.reload.data_extracted?).to be(true)
     end
+  end
+
+  it "does not send blank OCR text to the extraction model" do
+    receipt = build_receipt(textual_content: "")
+
+    described_class.new(receipt:).run!
+
+    expect(receipt.reload.data_extracted?).to be(true)
+    expect(a_request(:post, "https://api.openai.com/v1/chat/completions")).not_to have_been_made
   end
 
   # The baseline is what the squished matcher is measured against, so the request it makes must not drift.

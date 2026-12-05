@@ -44,8 +44,8 @@ RSpec.describe ReceiptService::MatchFeedback do
       end
     end
 
-    it "is neutral about a deleted receipt the model picked nothing for, and dislikes it otherwise" do
-      expect(feedback_for("receipt_deleted")).to include(sentiment: "dislike")
+    it "is neutral about a deleted receipt regardless of the model's pick" do
+      expect(feedback_for("receipt_deleted")).to include(sentiment: "neutral")
 
       none = create_match_run(receipt:, llm: nil)
       expect(feedback_for("receipt_deleted", run: none)).to include(sentiment: "neutral")
@@ -57,6 +57,11 @@ RSpec.describe ReceiptService::MatchFeedback do
   end
 
   describe "on the suggested memo" do
+    it "dislikes an explicitly declined memo, on the extraction request" do
+      expect(feedback_for("memo_declined", ledger_item: picked))
+        .to include(client_unique_id: "receipt-extract:#{receipt.id}", sentiment: "dislike")
+    end
+
     let(:receipt) { create_bin_receipt(user:, suggested_memo: "🏷️ Event stickers") }
 
     it "likes a memo that was kept, on the extraction request" do
