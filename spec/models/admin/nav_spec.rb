@@ -68,8 +68,8 @@ RSpec.describe Admin::Nav do
   end
 
   describe "coverage" do
-    # Every admin page should be reachable from the sidebar. Blazer and Flipper
-    # live in the layout's "Resources" section (see spec/controllers/admin/layout_spec.rb).
+    # Every admin page should be reachable from the sidebar. Flipper
+    # lives in the layout's "Resources" section (see spec/controllers/admin/layout_spec.rb).
     let(:destinations) do
       %w[
         /admin/account_numbers /admin/ach /admin/active_teenagers_leaderboard /admin/applications
