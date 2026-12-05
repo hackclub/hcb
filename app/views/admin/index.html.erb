@@ -1,0 +1,20 @@
+<section>
+  <h1 class="mb-1">Welcome, <%= current_user.first_name.presence || current_user.name %></h1>
+  <p class="muted my-0">Here's what's happening across HCB.</p>
+</section>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  <%= render "admin/index/sparkline_card",
+        title: "Raised",
+        value: render_money(@raised_total),
+        series: @raised_series,
+        color: "success" %>
+
+  <%= render "admin/index/sparkline_card",
+        title: "Spent",
+        value: render_money(@spent_total),
+        series: @spent_series,
+        color: "primary" %>
+</div>
+
+<%= render "admin/index/recent_activity", activities: @activities %>
