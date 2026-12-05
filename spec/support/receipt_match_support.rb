@@ -25,10 +25,10 @@ module ReceiptMatchSupport
 
   # A finished shadow run in which the model picked `llm` (a ledger item, or nil for none) and the Ruby matcher `ruby`.
   # Returns its properties.
-  def create_match_run(receipt:, llm:, ruby: llm)
+  def create_match_run(receipt:, llm:, ruby: llm, offered: [ruby, llm].compact.uniq)
     call_id = ReceiptService::MatchLog.call_id_for(receipt)
     ReceiptService::MatchLog.record_run!(ruby: MatchResult.new(ruby&.public_id), llm: MatchResult.new(llm&.public_id),
-                                         match: ruby&.id == llm&.id, error: nil,
+                                         match: ruby&.id == llm&.id, error: nil, offered_ids: offered.map(&:public_id),
                                          metadata: { call_id:, request_id: "#{call_id}.1", model: "test" }).properties
   end
 

@@ -35,10 +35,11 @@ module ReceiptService
     # The apprentice report hook (see ReceiptService::Match). It runs when a shadow run ends, successfully or not,
     # and records what each path picked (as ledger item public ids, which is how candidates are named to the model) and the
     # Coolhand request id that feedback names.
-    def self.record_run!(ruby:, llm:, match:, error:, metadata:)
+    def self.record_run!(ruby:, llm:, match:, error:, metadata:, offered_ids: [])
       receipt = Receipt.find_by(id: metadata[:call_id].to_s[CALL_ID_PATTERN, 1]) # not one of our calls, or the receipt is gone
       return if receipt.nil?
 
+      ruby_pick_offered = ruby.ledger_item_id.nil? || offered_ids.include?(ruby.ledger_item_id)
       run = Ahoy::Event.create!(
         name: RUN,
         user_id: receipt.user_id,
@@ -50,7 +51,9 @@ module ReceiptService
           model: metadata[:model],
           ruby_ledger_item_id: ruby.ledger_item_id,
           llm_ledger_item_id: llm&.ledger_item_id,
-          agreed: match,
+          offered_ledger_item_ids: offered_ids,
+          ruby_pick_offered:,
+          agreed: ruby_pick_offered ? match : nil,
           error_class: error&.class&.name,
           ruby_seconds: metadata[:ruby_seconds],
           llm_seconds: metadata[:llm_seconds]
@@ -66,6 +69,11 @@ module ReceiptService
       # Telemetry must not fail the shadow job.
       Rails.error.report(e, context: { call_id: metadata[:call_id] }, handled: true)
       nil
+    end
+
+    def self.comparable_request?(call_id, request_id)
+      Ahoy::Event.where(name: RUN)
+                 .where("properties @> ?", { call_id:, request_id:, ruby_pick_offered: true }.to_json).exists?
     end
 
     # Records what someone did, and sends it to Coolhand as feedback when it says something about an LLM request: a

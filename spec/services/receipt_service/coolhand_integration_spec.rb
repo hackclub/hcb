@@ -18,8 +18,8 @@ RSpec.describe "Receipt matching with Coolhand" do
     receipt
   end
 
-  def run_match
-    match = ReceiptService::Match.new(receipt:, extracted: receipt, candidates: [ReceiptService::Match.candidate(ledger_item)])
+  def run_match(ruby_result: nil)
+    match = ReceiptService::Match.new(receipt:, extracted: receipt, candidates: [ReceiptService::Match.candidate(ledger_item)], ruby_result:)
     match.shadow!
   end
 
@@ -49,7 +49,6 @@ RSpec.describe "Receipt matching with Coolhand" do
     Squishling.configure do |config|
       config.adapter = :ruby_llm
       config.adapter_override = nil # the suite-wide guard (spec/support/squishling_support.rb) outranks config.adapter
-      config.outer_loop_agent = :coolhand
     end
 
     stub_request(:post, /coolhandlabs.com\/api\/v2\/llm_request_logs\z/).to_return do |request|
@@ -60,6 +59,19 @@ RSpec.describe "Receipt matching with Coolhand" do
       coolhand_feedback << JSON.parse(request.body)
       { status: 200, body: { id: 2 }.to_json }
     end
+  end
+
+  it "records a Ruby pick outside the offered charges without sending comparison feedback" do
+    stub_request(:post, "https://api.openai.com/v1/responses").to_return(status: 200, body: model_reply(nil), headers: { "Content-Type" => "application/json" })
+    older_charge = create(:ledger_item)
+
+    run_match(ruby_result: ReceiptService::Match.result_for(older_charge.public_id, 5))
+    Coolhand.flush
+
+    expect(match_runs.sole.properties).to include("ruby_ledger_item_id" => older_charge.public_id, "ruby_pick_offered" => false,
+                                                "offered_ledger_item_ids" => [ledger_item.public_id], "agreed" => nil)
+    expect(coolhand_logs.size).to eq(1)
+    expect(coolhand_feedback).to be_empty
   end
 
   after do

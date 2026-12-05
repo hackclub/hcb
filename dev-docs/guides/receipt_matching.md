@@ -29,7 +29,7 @@ The baseline extraction request is pinned in `spec/services/receipt_service/extr
 
 Everything is an Ahoy event (the app's generic event log, so no new tables), written by `ReceiptService::MatchLog`:
 
-- **A shadow run** ("Receipt match run"): what each path picked, whether they agreed, any error, and the id of the model's request.
+- **A shadow run** ("Receipt match run"): what each path picked, the offered IDs, whether the Ruby pick was offered, whether the picks agreed when comparable, any error, and the id of the model's request.
 - **What people do with a suggestion**: accepted, ignored, reversed, attached by hand, the receipt deleted from the bin, and the suggested memo kept, declined, or edited. Early actions without a previous model answer are recorded immediately and sent when an answer is available. A bin deletion is neutral rather than evidence of a bad match.
 
 A receipt's events outlive it. Ahoy events have no foreign key to cascade from, and nothing should: a receipt deleted from the bin is itself an event, recorded once the receipt is gone, and the run it answers stays so the deletion can be scored against what the model picked. Deleting the run along with the receipt would drop exactly the receipts nobody wanted from the evaluation.
@@ -39,7 +39,7 @@ A receipt's events outlive it. Ahoy events have no foreign key to cascade from, 
 [Coolhand](https://coolhandlabs.com) captures only the two receipt workloads below. Other LLM requests, including card-grant pre-authorization requests with signed screenshot URLs, do not opt in.
 
 - **To look at results:** the workloads are `ReceiptService::Match#call` (the model) and `ReceiptService::Extract.features` (the baseline's reading).
-- **Feedback on the model's request:** Squishling sends the Ruby result as feedback (creator `squishling`), and `ReceiptService::MatchFeedback` sends what people did (creator `hcb-user:…`) via `Receipt::SendMatchFeedbackJob`. A lost send costs a data point and nothing else.
+- **Feedback on the model's request:** Squishling compares the Ruby result (creator `squishling`), and `ReceiptService::MatchFeedback` sends what people did (creator `hcb-user:…`) via `Receipt::SendMatchFeedbackJob`. Neither sends corrections naming a charge the model was not offered. A lost send costs a data point and nothing else.
 - **Feedback on the suggested memo** goes to the extraction request.
 
 Requests are matched to feedback by `client_unique_id`, and neither id holds personal data:

@@ -54,7 +54,7 @@ module ReceiptService
                  # Both paths agree when they pick the same transaction (or both pick none).
                  compare: ->(ruby, llm, **) { ruby.ledger_item_id == llm.ledger_item_id },
                  report: ->(ruby:, llm:, match:, error:, metadata:, **) {
-                   ReceiptService::MatchLog.record_run!(ruby:, llm:, match:, error:, metadata:)
+                   ReceiptService::MatchLog.record_run!(ruby:, llm:, match:, error:, metadata:, offered_ids: @candidates.pluck(:ledger_item_id))
                  }
                }
 

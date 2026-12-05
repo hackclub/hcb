@@ -7,7 +7,7 @@ RSpec.describe ReceiptService::MatchFeedback do
   let(:picked) { create(:ledger_item) } # the transaction the model picked
   let(:other) { create(:ledger_item) }
   let(:receipt) { create_bin_receipt(user:) }
-  let(:run) { create_match_run(receipt:, llm: picked) }
+  let(:run) { create_match_run(receipt:, llm: picked, offered: [picked, other]) }
 
   def feedback_for(kind, ledger_item: nil, run: self.run, memo: nil)
     described_class.for(kind:, receipt:, run:, ledger_item:, user:, memo:)
@@ -19,6 +19,12 @@ RSpec.describe ReceiptService::MatchFeedback do
         expect(feedback_for(kind, ledger_item: picked)).to include(client_unique_id: run["request_id"], sentiment: "like", creator_type: "human",
                                                                    creator_unique_id: "hcb-user:#{user.hashid}")
       end
+
+      it "does not correct the model with an unoffered charge (#{kind})" do
+        out_of_window = create_match_run(receipt:, llm: picked, offered: [picked])
+
+        expect(feedback_for(kind, ledger_item: other, run: out_of_window)).to be_nil
+      end
     end
 
     it "dislikes it, with the person's choice as the revised output, when they chose another transaction" do
@@ -29,7 +35,7 @@ RSpec.describe ReceiptService::MatchFeedback do
     end
 
     it "is neutral about a model that picked none when the person attached it themselves" do
-      none = create_match_run(receipt:, llm: nil)
+      none = create_match_run(receipt:, llm: nil, offered: [other])
 
       expect(feedback_for("manually_linked", ledger_item: other, run: none)).to include(sentiment: "neutral", revised_output: a_string_including(other.public_id))
     end

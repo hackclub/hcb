@@ -13,6 +13,15 @@ RubyLLM.configure do |config|
   config.logger = Rails.logger
 end
 
+class ReceiptMatchingCoolhandAgent < Squishling::OuterLoopAgents::Coolhand
+  def apprentice(review)
+    return unless self.class.available?
+    return if review.label == "ReceiptService::Match#call" && !ReceiptService::MatchLog.comparable_request?(review.call_id, review.request_id)
+
+    super
+  end
+end
+
 Squishling.configure do |config|
   config.adapter = :ruby_llm
 
@@ -22,6 +31,5 @@ Squishling.configure do |config|
 
   config.logger = Rails.logger
 
-  # No outer-loop agent is set: Squishling uses its Coolhand agent on its own once Coolhand is configured with a key
-  # (config/initializers/coolhand.rb).
+  config.outer_loop_agent = ReceiptMatchingCoolhandAgent.new
 end

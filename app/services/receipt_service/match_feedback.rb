@@ -46,6 +46,8 @@ module ReceiptService
         if picked == chosen
           base.merge(sentiment: "like", explanation: "The user #{how}, which is what the model picked.")
         else
+          return unless Array(run["offered_ledger_item_ids"]).include?(chosen)
+
           base.merge(sentiment: picked.nil? ? "neutral" : "dislike",
                      explanation: "The user #{how}; the model #{picked.nil? ? 'picked none' : 'picked a different one'}.",
                      revised_output: JSON.generate(ledger_item_id: chosen, confidence: 1.0, rationale: nil))
