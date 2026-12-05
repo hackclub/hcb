@@ -29,8 +29,11 @@ class StripeCardPolicy < ApplicationPolicy
     (user&.admin? || member_and_cardholder?) && !record.canceled? && !record.event&.financially_frozen?
   end
 
-  def show?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader) || grantee?
+  def show?(event_reader: nil)
+    return true if user&.auditor?
+
+    event_reader = OrganizerPosition.role_at_least?(user, record.event, :reader) if event_reader.nil?
+    event_reader || grantee?
   end
 
   def edit?

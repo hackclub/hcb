@@ -15,7 +15,7 @@
       <tbody>
         <% stripe_cards.each do |c| %>
           <%# Cardholders keep their cards after leaving an organization, but can no longer open them %>
-          <% linkable = policy(c).show? %>
+          <% linkable = stripe_card_linkable?(c) %>
           <tr class="<%= "clickable" if linkable %>">
             <td><%= (c.card_grant.present? ? c.card_grant.purpose : c.name).presence || tag.span("—", class: "muted") %></td>
             <td class="fs-mask"><%= c.hidden_card_number_with_last_four %></td>

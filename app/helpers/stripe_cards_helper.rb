@@ -1,6 +1,21 @@
 # frozen_string_literal: true
 
 module StripeCardsHelper
+  def stripe_card_linkable?(stripe_card)
+    return policy(stripe_card).show? if current_user&.auditor?
+
+    policy(stripe_card).show?(event_reader: stripe_card_event_reader?(stripe_card.event))
+  end
+
+  def stripe_card_event_reader?(event)
+    user = current_user
+    @stripe_card_event_readers ||= {}
+    key = [user, event]
+    @stripe_card_event_readers.fetch(key) do
+      @stripe_card_event_readers[key] = OrganizerPosition.role_at_least?(user, event, :reader)
+    end
+  end
+
   def render_exp_date(stripe_card)
     "#{stripe_card.stripe_exp_month.to_s.rjust(2, '0')}/#{stripe_card.stripe_exp_year}"
   end
