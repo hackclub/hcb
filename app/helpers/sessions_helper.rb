@@ -140,7 +140,7 @@ module SessionsHelper
       raise ArgumentError, "invalid role #{inner_as}" unless required_role_num.present?
 
       valid_position = inner_event.ancestor_organizer_positions.find do |op|
-        next false unless op.user == current_user
+        next false unless op.user_id == current_user.id
 
         role_num = OrganizerPosition.roles[op.role]
         next false unless role_num.present?
