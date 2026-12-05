@@ -1,10 +1,10 @@
-<% title "Sponsors for #{@event.name}" %>
+<% title "Contacts for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :invoices %>
 
 <h1 class="heading border-0 mb-2">
   <span class="flex items-center">
-    Sponsors
+    Contacts
     <%= badge_for @sponsors.total_count, class: "bg-muted" %>
   </span>
 </h1>
@@ -59,7 +59,7 @@
   </article>
   <%= paginate @sponsors %>
 <% elsif params[:q].present? %>
-  <%= blankslate "No sponsors match \"#{params[:q]}\"" %>
+  <%= blankslate "No contacts match \"#{params[:q]}\"" %>
 <% else %>
-  <%= blankslate "No sponsors yet. They'll appear here after you send your first invoice." %>
+  <%= blankslate "No contacts yet. They'll appear here after you send your first invoice." %>
 <% end %>

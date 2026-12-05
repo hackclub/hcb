@@ -44,7 +44,7 @@ describe InvoicesController do
       get :index, params: { event_id: event.friendly_id }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(event_sponsors_path(event))
+      expect(response.body).to include(event_contacts_path(event))
     end
   end
 

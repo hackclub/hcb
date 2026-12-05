@@ -104,7 +104,7 @@
     <% end %>
     <% if policy(sponsor).show? %>
       <p>
-        <strong>Sponsor</strong>
+        <strong>Contact</strong>
         <span>
           <%= link_to sponsor.name, sponsor_path(sponsor), data: { turbo_frame: "_top" } %>
           <% if policy(sponsor).edit? %>

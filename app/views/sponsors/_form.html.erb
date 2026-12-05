@@ -56,7 +56,7 @@
   </div>
 
   <div class="actions flex items-center gap-3">
-    <%= form.submit sponsor.persisted? ? "Save changes" : "Create sponsor" %>
+    <%= form.submit sponsor.persisted? ? "Save changes" : "Create contact" %>
     <% if sponsor.persisted? %>
       <%= link_to "Cancel", sponsor_path(sponsor), class: "muted" %>
     <% end %>

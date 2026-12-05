@@ -6,7 +6,7 @@ class SponsorsController < ApplicationController
   before_action :set_sponsor, only: [:show, :edit, :update, :destroy]
   before_action :set_event, only: [:event_index]
 
-  # GET /sponsors
+  # GET /contacts
   def index
     authorize Sponsor
     @sponsors = Sponsor.all.includes(:event).order(created_at: :desc)
@@ -26,49 +26,49 @@ class SponsorsController < ApplicationController
     @last_invoiced_at = invoices.group(:sponsor_id).maximum(:created_at)
   end
 
-  # GET /sponsors/1
+  # GET /contacts/1
   def show
     authorize @sponsor
   end
 
-  # GET /sponsors/1/edit
+  # GET /contacts/1/edit
   def edit
     authorize @sponsor
   end
 
-  # POST /sponsors
+  # POST /contacts
   def create
     @sponsor = Sponsor.new(sponsor_params)
     @sponsor.event_id = params[:sponsor][:event_id]
     authorize @sponsor
 
     if @sponsor.save
-      flash[:success] = "Sponsor was successfully created."
+      flash[:success] = "Contact was successfully created."
       redirect_to @sponsor
     else
       render :new, status: :unprocessable_content
     end
   end
 
-  # PATCH/PUT /sponsors/1
+  # PATCH/PUT /contacts/1
   def update
     @sponsor.attributes = sponsor_params
     authorize @sponsor
 
     if @sponsor.save
-      flash[:success] = "Sponsor was successfully updated."
+      flash[:success] = "Contact was successfully updated."
       redirect_to @sponsor
     else
       render :edit, status: :unprocessable_content
     end
   end
 
-  # DELETE /sponsors/1
+  # DELETE /contacts/1
   def destroy
     authorize @sponsor
 
     @sponsor.destroy
-    flash[:success] = "Sponsor was successfully destroyed."
+    flash[:success] = "Contact was successfully deleted."
     redirect_to sponsors_path
   end
 
