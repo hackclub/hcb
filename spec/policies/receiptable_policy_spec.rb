@@ -62,6 +62,26 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         expect(described_class.new(create(:user), nil).upload?).to be_falsey
       end
     end
+
+    it "reuses positive and negative membership results for the same user and event" do
+      position = create(:organizer_position)
+      member = position.user
+      event = position.event
+      outsider = create(:user)
+      first_item, second_item = create_list(:ledger_item, 2)
+      [first_item, second_item].each do |item|
+        create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item)
+      end
+      membership_cache = {}
+
+      expect(OrganizerPosition).to receive(:role_at_least?).with(member, event, :member).once.and_call_original
+      expect(OrganizerPosition).to receive(:role_at_least?).with(outsider, event, :member).once.and_call_original
+
+      [first_item, second_item].each do |item|
+        expect(described_class.new(member, item).upload?(membership_cache:)).to be(true)
+        expect(described_class.new(outsider, item).upload?(membership_cache:)).to be_falsey
+      end
+    end
   end
 
   describe "#link_modal?" do

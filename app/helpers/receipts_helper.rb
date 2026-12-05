@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 module ReceiptsHelper
+  def ledger_receipt_upload_allowed?(item)
+    return false unless current_user.present? && item.accepts_receipts? && item.hcb_code.present?
+
+    ReceiptablePolicy.new(current_user, item).upload?(membership_cache: @ledger_receipt_membership_cache ||= {})
+  end
+
   # Buckets a charge (a Ledger::Item) that is missing a receipt by when its
   # receipt is due: a single :overdue bucket, then one bucket per calendar day,
   # then :pending for charges that haven't settled yet, then :none for charges

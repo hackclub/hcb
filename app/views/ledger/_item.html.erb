@@ -10,7 +10,7 @@
   ReceiptsController#create authorizes the upload with. A picker whose rows are
   there to be chosen, not worked on, passes `receipt_drop: false`.
 %>
-<% can_upload_receipt = current_user.present? && item.accepts_receipts? && item.hcb_code.present? && ReceiptablePolicy.new(current_user, item).upload? %>
+<% can_upload_receipt = ledger_receipt_upload_allowed?(item) %>
 <% drop_target = receipt_drop && can_upload_receipt %>
 
 <tr

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class ReceiptablePolicy < ApplicationPolicy
-  def upload?
-    user&.admin? || present_in_events? || Pundit.policy(user, authorizable).try(:receiptable_upload?)
+  def upload?(membership_cache: nil)
+    user&.admin? || present_in_events?(membership_cache) || Pundit.policy(user, authorizable).try(:receiptable_upload?)
   end
 
   def link?
@@ -31,7 +31,7 @@ class ReceiptablePolicy < ApplicationPolicy
     @authorizable = record.is_a?(::Ledger::Item) ? (record.hcb_code || record) : record
   end
 
-  def present_in_events?
+  def present_in_events?(membership_cache)
     return false if authorizable.nil?
 
     # Ledger::Item deliberately has no generic `event`/`events` method (it can be
@@ -44,7 +44,15 @@ class ReceiptablePolicy < ApplicationPolicy
         authorizable.try(:events) || [authorizable.event]
       end
 
-    events.compact.any? { |event| OrganizerPosition.role_at_least?(user, event, :member) }
+    events.compact.any? { |event| member_of_event?(event, membership_cache) }
+  end
+
+  def member_of_event?(event, membership_cache)
+    return OrganizerPosition.role_at_least?(user, event, :member) unless membership_cache
+
+    membership_cache.fetch([user, event]) do |key|
+      membership_cache[key] = OrganizerPosition.role_at_least?(user, event, :member)
+    end
   end
 
 end
