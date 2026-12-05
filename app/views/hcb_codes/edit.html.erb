@@ -15,7 +15,7 @@
         <%= form.text_field :memo,
                             list: "custom-memos",
                             placeholder: @hcb_code.memo,
-                            value: @hcb_code.memo,
+                            value: @ai_memo.present? ? @hcb_code.custom_memo : @hcb_code.memo,
                             autofocus: true,
                             data: { controller: "input", input_target: "input", input_suggestion_value: @ai_memo, action: "focus->input#select blur->form#submit keydown->form#keydown" },
                             class: "bg-transparent fit",
