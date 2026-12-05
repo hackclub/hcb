@@ -42,6 +42,8 @@ module Api
           if page_pending.any?
             PendingTransactionEngine::PendingTransaction::AssociationPreloader.new(pending_transactions: page_pending, event: @event).run!
           end
+
+          RepaymentService::ApiPreloader.new(transactions: @transactions).run!
         end
       end
 
@@ -147,6 +149,7 @@ module Api
                              ]).limit(limit + 1).to_a
         @has_more = page.size > limit
         @transactions = page.first(limit)
+        RepaymentService::ApiPreloader.new(transactions: @transactions).run!
       end
 
       # `order_by` is ignored: Ledger::Query has a fixed ordering.
