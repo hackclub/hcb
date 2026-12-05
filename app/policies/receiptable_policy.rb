@@ -40,6 +40,8 @@ class ReceiptablePolicy < ApplicationPolicy
     events =
       if authorizable.is_a?(::Ledger::Item)
         [authorizable.primary_ledger&.event]
+      elsif authorizable.is_a?(HcbCode)
+        authorizable.events_for_receipt_authorization
       else
         authorizable.try(:events) || [authorizable.event]
       end

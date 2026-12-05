@@ -51,6 +51,19 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         expect(described_class.new(organizer_position.user, charge).upload?).to be(true)
       end
 
+      it "authorizes from preloaded canonical events without querying transactions for each item" do
+        organizer_position = create(:organizer_position, event:)
+        item = Ledger::Item.preload(hcb_code: [:canonical_events, :canonical_pending_events]).find(charge.id)
+        queries = []
+        capture = ->(*, payload) { queries << payload[:sql] if payload[:sql].match?(/FROM "canonical_(pending_)?transactions"/) }
+
+        ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
+          expect(described_class.new(organizer_position.user, item).upload?).to be(true)
+        end
+
+        expect(queries).to be_empty
+      end
+
       it "does not authorize an unrelated user" do
         expect(described_class.new(create(:user), charge).upload?).to be_falsey
       end

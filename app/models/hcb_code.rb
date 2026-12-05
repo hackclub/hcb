@@ -213,6 +213,19 @@ class HcbCode < ApplicationRecord
            primary_key: "hcb_code",
            inverse_of: :local_hcb_code
 
+  has_many :canonical_event_mappings, through: :canonical_transactions
+  has_many :canonical_pending_event_mappings, through: :canonical_pending_transactions
+  has_many :canonical_events, through: :canonical_event_mappings, source: :event
+  has_many :canonical_pending_events, through: :canonical_pending_event_mappings, source: :event
+
+  def events_for_receipt_authorization
+    if canonical_events.loaded? && canonical_pending_events.loaded?
+      (canonical_events | canonical_pending_events).presence || events
+    else
+      events
+    end
+  end
+
   def subledgers
     @subledgers ||=
       begin

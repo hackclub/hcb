@@ -1434,6 +1434,10 @@ class EventsController < ApplicationController
     @items = ledger_query.execute(ledgers: @ledgers)
                          .page(params[:page]).per(@per)
 
+    if current_user && !current_user.admin?
+      @items = @items.preload(hcb_code: [:canonical_events, :canonical_pending_events])
+    end
+
     # Unlike the old transactions page, every filter is safe here: the running
     # balance is computed over the whole ledger, not the filtered page.
     @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
