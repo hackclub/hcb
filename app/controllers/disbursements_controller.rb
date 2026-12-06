@@ -192,7 +192,8 @@ class DisbursementsController < ApplicationController
     if transfer_type == "repayment"
       authorize @disbursement, :repay?
       hashids = Array(disbursement_params[:repaid_ledger_item_ids]).reject(&:blank?).uniq
-      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).to_a
+      # Sorted so transfers repaying overlapping transactions lock them in the same order.
+      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).order(:id).to_a
       if @repaid_ledger_items.size != hashids.size
         raise DisbursementService::Create::UserError, "One or more selected transactions can no longer be repaid."
       end
@@ -204,13 +205,14 @@ class DisbursementsController < ApplicationController
     # admin overrode, is manual.
     category_assignment_strategy = transfer_type == "transfer" && source_transaction_category_slug.nil? && destination_transaction_category_slug.nil? ? "automatic" : "manual"
 
-    # A transfer has one category, so each expense is repaid by a transfer of
-    # its own, which takes that expense's category.
-    repaid_groups = @repaid_ledger_items.to_a.map { |item| [item] }
-    repaid_groups = [[]] if repaid_groups.empty? # not a repayment
-    separated = repaid_groups.size > 1
+    # Each repayment repays one transaction, so each is repaid by a transfer
+    # of its own, which takes that transaction's category. With several, each
+    # transfer repays what's left of its transaction.
+    repaid_items = @repaid_ledger_items.presence || [nil] # nil: not a repayment
+    separated = repaid_items.size > 1
+    unrepaid_cents = @repaid_ledger_items.to_a.index_with(&:unrepaid_cents)
     if separated
-      total_cents = -@repaid_ledger_items.sum(&:amount_cents)
+      total_cents = unrepaid_cents.values.sum
       if Monetize.parse(disbursement_params[:amount]).cents != total_cents
         raise DisbursementService::Create::UserError, "Amount must match the selected transaction total. Review your selection and try again."
       end
@@ -223,12 +225,12 @@ class DisbursementsController < ApplicationController
 
     # All or nothing: one of them failing (e.g. not enough money) undoes the rest.
     disbursements = ActiveRecord::Base.transaction do
-      repaid_groups.map do |items|
+      repaid_items.map do |item|
         DisbursementService::Create.new(
-          name: separated ? "Repaying #{items.first.memo}".truncate(60) : disbursement_params[:name], # the name field's limit
+          name: separated ? "Repaying #{item.memo}".truncate(60) : disbursement_params[:name], # the name field's limit
           destination_event_id: @destination_event.id,
           source_event_id: @source_event.id,
-          amount: separated ? format("%.2f", -items.sum(&:amount_cents) / 100.0) : disbursement_params[:amount],
+          amount: separated ? format("%.2f", unrepaid_cents[item] / 100.0) : disbursement_params[:amount],
           scheduled_on:,
           requested_by_id: current_user.id,
           should_charge_fee: disbursement_params[:should_charge_fee] == "1",
@@ -238,7 +240,7 @@ class DisbursementsController < ApplicationController
           payment_category_slug: disbursement_params[:payment_category_slug].presence,
           category_assignment_strategy:,
           transfer_type:,
-          repaid_ledger_item_ids: items.map(&:id)
+          repaid_ledger_item_id: item&.id
         ).run
       end
     end
@@ -364,7 +366,7 @@ class DisbursementsController < ApplicationController
 
     @repaid_ledger_items = [item]
     @disbursement.transfer_type = :repayment
-    @disbursement.amount = -item.amount_cents
+    @disbursement.amount = item.unrepaid_cents
     @disbursement.name = "Repaying 1 transaction" if @disbursement.name.blank?
   end
 
