@@ -165,4 +165,203 @@ RSpec.describe Api::V4::TransactionsController do
       end
     end
   end
+
+  describe "repayments" do
+    let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza") }
+    let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Venmo from Sam") }
+
+    def mark_repayment
+      RepaymentService::Mark.new(ledger_item: income.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: user).run
+    end
+
+    it "shows what repaid an expense" do
+      mark_repayment
+
+      get :show, params: { id: expense.local_hcb_code.public_id }, as: :json
+
+      expect(response.parsed_body["repayment"]).to eq(
+        "repaid_by" => [{ "id" => income.local_hcb_code.public_id, "transfer" => false }],
+        "repays"    => []
+      )
+    end
+
+    it "shows what income repays" do
+      mark_repayment
+
+      get :show, params: { id: income.local_hcb_code.public_id }, as: :json
+
+      expect(response.parsed_body["repayment"]["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+    end
+
+    it "is left out for transactions that aren't part of a repayment" do
+      get :show, params: { id: expense.local_hcb_code.public_id }, as: :json
+
+      expect(response.parsed_body).not_to have_key("repayment")
+    end
+
+    it "hides the other side when it's in an organization the user can't see" do
+      elsewhere = create(:canonical_transaction, event: create(:event, is_public: false), amount_cents: 100_00)
+      # Money in on another ledger can't be marked, so skip the checks to stand in for a link the user can't see.
+      repayment = Repayment.new(repaying_ledger_item: elsewhere.ledger_item.reload)
+      repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 100_00)
+      repayment.save!(validate: false)
+
+      get :show, params: { id: expense.local_hcb_code.public_id }, as: :json
+
+      expect(response.parsed_body["repayment"]["repaid_by"]).to eq([{ "id" => nil, "transfer" => false }])
+    end
+
+    [false, true].each do |ledger_engine|
+      it "is included in the transaction list (ledger engine #{ledger_engine ? "on" : "off"})" do
+        mark_repayment
+
+        body = with_engine(ledger_engine) { get :index, params: { id: event.public_id }, as: :json }
+
+        by_id = body["data"].index_by { |tx| tx["id"] }
+        expect(by_id[expense.local_hcb_code.public_id]["repayment"]["repaid_by"].sole["id"]).to eq(income.local_hcb_code.public_id)
+        expect(by_id[income.local_hcb_code.public_id]["repayment"]["repays"].sole["id"]).to eq(expense.local_hcb_code.public_id)
+      end
+    end
+
+    context "by transfer" do
+      let(:sender) { create(:event) }
+
+      before do
+        # So the sender's side of the transfer is visible too
+        create(:organizer_position, user:, event: sender, role: :manager)
+      end
+
+      # A transaction standing in for one side of a transfer
+      def transfer_side(side, event:, amount_cents:)
+        ct = create(:canonical_transaction, event:, amount_cents:)
+        ct.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
+        ct
+      end
+
+      # A transfer sent as a repayment of the expense. The repayment is built
+      # with it, since a repayment transfer must match what it repays.
+      def repayment_transfer(*traits)
+        transfer = build(:disbursement, *traits, source_event: sender, event:, amount: 100_00, transfer_type: "repayment")
+        transfer.build_repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 100_00)
+        transfer.save!
+        transfer
+      end
+
+      def repayment_of(transaction)
+        get :show, params: { id: transaction.local_hcb_code.public_id }, as: :json
+        response.parsed_body["repayment"]
+      end
+
+      it "shows the transfer on both its sides and on what it repaid" do
+        transfer = repayment_transfer(:deposited)
+        incoming = transfer_side(transfer.incoming_disbursement, event:, amount_cents: 100_00)
+        outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "transfer" => true }])
+        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+      end
+
+      it "shows the sender's side of a scheduled transfer, which has no incoming side yet" do
+        transfer = repayment_transfer(:scheduled)
+        outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => outgoing.local_hcb_code.public_id, "transfer" => true }])
+      end
+
+      [:rejected, :errored].each do |state|
+        it "leaves out a transfer that was #{state}" do
+          transfer = repayment_transfer(state)
+          transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+
+          expect(repayment_of(expense)).to be_nil
+        end
+      end
+
+      it "shows what a transfer marked as a repayment afterwards repays, on both its sides" do
+        transfer = create(:disbursement, :deposited, source_event: sender, event:, amount: 100_00)
+        incoming = transfer_side(transfer.incoming_disbursement, event:, amount_cents: 100_00)
+        outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
+        RepaymentService::Mark.new(ledger_item: incoming.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: user).run
+
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "transfer" => true }])
+        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+      end
+    end
+
+    describe "in a list" do
+      # The same transactions, without repayments, in another organization
+      let(:unrepaid) { create(:event) }
+
+      before { create(:organizer_position, user:, event: unrepaid) }
+
+      # Expenses with money in from a transfer from another organization. With
+      # `repaid`, half the transfers were sent as repayments and half were
+      # marked afterwards. The transfer has its own HCB code, so its `repays`
+      # is rendered too.
+      def add_transactions(count, event:, repaid:)
+        count.times do
+          amount_cents = 100_00 + (@added = (@added || 0) + 1)
+          sent_as_repayment = repaid && @added.even?
+          sender = create(:event)
+          create(:organizer_position, user:, event: sender, role: :manager)
+          expense = create(:canonical_transaction, event:, amount_cents: -amount_cents)
+
+          transfer = build(:disbursement, :deposited, source_event: sender, event:, amount: amount_cents)
+          if sent_as_repayment
+            transfer.transfer_type = "repayment"
+            transfer.build_repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents:)
+          end
+          transfer.save!
+
+          incoming = create(:canonical_transaction, event:, amount_cents:)
+          incoming.ledger_item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+          # `write_hcb_code` gave it a code of its own, so move the transfer's onto it
+          incoming.local_hcb_code.update_columns(ledger_item_id: nil)
+          HcbCode.find_or_create_by!(hcb_code: transfer.incoming_hcb_code).update_columns(ledger_item_id: incoming.ledger_item.id)
+          incoming.update_columns(hcb_code: transfer.incoming_hcb_code)
+
+          next unless repaid && !sent_as_repayment
+
+          repayment = Repayment.new(repaying_ledger_item: incoming.ledger_item.reload, created_by: user)
+          repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents:)
+          repayment.save!(validate: false)
+        end
+      end
+
+      def queries_listing(event)
+        count = 0
+        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          get :index, params: { id: event.public_id }, as: :json
+        end
+        count
+      end
+
+      # What repayments add to listing the same transactions without them
+      def repayment_cost
+        queries_listing(event) - queries_listing(unrepaid)
+      end
+
+      [false, true].each do |ledger_engine|
+        it "costs the same however many transactions are repaid (ledger engine #{ledger_engine ? "on" : "off"})" do
+          with_engine(ledger_engine) do
+            add_transactions(2, event:, repaid: true)
+            add_transactions(2, event: unrepaid, repaid: false)
+            few = repayment_cost
+
+            add_transactions(3, event:, repaid: true)
+            add_transactions(3, event: unrepaid, repaid: false)
+            many = repayment_cost
+
+            get :index, params: { id: event.public_id }, as: :json
+            expect(response.parsed_body["data"].count { |tx| tx["repayment"] }).to eq(10)
+            # It can shrink by a query or so, when a batch of one record becomes a batch of several
+            expect(many).to be <= few
+          end
+        end
+      end
+    end
+  end
 end
