@@ -710,8 +710,13 @@ class User < ApplicationRecord
     manageable_events.not_hidden.not_demo_mode
   end
 
-  def reimbursement_event_options
-    events.not_demo_mode.or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id))).uniq.pluck(:name, :id)
+  # Organizations the user can start a reimbursement report for without one
+  # already chosen: their own, plus any with a public reimbursement page
+  # they've been reimbursed by.
+  def reimbursement_report_events
+    Event.where(id: events.not_demo_mode.select(:id))
+         .or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id)))
+         .reorder(:name, :id)
   end
 
   def show_first_dashboard?
