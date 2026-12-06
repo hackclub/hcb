@@ -20,6 +20,7 @@
 #
 #  index_organizer_positions_on_event_id                        (event_id)
 #  index_organizer_positions_on_fiscal_sponsorship_contract_id  (fiscal_sponsorship_contract_id)
+#  index_organizer_positions_on_updated_at                      (updated_at)
 #  index_organizer_positions_on_user_id                         (user_id)
 #
 # Foreign Keys

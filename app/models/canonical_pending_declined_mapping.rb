@@ -11,7 +11,8 @@
 #
 # Indexes
 #
-#  index_canonical_pending_declined_mappings_on_cpt_id  (canonical_pending_transaction_id) UNIQUE
+#  index_canonical_pending_declined_mappings_on_cpt_id      (canonical_pending_transaction_id) UNIQUE
+#  index_canonical_pending_declined_mappings_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #

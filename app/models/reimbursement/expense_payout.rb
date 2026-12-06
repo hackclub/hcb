@@ -19,6 +19,7 @@
 #  index_expense_payouts_on_expense_payout_holdings_id  (reimbursement_payout_holdings_id)
 #  index_expense_payouts_on_expenses_id                 (reimbursement_expenses_id)
 #  index_reimbursement_expense_payouts_on_event_id      (event_id)
+#  index_reimbursement_expense_payouts_on_updated_at    (updated_at)
 #
 # Foreign Keys
 #

@@ -24,6 +24,7 @@
 #
 #  index_reimbursement_expenses_on_approved_by_id           (approved_by_id)
 #  index_reimbursement_expenses_on_reimbursement_report_id  (reimbursement_report_id)
+#  index_reimbursement_expenses_on_updated_at               (updated_at)
 #
 # Foreign Keys
 #

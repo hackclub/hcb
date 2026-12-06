@@ -34,6 +34,7 @@
 #  index_reimbursement_reports_on_invited_by_id                  (invited_by_id)
 #  index_reimbursement_reports_on_legal_entity_payout_method_id  (legal_entity_payout_method_id)
 #  index_reimbursement_reports_on_reviewer_id                    (reviewer_id)
+#  index_reimbursement_reports_on_updated_at                     (updated_at)
 #  index_reimbursement_reports_on_user_id                        (user_id)
 #
 # Foreign Keys
