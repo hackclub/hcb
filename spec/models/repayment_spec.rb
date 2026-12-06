@@ -27,13 +27,13 @@ RSpec.describe Repayment, type: :model do
       expect(repayment_by(income)).to be_valid
     end
 
-    it "categorizes both sides as a repayment" do
+    it "gives the income the expense's category" do
       repayment = repayment_by(income)
       repayment.save!
-      repayment.allocations.each(&:apply_categories!)
+      repayment.apply_categories!
 
-      expect(category_of(expense)).to eq(Repayment::CATEGORY_SLUG)
-      expect(category_of(income)).to eq(Repayment::CATEGORY_SLUG)
+      expect(category_of(expense)).to eq("food-fun")
+      expect(category_of(income)).to eq("food-fun")
     end
 
     it "rejects a different amount" do

@@ -22,6 +22,34 @@ class Repayment
       end
     end
 
+    # Repayments that paid this item back.
+    def self.repayments_of(item)
+      Repayment.not_failed.where(id: item.repayment_allocations.select(:repayment_id))
+    end
+
+    # Repayments this item paid for: as the money in marked as a repayment, or
+    # as either side of a repayment transfer or of a transfer whose incoming
+    # side was marked as one.
+    def self.repayments_by(item)
+      repayments = Repayment.not_failed
+      by = repayments.where(repaying_ledger_item_id: item.id)
+      return by unless item.linked_object_type.in?(TRANSFER_SIDES)
+
+      incoming_side = Ledger::Item.where(linked_object_type: "Disbursement::Incoming", linked_object_id: item.linked_object_id)
+      by.or(repayments.where(disbursement_id: item.linked_object_id))
+        .or(repayments.where(repaying_ledger_item_id: incoming_side.select(:id)))
+    end
+
+    # The organization the item belongs to, and those whose expenses it
+    # repaid, in turn. An organization among these repaying it would be
+    # repaying itself in a circle.
+    def self.upstream_events(item, seen = Set.new)
+      return [] unless seen.add?(item.id)
+
+      repaid = repayments_by(item).flat_map(&:repaid_ledger_items)
+      [item.primary_ledger&.event, *repaid.flat_map { |repaid_item| upstream_events(repaid_item, seen) }].compact.uniq
+    end
+
     def initialize(ledger_item)
       @ledger_item = ledger_item
     end
@@ -51,10 +79,6 @@ class Repayment
 
     def linked? = ledger_items.size > 1
 
-    def events
-      ledger_items.filter_map { |item| item.primary_ledger&.event }.uniq
-    end
-
     def transactions
       ledger_items.flat_map { |item| [*item.canonical_transactions, *item.canonical_pending_transactions] }
     end
@@ -75,17 +99,7 @@ class Repayment
     private
 
     def repayments_of(item)
-      repayments = Repayment.not_failed
-      linked = repayments.where(id: item.repayment_allocations.select(:repayment_id))
-                         .or(repayments.where(repaying_ledger_item_id: item.id))
-      return linked.to_a unless item.linked_object_type.in?(TRANSFER_SIDES)
-
-      # Either side of a repayment transfer, or of a transfer whose incoming
-      # side was marked as a repayment
-      incoming_side = Ledger::Item.where(linked_object_type: "Disbursement::Incoming", linked_object_id: item.linked_object_id)
-      linked.or(repayments.where(disbursement_id: item.linked_object_id))
-            .or(repayments.where(repaying_ledger_item_id: incoming_side.select(:id)))
-            .to_a
+      self.class.repayments_of(item).or(self.class.repayments_by(item)).to_a
     end
 
     def members_of(repayment)

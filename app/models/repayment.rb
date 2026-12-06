@@ -135,7 +135,7 @@ class Repayment < ApplicationRecord
   def self.circular?(sender_event, repaid_ledger_items)
     return false if sender_event.nil?
 
-    repaid_ledger_items.any? { |item| Chain.new(item).events.include?(sender_event) }
+    repaid_ledger_items.any? { |item| Chain.upstream_events(item).include?(sender_event) }
   end
 
   # Money in that hasn't already been marked as repaying something.
@@ -232,7 +232,6 @@ class Repayment < ApplicationRecord
     end
   end
 
-  # The disbursement checks that the allocations add up to its amount.
   def not_circular
     transfer = disbursement || repaying_transfer
     return unless Repayment.circular?(transfer&.source_event, allocations.map(&:repaid_ledger_item).compact)
@@ -240,6 +239,7 @@ class Repayment < ApplicationRecord
     errors.add(:base, "#{transfer.source_event.name} can't repay transactions it's already part of repaying")
   end
 
+  # The disbursement checks that the allocations add up to its amount.
   def disbursement_is_a_repayment
     errors.add(:disbursement, "must be a repayment") unless disbursement.nil? || disbursement.transfer_type_repayment?
   end

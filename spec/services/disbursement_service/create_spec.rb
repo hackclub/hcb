@@ -535,14 +535,14 @@ RSpec.describe DisbursementService::Create, "transfer types" do
   describe "repayments" do
     let!(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, category_slug: "food-fun") }
 
-    it "repays several expenses in full and restores all categories on rejection" do
+    it "repays several expenses in full, leaving their categories alone" do
       supplies = create(:canonical_transaction, event: destination_event, amount_cents: -23_45, category_slug: "venue")
       disbursement = create_disbursement(amount: "123.45", transfer_type: "repayment", repaid_ledger_item_ids: [supplies.ledger_item.id, expense.ledger_item.id, expense.ledger_item.id])
 
       expect(disbursement.amount).to eq(123_45)
       expect(disbursement.repayment.allocations.pluck(:ledger_item_id, :amount_cents)).to contain_exactly([expense.ledger_item.id, 100_00], [supplies.ledger_item.id, 23_45])
-      expect(categories(disbursement)).to eq([nil, "repayment"])
-      expect([expense.reload.category.slug, supplies.reload.category.slug]).to eq(["repayment", "repayment"])
+      expect(categories(disbursement)).to eq([nil, nil])
+      expect([expense.reload.category.slug, supplies.reload.category.slug]).to eq(["food-fun", "venue"])
 
       disbursement.mark_rejected!(create(:user, :make_admin))
 
@@ -554,14 +554,14 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       second = create(:canonical_transaction, event: destination_event, amount_cents: -23_45, category_slug: "food-fun")
       disbursement = create_disbursement(amount: "123.45", transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id, second.ledger_item.id])
 
-      expect(categories(disbursement)).to eq(["food-fun", "repayment"])
+      expect(categories(disbursement)).to eq(["food-fun", "food-fun"])
     end
 
     it "does not inherit a category when one selected expense is uncategorized" do
       second = create(:canonical_transaction, event: destination_event, amount_cents: -23_45)
       disbursement = create_disbursement(amount: "123.45", transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id, second.ledger_item.id])
 
-      expect(categories(disbursement)).to eq([nil, "repayment"])
+      expect(categories(disbursement)).to eq([nil, nil])
     end
 
     it "rejects a total that does not cover every selected expense" do
@@ -589,11 +589,11 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(expense.reload.category.slug).to eq("food-fun")
     end
 
-    it "gives the sender the expense's category and marks both of the recipient's sides as a repayment" do
+    it "gives both sides of the transfer the expense's category" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
 
-      expect(categories(disbursement)).to eq(["food-fun", "repayment"])
-      expect(expense.reload.category.slug).to eq("repayment")
+      expect(categories(disbursement)).to eq(["food-fun", "food-fun"])
+      expect(expense.reload.category.slug).to eq("food-fun")
       expect(disbursement.repaid_ledger_items).to eq([expense.ledger_item])
       expect(expense.ledger_item.repayment_disbursements).to eq([disbursement])
       expect(disbursement.repayment.allocations.sole.amount_cents).to eq(100_00)
@@ -623,7 +623,7 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       }.to raise_error(ActiveRecord::RecordInvalid, /must be an expense/)
     end
 
-    it "repays a pending transaction and restores its category after it settles" do
+    it "repays a pending transaction, which keeps its category after it settles" do
       # Factory transactions fall back to an `HCB-000-<id>` code, and CTs and
       # CPTs have separate id sequences. If this CPT's id matched the source
       # event's funding CT, they'd share a ledger item and the source event's
@@ -632,18 +632,15 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(pending_expense.ledger_item.reload).to be_pending
 
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [pending_expense.ledger_item.id])
-      expect(pending_expense.reload.category.slug).to eq("repayment")
+      expect(categories(disbursement)).to eq(["food-fun", "food-fun"])
+      expect(pending_expense.reload.category.slug).to eq("food-fun")
 
       settled = create(:canonical_transaction, ledger_item: pending_expense.ledger_item, amount_cents: -100_00)
       CanonicalPendingTransactionService::Settle.new(canonical_transaction: settled, canonical_pending_transaction: pending_expense).run!
-      expect(settled.reload.category.slug).to eq("repayment")
-
-      disbursement.mark_rejected!(create(:user, :make_admin))
-
-      expect([settled.reload.category.slug, pending_expense.reload.category.slug]).to eq(["food-fun", "food-fun"])
+      expect(settled.reload.category.slug).to eq("food-fun")
     end
 
-    it "restores the expense's category when the repayment is rejected" do
+    it "frees the expense to be repaid again when the repayment is rejected" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
 
       disbursement.mark_rejected!(create(:user, :make_admin))
@@ -652,30 +649,32 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(expense.ledger_item.repayments.not_failed).to be_empty
     end
 
-    it "restores the expense's category when the repayment errors" do
+    it "frees the expense to be repaid again when the repayment errors" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
       disbursement.mark_approved!(create(:user, :make_admin))
 
       disbursement.mark_errored!
 
       expect(expense.reload.category.slug).to eq("food-fun")
+      expect(expense.ledger_item.repayments.not_failed).to be_empty
     end
 
-    it "restores the expense's own category even if an admin overrode the sender's" do
+    it "applies an admin's override to the whole chain, expense included" do
+      requestor.update!(access_level: :admin)
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id], source_transaction_category_slug: "venue")
 
-      disbursement.mark_rejected!(create(:user, :make_admin))
-
-      expect(expense.reload.category.slug).to eq("food-fun")
+      expect(categories(disbursement)).to eq(["venue", "venue"])
+      expect(expense.reload.category.slug).to eq("venue")
     end
 
-    it "keeps a category someone set on the expense after it was repaid" do
+    it "syncs a category someone sets on the expense afterward to the transfer" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
-      TransactionCategoryService.new(model: expense.reload).set!(slug: "venue", assignment_strategy: "manual")
 
-      disbursement.mark_rejected!(create(:user, :make_admin))
+      Repayment::Chain.set_category!(expense.reload, slug: "venue")
 
-      expect(expense.reload.category.slug).to eq("venue")
+      expect(categories(disbursement)).to eq(["venue", "venue"])
+      expect(disbursement.reload.source_transaction_category.slug).to eq("venue")
+      expect(disbursement.destination_transaction_category.slug).to eq("venue")
     end
 
     it "can repay an expense again after the first repayment is rejected" do
@@ -684,7 +683,7 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
 
       expect(disbursement.repaid_ledger_items).to eq([expense.ledger_item])
-      expect(expense.reload.category.slug).to eq("repayment")
+      expect(categories(disbursement)).to eq(["food-fun", "food-fun"])
     end
 
     it "keeps the repayment when the expense grows afterward, leaving the difference unrepaid" do
@@ -698,61 +697,40 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(expense_item.amount_cents).to eq(-120_00)
       expect(repayment.reload).to be_valid
       expect(repayment.amount_cents + expense_item.amount_cents).to eq(-20_00)
-      expect(expense.reload.category.slug).to eq("repayment")
 
       # The expense already counts as repaid, so the other $20 can't be.
       expect {
         create_disbursement(amount: "20.00", transfer_type: "repayment", repaid_ledger_item_ids: [expense_item.id])
       }.to raise_error(ActiveRecord::RecordInvalid, /selected transaction total/)
-
-      disbursement.mark_rejected!(create(:user, :make_admin))
-      expect(expense.reload.category.slug).to eq("food-fun")
     end
 
-    it "restores an automatic category as automatic" do
+    it "leaves an automatic category automatic" do
       expect(expense.category_mapping).to be_automatic
-      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
-      expect(expense.reload.category_mapping).to be_manual
 
-      disbursement.mark_rejected!(create(:user, :make_admin))
+      create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
 
       expect(expense.reload.category_mapping).to be_automatic
       expect(expense.category.slug).to eq("food-fun")
     end
 
-    it "restores a manual category as manual" do
-      TransactionCategoryService.new(model: expense).set!(slug: "venue", assignment_strategy: "manual")
-      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
-
-      disbursement.mark_rejected!(create(:user, :make_admin))
-
-      expect(expense.reload.category_mapping).to be_manual
-      expect(expense.category.slug).to eq("venue")
-    end
-
-    it "restores each of the expense's transactions to its own category" do
-      TransactionCategoryService.new(model: expense).set!(slug: "venue")
-      pending = create(:canonical_pending_transaction, ledger_item: expense.ledger_item, amount_cents: -100_00, category_slug: "food-fun")
-      create(:canonical_pending_settled_mapping, canonical_pending_transaction: pending, canonical_transaction: expense)
-      expense.ledger_item.refresh!
-      expect(expense.ledger_item).to be_settled
-
-      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
-      expect([expense.reload.category.slug, pending.reload.category.slug]).to eq(["repayment", "repayment"])
-
-      disbursement.mark_rejected!(create(:user, :make_admin))
-
-      expect(expense.reload.category.slug).to eq("venue")
-      expect(pending.reload.category.slug).to eq("food-fun")
-    end
-
-    it "leaves an expense uncategorized if it had no category" do
+    it "leaves an uncategorized expense, and the transfer, uncategorized" do
       uncategorized = create(:canonical_transaction, event: destination_event, amount_cents: -100_00)
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [uncategorized.ledger_item.id])
 
+      expect(uncategorized.reload.category).to be_nil
+      expect(categories(disbursement)).to eq([nil, nil])
+    end
+
+    it "still restores an expense repaid under the old Repayment category when the repayment is rejected" do
+      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
+      allocation = disbursement.repayment.allocations.sole
+      allocation.update!(previous_categories: { "CanonicalTransaction:#{expense.id}" => { "slug" => "food-fun", "assignment_strategy" => "automatic" } })
+      TransactionCategoryService.new(model: expense.reload).set!(slug: Repayment::CATEGORY_SLUG, assignment_strategy: "manual")
+
       disbursement.mark_rejected!(create(:user, :make_admin))
 
-      expect(uncategorized.reload.category).to be_nil
+      expect(expense.reload.category.slug).to eq("food-fun")
+      expect(expense.category_mapping).to be_automatic
     end
   end
 end
