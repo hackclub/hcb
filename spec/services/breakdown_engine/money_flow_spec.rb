@@ -19,9 +19,9 @@ RSpec.describe BreakdownEngine::MoneyFlow do
   end
 
   def add_contractor_payment(payout_type, amount_cents)
-    employee_id = Employee.insert!({ event_id: event.id, entity_type: "User", entity_id: create(:user).id, aasm_state: "onboarded" }, returning: :id).rows.first.first
+    contractor_id = Employee.insert!({ event_id: event.id, entity_type: "User", entity_id: create(:user).id, aasm_state: "onboarded" }, returning: :id).rows.first.first
     payout_id = Employee::Payment.maximum(:payout_id).to_i + 1
-    Employee::Payment.insert!({ employee_id:, title: "Design work", aasm_state: "paid", amount_cents: -amount_cents, payout_type:, payout_id: })
+    Employee::Payment.insert!({ employee_id: contractor_id, title: "Design work", aasm_state: "paid", amount_cents: -amount_cents, payout_type:, payout_id: })
     add_item(payout_type, amount_cents, linked_object_id: payout_id)
   end
 
