@@ -507,6 +507,7 @@ Rails.application.routes.draw do
 
   resources :wires, only: [:show, :edit, :update] do
     member do
+      get "track"
       post "send", to: "wires#send_wire"
       post "reject"
     end
