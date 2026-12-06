@@ -15,6 +15,7 @@ class ReceiptsController < ApplicationController
     authorize @receipt
 
     success = @receipt.destroy
+    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if success && @receiptable.nil?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -45,6 +46,7 @@ class ReceiptsController < ApplicationController
     authorize @receiptable, policy_class: ReceiptablePolicy
 
     @receipt.update!(receiptable: @receiptable)
+    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "manually_linked", ledger_item: @receiptable, user: current_user) if @receiptable.is_a?(Ledger::Item)
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -150,7 +152,6 @@ class ReceiptsController < ApplicationController
       end
       if @hcb_code && @frame && on_hcb_code_page?
         receipt_upload_form_config[:restricted_dropzone] = true
-        receipt_upload_form_config[:inline_linking] = true
         receipt_upload_form_config[:upload_method] = "transaction_popover"
         receipt_upload_form_config[:popover] = "HcbCode:#{@hcb_code.hashid}"
         receipt_upload_form_config[:show_receipt_button] = @show_receipt_button
@@ -222,6 +223,10 @@ class ReceiptsController < ApplicationController
     else
       success = @receipt.update(receiptable: nil)
     end
+    if success && @receiptable.present?
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "reversed", ledger_item: (@receiptable if @receiptable.is_a?(Ledger::Item)), user: current_user)
+    end
+    Receipt::SuggestPairingsJob.perform_later(@receipt, resuggestion: true) if success && @receiptable.present?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }

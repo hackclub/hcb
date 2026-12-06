@@ -4,13 +4,11 @@ module Users
   class WrappedController < ApplicationController
     include UsersHelper
     skip_after_action :verify_authorized
+    # Check access before set_data, which computes any metrics not yet cached.
+    before_action :require_wrapped_access
     before_action :set_data
 
     def index
-      unless Flipper.enabled?(:bank_wrapped, current_user)
-        render plain: "HCB Wrapped coming soon! I heard #{current_user&.first_name.presence&.concat("'s") || "you're"} on the naughty list 🎅" and return
-      end
-
       ahoy.track "Wrapped #{Metric.year} viewed", user_id: current_user.id if current_user == @user
 
       render layout: "bare"
@@ -23,6 +21,14 @@ module Users
     end
 
     private
+
+    # `bank_wrapped` decides access; `bank_wrapped_discoverability` only governs
+    # nudges (see UsersHelper#show_wrapped_nudge?).
+    def require_wrapped_access
+      return if Flipper.enabled?(:bank_wrapped, current_user)
+
+      render plain: "HCB Wrapped coming soon! I heard #{current_user&.first_name.presence&.concat("'s") || "you're"} on the naughty list 🎅"
+    end
 
     def set_data
       if auditor_signed_in? && params[:user_email].present?
@@ -52,7 +58,9 @@ module Users
           reimbursementAmount: Metric::User::ReimbursementAmount.from(@user).metric,
           wiseTransferCount: Metric::User::WiseTransferCount.from(@user).metric,
           wiseTransferAmount: Metric::User::WiseTransferAmount.from(@user).metric,
-          bestFriend: Metric::User::MostInteractedWith.from(@user).metric
+          bestFriend: Metric::User::MostInteractedWith.from(@user).metric,
+          contractorEarnings: Metric::User::ContractorEarnings.from(@user).metric,
+          contractorsPaid: Metric::User::ContractorsPaid.from(@user).metric
         },
         organizations: @user.events.to_h do |event|
           [
