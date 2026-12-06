@@ -80,6 +80,19 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(find_field("start").evaluate_script("this.validationMessage")).to eq("Enter a date as YYYY-MM-DD.")
   end
 
+  it "keeps an end date before the start with a message instead of submitting it on Enter" do
+    click_on "Date"
+
+    fill_in "start", with: "2024-05-01"
+    fill_in "end", with: "2024-04-01"
+    find_field("end").send_keys(:enter)
+
+    expect(page).to have_current_path(event_transactions_path(event))
+    expect(page).to have_field("start", with: "2024-05-01")
+    expect(page).to have_field("end", with: "2024-04-01")
+    expect(find_field("end").evaluate_script("this.validationMessage")).to eq("Pick an end date on or after 2024-05-01.")
+  end
+
   it "prefills the menu with the range already applied" do
     visit event_transactions_path(event, start: "2020-01-01", end: "2020-01-31")
     find("button[aria-label='Add filter']").click

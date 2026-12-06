@@ -19,6 +19,10 @@ export default class extends Controller {
     // "popover" shows it under the inputs on focus (used in forms).
     mode: { type: String, default: 'inline' },
     filterButton: { type: Boolean, default: true },
+    // Keep a typed date that can't be used, with a message on submit, instead
+    // of dropping it. Always on in popover mode; set it for an inline picker
+    // inside a form that its own button submits (Enter submits without a blur).
+    keepTyped: Boolean,
   }
 
   connect() {
@@ -44,14 +48,9 @@ export default class extends Controller {
     return this.modeValue === 'popover'
   }
 
-  // Forms keep a typed date that can't be used, with a message on submit,
-  // rather than dropping it. That includes a filter menu submitted by its
-  // form's own button (Enter in a field submits it too, without a blur).
+  // See the keepTyped value
   get #keepsTyped() {
-    return (
-      this.#isPopover ||
-      (!this.filterButtonValue && Boolean(this.element.closest('form')))
-    )
+    return this.#isPopover || this.keepTypedValue
   }
 
   get #isOpen() {
@@ -119,8 +118,8 @@ export default class extends Controller {
     return day
   }
 
-  // In forms, a typed date that can't be used stays put with a message on
-  // submit, rather than quietly disappearing
+  // When typed dates are kept (see #keepsTyped), one that can't be used stays
+  // put with a message on submit, rather than quietly disappearing
   #validate(input) {
     if (!this.#keepsTyped) return
 
@@ -132,6 +131,12 @@ export default class extends Controller {
         message = `Pick a date on or after ${this.#formatDate(this.min)}.`
       else if (this.max && this.#isBefore(this.max, day))
         message = `Pick a date on or before ${this.#formatDate(this.max)}.`
+      else if (input === this.$typedEnd) {
+        // Read from the field: Enter can submit a start that was never blurred
+        const start = this.#clampDay(this.#parseDate(this.$typedStart.value))
+        if (start && this.#isBefore(day, start))
+          message = `Pick an end date on or after ${this.#formatDate(start)}.`
+      }
     }
     input.setCustomValidity(message)
   }
@@ -276,7 +281,9 @@ export default class extends Controller {
         input.value = value
         if (which === 'start') this.typedStart = value
         else this.typedEnd = value
-        this.#validate(input)
+        // The end's message depends on the start
+        this.#validate(this.$typedStart)
+        this.#validate(this.$typedEnd)
         this.#openPopover()
       })
       input.addEventListener('blur', () => this.#commitTyped(which))
@@ -578,8 +585,8 @@ export default class extends Controller {
     const input = which === 'start' ? this.$typedStart : this.$typedEnd
     const day = this.#clampDay(this.#parseDate(input.value))
 
-    // Filter menus drop what they can't use. Forms keep it, so it can be
-    // fixed, and block submitting it (see #keepsTyped and #validate).
+    // Filter menus drop what they can't use. Pickers that keep typed dates
+    // leave it, so it can be fixed, and block submitting it (see #validate).
     if (!day || (!this.#keepsTyped && this.#isOutOfBounds(day))) {
       this[which] = null
       if (!this.#keepsTyped) {
@@ -599,6 +606,14 @@ export default class extends Controller {
       }
       this.start = day
     } else {
+      // An end before the start stays put with a message (see #validate)
+      // rather than quietly replacing the start
+      if (this.#keepsTyped && this.start && this.#isBefore(day, this.start)) {
+        this.end = null
+        this.#validate(input)
+        this.#paintHover()
+        return
+      }
       if (this.start && this.#isBefore(day, this.start)) {
         this.start = day
         this.$typedStart.value = this.typedStart = this.#formatDate(day)
