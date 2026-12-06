@@ -172,7 +172,7 @@
     <%= badge_for @event.organizer_positions.with_deleted.where.not(deleted_at: nil).count, class: "bg-muted" %>
   </h2>
   <ul>
-    <% @event.organizer_positions.with_deleted.where.not(deleted_at: nil).order(deleted_at: :desc).each do |op| %>
+    <% @event.organizer_positions.with_deleted.where.not(deleted_at: nil).order(deleted_at: :desc).includes(:user).each do |op| %>
       <li>
         <%= link_to op.user.name, admin_user_path(op.user) %> was removed <%= time_ago_in_words op.deleted_at %> ago
         <%= error_boundary fallback_text: "; the context failed to load." do %>
