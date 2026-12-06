@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_200300) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_010945) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2646,10 +2646,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_200300) do
 
   create_table "stripe_cards", force: :cascade do |t|
     t.datetime "canceled_at"
+    t.string "cancellation_reason"
     t.integer "card_type", default: 0, null: false
     t.boolean "cash_withdrawal_enabled", default: false
     t.datetime "created_at", null: false
     t.bigint "event_id", null: false
+    t.datetime "expiration_reminder_sent_at"
     t.boolean "initially_activated", default: false, null: false
     t.boolean "is_platinum_april_fools_2023"
     t.text "last4"
@@ -2658,6 +2660,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_200300) do
     t.string "name"
     t.datetime "purchased_at", precision: nil
     t.bigint "replacement_for_id"
+    t.string "replacement_reason"
     t.integer "spending_limit_amount"
     t.integer "spending_limit_interval"
     t.text "stripe_brand"

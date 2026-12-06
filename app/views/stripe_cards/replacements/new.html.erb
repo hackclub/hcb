@@ -1,0 +1,34 @@
+<%= turbo_frame_tag @flow.frame_id do %>
+  <%# The reason step renders its own reason inputs when the cardholder picks one %>
+  <% picks_reason = @flow.chooses_reason? && @step == "reason" %>
+
+  <%= form_with url: @flow.last_step?(@step) ? stripe_card_replacement_path(@stripe_card) : new_stripe_card_replacement_path(@stripe_card),
+                method: @flow.last_step?(@step) ? :post : :get,
+                data: @flow.last_step?(@step) ? { turbo_frame: "_top" } : {} do %>
+    <%= hidden_field_tag :dispute, @flow.dispute.hashid, id: nil if @flow.dispute %>
+    <% if @flow.last_step?(@step) %>
+      <%= hidden_field_tag :reason, @flow.reason, id: nil %>
+    <% else %>
+      <%= hidden_field_tag :flow, @flow.key, id: nil %>
+      <%= hidden_field_tag :step, @flow.next_step(@step), id: nil %>
+      <%= hidden_field_tag :reason, @flow.reason, id: nil unless picks_reason %>
+    <% end %>
+    <%# Entered on the shipping step, which renders its own inputs %>
+    <% unless @step == "shipping" %>
+      <% @flow.shipping_address.each do |field, value| %>
+        <%= hidden_field_tag "shipping_address[#{field}]", value, id: nil %>
+      <% end %>
+    <% end %>
+
+    <div class="flex items-center gap-3 mb-4">
+      <div class="flex gap-1 flex-1" aria-hidden="true">
+        <% @flow.steps.each_with_index do |_, index| %>
+          <div class="h-1 flex-1 rounded-full <%= index < @flow.step_number(@step) ? "bg-primary" : "bg-gray-200 dark:bg-gray-700" %>"></div>
+        <% end %>
+      </div>
+      <p class="text-sm muted m-0 whitespace-nowrap">Step <%= @flow.step_number(@step) %> of <%= @flow.steps.size %></p>
+    </div>
+
+    <%= render "stripe_cards/replacements/step", flow: @flow, stripe_card: @stripe_card, step: @step %>
+  <% end %>
+<% end %>
