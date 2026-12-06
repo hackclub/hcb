@@ -198,7 +198,7 @@ RSpec.describe Repayment, type: :model do
 
   describe "database constraint" do
     it "requires exactly one of a disbursement or a repaying ledger item" do
-      neither = Repayment.new
+      neither = Repayment.new(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
       both = repayment_by(income).tap { |r| r.disbursement = create(:disbursement, event:) }
 
       expect(neither).not_to be_valid

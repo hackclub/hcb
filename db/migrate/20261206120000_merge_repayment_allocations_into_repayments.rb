@@ -19,9 +19,11 @@ class MergeRepaymentAllocationsIntoRepayments < ActiveRecord::Migration[8.1]
       raise "#{split} repayments don't repay exactly one transaction; split them into one repayment per transaction first"
     end
 
-    add_reference :repayments, :ledger_item, foreign_key: true
-    add_column :repayments, :amount_cents, :integer
-    add_column :repayments, :previous_categories, :jsonb, null: false, default: {}
+    change_table :repayments, bulk: true do |t|
+      t.references :ledger_item, foreign_key: true
+      t.integer :amount_cents
+      t.jsonb :previous_categories, null: false, default: {}
+    end
 
     execute <<~SQL
       UPDATE repayments
@@ -32,9 +34,11 @@ class MergeRepaymentAllocationsIntoRepayments < ActiveRecord::Migration[8.1]
       WHERE allocations.repayment_id = repayments.id
     SQL
 
-    change_column_null :repayments, :ledger_item_id, false
-    change_column_null :repayments, :amount_cents, false
-    add_check_constraint :repayments, "amount_cents > 0", name: "repayments_positive_amount"
+    change_table :repayments, bulk: true do |t|
+      t.change_null :ledger_item_id, false
+      t.change_null :amount_cents, false
+      t.check_constraint "amount_cents > 0", name: "repayments_positive_amount"
+    end
 
     drop_table :repayment_allocations
   end
@@ -55,10 +59,11 @@ class MergeRepaymentAllocationsIntoRepayments < ActiveRecord::Migration[8.1]
       SELECT id, ledger_item_id, amount_cents, previous_categories, created_at, updated_at FROM repayments
     SQL
 
-    remove_check_constraint :repayments, name: "repayments_positive_amount"
-    remove_column :repayments, :previous_categories
-    remove_column :repayments, :amount_cents
-    remove_reference :repayments, :ledger_item, foreign_key: true
+    change_table :repayments, bulk: true do |t|
+      t.remove_check_constraint name: "repayments_positive_amount"
+      t.remove :previous_categories, :amount_cents
+      t.remove_references :ledger_item, foreign_key: true
+    end
   end
 
 end

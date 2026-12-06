@@ -164,10 +164,10 @@ RSpec.describe RepaymentService::Mark do
     end
   end
 
-  it "won't match a different amount, and leaves categories alone" do
-    smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
+  it "won't match more than what's left to repay, and leaves categories alone" do
+    larger = create(:canonical_transaction, event:, amount_cents: 150_00)
 
-    expect { mark(smaller, expense) }.to raise_error(described_class::UserError, "That transaction can't be matched with this one.")
+    expect { mark(larger, expense) }.to raise_error(described_class::UserError, "That transaction can't be matched with this one.")
     expect(Repayment.count).to eq(0)
     expect(expense.reload.category.slug).to eq("food-fun")
   end
