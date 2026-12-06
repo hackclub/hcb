@@ -67,16 +67,25 @@ RSpec.describe Event, type: :model do
       create(:canonical_event_mapping, canonical_transaction: ct, event:)
       item = create(:ledger_item, amount_cents:, datetime: Time.current, canonical_transactions: [ct])
       Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      item
     end
 
     it "takes repayments off both totals instead of counting them as revenue" do
       add_item(2500)
-      add_item(-500, category_slug: Repayment::CATEGORY_SLUG) # the expense that was repaid
+      marked, transferred = add_item(-500), add_item(-200) # no category
       add_item(-300)
-      add_item(500, category_slug: Repayment::CATEGORY_SLUG) # the money paying it back
+      repay_by_marking(marked, repaying: add_item(500))
+      repay_by_transfer(transferred, incoming: add_item(200))
 
       expect(event.total_raised).to eq(2500)
       expect(event.total_spent_cents).to eq(300)
+    end
+
+    it "counts a rejected repayment transfer as revenue" do
+      repay_by_transfer(add_item(-500), incoming: add_item(500), state: :rejected)
+
+      expect(event.total_raised).to eq(500)
+      expect(event.total_spent_cents).to eq(500)
     end
   end
 

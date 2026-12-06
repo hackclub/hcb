@@ -58,10 +58,11 @@ class Ledger < ApplicationRecord
     query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
   end
 
-  # Money in under the repayment category. Memoized per date range, since both
-  # revenue_cents and expenses_cents take it off their totals.
+  # Money in that paid an expense back (see Repayment.received_ledger_items).
+  # Memoized per date range, since both revenue_cents and expenses_cents take
+  # it off their totals.
   monetize memo_wise def repayments_received_cents(start_date: nil, end_date: nil)
-    query_items(start_date:, end_date:, amount: { "$gt": 0 }, also: { category: { "$eq": Repayment::CATEGORY_SLUG } }).sum(:amount_cents)
+    query_items(start_date:, end_date:, amount: { "$gt": 0 }).where(id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
   end
 
   # The fiscal sponsorship fee accrues as revenue arrives but only lands on the
