@@ -88,7 +88,7 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(result[:money_in_cents]).to eq(1_020_00)
     expect(result[:money_out_cents]).to eq(70_00)
     expect(link_value(result, "Hack Night", "HCB fees")).to eq(70.0)
-    expect(link_value(result, "Other income", "Hack Night")).to eq(20.0)
+    expect(link_value(result, "Stripe fee reimbursements", "Hack Night")).to eq(20.0)
   end
 
   it "groups related expenses under a parent node" do
@@ -114,24 +114,45 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(link_value(result, "Hack Night", "HCB fees")).to eq(70.0)
   end
 
-  it "folds sources under 3% of income into Other income" do
+  it "folds sources under 3% of income into Other income and lists what it folded" do
     add_item("Invoice", 1_000_00)
     add_item("Donation", 10_00)
+    add_item("CheckDeposit", 5_00)
 
     result = run
 
     expect(node_names(result, "income")).to eq(["Invoices", "Other income"])
-    expect(link_value(result, "Other income", "Hack Night")).to eq(10.0)
+    expect(link_value(result, "Other income", "Hack Night")).to eq(15.0)
+    expect(result[:nodes].find { |node| node[:name] == "Other income" }[:breakdown]).to eq([{ name: "Donations", value: 10.0 }, { name: "Check deposits", value: 5.0 }])
   end
 
-  it "labels items without a linked object as Other and sorts them last" do
+  it "keeps a lone small source under its own name" do
     add_item("Invoice", 1_000_00)
-    add_item(nil, -500_00)
-    add_item("AchTransfer", -100_00)
+    add_item("Donation", 10_00)
 
-    expenses = run[:nodes].select { |node| node[:kind] == "expense" }.map { |node| node[:name] }
+    expect(node_names(run, "income")).to eq(["Invoices", "Donations"])
+  end
 
-    expect(expenses).to eq(["ACH transfers", "Other spending"])
+  it "names HCB transfers so they can't be mistaken for other transfers" do
+    add_item("Disbursement::Incoming", 1_000_00)
+    add_item("Disbursement::Outgoing", -300_00)
+    add_item("AchTransfer", -200_00)
+
+    result = run
+
+    expect(link_value(result, "HCB transfers in", "Hack Night")).to eq(1_000.0)
+    expect(link_value(result, "Transfers", "HCB transfers out")).to eq(300.0)
+  end
+
+  it "labels items without a linked object by the way they net" do
+    add_item(nil, 1_000_00)
+    add_item(nil, -200_00)
+
+    expect(link_value(run, "Bank deposits", "Hack Night")).to eq(800.0)
+
+    add_item(nil, -1_500_00)
+
+    expect(link_value(run, "Hack Night", "Direct debits")).to eq(700.0)
   end
 
   it "categorizes card spending by merchant category" do

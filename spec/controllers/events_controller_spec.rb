@@ -1854,7 +1854,7 @@ RSpec.describe EventsController do
       get(:money_flow_chart, params: { event_id: event.slug })
 
       expect(response.body).not_to include("It's quiet here...")
-      expect(figures).to include("$0.00", "$100.00", "−$100.00")
+      expect(figures).to eq(["Net cashflow", "$0.00", "Money in", "$100.00", "Money out", "$100.00"])
     end
 
     it "treats year 0 as all time instead of erroring" do
@@ -1869,7 +1869,7 @@ RSpec.describe EventsController do
 
       get(:money_flow_chart, params: { event_id: event.slug })
 
-      expect(figures).to include("$12.55", "$15.30", "−$2.75")
+      expect(figures).to eq(["Net cashflow", "$12.55", "Money in", "$15.30", "Money out", "$2.75"])
     end
   end
 
