@@ -29,7 +29,7 @@ export default class extends Controller {
   connect() {
     // `invalidValue` means the server re-rendered a rejected submission, so the
     // fields hold what was typed: show them for correction and don't clear them.
-    if (this.selectSponsorTarget.disabled) {
+    if (!this.hasSelectSponsorTarget) {
       this.continueButtonTarget.disabled = false
       this.showNewSponsorCard(!this.invalidValue)
     } else if (this.invalidValue) {
@@ -62,22 +62,22 @@ export default class extends Controller {
     }
   }
 
-  selectSponsor() {
+  selectSponsor({ detail: { option } }) {
+    if (!option) {
+      this.hideSponsorCard()
+      this.validateForm()
+      return
+    }
+
     this.continueButtonTarget.disabled = false
     this.secondTabTarget.disabled = false
 
-    const { value } = this.selectSponsorTarget
-    if (parseInt(value)) this.showSponsorCard()
+    if (option.sponsor) this.showSponsorCard(option.sponsor)
     else this.showNewSponsorCard()
     this.validateForm()
   }
 
-  setValues() {
-    let sponsor =
-      this.selectSponsorTarget.options[this.selectSponsorTarget.selectedIndex]
-        .dataset.json
-    sponsor = JSON.parse(sponsor)
-
+  setValues(sponsor) {
     this.sponsorPreviewNameTarget.innerText = sponsor.name || ''
     this.sponsorPreviewEmailTarget.innerText = sponsor.contact_email || ''
 
@@ -106,7 +106,7 @@ export default class extends Controller {
     if (clear) this.clearValues()
   }
 
-  showSponsorCard() {
+  showSponsorCard(sponsor) {
     this.sponsorCollapsibleTarget.open = false
     this.sponsorCollapsibleTarget.setAttribute(
       'class',
@@ -114,6 +114,15 @@ export default class extends Controller {
     )
     this.sponsorPreviewTarget.classList.remove('!hidden')
     this.sponsorFormTarget.setAttribute('class', 'px-7 p-4 pt-0')
-    this.setValues()
+    this.setValues(sponsor)
+  }
+
+  // Back to the initial state, before anything was chosen.
+  hideSponsorCard() {
+    this.sponsorCollapsibleTarget.open = false
+    this.sponsorCollapsibleTarget.setAttribute('class', '')
+    this.sponsorPreviewTarget.classList.add('!hidden')
+    this.sponsorFormTarget.setAttribute('class', '')
+    this.clearValues()
   }
 }

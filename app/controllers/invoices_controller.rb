@@ -2,9 +2,14 @@
 
 class InvoicesController < ApplicationController
   include SetEvent
+  include ComboboxSearchable
 
-  before_action :set_event, only: [:index, :new, :create]
+  before_action :set_event, only: [:index, :new, :create, :sponsor_search]
   skip_before_action :signed_in_user
+
+  NEW_SPONSOR_VALUE = "new"
+  NEW_SPONSOR_LABEL = "+ New sponsor…"
+  SPONSOR_FORM_FIELDS = %i[contact_email address_line1 address_line2 address_city address_state address_postal_code address_country].freeze
 
   def index
     authorize @event, :invoices?
@@ -88,6 +93,38 @@ class InvoicesController < ApplicationController
     @invoice = Invoice.new(sponsor: @sponsor, event: @event)
 
     authorize @invoice
+  end
+
+  # Backs the sponsor combobox on the new invoice form.
+  def sponsor_search
+    authorize Invoice.new(sponsor: Sponsor.new(event: @event), event: @event), :new?
+
+    q = params[:q].to_s.strip.presence
+    relation = @event.sponsors.select(:id, :name, *SPONSOR_FORM_FIELDS)
+    if q
+      # Substring rather than `search_name`, which only matches whole words and
+      # so finds nothing while the name is still being typed.
+      pattern = "%#{Sponsor.sanitize_sql_like(q)}%"
+      relation = relation.where("sponsors.name ILIKE :pattern OR sponsors.contact_email ILIKE :pattern", pattern:)
+    end
+    relation = relation.reorder(:name, :id)
+    sponsors = combobox_page(relation).to_a
+
+    options = sponsors.map do |sponsor|
+      {
+        value: sponsor.id,
+        label: sponsor.name,
+        sublabel: sponsor.contact_email,
+        sponsor: sponsor.slice(:id, :name, *SPONSOR_FORM_FIELDS)
+      }
+    end
+
+    if params[:page].to_i <= 1
+      new_sponsor = { value: NEW_SPONSOR_VALUE, label: NEW_SPONSOR_LABEL, placeholder: true }
+      q ? options.push(new_sponsor) : options.unshift(new_sponsor)
+    end
+
+    render json: options
   end
 
   def create

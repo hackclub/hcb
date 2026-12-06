@@ -5,7 +5,9 @@
 
   --combobox-line-height: 1.5rem;
   --combobox-listbox-max-height: 250px;
-  --combobox-option-padding: 0.375rem 0.75rem;
+  // Shared by the field and the options, so typed text lines up with the rows.
+  --combobox-padding-x: 0.75rem;
+  --combobox-option-padding: 0.375rem var(--combobox-padding-x);
 }
 
 .combobox {
@@ -29,6 +31,12 @@
     max-width: none;
   }
 
+  // A chosen placeholder option (see `combobox_controller.js`) reads as a value.
+  & .combobox__input--chosen::placeholder {
+    color: inherit;
+    opacity: 1;
+  }
+
   // Scoped to outrank the `.input` rule it `@extend`s.
   & .combobox__field {
     display: flex;
@@ -47,7 +55,7 @@
   @extend .input;
   padding: 0
     calc(var(--combobox-handle-offset-right) + var(--combobox-handle-width)) 0
-    0.25rem !important;
+    var(--combobox-padding-x) !important;
 }
 
 .combobox__badge {
