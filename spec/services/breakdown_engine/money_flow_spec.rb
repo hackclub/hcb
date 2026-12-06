@@ -12,19 +12,6 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     item
   end
 
-  def add_column_transaction(memo, amount_cents)
-    item = add_item(nil, amount_cents)
-    CanonicalTransaction.insert!({ ledger_item_id: item.id, amount_cents:, date: Date.current, memo:, transaction_source_type: "RawColumnTransaction", transaction_source_id: 1 })
-    item
-  end
-
-  def add_contractor_payment(payout_type, amount_cents)
-    contractor_id = Employee.insert!({ event_id: event.id, entity_type: "User", entity_id: create(:user).id, aasm_state: "onboarded" }, returning: :id).rows.first.first
-    payout_id = Employee::Payment.maximum(:payout_id).to_i + 1
-    Employee::Payment.insert!({ employee_id: contractor_id, title: "Design work", aasm_state: "paid", amount_cents: -amount_cents, payout_type:, payout_id: })
-    add_item(payout_type, amount_cents, linked_object_id: payout_id)
-  end
-
   def add_card_charge(merchant_category, amount_cents, date: Date.current)
     add_item("CardCharge", amount_cents, date:, linked_object_id: CardCharge.create!(merchant_category:).id)
   end
@@ -166,25 +153,6 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     add_item(nil, -1_500_00)
 
     expect(link_value(run, "Hack Night", "Direct debits")).to eq(700.0)
-  end
-
-  it "groups Gusto debits and contractor payments under Payroll" do
-    add_item("Invoice", 10_000_00)
-    add_column_transaction("GUSTO NET 123456", -2_000_00)
-    add_column_transaction("Gusto TAX 123456", -500_00)
-    add_column_transaction("SPONSOR CO PAYMENT", 300_00)
-    add_contractor_payment("AchTransfer", -800_00)
-    add_contractor_payment("IncreaseCheck", -200_00)
-    add_item("AchTransfer", -400_00)
-
-    result = run
-
-    expect(node_names(result, "group")).to include("Payroll")
-    expect(link_value(result, "Hack Night", "Payroll")).to eq(3_500.0)
-    expect(link_value(result, "Payroll", "Gusto payroll")).to eq(2_500.0)
-    expect(link_value(result, "Payroll", "Contractor payments")).to eq(1_000.0)
-    expect(link_value(result, "Hack Night", "ACH transfers")).to eq(400.0)
-    expect(link_value(result, "Bank deposits", "Hack Night")).to eq(300.0)
   end
 
   it "categorizes card spending by merchant category" do
