@@ -697,6 +697,34 @@ RSpec.describe EventsController do
       expect(select.at_css("option[selected]")).to be_nil
       expect(select["data-invite-default"]).to eq(manager.public_id)
     end
+
+    it "sorts reports by the requested column for organizers" do
+      manager = create(:user)
+      event = create(:event)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create_session(manager, verified: true)
+
+      small = create(:reimbursement_report, event:, inviter: manager, name: "Zeta Report")
+      create(:reimbursement_expense, report: small, value: 10)
+      large = create(:reimbursement_report, event:, inviter: manager, name: "Alpha Report")
+      create(:reimbursement_expense, report: large, value: 50)
+
+      order_for = lambda do |sort, direction|
+        get(:reimbursements, params: { event_id: event.slug, sort:, direction: })
+        body = response.body
+        body.index("Alpha Report") < body.index("Zeta Report") ? %w[Alpha Zeta] : %w[Zeta Alpha]
+      end
+
+      expect(order_for.call("name", "asc")).to eq(%w[Alpha Zeta])
+      expect(order_for.call("name", "desc")).to eq(%w[Zeta Alpha])
+      expect(order_for.call("amount", "asc")).to eq(%w[Zeta Alpha])
+      expect(order_for.call("amount", "desc")).to eq(%w[Alpha Zeta])
+
+      %w[status user created_at].each do |sort|
+        get(:reimbursements, params: { event_id: event.slug, sort:, direction: "asc" })
+        expect(response).to have_http_status(:ok)
+      end
+    end
   end
 
   describe "#payments" do
