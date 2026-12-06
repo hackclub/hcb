@@ -1,12 +1,16 @@
-// A GET form of filter controls, laid out as a toolbar.
+// A GET form of filter controls, laid out as a toolbar: use with `.card`, with
+// each row of controls in a `flex flex-wrap items-center gap-2` div. See
+// app/views/admin/filters/_actions.html.erb.
 //
-// The layout itself is done with utilities in the markup; what lives here is
-// the descendant normalisation utilities can't express — every control onto one
-// height and onto content-driven widths, so a row reads as a toolbar rather
-// than a stack of full-width fields.
+// Every control is normalised onto one height and onto content-driven widths,
+// so a row reads as a toolbar rather than a stack of full-width fields.
 .filter-form {
   --filter-height: 36px;
 
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem;
   overflow: visible;
   margin-bottom: 1rem;
 
