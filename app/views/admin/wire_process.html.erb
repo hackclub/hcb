@@ -114,6 +114,15 @@
           <td><%= Money.from_cents(@wire.amount_cents, @wire.currency).format %></td>
         </tr>
         <tr>
+          <td>Amount (USD):</td>
+          <td>
+            <%= render_money @wire.usd_amount_cents %>
+            <% if @wire.below_minimum? %>
+              <span class="ml1 badge bg-warning">Below <%= render_money Wire::MINIMUM_AMOUNT_CENTS %> minimum</span>
+            <% end %>
+          </td>
+        </tr>
+        <tr>
           <td>Balance available:</td>
           <td>
             <%= render_money @wire.event.balance_available_v2_cents %>
@@ -160,10 +169,27 @@
         </div>
 
         <%= form_with(model: false, local: true, url: send_wire_path(@wire), method: :post, class: "mb-0") do |form| %>
-          <div class="field mb-2">
-            <%= form.check_box :charge_fee %>
-            <%= form.label :charge_fee, "Charge #{@wire.event.name} #{render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} to cover transfer fee?", class: "bold ml-2" %>
-          </div>
+          <% fee_event = @wire.small_wire_fee_event %>
+          <% if @wire.fee_chargeable? %>
+            <fieldset class="mb-2 p-0 border-none">
+              <legend class="p-0 mb-1">
+                <span class="bold warning">⚠️ This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %></span>,
+                so <%= fee_event.name %> should be charged the <%= render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS %> our partner bank charges us to send it.
+              </legend>
+              <label class="flex items-center gap-2">
+                <%= form.radio_button :fee_decision, "charge", required: true %>
+                Charge <%= fee_event.name %> <%= render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS %>
+              </label>
+              <label class="flex items-center gap-2">
+                <%= form.radio_button :fee_decision, "waive", required: true %>
+                Make an exception and don't charge the fee
+              </label>
+            </fieldset>
+          <% elsif @wire.below_minimum? && fee_event.nil? %>
+            <p class="muted mt-0 mb-2">This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %>, but it has no organization to charge the fee to.</p>
+          <% elsif @wire.below_minimum? %>
+            <p class="muted mt-0 mb-2">This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %>, but the fee is waived: <%= fee_event.name %> has raised over $50,000 in the past year.</p>
+          <% end %>
           <% if @wire.payment.present? %>
             <%= render partial: "payments/classification_input", locals: { form:, classification: @wire.payment.classification } %>
           <% end %>

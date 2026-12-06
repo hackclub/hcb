@@ -50,6 +50,7 @@
 #  fk_rails_...  (user_id => users.id)
 #
 class Wire < ApplicationRecord
+  MINIMUM_AMOUNT_CENTS = 500_00
   SMALL_WIRE_FEE_AMOUNT_CENTS = 25_00
 
   has_paper_trail
@@ -129,9 +130,9 @@ class Wire < ApplicationRecord
     state :failed
 
     event :mark_approved do
-      after do
+      after do |small_wire_fee_charged = false|
         WireMailer.with(wire: self).notify_recipient.deliver_later if self.send_email_notification
-        payment_attempt.mark_sent! if payment_attempt.present?
+        payment_attempt.mark_sent!(small_wire_fee_charged) if payment_attempt.present?
       end
       transitions from: :pending, to: :approved
     end
@@ -208,7 +209,26 @@ class Wire < ApplicationRecord
     MoneyService.convert_to_usd(amount_cents, currency)
   end
 
-  def send_wire!
+  def below_minimum?
+    usd_amount_cents < MINIMUM_AMOUNT_CENTS
+  end
+
+  # The organization a small wire's fee should come from. Reimbursement wires
+  # are sent from Reimbursement Clearinghouse, so their fee comes from the
+  # report's organization instead. Never returns the clearinghouse.
+  def small_wire_fee_event
+    fee_event = reimbursement_payout_holding.present? ? reimbursement_payout_holding.report.event : event
+    return nil if fee_event.nil? || fee_event.id == EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING
+
+    fee_event
+  end
+
+  def fee_chargeable?
+    fee_event = small_wire_fee_event
+    below_minimum? && fee_event.present? && !fee_event.wire_fee_waived?
+  end
+
+  def send_wire!(small_wire_fee_charged: false)
     return unless may_mark_approved?
 
     account_number_id = (event.column_account_number || event.create_column_account_number)&.column_id
@@ -254,7 +274,7 @@ class Wire < ApplicationRecord
 
     self.column_id = column_wire_transfer["id"]
     self.uetr = column_wire_transfer["uetr"]
-    mark_approved
+    mark_approved(small_wire_fee_charged)
     save!
   end
 
