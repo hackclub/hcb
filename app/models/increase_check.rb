@@ -40,6 +40,7 @@
 #  index_increase_checks_on_ledger_id             (ledger_id)
 #  index_increase_checks_on_payment_recipient_id  (payment_recipient_id)
 #  index_increase_checks_on_transaction_id        ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
+#  index_increase_checks_on_updated_at            (updated_at)
 #  index_increase_checks_on_user_id               (user_id)
 #
 # Foreign Keys
