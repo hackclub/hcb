@@ -705,6 +705,13 @@ class User < ApplicationRecord
     @manageable_events ||= accessible_events(roles: ["manager"])
   end
 
+  # Organizations the user can order a card for from /my/cards, in the order
+  # they've arranged them.
+  def card_issuing_events
+    events.not_demo_mode.where.not(id: reader_events)
+          .reorder("organizer_positions.sort_index ASC NULLS LAST", "events.name ASC", "events.id ASC")
+  end
+
   # Organizations this user can send an HCB transfer from.
   def disbursement_source_events
     manageable_events.not_hidden.not_demo_mode

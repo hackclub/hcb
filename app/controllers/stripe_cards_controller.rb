@@ -2,11 +2,31 @@
 
 class StripeCardsController < ApplicationController
   include SetEvent
+  include ComboboxSearchable
+
   before_action :set_event, only: [:new]
 
   def index
     @cards = StripeCard.all
     authorize @cards
+  end
+
+  # Backs the organization combobox on the order card form at /my/cards.
+  def event_search
+    skip_authorization # only lists the user's own organizations
+
+    q = params[:q].to_s.strip.presence
+    events = current_user.card_issuing_events.select(:id, :name, :slug)
+    if q
+      pattern = "%#{Event.sanitize_sql_like(q)}%"
+      events = events.where("events.name ILIKE :pattern OR events.slug ILIKE :pattern", pattern:)
+    end
+
+    options = combobox_page(events).map do |event|
+      { value: event.id, label: helpers.combobox_display(event), badge: helpers.combobox_badge(event) }
+    end
+
+    render json: options
   end
 
   def shipping
