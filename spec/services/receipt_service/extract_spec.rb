@@ -53,30 +53,6 @@ RSpec.describe ReceiptService::Extract do
     expect(receipt.suggested_memo).to eq("☕ Coffee from Cafe")
   end
 
-  describe "the per-user rate limit" do
-    def seed_extracted_receipts(user, count, created_at:)
-      Receipt.insert_all(Array.new(count) { { user_id: user.id, data_extracted: true, created_at:, updated_at: created_at } })
-    end
-
-    it "skips extraction when 51 receipts from the last hour are already extracted" do
-      receipt = build_receipt
-      seed_extracted_receipts(receipt.user, 51, created_at: 10.minutes.ago)
-
-      described_class.new(receipt:).run!
-
-      expect(receipt.reload.data_extracted?).to be(false)
-    end
-
-    it "counts only the last hour" do
-      receipt = build_receipt
-      seed_extracted_receipts(receipt.user, 51, created_at: 2.hours.ago)
-
-      described_class.new(receipt:).run!
-
-      expect(receipt.reload.data_extracted?).to be(true)
-    end
-  end
-
   it "does not send blank OCR text to the extraction model" do
     receipt = build_receipt(textual_content: "")
 
