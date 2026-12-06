@@ -51,22 +51,31 @@ class Metric
     # Issuing a card grant moves money from one to the other, which is neither
     # spending nor raising, so those transfers are left out.
     def organization_items(event)
-      ledgers = ::Ledger.where(event_id: event.id).or(::Ledger.where(card_grant_id: event.card_grants.select(:id)))
+      # Look the ledgers up first: an organization has a handful, but Postgres
+      # can't tell that from a subquery and scans every item instead.
+      ledger_ids = ::Ledger.where(event_id: event.id).pluck(:id) + ::Ledger.where(card_grant_id: event.card_grants.select(:id)).pluck(:id)
 
-      on_ledgers(items_this_year, ledgers).where("ledger_items.special_appearance IS DISTINCT FROM 'card_grant'")
+      without_card_grant_transfers(on_ledgers(items_this_year, ledger_ids))
     end
 
-    # Leaves out organizations whose plan keeps them out of HCB's public
-    # stats (Hack Club's own accounts, for example).
+    def without_card_grant_transfers(items)
+      items.where("ledger_items.special_appearance IS DISTINCT FROM 'card_grant'")
+    end
+
+    # Items on organizations' ledgers (or their card grants'), leaving out
+    # organizations whose plan keeps them out of HCB's public stats (Hack
+    # Club's own accounts, for example). Items that aren't on any
+    # organization's ledger yet are left out too.
     def included_in_stats(items)
       omitted_events = ::Event.joins(:plan).where(event_plans: { type: ::Event::Plan.that(:omit_stats).map(&:name) }).select(:id)
       omitted_ledgers = ::Ledger.where(event_id: omitted_events).or(::Ledger.where(card_grant_id: ::CardGrant.where(event_id: omitted_events).select(:id)))
 
-      items.where.not(id: ::Ledger::Mapping.where(on_primary_ledger: true, ledger_id: omitted_ledgers.select(:id)).select(:ledger_item_id))
+      on_ledgers(items, ::Ledger.where.not(id: omitted_ledgers.select(:id)))
     end
 
     def on_ledgers(items, ledgers)
-      items.where(id: ::Ledger::Mapping.where(on_primary_ledger: true, ledger_id: ledgers.select(:id)).select(:ledger_item_id))
+      ledgers = ledgers.select(:id) if ledgers.is_a?(ActiveRecord::Relation)
+      items.where(id: ::Ledger::Mapping.where(on_primary_ledger: true, ledger_id: ledgers).select(:ledger_item_id))
     end
 
     # Card charges, joined to the authorization that holds the merchant's name,

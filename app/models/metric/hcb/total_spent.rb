@@ -30,7 +30,7 @@ class Metric
       include LedgerItems
 
       def calculate
-        included_in_stats(items_this_year).where("ledger_items.amount_cents < 0").sum(:amount_cents)
+        without_card_grant_transfers(included_in_stats(items_this_year)).where("ledger_items.amount_cents < 0").sum(:amount_cents)
       end
 
     end

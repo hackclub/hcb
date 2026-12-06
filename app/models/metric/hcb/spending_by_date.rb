@@ -30,7 +30,7 @@ class Metric
       include LedgerItems
 
       def calculate
-        net_by_date(items_this_year)
+        net_by_date(without_card_grant_transfers(items_this_year))
       end
 
     end
