@@ -314,15 +314,6 @@
                 <span class="bold warning">⚠️ Warning</span>: this organization is currently financially frozen.
               <% end %>
             <% end %>
-            <% if payout_method.is_a?(LegalEntity::PayoutMethod::Wire) && report.amount_to_reimburse_cents < Wire::MINIMUM_AMOUNT_CENTS && !report.event.wire_fee_waived? %>
-              <% button_hint = capture do %>
-                <%= button_hint %>
-                <% admin_tool("p-2 mt-2") do %>
-                  <span class="bold warning">⚠️ Warning</span>: this wire is below the $500 minimum. Make sure to send a <%= render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS %> disbursement from <%= report.event.name %> to HCB Operations and leave a comment on it linking to this report.
-                <% end %>
-              <% end %>
-              <% turbo_confirm = ["⚠️ WARNING: This wire is below the $500 minimum. After approving this reimbursement, make sure to send a #{render_money(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)} disbursement from #{report.event.name} to HCB Operations and leave a comment on it linking to this report.", turbo_confirm].compact.join("\n\n") %>
-            <% end %>
             <% if payout_method.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
               <button class="btn bg-info whitespace-nowrap" data-modal="convert_to_wise_transfer" id="submit_button">
                 <%= inline_icon "thumbsup" %>
@@ -414,6 +405,19 @@
                   </div>
 
                   <%= form.submit "Approve report" %>
+                <% end %>
+              <% end %>
+            <% elsif report.small_wire_fee_chargeable? %>
+              <%= form_with url: reimbursement_report_admin_approve_path(report_id: report.id), method: :post, class: "flex flex-col items-end gap-2 mb-0" do |form| %>
+                <label class="flex items-center gap-2 text-sm">
+                  <%= form.check_box :charge_small_wire_fee, { checked: true }, "1", "0" %>
+                  <span>
+                    This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %>. Charge <%= report.event.name %> the <%= render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS %> fee our partner bank charges us to send it?
+                  </span>
+                </label>
+                <%= form.button class: "btn bg-info whitespace-nowrap", data: { turbo_confirm: } do %>
+                  <%= inline_icon "thumbsup" %>
+                  Approve <%= payout_method.human_kind %> reimbursement
                 <% end %>
               <% end %>
             <% else %>

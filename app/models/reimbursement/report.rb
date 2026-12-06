@@ -394,6 +394,12 @@ module Reimbursement
       payout_method&.details.is_a?(LegalEntity::PayoutMethod::Wire) && amount_cents < minimum_wire_amount_cents
     end
 
+    def small_wire_fee_chargeable?
+      payout_method&.details.is_a?(LegalEntity::PayoutMethod::Wire) &&
+        amount_to_reimburse_cents < Wire::MINIMUM_AMOUNT_CENTS &&
+        event.present? && !event.wire_fee_waived?
+    end
+
     def from_public_reimbursement_form?
       invited_by_id.nil?
     end

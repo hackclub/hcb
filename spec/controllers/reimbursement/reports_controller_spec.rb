@@ -694,6 +694,119 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#admin_approve" do
+    let(:admin) { create(:user, :make_admin) }
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:creator) { create(:user) }
+
+    def create_report(amount:, payout_details: build(:wire_payout_method_details))
+      payout_method = creator.personal_legal_entity.payout_methods.create!(default: true, details: payout_details)
+      report = create(:reimbursement_report, user: creator, event:, aasm_state: :reimbursement_requested, currency: "USD", legal_entity_payout_method: payout_method)
+      create(:reimbursement_expense, report:, memo: "Snacks", value: amount, aasm_state: :approved, approved_by: admin, approved_at: Time.current)
+      report
+    end
+
+    before do
+      stub_request(:get, "https://api.column.com/institutions/NWBKGB2L").to_return_json(status: 200, body: { country_code: "GB" })
+      create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(false)
+      allow_any_instance_of(GovernanceService::Admin::Transfer::Approval).to receive(:ensure_may_approve!)
+      create_session(admin, verified: true)
+    end
+
+    context "with a wire under the minimum" do
+      render_views
+
+      it "shows a checkbox, checked by default, to charge the fee" do
+        report = create_report(amount: 100)
+
+        get(:show, params: { id: report.id })
+
+        checkbox = Nokogiri::HTML5(response.body).at_css("form[action='#{reimbursement_report_admin_approve_path(report_id: report.id)}'] input[type=checkbox][name=charge_small_wire_fee]")
+        expect(checkbox).to be_present
+        expect(checkbox["checked"]).to be_present
+      end
+
+      it "charges the fee to the report's organization when the box is checked" do
+        report = create_report(amount: 100)
+
+        post(:admin_approve, params: { report_id: report.id, charge_small_wire_fee: "1" })
+
+        expect(flash[:success]).to eq("Reimbursement has been approved; the team & report creator will be notified.")
+        expect(report.reload).to be_reimbursed
+        disbursement = Disbursement.sole
+        expect(disbursement.source_event).to eq(event)
+        expect(disbursement.destination_event.id).to eq(EventMappingEngine::EventIds::HACK_CLUB_BANK)
+        expect(disbursement.amount).to eq(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)
+        expect(disbursement.comments.sole.content).to include(reimbursement_report_url(report))
+      end
+
+      it "leaves an admin comment instead when the box is unchecked" do
+        report = create_report(amount: 100)
+
+        post(:admin_approve, params: { report_id: report.id, charge_small_wire_fee: "0" })
+
+        expect(report.reload).to be_reimbursed
+        expect(Disbursement.count).to eq(0)
+        comment = report.comments.sole
+        expect(comment).to be_admin_only
+        expect(comment.content).to include("Made an exception")
+      end
+
+      it "asks for a choice when the form didn't include the checkbox" do
+        report = create_report(amount: 100)
+        expect_any_instance_of(GovernanceService::Admin::Transfer::Approval).not_to receive(:ensure_may_approve!)
+
+        post(:admin_approve, params: { report_id: report.id })
+
+        expect(flash[:error]).to eq("Choose whether to charge #{event.name} the $25.00 fee for this reimbursement's wire.")
+        expect(report.reload).to be_reimbursement_requested
+        expect(Disbursement.count).to eq(0)
+      end
+
+      it "doesn't charge the fee when approving fails" do
+        report = create_report(amount: 100)
+        event.update!(financially_frozen: true)
+
+        post(:admin_approve, params: { report_id: report.id, charge_small_wire_fee: "1" })
+
+        expect(flash[:error]).to be_present
+        expect(report.reload).to be_reimbursement_requested
+        expect(Disbursement.count).to eq(0)
+      end
+
+      it "doesn't charge the fee when the organization's fee is waived" do
+        allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(true)
+        report = create_report(amount: 100)
+
+        post(:admin_approve, params: { report_id: report.id, charge_small_wire_fee: "1" })
+
+        expect(report.reload).to be_reimbursed
+        expect(Disbursement.count).to eq(0)
+        expect(report.comments).to be_empty
+      end
+    end
+
+    it "doesn't charge the fee on a wire of at least the minimum" do
+      report = create_report(amount: 500)
+
+      post(:admin_approve, params: { report_id: report.id, charge_small_wire_fee: "1" })
+
+      expect(report.reload).to be_reimbursed
+      expect(Disbursement.count).to eq(0)
+    end
+
+    it "doesn't charge the fee on other payout methods" do
+      report = create_report(amount: 100, payout_details: build(:ach_transfer_payout_method_details))
+
+      post(:admin_approve, params: { report_id: report.id })
+
+      expect(report.reload).to be_reimbursed
+      expect(Disbursement.count).to eq(0)
+    end
+  end
+
   describe "#destroy" do
     it "lets an external contributor delete their own draft report" do
       user = create(:user)

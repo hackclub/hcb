@@ -123,18 +123,8 @@ class WiresController < ApplicationController
   end
 
   def charge_small_wire_fee!(fee_event)
-    disbursement = DisbursementService::Create.new(
-      name: "Low-value wire transfer fee",
-      destination_event_id: EventMappingEngine::EventIds::HACK_CLUB_BANK,
-      source_event_id: fee_event.id,
-      amount: Wire::SMALL_WIRE_FEE_AMOUNT_CENTS / 100.0,
-      requested_by_id: current_user.id,
-      fronted: fee_event.plan.front_disbursements_enabled?,
-      transfer_type: "transfer"
-    ).run
-
     wire_link = @wire.reimbursement_payout_holding.present? ? reimbursement_report_url(@wire.reimbursement_payout_holding.report) : ledger_item_url(@wire.ledger_item)
-    disbursement.comments.create!(content: "This #{helpers.render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} fee covers the cost of sending a wire under #{helpers.render_money Wire::MINIMUM_AMOUNT_CENTS}: #{wire_link}", user: current_user)
+    WireService::ChargeSmallWireFee.new(event: fee_event, link: wire_link, requested_by: current_user).run
   end
 
   def wire_params

@@ -267,6 +267,12 @@ module Reimbursement
       # For Wise, the amount stored on the report is not in USD. By using the passed in :wise_total_including_fees parameter,
       # we're able to track admin transfer amounts based on the amounts used in the reimbursement processing flow.
       wise_amount_cents = (params[:wise_total_including_fees] * 100).to_i if @report.currency != "USD" && params[:wise_total_including_fees].present?
+      small_wire_fee_chargeable = @report.small_wire_fee_chargeable?
+      if small_wire_fee_chargeable && !params[:charge_small_wire_fee].in?(%w[0 1])
+        flash[:error] = "Choose whether to charge #{@report.event.name} the #{helpers.render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} fee for this reimbursement's wire."
+        return redirect_to @report
+      end
+
       ensure_admin_may_approve!(@report, amount_cents: wise_amount_cents || @report.amount_to_reimburse_cents)
 
       begin
@@ -310,6 +316,12 @@ module Reimbursement
             )
           end
           @report.mark_reimbursement_approved!
+
+          if small_wire_fee_chargeable && params[:charge_small_wire_fee] == "1"
+            WireService::ChargeSmallWireFee.new(event: @report.event, link: reimbursement_report_url(@report), requested_by: current_user).run
+          elsif small_wire_fee_chargeable
+            @report.comments.create!(content: "Made an exception: didn't charge the #{helpers.render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} fee for this reimbursement's wire under #{helpers.render_money Wire::MINIMUM_AMOUNT_CENTS}.", user: current_user, admin_only: true)
+          end
         end
         flash[:success] = "Reimbursement has been approved; the team & report creator will be notified."
       rescue => e
