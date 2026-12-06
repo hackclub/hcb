@@ -27,20 +27,22 @@ class Metric
   module User
     # The payroll this user ran this year: payments they sent (approving a
     # contractor's invoice creates one with them as the creator) and how quickly
-    # they approved invoices. Powers the "Payroll desk" slide.
+    # they approved invoices. Powers the "Payroll" slide.
     class ContractorsPaid < Metric
       include Subject
 
       def calculate
-        payments = Payment.successful_or_sent
-                          .where(creator: user)
-                          .where("EXTRACT(YEAR FROM COALESCE(payments.successful_at, payments.sent_at)) = ?", Metric.year)
+        payments = Payment.paid_in_year(Metric.year).where(creator: user)
 
         invoices = Payroll::Invoice.approved
                                    .where(reviewed_by: user)
                                    .where("EXTRACT(YEAR FROM payroll_invoices.approved_at) = ?", Metric.year)
 
-        median_approval_seconds = invoices.pick(Arel.sql("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM payroll_invoices.approved_at - payroll_invoices.created_at))"))
+        # Invoices a manager uploads on a contractor's behalf are approved in the
+        # same request, so they'd drag "how long you took to sign off" to zero.
+        uploaded_by_reviewer = Receipt.where(receiptable_type: "Payroll::Invoice")
+                                      .where("receipts.receiptable_id = payroll_invoices.id AND receipts.user_id = payroll_invoices.reviewed_by_id")
+        median_approval_seconds = invoices.where(uploaded_by_reviewer.arel.exists.not).pick(Arel.sql("PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM payroll_invoices.approved_at - payroll_invoices.created_at))"))
 
         {
           amount: Metric.usd_cents(payments),

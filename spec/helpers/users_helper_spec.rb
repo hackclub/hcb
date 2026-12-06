@@ -131,11 +131,25 @@ RSpec.describe UsersHelper, type: :helper do
     it "nudges a contractor who has been paid through HCB" do
       contractor = create(:user)
       payee = create(:payee, legal_entity: create(:legal_entity_user, user: contractor).legal_entity)
-      create(:payment, :successful, payee:)
+      create(:payment, :successful, payee:, sent_at: Time.zone.local(Metric.year, 6, 1))
       Flipper.enable(:bank_wrapped)
       Flipper.enable(:bank_wrapped_discoverability)
 
       expect(helper.show_wrapped_nudge?(contractor)).to be(true)
+    end
+
+    # The Payday slide only covers payments that went out this year, so don't
+    # send someone to a deck without one.
+    it "doesn't nudge a contractor whose only payments are pending, rejected, or from last year" do
+      contractor = create(:user)
+      payee = create(:payee, legal_entity: create(:legal_entity_user, user: contractor).legal_entity)
+      create(:payment, payee:)
+      create(:payment, payee:).tap { |p| p.update_columns(aasm_state: "rejected") }
+      create(:payment, :successful, payee:, sent_at: Time.zone.local(Metric.year - 1, 6, 1))
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(contractor)).to be(false)
     end
 
     it "doesn't nudge when signed out" do

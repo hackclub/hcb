@@ -9,8 +9,8 @@ module UsersHelper
     return false unless Flipper.enabled?(:bank_wrapped, user) && Flipper.enabled?(:bank_wrapped_discoverability, user)
 
     # Contractors may not belong to any organization, so being paid through
-    # HCB Payments counts too.
-    user.events.not_demo_mode.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any? || user.payments_received.exists?
+    # HCB Payments counts too, matching what the Payday slide shows.
+    user.events.not_demo_mode.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any? || user.payments_received.paid_in_year(Metric.year).exists?
   end
 
   def users_nav(selected: nil)

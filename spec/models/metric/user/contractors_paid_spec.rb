@@ -6,9 +6,10 @@ RSpec.describe Metric::User::ContractorsPaid do
   let(:user) { create(:user) }
   let(:event) { create(:event) }
 
-  def payment(payee:, amount_cents: 10_000, state: :successful, at: Time.zone.local(Metric.year, 6, 1), creator: user)
+  def payment(payee:, amount_cents: 10_000, state: :successful, at: Time.zone.local(Metric.year, 6, 1), creator: user, attempt: :sent)
     create(:payment, payee:, creator:, amount_cents:).tap do |p|
       p.update_columns(aasm_state: state, sent_at: at, successful_at: (at if state == :successful))
+      create(:payment_attempt, attempt, payment: p) if attempt
     end
   end
 
@@ -26,6 +27,7 @@ RSpec.describe Metric::User::ContractorsPaid do
     payment(payee: bob, amount_cents: 10_000)
     payment(payee: bob, amount_cents: 99_000, at: Time.zone.local(Metric.year - 1, 6, 1)) # last year
     payment(payee: bob, amount_cents: 99_000, creator: create(:user)) # someone else sent it
+    payment(payee: bob, amount_cents: 99_000, state: :sent, attempt: :failed) # bounced
 
     position = create(:payroll_position, payee: alice)
     june = Time.zone.local(Metric.year, 6, 1, 9)
@@ -54,5 +56,18 @@ RSpec.describe Metric::User::ContractorsPaid do
 
   it "reports nothing for someone who didn't run payroll" do
     expect(described_class.new(subject: user).calculate).to eq(amount: 0, paymentCount: 0, recipientCount: 0, invoiceCount: 0, medianApprovalSeconds: nil)
+  end
+
+  # A manager can upload an invoice on a contractor's behalf, which approves it
+  # in the same request. That's still an approval, but not a review.
+  it "leaves invoices uploaded on a contractor's behalf out of the approval time" do
+    position = create(:payroll_position, payee: create(:payee, event:))
+    june = Time.zone.local(Metric.year, 6, 1, 9)
+    approved_invoice(position, submitted_at: june, approved_at: june + 2.hours)
+    on_behalf = approved_invoice(position, submitted_at: june, approved_at: june)
+    Receipt.create!(receiptable: on_behalf, user:, upload_method: :contractor_invoice,
+                    file: { io: file_fixture("receipt.png").open, filename: "receipt.png" })
+
+    expect(described_class.new(subject: user).calculate).to include(invoiceCount: 2, medianApprovalSeconds: 2.hours.to_i)
   end
 end

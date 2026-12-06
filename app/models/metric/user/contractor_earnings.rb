@@ -32,14 +32,13 @@ class Metric
 
       def calculate
         payments = user.payments_received
-                       .successful_or_sent
-                       .where("EXTRACT(YEAR FROM COALESCE(payments.successful_at, payments.sent_at)) = ?", Metric.year)
+                       .paid_in_year(Metric.year)
                        .includes(:event, :payroll_position)
                        .to_a
 
         organizations = payments.group_by(&:event).map do |event, event_payments|
           {
-            name: event.name,
+            name: event&.name,
             amount: Metric.usd_cents(event_payments),
             roles: event_payments.filter_map { |payment| payment.payroll_position&.title }.uniq,
           }
