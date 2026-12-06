@@ -1,23 +1,15 @@
 <% title "Emails" %>
 
-<%= form_with local: true, class: "card", url: emails_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-col sm:flex-row items-center gap-2">
+<%= form_with local: true, class: "card filter-form", url: emails_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= form.text_field :to, value: params[:to], placeholder: "Email address (to)" %>
     <%= form.text_field :user_id, value: params[:user_id], placeholder: "User ID" %>
-  </div>
-  <div class="flex items-center mt-2">
-    <%= form.submit "Search", class: "ml-auto" %>
+    <%= render "admin/filters/actions", form:, collection: @messages %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @messages, entry_name: "email".pluralize(@count) %>
-  </div>
-  <%= paginate @messages %>
-</div>
-
+<div class="table-container">
 <table>
   <thead>
     <tr>
@@ -52,6 +44,15 @@
   </tbody>
 </table>
 
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @messages, entry_name: "email".pluralize(@count) %>
+  </div>
+  <%= paginate @messages %>
+</div>
+
+</div>
+
 <% @messages.each do |msg| %>
   <%= modal "Email to #{msg.user&.name || "unknown user"}", id: "message_#{msg.id}", style: "height: 60vh;" do %>
     <%= turbo_frame_tag dom_id(msg), src: url_for(controller: "admin", action: "email", message_id: msg.id), loading: "lazy" do %>
@@ -59,5 +60,3 @@
     <% end %>
   <% end %>
 <% end %>
-
-<%= paginate @messages %>
