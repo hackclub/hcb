@@ -51,7 +51,7 @@
     text-align: left;
     padding: 2px 4px;
     border: 1px solid #ccc;
-    border-radius: 4px;
+    border-radius: var(--radius-lg);
     min-height: 0px;
 
     &:focus {

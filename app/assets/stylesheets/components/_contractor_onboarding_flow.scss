@@ -3,7 +3,7 @@
   margin: 0;
   padding: 0.5rem;
   background-color: $white;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-border-sm);
 
   html[data-dark='true'] & {
@@ -17,7 +17,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 
   &--current {
     background-color: rgba(map-get($palette, info), 0.07);
@@ -27,7 +27,7 @@
     margin-top: 0.5rem;
     padding-top: 1rem;
     border-top: 1px solid rgba(map-get($palette, muted), 0.2);
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   }
 }
 
