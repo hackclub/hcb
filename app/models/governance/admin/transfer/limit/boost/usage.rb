@@ -1,5 +1,26 @@
 # frozen_string_literal: true
 
+# == Schema Information
+#
+# Table name: governance_admin_transfer_limit_boost_usages
+#
+#  id                                            :bigint           not null, primary key
+#  amount_cents                                  :integer          not null
+#  created_at                                    :datetime         not null
+#  updated_at                                    :datetime         not null
+#  governance_admin_transfer_approval_attempt_id :bigint           not null
+#  governance_admin_transfer_limit_boost_id      :bigint           not null
+#
+# Indexes
+#
+#  idx_on_governance_admin_transfer_approval_attempt_i_53b726ff07  (governance_admin_transfer_approval_attempt_id)
+#  idx_on_governance_admin_transfer_limit_boost_id_9f39c995b3      (governance_admin_transfer_limit_boost_id)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (governance_admin_transfer_approval_attempt_id => governance_admin_transfer_approval_attempts.id)
+#  fk_rails_...  (governance_admin_transfer_limit_boost_id => governance_admin_transfer_limit_boosts.id)
+#
 module Governance
   module Admin
     module Transfer
@@ -26,6 +47,7 @@ module Governance
           end
 
         end
+
       end
     end
   end
