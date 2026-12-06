@@ -27,42 +27,15 @@ class Metric
   module Hcb
     class SpendingByUser < Metric
       include AppWide
+      include LedgerItems
 
-      # Gathers every spending row for the year, tagged with the user behind it,
-      # and sums per user in one pass. (A per-user correlated subquery scanned
-      # raw_stripe_transactions once for every user and took ~25 minutes.)
       def calculate
-        sql = ActiveRecord::Base.sanitize_sql_array([<<~SQL, { year: Metric.year }])
-          SELECT user_id, SUM(amount) AS spent
-          FROM (
-            SELECT stripe_cardholders.user_id, raw_stripe_transactions.amount_cents * -1 AS amount
-            FROM raw_stripe_transactions
-            JOIN stripe_cardholders ON stripe_cardholders.stripe_id = raw_stripe_transactions.stripe_transaction->>'cardholder'
-            WHERE EXTRACT(YEAR FROM raw_stripe_transactions.date_posted) = :year
-
-            UNION ALL
-
-            SELECT creator_id, amount FROM ach_transfers WHERE EXTRACT(YEAR FROM created_at) = :year
-
-            UNION ALL
-
-            SELECT requested_by_id, amount FROM disbursements WHERE EXTRACT(YEAR FROM created_at) = :year
-
-            UNION ALL
-
-            SELECT user_id, amount FROM increase_checks WHERE EXTRACT(YEAR FROM created_at) = :year
-
-            UNION ALL
-
-            SELECT creator_id, amount FROM checks WHERE EXTRACT(YEAR FROM created_at) = :year
-          ) AS spending
-          WHERE user_id IN (SELECT id FROM users)
-          GROUP BY user_id
-          HAVING SUM(amount) IS NOT NULL
-          ORDER BY spent DESC
-        SQL
-
-        ActiveRecord::Base.connection.exec_query(sql).to_h { |row| [row["user_id"], row["spent"].to_i] }
+        items_this_year.where(linked_object_type: SPENDING_TYPES)
+                       .where.not(author_id: nil)
+                       .group(:author_id)
+                       .order(Arel.sql("#{AMOUNT_SPENT} DESC"))
+                       .pluck(:author_id, Arel.sql(AMOUNT_SPENT))
+                       .to_h { |user_id, spent| [user_id, spent.to_i] }
       end
 
       def metric

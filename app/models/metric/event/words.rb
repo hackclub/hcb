@@ -27,21 +27,15 @@ class Metric
   module Event
     class Words < Metric
       include Subject
+      include LedgerItems
 
       def calculate
-        # 1. Get memos from event
-        transactions = event.canonical_transactions
-                            .where("EXTRACT(YEAR FROM date) = #{Metric.year}")
-                            .select("COALESCE(custom_memo, memo) as memo, hcb_code")
-                            .to_h { |r| [r.hcb_code, r.memo] }
-
-        event.canonical_pending_transactions
-             .where("EXTRACT(YEAR FROM date) = #{Metric.year}")
-             .select("COALESCE(custom_memo, memo) as memo, hcb_code")
-             .each { |r| transactions[r.hcb_code] ||= r.memo }
+        # 1. Get memos from the organization's ledger items. An item's memo is
+        # already its custom memo if someone set one.
+        memos = organization_items(event).pluck(:memo)
 
         # 2. Get words from transaction memos
-        words = transactions.values.flat_map(&:split)
+        words = memos.flat_map(&:split)
 
         # 3. Clean words
         words.map!(&method(:clean))

@@ -27,54 +27,15 @@ class Metric
   module User
     class SpendingByLocation < Metric
       include Subject
+      include LedgerItems
 
       def calculate
-        RawStripeTransaction.select(
-          "CASE
-            WHEN COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'state', '') <> '' THEN
-              TRIM(UPPER(
-                  CONCAT_WS(' - ',
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'country', ''),
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'state', ''),
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'postal_code', '')
-                  )
-              ))
-            ELSE
-              TRIM(UPPER(
-                  CONCAT_WS(' - ',
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'country', ''),
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'postal_code', '')
-                  )
-              ))
-          END AS location",
-          "(SUM(raw_stripe_transactions.amount_cents)) * -1 AS amount_spent"
-        )
-                            .joins("JOIN stripe_cardholders on raw_stripe_transactions.stripe_transaction->>'cardholder' = stripe_cardholders.stripe_id")
-                            .where("EXTRACT(YEAR FROM date_posted) = ?", Metric.year)
-                            .where(stripe_cardholders: { user_id: user.id })
-                            .group(
-                              "CASE
-            WHEN COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'state', '') <> '' THEN
-              TRIM(UPPER(
-                  CONCAT_WS(' - ',
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'country', ''),
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'state', ''),
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'postal_code', '')
-                  )
-              ))
-            ELSE
-              TRIM(UPPER(
-                  CONCAT_WS(' - ',
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'country', ''),
-                      COALESCE(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'postal_code', '')
-                  )
-              ))
-          END"
-                            )
-                            .order(Arel.sql("SUM(raw_stripe_transactions.amount_cents) * -1 DESC"))
-                            .then { |rows| sum_by_geocoded_location(rows) }
-
+        spending_by_location(user_items)
       end
+
+      private
+
+      def user_items = items_this_year.where(author_id: user.id)
 
     end
   end

@@ -27,12 +27,10 @@ class Metric
   module User
     class TotalSpent < Metric
       include Subject
+      include LedgerItems
 
       def calculate
-        card = RawStripeTransaction.joins("JOIN stripe_cardholders on raw_stripe_transactions.stripe_transaction->>'cardholder' = stripe_cardholders.stripe_id").where("EXTRACT(YEAR FROM date_posted) = ?", Metric.year).where(stripe_cardholders: { user_id: user.id }).sum(:amount_cents)
-        ach = AchTransfer.where(creator_id: user.id, rejected_at: nil).where("EXTRACT(YEAR FROM created_at) = ?", Metric.year).sum(:amount)
-        checks = Check.where(creator_id: user.id, rejected_at: nil).where("EXTRACT(YEAR FROM created_at) = ?", Metric.year).sum(:amount) + IncreaseCheck.where(user_id: user.id, increase_status: "deposited").where.not(approved_at: nil).where("EXTRACT(YEAR FROM created_at) = ?", Metric.year).sum(:amount)
-        card.abs + ach.abs + checks.abs
+        items_this_year.where(author_id: user.id, linked_object_type: SPENDING_TYPES).sum(:amount_cents) * -1
       end
 
     end
