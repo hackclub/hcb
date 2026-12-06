@@ -53,7 +53,7 @@
         <td><%= invoice.status.upcase %></td>
         <td class="text-right"><%= invoice.fee_reimbursement_id %></td>
         <td>
-          <%= link_to "Process", invoice_process_admin_path(invoice.id), class: "btn btn-small" %>
+          <%= link_to "Process", invoice_process_admin_path(invoice.id), class: "btn btn-small", data: admin_process_popover_data(invoice) %>
         </td>
       </tr>
     <% end %>

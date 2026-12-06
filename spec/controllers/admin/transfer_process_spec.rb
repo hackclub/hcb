@@ -1,0 +1,143 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# The admin transfer tables open these screens in the shared popover, which
+# fetches them as a turbo frame. Each one must render both ways.
+#
+# Only ACH transfers and disbursements have factories, so the rest are built
+# here with `save!(validate: false)` — enough of a record to render the view,
+# without reimplementing each model's full validation surface.
+RSpec.describe AdminController, type: :controller do
+  include SessionSupport
+  render_views
+
+  let(:event) { create(:event, :with_positive_balance) }
+  let(:user) { create(:user) }
+
+  before { create_session(create(:user, :make_admin), verified: true) }
+
+  def build_transfer(kind)
+    record =
+      case kind
+      when :ach_transfer then create(:ach_transfer, event:)
+      when :disbursement then create(:disbursement)
+      when :wire then Wire.new(**common_attrs, **address_attrs, currency: "USD", bic_code: "HIBKUS44", account_number: "111111111", memo: "Venue")
+      when :paypal_transfer then PaypalTransfer.new(**common_attrs, memo: "Venue")
+      when :increase_check then IncreaseCheck.new(event:, user:, amount: 5_500, recipient_name: "Orpheus", recipient_email: "payee@example.com", memo: "Venue", payment_for: "Venue deposit", address_line1: "24 New Hampshire", address_city: "Irvine", address_state: "CA", address_zip: "92602")
+      when :wise_transfer
+        # Creating one for real fetches a live quote from Wise.
+        allow_any_instance_of(WiseTransfer).to receive(:generate_quote!)
+        WiseTransfer.new(**common_attrs, **address_attrs, currency: "USD", quoted_usd_amount_cents: 5_500)
+      end
+
+    unless record.persisted?
+      record.run_callbacks(:validation) { true } # fills in columns such as ledger_id, without the validators
+      record.save!(validate: false)
+    end
+    record
+  end
+
+  def common_attrs
+    { event:, user:, amount_cents: 5_500, recipient_name: "Orpheus", recipient_email: "payee@example.com", payment_for: "Venue deposit" }
+  end
+
+  def address_attrs
+    { address_line1: "24 New Hampshire", address_city: "Irvine", address_state: "CA", address_postal_code: "92602", recipient_country: "US" }
+  end
+
+  {
+    ach_start_approval: :ach_transfer,
+    disbursement_process: :disbursement,
+    wire_process: :wire,
+    wise_transfer_process: :wise_transfer,
+    paypal_transfer_process: :paypal_transfer,
+    increase_check_process: :increase_check,
+  }.each do |action, kind|
+    context "##{action}" do
+      it "renders standalone, with the layout" do
+        transfer = build_transfer(kind)
+
+        get action, params: { id: transfer.id }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("HCB Admin")
+      end
+
+      it "renders as the popover's frame, without the layout" do
+        transfer = build_transfer(kind)
+        frame_id = "#{transfer.class.name.underscore}_process_#{transfer.id}"
+        request.headers["Turbo-Frame"] = frame_id
+
+        get action, params: { id: transfer.id }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(%(id="#{frame_id}"))
+        expect(response.body).not_to include("HCB Admin")
+      end
+
+      # A form that submits inside the popover's frame gets a redirect with no
+      # matching frame, and the popover shows "Content missing".
+      it "submits every non-GET form out of the popover's frame" do
+        transfer = build_transfer(kind)
+        request.headers["Turbo-Frame"] = "#{transfer.class.name.underscore}_process_#{transfer.id}"
+
+        get action, params: { id: transfer.id }
+
+        trapped = Nokogiri::HTML(response.body).css("form").reject do |form|
+          form["method"].to_s.downcase == "get" ||
+            form["data-controller"] == "form" || # answered with a turbo stream
+            form["data-turbo-frame"] == "_top" ||
+            form.css("[type=submit], button:not([type=button])").all? { |submitter| submitter["data-turbo-frame"] == "_top" }
+        end
+
+        expect(trapped.map { |form| form["action"] }).to be_empty
+      end
+    end
+  end
+
+  # `data-turbo-method` links only POST if Turbo intercepts the click; a plain
+  # GET on this path has no matching route, so it must be a real form.
+  it "toggles ACH speed with a POST form, not a link" do
+    transfer = build_transfer(:ach_transfer)
+
+    get :ach_start_approval, params: { id: transfer.id }
+
+    expect(response.body).to include(%(action="#{toggle_speed_ach_transfer_path(transfer)}"))
+    expect(response.body).not_to include(%(data-turbo-method="post"))
+  end
+
+  it "opens the ACH review in the popover from the transfers table" do
+    transfer = build_transfer(:ach_transfer)
+
+    get :ach
+
+    expect(response.body).to include(%(data-modal="shared_popover"))
+    expect(response.body).to include(%(data-popover-frame-id="ach_transfer_process_#{transfer.id}"))
+  end
+
+  # Reviewing from a table's popover posts with the table as the referrer, so
+  # the admin lands back on the queue rather than on the full review page.
+  describe "after approving" do
+    let(:disbursement) { build_transfer(:disbursement) }
+
+    before do
+      allow_any_instance_of(described_class).to receive(:enforce_sudo_mode).and_return(true)
+      allow_any_instance_of(Disbursement).to receive(:approve_by_admin)
+    end
+
+    it "returns to the table it was reviewed from" do
+      request.env["HTTP_REFERER"] = "http://test.host#{disbursements_admin_index_path}"
+
+      post :disbursement_approve, params: { id: disbursement.id }
+
+      expect(response).to redirect_to(disbursements_admin_index_path)
+    end
+
+    it "falls back to the review page" do
+      post :disbursement_approve, params: { id: disbursement.id }
+
+      expect(response).to redirect_to(disbursement_process_admin_path(disbursement))
+    end
+  end
+end

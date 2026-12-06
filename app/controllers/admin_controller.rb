@@ -685,6 +685,7 @@ class AdminController < Admin::BaseController
   def ach_start_approval
     @ach_transfer = AchTransfer.find(params[:id])
 
+    render(layout: !turbo_frame_request?)
   end
 
   def ach_approve
@@ -694,7 +695,7 @@ class AdminController < Admin::BaseController
     ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
     ach_transfer.approve!(current_user)
 
-    redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
+    redirect_back_or_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue Faraday::Error => e
     redirect_to ach_start_approval_admin_path(params[:id]), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }
   rescue => e
@@ -720,7 +721,7 @@ class AdminController < Admin::BaseController
     ach_transfer.mark_rejected!(current_user)
     ach_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
+    redirect_back_or_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue => e
     redirect_to ach_start_approval_admin_path(params[:id]), flash: { error: e.message }
   end
@@ -728,6 +729,7 @@ class AdminController < Admin::BaseController
   def disbursement_process
     @disbursement = Disbursement.find(params[:id])
 
+    render(layout: !turbo_frame_request?)
   end
 
   def disbursement_approve
@@ -737,7 +739,7 @@ class AdminController < Admin::BaseController
 
     disbursement.approve_by_admin(current_user)
 
-    redirect_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_back_or_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Pundit::NotAuthorizedError
     raise
   rescue => e
@@ -753,7 +755,7 @@ class AdminController < Admin::BaseController
 
     disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_back_or_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Pundit::NotAuthorizedError
     raise
   rescue => e
@@ -842,6 +844,8 @@ class AdminController < Admin::BaseController
       approval_attempt = @check.versions.where("object_changes->'aasm_state'->>0 = 'pending'").where("object_changes->'aasm_state'->>1 = 'approved'").order(created_at: :desc).first
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
+
+    render(layout: !turbo_frame_request?)
   end
 
   def paypal_transfers
@@ -866,6 +870,7 @@ class AdminController < Admin::BaseController
   def paypal_transfer_process
     @paypal_transfer = PaypalTransfer.find(params[:id])
 
+    render(layout: !turbo_frame_request?)
   end
 
   def wires
@@ -954,6 +959,8 @@ class AdminController < Admin::BaseController
       approval_attempt = @wire.versions.where("object_changes->'aasm_state'->>0 = 'pending'").where("object_changes->'aasm_state'->>1 = 'approved'").order(created_at: :desc).first
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
+
+    render(layout: !turbo_frame_request?)
   end
 
   def wire_lookup
@@ -981,6 +988,8 @@ class AdminController < Admin::BaseController
 
   def wise_transfer_process
     @wise_transfer = WiseTransfer.find(params[:id])
+
+    render(layout: !turbo_frame_request?)
   end
 
   def applications
@@ -1226,6 +1235,7 @@ class AdminController < Admin::BaseController
   def invoice_process
     @invoice = Invoice.find(params[:id])
 
+    render(layout: !turbo_frame_request?)
   end
 
   def invoice_mark_paid
