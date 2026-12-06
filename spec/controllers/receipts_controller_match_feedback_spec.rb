@@ -28,11 +28,13 @@ RSpec.describe ReceiptsController, type: :controller do
   it "records a match the user undid" do
     receipt.update!(receiptable: ledger_item)
 
-    post :reverse, params: { id: receipt.id }, format: :turbo_stream
+    expect { post :reverse, params: { id: receipt.id }, format: :turbo_stream }
+      .to have_enqueued_job(Receipt::SuggestPairingsJob).with(receipt, resuggestion: true)
 
     expect(receipt.reload.receiptable).to be_nil
     expect(match_events.last).to have_attributes(name: "Receipt match reversed")
     expect(match_events.last.properties).to include("ledger_item_id" => ledger_item.id)
+    expect(Receipt::SendMatchFeedbackJob).not_to have_been_enqueued
   end
 
   it "records a receipt deleted from the bin, and still sends the feedback, though the receipt is gone" do

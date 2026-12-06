@@ -52,6 +52,19 @@ RSpec.describe ReceiptService::ReceiptImage do
       expect(scaled.media_type).to eq("image/jpeg")
     end
 
+    it "uses only the first page of a multi-page TIFF" do
+      Tempfile.create(["receipt-spec", ".tiff"]) do |source|
+        MiniMagick.convert do |command|
+          command << "-size" << "90x120" << "xc:white"
+          command << "-size" << "120x90" << "xc:black"
+          command << source.path
+        end
+
+        document = Squishling::Document.new(data: File.binread(source.path), media_type: "image/tiff")
+        expect(dimensions(described_class.scale(document))).to eq([90, 120])
+      end
+    end
+
     it "fails on a file ImageMagick can't read, so the shadow run is reported as failed" do
       broken = Squishling::Image.new(data: "\x89PNG\r\n\x1A\nnot really".b)
 

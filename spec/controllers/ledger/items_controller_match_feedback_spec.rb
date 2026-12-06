@@ -19,21 +19,28 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   end
 
   it "records the suggested memo being kept as it was" do
-    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "☕ Coffee from Cafe" } }
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "☕ Coffee from Cafe", saw_suggestion: "true" } }
 
     expect(match_events.sole).to have_attributes(name: "Receipt memo accepted", user_id: user.id)
   end
 
   it "records the suggested memo being edited, with what the person wrote" do
-    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "Coffee for the team" } }
+    Flipper.enable_actor(:receipt_matching_shadow, user)
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "Coffee for the team", saw_suggestion: "true" } }
 
     expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
     expect(match_events.sole.properties).not_to have_key("memo")
     expect(Receipt::SendMatchFeedbackJob).to have_been_enqueued.with(hash_including("revised_output" => "Coffee for the team"))
   end
 
+  it "records nothing for a rename that didn't use the suggestion" do
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "Coffee for the team" } }
+
+    expect(match_events.count).to eq(0)
+  end
+
   it "records nothing when the memo it already showed is saved back" do
-    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: item.memo } }
+    patch :rename, params: { item_id: item.hashid, ledger_item: { memo: item.memo, saw_suggestion: "true" } }
 
     expect(match_events.count).to eq(0)
   end
