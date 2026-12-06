@@ -5,28 +5,17 @@
 
 <%# When a `style` local is given, browsers keep that first `style` attribute and drop the second. %>
 <div id="receipt_<%= receipt.id %>"
-     class="receipt flex flex-col relative mb1 <%= "receipt--pairing" if defined?(pairing) && pairing %>"
+     class="receipt flex flex-col relative mb1 <%= "receipt--pairing" if defined?(pairing) && pairing %> <%= "card receipt--card" unless defined?(selectable) || defined?(hide_info) %>"
      <% if defined?(textual_content) %> data-textual-content="<%= j receipt.textual_content %>"<% end %>
      <% if defined?(style) %> style="<%= j style %>"<% end %>
      data-receipt-id="<%= receipt.id %>"
      style="--receipt-size: <%= defined?(size) ? size : 256 %>px;<%= " cursor: pointer;" if defined?(selectable) %>"
      <% if defined?(selectable) %> data-receipt-select-target="receipt" data-action="click->receipt-select#select"<% end %>>
 
-<% unless defined?(hide_info) %>
-  <span class="<%= "muted " unless defined?(selectable) %>mb1 flex items-center">
+<% if !defined?(hide_info) && defined?(selectable) %>
+  <span class="mb1 flex items-center">
     <span>
-      <strong style="overflow-wrap: anywhere;">
-        <% if defined?(link_to_file) && !defined?(selectable) %>
-          <%= link_to file_path, target: "_blank", style: "text-decoration: none;" do %>
-            <%= receipt.file.blob.filename %>
-          <% end %>
-        <% else %>
-          <%= receipt.file.blob.filename %>
-        <% end %>
-      </strong>
-      <% unless defined?(selectable) %>
-        (<%= number_to_human_size receipt.file.blob.byte_size %>)
-      <% end %>
+      <strong style="overflow-wrap: anywhere;"><%= receipt.file.blob.filename %></strong>
     </span>
   </span>
 <% end %>
@@ -46,7 +35,7 @@
   <% else %>
     <%# Opens the full receipt in a modal, over the popover too %>
     <% if receipt.preview %>
-      <span style="display: inline-grid; border-radius: 0.5rem;" class="pointer">
+      <span class="pointer receipt__preview">
         <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: {
               "receipt-id" => receipt.id,
               "modal"      => modal_id
@@ -65,44 +54,65 @@
   <% end %>
 
   <% unless defined?(hide_info) %>
-    <footer class="flex items-center flex-row mt1" style="border-top: none;">
-      <%= relative_timestamp receipt.created_at, prefix: "#{receipt.user == current_user ? "you" : ""} added #{"and matched with AI " if receipt.user == current_user && receipt.suggested_pairings.accepted.any?}", suffix: receipt.user == current_user || receipt.user.nil? ? "" : " by #{receipt.user.first_name}", class: defined?(selectable) ? "h5" : "h5 muted" %>
+    <% added_by_you = current_user.present? && receipt.user == current_user %>
+    <% timestamp_prefix = added_by_you ? "You added #{"and matched with AI " if receipt.suggested_pairings.accepted.any?}" : "Added " %>
+    <% timestamp_suffix = added_by_you || receipt.user.nil? ? "" : " by #{receipt.user.first_name}" %>
 
-      <span style="flex-grow: 1;"></span>
+    <% if defined?(selectable) %>
+      <footer class="flex items-center flex-row mt1" style="border-top: none;">
+        <%= relative_timestamp receipt.created_at, prefix: timestamp_prefix, suffix: timestamp_suffix, class: "h5" %>
+      </footer>
+    <% else %>
+      <footer class="receipt__info">
+        <div class="receipt__text">
+          <% if defined?(link_to_file) %>
+            <%= link_to receipt.file.blob.filename, file_path, target: "_blank", class: "receipt__name", title: receipt.file.blob.filename %>
+          <% else %>
+            <span class="receipt__name" title="<%= receipt.file.blob.filename %>"><%= receipt.file.blob.filename %></span>
+          <% end %>
+          <span class="receipt__meta">
+            <%= number_to_human_size receipt.file.blob.byte_size %>
+            <span aria-hidden="true">&middot;</span>
+            <%= relative_timestamp receipt.created_at, prefix: timestamp_prefix, suffix: timestamp_suffix %>
+          </span>
+        </div>
 
-      <% if defined?(show_reimbursements_button) && receipt.receiptable_id == nil && current_user&.events&.any? %>
-        <%= pop_icon_to "attachment",
-            "#",
-            data: {
-              "modal": "create_#{receipt.id}"
-            },
-            size: 24,
-            class: "info tooltipped tooltipped--w mr1",
-            'aria-label': "Get reimbursed for this" %>
-      <% end %>
-      <% if defined?(show_receipt_bin_button) && receipt.receiptable_id.present? %>
-        <%= pop_icon_to "payment-docs",
-            reverse_receipt_path(receipt, { popover: local_assigns[:popover], format: (:html unless local_assigns[:turbo_for_deletion]) }.compact),
-            data: {
-              turbo_method: :post,
-            },
-            size: 24,
-            class: "warning tooltipped tooltipped--w mr1",
-            'aria-label': "Move to Receipt Bin" %>
-      <% end %>
-      <% if defined?(show_delete_button) && policy(receipt).destroy? %>
-        <%= pop_icon_to "view-close",
-            receipt_path(receipt, { popover: local_assigns[:popover], format: (:html unless local_assigns[:turbo_for_deletion] || local_assigns[:popover]), show_receipt_button: local_assigns[:show_receipt_button], show_author_img: local_assigns[:show_author_img], ledger_instance: @ledger_instance }.compact),
-            data: {
-              turbo_method: :delete,
-              turbo_confirm: "Are you sure you'd like to delete this receipt?",
-              turbo_confirm_danger: true,
-            },
-            size: 24,
-            class: "error tooltipped tooltipped--w",
-            'aria-label': "Delete this receipt" %>
-      <% end %>
-    </footer>
+        <div class="receipt__actions">
+          <% if defined?(show_reimbursements_button) && receipt.receiptable_id == nil && current_user&.events&.any? %>
+            <%= pop_icon_to "attachment",
+                "#",
+                data: {
+                  "modal": "create_#{receipt.id}"
+                },
+                icon_size: 20,
+                class: "info tooltipped tooltipped--w",
+                'aria-label': "Get reimbursed for this" %>
+          <% end %>
+          <% if defined?(show_receipt_bin_button) && receipt.receiptable_id.present? %>
+            <%= pop_icon_to "payment-docs",
+                reverse_receipt_path(receipt, { popover: local_assigns[:popover], format: (:html unless local_assigns[:turbo_for_deletion]) }.compact),
+                data: {
+                  turbo_method: :post,
+                },
+                icon_size: 20,
+                class: "warning tooltipped tooltipped--w",
+                'aria-label': "Move to Receipt Bin" %>
+          <% end %>
+          <% if defined?(show_delete_button) && policy(receipt).destroy? %>
+            <%= pop_icon_to "delete",
+                receipt_path(receipt, { popover: local_assigns[:popover], format: (:html unless local_assigns[:turbo_for_deletion] || local_assigns[:popover]), show_receipt_button: local_assigns[:show_receipt_button], show_author_img: local_assigns[:show_author_img], ledger_instance: @ledger_instance }.compact),
+                data: {
+                  turbo_method: :delete,
+                  turbo_confirm: "Are you sure you'd like to delete this receipt?",
+                  turbo_confirm_danger: true,
+                },
+                icon_size: 20,
+                class: "error tooltipped tooltipped--w",
+                'aria-label': "Delete this receipt" %>
+          <% end %>
+        </div>
+      </footer>
+    <% end %>
   <% end %>
 </div>
 
