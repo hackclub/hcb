@@ -154,7 +154,6 @@ class ReceiptsController < ApplicationController
       end
       if @hcb_code && @frame && on_hcb_code_page?
         receipt_upload_form_config[:restricted_dropzone] = true
-        receipt_upload_form_config[:inline_linking] = true
         receipt_upload_form_config[:upload_method] = "transaction_popover"
         receipt_upload_form_config[:popover] = "HcbCode:#{@hcb_code.hashid}"
         receipt_upload_form_config[:show_receipt_button] = @show_receipt_button
