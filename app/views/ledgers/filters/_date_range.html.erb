@@ -1,0 +1,29 @@
+<%# locals: () %>
+<%# The Date tab of the ledger filter menus (events/ and ledgers/filters/_filter_menu) %>
+
+<%= form_with(model: false, local: true, method: :get, class: "flex-auto p1") do |form| %>
+  <fieldset class="border-0 p-0 m-0 min-w-0">
+    <legend class="bold mb0 mt0 p-0">Transactions between...</legend>
+    <%# Already in a menu, so the calendar shows inline rather than in a popover of its own.
+        The form's own button submits it, so the picker's Filter button is off. %>
+    <div
+      data-controller="date-range-picker"
+      data-date-range-picker-mode-value="inline"
+      data-date-range-picker-filter-button-value="false"
+      data-date-range-picker-placeholder-start-value="Start date"
+      data-date-range-picker-placeholder-end-value="End date"
+      data-date-range-picker-initial-start-value="<%= @start_date %>"
+      data-date-range-picker-initial-end-value="<%= @end_date %>"
+      data-date-range-picker-name-start-value="start"
+      data-date-range-picker-name-end-value="end"></div>
+    <p class="muted text-xs mt0 mb1">Either date can be left blank.</p>
+  </fieldset>
+
+  <% request.query_parameters.except(:start, :end).each do |key, value| %>
+    <%= hidden_field_tag key, value %>
+  <% end %>
+
+  <div class="flex justify-start">
+    <%= form.submit "Filter transactions" %>
+  </div>
+<% end %>

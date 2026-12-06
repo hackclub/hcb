@@ -1687,8 +1687,8 @@ class EventsController < ApplicationController
     @user = @event.users.friendly.find(params[:user], allow_nil: true) if params[:user]
 
     @type = params[:type].presence
-    @start_date = params[:start].presence
-    @end_date = params[:end].presence
+    @start_date = parse_filter_date(params[:start])
+    @end_date = parse_filter_date(params[:end])
     @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
     @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
     @missing_receipts = params[:missing_receipts].present?

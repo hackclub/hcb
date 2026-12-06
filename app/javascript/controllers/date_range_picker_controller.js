@@ -44,6 +44,16 @@ export default class extends Controller {
     return this.modeValue === 'popover'
   }
 
+  // Forms keep a typed date that can't be used, with a message on submit,
+  // rather than dropping it. That includes a filter menu submitted by its
+  // form's own button (Enter in a field submits it too, without a blur).
+  get #keepsTyped() {
+    return (
+      this.#isPopover ||
+      (!this.filterButtonValue && Boolean(this.element.closest('form')))
+    )
+  }
+
   get #isOpen() {
     return Boolean(this.closeFloating)
   }
@@ -112,7 +122,7 @@ export default class extends Controller {
   // In forms, a typed date that can't be used stays put with a message on
   // submit, rather than quietly disappearing
   #validate(input) {
-    if (!this.#isPopover) return
+    if (!this.#keepsTyped) return
 
     let message = ''
     if (input.value) {
@@ -320,10 +330,10 @@ export default class extends Controller {
       this.$calendar.remove()
       this.element.addEventListener('focusout', this.#closeIfFocusLeft)
       this.$calendar.addEventListener('focusout', this.#closeIfFocusLeft)
-      // A saved date can be outside the contract after it changes
-      this.#validate(this.$typedStart)
-      this.#validate(this.$typedEnd)
     }
+    // A saved date can be outside the contract after it changes
+    this.#validate(this.$typedStart)
+    this.#validate(this.$typedEnd)
 
     this.#renderCalendar()
   }
@@ -379,8 +389,11 @@ export default class extends Controller {
       button.type = 'button'
       button.setAttribute('aria-label', day.toDateString())
       button.disabled = isDisabled
-      button.className = `border-0 relative ${backgroundClasses} ${textClasses} ${isDisabled ? 'line-through opacity-40 cursor-not-allowed' : ''} h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black`
+      button.className = `border-0 relative ${backgroundClasses} ${textClasses} ${isDisabled ? 'line-through opacity-40 cursor-not-allowed' : ''} h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white`
       button.__day = this.#clampDay(day)
+      // One tab stop for the grid; arrow keys move between days
+      button.tabIndex = -1
+      button.addEventListener('focus', () => this.#setTabStop(button.__day))
 
       button.addEventListener('click', event => {
         event.stopPropagation()
@@ -407,12 +420,30 @@ export default class extends Controller {
 
     this.$weeksGrid.replaceChildren(fragment)
     this.$dayButtons = Array.from(this.$weeksGrid.children)
+    this.#setTabStop(focusedDay || this.start || new Date())
     if (focusedDay)
       this.$dayButtons
         .find(button => this.#isSameDay(button.__day, focusedDay))
         ?.focus()
 
     this.#paintHover()
+  }
+
+  // Tabbing into the grid lands on this day, or the first day that can be
+  // picked in the month shown when it isn't in view or can't be picked
+  #setTabStop(day) {
+    const enabled = this.$dayButtons.filter(button => !button.disabled)
+    const inView = button =>
+      button.__day.getMonth() === this.view.getMonth() &&
+      button.__day.getFullYear() === this.view.getFullYear()
+    const target =
+      enabled.find(
+        button => inView(button) && this.#isSameDay(button.__day, day)
+      ) ||
+      enabled.find(inView) ||
+      enabled[0]
+    for (const button of this.$dayButtons)
+      button.tabIndex = button === target ? 0 : -1
   }
 
   #shiftDay(date, daysToShift) {
@@ -430,6 +461,12 @@ export default class extends Controller {
       const isEnd = this.#isSameDay(day, this.end)
       // A lone start shows up too, before there's a range
       const isHighlighted = this.#inRange(day) || isStart || isEnd
+      // Not the hover preview: only a picked range is selected
+      const isSelected =
+        isStart ||
+        isEnd ||
+        Boolean(this.start && this.end && this.#inRange(day))
+      button.setAttribute('aria-pressed', isSelected)
 
       button.classList.toggle('bg-info', isHighlighted)
       button.classList.toggle('text-white', isHighlighted)
@@ -542,10 +579,10 @@ export default class extends Controller {
     const day = this.#clampDay(this.#parseDate(input.value))
 
     // Filter menus drop what they can't use. Forms keep it, so it can be
-    // fixed, and block submitting it (see #validate).
-    if (!day || (!this.#isPopover && this.#isOutOfBounds(day))) {
+    // fixed, and block submitting it (see #keepsTyped and #validate).
+    if (!day || (!this.#keepsTyped && this.#isOutOfBounds(day))) {
       this[which] = null
-      if (!this.#isPopover) {
+      if (!this.#keepsTyped) {
         input.value = ''
         if (which === 'start') this.typedStart = ''
         else this.typedEnd = ''
@@ -653,7 +690,7 @@ export default class extends Controller {
       'data-role': `typed-${which}`,
       // Forms get type="text" for their input styles; filter menus use .input
       type: popover ? 'text' : null,
-      class: popover ? null : 'input text-center text-sm !px-1',
+      class: popover ? null : 'input text-center text-sm !px-0.5',
       'aria-haspopup': popover ? 'dialog' : null,
       'aria-expanded': popover ? 'false' : null,
       'aria-controls': popover ? this.calendarId : null,

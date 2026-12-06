@@ -41,7 +41,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_no_text("SMALL COFFEE")
   end
 
-  it "filters the ledger by a date range from the calendar in the menu" do
+  it "filters the ledger by a date range typed into the menu" do
     click_on "Date"
 
     # Inline: the menu is the popover, so the calendar shows without focusing a field
@@ -50,9 +50,44 @@ RSpec.describe "Transaction filter menu", type: :system do
     fill_in "end", with: "2020-01-31"
     click_on "Filter transactions"
 
-    expect(page).to have_current_path(/start=2020-01-01/)
-    expect(page).to have_current_path(/end=2020-01-31/)
+    expect(page).to have_current_path(event_transactions_path(event, commit: "Filter transactions", start: "2020-01-01", end: "2020-01-31"))
     expect(page).to have_no_text("SMALL COFFEE")
+  end
+
+  it "filters the ledger by days picked on the calendar" do
+    click_on "Date"
+    first_of_month = Date.current.beginning_of_month
+
+    find("button[aria-label='#{first_of_month.strftime('%a %b %d %Y')}']").click
+    find("button[aria-label='#{(first_of_month + 1).strftime('%a %b %d %Y')}']").click
+
+    expect(page).to have_css("button[aria-pressed='true']", count: 2)
+    expect(page).to have_field("start", with: first_of_month.iso8601)
+    expect(page).to have_field("end", with: (first_of_month + 1).iso8601)
+    click_on "Filter transactions"
+
+    expect(page).to have_current_path(event_transactions_path(event, commit: "Filter transactions", start: first_of_month.iso8601, end: (first_of_month + 1).iso8601))
+  end
+
+  it "keeps a half-typed date with a message instead of submitting it on Enter" do
+    click_on "Date"
+
+    fill_in "start", with: "2020-01-0"
+    find_field("start").send_keys(:enter)
+
+    expect(page).to have_current_path(event_transactions_path(event))
+    expect(page).to have_field("start", with: "2020-01-0")
+    expect(find_field("start").evaluate_script("this.validationMessage")).to eq("Enter a date as YYYY-MM-DD.")
+  end
+
+  it "prefills the menu with the range already applied" do
+    visit event_transactions_path(event, start: "2020-01-01", end: "2020-01-31")
+    find("button[aria-label='Add filter']").click
+
+    # The Date tab opens first when a date filter is applied
+    expect(page).to have_field("start", with: "2020-01-01")
+    expect(page).to have_field("end", with: "2020-01-31")
+    expect(page).to have_text("January 2020")
   end
 
   it "shows the unfiltered ledger again on Back after a popover was opened and closed" do
