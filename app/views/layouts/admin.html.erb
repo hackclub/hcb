@@ -44,6 +44,13 @@
                   data: { admin_nav_search_target: "input", action: "input->admin-nav-search#filter keydown->admin-nav-search#keydown" } %>
 
             <div id="admin_nav_links" data-admin-nav-search-target="nav">
+              <div class="dock flex mt-2">
+                <%= link_to admin_index_path, class: "dock__item", 'aria-current': current_page?(admin_index_path) ? "page" : "false" do %>
+                  <%= inline_icon "home", size: 32, style: "padding: 0" %>
+                  <span class="flex-grow">Home</span>
+                <% end %>
+              </div>
+
               <%= turbo_frame_tag "admin_nav", src: nav_admin_index_path(title:), target: "_top", class: "w-100", data: { action: "turbo:frame-load->admin-nav-search#navLoaded" } do %>
                 <%= render partial: "admin/nav", locals: { nav:, skeleton: true } %>
               <% end %>
