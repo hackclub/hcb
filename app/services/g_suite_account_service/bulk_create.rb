@@ -18,6 +18,9 @@ module GSuiteAccountService
     MAX_ERRORS_TO_DISPLAY = 10
     MAX_FILE_SIZE_BYTES = 1.megabyte
     USERNAME_FORMAT = /\A[a-z0-9_'-](?:[a-z0-9._'-]*[a-z0-9_'-])?\z/
+    # Google Workspace's limits
+    MAX_NAME_LENGTH = 60
+    MAX_USERNAME_LENGTH = 64
 
     Result = Struct.new(:success?, :queued_count, :skipped_addresses, :errors, keyword_init: true)
 
@@ -63,7 +66,8 @@ module GSuiteAccountService
       table.headers.each do |original|
         next if original.nil?
 
-        normalized = original.to_s.strip.downcase
+        # So that headers like "First Name" or "backup-email" match too
+        normalized = original.to_s.strip.downcase.gsub(/[\s-]+/, "_")
         header_mapping[normalized] = original
       end
 
@@ -159,14 +163,21 @@ module GSuiteAccountService
         "Row #{line_number}: address must be on the #{@g_suite.domain} domain"
       elsif !attrs[:address].match?(USERNAME_FORMAT)
         "Row #{line_number}: '#{attrs[:address]}' is not a valid address (use only letters, numbers, dashes, underscores, apostrophes, and periods)"
+      elsif attrs[:address].length > MAX_USERNAME_LENGTH
+        "Row #{line_number}: address can't be longer than #{MAX_USERNAME_LENGTH} characters before the @"
       end
     end
 
     def validate_row(attrs, line_number)
       errors = []
 
-      errors << "Row #{line_number}: first_name is required" if attrs[:first_name].blank?
-      errors << "Row #{line_number}: last_name is required" if attrs[:last_name].blank?
+      %i[first_name last_name].each do |field|
+        if attrs[field].blank?
+          errors << "Row #{line_number}: #{field} is required"
+        elsif attrs[field].length > MAX_NAME_LENGTH
+          errors << "Row #{line_number}: #{field} can't be longer than #{MAX_NAME_LENGTH} characters"
+        end
+      end
 
       if attrs[:backup_email].blank?
         errors << "Row #{line_number}: backup_email is required"
@@ -215,7 +226,7 @@ module GSuiteAccountService
 
     def enqueue(to_create, skipped_addresses)
       if to_create.any?
-        GSuite::BulkCreateAccountsJob.perform_later(g_suite: @g_suite, current_user: @current_user, rows: to_create)
+        GSuite::BulkCreateAccountsJob.perform_later(g_suite: @g_suite, current_user: @current_user, rows: to_create, skipped_addresses:)
       end
 
       Result.new(success?: true, queued_count: to_create.size, skipped_addresses:, errors: [])
