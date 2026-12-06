@@ -489,7 +489,9 @@ $(document).on('turbo:load', function () {
   })
 
   $('.input-group').on('click', e => {
-    // focus on the input when clicking on the input-group
+    // focus on the input when clicking on the input-group, but not when the
+    // click was on a field (a group can have more than one, like a date range)
+    if (e.target.closest('input, select, textarea, button')) return
     e.currentTarget.querySelector('input').focus()
   })
 
