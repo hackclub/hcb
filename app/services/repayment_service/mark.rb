@@ -2,8 +2,8 @@
 
 module RepaymentService
   # Marks money that came in on an organization's ledger as paying one of its
-  # expenses back. Either side can start it: from the income ("This was a
-  # repayment") or from the expense ("Mark as repaid").
+  # expenses back, in full or in part. Either side can start it: from the
+  # income ("This was a repayment") or from the expense ("Mark as repaid").
   class Mark
     # Raised with a message meant for whoever is marking the repayment.
     class UserError < ArgumentError; end
@@ -21,14 +21,12 @@ module RepaymentService
       raise UserError, "That transaction can't be matched with this one." if repaid.nil? || repaying.nil?
 
       ActiveRecord::Base.transaction do
-        # Two people marking at once would both pass the "already repaid"
-        # checks without this. Locking in id order keeps them from deadlocking.
+        # Two people marking at once would both fit in what's left to repay
+        # without this. Locking in id order keeps them from deadlocking.
         Ledger::Item.where(id: [repaid.id, repaying.id]).order(:id).lock.load
 
-        repayment = Repayment.new(repaying_ledger_item: repaying, created_by: @created_by)
-        repayment.allocations.build(repaid_ledger_item: repaid, amount_cents: repaying.amount_cents)
-        repayment.save!
-        repayment.allocations.each(&:apply_categories!)
+        repayment = Repayment.create!(repaying_ledger_item: repaying, repaid_ledger_item: repaid, amount_cents: repaying.amount_cents, created_by: @created_by)
+        repayment.apply_categories!
         repayment
       end
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique
@@ -43,7 +41,7 @@ module RepaymentService
     end
 
     # Looked up among what the picker offers, so an id from another ledger or
-    # of a different amount is treated as not found rather than revealed.
+    # of an amount that doesn't fit is treated as not found rather than revealed.
     def other_ledger_item
       @other_ledger_item ||= Repayment.match_candidates(@ledger_item, @created_by).find_by_hashid(@other_ledger_item_hashid)
     end

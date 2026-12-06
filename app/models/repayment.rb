@@ -1,35 +1,42 @@
 # frozen_string_literal: true
 
-# One instance of paying back expenses, funded either by one disbursement
-# (another organization pays the expense back) or by money that came in on the
-# same ledger and was marked as paying it back (e.g. a check from whoever owed
-# it).
+# Paying back one expense, in full or in part, funded either by one
+# disbursement (another organization pays the expense back) or by money that
+# came in on the same ledger and was marked as paying it back (e.g. a check
+# from whoever owed it). An expense can be repaid by several repayments, as
+# long as together they don't repay more than it cost.
 # == Schema Information
 #
 # Table name: repayments
 #
 #  id                      :bigint           not null, primary key
+#  amount_cents            :integer          not null
+#  previous_categories     :jsonb            not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
 #  created_by_id           :bigint
 #  disbursement_id         :bigint
+#  ledger_item_id          :bigint           not null
 #  repaying_ledger_item_id :bigint
 #
 # Indexes
 #
 #  index_repayments_on_created_by_id            (created_by_id)
 #  index_repayments_on_disbursement_id          (disbursement_id) UNIQUE
+#  index_repayments_on_ledger_item_id           (ledger_item_id)
 #  index_repayments_on_repaying_ledger_item_id  (repaying_ledger_item_id) UNIQUE
 #
 # Foreign Keys
 #
 #  fk_rails_...  (created_by_id => users.id)
 #  fk_rails_...  (disbursement_id => disbursements.id)
+#  fk_rails_...  (ledger_item_id => ledger_items.id)
 #  fk_rails_...  (repaying_ledger_item_id => ledger_items.id)
 #
 # Check Constraints
 #
 #  repayments_disbursement_or_repaying_ledger_item  (num_nonnulls(disbursement_id, repaying_ledger_item_id) = 1)
+#  repayments_positive_amount                       (amount_cents > 0)
 #
 class Repayment < ApplicationRecord
   # Both sides on the recipient's ledger reduce expenses instead of counting
@@ -47,8 +54,7 @@ class Repayment < ApplicationRecord
   belongs_to :disbursement, optional: true, inverse_of: :repayment
   belongs_to :repaying_ledger_item, class_name: "Ledger::Item", optional: true, inverse_of: :repaying_repayment
   belongs_to :created_by, class_name: "User", optional: true
-  has_many :allocations, class_name: "Repayment::Allocation", inverse_of: :repayment, dependent: :destroy, autosave: true
-  has_many :repaid_ledger_items, through: :allocations
+  belongs_to :repaid_ledger_item, class_name: "Ledger::Item", foreign_key: :ledger_item_id, inverse_of: :repayments
 
   # Rejected and errored disbursements never moved money, so they don't count.
   # Repayments by a ledger item have no disbursement to fail.
@@ -56,17 +62,41 @@ class Repayment < ApplicationRecord
 
   validates :disbursement_id, uniqueness: true, allow_nil: true
   validates :repaying_ledger_item, uniqueness: { message: "has already been marked as a repayment" }, allow_nil: true
-  validates :allocations, presence: true
+  validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validate :funded_by_a_disbursement_or_a_ledger_item
   validate :disbursement_is_a_repayment
-  validate :ledger_items_are_unique
-  # Ledger item amounts can change later (e.g. a partial refund), so these are
-  # only checked when the repayment is made.
+  # Ledger item amounts can change later (e.g. a pending charge settling for
+  # more), so these are only checked when the repayment is made. Whoever makes
+  # one locks the repaid ledger item first, so two repayments made at once
+  # can't both fit in what's left.
+  validate :repaid_transaction_is_an_expense_of_the_event, on: :create
+  validate :repays_at_most_what_is_unrepaid, on: :create
   validate :repaying_transaction_is_money_in_on_the_same_ledger, on: :create, if: :repaying_ledger_item
-  validate :allocations_match_repaying_amount, on: :create, if: :repaying_ledger_item
+  validate :matches_repaying_amount, on: :create, if: :repaying_ledger_item
 
-  def self.repayable_ledger_items(event) = Allocation.repayable_ledger_items(event)
-  def self.unrepaid_ledger_items(event) = Allocation.unrepaid_ledger_items(event)
+  # Pending and settled expenses on the organization's ledger. Transfers
+  # between organizations can't be repaid, nor can account-verification
+  # micro-deposits, whose amounts are redacted from transparent ledgers.
+  def self.repayable_ledger_items(event)
+    event.ledger.items
+         .where(status: [:pending, :settled])
+         .where("ledger_items.amount_cents < 0")
+         .where("ledger_items.linked_object_type IS NULL OR ledger_items.linked_object_type NOT IN (?)", ["Disbursement::Outgoing", "Disbursement::Incoming"])
+         .not_likely_account_verification_related
+  end
+
+  # SQL for how much of a ledger item's cost live repayments haven't covered.
+  # An expense that settles for less than was repaid has nothing left, not a
+  # negative amount; one that settles for more has the difference left.
+  def self.unrepaid_cents_sql
+    repaid = not_failed.where("repayments.ledger_item_id = ledger_items.id").select("COALESCE(SUM(repayments.amount_cents), 0)")
+    "GREATEST(-ledger_items.amount_cents - (#{repaid.to_sql}), 0)"
+  end
+
+  # Repayable items with some of their cost not yet repaid.
+  def self.unrepaid_ledger_items(event)
+    repayable_ledger_items(event).where("#{unrepaid_cents_sql} > 0")
+  end
 
   # Settled money in on the organization's ledger that could have paid an
   # expense back. Pending money in can still change amount or never arrive.
@@ -119,8 +149,9 @@ class Repayment < ApplicationRecord
   end
 
   # What a ledger item could be marked as a repayment with: for an unrepaid
-  # expense, unused money in of the same amount; for unused money in,
-  # unrepaid expenses of the same amount, limited to what the user may link.
+  # expense, unused money in of no more than what's left to repay; for unused
+  # money in, unrepaid expenses with at least that much left to repay, limited
+  # to what the user may link. The money in repays that much of the expense.
   #
   # The expense must be settled: a pending one can still be released or
   # canceled, and nothing would undo the link.
@@ -129,14 +160,15 @@ class Repayment < ApplicationRecord
     return Ledger::Item.none if event.nil?
 
     expenses = unrepaid_ledger_items(event).where(status: :settled)
-    own, others = if ledger_item.amount_cents.negative?
-                    [expenses, unused_repaying_ledger_items(event, user)]
-                  else
-                    [unused_repaying_ledger_items(event, user), expenses]
-                  end
-    return Ledger::Item.none unless own.exists?(ledger_item.id)
+    if ledger_item.amount_cents.negative?
+      return Ledger::Item.none unless expenses.exists?(ledger_item.id)
 
-    others.where(amount_cents: -ledger_item.amount_cents)
+      unused_repaying_ledger_items(event, user).where(amount_cents: ..ledger_item.unrepaid_cents)
+    else
+      return Ledger::Item.none unless unused_repaying_ledger_items(event, user).exists?(ledger_item.id)
+
+      expenses.where("#{unrepaid_cents_sql} >= ?", ledger_item.amount_cents)
+    end
   end
 
   # The organization whose expenses were repaid.
@@ -154,14 +186,94 @@ class Repayment < ApplicationRecord
   end
 
   # The sending organization's side of that transfer, which takes on the
-  # expense's category (see Allocation).
+  # expense's category.
   def sender_transactions = transactions_of(repaying_transfer&.outgoing_disbursement&.ledger_item)
 
+  def repaid_transactions = transactions_of(repaid_ledger_item)
+
+  # The expense's own category. Once it's repaid in full it's categorized as a
+  # repayment, so its category from before then is used.
+  def repaid_category
+    category = repaid_transactions.filter_map { |t| t.category_mapping&.category }.first
+    return category unless category&.slug == CATEGORY_SLUG
+
+    previous = repaid_transactions.lazy.filter_map { |t| previous_category_of(t) }.first
+    previous && TransactionCategory.find_or_create_by!(slug: previous["slug"])
+  end
+
+  # The money in becomes a repayment, so it doesn't count as income, and the
+  # sending side of a transfer marked as the repayment takes on the expense's
+  # category (or none, if the expense has none), as it would have had it been
+  # sent as a repayment transfer.
+  #
+  # The expense only becomes a repayment once it's repaid in full, since until
+  # then the rest of it is still spending under its own category. Each
+  # transaction's category (and whether it was set by hand) is remembered so
+  # it can be restored.
+  def apply_categories!
+    slugs = repaying_transactions.index_with { CATEGORY_SLUG }
+    expense_slug = repaid_category&.slug
+    sender_transactions.each { |t| slugs[t] = expense_slug }
+    if repaid_ledger_item.unrepaid_cents.zero?
+      repaid_transactions.each { |t| slugs[t] = CATEGORY_SLUG unless t.category_mapping&.category&.slug == CATEGORY_SLUG }
+    end
+
+    update!(previous_categories: slugs.keys.to_h { |t| [snapshot_key(t), category_snapshot(t)] })
+    slugs.each do |t, slug|
+      TransactionCategoryService.new(model: t).set!(slug:, assignment_strategy: "manual")
+    end
+  end
+
+  # Once this repayment fails, puts the expense back to the category it had
+  # before it was repaid in full, if it no longer is, unless someone has
+  # recategorized it since. Only repayment transfers are undone (by rejecting
+  # them); a repayment marked between two transactions isn't.
   def revert_categories!
-    allocations.each(&:revert_categories!)
+    return if repaid_ledger_item.unrepaid_cents.zero?
+
+    repaid_transactions.each do |t|
+      mapping = t.category_mapping
+      next unless mapping&.category&.slug == CATEGORY_SLUG
+
+      previous = previous_category_of(t)
+      if previous.nil?
+        mapping.destroy!
+      else
+        mapping.update!(
+          category: TransactionCategory.find_or_create_by!(slug: previous["slug"]),
+          assignment_strategy: previous["assignment_strategy"]
+        )
+      end
+    end
   end
 
   private
+
+  # The category a repaid transaction had before any repayment of its expense
+  # made it a repayment. A transaction that settled since has no snapshot of
+  # its own; it inherited the category from its pending transaction.
+  def previous_category_of(transaction)
+    keys = [snapshot_key(transaction)]
+    keys << snapshot_key(transaction.canonical_pending_transaction) if transaction.try(:canonical_pending_transaction)
+    snapshots = Repayment.where(ledger_item_id:).order(id: :desc).pluck(:previous_categories)
+    snapshots.unshift(previous_categories) if new_record?
+    keys.each do |key|
+      snapshot = snapshots.find { |categories| categories.key?(key) }
+      return snapshot[key] if snapshot
+    end
+    nil
+  end
+
+  def snapshot_key(transaction)
+    "#{transaction.class.name}:#{transaction.id}"
+  end
+
+  def category_snapshot(transaction)
+    mapping = transaction.category_mapping
+    return if mapping.nil?
+
+    { "slug" => mapping.category.slug, "assignment_strategy" => mapping.assignment_strategy }
+  end
 
   def transactions_of(ledger_item)
     return [] if ledger_item.nil?
@@ -184,20 +296,32 @@ class Repayment < ApplicationRecord
     end
   end
 
-  def allocations_match_repaying_amount
-    unless allocations.sum { |allocation| allocation.amount_cents.to_i } == repaying_ledger_item.amount_cents
-      errors.add(:allocations, "must add up to the amount of the repaying transaction")
-    end
+  def matches_repaying_amount
+    errors.add(:amount_cents, "must match the amount of the repaying transaction") unless amount_cents == repaying_ledger_item.amount_cents
   end
 
-  # The disbursement checks that the allocations add up to its amount.
+  # The disbursement checks that the repayment matches its amount.
   def disbursement_is_a_repayment
     errors.add(:disbursement, "must be a repayment") unless disbursement.nil? || disbursement.transfer_type_repayment?
   end
 
-  def ledger_items_are_unique
-    ids = allocations.reject(&:marked_for_destruction?).map(&:ledger_item_id)
-    errors.add(:allocations, "must include each expense only once") if ids.uniq.size != ids.size
+  def repaid_transaction_is_an_expense_of_the_event
+    return if repaid_ledger_item.nil? || event.nil?
+
+    unless Repayment.repayable_ledger_items(event).exists?(repaid_ledger_item.id)
+      errors.add(:repaid_ledger_item, "must be an expense of #{event.name}")
+    end
+  end
+
+  def repays_at_most_what_is_unrepaid
+    return if repaid_ledger_item.nil? || amount_cents.nil?
+
+    unrepaid = repaid_ledger_item.unrepaid_cents
+    if unrepaid.zero?
+      errors.add(:repaid_ledger_item, "has already been repaid")
+    elsif amount_cents > unrepaid
+      errors.add(:amount_cents, "can't be more than the #{Money.from_cents(unrepaid).format} left to repay on the transaction")
+    end
   end
 
 end

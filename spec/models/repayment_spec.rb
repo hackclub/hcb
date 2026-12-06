@@ -8,14 +8,12 @@ RSpec.describe Repayment, type: :model do
   let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00, memo: "Check from Sam") }
   let(:member) { create(:organizer_position, event:, role: :member).user }
 
-  def repayment_by(income_ct, expense_ct = expense, amount_cents: 100_00)
-    Repayment.new(repaying_ledger_item: income_ct.ledger_item.reload, created_by: member).tap do |r|
-      r.allocations.build(repaid_ledger_item: expense_ct.ledger_item.reload, amount_cents:)
-    end
+  def repayment_by(income_ct, expense_ct = expense, amount_cents: income_ct.amount_cents)
+    Repayment.new(repaying_ledger_item: income_ct.ledger_item.reload, repaid_ledger_item: expense_ct.ledger_item.reload, amount_cents:, created_by: member)
   end
 
-  def repayment_by_transfer(expense_ct, disbursement)
-    Repayment.new(disbursement:).tap { |r| r.allocations.build(repaid_ledger_item: expense_ct.ledger_item, amount_cents: 100_00) }
+  def repayment_by_transfer(expense_ct, disbursement, amount_cents: 100_00)
+    Repayment.new(disbursement:, repaid_ledger_item: expense_ct.ledger_item, amount_cents:)
   end
 
   def category_of(ct)
@@ -30,19 +28,41 @@ RSpec.describe Repayment, type: :model do
     it "categorizes both sides as a repayment" do
       repayment = repayment_by(income)
       repayment.save!
-      repayment.allocations.each(&:apply_categories!)
+      repayment.apply_categories!
 
       expect(category_of(expense)).to eq(Repayment::CATEGORY_SLUG)
       expect(category_of(income)).to eq(Repayment::CATEGORY_SLUG)
     end
 
-    it "rejects a different amount" do
-      smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
+    it "repays part of an expense with smaller money in, leaving its category until it's repaid in full" do
+      first = create(:canonical_transaction, event:, amount_cents: 60_00)
+      second = create(:canonical_transaction, event:, amount_cents: 40_00)
 
-      repayment = repayment_by(smaller, amount_cents: 50_00)
+      repayment_by(first).tap(&:save!).apply_categories!
+      expect(expense.ledger_item.unrepaid_cents).to eq(40_00)
+      expect(category_of(expense)).to eq("food-fun")
+      expect(category_of(first)).to eq(Repayment::CATEGORY_SLUG)
+
+      repayment_by(second).tap(&:save!).apply_categories!
+      expect(expense.ledger_item.unrepaid_cents).to eq(0)
+      expect(category_of(expense)).to eq(Repayment::CATEGORY_SLUG)
+    end
+
+    it "rejects money in worth more than what's left to repay" do
+      repayment_by(create(:canonical_transaction, event:, amount_cents: 60_00)).save!
+      larger = create(:canonical_transaction, event:, amount_cents: 50_00)
+
+      repayment = repayment_by(larger)
 
       expect(repayment).not_to be_valid
-      expect(repayment.errors[:"allocations.amount_cents"]).to include("must match the full amount of the repaid transaction")
+      expect(repayment.errors[:amount_cents]).to include("can't be more than the $40.00 left to repay on the transaction")
+    end
+
+    it "repays the money in's whole amount" do
+      repayment = repayment_by(income, amount_cents: 50_00)
+
+      expect(repayment).not_to be_valid
+      expect(repayment.errors[:amount_cents]).to include("must match the amount of the repaying transaction")
     end
 
     it "rejects money in on another organization's ledger" do
@@ -51,7 +71,7 @@ RSpec.describe Repayment, type: :model do
       repayment = repayment_by(elsewhere)
 
       expect(repayment).not_to be_valid
-      expect(repayment.errors[:"allocations.repaid_ledger_item"]).to be_present
+      expect(repayment.errors[:repaying_ledger_item]).to be_present
     end
 
     it "accepts a check deposit" do
@@ -89,7 +109,7 @@ RSpec.describe Repayment, type: :model do
       repayment = repayment_by(other_income)
 
       expect(repayment).not_to be_valid
-      expect(repayment.errors[:"allocations.repaid_ledger_item"]).to include("has already been repaid")
+      expect(repayment.errors[:repaid_ledger_item]).to include("has already been repaid")
     end
 
     it "rejects an expense already repaid by a transfer" do
@@ -97,21 +117,54 @@ RSpec.describe Repayment, type: :model do
 
       expect(repayment_by(income)).not_to be_valid
     end
+
+    it "frees what a failed transfer repaid" do
+      repayment_by_transfer(expense, create(:disbursement, :rejected, event:)).save!(validate: false)
+
+      expect(expense.ledger_item.unrepaid_cents).to eq(100_00)
+      expect(repayment_by(income)).to be_valid
+    end
+  end
+
+  describe "an expense whose amount changes after it's repaid" do
+    before { repayment_by(income).save! }
+
+    it "can have the difference repaid when it grows" do
+      expense.update!(amount_cents: -120_00)
+
+      expect(expense.ledger_item.reload.unrepaid_cents).to eq(20_00)
+      expect(Repayment.unrepaid_ledger_items(event)).to include(expense.ledger_item)
+      expect(repayment_by(create(:canonical_transaction, event:, amount_cents: 20_00))).to be_valid
+    end
+
+    it "has nothing left to repay when it shrinks" do
+      expense.update!(amount_cents: -80_00)
+
+      expect(expense.ledger_item.reload.unrepaid_cents).to eq(0)
+      expect(Repayment.unrepaid_ledger_items(event)).not_to include(expense.ledger_item)
+    end
   end
 
   describe ".match_candidates" do
-    it "matches an expense with unused income of the same amount" do
+    it "matches an expense with unused income of up to what's left to repay" do
       income
-      create(:canonical_transaction, event:, amount_cents: 50_00)
+      smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
+      create(:canonical_transaction, event:, amount_cents: 100_01)
       used = create(:canonical_transaction, event:, amount_cents: 100_00)
       repayment_by(used, create(:canonical_transaction, event:, amount_cents: -100_00)).save!
 
-      expect(Repayment.match_candidates(expense.ledger_item.reload, member)).to contain_exactly(income.ledger_item)
+      expect(Repayment.match_candidates(expense.ledger_item.reload, member)).to contain_exactly(income.ledger_item, smaller.ledger_item)
+
+      repayment_by(create(:canonical_transaction, event:, amount_cents: 60_00)).save!
+
+      expect(Repayment.match_candidates(expense.ledger_item.reload, member)).to be_empty
     end
 
-    it "matches income with unrepaid expenses of the same amount" do
+    it "matches income with unrepaid expenses that have at least that much left to repay" do
       expense
       create(:canonical_transaction, event:, amount_cents: -50_00)
+      partly_repaid = create(:canonical_transaction, event:, amount_cents: -150_00)
+      repayment_by(create(:canonical_transaction, event:, amount_cents: 60_00), partly_repaid).save!
 
       expect(Repayment.match_candidates(income.ledger_item.reload, member)).to contain_exactly(expense.ledger_item)
     end
@@ -145,7 +198,7 @@ RSpec.describe Repayment, type: :model do
 
   describe "database constraint" do
     it "requires exactly one of a disbursement or a repaying ledger item" do
-      neither = Repayment.new
+      neither = Repayment.new(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
       both = repayment_by(income).tap { |r| r.disbursement = create(:disbursement, event:) }
 
       expect(neither).not_to be_valid

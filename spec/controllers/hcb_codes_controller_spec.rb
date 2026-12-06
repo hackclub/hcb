@@ -153,9 +153,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
       it "is hidden once the expense has been repaid" do
         disbursement = create(:disbursement, event:)
-        repayment = disbursement.build_repayment
-        repayment.allocations.build(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
-        repayment.save!(validate: false)
+        disbursement.build_repayment(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00).save!(validate: false)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
@@ -203,8 +201,8 @@ RSpec.describe HcbCodesController, type: :controller do
         expect(response.body).to include("Mark as repaid")
       end
 
-      it "is hidden when nothing has the same amount" do
-        create(:canonical_transaction, event:, amount_cents: 50_00)
+      it "is hidden when nothing has an amount that fits" do
+        create(:canonical_transaction, event:, amount_cents: 150_00)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 

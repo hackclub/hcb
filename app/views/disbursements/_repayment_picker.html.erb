@@ -2,7 +2,7 @@
 
 <%# Rendered outside the transfer form, since the modal has a form of its own. %>
 <%= modal "Which transactions are you repaying?", id: "repayment_picker", size: :wide, data: { controller: "repayment-picker transaction-selection", transaction_selection_transactions_value: selected_transactions, action: "transaction-selection:change->repayment-picker#selectionChanged repayment-picker:reset->transaction-selection#clear" } do %>
-  <p class="muted mt-0">Pick the expenses you're paying back. Each selected expense will be repaid in full. You can only repay an expense once.</p>
+  <p class="muted mt-0">Pick the expenses you're paying back. Each selected expense is repaid for whatever hasn't been repaid yet, by a transfer of its own.</p>
 
   <%= form_with url: repayable_transactions_disbursements_path, method: :get, class: "flex flex-col gap-2 mb-4", data: { turbo_frame: "repayable_transactions", controller: "form", repayment_picker_target: "form" } do |form| %>
     <%= form.hidden_field :destination_event_id, value: destination_event&.public_id, data: { repayment_picker_target: "destination" } %>

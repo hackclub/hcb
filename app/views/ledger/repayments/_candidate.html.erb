@@ -7,10 +7,11 @@
              else
                "Mark this as repaying \"#{candidate.memo}\" (#{date})?"
              end %>
-<% confirm += " Neither will count toward #{expense.primary_ledger.event.name}'s income or spending." %>
+<% repaying = ledger_item.amount_cents.negative? ? candidate : ledger_item %>
+<% confirm += " The money in won't count as #{expense.primary_ledger.event.name}'s income, and #{repaying.amount.abs.format} of the expense won't count as its spending." %>
 <% transfer = [ledger_item, candidate].find { |item| item.linked_object_type == "Disbursement::Incoming" }&.linked_object %>
 <% if transfer %>
-  <% category = Repayment::Allocation.new(repaid_ledger_item: expense).repaid_category %>
+  <% category = Repayment.new(repaid_ledger_item: expense).repaid_category %>
   <% confirm += " #{transfer.source_event.name}'s side of the transfer will be #{category ? "categorized as #{category.label}" : "left without a category"}." %>
 <% end %>
 <% confirm += " This can't be undone." %>

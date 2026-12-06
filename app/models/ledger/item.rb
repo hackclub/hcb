@@ -106,8 +106,7 @@ class Ledger
     # Receipt bin suggestions for this item. The database drops them with it.
     has_many :suggested_pairings, foreign_key: "ledger_item_id", inverse_of: :ledger_item
     has_many :all_ledgers, through: :ledger_mappings, source: :ledger, class_name: "::Ledger"
-    has_many :repayment_allocations, class_name: "Repayment::Allocation", foreign_key: :ledger_item_id, inverse_of: :repaid_ledger_item
-    has_many :repayments, through: :repayment_allocations
+    has_many :repayments, foreign_key: :ledger_item_id, inverse_of: :repaid_ledger_item
     has_many :repayment_disbursements, through: :repayments, source: :disbursement
     has_one :repaying_repayment, class_name: "Repayment", foreign_key: :repaying_ledger_item_id, inverse_of: :repaying_ledger_item
 
@@ -146,6 +145,12 @@ class Ledger
 
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
+
+    # How much of this expense live repayments haven't covered yet. Read fresh
+    # each time, since it's checked right after locking the item.
+    def unrepaid_cents
+      [-amount_cents - Repayment.not_failed.where(ledger_item_id: id).sum("repayments.amount_cents"), 0].max
+    end
 
     def status_text
       status.humanize
