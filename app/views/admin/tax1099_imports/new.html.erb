@@ -2,15 +2,6 @@
 
 <h1>Tax1099 → TaxBandits import</h1>
 
-<%# admin.css, unlike application.css, has no global [hidden] rule, so a utility
-    class like `block` or `flex` would otherwise override the hidden attribute
-    this page toggles. %>
-<style>
-  [data-controller="tax1099-import"] [hidden] {
-    display: none !important;
-  }
-</style>
-
 <div
   data-controller="tax1099-import"
   data-tax1099-import-create-url-value="<%= admin_tax1099_imports_path %>"
@@ -34,7 +25,7 @@
       <div data-file-upload-target="clear"></div>
     </div>
 
-    <p class="mt-2" style="color: var(--hcb-primary)" data-tax1099-import-target="csvError" hidden></p>
+    <p class="mt-2" style="color: var(--primary)" data-tax1099-import-target="csvError" hidden></p>
   </div>
 
   <div class="mb-3 flex items-center gap-2" data-tax1099-import-target="summary" hidden>
@@ -50,8 +41,6 @@
       these inputs are submitted or picked up as Stimulus targets. %>
   <template data-tax1099-import-target="rowTemplate">
     <div class="card mb-3" data-row>
-      <%# A div, not a <header>: admin.scss styles every bare header as the
-          full-bleed page banner. %>
       <div class="flex items-center gap-2 flex-wrap">
         <span class="badge bg-muted" data-row-number></span>
         <strong data-row-title></strong>
