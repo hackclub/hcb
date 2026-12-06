@@ -28,6 +28,11 @@ class SuggestedPairing < ApplicationRecord
   belongs_to :receipt
   belongs_to :ledger_item, class_name: "Ledger::Item"
 
+  scope :closest_eligible_first, -> {
+    joins(:ledger_item).merge(Ledger::Item.missing_receipt)
+                       .order("suggested_pairings.receipt_id", "suggested_pairings.distance", "ledger_items.datetime DESC", "ledger_items.id DESC")
+  }
+
   include AASM
 
   aasm timestamps: true do
