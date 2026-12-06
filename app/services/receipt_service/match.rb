@@ -39,7 +39,7 @@ module ReceiptService
     # The farthest a candidate may be from the receipt and still be suggested (the receipt bin's threshold).
     MAX_DISTANCE = 50
 
-    # Candidates beyond this many (most recent first) aren't offered to either path.
+    # The model sees only this many candidates, newest first. The bin scores all eligible charges.
     MAX_CANDIDATES = 200
 
     # The features the model reads off the receipt to choose a candidate, in the words Extract::FEATURES gives them.
@@ -53,8 +53,8 @@ module ReceiptService
                  when: ->(**) { shadow? },
                  # Both paths agree when they pick the same transaction (or both pick none).
                  compare: ->(ruby, llm, **) { ruby.ledger_item_id == llm.ledger_item_id },
-                 report: ->(ruby:, llm:, match:, error:, metadata:, **) {
-                   ReceiptService::MatchLog.record_run!(ruby:, llm:, match:, error:, metadata:)
+                 report: ->(ruby:, llm:, match:, error:, metadata:, inputs:) {
+                   ReceiptService::MatchLog.record_run!(ruby:, llm:, match:, error:, metadata:, offered_ids: inputs.fetch(:offered_ids, []))
                  }
                }
 
@@ -65,6 +65,10 @@ module ReceiptService
 
     squish_sanitize do |value:, **|
       ReceiptService::ReceiptImage.picture?(value) ? ReceiptService::ReceiptImage.scale(value) : value
+    end
+
+    squish_sanitize do |value:, path:|
+      path == "arguments" ? value.except("offered_ids") : value
     end
 
     # The transactions to choose from, as the data the matcher itself uses (see Match.candidate). It goes in the
@@ -83,33 +87,43 @@ module ReceiptService
       end
     end
 
+    squish_validate do |result, **|
+      if result.ledger_item_id && @candidates.none? { |candidate| candidate[:ledger_item_id] == result.ledger_item_id }
+        "ledger_item_id must identify an offered candidate"
+      end
+    end
+
     # receipt: the receipt being matched. candidates: Match.candidate for each of the user's charges missing a
     # receipt (at most MAX_CANDIDATES). extracted: the receipt once ReceiptService::Extract has read it (the same
     # record, passed by whoever ran the extraction), or nil when it hasn't been read (nothing to compare then).
-    def initialize(receipt:, candidates: [], extracted: nil)
+    def initialize(receipt:, candidates: [], extracted: nil, ruby_result: nil)
       @receipt = receipt
       @candidates = candidates
       @extracted = extracted
+      @ruby_result = ruby_result
     end
 
-    def call
+    def call(offered_ids: nil)
+      return @ruby_result if @ruby_result
+
       scored = @candidates.each_with_index.filter_map { |candidate, index| (d = distance(candidate)) && [candidate, d, index] }
-      # Ties go to the first candidate (the newest charge), not an arbitrary one. This pick is only what's recorded
-      # and compared with the model's: the receipt bin and email auto-attach rank with #distance and never see it.
       best, best_distance = scored.select { |_, d, _| d <= MAX_DISTANCE }
                                   .min_by { |_, d, index| [d, index] }
 
+      self.class.result_for(best&.fetch(:ledger_item_id), best_distance)
+    end
+
+    def self.result_for(ledger_item_id, distance)
       {
-        ledger_item_id: best&.fetch(:ledger_item_id),
-        confidence: best ? (1 - best_distance / 100.0).round(3) : 0.0,
+        ledger_item_id:,
+        confidence: distance ? (1 - distance / 100.0).round(3) : 0.0,
         rationale: nil
       }
     end
 
-    # Runs the match for the model's sake. The Ruby answer is returned, but Suggest doesn't use it (it scores every
-    # candidate itself with #distance); the call is what lets the model read the receipt alongside the matcher,
-    # when shadow? allows. A name of its own so a call whose result is dropped reads as meant, not as a bug.
-    def shadow! = call
+    def shadow!
+      Coolhand.with_capture { call(offered_ids: @candidates.pluck(:ledger_item_id)) }
+    end
 
     # A candidate charge as plain data (it is sent to the LLM as JSON, so never an ActiveRecord object).
     def self.candidate(ledger_item)
@@ -122,14 +136,14 @@ module ReceiptService
         amount_cents: ledger_item.amount_cents, # negative: money out of the organization
         merchant_amount_cents: authorization&.stripe_transaction&.[]("merchant_amount"), # in the merchant's currency
         date: (authorization&.created_at || ledger_item.datetime).to_date,
-        card_last4: card_charge&.stripe_card&.last4,
+        card_last_four: card_charge&.stripe_card&.last4,
         merchant_name: stripe_merchant["name"],
-        merchant_zip: stripe_merchant["postal_code"]
+        merchant_zip_code: stripe_merchant["postal_code"]
       }
     end
 
     # How far a candidate is from the receipt, from 0 (every check passes) to 100 (none does): the weighted share
-    # of checks that miss. A check that can't be made (a card that reports no postal code) doesn't count.
+    # of checks that miss. The literal "00000" postal-code placeholder is skipped.
     # Nil when the receipt hasn't been read. Also used to rank every candidate for the receipt bin.
     def distance(candidate)
       return if @extracted.nil?
@@ -140,7 +154,7 @@ module ReceiptService
           weight: 200,
         },
         card_last_four: {
-          value: @extracted.extracted_card_last4 == candidate[:card_last4] ? 0 : 1,
+          value: @extracted.extracted_card_last4 == candidate[:card_last_four] ? 0 : 1,
           weight: 200,
         },
         date: {
@@ -163,7 +177,7 @@ module ReceiptService
         },
         merchant_zip_code: {
           value: begin
-            card_zip = candidate[:merchant_zip]
+            card_zip = candidate[:merchant_zip_code]
             if card_zip == "00000"
               nil
               # https://mapofzipcodes.com/blog/00000-zip-code
@@ -204,10 +218,9 @@ module ReceiptService
       @receipt.file
     end
 
-    # Whether the model reads this receipt alongside the Ruby matcher (the apprentice `when:`): only receipts still
-    # in the receipt bin, with something to match against.
+    # A queued comparison has the result saved while the receipt was in the bin, even if it has since been attached.
     def shadow?
-      @candidates.any? && Receipt.in_receipt_bin.exists?(@receipt.id)
+      @candidates.any? && (@ruby_result || Receipt.in_receipt_bin.exists?(@receipt.id))
     end
 
   end

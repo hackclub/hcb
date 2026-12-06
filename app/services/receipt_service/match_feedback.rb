@@ -23,6 +23,8 @@ module ReceiptService
       case kind
       when "memo_accepted"
         base.merge(sentiment: "like", explanation: "The user kept the suggested memo as it was.")
+      when "memo_declined"
+        base.merge(sentiment: "dislike", explanation: "The user accepted the pairing without its suggested memo.")
       when "memo_edited"
         base.merge(sentiment: "dislike", explanation: "The user wrote their own memo instead of the suggested one.", revised_output: memo)
       end
@@ -44,6 +46,8 @@ module ReceiptService
         if picked == chosen
           base.merge(sentiment: "like", explanation: "The user #{how}, which is what the model picked.")
         else
+          return unless Array(run["offered_ledger_item_ids"]).include?(chosen)
+
           base.merge(sentiment: picked.nil? ? "neutral" : "dislike",
                      explanation: "The user #{how}; the model #{picked.nil? ? 'picked none' : 'picked a different one'}.",
                      revised_output: JSON.generate(ledger_item_id: chosen, confidence: 1.0, rationale: nil))
@@ -53,11 +57,7 @@ module ReceiptService
       when "reversed"
         base.merge(sentiment: "dislike", explanation: "The user undid the match to the transaction the model picked.") if picked.present? && picked == chosen
       when "receipt_deleted"
-        if picked.nil?
-          base.merge(sentiment: "neutral", explanation: "The user deleted the receipt from their bin; the model picked no transaction.")
-        else
-          base.merge(sentiment: "dislike", explanation: "The user deleted the receipt from their bin; the model picked a transaction.")
-        end
+        base.merge(sentiment: "neutral", explanation: "The user deleted the receipt from their bin.")
       end
     end
     private_class_method :match

@@ -13,20 +13,31 @@ RubyLLM.configure do |config|
   config.logger = Rails.logger
 end
 
+class ReceiptMatchingCoolhandAgent < Squishling::OuterLoopAgents::Coolhand
+  def apprentice(review)
+    return unless self.class.available?
+    return if review.label == "ReceiptService::Match#call" && !ReceiptService::MatchLog.comparable_request?(review.call_id, review.request_id)
+
+    super
+  end
+
+  def invalid_output(rejection)
+    return unless self.class.available?
+    return if rejection.label == "ReceiptService::Match#call" && ReceiptService::MatchLog.reversed_match_request?(rejection.call_id)
+
+    super
+  end
+
+end
+
 Squishling.configure do |config|
   config.adapter = :ruby_llm
 
-  # The shadow run happens inside the call, once the Ruby result is ready. Every call that shadows is already in a
-  # Sidekiq job (Receipt::SuggestPairingsJob, or the routing job that runs ReceiptBinMailbox; a quick-expense upload
-  # attaches its receipt to the expense, so it never shadows), so the model's latency lands on the job and never on
-  # a web request, and the run keeps Sidekiq's retry and shutdown semantics. It also means the run is recorded
-  # before anything is judged against it: an emailed receipt attached automatically is feedback on the run that
-  # just finished. Squishling's thread pool would move only the HTTP call off the job (the file is read and scaled
-  # before dispatch), hold database connections from threads the pool isn't sized for, and drop runs with a log line.
+  # The file read, model call and synchronous Coolhand feedback (including up to five seconds waiting for its
+  # request log) stay inside Receipt::ShadowMatchJob, away from the receipt bin and mailbox response.
   config.apprentice_runner = :inline
 
   config.logger = Rails.logger
 
-  # No outer-loop agent is set: Squishling uses its Coolhand agent on its own once Coolhand is configured with a key
-  # (config/initializers/coolhand.rb).
+  config.outer_loop_agent = ReceiptMatchingCoolhandAgent.new
 end

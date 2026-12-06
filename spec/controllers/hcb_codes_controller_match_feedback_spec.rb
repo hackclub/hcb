@@ -18,21 +18,40 @@ RSpec.describe HcbCodesController, type: :controller do
   end
 
   it "records the suggested memo being kept as it was" do
-    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "☕ Coffee from Cafe" } }
+    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "☕ Coffee from Cafe", saw_suggestion: "true" } }
 
     expect(match_events.sole).to have_attributes(name: "Receipt memo accepted", user_id: user.id)
   end
 
   it "records the suggested memo being edited, with what the person wrote" do
-    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "Coffee for the team" } }
+    Flipper.enable_actor(:receipt_matching_shadow, user)
+    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "Coffee for the team", saw_suggestion: "true" } }
 
     expect(match_events.sole).to have_attributes(name: "Receipt memo edited")
     expect(match_events.sole.properties).not_to have_key("memo")
     expect(Receipt::SendMatchFeedbackJob).to have_been_enqueued.with(hash_including("revised_output" => "Coffee for the team"))
   end
 
+  it "records nothing for a rename that didn't use the suggestion" do
+    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "Coffee for the team" } }
+
+    expect(match_events.count).to eq(0)
+  end
+
+  it "saves the rename without feedback when another receipt is attached, even without a suggested memo" do
+    Flipper.enable_actor(:receipt_matching_shadow, user)
+    create_bin_receipt(user:).update!(receiptable: hcb_code.ledger_item)
+
+    expect do
+      patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: "Coffee for the team", saw_suggestion: "true" } }
+    end.not_to have_enqueued_job(Receipt::SendMatchFeedbackJob)
+
+    expect(hcb_code.ledger_item.reload.memo).to eq("Coffee for the team")
+    expect(match_events.count).to eq(0)
+  end
+
   it "records nothing when the memo it already showed is saved back" do
-    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: hcb_code.memo } }
+    patch :update, params: { id: hcb_code.hashid, hcb_code: { memo: hcb_code.memo, saw_suggestion: "true" } }
 
     expect(match_events.count).to eq(0)
   end
