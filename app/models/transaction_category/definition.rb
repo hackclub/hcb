@@ -31,6 +31,12 @@ class TransactionCategory
     def self.payment_selectable
       Definition::ALL.reject { |slug, definition| definition.hq_only? || slug.in?(["internal-transfer", Repayment::CATEGORY_SLUG, "fiscal-sponsorship-fees", "donations"]) }
     end
+
+    # What can be picked as a transaction's category. Repayment is hidden
+    # until the transactions still under it are migrated (see Repayment::CATEGORY_SLUG).
+    def self.selectable
+      Definition::ALL.except(Repayment::CATEGORY_SLUG)
+    end
   end
 
   Definition::ALL = Definition.load_all

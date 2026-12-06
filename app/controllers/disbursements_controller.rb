@@ -304,7 +304,17 @@ class DisbursementsController < ApplicationController
         end
     end
 
-    @disbursement.update!(updates)
+    if Repayment.repaying_transfers.exists?(@disbursement.id)
+      slug = updates.values.first&.slug
+      ledger_item = @disbursement.incoming_disbursement.ledger_item || @disbursement.outgoing_disbursement.ledger_item
+      if ledger_item
+        Repayment::Chain.new(ledger_item).set_category!(slug:)
+      else
+        @disbursement.update!(source_transaction_category: updates.values.first, destination_transaction_category: updates.values.first)
+      end
+    else
+      @disbursement.update!(updates)
+    end
 
     message = "Transaction category was successfully updated."
 

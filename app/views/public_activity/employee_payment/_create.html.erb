@@ -3,7 +3,7 @@
 <% current_user ||= p[:current_user] %>
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: employee_path(activity.trackable.employee) } do %>
-  submitted an invoice titled <i><%= link_to activity.trackable.title, activity.trackable %></i>
+  submitted an invoice titled <i><%= link_to activity.trackable.title, activity.trackable.employee %></i>
   <% unless activity.owner == activity.trackable.employee.user %>
     for <span class="muted"><%= activity.trackable.employee.user.name %></span>
   <% end %>

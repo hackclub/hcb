@@ -19,9 +19,7 @@ class CanonicalTransactionsController < ApplicationController
 
     slug = params.dig(:canonical_transaction, :category_slug)
 
-    TransactionCategoryService
-      .new(model: @canonical_transaction)
-      .set!(slug:, assignment_strategy: "manual")
+    Repayment::Chain.set_category!(@canonical_transaction, slug:)
 
     message = "Transaction category was successfully updated."
 
