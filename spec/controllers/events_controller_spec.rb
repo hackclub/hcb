@@ -719,6 +719,24 @@ RSpec.describe EventsController do
       expect(response.body).to include("Receiving Organization")
     end
 
+    it "sorts payments by the requested column for organizers" do
+      organizer = create(:user)
+      event = create(:event)
+      create(:organizer_position, user: organizer, event:)
+      Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
+
+      create(:disbursement, source_event: event, event: create(:event, name: "Zeta Org"), amount: 100)
+      create(:disbursement, source_event: event, event: create(:event, name: "Alpha Org"), amount: 500)
+
+      create_session(organizer, verified: true)
+
+      get(:payments, params: { event_id: event.slug, sort: "recipient", direction: "asc" })
+      expect(response.body.index("Alpha Org")).to be < response.body.index("Zeta Org")
+
+      get(:payments, params: { event_id: event.slug, sort: "amount", direction: "asc" })
+      expect(response.body.index("Zeta Org")).to be < response.body.index("Alpha Org")
+    end
+
     context "when searching recipients" do
       let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::Standard, is_public: true) }
 
