@@ -109,7 +109,7 @@
           <%= select_tag(
                 f.field_name(:destination_transaction_category_slug),
                 options_for_select(
-                  TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] },
+                  TransactionCategory::Definition.selectable.map { |_, d| [d.label, d.slug] },
                   @disbursement.destination_transaction_category&.slug,
                 ),
                 include_blank: "None",

@@ -32,8 +32,9 @@
 #  repayments_disbursement_or_repaying_ledger_item  (num_nonnulls(disbursement_id, repaying_ledger_item_id) = 1)
 #
 class Repayment < ApplicationRecord
-  # Both sides on the recipient's ledger reduce expenses instead of counting
-  # the incoming repayment as revenue.
+  # Repayments used to be categorized as this. Now a repayment takes the
+  # category of what it repays (see Repayment::Chain), so it's hidden from
+  # category pickers until the transactions still under it are migrated.
   CATEGORY_SLUG = "repayment"
 
   # Besides bank deposits with no linked object, the money in that could be
@@ -64,6 +65,7 @@ class Repayment < ApplicationRecord
   # only checked when the repayment is made.
   validate :repaying_transaction_is_money_in_on_the_same_ledger, on: :create, if: :repaying_ledger_item
   validate :allocations_match_repaying_amount, on: :create, if: :repaying_ledger_item
+  validate :not_circular, on: :create
 
   def self.repayable_ledger_items(event) = Allocation.repayable_ledger_items(event)
   def self.unrepaid_ledger_items(event) = Allocation.unrepaid_ledger_items(event)
@@ -105,12 +107,29 @@ class Repayment < ApplicationRecord
          .not_likely_account_verification_related
   end
 
+  # Transfers that repaid something, either sent as a repayment or marked as
+  # one afterwards (through their incoming side).
+  def self.repaying_transfers
+    live = not_failed
+    marked = Ledger::Item.where(linked_object_type: "Disbursement::Incoming", id: live.select(:repaying_ledger_item_id)).select(:linked_object_id)
+    Disbursement.where(id: live.select(:disbursement_id)).or(Disbursement.where(id: marked))
+  end
+
   # An outgoing transfer is linked through its incoming side, the money in on
-  # the recipient's ledger. Nil until the transfer has been sent.
+  # the recipient's ledger. Nil until the transfer has been sent. An outgoing
+  # repayment transfer is an expense of the sender's that can be repaid in
+  # turn, so it's linked itself.
   def self.markable_item(ledger_item)
     return ledger_item unless ledger_item.linked_object_type == "Disbursement::Outgoing"
+    return ledger_item if repaying_transfers.exists?(ledger_item.linked_object_id)
 
     ledger_item.linked_object.disbursement.incoming_disbursement.ledger_item
+  end
+
+  def self.circular?(sender_event, repaid_ledger_items)
+    return false if sender_event.nil?
+
+    repaid_ledger_items.any? { |item| Chain.new(item).events.include?(sender_event) }
   end
 
   # Money in that hasn't already been marked as repaying something.
@@ -157,6 +176,23 @@ class Repayment < ApplicationRecord
   # expense's category (see Allocation).
   def sender_transactions = transactions_of(repaying_transfer&.outgoing_disbursement&.ledger_item)
 
+  def apply_categories!
+    slug = repaid_category_slug
+    (repaying_transactions + sender_transactions).each do |transaction|
+      TransactionCategoryService.new(model: transaction).set!(slug:, assignment_strategy: "manual")
+    end
+
+    category = TransactionCategory.find_or_create_by!(slug:) if slug
+    repaying_transfer&.update_columns(source_transaction_category_id: category&.id, destination_transaction_category_id: category&.id)
+  end
+
+  def repaid_category_slug
+    slugs = allocations.map { |allocation| allocation.repaid_category&.slug }.uniq
+    slugs.first if slugs.size == 1
+  end
+
+  # Only for repayments made while they were categorized as Repayment, which
+  # changed the repaid expenses' categories.
   def revert_categories!
     allocations.each(&:revert_categories!)
   end
@@ -191,6 +227,13 @@ class Repayment < ApplicationRecord
   end
 
   # The disbursement checks that the allocations add up to its amount.
+  def not_circular
+    transfer = disbursement || repaying_transfer
+    return unless Repayment.circular?(transfer&.source_event, allocations.map(&:repaid_ledger_item).compact)
+
+    errors.add(:base, "#{transfer.source_event.name} can't repay transactions it's already part of repaying")
+  end
+
   def disbursement_is_a_repayment
     errors.add(:disbursement, "must be a repayment") unless disbursement.nil? || disbursement.transfer_type_repayment?
   end

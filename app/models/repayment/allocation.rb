@@ -41,13 +41,20 @@ class Repayment
     scope :not_failed, -> { joins(:repayment).merge(Repayment.not_failed) }
 
     # Pending and settled expenses on the organization's ledger. Transfers
-    # between organizations can't be repaid, nor can account-verification
-    # micro-deposits, whose amounts are redacted from transparent ledgers.
+    # between organizations can't be repaid, except an outgoing repayment
+    # transfer once it's deposited, which is the sender's expense now. Nor can
+    # account-verification micro-deposits, whose amounts are redacted from
+    # transparent ledgers.
     def self.repayable_ledger_items(event)
+      repayment_transfers = Repayment.repaying_transfers.where(aasm_state: "deposited")
+
       event.ledger.items
            .where(status: [:pending, :settled])
            .where("ledger_items.amount_cents < 0")
-           .where("ledger_items.linked_object_type IS NULL OR ledger_items.linked_object_type NOT IN (?)", ["Disbursement::Outgoing", "Disbursement::Incoming"])
+           .where(
+             "ledger_items.linked_object_type IS NULL OR ledger_items.linked_object_type NOT IN (?) OR (ledger_items.linked_object_type = 'Disbursement::Outgoing' AND ledger_items.linked_object_id IN (?))",
+             ["Disbursement::Outgoing", "Disbursement::Incoming"], repayment_transfers.select(:id)
+           )
            .not_likely_account_verification_related
     end
 
@@ -74,31 +81,11 @@ class Repayment
       repaid_transactions.filter_map { |t| t.category_mapping&.category }.first
     end
 
-    # The repaid transactions, plus the money in that repaid them when the
-    # repayment was marked between two transactions rather than transferred.
-    def categorized_transactions
-      repaid_transactions + repayment.repaying_transactions
-    end
-
-    # Remembers each transaction's category (and whether it was set by hand).
-    #
-    # The sending side of a transfer marked as the repayment takes on the
-    # expense's category (or none, if the expense has none), as it would have
-    # had it been sent as a repayment transfer.
-    def apply_categories!
-      slugs = categorized_transactions.index_with { |t| Repayment::CATEGORY_SLUG }
-      expense_slug = repaid_category&.slug
-      repayment.sender_transactions.each { |t| slugs[t] = expense_slug }
-
-      update!(previous_categories: slugs.keys.to_h { |t| [snapshot_key(t), category_snapshot(t)] })
-      slugs.each do |t, slug|
-        TransactionCategoryService.new(model: t).set!(slug:, assignment_strategy: "manual")
-      end
-    end
-
     # Puts each repaid transaction back to the category it had before, unless
     # someone has recategorized it since. Only repayment transfers are undone
     # (by rejecting them); a repayment marked between two transactions isn't.
+    # Repayments no longer change the repaid transactions' categories, so this
+    # only does anything for ones made while they did.
     def revert_categories!
       repaid_transactions.each do |t|
         mapping = t.category_mapping
@@ -124,13 +111,6 @@ class Repayment
 
     def snapshot_key(transaction)
       "#{transaction.class.name}:#{transaction.id}"
-    end
-
-    def category_snapshot(transaction)
-      mapping = transaction.category_mapping
-      return if mapping.nil?
-
-      { "slug" => mapping.category.slug, "assignment_strategy" => mapping.assignment_strategy }
     end
 
     def repaid_transaction_is_an_expense_of_the_event
