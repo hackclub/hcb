@@ -76,7 +76,28 @@ export default class extends Controller {
       top: 0,
     })
 
-    this.computePosition(true)
+    // A menu whose items load on open (holding a lazy-frame, see
+    // lazy_frame_controller.js) stays invisible until they're in, so it appears
+    // once, placed for its full size, rather than as a spinner that then grows
+    // and maybe flips. A slow load shows the spinner after a moment, and the
+    // menu is placed again once its items arrive.
+    if (this.content.querySelector("[data-controller~='lazy-frame']")) {
+      const content = this.content
+      let shown = false
+      const show = () => {
+        if (shown || this.content !== content) return
+        shown = true
+        content.style.visibility = ''
+        this.computePosition(true)
+      }
+      content.style.visibility = 'hidden'
+      content.addEventListener('lazy-frame:settled', () =>
+        shown ? this.computePosition(false) : show()
+      )
+      setTimeout(show, 200)
+    } else {
+      this.computePosition(true)
+    }
     this.cleanup = autoUpdate(
       this.toggleTarget,
       this.content,
@@ -186,9 +207,10 @@ export default class extends Controller {
         top: `${y}px`,
         left: `${x}px`,
       })
+      // Every time, so it closes the way it faces now, should it have flipped
+      this.hidden = { y: placement.includes('top') ? -12 : 12 }
       if (!firstTime) return
 
-      this.hidden = { y: placement.includes('top') ? -12 : 12 }
       gsap.from(content, { ...this.hidden, duration: 0.15 })
       // Once, on opening: autoUpdate repositions on every scroll and resize,
       // and would otherwise pull focus back each time

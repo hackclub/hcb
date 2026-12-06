@@ -91,10 +91,12 @@ html[data-dark='true'] {
 
   label,
   .menu__content > a,
+  .menu__content > turbo-frame > a,
   .menu__action {
     color: map-get($palette, smoke);
   }
   .menu__content > a,
+  .menu__content > turbo-frame > a,
   .menu__action {
     & svg {
       fill: map-get($palette, muted);

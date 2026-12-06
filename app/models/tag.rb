@@ -49,18 +49,19 @@ class Tag < ApplicationRecord
   pg_search_scope :search_label, against: :label
 
   # Memoized: every row of a ledger page renders a delete button for each of the
-  # event's tags, and they all share the same Tag records.
-  def removal_confirmation_message
-    @removal_confirmation_message ||= begin
-      message = "Are you sure you'd like to delete this tag?"
-      count = ledger_items.count
+  # event's tags, and they all share the same Tag records. A menu listing many
+  # tags at once passes `count` from .ledger_item_counts instead.
+  def removal_confirmation_message(count = nil)
+    count ||= (@ledger_items_count ||= ledger_items.count)
+    message = "Are you sure you'd like to delete this tag?"
+    return message unless count.positive?
 
-      if count.positive?
-        message + " It will be removed from #{pluralize(count, 'transaction')}."
-      else
-        message
-      end
-    end
+    "#{message} It will be removed from #{pluralize(count, 'transaction')}."
+  end
+
+  # How many ledger items each of `tags` is on, in one query: { tag_id => count }
+  def self.ledger_item_counts(tags)
+    where(id: tags).joins(:ledger_items).group(:id).count
   end
 
   private

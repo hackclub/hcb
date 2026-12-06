@@ -65,7 +65,7 @@ class Ledger
     end
 
     def event
-      @event ||= record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
+      @event ||= record.primary_event
     end
 
     def admin_or_member?

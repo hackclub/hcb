@@ -1,0 +1,31 @@
+<%# locals: (item:) %>
+
+<%#
+  A ledger row's "+ Add tag" menu, whose tags load when it opens
+  (Ledger::ItemsController#tag_menu). Rendered in place, every row would carry
+  a toggle and a delete form for each of the org's tags: on a big org's ledger,
+  tens of thousands of elements the browser has to style on every change.
+
+  The <template> keeps the frame out of the page until menu_controller.js
+  clones it in, so nothing loads until then, and each open loads the item's
+  current tags. `create` says this page renders the create_tag modal that the
+  menu's "Create tag" link opens (events/_nav does, given @event).
+%>
+<template data-menu-target="content">
+  <div class="menu__content menu__content--2 menu__content--compact menu__content--left text-sm">
+    <%= turbo_frame_tag dom_id(item, :tag_menu),
+                        src: ledger_item_tag_menu_path(item, create: @event.present? || nil),
+                        target: "_top",
+                        data: {
+                          controller: "lazy-frame",
+                          lazy_frame_message_value: "Couldn't load tags. Try reloading the page.",
+                          action: "turbo:frame-load->lazy-frame#loaded turbo:before-fetch-response->lazy-frame#checkResponse turbo:frame-missing->lazy-frame#failed turbo:fetch-request-error->lazy-frame#failed"
+                        } do %>
+      <div class="flex items-center justify-center p-2" data-lazy-frame-target="loading">
+        <img src="/icons/loading.svg" alt="Loading tags" width="24" height="24" class="dark:invert">
+      </div>
+      <%# Filled in on failure rather than unhidden, so screen readers announce it %>
+      <p class="m-0 p-2 muted empty:hidden" role="alert" data-lazy-frame-target="error"></p>
+    <% end %>
+  </div>
+</template>

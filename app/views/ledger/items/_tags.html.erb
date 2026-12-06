@@ -10,7 +10,7 @@
   its card grant), both of which Ledger::Query preloads. The admin cardholder
   page has no @event, so the event is per item there.
 %>
-<% event = @event || item.primary_ledger&.event || item.primary_ledger&.card_grant&.event %>
+<% event = @event || item.primary_event %>
 <% if event.present? && !event.demo_mode? %>
   <% tags = @event ? item.tags.select { |tag| tag.event_id == @event.id } : item.tags %>
   <div class="flex flex-wrap order-last w-full tags ledger_item_<%= item.hashid %>_tags" style="gap: 0.25rem">
