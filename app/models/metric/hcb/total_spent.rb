@@ -27,12 +27,10 @@ class Metric
   module Hcb
     class TotalSpent < Metric
       include AppWide
+      include LedgerItems
 
       def calculate
-        CanonicalTransaction.included_in_stats
-                            .where(date: Date.new(Metric.year, 1, 1)..Date.new(Metric.year, 12, 31))
-                            .expense
-                            .sum(:amount_cents)
+        included_in_stats(items_this_year).where("ledger_items.amount_cents < 0").sum(:amount_cents)
       end
 
     end

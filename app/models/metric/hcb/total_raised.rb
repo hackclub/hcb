@@ -27,32 +27,25 @@ class Metric
   module Hcb
     class TotalRaised < Metric
       include AppWide
+      include LedgerItems
+
+      # Money coming in from outside: donations, invoices, check deposits, bank
+      # deposits and Stripe fee reimbursements, plus transfers from other
+      # organizations that are charged a fee (grants, mostly). Returned
+      # transfers and refunds net out on their own items, so they never show up
+      # here as money coming in.
+      REVENUE_TYPES = %w[Donation Invoice CheckDeposit FeeReimbursementGroup].freeze
 
       def calculate
-        result = ActiveRecord::Base.connection.execute(<<~SQL)
-          SELECT SUM(amount_cents) as amount_cents FROM "canonical_transactions"
-          LEFT JOIN "canonical_event_mappings" ON canonical_transactions.id = canonical_event_mappings.canonical_transaction_id
-          LEFT JOIN "events" ON canonical_event_mappings.event_id = events.id
-          LEFT JOIN "event_plans" ON event_plans.event_id = events.id AND event_plans.aasm_state = 'active'
-          LEFT JOIN "disbursements" ON canonical_transactions.hcb_code = CONCAT('HCB-500-', disbursements.id)
-          WHERE amount_cents > 0
-          AND date_part('year', date) = #{Metric.year}
-          #{::Event::Plan.that(:omit_stats).map(&:name).map { |p| "AND event_plans.type != '#{p}'" }.join(' ')}
-          AND (disbursements.id IS NULL or disbursements.should_charge_fee = true)
-          AND NOT (
-            canonical_transactions.hcb_code ILIKE 'HCB-300%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-310%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-350%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-400%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-401%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-600%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-601%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-710%' OR
-            canonical_transactions.hcb_code ILIKE 'HCB-712%'
-          )
-        SQL
-
-        result.first["amount_cents"]
+        included_in_stats(items_this_year)
+          .where("ledger_items.amount_cents > 0")
+          .where(<<~SQL.squish, REVENUE_TYPES)
+            ledger_items.linked_object_type IS NULL
+            OR ledger_items.linked_object_type IN (?)
+            OR (ledger_items.linked_object_type = 'Disbursement::Incoming'
+                AND EXISTS (SELECT 1 FROM disbursements WHERE disbursements.id = ledger_items.linked_object_id AND disbursements.should_charge_fee))
+          SQL
+          .sum(:amount_cents)
       end
 
     end

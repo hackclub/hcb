@@ -27,29 +27,10 @@ class Metric
   module Event
     class SpendingByMerchant < Metric
       include Subject
+      include LedgerItems
 
       def calculate
-        RawStripeTransaction.select(
-          "CASE
-             WHEN raw_stripe_transactions.stripe_transaction->'merchant_data'->>'name' SIMILAR TO '(SQ|GOOGLE|TST|RAZ|INF|PayUp|IN|INT|\\*)%'
-               THEN TRIM(UPPER(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'name'))
-             ELSE TRIM(UPPER(SPLIT_PART(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'name', '*', 1)))
-           END AS merchant_name",
-          "SUM(raw_stripe_transactions.amount_cents) * -1 AS amount_spent"
-        )
-                            .joins("LEFT JOIN canonical_transactions ct ON raw_stripe_transactions.id = ct.transaction_source_id AND ct.transaction_source_type = 'RawStripeTransaction'")
-                            .joins("LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id")
-                            .where("EXTRACT(YEAR FROM date_posted) = ?", Metric.year)
-                            .where("event_mapping.event_id = ?", event.id)
-                            .group(
-                              "CASE
-               WHEN raw_stripe_transactions.stripe_transaction->'merchant_data'->>'name' SIMILAR TO '(SQ|GOOGLE|TST|RAZ|INF|PayUp|IN|INT|\\*)%'
-                 THEN TRIM(UPPER(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'name'))
-               ELSE TRIM(UPPER(SPLIT_PART(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'name', '*', 1)))
-             END"
-                            )
-                            .order(Arel.sql("SUM(raw_stripe_transactions.amount_cents) * -1 DESC"))
-                            .each_with_object({}) { |item, hash| hash[item[:merchant_name]] = item[:amount_spent] }
+        spending_by_statement_name(organization_items(event))
       end
 
     end

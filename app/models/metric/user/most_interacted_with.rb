@@ -29,28 +29,23 @@ class Metric
       include Subject
 
       def calculate
-        query = <<~SQL
-          SELECT CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) as user_1, comments.user_id as user_2, COUNT(*) FROM "comments"
-          JOIN "hcb_codes" on commentable_type = 'HcbCode' and hcb_codes.id = commentable_id
-          LEFT JOIN "ach_transfers" on hcb_codes.hcb_code = CONCAT('HCB-300-', ach_transfers.id)
-          LEFT JOIN "checks" on hcb_codes.hcb_code = CONCAT('HCB-400-', checks.id)
-          LEFT JOIN "increase_checks" on hcb_codes.hcb_code = CONCAT('HCB-401-', increase_checks.id)
-          LEFT JOIN "disbursements" on hcb_codes.hcb_code = CONCAT('HCB-500-', disbursements.id)
-          LEFT JOIN "canonical_transactions" on hcb_codes.hcb_code = canonical_transactions.hcb_code
-          LEFT JOIN "raw_stripe_transactions" on canonical_transactions.transaction_source_type = 'RawStripeTransaction' and canonical_transactions.transaction_source_id = raw_stripe_transactions.id
-          LEFT JOIN "stripe_cardholders" on raw_stripe_transactions.stripe_transaction->>'cardholder' = stripe_cardholders.stripe_id
-          LEFT JOIN "paypal_transfers" on hcb_codes.hcb_code = CONCAT('HCB-350-', paypal_transfers.id)
-          WHERE
-              comments.created_at >= '#{Metric.year}-01-01'
-              AND CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) != '' AND CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) != CAST(comments.user_id as text)
-              AND (CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id) = '#{user.id}' OR comments.user_id = #{user.id})
-              AND comments.user_id != 2891 -- This is the HCB user for automated comments
-          GROUP BY CONCAT(ach_transfers.creator_id, checks.creator_id, increase_checks.user_id, disbursements.requested_by_id, stripe_cardholders.user_id, paypal_transfers.user_id), comments.user_id
-          ORDER BY COUNT(*) DESC
+        # Comments on transactions this user is behind, by others, and comments
+        # this user left on others' transactions. A transaction's ledger item
+        # knows who is behind it (its author), whatever kind of transaction it is.
+        query = ActiveRecord::Base.sanitize_sql([<<~SQL, { user_id: user.id, year_start: Time.utc(Metric.year), year_end: Time.utc(Metric.year + 1) }])
+          SELECT ledger_items.author_id AS user_1, comments.user_id AS user_2, COUNT(*)
+          FROM comments
+          JOIN hcb_codes ON comments.commentable_type = 'HcbCode' AND hcb_codes.id = comments.commentable_id
+          JOIN ledger_items ON ledger_items.id = hcb_codes.ledger_item_id
+          WHERE comments.created_at >= :year_start AND comments.created_at < :year_end
+            AND ledger_items.author_id != comments.user_id
+            AND (ledger_items.author_id = :user_id OR comments.user_id = :user_id)
+            AND comments.user_id != 2891 -- This is the HCB user for automated comments
+          GROUP BY ledger_items.author_id, comments.user_id
         SQL
 
         stats = ActiveRecord::Base.connection.execute(query).to_a.each_with_object({}) do |item, hash|
-          other_user_id = item["user_2"] == user.id ? item["user_1"].to_i : item["user_2"]
+          other_user_id = item["user_2"] == user.id ? item["user_1"] : item["user_2"]
           hash[other_user_id] = (hash[other_user_id] || 0) + item["count"]
         end
 

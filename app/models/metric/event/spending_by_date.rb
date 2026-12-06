@@ -27,20 +27,10 @@ class Metric
   module Event
     class SpendingByDate < Metric
       include Subject
+      include LedgerItems
 
       def calculate
-        CanonicalTransaction
-          .joins("LEFT JOIN canonical_event_mappings ON canonical_transactions.id = canonical_event_mappings.canonical_transaction_id")
-          .where("canonical_event_mappings.event_id = ? AND EXTRACT(YEAR FROM canonical_transactions.created_at) = ?", event.id, Metric.year)
-          .group("date(canonical_transactions.created_at)")
-          .select(
-            "date(canonical_transactions.created_at) AS transaction_date",
-            "SUM(CASE WHEN amount_cents < 0 THEN amount_cents * -1 ELSE 0 END) AS amount_spent",
-            "SUM(CASE WHEN amount_cents > 0 THEN amount_cents ELSE 0 END) AS amount_raised",
-            "SUM(amount_cents) AS net_amount"
-          )
-          .order("transaction_date ASC")
-          .each_with_object({}) { |item, hash| hash[item[:transaction_date]] = item[:net_amount] }
+        net_by_date(organization_items(event))
       end
 
     end

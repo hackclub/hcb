@@ -27,19 +27,10 @@ class Metric
   module Hcb
     class SpendingByCategory < Metric
       include AppWide
+      include LedgerItems
 
       def calculate
-        RawStripeTransaction.select(
-          "trim(upper(split_part(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'category', '*', 1))) AS category",
-          "(SUM(raw_stripe_transactions.amount_cents)) * -1 AS amount_spent"
-        )
-                            .joins("LEFT JOIN canonical_transactions ct ON raw_stripe_transactions.id = ct.transaction_source_id AND ct.transaction_source_type = 'RawStripeTransaction'")
-                            .where("EXTRACT(YEAR FROM date_posted) = ?", Metric.year)
-                            .group(
-                              "trim(upper(split_part(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'category', '*', 1)))"
-                            )
-                            .order(Arel.sql("SUM(raw_stripe_transactions.amount_cents) * -1 DESC"))
-                            .each_with_object({}) { |item, hash| hash[item[:category]] = item[:amount_spent] }
+        spending_by_category(items_this_year)
       end
 
     end

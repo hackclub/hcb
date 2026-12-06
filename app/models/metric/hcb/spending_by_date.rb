@@ -27,19 +27,10 @@ class Metric
   module Hcb
     class SpendingByDate < Metric
       include AppWide
+      include LedgerItems
 
       def calculate
-        CanonicalTransaction
-          .where("EXTRACT(YEAR FROM canonical_transactions.created_at) = ?", Metric.year)
-          .group("date(canonical_transactions.created_at)")
-          .select(
-            "date(canonical_transactions.created_at) AS transaction_date",
-            "SUM(CASE WHEN amount_cents < 0 THEN amount_cents * -1 ELSE 0 END) AS amount_spent",
-            "SUM(CASE WHEN amount_cents > 0 THEN amount_cents ELSE 0 END) AS amount_raised",
-            "SUM(amount_cents) AS net_amount"
-          )
-          .order("transaction_date ASC")
-          .each_with_object({}) { |item, hash| hash[item[:transaction_date]] = item[:net_amount] }
+        net_by_date(items_this_year)
       end
 
     end

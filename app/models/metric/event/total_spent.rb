@@ -27,9 +27,10 @@ class Metric
   module Event
     class TotalSpent < Metric
       include Subject
+      include LedgerItems
 
       def calculate
-        TransactionGroupingEngine::Transaction::All.new(event_id: self.event.id, expenses: true, start_date: Date.new(Metric.year, 1, 1), end_date: Date.new(Metric.year, 12, 31)).sum.abs
+        organization_items(event).where("ledger_items.amount_cents < 0").sum(:amount_cents).abs
       end
 
     end
