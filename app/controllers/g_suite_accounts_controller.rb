@@ -132,7 +132,7 @@ class GSuiteAccountsController < ApplicationController
   def bulk_upload
     authorize @g_suite, :bulk_upload_accounts?
 
-    unless params[:csv_file].present?
+    unless params[:csv_file].respond_to?(:read)
       flash.now[:error] = "Please select a CSV file to upload"
       render :bulk_upload_form, status: :unprocessable_content
       return

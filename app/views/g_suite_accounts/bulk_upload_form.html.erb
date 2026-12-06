@@ -60,7 +60,7 @@
 
     <div class="flex items-center justify-between mt3">
       <%= link_to "Cancel", event_g_suite_overview_path(event_id: @event.slug), class: "btn" %>
-      <%= form.submit "Upload and create accounts", class: "btn bg-success" %>
+      <%= form.submit "Upload and create accounts", class: "btn bg-success", data: { turbo_confirm: "Create an account for every row in this CSV? Each account's password will be emailed to its backup email." } %>
     </div>
   <% end %>
 </div>
