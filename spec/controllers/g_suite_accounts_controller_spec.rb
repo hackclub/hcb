@@ -123,7 +123,7 @@ RSpec.describe GSuiteAccountsController do
       end
 
       it "is not authorized once the domain is revoked" do
-        GSuite::Revocation.create!(g_suite:, reason: :invalid_dns, aasm_state: "revoked")
+        GSuite::Revocation.create!(g_suite:, reason: :invalid_dns).mark_revoked!
 
         expect { upload! }.not_to have_enqueued_job(GSuite::BulkCreateAccountsJob)
         expect(flash[:error]).to eq("You are not authorized to perform this action.")
