@@ -24,6 +24,10 @@ RSpec.describe StripeCardService::Replace do
     allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |stripe_card|
       stripe_card.stripe_status = stripe_statuses.fetch(stripe_card.stripe_id, stripe_card.stripe_status)
       stripe_card.initially_activated = true if stripe_card.stripe_status == "active"
+      stripe_card.stripe_brand ||= "Visa"
+      stripe_card.stripe_exp_month ||= 12
+      stripe_card.stripe_exp_year ||= Date.current.year + 3
+      stripe_card.last4 ||= "4242"
       stripe_card
     end
   end
