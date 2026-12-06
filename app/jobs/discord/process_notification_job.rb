@@ -19,6 +19,10 @@ module Discord
 
     def perform(public_activity_id, attempt: 1)
       @activity = PublicActivity::Activity.find(public_activity_id)
+      # Card issue/freeze/unfreeze/cancel are about one person's card, not the
+      # org's money, and would post the cardholder and card digits to Discord.
+      return if @activity.key.start_with?("stripe_card.")
+
       @event = @activity.event
       return if @event.discord_channel_id.blank?
 

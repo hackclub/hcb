@@ -239,4 +239,48 @@ RSpec.describe StripeCardsController do
       expect(card.reload.last_frozen_by).to eq(User.system_user)
     end
   end
+
+  describe "card activities" do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    before do
+      allow(StripeService::Issuing::Card).to receive(:update)
+    end
+
+    def stub_stripe_status(status)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |card|
+        card.stripe_status = status
+        card
+      end
+    end
+
+    def card_activity(card)
+      PublicActivity::Activity.where(trackable: card).sole
+    end
+
+    it "credits the manager who cancelled someone's card" do
+      setup_context => { card:, event:, user: cardholder }
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create_session(manager, verified: true)
+      stub_stripe_status("canceled")
+
+      post(:cancel, params: { id: card.id })
+
+      expect(card_activity(card)).to have_attributes(key: "stripe_card.cancelled", owner: manager, recipient: cardholder, event_id: event.id)
+    end
+
+    it "credits the cardholder who unfroze their card" do
+      setup_context => { card:, event:, user: cardholder }
+      card.update!(stripe_status: "inactive", last_frozen_by: cardholder)
+      create_session(cardholder, verified: true)
+      stub_stripe_status("active")
+
+      post(:defrost, params: { id: card.id })
+
+      expect(card_activity(card)).to have_attributes(key: "stripe_card.defrosted", owner: cardholder, recipient: cardholder, event_id: event.id)
+    end
+  end
 end
