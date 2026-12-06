@@ -1040,6 +1040,9 @@ Rails.application.routes.draw do
     get "google_workspace", to: "events#g_suite_overview", as: :g_suite_overview
     post "g_suite_create"
     put "g_suite_verify"
+    get "google_workspace/bulk_upload", to: "g_suite_accounts#bulk_upload_form", as: :g_suite_accounts_bulk_upload
+    post "google_workspace/bulk_upload", to: "g_suite_accounts#bulk_upload"
+    get "google_workspace/bulk_upload_template", to: "g_suite_accounts#bulk_upload_template", as: :g_suite_accounts_bulk_upload_template
     get "emburse_cards", to: "events#emburse_card_overview", as: :emburse_cards_overview
     get "cards", to: "events#card_overview", as: :cards_overview
     get "cards/new", to: "stripe_cards#new"

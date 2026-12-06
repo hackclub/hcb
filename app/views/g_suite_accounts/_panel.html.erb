@@ -1,6 +1,16 @@
 <%# locals: () %>
 
-<h2 class="mt0 mb0">Your accounts</h2>
+<div class="flex items-center justify-between">
+  <h2 class="mt0 mb0">Your accounts</h2>
+  <% if policy(@g_suite).bulk_upload_accounts? %>
+    <% admin_tool("p1", "span") do %>
+      <%= link_to event_g_suite_accounts_bulk_upload_path(@event), class: "btn btn-small" do %>
+        <%= inline_icon "share" %>
+        Upload CSV
+      <% end %>
+    <% end %>
+  <% end %>
+</div>
 
 <% if @g_suite.accounts.any? %>
   <% if organizer_signed_in? %>
