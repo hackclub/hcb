@@ -252,7 +252,7 @@ module Reimbursement
       when IncreaseCheck
         return "check"
       when WiseTransfer
-        return "Wise transfer"
+        return "local bank transfer"
       when Wire
         return "international wire"
       end

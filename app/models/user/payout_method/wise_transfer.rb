@@ -35,19 +35,19 @@ class User
       end
 
       def icon
-        "wise"
+        "bank-account"
       end
 
       def name
-        "a Wise transfer"
+        "a local bank transfer"
       end
 
       def human_kind
-        "Wise transfer"
+        "local bank transfer"
       end
 
       def title_kind
-        "Wise Transfer"
+        "Local Bank Transfer"
       end
 
     end
