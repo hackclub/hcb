@@ -99,6 +99,50 @@ RSpec.describe WiseTransfer do
     end
   end
 
+  describe "#recipient_birthday" do
+    def birthday_errors(recipient_birthday)
+      instance = build_instance(recipient_birthday:)
+      instance.validate
+      instance.errors[:recipient_birthday]
+    end
+
+    it "is required on a new transfer" do
+      expect(birthday_errors(nil)).to include("can't be blank")
+    end
+
+    it "must be a real date" do
+      expect(birthday_errors("13/45/1990")).to include("must be a valid date in MM/DD/YYYY format")
+    end
+
+    it "can't be in the future" do
+      expect(birthday_errors(1.year.from_now.strftime("%m/%d/%Y"))).to include("can't be in the future")
+    end
+
+    it "accepts MM/DD/YYYY and the ISO dates older payout methods hold" do
+      expect(birthday_errors("01/15/1990")).to be_empty
+      expect(birthday_errors("1990-01-15")).to be_empty
+    end
+
+    it "doesn't stop a transfer sent before it was required from being saved" do
+      transfer = described_class.create!(
+        event: create(:event),
+        user: create(:user),
+        amount_cents: 100_00,
+        currency: "GBP",
+        recipient_country: "GB",
+        recipient_name: "Fiona Hackworth",
+        recipient_email: "fiona@example.com",
+        payment_for: "Speaker fee",
+        recipient_birthday: "01/15/1990",
+        quoted_usd_amount_cents: 130_00 # skips generate_quote!, which needs a live exchange rate
+      )
+      transfer.recipient_birthday = nil
+      transfer.save!(validate: false)
+
+      expect(transfer.reload.update(payment_for: "Speaker fee and travel")).to be(true)
+    end
+  end
+
   describe "unsupported recipients" do
     it "rejects new CNY transfers" do
       instance = build_instance(currency: "CNY", account_type: "unionpay")
@@ -118,6 +162,7 @@ RSpec.describe WiseTransfer do
         recipient_name: "Fiona Hackworth",
         recipient_email: "fiona@example.com",
         payment_for: "Event venue",
+        recipient_birthday: "01/15/1990",
         quoted_usd_amount_cents: 14_00, # skips generate_quote!, which needs a live exchange rate
         allow_unsupported_recipient: true
       )
@@ -145,6 +190,7 @@ RSpec.describe WiseTransfer do
         recipient_name: "Fiona Hackworth",
         recipient_email: "fiona@example.com",
         payment_for: "Reimbursement for Test Report.",
+        recipient_birthday: "01/15/1990",
         # Set so the after_create hook skips generate_quote!, which would
         # otherwise reach for a live exchange rate.
         quoted_usd_amount_cents: 130_00,
@@ -214,6 +260,7 @@ RSpec.describe WiseTransfer do
         recipient_name: "Fiona Hackworth",
         recipient_email: "fiona@example.com",
         payment_for: "Reimbursement for Test Report.",
+        recipient_birthday: "01/15/1990",
         # Set so the after_create hook skips generate_quote!, which would
         # otherwise reach for a live exchange rate.
         quoted_usd_amount_cents: 130_00,
@@ -255,6 +302,7 @@ RSpec.describe WiseTransfer do
         recipient_name: "Recipient",
         recipient_email: "recipient@example.com",
         payment_for: "Speaker fee",
+        recipient_birthday: "01/15/1990",
         # Set so the after_create hook skips generate_quote!, which would
         # otherwise reach for a live exchange rate.
         quoted_usd_amount_cents: 130_00,
