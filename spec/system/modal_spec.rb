@@ -18,6 +18,9 @@ RSpec.describe "Modals", type: :system do
   def expect_closed(selector) = expect(page).to have_no_css("#{selector}[open]", visible: :all)
   # What it's animating right now, as CSS transitions
   def transitions(selector) = evaluate_script("document.querySelector(arguments[0]).getAnimations().map(a => a.transitionProperty)", selector)
+  # The open SweetAlert's own button. Unscoped, "OK" also matches the user menu
+  # whenever the user's initials are OK, from its avatar's alt text.
+  def click_alert_button(text) = within(".swal-overlay--show-modal") { click_on text }
 
   before do
     create(:event, organizers: [user])
@@ -317,10 +320,10 @@ RSpec.describe "Modals", type: :system do
       click_on "Open outer"
       expect_open("#outer")
       execute_script("swal('Saved!').then(() => swal('Again!'))")
-      click_on "OK"
+      click_alert_button "OK"
 
       expect(page).to have_css(".swal-overlay--show-modal", text: "Again!")
-      click_on "OK"
+      click_alert_button "OK"
       expect(open_modals).to eq(["outer"])
     end
 
@@ -329,7 +332,7 @@ RSpec.describe "Modals", type: :system do
       expect_open("#outer")
 
       execute_script("swal('Saved!')")
-      click_on "OK"
+      click_alert_button "OK"
 
       expect(page).to have_no_css(".swal-overlay--show-modal")
       expect(open_modals).to eq(["outer"])
