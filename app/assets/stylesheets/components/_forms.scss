@@ -46,6 +46,13 @@ textarea {
   &::-moz-placeholder {
     color: map-get($palette, divider);
   }
+
+  // A typed date the date range picker kept but can't use
+  // (a shadow as well: dark mode sets the border's colour more specifically)
+  &[aria-invalid='true'] {
+    border-color: map-get($palette, primary);
+    box-shadow: 0 0 0 1px map-get($palette, primary);
+  }
 }
 .input--sm,
 .input-group.input--sm input {
@@ -100,6 +107,13 @@ textarea {
   &:has(input:disabled) {
     cursor: no-drop;
     color: map-get($palette, slate);
+  }
+
+  // A typed date that can't be used. The border is the group's, so it's the
+  // date that's marked (underlined: dark mode and modals set the colour).
+  & input[aria-invalid='true'] {
+    box-shadow: none;
+    text-decoration: underline wavy map-get($palette, primary);
   }
 }
 

@@ -71,6 +71,26 @@ RSpec.describe "Contractor invoice period", type: :system do
     expect(start_input.evaluate_script("this.validationMessage")).to eq("Pick a date on or after #{position.start_date.iso8601}.")
   end
 
+  it "keeps a typed end that's before the start, with a message, until the start is fixed" do
+    start_input.fill_in(with: Date.current.iso8601)
+    end_input.fill_in(with: (Date.current - 2.days).iso8601)
+
+    expect(start_input.value).to eq(Date.current.iso8601)
+    expect(end_input.value).to eq((Date.current - 2.days).iso8601)
+    expect(end_input.evaluate_script("this.validationMessage")).to eq("Pick an end date on or after #{Date.current.iso8601}.")
+    expect(page).to have_css("input[aria-label='End date'][aria-invalid='true']")
+
+    start_input.fill_in(with: (Date.current - 3.days).iso8601)
+
+    expect(end_input.value).to eq((Date.current - 2.days).iso8601)
+    expect(page).to have_css("input[aria-label='End date'][aria-invalid='false']")
+    expect(end_input.evaluate_script("this.validationMessage")).to eq("")
+  end
+
+  it "doesn't point out an empty required date before it's submitted" do
+    expect(page).to have_css("input[aria-label='Start date'][aria-invalid='false']:not([title])")
+  end
+
   it "closes only the calendar on Escape" do
     start_input.click
     expect(page).to have_css("[role=dialog].menu__content")
