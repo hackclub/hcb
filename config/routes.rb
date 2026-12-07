@@ -612,6 +612,7 @@ Rails.application.routes.draw do
       post "submit"
       post "update_currency"
       post "update_payout_method"
+      get "payout_methods"
       post "draft"
       get "wise_transfer_quote"
       get "wise_transfer_breakdown"

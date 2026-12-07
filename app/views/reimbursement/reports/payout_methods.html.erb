@@ -1,0 +1,3 @@
+<%= turbo_frame_tag "report_payout_methods", target: "_top" do %>
+  <%= render "users/payout_methods_list", user: @report.user, legal_entity: @report.user.personal_legal_entity, inline_edit: true %>
+<% end %>

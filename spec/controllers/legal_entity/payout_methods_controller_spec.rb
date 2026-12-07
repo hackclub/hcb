@@ -16,6 +16,25 @@ RSpec.describe LegalEntity::PayoutMethodsController do
     create_session(user, verified: true)
   end
 
+  describe "failed inline update" do
+    render_views
+
+    it "replaces only the submitted edit form and preserves its attempted values" do
+      method = create(:legal_entity_payout_method, legal_entity:)
+
+      patch :update, format: :turbo_stream, params: {
+        id: method.id, inline_payout_edit: "1", user_id: user.id,
+        user: { payout_method_name: "Tried nickname", payout_method_ach_transfer: { account_number: "invalid", routing_number: "" } }
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(response.body).to include(%(target="payout_method_form_#{method.id}"), %(id="payout_method_form_#{method.id}"),
+                                       "Tried nickname", "Account number must be only numbers")
+      expect(method.reload).not_to be_archived
+    end
+  end
+
   describe "#create" do
     render_views
 

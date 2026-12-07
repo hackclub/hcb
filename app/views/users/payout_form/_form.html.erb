@@ -1,5 +1,5 @@
-<%# locals: (user:, legal_entity: nil, editing: nil, creating: nil, attempted: nil, embedded: false, title: nil, required: false, form_id: nil) %>
-<% payout_method = editing ? editing.details : attempted&.details %>
+<%# locals: (user:, legal_entity: nil, editing: nil, creating: nil, attempted: nil, embedded: false, title: nil, required: false, form_id: nil, inline_edit: false) %>
+<% payout_method = (attempted || editing)&.details %>
 <% form_class = "no-error-styling" %>
 <% form_class += " payout-form--managed" if editing %>
 <% if embedded %>
@@ -14,6 +14,10 @@
   <% form_opts.merge!(url: payout_methods_path, method: :post) if creating %>
   <%= form_with(**form_opts) do |form| %>
     <%= hidden_field_tag :user_id, user.id %>
+    <% if inline_edit %>
+      <%= hidden_field_tag :inline_payout_edit, "1" %>
+      <%= render "users/payout_form/errors", messages: attempted.error_messages if attempted %>
+    <% end %>
     <% if creating && legal_entity %>
       <%= hidden_field_tag :legal_entity_id, legal_entity.id %>
     <% end %>

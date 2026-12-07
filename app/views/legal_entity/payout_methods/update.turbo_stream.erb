@@ -1,0 +1,2 @@
+<% form_id = "payout_method_form_#{@payout_method.id}" %>
+<%= turbo_stream.replace form_id, partial: "users/payout_form/form", locals: { user: @user, editing: @payout_method, attempted: @attempted, form_id:, inline_edit: true } %>

@@ -93,6 +93,11 @@ module Reimbursement
 
     end
 
+    def payout_methods
+      authorize @report, :manage_payout_methods?
+      render layout: false
+    end
+
     def wise_transfer_quote
       authorize @report
 

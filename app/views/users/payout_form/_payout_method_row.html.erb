@@ -1,4 +1,4 @@
-<%# locals: (user:, payout_method:, locking_reports: [], sole_method: false, initial_row_id: payout_method.id.to_s) %>
+<%# locals: (user:, payout_method:, locking_reports: [], sole_method: false, inline_edit: false, initial_row_id: payout_method.id.to_s) %>
 <%# herb:slots client %>
 <%# The list binds `selected_row` so only one row is open at a time. %>
 <%# herb:state (selected_row: "", row_id: initial_row_id) %>
@@ -92,7 +92,7 @@
     <% end %>
   <% else %>
     <div style="padding: 0 20px 20px;" hidden="<%= selected_row != row_id %>">
-      <%= render "users/payout_form/form", user:, editing: payout_method, form_id: %>
+      <%= render "users/payout_form/form", user:, editing: payout_method, form_id:, inline_edit: %>
     </div>
   <% end %>
 </div>

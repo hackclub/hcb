@@ -1,4 +1,4 @@
-<%# locals: (user:, legal_entity:, attempted: nil, initial_row: (attempted&.persisted? && (attempted.errors.any? || attempted.details&.errors&.any?) ? attempted.id.to_s : "")) %>
+<%# locals: (user:, legal_entity:, attempted: nil, inline_edit: false, initial_row: (attempted&.persisted? && (attempted.errors.any? || attempted.details&.errors&.any?) ? attempted.id.to_s : "")) %>
 <%# herb:slots client %>
 <%# The id of the row whose edit form is open, or "". A row whose save failed starts open.
     It's reset before Turbo caches the page, so a restored snapshot matches the seed. %>
@@ -27,7 +27,7 @@
       <div class="payout-methods__rows">
         <% methods.each do |pm| %>
           <% errored_row = edit_error_id == pm.id %>
-          <%= render "users/payout_form/payout_method_row", user:, payout_method: (errored_row ? attempted : pm), locking_reports: locking_by_method[pm.id] || [], sole_method: methods.one?, state: { selected_row: selected_row } %>
+          <%= render "users/payout_form/payout_method_row", user:, payout_method: (errored_row ? attempted : pm), locking_reports: locking_by_method[pm.id] || [], sole_method: methods.one?, inline_edit:, state: { selected_row: selected_row } %>
         <% end %>
       </div>
     <% else %>

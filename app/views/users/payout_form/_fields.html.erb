@@ -20,7 +20,7 @@
 
 <div class="field" hidden="<%= selected_payout_method_type.blank? %>">
   <%= form.label :payout_method_name, "Nickname (optional)" %>
-  <%= form.text_field :payout_method_name, value: (editing || attempted)&.name, placeholder: "e.g. My Chase Bank Account", maxlength: 100 %>
+    <%= form.text_field :payout_method_name, value: (attempted || editing)&.name, placeholder: "e.g. My Chase Bank Account", maxlength: 100 %>
   <span class="muted">Give this method a name to tell it apart from your others.</span>
 </div>
 

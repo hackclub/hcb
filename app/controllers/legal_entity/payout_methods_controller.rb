@@ -49,6 +49,10 @@ class LegalEntity
       if service.run
         flash[:success] = "Payout method updated."
         redirect_back_or_to settings_payouts_path
+      elsif request.format.turbo_stream? && params[:inline_payout_edit] == "1"
+        @attempted = service.payout_method
+        @user = @payout_method.legal_entity.users.find_by(id: params[:user_id]) || current_user
+        render :update, status: :unprocessable_content
       else
         render_error_payout_settings(service.payout_method)
       end

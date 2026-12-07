@@ -47,6 +47,24 @@ RSpec.describe Reimbursement::ReportsController do
   describe "#show" do
     render_views
 
+    it "renders the payout selector but defers the payout management forms" do
+      owner = create(:user)
+      method = create(:legal_entity_payout_method, legal_entity: owner.personal_legal_entity)
+      report = create(:reimbursement_report, user: owner, legal_entity_payout_method: method)
+      create_session(owner, verified: true)
+
+      get :show, params: { id: report.id }
+
+      body = Nokogiri::HTML5(response.body)
+      frame = body.at_css("dialog#edit_payout turbo-frame#report_payout_methods")
+      expect(frame["src"]).to eq(reimbursement_report_payout_methods_path(report))
+      expect(frame["loading"]).to eq("lazy")
+      expect(frame["target"]).to eq("_top")
+      expect(frame.css("form")).to be_empty
+      expect(body.at_css("#add_payout_method_form")).to be_nil
+      expect(body.at_css("a[href='#{reimbursement_report_update_payout_method_path(report, legal_entity_payout_method_id: method.id)}']")).to be_present
+    end
+
     def header_badges(body)
       Nokogiri::HTML5(body).css("h3 .badge").map { |badge| badge.text.squish }
     end
@@ -122,6 +140,46 @@ RSpec.describe Reimbursement::ReportsController do
 
       expect(response).to have_http_status(:ok)
       expect(header_badges(response.body)).to eq(["Review Requested"])
+    end
+  end
+
+  describe "#payout_methods" do
+    render_views
+
+    let(:owner) { create(:user) }
+    let(:event) { create(:event) }
+    let(:report) { create(:reimbursement_report, user: owner, event:) }
+
+    it "serves the owner's add and edit forms in the matching frame" do
+      method = create(:legal_entity_payout_method, legal_entity: owner.personal_legal_entity)
+      create_session(owner, verified: true)
+
+      get :payout_methods, params: { report_id: report.id }
+
+      expect(response).to have_http_status(:ok)
+      frame = Nokogiri::HTML5(response.body).at_css("turbo-frame#report_payout_methods")
+      expect(frame.at_css("form#payout_method_form_#{method.id} input[name='inline_payout_edit']")["value"]).to eq("1")
+      expect(frame.at_css("#add_payout_method_form form")).to be_present
+    end
+
+    it "allows an admin to manage the report owner's methods" do
+      method = create(:legal_entity_payout_method, legal_entity: owner.personal_legal_entity, name: "Owner method")
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :payout_methods, params: { report_id: report.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(method.name)
+    end
+
+    it "does not give a report reader access to the payout editor" do
+      reader = create(:user)
+      create(:organizer_position, event:, user: reader, role: :reader)
+      create_session(reader, verified: true)
+
+      get :payout_methods, params: { report_id: report.id }
+
+      expect(response).to redirect_to(root_path)
     end
   end
 

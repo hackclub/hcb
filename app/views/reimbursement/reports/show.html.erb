@@ -306,8 +306,12 @@
 
 <%= render partial: "reimbursement/reports/conversation" %>
 
-<%= modal "Add payout information", id: "edit_payout" do %>
-  <%= render "users/payout_methods_list", user: @report.user, legal_entity: @report.user.personal_legal_entity %>
+<% if policy(@report).manage_payout_methods? %>
+  <%= modal "Add payout information", id: "edit_payout" do %>
+    <%= turbo_frame_tag "report_payout_methods", src: reimbursement_report_payout_methods_path(@report), loading: :lazy, target: "_top" do %>
+      <p class="muted">Loading payout methods…</p>
+    <% end %>
+  <% end %>
 <% end %>
 
 <%= modal "Wire transfer requirements", id: "wire_requirements" do %>

@@ -95,6 +95,10 @@ module Reimbursement
       (admin || creator) && record.can_change_payout_method?
     end
 
+    def manage_payout_methods?
+      admin || creator
+    end
+
     def admin_approve?
       admin && open
     end
