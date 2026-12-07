@@ -103,7 +103,8 @@ RSpec.describe PaymentsController do
   end
 
   describe "GET #show" do
-    let(:event) { create(:event, :with_positive_balance) }
+    let(:organizer) { create(:user) }
+    let(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
     let(:legal_entity) { create(:legal_entity, :business) }
     let(:payee) { create(:payee, event:, legal_entity:) }
     let(:payee_user) { create(:user) }
@@ -127,13 +128,24 @@ RSpec.describe PaymentsController do
       expect(response.body).to include(payment_comment)
     end
 
-    it "does not show comments attached to the payout hcb_code" do
-      wire.local_hcb_code.comments.create!(content: "wire hcb code comment", user: create(:user))
+    it "does not show the payee comments attached to the payout hcb_code" do
+      HcbCode.find_by!(hcb_code: wire.hcb_code).comments.create!(content: "wire hcb code comment", user: create(:user))
 
       get :show, params: { id: payment.hashid }
 
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("wire hcb code comment")
+    end
+
+    it "shows the organization comments from every payout alongside the payment's" do
+      HcbCode.find_by!(hcb_code: wire.hcb_code).comments.create!(content: "wire hcb code comment", user: create(:user))
+      create_session(organizer, verified: true)
+
+      get :show, params: { id: payment.hashid }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(payment_comment, "wire hcb code comment")
+      expect(response.body).to include("visible to #{ERB::Util.h(payee.display_name)}", "only visible to #{ERB::Util.h(event.name)}")
     end
   end
 end

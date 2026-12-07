@@ -496,8 +496,8 @@ class HcbCode < ApplicationRecord
     @outgoing_disbursement = Disbursement.find_by(id: hcb_i2)&.outgoing_disbursement
   end
 
-  # Overrides shared_commentable? in Commentable concern to avoid
-  # unnecessary database read
+  # Overrides shared_commentable? in Commentable concern to avoid loading
+  # disbursements; only payout codes read the database to find their payment
   def shared_commentable?
     outgoing_disbursement? || incoming_disbursement? || payment.present?
   end

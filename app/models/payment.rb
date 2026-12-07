@@ -149,6 +149,10 @@ class Payment < ApplicationRecord
     attempts.last&.payout
   end
 
+  def all_comments
+    Comment.where(commentable: [self, *attempts.filter_map { |attempt| attempt.payout&.local_hcb_code }]).order(:created_at)
+  end
+
   def popover_path
     Rails.application.routes.url_helpers.payment_path(id: hashid, frame: true)
   end
