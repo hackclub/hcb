@@ -128,6 +128,24 @@ RSpec.describe Reimbursement::ReportsController do
   describe "#edit" do
     render_views
 
+    it "preserves the ordered, non-demo organization options for admins" do
+      admin = create(:user, :make_admin)
+      event = create(:event, name: "Zebra organization")
+      create(:event, name: "Aardvark organization")
+      demo = create(:event, :demo_mode)
+      report = create(:reimbursement_report, event:)
+      create_session(admin, verified: true)
+
+      get :edit, params: { id: report.id }
+
+      options = Nokogiri::HTML5(response.body).css("select[name='reimbursement_report[event_id]'] option")
+      expect(options.reject { |option| option["value"].blank? }.map { |option| [option.text, option["value"]] }).to eq(
+        Event.not_demo_mode.reorder(Event::CUSTOM_SORT).map { |organization| [organization.name, organization.id.to_s] }
+      )
+      expect(options.find { |option| option["value"] == event.id.to_s }["selected"]).to be_present
+      expect(options.map { |option| option["value"] }).not_to include(demo.id.to_s)
+    end
+
     context "when the report is backed by a card grant" do
       it "disables the organization select and explains why" do
         admin = create(:user, :make_admin)
