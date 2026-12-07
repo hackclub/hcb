@@ -35,7 +35,8 @@ RSpec.describe "organizer_position_invites/show" do
 
       expect(body).to include("You have a pending contract for this organization.")
       expect(body).to include("The contract is still pending because you (#{signee.email}) haven't signed it yet.")
-      expect(body).to include("This is a fiscal sponsorship agreement between you and HCB. We need it signed before you can help manage this organization's funds.")
+      expect(body).to include("This is a fiscal sponsorship agreement between you and HCB.")
+      expect(body).to include('href="https://help.hcb.hackclub.com/en/articles/15409924-what-is-the-fiscal-sponsorship-agreement"')
     end
   end
 
