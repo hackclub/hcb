@@ -417,6 +417,26 @@ RSpec.describe Ledger, type: :model do
     end
   end
 
+  describe "#total_fee_payments_cents" do
+    it "counts paid HCB fees by ledger membership, not by the transaction's event mapping" do
+      ledger = create(:event).ledger
+      other_event = create(:event)
+      on_ledger = create(:canonical_transaction, amount_cents: -200)
+      elsewhere = create(:canonical_transaction, amount_cents: -400)
+      not_a_payment = create(:canonical_transaction, amount_cents: 800)
+
+      create(:canonical_event_mapping, canonical_transaction: on_ledger, event: ledger.event,
+                                       fee: build(:fee, event: ledger.event, reason: :hack_club_fee))
+      create(:canonical_event_mapping, canonical_transaction: elsewhere, event: other_event,
+                                       fee: build(:fee, event: other_event, reason: :hack_club_fee))
+      create(:canonical_event_mapping, canonical_transaction: not_a_payment, event: ledger.event,
+                                       fee: build(:fee, event: ledger.event, reason: :revenue))
+      on_ledger.canonical_event_mapping.update_columns(event_id: other_event.id)
+
+      expect(ledger.total_fee_payments_cents).to eq(200)
+    end
+  end
+
   describe "#fee_balance_cents" do
     it "returns 0 when the ledger has no event" do
       ledger = Ledger.new(primary: false)

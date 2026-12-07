@@ -109,7 +109,10 @@ class Ledger < ApplicationRecord
 
     @total_fee_payments_cents ||=
       begin
-        paid = canonical_transactions.includes(:fee).where(fee: { reason: "HACK CLUB FEE" }).sum(:amount_cents)
+        paid = CanonicalTransaction.where(ledger_item_id: mappings.select(:ledger_item_id))
+                                   .joins(:fee)
+                                   .where(fee: { reason: "HACK CLUB FEE" })
+                                   .sum(:amount_cents)
         in_transit = canonical_pending_transactions.bank_fee.unsettled.sum(:amount_cents)
 
         (paid + in_transit) * -1
