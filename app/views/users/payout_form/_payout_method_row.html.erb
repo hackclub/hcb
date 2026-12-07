@@ -1,4 +1,4 @@
-<%# locals: (user:, payout_method:, locking_reports: [], sole_method: false, inline_edit: false, initial_row_id: payout_method.id.to_s) %>
+<%# locals: (user:, payout_method:, attempted: nil, locking_reports: [], sole_method: false, defer_forms: false, inline_edit: false, initial_row_id: payout_method.id.to_s) %>
 <%# herb:slots client %>
 <%# The list binds `selected_row` so only one row is open at a time. %>
 <%# herb:state (selected_row: "", row_id: initial_row_id) %>
@@ -92,7 +92,13 @@
     <% end %>
   <% else %>
     <div style="padding: 0 20px 20px;" hidden="<%= selected_row != row_id %>">
-      <%= render "users/payout_form/form", user:, editing: payout_method, form_id:, inline_edit: %>
+      <% if defer_forms && !attempted %>
+        <%= turbo_frame_tag dom_id(payout_method, :edit_form), src: edit_payout_method_path(payout_method, user_id: user.id), loading: :lazy, target: "_top" do %>
+          <p class="muted">Loading payout form…</p>
+        <% end %>
+      <% else %>
+        <%= render "users/payout_form/form", user:, editing: payout_method, attempted:, form_id:, inline_edit: %>
+      <% end %>
     </div>
   <% end %>
 </div>

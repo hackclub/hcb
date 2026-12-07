@@ -15,6 +15,6 @@
           <% end %>
         </p>
       <% end %>
-      <%= render "users/payout_methods_list", user: @user, legal_entity: @legal_entity, attempted: @payout_method %>
+      <%= render "users/payout_methods_list", user: @user, legal_entity: @legal_entity, attempted: @payout_method, editing: @editing_payout_method, defer_forms: true, inline_edit: true %>
     </section>
 </turbo-frame>

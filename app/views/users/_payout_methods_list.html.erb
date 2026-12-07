@@ -1,4 +1,4 @@
-<%# locals: (user:, legal_entity:, attempted: nil, inline_edit: false, initial_row: (attempted&.persisted? && (attempted.errors.any? || attempted.details&.errors&.any?) ? attempted.id.to_s : "")) %>
+<%# locals: (user:, legal_entity:, attempted: nil, editing: nil, defer_forms: false, inline_edit: false, initial_row: editing&.id.to_s) %>
 <%# herb:slots client %>
 <%# The id of the row whose edit form is open, or "". A row whose save failed starts open.
     It's reset before Turbo caches the page, so a restored snapshot matches the seed. %>
@@ -10,8 +10,7 @@
        .includes(:event)
        .group_by(&:legal_entity_payout_method_id) : {} %>
 <% errored = attempted && (attempted.errors.any? || attempted.details&.errors&.any?) %>
-<% create_error = errored && attempted.new_record? %>
-<% edit_error_id = errored && attempted.persisted? ? attempted.id : nil %>
+<% create_error = errored && editing.nil? %>
 
 <div class="payout-methods" data-herb-reset="turbo:before-cache@document->selected_row">
   <div class="card p0 overflow-hidden">
@@ -26,8 +25,7 @@
     <% if methods.any? %>
       <div class="payout-methods__rows">
         <% methods.each do |pm| %>
-          <% errored_row = edit_error_id == pm.id %>
-          <%= render "users/payout_form/payout_method_row", user:, payout_method: (errored_row ? attempted : pm), locking_reports: locking_by_method[pm.id] || [], sole_method: methods.one?, inline_edit:, state: { selected_row: selected_row } %>
+          <%= render "users/payout_form/payout_method_row", user:, payout_method: pm, attempted: (attempted if editing == pm), locking_reports: locking_by_method[pm.id] || [], sole_method: methods.one?, defer_forms:, inline_edit:, state: { selected_row: selected_row } %>
         <% end %>
       </div>
     <% else %>
@@ -38,7 +36,13 @@
 
   </div>
 
-  <%= modal "Add method", id: "add_payout_method_modal", class: "py", data: { controller: "turbo-frame-modal", action: "turbo:submit-end->turbo-frame-modal#submitEnd" } do %>
-    <%= render "users/payout_form/add_method_form", user:, legal_entity:, attempted: (create_error ? attempted : nil) %>
+  <%= modal "Add method", id: "add_payout_method_modal", class: "py", open: create_error, data: { controller: "turbo-frame-modal", action: "turbo:submit-end->turbo-frame-modal#submitEnd" } do %>
+    <% if defer_forms && !create_error %>
+      <%= turbo_frame_tag "new_payout_method_form", src: new_payout_method_path(legal_entity_id: legal_entity.id, user_id: user.id), loading: :lazy, target: "_top" do %>
+        <p class="muted px-5">Loading payout form…</p>
+      <% end %>
+    <% else %>
+      <%= render "users/payout_form/add_method_form", user:, legal_entity:, attempted: (create_error ? attempted : nil) %>
+    <% end %>
   <% end %>
 </div>

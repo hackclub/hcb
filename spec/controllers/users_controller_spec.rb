@@ -6,6 +6,29 @@ RSpec.describe UsersController do
   include SessionSupport
   include TwilioSupport
 
+  describe "#edit_payout" do
+    render_views
+
+    it "shows the payout rows without rendering the add or edit forms" do
+      user = create(:user)
+      method = create(:legal_entity_payout_method, legal_entity: user.personal_legal_entity, name: "Savings")
+      create_session(user, verified: true)
+
+      get :edit_payout
+
+      body = Nokogiri::HTML5(response.body)
+      list = body.at_css(".payout-methods")
+      expect(list.text).to include("Savings")
+      expect(list.css("form")).to be_empty
+      expect(list.at_css("turbo-frame#new_payout_method_form[loading='lazy']")["src"]).to eq(
+        new_payout_method_path(legal_entity_id: user.personal_legal_entity.id, user_id: user.id)
+      )
+      expect(list.at_css("turbo-frame#edit_form_legal_entity_payout_method_#{method.id}[loading='lazy']")["src"]).to eq(
+        edit_payout_method_path(method, user_id: user.id)
+      )
+    end
+  end
+
   describe "#impersonate" do
     it "allows admins to switch to an impersonated session" do
       freeze_time do

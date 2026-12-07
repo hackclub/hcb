@@ -3,8 +3,21 @@
 
 class LegalEntity
   class PayoutMethodsController < ApplicationController
-    before_action :set_payout_method, only: [:update, :set_default, :archive]
-    before_action :require_unlocked_method, only: [:update, :archive]
+    before_action :set_payout_method, only: [:edit, :update, :set_default, :archive]
+    before_action :require_unlocked_method, only: [:edit, :update, :archive]
+
+    def new
+      @legal_entity = params[:legal_entity_id].present? ? manageable_legal_entities.find(params[:legal_entity_id]) : legal_entity
+      authorize LegalEntity::PayoutMethod.new(legal_entity: @legal_entity), :create?
+      @user = payout_form_user
+      render layout: false
+    end
+
+    def edit
+      authorize @payout_method, :update?
+      @user = payout_form_user
+      render layout: false
+    end
 
     def create
       authorize LegalEntity::PayoutMethod.new(legal_entity:), :create?
@@ -51,9 +64,10 @@ class LegalEntity
         redirect_back_or_to settings_payouts_path
       elsif request.format.turbo_stream? && params[:inline_payout_edit] == "1"
         @attempted = service.payout_method
-        @user = @payout_method.legal_entity.users.find_by(id: params[:user_id]) || current_user
+        @user = payout_form_user
         render :update, status: :unprocessable_content
       else
+        @editing_payout_method = @payout_method
         render_error_payout_settings(service.payout_method)
       end
     end
@@ -93,6 +107,10 @@ class LegalEntity
     end
 
     private
+
+    def payout_form_user
+      legal_entity.users.find_by(id: params[:user_id]) || current_user
+    end
 
     # Per-method, report-aware lock: editing or removing a method is blocked only
     # while a report using it is in-flight (submitted → approved). Adding a new

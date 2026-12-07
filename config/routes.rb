@@ -74,7 +74,7 @@ Rails.application.routes.draw do
     get "settings/address", to: "users#edit_address"
     get "settings/payouts", to: "users#edit_payout"
     get "settings/tax", to: "users#edit_tax"
-    resources :payout_methods, only: [:create, :update], controller: "legal_entity/payout_methods", path: "settings/payouts/methods" do
+    resources :payout_methods, only: [:new, :create, :edit, :update], controller: "legal_entity/payout_methods", path: "settings/payouts/methods" do
       member do
         patch :set_default
         patch :archive

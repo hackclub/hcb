@@ -16,6 +16,43 @@ RSpec.describe LegalEntity::PayoutMethodsController do
     create_session(user, verified: true)
   end
 
+  describe "loading payout forms" do
+    render_views
+
+    it "renders the add frame for the selected legal entity" do
+      get :new, params: { legal_entity_id: legal_entity.id }
+
+      expect(response).to have_http_status(:ok)
+      body = Nokogiri::HTML5(response.body)
+      expect(body.at_css("turbo-frame#new_payout_method_form form input[name='legal_entity_id']")["value"]).to eq(legal_entity.id.to_s)
+    end
+
+    it "renders only the requested edit form" do
+      method = create(:legal_entity_payout_method, legal_entity:)
+
+      get :edit, params: { id: method.id }
+
+      expect(response).to have_http_status(:ok)
+      body = Nokogiri::HTML5(response.body)
+      expect(body.at_css("turbo-frame form#payout_method_form_#{method.id} input[name='inline_payout_edit']")).to be_present
+      expect(body.css("form").size).to eq(1)
+    end
+
+    it "does not serve an edit form for a method the user cannot access" do
+      other = create(:legal_entity_payout_method)
+
+      get :edit, params: { id: other.id }
+
+      expect(response).to redirect_to(settings_payouts_path)
+    end
+
+    it "does not serve an add form for another user's legal entity" do
+      other = create(:user).personal_legal_entity
+
+      expect { get :new, params: { legal_entity_id: other.id } }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
   describe "failed inline update" do
     render_views
 
@@ -32,6 +69,28 @@ RSpec.describe LegalEntity::PayoutMethodsController do
       expect(response.body).to include(%(target="payout_method_form_#{method.id}"), %(id="payout_method_form_#{method.id}"),
                                        "Tried nickname", "Account number must be only numbers")
       expect(method.reload).not_to be_archived
+    end
+  end
+
+  describe "failed HTML update" do
+    render_views
+
+    it "renders the original row open with attempted values instead of loading another form" do
+      method = create(:legal_entity_payout_method, legal_entity:)
+      other = create(:legal_entity_payout_method, legal_entity:)
+
+      patch :update, params: {
+        id: method.id,
+        user: { payout_method_name: "Unsaved nickname", payout_method_ach_transfer: { account_number: "invalid", routing_number: "" } }
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      body = Nokogiri::HTML5(response.body)
+      form = body.at_css("form#payout_method_form_#{method.id}")
+      expect(form.parent).not_to have_attribute("hidden")
+      expect(form.at_css("input[name='user[payout_method_name]']")["value"]).to eq("Unsaved nickname")
+      expect(body.at_css("form#payout_method_form_#{other.id}")).to be_nil
+      expect(flash[:error]).to include("Account number must be only numbers")
     end
   end
 
