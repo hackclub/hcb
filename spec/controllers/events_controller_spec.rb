@@ -281,17 +281,25 @@ RSpec.describe EventsController do
         expect(badges.at_css(".list-badge[aria-label='1 comment']")).to be_present
       end
 
-      # The maximum_amount filter used to compile to a malformed `$and` query
-      # that raised Ledger::Query::Error inside the action (only Pundit was
-      # rescued), 500ing the page. Amount-range filtering itself is covered in
-      # the query spec.
-      it "accepts the maximum_amount filter without raising" do
-        item = create(:ledger_item, amount_cents: 100, datetime: Time.current)
-        Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      it "narrows the ledger to the clauses in the filters param" do
+        small = create(:ledger_item, custom_memo: "Small purchase", datetime: Time.current)
+        large = create(:ledger_item, custom_memo: "Large purchase", datetime: Time.current)
+        [small, large].each { |item| Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true) }
+        small.update_columns(amount_cents: -1_000, ct_count: 1)
+        large.update_columns(amount_cents: -90_000, ct_count: 1)
 
-        get(:ledger, params: { event_id: event.slug, maximum_amount: 500 })
+        filters = { maximum_amount: { amount_cents: { "$lte": 50_000, "$gte": -50_000 } } }
+        get(:ledger, params: { event_id: event.slug, filters: filters.to_json })
 
         expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Small purchase")
+        expect(response.body).not_to include("Large purchase")
+      end
+
+      it "rejects a filters param that isn't a valid query" do
+        get(:ledger, params: { event_id: event.slug, filters: { tag: { tag: { "$gt": 1 } } }.to_json })
+
+        expect(response).to have_http_status(:bad_request)
       end
 
       # The default status filter hides declined/failed/rejected/canceled/
