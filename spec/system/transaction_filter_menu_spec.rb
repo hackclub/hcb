@@ -141,13 +141,6 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_field("end", with: "2020-01-31")
   end
 
-  it "tells you the format to type" do
-    click_on "Date"
-
-    expect(page).to have_text("Dates are typed as YYYY-MM-DD")
-    expect(page).to have_css("input[name='start'][aria-describedby='ledger-date-filter-hint']")
-  end
-
   it "prefills the menu with the range already applied" do
     visit event_transactions_path(event, start: "2020-01-01", end: "2020-01-31")
     find("button[aria-label='Add filter']").click

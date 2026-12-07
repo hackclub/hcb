@@ -14,9 +14,7 @@
       data-date-range-picker-initial-start-value="<%= start_date %>"
       data-date-range-picker-initial-end-value="<%= end_date %>"
       data-date-range-picker-name-start-value="start"
-      data-date-range-picker-name-end-value="end"
-      data-date-range-picker-describedby-value="ledger-date-filter-hint"></div>
-    <p id="ledger-date-filter-hint" class="muted text-xs mt0 mb1">Dates are typed as YYYY-MM-DD. Either can be left blank.</p>
+      data-date-range-picker-name-end-value="end"></div>
   </fieldset>
 
   <% request.query_parameters.except(:start, :end).each do |key, value| %>

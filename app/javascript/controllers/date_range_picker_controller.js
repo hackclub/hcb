@@ -11,8 +11,6 @@ export default class extends Controller {
     nameEnd: String,
     idStart: String,
     idEnd: String,
-    // The id of a hint for both fields (the format to type, say)
-    describedby: String,
     min: String,
     max: String,
     // A later limit for the start only, like a contract that can't start too far out
@@ -872,10 +870,7 @@ export default class extends Controller {
       // The ARIA date picker pattern: a combobox that opens a dialog
       role: popover ? 'combobox' : null,
       'aria-haspopup': popover ? 'dialog' : null,
-      'aria-describedby':
-        [popover && `${this.calendarId}-hint`, this.describedbyValue]
-          .filter(Boolean)
-          .join(' ') || null,
+      'aria-describedby': popover ? `${this.calendarId}-hint` : null,
       'aria-expanded': popover ? 'false' : null,
       'aria-controls': popover ? this.calendarId : null,
     }
@@ -902,7 +897,7 @@ export default class extends Controller {
         ${popover ? `<span id="${this.calendarId}-hint" class="sr-only">Type a date as YYYY-MM-DD, or press Down Arrow to choose from a calendar.</span>` : ''}
 
         <div data-role="calendar" ${popover ? `id="${this.calendarId}" role="dialog" aria-label="Choose dates" class="menu__content menu__content--2 date-range-calendar"` : ''}>
-          <div class="flex items-center justify-between pb-2 px-1">
+          <div class="flex items-center justify-between gap-2 pb-2">
             <button type="button" data-role="prev-month" class="pop disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Previous month">←</button>
             <div data-role="month-title" class="text-base font-[700] whitespace-nowrap" aria-live="polite"></div>
             <button type="button" data-role="next-month" class="pop disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Next month">→</button>
