@@ -50,23 +50,29 @@ RSpec.describe "Transaction filter menu", type: :system do
     fill_in "end", with: "2020-01-31"
     click_on "Filter transactions"
 
-    expect(page).to have_current_path(event_transactions_path(event, commit: "Filter transactions", start: "2020-01-01", end: "2020-01-31"))
+    expect(page).to have_current_path(/end=2020-01-31&start=2020-01-01/)
     expect(page).to have_no_text("SMALL COFFEE")
+  end
+
+  # The picker's label for a day, e.g. "Saturday, December 5, 2026"
+  def day_button(date)
+    find("button[aria-label='#{date.strftime('%A, %B %-d, %Y')}']")
   end
 
   it "filters the ledger by days picked on the calendar" do
     click_on "Date"
-    first_of_month = Date.current.beginning_of_month
+    # The browser's month, which isn't always the server's
+    first_of_month = Date.strptime(page.evaluate_script("(d => `${d.getFullYear()}-${d.getMonth() + 1}-1`)(new Date())"), "%Y-%m-%d")
 
-    find("button[aria-label='#{first_of_month.strftime('%a %b %d %Y')}']").click
-    find("button[aria-label='#{(first_of_month + 1).strftime('%a %b %d %Y')}']").click
+    day_button(first_of_month).click
+    day_button(first_of_month + 1).click
 
     expect(page).to have_css("button[aria-pressed='true']", count: 2)
     expect(page).to have_field("start", with: first_of_month.iso8601)
     expect(page).to have_field("end", with: (first_of_month + 1).iso8601)
     click_on "Filter transactions"
 
-    expect(page).to have_current_path(event_transactions_path(event, commit: "Filter transactions", start: first_of_month.iso8601, end: (first_of_month + 1).iso8601))
+    expect(page).to have_current_path(/end=#{(first_of_month + 1).iso8601}&start=#{first_of_month.iso8601}/)
   end
 
   it "keeps a half-typed date with a message instead of submitting it on Enter" do
@@ -91,6 +97,52 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_field("start", with: "2024-05-01")
     expect(page).to have_field("end", with: "2024-04-01")
     expect(find_field("end").evaluate_script("this.validationMessage")).to eq("Pick an end date on or after 2024-05-01.")
+  end
+
+  it "keeps the end with a message when a later start is typed after it" do
+    click_on "Date"
+
+    fill_in "end", with: "2024-05-01"
+    fill_in "start", with: "2024-05-10"
+    click_on "Filter transactions"
+
+    expect(page).to have_current_path(event_transactions_path(event))
+    expect(page).to have_field("end", with: "2024-05-01")
+    expect(page).to have_css("input[name='end'][aria-invalid='true']")
+    expect(find_field("end").evaluate_script("this.validationMessage")).to eq("Pick an end date on or after 2024-05-10.")
+  end
+
+  it "uses a kept end again once the start is fixed" do
+    click_on "Date"
+
+    fill_in "start", with: "2024-05-10"
+    fill_in "end", with: "2024-05-01"
+    fill_in "start", with: "2024-04-29"
+    find_field("end").click # leaves the start
+
+    expect(page).to have_css("input[name='end'][aria-invalid='false']")
+    expect(page).to have_css("button[aria-pressed='true']", count: 3)
+    click_on "Filter transactions"
+
+    expect(page).to have_current_path(/end=2024-05-01&start=2024-04-29/)
+  end
+
+  it "opens on the month of a filter with only an end, and keeps it when a start is picked" do
+    visit event_transactions_path(event, end: "2020-01-31")
+    find("button[aria-label='Add filter']").click
+
+    expect(page).to have_text("January 2020")
+    day_button(Date.new(2020, 1, 30)).click
+
+    expect(page).to have_field("start", with: "2020-01-30")
+    expect(page).to have_field("end", with: "2020-01-31")
+  end
+
+  it "tells you the format to type" do
+    click_on "Date"
+
+    expect(page).to have_text("Dates are typed as YYYY-MM-DD")
+    expect(page).to have_css("input[name='start'][aria-describedby='ledger-date-filter-hint']")
   end
 
   it "prefills the menu with the range already applied" do

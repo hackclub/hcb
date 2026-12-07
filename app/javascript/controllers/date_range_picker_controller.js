@@ -11,18 +11,18 @@ export default class extends Controller {
     nameEnd: String,
     idStart: String,
     idEnd: String,
+    // The id of a hint for both fields (the format to type, say)
+    describedby: String,
     min: String,
     max: String,
     required: Boolean,
     disabled: Boolean,
-    // "inline" renders the calendar in place (used in filter menus);
-    // "popover" shows it under the inputs on focus (used in forms).
+    // "inline" renders the calendar in place (inside a menu, say);
+    // "popover" shows it under the inputs on focus.
     mode: { type: String, default: 'inline' },
+    // The picker's own Filter button, which navigates with the range. Turn it
+    // off when a form submits the fields instead (see #keepsTyped).
     filterButton: { type: Boolean, default: true },
-    // Keep a typed date that can't be used, with a message on submit, instead
-    // of dropping it. Always on in popover mode; set it for an inline picker
-    // inside a form that its own button submits (Enter submits without a blur).
-    keepTyped: Boolean,
   }
 
   connect() {
@@ -32,7 +32,7 @@ export default class extends Controller {
     this.end = this.#clampDay(this.#parseDate(this.initialEndValue))
     this.hovered = null
     // Opens on a month with days you can pick
-    this.view = this.#clampToBounds(this.start || new Date())
+    this.view = this.#clampToBounds(this.start || this.end || new Date())
     this.typedStart = this.#formatDate(this.start)
     this.typedEnd = this.#formatDate(this.end)
     this.calendarId = `date-range-picker-${Math.random().toString(36).slice(2)}`
@@ -48,9 +48,11 @@ export default class extends Controller {
     return this.modeValue === 'popover'
   }
 
-  // See the keepTyped value
+  // With its own Filter button, the picker drops a typed date it can't use.
+  // Without one, a form submits the fields (Enter does so without a blur), so
+  // the date is kept, to be fixed, with a message that blocks submitting it.
   get #keepsTyped() {
-    return this.#isPopover || this.keepTypedValue
+    return !this.filterButtonValue
   }
 
   get #isOpen() {
@@ -141,11 +143,28 @@ export default class extends Controller {
     input.setCustomValidity(message)
   }
 
+  // Shows which kept date can't be used once it's been left, ahead of the
+  // browser's message on submit. Not while it's still being typed.
+  #markInvalid() {
+    for (const input of [this.$typedStart, this.$typedEnd]) {
+      this.#validate(input)
+      if (!this.#keepsTyped) continue
+      input.setAttribute('aria-invalid', input.validity.customError)
+      input.title = input.validationMessage
+    }
+  }
+
+  // A kept end that the start ruled out (see #commitTyped) may be usable again
+  #adoptKeptEnd() {
+    if (!this.#keepsTyped || this.end) return
+    const end = this.#clampDay(this.#parseDate(this.$typedEnd.value))
+    if (end && !(this.start && this.#isBefore(end, this.start))) this.end = end
+  }
+
   #syncInputs() {
     this.$typedStart.value = this.typedStart = this.#formatDate(this.start)
     this.$typedEnd.value = this.typedEnd = this.#formatDate(this.end)
-    this.#validate(this.$typedStart)
-    this.#validate(this.$typedEnd)
+    this.#markInvalid()
   }
 
   #focusDay(day) {
@@ -205,7 +224,8 @@ export default class extends Controller {
     if (!dateString) return null
     const trimmed = String(dateString).trim()
 
-    let match = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+    // Years from 1000: `new Date(99, …)` is 1999
+    let match = trimmed.match(/^([1-9]\d{3})-(\d{1,2})-(\d{1,2})$/)
     if (match) {
       const [, year, monthStr, dayStr] = match
       const month = +monthStr - 1
@@ -216,7 +236,7 @@ export default class extends Controller {
         : null
     }
 
-    match = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+    match = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/([1-9]\d{3})$/)
     if (match) {
       const [, monthStr, dayStr, year] = match
       const month = +monthStr - 1
@@ -284,6 +304,8 @@ export default class extends Controller {
         // The end's message depends on the start
         this.#validate(this.$typedStart)
         this.#validate(this.$typedEnd)
+        input.removeAttribute('aria-invalid')
+        input.removeAttribute('title')
         this.#openPopover()
       })
       input.addEventListener('blur', () => this.#commitTyped(which))
@@ -339,8 +361,7 @@ export default class extends Controller {
       this.$calendar.addEventListener('focusout', this.#closeIfFocusLeft)
     }
     // A saved date can be outside the contract after it changes
-    this.#validate(this.$typedStart)
-    this.#validate(this.$typedEnd)
+    this.#markInvalid()
 
     this.#renderCalendar()
   }
@@ -394,13 +415,13 @@ export default class extends Controller {
 
       const button = document.createElement('button')
       button.type = 'button'
-      button.setAttribute('aria-label', day.toDateString())
+      button.setAttribute('aria-label', this.#dayLabel(day))
       button.disabled = isDisabled
       button.className = `border-0 relative ${backgroundClasses} ${textClasses} ${isDisabled ? 'line-through opacity-40 cursor-not-allowed' : ''} h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white`
       button.__day = this.#clampDay(day)
       // One tab stop for the grid; arrow keys move between days
       button.tabIndex = -1
-      button.addEventListener('focus', () => this.#setTabStop(button.__day))
+      button.addEventListener('focus', () => this.#setTabStop(button))
 
       button.addEventListener('click', event => {
         event.stopPropagation()
@@ -427,7 +448,20 @@ export default class extends Controller {
 
     this.$weeksGrid.replaceChildren(fragment)
     this.$dayButtons = Array.from(this.$weeksGrid.children)
-    this.#setTabStop(focusedDay || this.start || new Date())
+    const tabStopDay = focusedDay || this.start || this.end || new Date()
+    const inView = button =>
+      button.__day.getMonth() === this.view.getMonth() &&
+      button.__day.getFullYear() === this.view.getFullYear()
+    const enabled = this.$dayButtons.filter(button => !button.disabled)
+    // Tabbing into the grid lands on that day, or the first day that can be
+    // picked in the month shown when it isn't in view or can't be picked
+    this.#setTabStop(
+      enabled.find(
+        button => inView(button) && this.#isSameDay(button.__day, tabStopDay)
+      ) ||
+        enabled.find(inView) ||
+        enabled[0]
+    )
     if (focusedDay)
       this.$dayButtons
         .find(button => this.#isSameDay(button.__day, focusedDay))
@@ -436,21 +470,21 @@ export default class extends Controller {
     this.#paintHover()
   }
 
-  // Tabbing into the grid lands on this day, or the first day that can be
-  // picked in the month shown when it isn't in view or can't be picked
-  #setTabStop(day) {
-    const enabled = this.$dayButtons.filter(button => !button.disabled)
-    const inView = button =>
-      button.__day.getMonth() === this.view.getMonth() &&
-      button.__day.getFullYear() === this.view.getFullYear()
-    const target =
-      enabled.find(
-        button => inView(button) && this.#isSameDay(button.__day, day)
-      ) ||
-      enabled.find(inView) ||
-      enabled[0]
+  // The grid's one tab stop. The focused day always is it, a greyed day from
+  // the next month included.
+  #setTabStop(target) {
     for (const button of this.$dayButtons)
       button.tabIndex = button === target ? 0 : -1
+  }
+
+  // "Saturday, December 5, 2026"
+  #dayLabel(day) {
+    return day.toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    })
   }
 
   #shiftDay(date, daysToShift) {
@@ -531,7 +565,10 @@ export default class extends Controller {
     const previousViewMonth = this.view.getMonth()
     const previousViewYear = this.view.getFullYear()
 
-    if (!this.start || this.end) {
+    if (!this.start && this.end && !this.#isBefore(this.end, day)) {
+      // Only an end so far (an open-ended filter): this is its start
+      this.start = day
+    } else if (!this.start || this.end) {
       this.start = day
       this.end = null
       this.view = day
@@ -585,8 +622,8 @@ export default class extends Controller {
     const input = which === 'start' ? this.$typedStart : this.$typedEnd
     const day = this.#clampDay(this.#parseDate(input.value))
 
-    // Filter menus drop what they can't use. Pickers that keep typed dates
-    // leave it, so it can be fixed, and block submitting it (see #validate).
+    // A date that can't be used is dropped, or kept to be fixed and blocked
+    // from submitting (see #keepsTyped and #validate)
     if (!day || (!this.#keepsTyped && this.#isOutOfBounds(day))) {
       this[which] = null
       if (!this.#keepsTyped) {
@@ -594,23 +631,27 @@ export default class extends Controller {
         if (which === 'start') this.typedStart = ''
         else this.typedEnd = ''
       }
-      this.#validate(input)
+      if (which === 'start') this.#adoptKeptEnd()
+      this.#markInvalid()
       this.#paintHover()
       return
     }
 
+    // The end gives way when the two are out of order: a kept end stays put
+    // with a message, whichever field was typed last. Otherwise the end is
+    // cleared, or a typed end becomes the start. (Days clicked out of order
+    // just swap, see #pickDay: there's nothing typed to keep.)
     if (which === 'start') {
       if (this.end && this.#isBefore(this.end, day)) {
         this.end = null
-        this.$typedEnd.value = this.typedEnd = ''
+        if (!this.#keepsTyped) this.$typedEnd.value = this.typedEnd = ''
       }
       this.start = day
+      this.#adoptKeptEnd()
     } else {
-      // An end before the start stays put with a message (see #validate)
-      // rather than quietly replacing the start
       if (this.#keepsTyped && this.start && this.#isBefore(day, this.start)) {
         this.end = null
-        this.#validate(input)
+        this.#markInvalid()
         this.#paintHover()
         return
       }
@@ -620,8 +661,7 @@ export default class extends Controller {
       }
       this.end = day
     }
-    this.#validate(this.$typedStart)
-    this.#validate(this.$typedEnd)
+    this.#markInvalid()
 
     const view = this.#clampToBounds(day)
     const needsRerender =
@@ -703,9 +743,10 @@ export default class extends Controller {
       autocomplete: 'off',
       inputmode: 'numeric',
       'data-role': `typed-${which}`,
-      // Forms get type="text" for their input styles; filter menus use .input
+      // The popover's input group styles type="text"; inline fields use .input
       type: popover ? 'text' : null,
       class: popover ? null : 'input text-center text-sm !px-0.5',
+      'aria-describedby': this.describedbyValue || null,
       'aria-haspopup': popover ? 'dialog' : null,
       'aria-expanded': popover ? 'false' : null,
       'aria-controls': popover ? this.calendarId : null,

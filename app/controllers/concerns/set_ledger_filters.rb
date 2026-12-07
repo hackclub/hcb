@@ -51,16 +51,28 @@ module SetLedgerFilters
       render plain: "Invalid parameters. Please try again", status: :bad_request
     end
 
-    # The filter menu's date range picker submits YYYY-MM-DD. Anything else (a
-    # half-typed date submitted with Enter, a hand-edited URL) is ignored rather
-    # than raising `Date::Error`. Zero-padded so the picker can prefill it.
+    # Accepts what the filter menu's date range picker does (see `#parseDate` in
+    # date_range_picker_controller.js): YYYY-MM-DD from year 1000, where a typed
+    # month or day can be a single digit. Anything else (a hand-edited URL, say)
+    # is ignored rather than raising `Date::Error`. The pattern is checked first
+    # because `strptime` ignores trailing characters. Zero-padded so the picker
+    # can prefill it.
     def parse_filter_date(value)
-      return unless value.is_a?(String) && value.match?(/\A\d{4}-\d{1,2}-\d{1,2}\z/)
+      return unless value.is_a?(String) && value.match?(/\A[1-9]\d{3}-\d{1,2}-\d{1,2}\z/)
 
       Date.strptime(value, "%Y-%m-%d").iso8601
     rescue Date::Error
       nil
     end
+
+    # The current query, for a filter form to carry along in hidden fields.
+    # Leaves out a date that was ignored (see `parse_filter_date`), which would
+    # otherwise ride along on every later filter.
+    def ledger_filter_query_parameters
+      ignored = %i[start end].select { |name| parse_filter_date(params[name]).nil? }
+      request.query_parameters.except(*ignored)
+    end
+    helper_method :ledger_filter_query_parameters
 
     def set_ledger_filters
       # The search query name was historically `search`. It has since been renamed

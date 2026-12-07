@@ -46,6 +46,13 @@ textarea {
   &::-moz-placeholder {
     color: map-get($palette, divider);
   }
+
+  // A typed date the date range picker kept but can't use
+  // (a shadow as well: dark mode sets the border's colour more specifically)
+  &[aria-invalid='true'] {
+    border-color: map-get($palette, primary);
+    box-shadow: 0 0 0 1px map-get($palette, primary);
+  }
 }
 .input--sm,
 .input-group.input--sm input {

@@ -28,7 +28,7 @@ RSpec.describe "Event ledger date filter", type: :request do
   %i[event_transactions_list_path event_ledger_path].each do |path|
     describe path do
       # A half-typed date submitted with Enter, or a hand-edited URL
-      ["2020-01-0", "2020-13-45", "2020-01", "2020-01-05x", "1/5/2024", "not a date"].each do |bad|
+      ["2020-01-0", "2020-13-45", "2020-01", "2020-01-05x", "0024-01-05", "1/5/2024", "not a date"].each do |bad|
         it "ignores an unparseable date (#{bad.inspect}) instead of erroring" do
           get public_send(path, event, start: bad, end: bad)
 
@@ -36,6 +36,14 @@ RSpec.describe "Event ledger date filter", type: :request do
           expect(picker_value("start")).to eq("")
           expect(picker_value("end")).to eq("")
         end
+      end
+
+      it "doesn't carry an ignored date along in the other filters' forms" do
+        get public_send(path, event, start: "garbage", end: "2024-01-31")
+
+        hidden = Nokogiri::HTML(response.body).css("input[type='hidden']").to_h { |input| [input["name"], input["value"]] }
+        expect(hidden).to include("end" => "2024-01-31")
+        expect(hidden).not_to have_key("start")
       end
 
       it "prefills the picker with zero-padded dates" do

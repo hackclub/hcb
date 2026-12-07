@@ -1,22 +1,22 @@
-<%# locals: () %>
+<%# locals: (start_date:, end_date:) %>
 <%# The Date tab of the ledger filter menus (events/ and ledgers/filters/_filter_menu) %>
 
 <%= form_with(model: false, local: true, method: :get, class: "flex-auto p1") do |form| %>
   <fieldset class="border-0 p-0 m-0 min-w-0">
     <legend class="bold mb0 mt0 p-0">Transactions between...</legend>
     <%# Already in a menu, so the calendar shows inline rather than in a popover of its own.
-        The form's own button submits it, so the picker's Filter button is off, and a
-        typed date that can't be used is kept with a message (Enter submits without a blur). %>
+        The form's own button submits it, so the picker's Filter button is off (which also
+        keeps a typed date that can't be used, with a message, instead of dropping it). %>
     <div
       data-controller="date-range-picker"
       data-date-range-picker-mode-value="inline"
       data-date-range-picker-filter-button-value="false"
-      data-date-range-picker-keep-typed-value="true"
-      data-date-range-picker-initial-start-value="<%= @start_date %>"
-      data-date-range-picker-initial-end-value="<%= @end_date %>"
+      data-date-range-picker-initial-start-value="<%= start_date %>"
+      data-date-range-picker-initial-end-value="<%= end_date %>"
       data-date-range-picker-name-start-value="start"
-      data-date-range-picker-name-end-value="end"></div>
-    <p class="muted text-xs mt0 mb1">Either date can be left blank.</p>
+      data-date-range-picker-name-end-value="end"
+      data-date-range-picker-describedby-value="ledger-date-filter-hint"></div>
+    <p id="ledger-date-filter-hint" class="muted text-xs mt0 mb1">Dates are typed as YYYY-MM-DD. Either can be left blank.</p>
   </fieldset>
 
   <% request.query_parameters.except(:start, :end).each do |key, value| %>

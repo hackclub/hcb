@@ -11,7 +11,7 @@
     data-menu-target="toggle" data-action="menu#toggle">
     <%= inline_icon "filter", size: 28 %>
   </button>
-  <div class="menu__content menu__content--2 menu__content--compact h5 w-[350px] h-[400px] p-0" data-menu-target="content">
+  <div class="menu__content menu__content--2 menu__content--compact h5 w-[350px] h-[450px] p-0" data-menu-target="content">
     <div class="grid grid-cols-3 h-full gap-0" data-controller="tabs" data-tabs-default-tab-value="<%= @tag ? "tags" : @user ? "user" : @type ? "type" : @start_date || @end_date ? "date" : @maximum_amount || @minimum_amount ? "amount" : tags.length > 0 ? "tags" : "user" %>">
       <div class="bg-[rgba(200,200,200,0.2)] dark:bg-[rgb(30,29,34)] flex flex-col items-start gap-1 p-3">
         <% if tags.length > 0 %>
@@ -74,7 +74,7 @@
           </div>
         <% end %>
         <div data-tabs-target="tab" id="date">
-          <%= render "ledgers/filters/date_range" %>
+          <%= render "ledgers/filters/date_range", start_date: @start_date, end_date: @end_date %>
         </div>
         <div data-tabs-target="tab" id="amount">
           <%= form_with(model: false, local: true, method: :get, class: "flex-auto") do |form| %>
@@ -91,7 +91,7 @@
                 <%= form.number_field :maximum_amount, placeholder: "500.00", value: @maximum_amount, step: 0.01, data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad" } %>
               </div>
 
-              <% request.query_parameters.except(:minimum_amount, :maximum_amount).each do |key, value| %>
+              <% ledger_filter_query_parameters.except(:minimum_amount, :maximum_amount).each do |key, value| %>
                 <%= hidden_field_tag key, value %>
               <% end %>
             </div>
