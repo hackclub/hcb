@@ -23,13 +23,21 @@ export default class extends Controller {
   static targets = ['case']
 
   connect() {
-    useState(this)
+    const connection = (this.connection = Symbol())
 
-    this.listeners = new Map()
-    this.caseTargets.forEach(target => this.watch(target))
+    // For injected markup, Herb and Stimulus observe the same DOM mutation.
+    // Bind only after Herb has indexed the new form's state.
+    queueMicrotask(() => {
+      if (this.connection !== connection) return
+
+      useState(this)
+      this.listeners = new Map()
+      this.caseTargets.forEach(target => this.watch(target))
+    })
   }
 
   disconnect() {
+    this.connection = null
     this.listeners?.forEach(unsubscribe => unsubscribe())
     this.listeners = null
   }
