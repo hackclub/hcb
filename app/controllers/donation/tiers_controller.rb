@@ -63,7 +63,7 @@ class Donation
       redirect_to edit_event_path(@event.slug, tab: "donations"),
                   flash: {
                     success: {
-                      text: "Donation tier created successfully.",
+                      text: "Donation tier created.",
                       link: edit_announcement_path(announcement),
                       link_text: "Create an announcement!"
                     }
@@ -94,7 +94,7 @@ class Donation
         )
       end
 
-      render json: { success: true, message: "Donation tiers updated successfully." }
+      render json: { success: true, message: "Donation tiers updated." }
     rescue ActiveRecord::RecordInvalid => e
       redirect_to edit_event_path(@event.slug, tab: "donations"),
                   flash: { error: e.message }
@@ -106,7 +106,7 @@ class Donation
 
       @tier.destroy
       redirect_to edit_event_path(@event.slug, tab: "donations"),
-                  flash: { success: "Donation tiers updated successfully." }
+                  flash: { success: "Donation tier deleted." }
     rescue ActiveRecord::RecordInvalid => e
       redirect_to edit_event_path(@event.slug, tab: "donations"),
                   flash: { error: e.message }
