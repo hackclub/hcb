@@ -113,9 +113,9 @@ module SetLedgerFilters
     def parse_ledger_filters
       return {} if params[:filters].blank?
 
-      filters = JSON.parse(Base64.urlsafe_decode64(params[:filters].to_s).force_encoding(Encoding::UTF_8))
+      filters = JSON.parse(params[:filters].to_s)
       filters if filters.is_a?(Hash) && filters.values.all?(Hash)
-    rescue ArgumentError, JSON::ParserError
+    rescue JSON::ParserError
       nil
     end
 

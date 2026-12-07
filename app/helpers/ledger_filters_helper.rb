@@ -23,17 +23,13 @@ module LedgerFiltersHelper
   end
 
   def ledger_filters_param(**values)
-    Base64.urlsafe_encode64(ledger_filter_clauses(**values).to_json, padding: false)
-  end
-
-  def ledger_filter_clauses(**values)
-    values.compact.to_h { |filter, value| [filter, ledger_filter_clause(filter, value)] }
+    values.compact.to_h { |filter, value| [filter, ledger_filter_clause(filter, value)] }.to_json
   end
 
   def ledger_filter_option(filter, value, **options, &)
     button_tag type: "button",
                class: class_names("flex-auto menu__action", options[:class], "menu__action--active": ledger_filter_applied?(filter, value)),
-               data: { action: "ledger-filters#apply", ledger_filters_changes_param: ledger_filter_clauses(filter => value).to_json },
+               data: { action: "ledger-filters#apply", ledger_filters_changes_param: ledger_filters_param(filter => value) },
                **options.except(:class), &
   end
 

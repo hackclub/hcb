@@ -9,12 +9,6 @@ const nextDay = date => {
 
 const toCents = amount => Math.round(Number(amount) * 100)
 
-const toBase64Url = text =>
-  btoa(String.fromCharCode(...new TextEncoder().encode(text)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-
 export default class extends Controller {
   static values = { filters: Object }
 
@@ -66,7 +60,7 @@ export default class extends Controller {
     const url = new URL(window.location.href)
     url.searchParams.delete('page')
     if (Object.keys(filters).length > 0) {
-      url.searchParams.set('filters', toBase64Url(JSON.stringify(filters)))
+      url.searchParams.set('filters', JSON.stringify(filters))
     } else {
       url.searchParams.delete('filters')
     }

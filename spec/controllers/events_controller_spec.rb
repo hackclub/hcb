@@ -289,7 +289,7 @@ RSpec.describe EventsController do
         large.update_columns(amount_cents: -90_000, ct_count: 1)
 
         filters = { maximum_amount: { amount_cents: { "$lte": 50_000, "$gte": -50_000 } } }
-        get(:ledger, params: { event_id: event.slug, filters: Base64.urlsafe_encode64(filters.to_json, padding: false) })
+        get(:ledger, params: { event_id: event.slug, filters: filters.to_json })
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Small purchase")
@@ -297,7 +297,7 @@ RSpec.describe EventsController do
       end
 
       it "rejects a filters param that isn't a valid query" do
-        get(:ledger, params: { event_id: event.slug, filters: Base64.urlsafe_encode64({ tag: { tag: { "$gt": 1 } } }.to_json, padding: false) })
+        get(:ledger, params: { event_id: event.slug, filters: { tag: { tag: { "$gt": 1 } } }.to_json })
 
         expect(response).to have_http_status(:bad_request)
       end
