@@ -34,16 +34,15 @@
         <div
           data-controller="date-range-picker"
           data-date-range-picker-mode-value="popover"
-          data-date-range-picker-filter-button-value="false"
           data-date-range-picker-required-value="true"
           data-date-range-picker-initial-start-value="<%= @invoice.start_date&.iso8601 %>"
           data-date-range-picker-initial-end-value="<%= @invoice.end_date&.iso8601 %>"
           data-date-range-picker-min-value="<%= @position.start_date&.iso8601 %>"
           data-date-range-picker-max-value="<%= @position.end_date&.iso8601 %>"
-          data-date-range-picker-name-start-value="payroll_invoice[start_date]"
-          data-date-range-picker-name-end-value="payroll_invoice[end_date]"
-          data-date-range-picker-id-start-value="payroll_invoice_start_date"
-          data-date-range-picker-id-end-value="payroll_invoice_end_date"></div>
+          data-date-range-picker-name-start-value="<%= form.field_name(:start_date) %>"
+          data-date-range-picker-name-end-value="<%= form.field_name(:end_date) %>"
+          data-date-range-picker-id-start-value="<%= form.field_id(:start_date) %>"
+          data-date-range-picker-id-end-value="<%= form.field_id(:end_date) %>"></div>
       </div>
 
       <div class="menu__divider my-0"></div>

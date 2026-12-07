@@ -65,14 +65,17 @@ module SetLedgerFilters
       nil
     end
 
-    # The current query, for a filter form to carry along in hidden fields.
-    # Leaves out a date that was ignored (see `parse_filter_date`), which would
-    # otherwise ride along on every later filter.
-    def ledger_filter_query_parameters
-      ignored = %i[start end].select { |name| parse_filter_date(params[name]).nil? }
-      request.query_parameters.except(*ignored)
+    # The `start` or `end` filter. One that's ignored (see `parse_filter_date`)
+    # is also taken out of the request's query, which the page's filter links
+    # and forms are built from; it would ride along on every later filter.
+    def filter_date_param(name)
+      date = parse_filter_date(params[name])
+      if date.nil?
+        params.delete(name)
+        request.query_parameters.delete(name)
+      end
+      date
     end
-    helper_method :ledger_filter_query_parameters
 
     def set_ledger_filters
       # The search query name was historically `search`. It has since been renamed
@@ -87,8 +90,8 @@ module SetLedgerFilters
       end
 
       @type = params[:type].presence
-      @start_date = parse_filter_date(params[:start])
-      @end_date = parse_filter_date(params[:end])
+      @start_date = filter_date_param(:start)
+      @end_date = filter_date_param(:end)
       @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
       @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
       @missing_receipts = params[:missing_receipts].present?

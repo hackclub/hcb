@@ -50,13 +50,13 @@ RSpec.describe "Transaction filter menu", type: :system do
     fill_in "end", with: "2020-01-31"
     click_on "Filter transactions"
 
-    expect(page).to have_current_path(/end=2020-01-31&start=2020-01-01/)
+    expect(page).to have_current_path(/start=2020-01-01/)
+    expect(page).to have_current_path(/end=2020-01-31/)
     expect(page).to have_no_text("SMALL COFFEE")
   end
 
-  # The picker's label for a day, e.g. "Saturday, December 5, 2026"
   def day_button(date)
-    find("button[aria-label='#{date.strftime('%A, %B %-d, %Y')}']")
+    find("button[aria-label='#{date.strftime('%a %b %d %Y')}']")
   end
 
   it "filters the ledger by days picked on the calendar" do
@@ -72,7 +72,8 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_field("end", with: (first_of_month + 1).iso8601)
     click_on "Filter transactions"
 
-    expect(page).to have_current_path(/end=#{(first_of_month + 1).iso8601}&start=#{first_of_month.iso8601}/)
+    expect(page).to have_current_path(/start=#{first_of_month.iso8601}/)
+    expect(page).to have_current_path(/end=#{(first_of_month + 1).iso8601}/)
   end
 
   it "keeps a half-typed date with a message instead of submitting it on Enter" do
@@ -121,10 +122,12 @@ RSpec.describe "Transaction filter menu", type: :system do
     find_field("end").click # leaves the start
 
     expect(page).to have_css("input[name='end'][aria-invalid='false']")
-    expect(page).to have_css("button[aria-pressed='true']", count: 3)
+    # The calendar shows the range again: its three days
+    expect(page).to have_css("[data-role=weeks] button.bg-info", count: 3)
     click_on "Filter transactions"
 
-    expect(page).to have_current_path(/end=2024-05-01&start=2024-04-29/)
+    expect(page).to have_current_path(/start=2024-04-29/)
+    expect(page).to have_current_path(/end=2024-05-01/)
   end
 
   it "opens on the month of a filter with only an end, and keeps it when a start is picked" do

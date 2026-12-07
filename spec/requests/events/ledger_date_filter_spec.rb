@@ -38,12 +38,12 @@ RSpec.describe "Event ledger date filter", type: :request do
         end
       end
 
-      it "doesn't carry an ignored date along in the other filters' forms" do
+      it "doesn't carry an ignored date along in the page's filter links and forms" do
         get public_send(path, event, start: "garbage", end: "2024-01-31")
 
+        expect(response.body).not_to include("garbage")
         hidden = Nokogiri::HTML(response.body).css("input[type='hidden']").to_h { |input| [input["name"], input["value"]] }
         expect(hidden).to include("end" => "2024-01-31")
-        expect(hidden).not_to have_key("start")
       end
 
       it "prefills the picker with zero-padded dates" do
