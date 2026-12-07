@@ -1,7 +1,7 @@
 <% file_path = Rails.application.routes.url_helpers.rails_blob_path(receipt.file, only_path: true, disposition: "inline") %>
 
 <% instance = local_assigns.__id__.to_s + receipt.id.to_s %>
-<% modal_id = local_assigns[:modal_id] || "preview_receipt_#{instance}" %>
+<% modal_id = "preview_receipt_#{instance}" %>
 
 <%# When a `style` local is given, browsers keep that first `style` attribute and drop the second. %>
 <div id="receipt_<%= receipt.id %>"
@@ -124,7 +124,6 @@
         <div style="padding: 0 1.5rem 1.5rem; display: flex; flex-direction: column; overflow-y: auto; flex: 1; min-height: 0;">
           <%= render partial: "receipts/details", locals: { receipt: } %>
         </div>
-        <%= local_assigns[:details_footer] %>
       </div>
     </div>
 
@@ -140,9 +139,6 @@
           <%= modal_close %>
         </div>
       </ul>
-
-      <%# Above the tabs' content, which can run past the bottom of the screen %>
-      <%= local_assigns[:details_footer] %>
 
         <% if receipt.file.blob.content_type == "application/pdf" %>
           <iframe data-receipt-tabs-target="preview" data-src="<%= file_path %>#zoom=FitH" style="border: none; border-radius: 0rem 0rem 0.75rem 0.75rem; overflow: hidden; height: 100vh;" class="bg-smoke dark:bg-darkless md:h-100 md:max-h-100 h-[100vh] receipt-content-preview"></iframe>
