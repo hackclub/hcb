@@ -25,4 +25,20 @@ RSpec.describe "Date range filter", type: :system do
     expect(page).to have_current_path(/created_after=2026-01-05/)
     expect(page).to have_current_path(/q=lunch/)
   end
+
+  it "doesn't clear a date that's mid-edit and briefly doesn't exist" do
+    find("button[aria-label='Add filters']").click
+    find(".filter-menu__tab", text: /Date created/i).click
+    input = find("input[name=created_after]")
+    input.fill_in(with: "2026-05-31")
+
+    # Typing a 6 over the 5: June 31 until the day is fixed
+    input.execute_script("this.value = '2026-06-31'; this.dispatchEvent(new Event('input', { bubbles: true }))")
+    expect(input.value).to eq("2026-06-31")
+
+    input.execute_script("this.value = '2026-06-30'; this.dispatchEvent(new Event('input', { bubbles: true }))")
+    click_on "Filter"
+
+    expect(page).to have_current_path(/created_after=2026-06-30/, wait: 10)
+  end
 end

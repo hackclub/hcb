@@ -88,9 +88,12 @@ export default class extends Controller {
     return Boolean(this.closeFloating)
   }
 
-  #openPopover() {
+  // Opened from a field (`which`), a click sets that field's date, even if
+  // the last pick moved on to the end without focus leaving the start field
+  #openPopover(which) {
     if (!this.#isPopover || this.#isOpen || this.suppressOpen) return
 
+    if (which) this.#pickFrom(which)
     this.closeFloating = openFloating({
       owner: this,
       anchor: this.$inputs,
@@ -100,6 +103,13 @@ export default class extends Controller {
       onClose: () => this.#popoverClosed(),
     })
     this.#setExpanded(true)
+  }
+
+  // A click sets the date of the field you're in
+  #pickFrom(which) {
+    this.lastInput = which === 'end' ? this.$typedEnd : this.$typedStart
+    this.picking = which === 'end' && this.start ? 'end' : 'start'
+    this.#paintHover()
   }
 
   #closePopover(options) {
@@ -400,35 +410,38 @@ export default class extends Controller {
         if (input.value !== value) input.value = value
         if (which === 'start') this.typedStart = value
         else this.typedEnd = value
-        // A whole date shows up in the calendar as you type it
-        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) this.#commitTyped(which)
+        // A whole date shows up in the calendar as you type it. One that
+        // doesn't exist (say, mid-edit from 05-31 to 06-31) waits for blur
+        // when it'd be dropped, so the field isn't cleared under the caret.
+        if (
+          /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+          (this.#keepsTyped || this.#parseDate(value))
+        )
+          this.#commitTyped(which)
         else {
           this.#validateBoth()
           // Still being typed: nothing to point out yet
           input.removeAttribute('aria-invalid')
           input.removeAttribute('title')
         }
-        this.#openPopover()
+        this.#openPopover(which)
       })
       input.addEventListener('blur', () => this.#commitTyped(which))
 
       if (!this.#isPopover) continue
 
       input.addEventListener('focus', () => {
-        this.lastInput = input
-        // A click sets the date of the field you're in
-        this.picking = which === 'end' && this.start ? 'end' : 'start'
-        this.#paintHover()
+        this.#pickFrom(which)
         this.#openPopover()
       })
       // Already focused (say, after Escape or picking a range): focus won't fire again
-      input.addEventListener('click', () => this.#openPopover())
+      input.addEventListener('click', () => this.#openPopover(which))
       input.addEventListener('keydown', event => {
         if (event.key !== 'ArrowDown') return
         event.preventDefault()
         // What's typed so far counts, even before the field loses focus
         this.#commitTyped(which)
-        this.#openPopover()
+        this.#openPopover(which)
         const selected = which === 'end' ? this.end || this.start : this.start
         this.#focusDay(this.#clampToBounds(selected || this.view))
       })
