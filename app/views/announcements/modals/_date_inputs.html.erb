@@ -13,12 +13,15 @@
     aria-labelledby="<%= label_id %>"
     data-controller="date-range-picker"
     data-date-range-picker-filter-button-value="false"
-    data-date-range-picker-keep-invalid-value="true"
     data-date-range-picker-initial-start-value="<%= block.present? ? block.parameters["start_date"] : (is_start_date_flexible ? nil : 1.month.ago.to_date.to_s) %>"
-    data-date-range-picker-initial-end-value="<%= block.present? ? block.parameters["end_date"] : Date.today.to_s %>"
+    <%# Left blank for "Today" (saved as the day it's added), so two clicks pick a range rather than one filling in a start %>
+    data-date-range-picker-initial-end-value="<%= block.present? ? block.parameters["end_date"] : (is_start_date_flexible ? nil : Date.today.to_s) %>"
     data-date-range-picker-name-start-value="start_date"
     data-date-range-picker-name-end-value="end_date"
+    data-date-range-picker-placeholder-end-value="Today"
     <% if is_start_date_flexible %>
       data-date-range-picker-placeholder-start-value="Earliest"
+    <% else %>
+      data-start-required
     <% end %>></div>
 </div>
