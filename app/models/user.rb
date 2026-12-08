@@ -207,6 +207,11 @@ class User < ApplicationRecord
 
   after_update_commit :send_onboarded_email, if: -> { was_onboarding? && !onboarding? }
 
+  # Logged inside the save's transaction (not after commit) so it rolls back
+  # with the change, and so a later save in the same transaction can't hide
+  # the change from `saved_change_to_phone_number?`.
+  after_update :create_phone_number_changed_activity, if: :saved_change_to_phone_number?
+
   after_update :queue_sync_with_loops_job, if: :verified?
 
   after_update :update_draft_applications, if: -> { birthday_previously_changed? }
@@ -817,6 +822,36 @@ class User < ApplicationRecord
 
   def format_number
     self.phone_number = Phonelib.parse(self.phone_number).sanitized
+  end
+
+  def create_phone_number_changed_activity
+    previous, current = saved_change_to_phone_number.map { |number| number.to_s.gsub(/\D/, "") }
+    # `format_number` strips the `+` on create, so the edit form's E.164 value
+    # can differ from what's stored without the number itself changing.
+    return if previous == current
+
+    change = if previous.blank?
+               "added"
+             elsif current.blank?
+               "removed"
+             else
+               "changed"
+             end
+
+    parameters = { "change" => change }
+    # Only the last four digits, and nothing at all for a removal: the full
+    # history is in PaperTrail, and activities are broadcast to every admin.
+    parameters["last_four"] = current.last(4) unless change == "removed"
+
+    create_activity(key: "user.phone_changed", owner: phone_number_change_actor, recipient: self, parameters:)
+  end
+
+  # The model can't see `current_user`, so credit whoever PaperTrail says made
+  # this request (set by `ApplicationController#set_paper_trail_whodunnit`).
+  # Falls back to the user themself outside a request, e.g. in a job.
+  def phone_number_change_actor
+    whodunnit = PaperTrail.request.whodunnit
+    (whodunnit.present? && User.find_by(id: whodunnit.to_s)) || self
   end
 
   def on_phone_number_update
