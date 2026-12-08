@@ -38,7 +38,7 @@
     <% if @transaction.invoice_payout&.invoice %>
       <p>
         <strong>For</strong>
-        <%= link_to "Invoice of #{render_money @transaction.invoice_payout.invoice.item_amount}", invoice_path(@transaction.invoice_payout.invoice) %>
+        <%= link_to "Invoice of #{render_money @transaction.invoice_payout.invoice.item_amount}", invoice_path(@transaction.invoice_payout.invoice.hashid) %>
       </p>
     <% end %>
 

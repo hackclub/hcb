@@ -115,7 +115,7 @@ class InvoicesController < ApplicationController
 
     flash[:success] = "Invoice successfully created and emailed to #{@invoice.sponsor.contact_email}."
 
-    redirect_to @invoice
+    redirect_to invoice_path(@invoice.hashid)
   rescue Pundit::NotAuthorizedError
     raise
   rescue ActiveRecord::RecordInvalid => e
@@ -137,14 +137,14 @@ class InvoicesController < ApplicationController
   end
 
   def show
-    @invoice = Invoice.friendly.find(params[:id])
+    @invoice = Invoice.find_by_hashid!(params[:id])
     authorize @invoice
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @invoice.hcb_code)
     redirect_to hcb_code_path(@hcb_code.hashid)
   end
 
   def archive
-    @invoice = Invoice.friendly.find(params[:invoice_id])
+    @invoice = Invoice.find_by_hashid!(params[:invoice_id])
 
     authorize @invoice
 
@@ -152,25 +152,25 @@ class InvoicesController < ApplicationController
     @invoice.archived_by = current_user
 
     if @invoice.save
-      redirect_to @invoice
+      redirect_to invoice_path(@invoice.hashid)
     else
       flash[:error] = "Something went wrong while trying to archive this invoice!"
-      redirect_to @invoice
+      redirect_to invoice_path(@invoice.hashid)
     end
   end
 
   def void
-    @invoice = Invoice.friendly.find(params[:invoice_id])
+    @invoice = Invoice.find_by_hashid!(params[:invoice_id])
 
     authorize @invoice
 
     ::InvoiceService::MarkVoid.new(invoice_id: @invoice.id, user: current_user).run
 
-    redirect_to @invoice
+    redirect_to invoice_path(@invoice.hashid)
   end
 
   def unarchive
-    @invoice = Invoice.friendly.find(params[:invoice_id])
+    @invoice = Invoice.find_by_hashid!(params[:invoice_id])
 
     authorize @invoice
 
@@ -179,15 +179,15 @@ class InvoicesController < ApplicationController
 
     if @invoice.save
       flash[:success] = "Invoice has been un-archived."
-      redirect_to @invoice
+      redirect_to invoice_path(@invoice.hashid)
     else
       flash[:error] = "Something went wrong while trying to archive this invoice!"
-      redirect_to @invoice
+      redirect_to invoice_path(@invoice.hashid)
     end
   end
 
   def hosted
-    @invoice = Invoice.find(params[:invoice_id])
+    @invoice = Invoice.find_by_hashid!(params[:invoice_id])
 
     authorize @invoice
 
@@ -198,7 +198,7 @@ class InvoicesController < ApplicationController
   end
 
   def refund
-    @invoice = Invoice.find(params[:id])
+    @invoice = Invoice.find_by_hashid!(params[:id])
 
     authorize @invoice
 
@@ -212,7 +212,7 @@ class InvoicesController < ApplicationController
   end
 
   def manually_mark_as_paid
-    @invoice = Invoice.friendly.find(params[:invoice_id])
+    @invoice = Invoice.find_by_hashid!(params[:invoice_id])
 
     authorize @invoice
 
