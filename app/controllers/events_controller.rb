@@ -115,6 +115,8 @@ class EventsController < ApplicationController
     all_transactions = [*pending_transactions, *canonical_transactions]
 
     @recent_transactions = all_transactions.first(6)
+    settled_recent = @recent_transactions.grep(CanonicalTransactionGrouped)
+    TransactionGroupingEngine::Transaction::AssociationPreloader.new(transactions: settled_recent, event: @event).run! if settled_recent.any?
 
     render partial: "events/home/balance_transactions", locals: { heatmap: @heatmap, event: @event }
   end
@@ -122,7 +124,7 @@ class EventsController < ApplicationController
   def team_stats
     authorize @event
 
-    @organizers = @event.organizer_positions.joins(:user).order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+    @organizers = @event.organizer_positions.joins(:user).includes(user: { profile_picture_attachment: :blob }).order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
 
     render partial: "events/home/team_stats", locals: { merchants: @merchants, categories: @categories, event: @event }
   end
@@ -341,7 +343,7 @@ class EventsController < ApplicationController
     end
 
     @invites = @event.organizer_position_invites.pending.includes(:sender)
-    @invite_requests = @event.organizer_position_invite_requests.pending
+    @invite_requests = @event.organizer_position_invite_requests.pending.includes(requester: { profile_picture_attachment: :blob })
     @invite_links = @event.organizer_position_invite_links.active
   end
 
@@ -474,7 +476,7 @@ class EventsController < ApplicationController
     else
       @all_announcements = Announcement.published.where(event: @event).order(published_at: :desc, created_at: :desc)
     end
-    @announcements = @all_announcements.page(params[:page]).per(10)
+    @announcements = @all_announcements.includes(author: { profile_picture_attachment: :blob }).page(params[:page]).per(10)
 
     @monthly_announcement = Announcement.monthly_for(Date.today).where(event: @event).first
   end
@@ -955,9 +957,9 @@ class EventsController < ApplicationController
   def reimbursements
     authorize @event
     @total = @event.reimbursement_reports.to_calculate_total.where(currency: "USD").includes(:payout_holding).sum(&:amount_cents)
-    @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(&:amount_cents)
+    @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(:amount_cents)
     @total += Money.from_cents(@event.reimbursement_reports.pending.where.not(currency: "USD").sum(&:cached_wise_transfer_quote_amount)).cents
-    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(&:amount_cents)
+    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(:amount_cents)
     @pending = @total - @reimbursed
 
     @format_reports_with_currency = @event.reimbursement_reports.where.not(currency: "USD").exists?
@@ -971,7 +973,7 @@ class EventsController < ApplicationController
     @reports = @reports.search(params[:q]) if params[:q].present?
     @reports = @reports.where("reimbursement_reports.created_at <= ?", params[:created_before]) if params[:created_before].present?
     @reports = @reports.where("reimbursement_reports.created_at >= ?", params[:created_after]) if params[:created_after].present?
-    @reports = @reports.order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
+    @reports = @reports.includes(:event, :payout_holding, user: { profile_picture_attachment: :blob }).order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
 
     @filter_options = [
       { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },
