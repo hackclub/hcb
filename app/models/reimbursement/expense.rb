@@ -8,7 +8,6 @@
 #  aasm_state                :string           not null
 #  amount_cents              :integer          default(0), not null
 #  approved_at               :datetime
-#  category                  :integer
 #  deleted_at                :datetime
 #  description               :text
 #  expense_number            :integer          not null
@@ -71,28 +70,35 @@ module Reimbursement
     validates :expense_number, uniqueness: { scope: :reimbursement_report_id }
     validate :valid_expense_type
 
-    # Legacy accounting codes, replaced by transaction_category_slug. Kept only
-    # until Maintenance::BackfillReimbursementExpenseTransactionCategoriesTask
-    # has run, after which the column is dropped.
-    enum :category, {
-      "Advertising / Marketing": 7000,
-      "Customs Fees": 7031,
-      "Dues & Subscriptions": 7042,
-      "Equipment & Furniture": 7053,
-      "Food & Entertainment": 8130,
-      "Gifts": 8805,
-      "Janitorial & Maintenance": 7050,
-      "Mileage": 8120,
-      "Office Supplies": 7044,
-      "Postage & Shipping": 7047,
-      "Prizes": 7030,
-      "Project Supplies": 7034,
-      "Software": 7045,
-      "Taxes & Licenses": 7041,
-      "Technical Infrastructure": 7035,
-      "Training": 8150,
-      "Travel": 8110
-    }, instance_methods: false
+    # The legacy accounting-code column, replaced by transaction_category_slug
+    # and backfilled by the since-removed
+    # Maintenance::BackfillReimbursementExpenseTransactionCategoriesTask.
+    # Ignored until the column is dropped.
+    self.ignored_columns += ["category"]
+
+    # The labels of the codes that column held, so the report timeline can
+    # still show edits to the category made while it was in use. PaperTrail
+    # stored the codes themselves, and without the enum its changesets return
+    # them as-is.
+    LEGACY_CATEGORY_LABELS = {
+      7000 => "Advertising / Marketing",
+      7031 => "Customs Fees",
+      7042 => "Dues & Subscriptions",
+      7053 => "Equipment & Furniture",
+      8130 => "Food & Entertainment",
+      8805 => "Gifts",
+      7050 => "Janitorial & Maintenance",
+      8120 => "Mileage",
+      7044 => "Office Supplies",
+      7047 => "Postage & Shipping",
+      7030 => "Prizes",
+      7034 => "Project Supplies",
+      7045 => "Software",
+      7041 => "Taxes & Licenses",
+      7035 => "Technical Infrastructure",
+      8150 => "Training",
+      8110 => "Travel"
+    }.freeze
 
     # What the expense's payout is categorized as on the ledger, picked by the
     # reimbursee from the same categories the payment transfer form offers.

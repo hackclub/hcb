@@ -82,6 +82,29 @@ RSpec.describe Reimbursement::ReportsController do
       expect(changes).to include("Category: Travel → Food / fun")
     end
 
+    it "shows a change to the legacy category code in the timeline by its label", versioning: true do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      report = create(:reimbursement_report, user: member, event:)
+      expense = create(:reimbursement_expense, report:, memo: "Flights", transaction_category_slug: "travel")
+      report.update!(aasm_state: "submitted")
+      # The enum is gone, so this is the change as PaperTrail recorded it while
+      # the column was in use: the accounting codes, not their labels.
+      expense.versions.create!(
+        event: "update",
+        whodunnit: member.id.to_s,
+        object: { "reimbursement_report_id" => report.id, "expense_number" => expense.expense_number },
+        object_changes: { "category" => [8110, 8130] }
+      )
+      create_session(member, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      changes = Nokogiri::HTML5(response.body).css(".conversation_item li").map { |li| li.text.squish }
+      expect(changes).to include("Category: Travel → Food & Entertainment")
+    end
+
     it "asks submitters for a reviewer based on the organization's setting" do
       event = create(:event)
       member = create(:user)
