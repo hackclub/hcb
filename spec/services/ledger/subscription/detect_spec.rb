@@ -328,6 +328,11 @@ RSpec.describe Ledger::Subscription::Detect do
       expect(subscription.reload.amount_cents).to eq(22_00)
     end
 
+    it "takes the usual price back after a dip" do
+      expect(charge(90, amount_cents: -16_00)).to eq(subscription)
+      expect(charge(120)).to eq(subscription)
+    end
+
     it "keeps a version when it moves to another card, not for every charge", versioning: true do
       expect { charge(90) }.not_to(change { subscription.versions.count })
 

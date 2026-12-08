@@ -66,7 +66,8 @@
 #                               that comes a whole number of cycles after the
 #                               last one moves the billing day.
 #   Price change                A flat subscription takes a charge within
-#                               AMOUNT_TOLERANCE of the last amount.
+#                               AMOUNT_TOLERANCE of the last amount, or of
+#                               the most common one.
 #   Replaced or swapped card    The card is a signal, not a requirement. The
 #                               same cardholder's cards count as one. Someone
 #                               else's charge joins only at the exact amount,
@@ -182,8 +183,13 @@ class Ledger
       at >= next_expected_at - (TIMING_TOLERANCE * cadence_days).days
     end
 
+    # A flat subscription takes a charge near the last amount (a price change)
+    # or near the most common one (back to the usual price after a dip).
     def amount_fits?(amount_cents)
-      variable_amount? || (amount_cents - self.amount_cents).abs <= AMOUNT_TOLERANCE * self.amount_cents
+      return true if variable_amount?
+
+      usual = ledger_items.group(:amount_cents).count.max_by { |_amount, count| count }&.first&.abs
+      [self.amount_cents, usual].compact.any? { |price| (amount_cents - price).abs <= AMOUNT_TOLERANCE * price }
     end
 
     def lapsed?
