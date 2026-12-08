@@ -15,7 +15,7 @@ class Donation
         @goal = @event.build_donation_goal(amount_cents: amount_cents)
         @goal.save!
 
-        redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { success: "Donation goal created successfully." }
+        redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { success: "Donation goal created." }
       end
     end
 
@@ -24,7 +24,7 @@ class Donation
 
       if params[:donation_goal_enabled] == "0"
         @event.donation_goal.destroy
-        return redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { success: "Donation goal removed successfully." }
+        return redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { success: "Donation goal removed." }
       end
 
       amount_cents = Money.from_amount(params[:amount_cents].to_f).cents
@@ -34,7 +34,7 @@ class Donation
         @event.donation_goal.update!(tracking_since: Time.current)
       end
 
-      redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { success: "Donation goal updated successfully." }
+      redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { success: "Donation goal updated." }
     rescue ActiveRecord::RecordInvalid => e
       redirect_to edit_event_path(@event.slug, tab: "donations"), flash: { error: e.message }
     end

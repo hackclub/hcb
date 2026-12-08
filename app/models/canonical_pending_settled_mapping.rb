@@ -14,6 +14,7 @@
 #
 #  index_canonical_pending_settled_map_on_canonical_pending_tx_id  (canonical_pending_transaction_id)
 #  index_canonical_pending_settled_mappings_on_canonical_tx_id     (canonical_transaction_id)
+#  index_canonical_pending_settled_mappings_on_updated_at          (updated_at)
 #
 # Foreign Keys
 #
