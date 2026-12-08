@@ -45,9 +45,7 @@ class MyController < ApplicationController
   end
 
   def missing_receipts_list
-    @missing = current_user.card_charges_missing_receipt
-                           .order(datetime: :desc)
-                           .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
+    @missing = missing_receipts_pile.reorder(datetime: :desc)
 
     if @missing.any?
       render :missing_receipts_list, layout: !request.xhr?
@@ -57,7 +55,7 @@ class MyController < ApplicationController
   end
 
   def missing_receipts_icon
-    count = current_user.card_charges_missing_receipt.count
+    count = missing_receipts_pile.count
 
     emojis = {
       "🤡": 300,
@@ -80,9 +78,7 @@ class MyController < ApplicationController
   SQL
 
   def inbox
-    # The same pile card locking counts (its outstanding charges are the
-    # settled, enforcement-era part of it), so the counts and the rows agree.
-    pile = current_user.card_charges_missing_receipt
+    pile = missing_receipts_pile
     @count = pile.count
     if CardLocking.enabled?
       @locking_count = current_user.card_locking_overdue_charges.count
@@ -104,18 +100,13 @@ class MyController < ApplicationController
     if @grouping == "due_date"
       # Counted over the whole pile, not the page, so a group spanning several
       # pages still reports its real size. Only the two columns the bucket reads.
-      @due_date_group_counts = pile.select(:id, :receipt_due_at, :settled_at)
+      @due_date_group_counts = pile.unscope(:order, :preload)
+                                   .select(:id, :receipt_due_at, :settled_at)
                                    .group_by { |item| helpers.receipt_due_group(item, now: @now) }
                                    .transform_values(&:count)
     end
 
-    # What the ledger row renders (see ledger/_item): the card charge for the
-    # merchant and the card (and its cardholder, for Ledger::ItemPolicy#cardholder?),
-    # the HCB code for the upload affordances, the primary ledger's event (or its
-    # card grant's) for the org name. Every item here is a card charge, so the
-    # polymorphic linked_object can be preloaded through to the card.
-    @items = pile.order(@grouping == "due_date" ? INBOX_DUE_DATE_ORDER : { datetime: :desc })
-                 .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
+    @items = pile.reorder(@grouping == "due_date" ? INBOX_DUE_DATE_ORDER : { datetime: :desc })
                  .page(params[:page]).per(safe_per(15))
 
     if @grouping == "due_date"
@@ -217,6 +208,19 @@ class MyController < ApplicationController
   end
 
   private
+
+  # The Receipt Bin's pile: the user's missing receipts ledger
+  # (User#missing_receipts_ledger), read the way every ledger page reads one.
+  # On top of what every ledger row renders (see Ledger::Query#execute), the
+  # rows here need the charge's card and cardholder, for the card grouping and
+  # Ledger::ItemPolicy#cardholder?. Every item on this ledger is a card
+  # charge, so the polymorphic linked_object can be preloaded through to them.
+  def missing_receipts_pile
+    Ledger::Query.new({}).execute(
+      ledgers: [current_user.missing_receipts_ledger],
+      preloads: [{ linked_object: { stripe_card: { stripe_cardholder: :user } } }]
+    )
+  end
 
   def filtered_stripe_cards
     @q = params[:q].presence

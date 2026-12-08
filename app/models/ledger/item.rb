@@ -144,6 +144,18 @@ class Ledger
       CardChargeMailer.with(ledger_item: self).reversed.deliver_later
     end
 
+    # Membership of the cardholder's missing receipts ledger
+    # (User#missing_receipts_ledger) follows #missing_receipt?: a card charge
+    # joins it while it needs a receipt and leaves once one is uploaded or it
+    # is marked no/lost (and rejoins if its only receipt is deleted). An item
+    # is created bare, with no linked object and a zero amount, and only
+    # becomes a receipt-required card charge over the refresh! saves that
+    # follow (and assign_linked_object!), so the update hook watches every
+    # column #missing_receipt? and the cardholder are read from; the create
+    # hook covers an item created already linked.
+    after_create :sync_missing_receipts_ledger
+    after_update :sync_missing_receipts_ledger, if: -> { saved_change_to_receipt_count? || saved_change_to_receipt_required? || saved_change_to_marked_no_or_lost_receipt_at? || saved_change_to_linked_object_type? }
+
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
 
@@ -279,6 +291,25 @@ class Ledger
     def map!
       Ledger::Mapper.new(ledger_item: self).run
       refresh!
+    end
+
+    def sync_missing_receipts_ledger
+      return unless linked_object_type == "CardCharge"
+
+      # Nil only for a cardholder created before the ledger existed whom
+      # Maintenance::BackfillMissingReceiptsLedgersTask has not reached yet; the
+      # task maps every charge still missing a receipt when it opens theirs.
+      ledger = card_locking_cardholder&.missing_receipts_ledger
+      return if ledger.nil?
+
+      # On the ledger iff in the pile (User#card_charges_missing_receipt): still
+      # needs a receipt, and is a card charge the pile's own scope admits (on a
+      # primary ledger whose event's active plan is not a salary account).
+      if missing_receipt? && Ledger::Item.card_charges.exists?(id)
+        Ledger::Mapping.map_non_primary!(ledger:, ledger_item: self, mapped_by: Ledger::Mapper::SYSTEM)
+      else
+        ledger_mappings.find_by(ledger:)&.destroy!
+      end
     end
 
     def update_custom_memo!(memo)
