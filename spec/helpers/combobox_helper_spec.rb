@@ -114,5 +114,60 @@ RSpec.describe ComboboxHelper, type: :helper do
       expect(input["placeholder"]).to eq("Select event")
       expect(input["disabled"]).to be_present
     end
+
+    context "with fixed choices instead of a search URL" do
+      let(:choices) { [{ value: "US", label: "United States" }, { value: "CA", label: "Canada" }] }
+
+      it "embeds the choices and leaves the URL out" do
+        wrapper = Nokogiri::HTML.fragment(helper.combobox_tag(:country, choices:)).at_css("div.combobox")
+
+        expect(wrapper["data-combobox-url-value"]).to be_nil
+        expect(JSON.parse(wrapper["data-combobox-choices-value"])).to eq(choices.map(&:stringify_keys))
+      end
+
+      it "looks up the label for a preselected value" do
+        html = Nokogiri::HTML.fragment(helper.combobox_tag(:country, choices:, selected: "CA"))
+
+        expect(html.at_css("div.combobox")["data-combobox-label-value"]).to eq("Canada")
+        expect(html.at_css("input[type=hidden]")["value"]).to eq("CA")
+      end
+
+      it "starts empty when the preselected value isn't a choice" do
+        html = Nokogiri::HTML.fragment(helper.combobox_tag(:country, choices:, selected: "ZZ"))
+
+        expect(html.at_css("div.combobox")["data-combobox-selected-value"]).to be_nil
+        expect(html.at_css("input[type=hidden]")["value"]).to be_nil
+      end
+    end
+
+    it "puts hidden_data on the submitted field, alongside its target" do
+      hidden = Nokogiri::HTML.fragment(
+        helper.combobox_tag(:country, "/search", hidden_data: { herb_set: "change->country=$value" })
+      ).at_css("input[type=hidden]")
+
+      expect(hidden["data-herb-set"]).to eq("change->country=$value")
+      expect(hidden["data-combobox-target"]).to eq("hidden")
+    end
+
+    it "needs exactly one of a search URL or choices" do
+      expect { helper.combobox_tag(:country) }.to raise_error(ArgumentError)
+      expect { helper.combobox_tag(:country, "/search", choices: []) }.to raise_error(ArgumentError)
+    end
+  end
+
+  describe "#country_combobox_choices" do
+    it "keeps the given order and matches three-letter ISO codes and nicknames" do
+      choices = helper.country_combobox_choices([%w[US United\ States], %w[GB United\ Kingdom]])
+
+      expect(choices.pluck(:value)).to eq(%w[US GB])
+      expect(choices.first[:label]).to eq("United States")
+      expect(choices.second[:keywords]).to include("GBR", "UK")
+      expect(choices.second[:keywords]).not_to include("GB")
+    end
+
+    it "defaults to every country, United States and Canada first" do
+      expect(helper.country_combobox_choices.first(2).pluck(:value)).to eq(%w[US CA])
+      expect(helper.country_combobox_choices.size).to be > 200
+    end
   end
 end

@@ -515,6 +515,35 @@ RSpec.describe EventsController do
       )
     end
 
+    it "hides the manager peer review toggle when the organization only has one eligible manager" do
+      event = create(:event)
+      manager = create(:user)
+      member = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: member, event:, role: :member)
+      create_session(manager, verified: true)
+
+      get(:edit, params: { id: event.slug, tab: "reimbursements" })
+
+      checkbox = Nokogiri::HTML5(response.body).at_css("input[name='event[reimbursements_require_organizer_peer_review]']")
+      expect(checkbox).to be_nil
+    end
+
+    it "shows the manager peer review toggle on a sub-organization when a parent organization provides another manager" do
+      parent = create(:event)
+      event = create(:event, parent:)
+      manager = create(:user)
+      parent_manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: parent_manager, event: parent, role: :manager)
+      create_session(manager, verified: true)
+
+      get(:edit, params: { id: event.slug, tab: "reimbursements" })
+
+      checkbox = Nokogiri::HTML5(response.body).at_css("input[name='event[reimbursements_require_organizer_peer_review]']")
+      expect(checkbox).to be_present
+    end
+
     it "lets an admin inspect the organization's associated records from the admin tab" do
       event = create(:event, plan_type: Event::Plan::Standard)
       create(:card_grant_setting, event:)

@@ -452,7 +452,10 @@ Rails.application.routes.draw do
     resources :revocations, only: [:create, :destroy], controller: "g_suite/revocations"
   end
 
-  resources :sponsors
+  resources :sponsors, path: "contacts"
+  get "sponsors", to: redirect(path: "/contacts", status: 301)
+  get "sponsors/*path", to: redirect(path: "/contacts/%{path}", status: 301), format: false
+  resources :sponsors, only: [:create, :update, :destroy], as: :legacy_sponsors
 
   resources :invoices, only: [:show] do
     post "manually_mark_as_paid"
@@ -1108,6 +1111,8 @@ Rails.application.routes.draw do
     get "fiscal_sponsorship_letter", to: "documents#fiscal_sponsorship_letter"
     get "verification_letter", to: "documents#verification_letter"
     resources :invoices, only: [:new, :create, :index]
+    get "contacts", to: "sponsors#event_index", as: :contacts
+    get "sponsors", to: redirect(path: "/%{event_id}/contacts", status: 301)
     resources :tags, only: [:create, :update, :destroy] do
       post :set_index, on: :member
     end
