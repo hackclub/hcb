@@ -59,8 +59,9 @@ module Reimbursement
     after_create do
       cpt = CanonicalPendingTransaction.create!(reimbursement_expense_payout: self, event:, amount_cents:, memo: expense.memo, date: created_at, fronted: true)
 
-      slug = expense.is_fee? ? "bank-fees" : expense.transaction_category_slug
-      TransactionCategoryService.new(model: cpt).set!(slug:, assignment_strategy: "automatic") if slug
+      if expense.transaction_category_slug
+        TransactionCategoryService.new(model: cpt).set!(slug: expense.transaction_category_slug, assignment_strategy: "automatic")
+      end
     end
 
     aasm do

@@ -95,7 +95,8 @@ module Reimbursement
     }, instance_methods: false
 
     # What the expense's payout is categorized as on the ledger, picked by the
-    # reimbursee from the same categories as every other transaction.
+    # reimbursee from the same categories as every other transaction. Fees
+    # answer "bank-fees" instead (Reimbursement::Expense::Fee).
     validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition::ALL.keys }, allow_nil: true
 
     before_validation do
@@ -214,7 +215,7 @@ module Reimbursement
     delegate :currency, to: :report
 
     def missing_category?
-      !is_fee? && transaction_category_slug.nil?
+      transaction_category_slug.nil?
     end
 
     def card_label

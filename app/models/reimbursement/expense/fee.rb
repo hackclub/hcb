@@ -44,6 +44,11 @@ module Reimbursement
         "USD"
       end
 
+      # A fee is always a bank fee: HCB adds it, nobody picks it.
+      def transaction_category_slug
+        "bank-fees"
+      end
+
     end
 
   end

@@ -19,6 +19,13 @@ RSpec.describe Reimbursement::Expense do
       expect(build(:reimbursement_expense, transaction_category_slug: nil)).to be_valid
     end
 
+    it "is bank fees for a fee, whatever the column holds" do
+      fee = build(:reimbursement_expense, type: "Reimbursement::Expense::Fee", transaction_category_slug: nil)
+
+      expect(fee.transaction_category_slug).to eq("bank-fees")
+      expect(fee.missing_category?).to be(false)
+    end
+
     it "sends an approved expense back to pending when it changes" do
       expense = create(:reimbursement_expense, memo: "Hotel", transaction_category_slug: "travel")
       expense.update_column(:aasm_state, "approved")
