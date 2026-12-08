@@ -89,6 +89,7 @@ class Donation < ApplicationRecord
   belongs_to :payout, class_name: "DonationPayout", optional: true
   belongs_to :recurring_donation, optional: true
   belongs_to :collected_by, class_name: "User", optional: true
+  has_many :charge_disputes, as: :disputable, dependent: :restrict_with_error
 
   before_save :trim_utm_referrer_fields
 

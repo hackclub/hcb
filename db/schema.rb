@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_071830) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -549,6 +549,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_071830) do
     t.index ["subledger_id"], name: "index_card_grants_on_subledger_id", unique: true
     t.index ["updated_at"], name: "index_card_grants_on_updated_at"
     t.index ["user_id"], name: "index_card_grants_on_user_id"
+  end
+
+  create_table "charge_disputes", force: :cascade do |t|
+    t.bigint "amount_cents", null: false
+    t.datetime "created_at", null: false
+    t.string "currency", null: false
+    t.datetime "deadline_reminder_sent_at"
+    t.bigint "disputable_id", null: false
+    t.string "disputable_type", null: false
+    t.datetime "evidence_due_by"
+    t.string "reason", null: false
+    t.string "status", null: false
+    t.string "stripe_dispute_id", null: false
+    t.string "stripe_status", null: false
+    t.datetime "updated_at", null: false
+    t.index ["disputable_type", "disputable_id"], name: "index_charge_disputes_on_disputable"
+    t.index ["status"], name: "index_charge_disputes_on_status"
+    t.index ["stripe_dispute_id"], name: "index_charge_disputes_on_stripe_dispute_id", unique: true
   end
 
   create_table "check_deposits", force: :cascade do |t|

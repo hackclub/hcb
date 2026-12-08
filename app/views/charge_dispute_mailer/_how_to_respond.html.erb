@@ -1,0 +1,16 @@
+<p>
+  <strong>Please reply to this email to let us know what you'd like to do:</strong>
+</p>
+
+<ul>
+  <li>
+    <strong>Counter the dispute</strong> if the payment was legitimate. We'll submit evidence to <%= charge_dispute.payer_name %>'s bank for you, so please send anything that shows they made the payment or got what they paid for, such as receipts, emails or messages with them, or proof of attendance or delivery.
+  </li>
+  <li>
+    <strong>Accept the dispute</strong> if you agree that <%= charge_dispute.payer_name %> should get their money back.
+  </li>
+</ul>
+
+<p>
+  We need time to submit your response, so please reply by <strong><%= charge_dispute.respond_by.strftime("%B %-d, %Y") %></strong>. If nothing is submitted by <%= charge_dispute.evidence_due_by.strftime("%B %-d, %Y") %>, the dispute will expire and be lost.
+</p>
