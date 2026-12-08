@@ -179,7 +179,7 @@
           <% if opdr = op.organizer_position_deletion_requests.last %>
             by <%= opdr.closed_by.name %> at the request of <%= opdr.submitted_by.name %> <%= link_to "(context)", opdr %>
           <% elsif removed_by = op.removed_by %>
-            by <%= removed_by == op.user ? "themselves" : link_to(removed_by.name, admin_user_path(removed_by)) %>
+            by <%= removed_by == op.user ? "themselves" : removed_by.name %>
           <% end %>
         <% end %>
       </li>
