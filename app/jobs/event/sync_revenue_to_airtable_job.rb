@@ -26,14 +26,19 @@ class Event
         seen << event.public_id
         record = records[event.public_id] || OrganizationRevenueTable.new("HCB ID" => event.public_id)
 
-        record["Organization"] = event.name
-        record["Raised YTD"] = event.raised_ytd_cents / 100.0
-        record["Revenue YTD"] = event.total_fees_v2_cents(start_date: Date.current.beginning_of_year) / 100.0
-        record["Revenue All Time"] = event.total_fees_v2_cents / 100.0
-        record["POC (HCB)"] = event.point_of_contact&.name
-        record["POC"] = airtable_point_of_contact(event)
+        fields = {
+          "Organization"     => event.name,
+          "Raised YTD"       => event.raised_ytd_cents / 100.0,
+          "Revenue YTD"      => event.total_fees_v2_cents(start_date: Date.current.beginning_of_year) / 100.0,
+          "Revenue All Time" => event.total_fees_v2_cents / 100.0,
+          "POC (HCB)"        => event.point_of_contact&.name,
+          "POC"              => airtable_point_of_contact(event)
+        }
 
-        record.save
+        if record.id.nil? || fields.any? { |key, value| record[key] != value }
+          fields.each { |key, value| record[key] = value }
+          record.save
+        end
       rescue Airrecord::Error => e
         Rails.error.report(e, context: { event_id: event.public_id })
       end
@@ -57,11 +62,11 @@ class Event
 
       standard.where(point_of_contact: User.where_public_id(POINTS_OF_CONTACT.values.compact))
               .or(standard.where(id: robotics_teams))
-              .includes(:point_of_contact)
+              .includes(:point_of_contact, :ledger, :event_tags)
     end
 
     def airtable_point_of_contact(event)
-      return ROBOTICS_POINT_OF_CONTACT if event.robotics_team?
+      return ROBOTICS_POINT_OF_CONTACT if event.event_tags.any? { |tag| tag.name == EventTag::Tags::ROBOTICS_TEAM }
 
       POINTS_OF_CONTACT.key(event.point_of_contact&.public_id)
     end
