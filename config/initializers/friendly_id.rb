@@ -63,6 +63,7 @@ FriendlyId.defaults do |config|
     g_suite_accounts
     g_suites
     sponsors
+    contacts
     invoices
     stripe_cardholders
     cards
