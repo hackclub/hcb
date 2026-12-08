@@ -30,6 +30,12 @@ class SponsorsController < ApplicationController
     @last_invoiced_at = invoices.group(:sponsor_id).maximum(:created_at)
   end
 
+  # GET /contacts/new
+  def new
+    @sponsor = Sponsor.new(event_id: params[:event_id])
+    authorize @sponsor
+  end
+
   # GET /contacts/1
   def show
     authorize @sponsor

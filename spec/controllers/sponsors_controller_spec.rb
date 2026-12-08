@@ -74,6 +74,23 @@ describe SponsorsController do
     end
   end
 
+  describe "new" do
+    it "renders for the event's organizers" do
+      get :new, params: { event_id: event.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(event.name)
+    end
+
+    it "renders for admins without an event" do
+      create_session(create(:user, access_level: :admin), verified: true)
+
+      get :new
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   describe "show" do
     it "renders with the sponsor's invoices" do
       create(:invoice, sponsor:, event:, item_description: "Silver Sponsorship", due_date: 30.days.from_now)
