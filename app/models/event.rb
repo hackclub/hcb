@@ -54,6 +54,7 @@
 #  index_events_on_discord_guild_id     (discord_guild_id) UNIQUE
 #  index_events_on_parent_id            (parent_id)
 #  index_events_on_point_of_contact_id  (point_of_contact_id)
+#  index_events_on_updated_at           (updated_at)
 #
 # Foreign Keys
 #
