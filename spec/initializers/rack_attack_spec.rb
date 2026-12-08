@@ -166,6 +166,37 @@ RSpec.describe Rack::Attack, type: :request do
     end
   end
 
+  describe "address_suggestions/user" do
+    it "throttles lookups by session" do
+      ["/address_suggestions", "/address_suggestions.json", "/address_suggestions/"].each do |path|
+        expect(discriminator("address_suggestions/user", path, session_token: "abc123")).to eq("abc123"), "expected #{path} to be throttled"
+      end
+    end
+
+    it "leaves signed-out requests to the shared budget" do
+      expect(discriminator("address_suggestions/user", "/address_suggestions")).to be_nil
+      expect(discriminator("req/ip", "/address_suggestions")).to eq("203.0.113.7")
+    end
+
+    it "ignores other paths and methods" do
+      expect(discriminator("address_suggestions/user", "/address_suggestions/extra", session_token: "abc123")).to be_nil
+      expect(discriminator("address_suggestions/user", "/address_suggestions", method: "POST", session_token: "abc123")).to be_nil
+    end
+
+    it "responds with 429 once a session passes the limit" do
+      limit = Rack::Attack.throttles.fetch("address_suggestions/user").limit
+      headers = { "HTTP_COOKIE" => "session_token=abc123" }
+
+      freeze_time do
+        limit.times { get "/address_suggestions", params: { q: "1 Letterman" }, headers: headers }
+        expect(response).not_to have_http_status(:too_many_requests)
+
+        get "/address_suggestions", params: { q: "1 Letterman" }, headers: headers
+        expect(response).to have_http_status(:too_many_requests)
+      end
+    end
+  end
+
   describe "csp-reports/ip" do
     let(:path) { Rails.configuration.constants[:csp_violation_report_path] }
 
