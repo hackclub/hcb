@@ -86,6 +86,7 @@ RSpec.describe "Contractor position dates", type: :system do
 
   it "won't end on the start day or more than a year after it" do
     end_input.click
+    find("[aria-label='Previous month']").click until month_title == position.start_date.strftime("%B %Y")
 
     expect(day_button(position.start_date)).to be_disabled
     latest_end = position.start_date + Payroll::Position::MAX_DURATION
@@ -111,13 +112,44 @@ RSpec.describe "Contractor position dates", type: :system do
     expect(page).to have_css("[data-role=month-title]", text: "February #{jan_31.year}")
   end
 
-  # Leaving the end field used to jump the calendar to the end's month first
-  it "pages from the month it's showing" do
+  # The end can be a year after the start: no paging there from the start's month
+  it "opens on the end's month from the end field, and pages from there" do
     end_input.click
-    expect(month_title).to eq(Date.current.strftime("%B %Y"))
+    expect(month_title).to eq(position.end_date.strftime("%B %Y"))
 
     find("[aria-label='Next month']").click
 
-    expect(page).to have_css("[data-role=month-title]", text: (Date.current.beginning_of_month + 1.month).strftime("%B %Y"))
+    expect(page).to have_css("[data-role=month-title]", text: (position.end_date.beginning_of_month + 1.month).strftime("%B %Y"))
+  end
+
+  # The day picked as the start can't be the end, so it's disabled under the focus
+  it "keeps keyboard focus in the calendar after a start is picked" do
+    new_start = position.end_date + 1.month # after the end, which it clears
+    start_input.fill_in(with: new_start.iso8601)
+    start_input.send_keys(:down)
+    expect(focused_label).to eq(new_start.strftime("%a %b %d %Y"))
+
+    page.driver.browser.keyboard.type(:Enter)
+
+    expect(end_input.value).to eq("")
+    expect(focused_label).to eq((new_start + 1.day).strftime("%a %b %d %Y"))
+    page.driver.browser.keyboard.type(:Enter)
+    expect(end_input.value).to eq((new_start + 1.day).iso8601)
+    expect(focused_label).to eq("Start date")
+  end
+
+  it "doesn't scroll the page when the calendar is opened with the keyboard" do
+    page.driver.resize(1000, 500)
+    start_input.evaluate_script("this.scrollIntoView()")
+    start_input.click
+    page.driver.browser.keyboard.type(:Escape)
+    expect(page).to have_css("input[aria-label='Start date'][aria-expanded='false']")
+    scrolled = page.evaluate_script("window.scrollY")
+    expect(scrolled).to be > 0
+
+    start_input.send_keys(:down)
+
+    expect(focused_label).to eq(position.start_date.strftime("%a %b %d %Y"))
+    expect(page.evaluate_script("window.scrollY")).to eq(scrolled)
   end
 end

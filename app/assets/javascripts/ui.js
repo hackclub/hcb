@@ -248,6 +248,14 @@ document.addEventListener(
   true
 )
 
+// focus on the input when clicking on the input-group, but not when the
+// click was on a field (a group can have more than one, like a date range).
+// Delegated: groups in lazily loaded frames (a modal's form) come after turbo:load.
+$(document).on('click', '.input-group', e => {
+  if (e.target.closest('input, select, textarea, button')) return
+  e.currentTarget.querySelector('input')?.focus()
+})
+
 $(document).on('turbo:load', function () {
   if (window.location !== window.parent.location) {
     $('[data-behavior~=hide_iframe]').hide()
@@ -486,13 +494,6 @@ $(document).on('turbo:load', function () {
       }${e.target.dataset.mentionValue || e.target.innerText}`
     )
     BK.s('comment')[0].scrollIntoView()
-  })
-
-  $('.input-group').on('click', e => {
-    // focus on the input when clicking on the input-group, but not when the
-    // click was on a field (a group can have more than one, like a date range)
-    if (e.target.closest('input, select, textarea, button')) return
-    e.currentTarget.querySelector('input').focus()
   })
 
   // click events trigger weird behavior

@@ -24,6 +24,10 @@ RSpec.describe "Contractor invoice period", type: :system do
   # The modal and the calendar both slide in; clicks mid-slide land elsewhere
   def open_calendar
     start_input.click
+    wait_for_calendar
+  end
+
+  def wait_for_calendar
     calendar = find("dialog[open] [role=dialog].menu__content")
     last = nil
     Timeout.timeout(5) do
@@ -32,6 +36,22 @@ RSpec.describe "Contractor invoice period", type: :system do
         sleep 0.1
       end
     end
+  end
+
+  # Typing opened it already
+  def open_calendar_from_typing
+    expect(page).to have_css("input[aria-label='Start date'][aria-expanded='true']")
+    wait_for_calendar
+  end
+
+  def page_to_this_month
+    title = Date.current.strftime("%B %Y")
+    12.times do
+      break if month_title == title
+
+      find("[aria-label='Next month']").click
+    end
+    expect(month_title).to eq(title)
   end
 
   before do
@@ -80,6 +100,52 @@ RSpec.describe "Contractor invoice period", type: :system do
 
     expect(start_input.value).to eq(middle.iso8601)
     expect(end_input.value).to eq(last.iso8601)
+    # Done: left open, the next click would change the end
+    expect(page).to have_css("input[aria-label='Start date'][aria-expanded='false']")
+  end
+
+  it "takes a click as the end after a start is typed" do
+    first, last = [4, 19].map { |offset| Date.current.beginning_of_month + offset }
+    start_input.fill_in(with: first.iso8601)
+    open_calendar_from_typing
+    day_button(last).click
+
+    expect(start_input.value).to eq(first.iso8601)
+    expect(end_input.value).to eq(last.iso8601)
+  end
+
+  it "submits the dates under the invoice's param names" do
+    first, last = [4, 19].map { |offset| Date.current.beginning_of_month + offset }
+    open_calendar
+    page_to_this_month
+    day_button(first).click
+    day_button(last).click
+
+    data = start_input.evaluate_script("Object.fromEntries(new FormData(this.form))")
+    expect(data).to include("payroll_invoice[start_date]" => first.iso8601, "payroll_invoice[end_date]" => last.iso8601)
+  end
+
+  it "keeps the dates when the modal is closed and opened again" do
+    first, last = [4, 19].map { |offset| Date.current.beginning_of_month + offset }
+    start_input.fill_in(with: first.iso8601)
+    end_input.fill_in(with: last.iso8601)
+    page.driver.browser.keyboard.type(:Escape) # the calendar
+    expect(page).to have_css("input[aria-label='Start date'][aria-expanded='false']")
+
+    find("dialog[open] [data-modal-close]").click
+    expect(page).to have_no_css("dialog[open]")
+    click_on "Upload invoice"
+
+    expect(page).to have_css("dialog[open]:not([data-closing])")
+    expect(start_input.value).to eq(first.iso8601)
+    expect(end_input.value).to eq(last.iso8601)
+  end
+
+  # ui.js focuses an .input-group's first input; this one is loaded after turbo:load
+  it "focuses the start when the space between the fields is clicked" do
+    find(".input-group--date-range span", text: "to").click
+
+    expect(page.evaluate_script("document.activeElement.getAttribute('aria-label')")).to eq("Start date")
   end
 
   it "changes the start when the start field is clicked while the calendar is still open" do
@@ -100,7 +166,12 @@ RSpec.describe "Contractor invoice period", type: :system do
   it "explains a typed date outside the contract" do
     start_input.fill_in(with: (position.start_date - 1.day).iso8601)
 
-    expect(start_input.evaluate_script("this.validationMessage")).to eq("Pick a date on or after #{position.start_date.iso8601}.")
+    message = "Pick a date on or after #{position.start_date.iso8601}."
+    expect(start_input.evaluate_script("this.validationMessage")).to eq(message)
+    expect(start_input.evaluate_script("this.form.checkValidity()")).to be(false)
+    # Shown and read out with the field, not only on submit
+    error = find("[data-role=error]", text: message)
+    expect(start_input["aria-describedby"]).to include(error[:id])
   end
 
   it "keeps a typed end that's before the start, with a message, until the start is fixed" do
@@ -130,6 +201,9 @@ RSpec.describe "Contractor invoice period", type: :system do
     page.driver.browser.keyboard.type(:Escape)
 
     expect(page).to have_no_css("[role=dialog].menu__content")
-    expect(page).to have_css("dialog[open]")
+    expect(page).to have_css("input[aria-label='Start date'][aria-expanded='false']")
+    # A modal that's closing is still [open] while it fades out
+    expect(page).to have_css("dialog[open]:not([data-closing])")
+    expect(page.evaluate_script("document.activeElement.getAttribute('aria-label')")).to eq("Start date")
   end
 end

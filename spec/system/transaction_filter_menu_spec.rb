@@ -85,6 +85,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_current_path(event_transactions_path(event))
     expect(page).to have_field("start", with: "2020-01-0")
     expect(find_field("start").evaluate_script("this.validationMessage")).to eq("Enter a date as YYYY-MM-DD.")
+    expect(find_field("start").evaluate_script("this.form.checkValidity()")).to be(false)
   end
 
   it "keeps an end date before the start with a message instead of submitting it on Enter" do
@@ -98,6 +99,8 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_field("start", with: "2024-05-01")
     expect(page).to have_field("end", with: "2024-04-01")
     expect(find_field("end").evaluate_script("this.validationMessage")).to eq("Pick an end date on or after 2024-05-01.")
+    expect(find_field("end").evaluate_script("this.form.checkValidity()")).to be(false)
+    expect(page).to have_css("[data-role=error]", text: "Pick an end date on or after 2024-05-01.")
   end
 
   it "keeps the end with a message when a later start is typed after it" do
@@ -111,6 +114,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_field("end", with: "2024-05-01")
     expect(page).to have_css("input[name='end'][aria-invalid='true']")
     expect(find_field("end").evaluate_script("this.validationMessage")).to eq("Pick an end date on or after 2024-05-10.")
+    expect(find_field("end").evaluate_script("this.form.checkValidity()")).to be(false)
   end
 
   it "uses a kept end again once the start is fixed" do

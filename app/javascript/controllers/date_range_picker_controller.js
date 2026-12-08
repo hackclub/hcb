@@ -30,6 +30,12 @@ export default class extends Controller {
   }
 
   connect() {
+    this.form = this.element.closest('form')
+    this.form?.addEventListener('reset', this.#reset)
+    // Moved, not redrawn (a modal is moved to <body> as it opens, and back as
+    // it closes): the dates are left as they were, like the form's other fields
+    if (this.$typedStart && this.element.contains(this.$typedStart)) return
+
     this.min = this.#clampDay(this.#parseDate(this.minValue))
     this.max = this.#clampDay(this.#parseDate(this.maxValue))
     this.startMax = this.#clampDay(this.#parseDate(this.startMaxValue))
@@ -37,9 +43,6 @@ export default class extends Controller {
     this.calendarId = `date-range-picker-${Math.random().toString(36).slice(2)}`
     this.#loadInitialRange()
     this.#render()
-
-    this.form = this.element.closest('form')
-    this.form?.addEventListener('reset', this.#reset)
   }
 
   disconnect() {
@@ -103,6 +106,29 @@ export default class extends Controller {
       onClose: () => this.#popoverClosed(),
     })
     this.#setExpanded(true)
+    // The calendar covers the spot under the field
+    this.$calendar.prepend(this.$error)
+  }
+
+  // From a field, by focus or a click. Opening shows that field's month (the
+  // end's can be a year from the start's); once open, the month paged to stays.
+  #openFrom(which) {
+    const opening = !this.#isOpen && !this.suppressOpen
+    this.#pickFrom(which)
+    if (opening) this.#showMonthOf(which)
+    this.#openPopover()
+  }
+
+  #showMonthOf(which) {
+    const day =
+      which === 'end' ? this.end || this.start : this.start || this.end
+    if (!day) return
+    const view = this.#clampToBounds(day)
+    const changed =
+      view.getMonth() !== this.view.getMonth() ||
+      view.getFullYear() !== this.view.getFullYear()
+    this.view = view
+    if (changed) this.#renderCalendar()
   }
 
   // A click sets the date of the field you're in
@@ -120,6 +146,7 @@ export default class extends Controller {
     this.closeFloating = null
     this.hovered = null
     this.#setExpanded(false)
+    this.$inputs.after(this.$error)
     if (this.disconnecting) return
     // Changes made while it was open are announced now, all at once
     this.#emitChange()
@@ -240,9 +267,27 @@ export default class extends Controller {
       // Not the browser's own messages, like a required field's
       const message = input.validity.customError ? input.validationMessage : ''
       input.setAttribute('aria-invalid', Boolean(message))
-      if (message) input.title = message
-      else input.removeAttribute('title')
     }
+    this.#showError()
+  }
+
+  // The reason, under the fields (in the calendar while it's open) and read
+  // out with them: the first one, when both dates are marked
+  #showError() {
+    let shown = ''
+    for (const input of [this.$typedStart, this.$typedEnd]) {
+      const marked = input.getAttribute('aria-invalid') === 'true'
+      if (marked && !shown) shown = input.validationMessage
+      const describedBy = [
+        this.#isPopover && `${this.calendarId}-hint`,
+        marked && `${this.calendarId}-error`,
+      ].filter(Boolean)
+      if (describedBy.length)
+        input.setAttribute('aria-describedby', describedBy.join(' '))
+      else input.removeAttribute('aria-describedby')
+    }
+    this.$error.textContent = shown
+    this.$error.hidden = !shown
   }
 
   #syncInputs() {
@@ -251,7 +296,20 @@ export default class extends Controller {
     this.#markInvalid()
   }
 
+  // The closest day a click can use, later ones first: an end comes after
+  // the start
+  #nearestPickable(day) {
+    for (const direction of [1, -1]) {
+      for (let days = 1; days <= 62; days++) {
+        const candidate = this.#shiftDay(day, direction * days)
+        if (!this.#isUnpickable(candidate)) return candidate
+      }
+    }
+    return null
+  }
+
   #focusDay(day) {
+    if (this.#isUnpickable(day)) day = this.#nearestPickable(day) || day
     if (
       day.getMonth() !== this.view.getMonth() ||
       day.getFullYear() !== this.view.getFullYear()
@@ -269,7 +327,9 @@ export default class extends Controller {
         button =>
           !button.disabled && button.__day.getMonth() === this.view.getMonth()
       )
-    button?.focus()
+    // Not scrolled to: just opened, the calendar isn't in its place yet (see
+    // openFloating), and the page would jump to where it is
+    button?.focus({ preventScroll: this.#isPopover })
   }
 
   #startOfMonth(date) {
@@ -399,6 +459,7 @@ export default class extends Controller {
     this.$weeksGrid = this.element.querySelector('[data-role="weeks"]')
     this.$calendar = this.element.querySelector('[data-role="calendar"]')
     this.$inputs = this.element.querySelector('[data-role="inputs"]')
+    this.$error = this.element.querySelector('[data-role="error"]')
 
     for (const [which, input] of [
       ['start', this.$typedStart],
@@ -413,34 +474,38 @@ export default class extends Controller {
         // A whole date shows up in the calendar as you type it. One that
         // doesn't exist (say, mid-edit from 05-31 to 06-31) waits for blur
         // when it'd be dropped, so the field isn't cleared under the caret.
-        if (
-          /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-          (this.#keepsTyped || this.#parseDate(value))
-        )
+        const whole = /^\d{4}-\d{2}-\d{2}$/.test(value)
+        if (whole && (this.#keepsTyped || this.#parseDate(value)))
           this.#commitTyped(which)
         else {
           this.#validateBoth()
           // Still being typed: nothing to point out yet
           input.removeAttribute('aria-invalid')
-          input.removeAttribute('title')
+          this.#showError()
         }
         this.#openPopover(which)
+        // A whole start that can be used is done, like a clicked one: the
+        // next click sets the end, rather than replacing what was just typed
+        if (
+          this.#isPopover &&
+          which === 'start' &&
+          whole &&
+          this.start &&
+          !input.validity.customError
+        ) {
+          this.picking = 'end'
+          this.#paintHover()
+        }
       })
       input.addEventListener('blur', () => this.#commitTyped(which))
 
       if (!this.#isPopover) continue
 
-      input.addEventListener('focus', () => {
-        this.#pickFrom(which)
-        this.#openPopover()
-      })
+      input.addEventListener('focus', () => this.#openFrom(which))
       // Already focused (say, after Escape or picking a range): focus won't
       // fire again. Picks from this field even while open: after a start is
       // picked, focus stays in the start field but picking moves to the end.
-      input.addEventListener('click', () => {
-        this.#pickFrom(which)
-        this.#openPopover()
-      })
+      input.addEventListener('click', () => this.#openFrom(which))
       input.addEventListener('keydown', event => {
         if (event.key !== 'ArrowDown') return
         event.preventDefault()
@@ -460,14 +525,24 @@ export default class extends Controller {
       })
     }
 
-    this.$prevBtn.addEventListener('click', () => {
-      this.view = this.#addMonths(this.view, -1)
-      this.#renderCalendar()
-    })
-    this.$nextBtn.addEventListener('click', () => {
-      this.view = this.#addMonths(this.view, 1)
-      this.#renderCalendar()
-    })
+    for (const [button, other, months] of [
+      [this.$prevBtn, this.$nextBtn, -1],
+      [this.$nextBtn, this.$prevBtn, 1],
+    ]) {
+      button.addEventListener('click', () => {
+        const focused = document.activeElement === button
+        this.view = this.#addMonths(this.view, months)
+        this.#renderCalendar()
+        // At the last month it can page to, it's disabled: focus moves on
+        // rather than being lost
+        if (focused && button.disabled) {
+          const next = other.disabled
+            ? this.$dayButtons.find(day => day.tabIndex === 0)
+            : other
+          next?.focus({ preventScroll: true })
+        }
+      })
+    }
 
     // Arrow keys move between days, across months too
     this.$weeksGrid.addEventListener('keydown', event => {
@@ -686,6 +761,8 @@ export default class extends Controller {
     const previousViewMonth = this.view.getMonth()
     const previousViewYear = this.view.getFullYear()
     const role = this.#roleOf(day)
+    const hadFocus = this.$weeksGrid.contains(document.activeElement)
+    let keptEnd = false
 
     if (this.#isPopover) {
       if (role === 'start') {
@@ -699,6 +776,7 @@ export default class extends Controller {
           this.#endProblem(this.end)
         )
           this.end = null
+        keptEnd = Boolean(this.end)
         // On to the end, which a click sets next
         this.picking = 'end'
       } else {
@@ -734,9 +812,13 @@ export default class extends Controller {
 
     this.#emitChange()
 
-    // Done once the end is picked. If a day had keyboard focus, it goes back
-    // to the field (see #popoverClosed).
-    if (this.#isPopover && role === 'end') this.#closePopover()
+    // Done once the end is picked, or the start of a range whose end stays
+    // (left open, the next click would quietly change that end). If a day had
+    // keyboard focus, it goes back to the field (see #popoverClosed).
+    if (this.#isPopover && (role === 'end' || keptEnd)) this.#closePopover()
+    // The day picked as the start may not work as an end, and is disabled
+    // now: keyboard focus moves to one that does
+    else if (hadFocus && this.#isUnpickable(day)) this.#focusDay(day)
   }
 
   #inRange(day) {
@@ -913,6 +995,7 @@ export default class extends Controller {
           <span class="text-gray-400 select-none ${popover ? 'text-sm' : ''}">to</span>
           ${popover ? this.#input('end') : `<div class="relative flex-1">${this.#input('end')}</div>`}
         </div>
+        <p data-role="error" id="${this.calendarId}-error" aria-live="polite" class="error text-xs ${popover ? 'my-1 w-0 min-w-full' : '-mt-2 mb-2'}" hidden></p>
         ${popover ? `<span id="${this.calendarId}-hint" class="sr-only">Type a date as YYYY-MM-DD, or press Down Arrow to choose from a calendar.</span>` : ''}
 
         <div data-role="calendar" ${popover ? `id="${this.calendarId}" role="dialog" aria-label="Choose dates" class="menu__content menu__content--2 date-range-calendar"` : ''}>
