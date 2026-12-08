@@ -24,6 +24,7 @@ module ApplicationHelper
   include Reimbursement::ExpensesHelper
   include SeasonalHelper
   include SessionsHelper
+  include SponsorsHelper
   include StaticPagesHelper
   include StripeAuthorizationsHelper
   include StripeCardsHelper

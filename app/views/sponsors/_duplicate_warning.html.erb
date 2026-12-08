@@ -1,0 +1,10 @@
+<%# locals: (hint: nil) %>
+<%# Shown by duplicate_contact_controller.js when the typed name or email matches another contact %>
+<div hidden data-duplicate-contact-target="warning" class="border border-orange/50 bg-orange/10 flex items-center gap-2 rounded-[6px] py-1 px-2 mb-4">
+  <%= inline_icon "important", size: 20, class: "text-orange shrink-0" %>
+  <p class="text-sm m-0 p-0">
+    <span data-duplicate-contact-target="message"></span>
+    <%= hint %>
+    <a data-duplicate-contact-target="link" target="_blank" rel="noopener">View contact</a>
+  </p>
+</div>
