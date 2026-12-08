@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Default to least-privilege for the GITHUB_TOKEN. Individual jobs that
 # need to write back to the repo (e.g. posting PR review suggestions)
 # widen their own permissions block below.
@@ -111,7 +114,14 @@ jobs:
       # libvips (with Pango) draws CSV previews via the csv_preview gem.
       - name: Install ImageMagick and libvips
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick libvips
+      - name: Cache compiled assets
+        id: cache-assets
+        uses: actions/cache@v5
+        with:
+          path: app/assets/builds
+          key: assets-${{ runner.os }}-${{ hashFiles('yarn.lock', 'webpack.config.js', 'postcss.config.js', 'tailwind.config.js', 'app/javascript/**', 'app/assets/stylesheets/**', 'app/views/**') }}
       - name: Build Assets
+        if: steps.cache-assets.outputs.cache-hit != 'true'
         run: yarn build && yarn build:css
       - name: Run RSpec
         env:
@@ -177,7 +187,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-ruby
-      - uses: ./.github/actions/setup-node
       - name: Run zeitwerk:check
         env:
           RAILS_ENV: test
@@ -203,9 +212,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/setup-ruby
-      - name: Install postgres client
-        run: sudo apt-get install libpq-dev
       - name: Get new migration versions
         id: migrations
         run: |
@@ -221,6 +227,11 @@ jobs:
             VERSIONS=$(echo "$NEW_MIGRATIONS" | sed 's/.*\/\([0-9]*\)_.*/\1/' | tac | tr '\n' ' ')
             echo "versions=$VERSIONS" >> $GITHUB_OUTPUT
           fi
+      - uses: ./.github/actions/setup-ruby
+        if: steps.migrations.outputs.versions != ''
+      - name: Install postgres client
+        if: steps.migrations.outputs.versions != ''
+        run: sudo apt-get install libpq-dev
       - name: Setup database
         if: steps.migrations.outputs.versions != ''
         env:

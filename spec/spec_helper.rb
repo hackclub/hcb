@@ -16,7 +16,7 @@
 #
 # See http://rubydoc.info/gems/rspec-core/RSpec/Core/Configuration
 
-require "simplecov"
+require "simplecov" if ENV["COVERAGE"] || ENV["CC_TEST_REPORTER_ID"]
 require "faker"
 require "webmock/rspec"
 require "sidekiq"
