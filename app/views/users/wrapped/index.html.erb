@@ -1,5 +1,8 @@
 <% title("🎁 Wrapped #{Metric.year}") %>
 
 <% if Flipper.enabled?(:bank_wrapped, current_user) %>
-    <%= react_component "holiday/Wrapped", { data: @data }, { camelize_props: false } %>
+  <% content_for :head do %>
+    <%= javascript_include_tag "wrapped", 'data-turbo-track': "reload", defer: true %>
+  <% end %>
+  <div id="hcb-wrapped-root" data-wrapped="<%= @data.to_json %>"></div>
 <% end %>

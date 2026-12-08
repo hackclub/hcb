@@ -1,7 +1,7 @@
 /* global Turbo */
 
 import { Controller } from '@hotwired/stimulus'
-import { debounce } from 'lodash/function'
+import debounce from 'lodash/debounce'
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
