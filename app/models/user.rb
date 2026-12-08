@@ -36,16 +36,22 @@
 #  created_at                         :datetime         not null
 #  updated_at                         :datetime         not null
 #  discord_id                         :string
+#  missing_receipts_ledger_id         :bigint
 #  payout_method_id                   :bigint
 #  payout_method_type                 :string
 #  webauthn_id                        :string
 #
 # Indexes
 #
-#  index_users_on_discord_id  (discord_id) UNIQUE
-#  index_users_on_email       (email) UNIQUE
-#  index_users_on_slug        (slug) UNIQUE
-#  index_users_on_updated_at  (updated_at)
+#  index_users_on_discord_id                  (discord_id) UNIQUE
+#  index_users_on_email                       (email) UNIQUE
+#  index_users_on_missing_receipts_ledger_id  (missing_receipts_ledger_id) UNIQUE
+#  index_users_on_slug                        (slug) UNIQUE
+#  index_users_on_updated_at                  (updated_at)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (missing_receipts_ledger_id => ledgers.id)
 #
 class User < ApplicationRecord
   has_paper_trail skip: [:birthday] # ciphertext columns will still be tracked
@@ -137,6 +143,13 @@ class User < ApplicationRecord
 
   has_one :stripe_cardholder
   accepts_nested_attributes_for :stripe_cardholder, update_only: true
+  # The non-primary ledger holding this cardholder's Stripe card charges that
+  # still need a receipt: what the Receipt Bin lists. Ledger::Item keeps it in
+  # step (see its sync_missing_receipts_ledger hooks), and
+  # Maintenance::BackfillMissingReceiptsLedgersTask opens one for users created
+  # before it existed. A non-primary ledger can't carry an owner of its own
+  # (the ledgers_owner_rules check constraint), so the link lives here.
+  belongs_to :missing_receipts_ledger, class_name: "Ledger", optional: true
   has_many :stripe_cards, through: :stripe_cardholder
   has_many :stripe_authorizations, through: :stripe_cards
   has_many :receipts
@@ -202,6 +215,7 @@ class User < ApplicationRecord
 
   after_update :update_stripe_cardholder, if: -> { phone_number_previously_changed? || email_previously_changed? || phone_number_verified_previously_changed? }
   after_create :create_legal_entity
+  after_create :create_missing_receipts_ledger
 
   after_update :sign_out_unverified_sessions, if: -> { verified_previously_changed? && verified? }
 
@@ -510,6 +524,19 @@ class User < ApplicationRecord
 
   def receipt_bin
     User::ReceiptBin.new(self)
+  end
+
+  # Opens this user's missing receipts ledger. Replaces the builder belongs_to
+  # defines under this name, which saves the ledger but leaves the link on the
+  # user unsaved. The link is written with update_column: it is the only
+  # column to write, and a full save would rerun the update hooks (cardholder
+  # sync, Loops sync) on a user that has not changed. Also run by
+  # Maintenance::BackfillMissingReceiptsLedgersTask for users created before
+  # the ledger existed.
+  def create_missing_receipts_ledger
+    ledger = Ledger.create!(primary: false)
+    update_column(:missing_receipts_ledger_id, ledger.id)
+    ledger
   end
 
   # This cardholder's Stripe card charges that still need a receipt, pending

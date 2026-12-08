@@ -338,14 +338,25 @@ RSpec.describe MyController do
         canonical_transaction.reload.ledger_item.tap { |item| item.update!(receipt_due_at:) }
       end
 
-      it "lists the cardholder's charges missing a receipt, the same pile card locking counts" do
+      it "lists the cardholder's missing receipts ledger, the same pile card locking counts" do
         charge = create_inbox_charge(receipt_due_at: nil)
 
         get :inbox
 
         expect(ivar(:count)).to eq(1)
         expect(ivar(:items).map(&:id)).to eq([charge.id])
+        expect(user.missing_receipts_ledger.items.map(&:id)).to eq([charge.id])
         expect(user.card_locking_outstanding_charges.map(&:id)).to eq([charge.id])
+      end
+
+      it "stops listing a charge once it leaves the ledger" do
+        charge = create_inbox_charge(receipt_due_at: nil)
+        attach_receipt(charge, uploaded_by: user)
+
+        get :inbox
+
+        expect(ivar(:count)).to eq(0)
+        expect(ivar(:items)).to be_empty
       end
 
       it "falls back to card grouping when nothing outstanding has a deadline" do
@@ -527,6 +538,45 @@ RSpec.describe MyController do
     end
   end
 
+  # The rows come off a strict-loading ledger query, so every association the
+  # ledger row and the groupings read has to be preloaded.
+  describe "GET #inbox rendering" do
+    render_views
+    include_context "card locking charges"
+
+    let(:now) { Time.zone.parse("2026-10-10 12:00:00") }
+
+    before do
+      travel_to(now)
+      Flipper.enable(:card_locking)
+      create(:organizer_position, user:, event:)
+      sign_in_verified(user)
+    end
+
+    it "renders the ledger rows grouped by card" do
+      charge = create_settled_card_charge(user:, settled_at: 1.day.ago)
+
+      get :inbox, params: { group: "card" }
+
+      expect(response).to have_http_status(:ok)
+      page = response.parsed_body
+      expect(page.css("tr.transaction").size).to eq(1)
+      expect(page.at_css("[id='#{ActionView::RecordIdentifier.dom_id(charge, :receipt_action)}']")).to be_present
+      expect(response.body).to include(event.name)
+    end
+
+    it "renders the ledger rows grouped by due date" do
+      charge = create_settled_card_charge(user:, settled_at: 1.day.ago)
+      charge.update!(receipt_due_at: 1.day.from_now)
+
+      get :inbox
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.css("tr.transaction").size).to eq(1)
+      expect(response.body).to include(event.name)
+    end
+  end
+
   describe "GET #missing_receipts_list" do
     render_views
     include_context "card locking charges"
@@ -567,6 +617,32 @@ RSpec.describe MyController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to be_blank
+    end
+
+    it "renders nothing once the only charge has a receipt" do
+      charge = create_settled_card_charge(user:, settled_at: 1.day.ago)
+      attach_receipt(charge, uploaded_by: user)
+
+      get :missing_receipts_list
+
+      expect(response.body).to be_blank
+    end
+  end
+
+  describe "GET #missing_receipts_icon" do
+    render_views
+    include_context "card locking charges"
+
+    before { sign_in_verified(user) }
+
+    it "counts the cardholder's missing receipts ledger" do
+      create_settled_card_charge(user:, settled_at: 1.day.ago)
+      create_settled_card_charge(user:, settled_at: 2.days.ago, uploaded_at: 1.day.ago)
+
+      get :missing_receipts_icon
+
+      expect(response).to have_http_status(:ok)
+      expect(controller.instance_variable_get(:@missing_receipt_count)).to eq(1)
     end
   end
 
