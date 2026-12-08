@@ -23,8 +23,15 @@ module Receiptable
       receipt_required? && without_receipt? && !no_or_lost_receipt?
     end
 
+    # A lost receipt statement is attached as a Receipt but isn't one (see
+    # Receipt.excluding_lost_receipt_statements). Preloaded receipts answer
+    # without a query, like the association did.
     def without_receipt?
-      receipts.none?
+      if receipts.loaded?
+        receipts.all?(&:lost_receipt_statement?)
+      else
+        receipts.excluding_lost_receipt_statements.none?
+      end
     end
 
     def no_or_lost_receipt?
@@ -92,8 +99,9 @@ module Receiptable
     # the raw queries that filter transactions by receipt. Keyed on the row's
     # own id; HcbCode overrides it to look at its ledger item's id instead,
     # since that is where a transaction's receipts live (see HcbCode#receipts).
+    # A lost receipt statement doesn't count, like in #without_receipt?.
     def receipts_exist_sql
-      "EXISTS (#{Receipt.select("1").where("receipts.receiptable_type = ? AND receipts.receiptable_id = #{table_name}.id", polymorphic_name).to_sql})"
+      "EXISTS (#{Receipt.select("1").excluding_lost_receipt_statements.where("receipts.receiptable_type = ? AND receipts.receiptable_id = #{table_name}.id", polymorphic_name).to_sql})"
     end
   end
 end

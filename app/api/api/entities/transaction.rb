@@ -66,7 +66,10 @@ module Api
 
         expose :receipts do
           expose :count, documentation: { type: "integer" } do |transaction, options|
-            transaction.receipts.size
+            # A lost receipt statement is attached as a receipt but isn't one.
+            # Counted over the records, not with a query, so the index's
+            # preloaded receipts answer without one.
+            transaction.receipts.count { |receipt| !receipt.lost_receipt_statement? }
           end
           expose :missing, documentation: { type: "boolean" } do |transaction, options|
             # This logic really needs to be moved inside the HcbCode model

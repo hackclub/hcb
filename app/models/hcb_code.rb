@@ -92,8 +92,8 @@ class HcbCode < ApplicationRecord
     date "Transaction date"
     hashid "URL" do |hashid| "https://hcb.hackclub.com/hcb/#{hashid}" end
     memo
-    receipts size: "Receipt count"
-    receipts "Has receipt?" do |receipts| receipts.exists? end
+    receipts "Receipt count" do |receipts| receipts.excluding_lost_receipt_statements.size end
+    receipts "Has receipt?" do |receipts| receipts.excluding_lost_receipt_statements.exists? end
   end
 
   def popover_path(**params)
@@ -661,7 +661,7 @@ class HcbCode < ApplicationRecord
   # code has a receipt when its item does. Keyed on the code's own columns so
   # the receipt scopes and the raw transaction queries can use it without a join.
   def self.receipts_exist_sql
-    "EXISTS (#{Receipt.select("1").where("receipts.receiptable_type = 'Ledger::Item' AND receipts.receiptable_id = hcb_codes.ledger_item_id").to_sql})"
+    "EXISTS (#{Receipt.select("1").excluding_lost_receipt_statements.where("receipts.receiptable_type = 'Ledger::Item' AND receipts.receiptable_id = hcb_codes.ledger_item_id").to_sql})"
   end
 
   def local_hcb_code

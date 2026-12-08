@@ -497,7 +497,7 @@ class Ledger
     def calculate_receipt_count
       return expense_payout_receipts&.size || 0 if linked_object_type == "Reimbursement::ExpensePayout"
 
-      receipts.size
+      receipts.excluding_lost_receipt_statements.size
     end
 
     def calculate_receipt_required

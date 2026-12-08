@@ -47,6 +47,8 @@ RSpec.describe Receipt, type: :model do
     receipt.save!
     expect(charge.reload).to be_no_or_lost_receipt
     expect(charge.ledger_item.reload).to be_no_or_lost_receipt
+    # The statement isn't counted alongside the real receipt.
+    expect(charge.ledger_item.receipt_count).to eq(1)
 
     statement.receipt.destroy!
     expect(charge.reload).not_to be_missing_receipt
@@ -69,7 +71,7 @@ RSpec.describe Receipt, type: :model do
                                            items_attributes: [{ description: "Notebooks", quantity: 1, unit_amount_cents: 100 }])
     expect(statement.submit(receiptable: charge)).to eq(true)
     statement.attach_pdf!
-    expect(charge.ledger_item.reload.receipt_count).to eq(1)
+    expect(charge.ledger_item.reload).to have_attributes(receipt_count: 0, no_or_lost_receipt?: true)
 
     statement.receipt.update!(receiptable: nil)
 

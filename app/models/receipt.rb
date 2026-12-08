@@ -173,6 +173,11 @@ class Receipt < ApplicationRecord
     lost_receipt_statement: 26
   }
 
+  # A lost receipt statement explains why there is no receipt rather than
+  # serving as one: it stays attached and viewable, but never counts as a
+  # receipt. Receipts from before upload_method existed have none, and count.
+  scope :excluding_lost_receipt_statements, -> { where(upload_method: nil).or(where.not(upload_method: :lost_receipt_statement)) }
+
   enum :textual_content_source, {
     pdf_text: 0,
     tesseract_ocr_text: 1

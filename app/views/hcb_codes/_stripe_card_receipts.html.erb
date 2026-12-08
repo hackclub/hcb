@@ -1,10 +1,11 @@
 <%# locals: (banner_id:) %>
 
 <% unless @hcb_code.stripe_refund? %>
-  <% if @hcb_code.receipts.any? %>
+  <% receipt_count = @hcb_code.receipts.excluding_lost_receipt_statements.size %>
+  <% if receipt_count > 0 %>
     <p class="card__banner bg-success white bold flex items-center mt0 mb0" id="<%= banner_id %>">
       <%= inline_icon "checkmark", size: 24, class: "mr2" %>
-      <%= pluralize @hcb_code.receipts.count, "receipt" %>
+      <%= pluralize receipt_count, "receipt" %>
       added
     </p>
   <% elsif @hcb_code.no_or_lost_receipt? %>
