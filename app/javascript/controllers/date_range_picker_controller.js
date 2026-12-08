@@ -434,14 +434,20 @@ export default class extends Controller {
         this.#pickFrom(which)
         this.#openPopover()
       })
-      // Already focused (say, after Escape or picking a range): focus won't fire again
-      input.addEventListener('click', () => this.#openPopover(which))
+      // Already focused (say, after Escape or picking a range): focus won't
+      // fire again. Picks from this field even while open: after a start is
+      // picked, focus stays in the start field but picking moves to the end.
+      input.addEventListener('click', () => {
+        this.#pickFrom(which)
+        this.#openPopover()
+      })
       input.addEventListener('keydown', event => {
         if (event.key !== 'ArrowDown') return
         event.preventDefault()
         // What's typed so far counts, even before the field loses focus
         this.#commitTyped(which)
-        this.#openPopover(which)
+        this.#pickFrom(which)
+        this.#openPopover()
         const selected = which === 'end' ? this.end || this.start : this.start
         this.#focusDay(this.#clampToBounds(selected || this.view))
       })

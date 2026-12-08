@@ -82,6 +82,21 @@ RSpec.describe "Contractor invoice period", type: :system do
     expect(end_input.value).to eq(last.iso8601)
   end
 
+  it "changes the start when the start field is clicked while the calendar is still open" do
+    first, later = [4, 9].map { |offset| Date.current.beginning_of_month + offset }
+    start_input.fill_in(with: first.iso8601) # the calendar goes to this month
+    open_calendar
+    day_button(first).click
+    expect(page).to have_css("[role=dialog].menu__content") # on to the end
+
+    start_input.click # still focused and open: no focus event, no reopen
+    day_button(later).click
+
+    expect(start_input.value).to eq(later.iso8601)
+    expect(end_input.value).to eq("")
+    expect(page).to have_css("[role=dialog].menu__content") # still waiting for an end
+  end
+
   it "explains a typed date outside the contract" do
     start_input.fill_in(with: (position.start_date - 1.day).iso8601)
 
