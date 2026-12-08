@@ -13,9 +13,10 @@ RSpec.describe Maintenance::BackfillReimbursementExpenseTransactionCategoriesTas
     Reimbursement::ExpensePayout.create!(amount_cents: -expense.amount_cents, event:, expense:)
   end
 
-  it "maps every legacy category to a transaction category" do
+  it "maps every legacy category to a transaction category the expense form offers" do
+    # Otherwise a backfilled expense would fail validation on its next edit.
     expect(described_class::LEGACY_CATEGORY_SLUGS.keys).to match_array(Reimbursement::Expense.categories.keys)
-    expect(described_class::LEGACY_CATEGORY_SLUGS.values).to all(be_in(TransactionCategory::Definition::ALL.keys))
+    expect(described_class::LEGACY_CATEGORY_SLUGS.values).to all(be_in(TransactionCategory::Definition.payment_selectable.keys))
   end
 
   it "collects expenses with a legacy category and no transaction category" do
