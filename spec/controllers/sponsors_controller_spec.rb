@@ -57,6 +57,23 @@ describe SponsorsController do
     end
   end
 
+  describe "index" do
+    it "turns away organizers" do
+      get :index
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    it "renders for auditors" do
+      create_session(create(:user, access_level: :auditor), verified: true)
+
+      get :index
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Raviga Capital")
+    end
+  end
+
   describe "show" do
     it "renders with the sponsor's invoices" do
       create(:invoice, sponsor:, event:, item_description: "Silver Sponsorship", due_date: 30.days.from_now)
