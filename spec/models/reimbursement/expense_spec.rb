@@ -23,7 +23,12 @@ RSpec.describe Reimbursement::Expense do
       fee = build(:reimbursement_expense, type: "Reimbursement::Expense::Fee", transaction_category_slug: nil)
 
       expect(fee.transaction_category_slug).to eq("bank-fees")
+      expect(fee.transaction_category_assignment_strategy).to eq("automatic")
       expect(fee.missing_category?).to be(false)
+    end
+
+    it "counts as picked by the reimbursee otherwise" do
+      expect(build(:reimbursement_expense).transaction_category_assignment_strategy).to eq("manual")
     end
 
     it "sends an approved expense back to pending when it changes" do

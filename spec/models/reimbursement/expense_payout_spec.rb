@@ -83,7 +83,7 @@ RSpec.describe Reimbursement::ExpensePayout, type: :model do
       payout = payout_for(expense)
 
       expect(payout.canonical_pending_transaction.category.slug).to eq("travel")
-      expect(payout.canonical_pending_transaction.category_mapping).to be_automatic
+      expect(payout.canonical_pending_transaction.category_mapping).to be_manual
     end
 
     it "is bank fees for a fee expense" do
@@ -92,6 +92,7 @@ RSpec.describe Reimbursement::ExpensePayout, type: :model do
       payout = payout_for(expense)
 
       expect(payout.canonical_pending_transaction.category.slug).to eq("bank-fees")
+      expect(payout.canonical_pending_transaction.category_mapping).to be_automatic
     end
 
     it "is left unset when the expense has no category" do

@@ -49,6 +49,10 @@ module Reimbursement
         "bank-fees"
       end
 
+      def transaction_category_assignment_strategy
+        "automatic"
+      end
+
     end
 
   end

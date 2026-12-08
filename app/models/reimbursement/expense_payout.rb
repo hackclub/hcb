@@ -60,7 +60,7 @@ module Reimbursement
       cpt = CanonicalPendingTransaction.create!(reimbursement_expense_payout: self, event:, amount_cents:, memo: expense.memo, date: created_at, fronted: true)
 
       if expense.transaction_category_slug
-        TransactionCategoryService.new(model: cpt).set!(slug: expense.transaction_category_slug, assignment_strategy: "automatic")
+        TransactionCategoryService.new(model: cpt).set!(slug: expense.transaction_category_slug, assignment_strategy: expense.transaction_category_assignment_strategy)
       end
     end
 

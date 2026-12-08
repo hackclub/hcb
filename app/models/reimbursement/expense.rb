@@ -99,6 +99,11 @@ module Reimbursement
     # answer "bank-fees" instead (Reimbursement::Expense::Fee).
     validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition::ALL.keys }, allow_nil: true
 
+    # The reimbursee chose it, like a category picked on the transfer form.
+    def transaction_category_assignment_strategy
+      "manual"
+    end
+
     before_validation do
       unless self.expense_number
         self.expense_number = (self.report.expenses.with_deleted.pluck(:expense_number).max || 0) + 1
