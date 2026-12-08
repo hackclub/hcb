@@ -216,6 +216,23 @@ class Rack::Attack
     end
   end
 
+  # Each cache miss on GET /address_suggestions is a paid Mapbox request, and
+  # typing into an address form sends one per pause. The 250ms debounce and
+  # three-character minimum keep a person well under this; a script looping
+  # requests from a signed-in session does not. Keyed on the session_token
+  # cookie like the org invite throttle above: the controller turns away a
+  # request without a valid session before it reaches Mapbox, so a forged
+  # cookie only buys the redirect.
+  address_suggestions_path = %r{
+    \A/address_suggestions
+    (?:\.[^/]*)?                 # `(.:format)` reaches the same action
+    /?\z
+  }x
+
+  throttle("address_suggestions/user", limit: 60, period: 1.minute) do |req|
+    req.cookies["session_token"] if req.get? && req.path.match?(address_suggestions_path)
+  end
+
   ### Custom Throttle Response ###
 
   # By default, Rack::Attack returns an HTTP 429 for throttled responses,
