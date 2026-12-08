@@ -18,7 +18,7 @@
             <%= check_box_tag(
                   "event[event_group_ids][]",
                   group.id,
-                  group.events.include?(@event),
+                  group.memberships.any? { |membership| membership.event_id == @event.id },
                   id: check_box_id
                 ) %>
           </td>

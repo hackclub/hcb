@@ -57,11 +57,6 @@ $(document).on('keyup', 'action', function (e) {
   }
 })
 
-$(document).on('submit', '[data-behavior~=login]', function () {
-  const val = $('input[name=email]').val()
-  return localStorage.setItem('login_email', val)
-})
-
 const updateAmountPreview = function () {
   const amount = $('[name="invoice[item_amount]"]').val().replace(/,/g, '')
   const previousAmount = BK.s('amount-preview').data('amount') || 0
@@ -224,30 +219,6 @@ $(document).keydown(function (e) {
   window.attachTooltipListener = () => {}
 }
 
-// If you add the money behavior to an input, it'll add commas, only allow two
-// numbers for cents, and only permit numbers to be entered. Delegated, so it
-// covers inputs in menus, frames and popovers without watching the whole page
-// for changes. While it captures, so everything else sees the formatted value.
-document.addEventListener(
-  'input',
-  ({ target }) => {
-    if (!target.matches?.('input[data-behavior~="money"]')) return
-
-    let value = target.value
-      .replace(/,/g, '') // remove all commas
-      .replace(/[^0-9.]+/g, '') // remove non-numeric/non-dot characters
-      .replace(/\B(?=(\d{3})+(?!\d))/g, ',') // add commas for thousands
-
-    if (value.includes('.')) {
-      let parts = value.split('.')
-      value = parts[0] + '.' + (parts[1] ? parts[1].substring(0, 2) : '')
-    }
-
-    if (target.value !== value) target.value = value
-  },
-  true
-)
-
 // focus on the input when clicking on the input-group, but not when the
 // click was on a field (a group can have more than one, like a date range).
 // Delegated: groups in lazily loaded frames (a modal's form) come after turbo:load.
@@ -262,32 +233,6 @@ $(document).on('turbo:load', function () {
   }
 
   BK.s('autohide').hide()
-
-  if (BK.thereIs('login')) {
-    let email
-    const val = $('input[name=email]').val()
-
-    // auto-fill email address from local storage
-    if (val === '' || val === undefined) {
-      try {
-        if ((email = localStorage.getItem('login_email'))) {
-          BK.s('login').find('input[type=email]').val(email)
-        }
-      } catch (e) {
-        console.log(e)
-      }
-    }
-
-    // auto fill @hackclub.com email addresses on submit
-    BK.s('login').submit(() => {
-      const val = $('input[name=email]').val()
-      // input must end with '@h'
-      if (val.endsWith('@h')) {
-        const fullEmail = val.match(/^(.*)@h$/)[1] + '@hackclub.com'
-        BK.s('login').find('input[type=email]').val(fullEmail)
-      }
-    })
-  }
 
   // login code sanitization
   $(document).on('keyup change', "input[name='login_code']", function () {
@@ -494,11 +439,6 @@ $(document).on('turbo:load', function () {
       }${e.target.dataset.mentionValue || e.target.innerText}`
     )
     BK.s('comment')[0].scrollIntoView()
-  })
-
-  // click events trigger weird behavior
-  $('[data-behavior~=clear').on('mouseup', e => {
-    e.currentTarget.parentElement.querySelector('input').value = ''
   })
 
   document.body.addEventListener('keydown', e => {

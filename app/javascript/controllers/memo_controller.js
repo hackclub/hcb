@@ -8,6 +8,7 @@ export default class extends Controller {
     'tooltip',
     'yield',
     'memoDisplay',
+    'sawSuggestion',
   ]
 
   connect() {
@@ -54,6 +55,7 @@ export default class extends Controller {
   edit(e) {
     e?.preventDefault()
 
+    if (this.hasSawSuggestionTarget) this.sawSuggestionTarget.value = 'false'
     this.displayTarget.hidden = true
     this.formTarget.hidden = false
     this.inputTarget.focus()
@@ -65,6 +67,7 @@ export default class extends Controller {
   editWithSuggestion(e) {
     this.edit(e)
 
+    if (this.hasSawSuggestionTarget) this.sawSuggestionTarget.value = 'true'
     this.inputTarget.value = e.params.suggestion
     this.inputTarget.select()
   }

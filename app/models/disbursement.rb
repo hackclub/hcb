@@ -41,6 +41,7 @@
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
 #  index_disbursements_on_source_subledger_id                  (source_subledger_id)
 #  index_disbursements_on_source_transaction_category_id       (source_transaction_category_id)
+#  index_disbursements_on_updated_at                           (updated_at)
 #
 # Foreign Keys
 #
@@ -131,6 +132,7 @@ class Disbursement < ApplicationRecord
   def outgoing_disbursement = @outgoing_disbursement ||= becomes(Disbursement::Outgoing)
 
   has_many :t_transactions, class_name: "Transaction", inverse_of: :disbursement
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
   has_many :repaid_ledger_items, through: :repayment
 
