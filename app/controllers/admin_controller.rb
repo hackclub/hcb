@@ -1434,8 +1434,7 @@ class AdminController < Admin::BaseController
     settled = settled.where("canonical_transactions.date >= ?", @start_date) if @start_date
     settled = settled.where("canonical_transactions.date <= ?", @end_date) if @end_date
     sums = {
-      balance_v2_cents: Event.ledger_balances(event_ids, start_date: @start_date, end_date: @end_date)
-                             .pluck("ledgers.event_id", Arel.sql("SUM(ledger_items.amount_cents)")).to_h,
+      balance_v2_cents: Event.ledger_balance_cents_by_event(event_ids, start_date: @start_date, end_date: @end_date),
       settled_outgoing_balance_cents: settled.where("canonical_transactions.amount_cents < 0").group("canonical_event_mappings.event_id").sum(:amount_cents),
       settled_incoming_balance_cents: settled.where("canonical_transactions.amount_cents > 0").group("canonical_event_mappings.event_id").sum(:amount_cents)
     }
@@ -1500,7 +1499,7 @@ class AdminController < Admin::BaseController
       end
     end
 
-    @data = @events.includes(:event_tags).map { |event| serializer.call(event) }
+    @data = @events.map { |event| serializer.call(event) }
     header_syms = template.transpose.first
     @headers = header_syms.map { |h| h.is_a?(String) ? h : h.to_s.titleize(keep_id_suffix: true) }
     @rows = @data.map { |d| d.values }
@@ -1780,9 +1779,11 @@ class AdminController < Admin::BaseController
     # Sorting
     case @sort_by
     when "balance_asc", "balance_desc"
-      balances = Event.ledger_balances(relation.select(:id))
       direction = @sort_by == "balance_asc" ? "ASC" : "DESC"
-      relation = relation.joins("LEFT JOIN (#{balances.to_sql}) event_balances ON event_balances.event_id = events.id")
+      # A CTE, not an inline subquery: the subquery's SQL mentions event_tags,
+      # so Rails would skip the eager-load join the tag filter needs.
+      relation = relation.with(event_balances: Event.ledger_balances(relation.select(:id)))
+                         .joins("LEFT JOIN event_balances ON event_balances.event_id = events.id")
                          .reorder(Arel.sql("COALESCE(event_balances.balance_cents, 0) #{direction}, events.id #{direction}"))
     else # Default sort is "date_desc"
       relation = relation.reorder(Arel.sql("COALESCE(events.activated_at, events.created_at) desc"))

@@ -706,12 +706,17 @@ class Event < ApplicationRecord
       ({ datetime: { "$lte": end_date } } if end_date)
     ].compact
 
-    Ledger::Query.new({ "$and": dates }).execute(all_ledgers: true).unscope(:order).except(:preload)
+    Ledger::Query.new({ "$and": dates }).execute(all_ledgers: true).unscope(:order, :preload)
                  .joins("INNER JOIN ledger_mappings ON ledger_mappings.ledger_item_id = ledger_items.id")
                  .joins("INNER JOIN ledgers ON ledgers.id = ledger_mappings.ledger_id")
                  .where(ledgers: { event_id: events })
                  .group("ledgers.event_id")
                  .select("ledgers.event_id, SUM(ledger_items.amount_cents) AS balance_cents")
+  end
+
+  # ledger_balances as a hash of event_id => balance_cents.
+  def self.ledger_balance_cents_by_event(events, start_date: nil, end_date: nil)
+    ledger_balances(events, start_date:, end_date:).to_h { |row| [row.event_id, row.balance_cents] }
   end
 
   def balance_v2_cents(start_date: nil, end_date: nil, legacy: false)
