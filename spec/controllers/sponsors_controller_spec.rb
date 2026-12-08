@@ -48,6 +48,13 @@ describe SponsorsController do
       expect(response.body).not_to include("Raviga Capital")
     end
 
+    it "doesn't claim there are no contacts on an out-of-range page" do
+      get :event_index, params: { event_id: event.friendly_id, page: 99 }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("No contacts yet")
+    end
+
     it "is not available to users outside the event" do
       create_session(create(:user), verified: true)
 
