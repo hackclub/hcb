@@ -353,7 +353,9 @@ module Reimbursement
     end
 
     def expenses_missing_category
-      expenses.where.not(type: Reimbursement::Expense::Fee.name).where(category: nil)
+      # Fees are always bank fees (Reimbursement::Expense::Fee overrides the
+      # slug in Ruby), so the column alone can't tell them apart from uncategorized expenses.
+      expenses.where.not(type: Reimbursement::Expense::Fee.name).where(transaction_category_slug: nil)
     end
 
     def missing_categories?
