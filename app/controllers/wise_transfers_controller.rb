@@ -65,11 +65,21 @@ class WiseTransfersController < ApplicationController
     authorize @wise_transfer
     @event = @wise_transfer.event
 
-    if @wise_transfer.update(wise_transfer_params)
-      redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Edited the Wise transfer." }
-    else
-      redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: @wise_transfer.errors.full_messages.to_sentence }
+    @wise_transfer.assign_attributes(wise_transfer_params)
+
+    unless @wise_transfer.valid?
+      return redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: @wise_transfer.errors.full_messages.to_sentence }
     end
+
+    if @wise_transfer.usd_amount_cents_changed? && @wise_transfer.usd_amount_cents.present?
+      ensure_admin_may_approve!(@wise_transfer, amount_cents: @wise_transfer.usd_amount_cents)
+    end
+
+    @wise_transfer.save!
+
+    redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Edited the Wise transfer." }
+  rescue Governance::Admin::Transfer::Limit::MissingApprovalLimitError => e
+    redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.message }
   end
 
   def mark_sent

@@ -70,8 +70,6 @@
 
 <hr>
 
-<%= render "governance/admin/transfer/approval_attempts/history", transfer: @paypal_transfer %>
-
 <p>This transfer's status is <b><%= @paypal_transfer.aasm.current_state.to_s.humanize(capitalize: false) %></b>.</p>
 
 <% if @paypal_transfer.may_mark_approved? %>
@@ -92,3 +90,5 @@
 <% if @paypal_transfer.may_mark_failed? %>
   <%= button_to "Mark failed", mark_failed_paypal_transfer_path(@paypal_transfer) %>
 <% end %>
+
+<%= render "governance/admin/transfer/approval_attempts/history", transfer: @paypal_transfer %>
