@@ -25,31 +25,31 @@
 
   <%= form.label :address_line1, "Street address" %>
   <div class="flex gap-2">
-    <div class="field flex-auto">
+    <div class="field flex-1">
       <%= form.text_field :address_line1, placeholder: "1 Letterman Drive", required: true %>
     </div>
-    <div class="field flex-auto">
+    <div class="field flex-1">
       <%= form.text_field :address_line2, placeholder: "Suite 500", "aria-label": "Street address line 2" %>
     </div>
   </div>
 
   <div class="flex gap-2">
-    <div class="field flex-auto">
+    <div class="field flex-1">
       <%= form.label :address_city, "City" %>
       <%= form.text_field :address_city, placeholder: "San Francisco", required: true %>
     </div>
-    <div class="field flex-auto">
+    <div class="field flex-1">
       <%= form.label :address_state, "State" %>
       <%= form.text_field :address_state, placeholder: "CA", required: true %>
     </div>
   </div>
 
   <div class="flex gap-2">
-    <div class="field flex-auto">
+    <div class="field flex-1">
       <%= form.label :address_postal_code, "Zip code" %>
       <%= form.text_field :address_postal_code, placeholder: "94129", required: true %>
     </div>
-    <div class="field flex-auto">
+    <div class="field flex-1">
       <%= form.label :address_country, "Country" %>
       <%= form.country_select :address_country, priority_countries: ["US"], priority_countries_divider: "", include_blank: "Select a country", required: true %>
     </div>
