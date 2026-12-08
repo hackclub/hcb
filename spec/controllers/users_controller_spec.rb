@@ -584,4 +584,79 @@ RSpec.describe UsersController do
       expect(response.parsed_body.at_css("[id='#{ActionView::RecordIdentifier.dom_id(charge, :badges)}']")).to be_present
     end
   end
+
+  describe "#revoke_oauth_application" do
+    let(:user) { create(:user) }
+    let!(:application) { Doorkeeper::Application.create!(name: "Acme Bot", redirect_uri: "https://example.com/callback", owner: create(:user), scopes: "read") }
+
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    it "logs one activity for the app, however many tokens it had" do
+      create(:api_token, user:, application:, created_at: 1.day.ago)
+      latest = create(:api_token, user:, application:)
+      create_session(user, verified: true)
+
+      expect {
+        delete(:revoke_oauth_application, params: { id: application.id })
+      }.to change(PublicActivity::Activity.where(key: "api_token.revoked"), :count).by(1)
+
+      expect(user.api_tokens.not_revoked).to be_empty
+      expect(PublicActivity::Activity.where(key: "api_token.revoked").sole).to have_attributes(
+        owner: user,
+        recipient: user,
+        trackable_id: latest.id,
+        event_id: nil,
+        parameters: { "application_name" => "Acme Bot" },
+      )
+    end
+
+    it "logs nothing when the app has no live tokens" do
+      create(:api_token, user:, application:, revoked_at: 1.day.ago)
+      create_session(user, verified: true)
+
+      expect {
+        delete(:revoke_oauth_application, params: { id: application.id })
+      }.not_to change(PublicActivity::Activity.where(trackable_type: "ApiToken"), :count)
+    end
+  end
+
+  describe "#make_oauth_authorization_eternal" do
+    let(:user) { create(:user) }
+    let(:application) { Doorkeeper::Application.create!(name: "HCB Mobile", redirect_uri: "https://example.com/callback", owner: create(:user), scopes: "read") }
+    let!(:token) { create(:api_token, user:, application:) }
+
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    it "logs the admin making a token permanent" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      expect {
+        post(:make_oauth_authorization_eternal, params: { id: token.id })
+      }.to change(PublicActivity::Activity.where(key: "api_token.made_eternal"), :count).by(1)
+
+      expect(token.reload.expires_in).to be_nil
+      expect(PublicActivity::Activity.where(key: "api_token.made_eternal").sole).to have_attributes(
+        owner: admin,
+        recipient: user,
+        trackable: token,
+        event_id: nil,
+        parameters: { "application_name" => "HCB Mobile" },
+      )
+    end
+
+    it "logs nothing when a non-admin tries" do
+      create_session(user, verified: true)
+
+      expect {
+        post(:make_oauth_authorization_eternal, params: { id: token.id })
+      }.not_to change(PublicActivity::Activity.where(trackable_type: "ApiToken"), :count)
+
+      expect(token.reload.expires_in).not_to be_nil
+    end
+  end
 end
