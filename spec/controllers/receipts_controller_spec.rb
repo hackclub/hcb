@@ -118,7 +118,7 @@ RSpec.describe ReceiptsController do
 
       form_stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")
       expect(form_stream&.at_css("a[data-modal^='link_receipt_#{ActionView::RecordIdentifier.dom_id(ledger_item)}']")).to be_present
-      expect(form_stream.at_css("input[name='popover']")&.[]("value")).to be_blank
+      expect(form_stream&.at_css("input[name='popover']")&.[]("value")).to be_blank
     end
   end
 
