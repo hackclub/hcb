@@ -6,7 +6,7 @@ import { Controller } from '@hotwired/stimulus'
 // in two; but the organizer may really mean a different contact, so this only
 // points at the existing one.
 export default class extends Controller {
-  static targets = ['id', 'name', 'email', 'warning', 'message', 'link']
+  static targets = ['id', 'name', 'email', 'warning', 'message']
   static values = { contacts: Array }
 
   connect() {
@@ -33,22 +33,42 @@ export default class extends Controller {
     this.warningTarget.hidden = !match
     if (!match) return
 
-    this.messageTarget.textContent = describe(byName, byEmail)
-    this.linkTarget.href = match.url
+    this.messageTarget.replaceChildren(...describe(byName, byEmail))
   }
 }
 
+// The matching contacts' names link to them, so that when the name and the
+// email belong to different contacts the organizer can reach either.
 function describe(byName, byEmail) {
   if (byName && byName === byEmail) {
-    return `${byName.name} (${byName.contact_email}) is already a contact.`
+    return [link(byName), ` (${byName.contact_email}) is already a contact.`]
   }
   if (byName && byEmail) {
-    return `There's already a contact named ${byName.name}, and this email already belongs to ${byEmail.name}.`
+    return [
+      "There's already a contact named ",
+      link(byName),
+      ', and this email already belongs to ',
+      link(byEmail),
+      '.',
+    ]
   }
   if (byName) {
-    return `There's already a contact named ${byName.name} (${byName.contact_email}).`
+    return [
+      "There's already a contact named ",
+      link(byName),
+      ` (${byName.contact_email}).`,
+    ]
   }
-  return `This email already belongs to ${byEmail.name}.`
+  return ['This email already belongs to ', link(byEmail), '.']
+}
+
+function link(contact) {
+  const anchor = document.createElement('a')
+  anchor.href = contact.url
+  anchor.target = '_blank'
+  anchor.rel = 'noopener'
+  anchor.textContent = contact.name
+  return anchor
 }
 
 function normalizeName(name) {
