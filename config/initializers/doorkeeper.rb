@@ -380,8 +380,16 @@ Doorkeeper.configure do
   #   puts "AFTER HOOK FIRED! #{request}, #{response}"
   # end
 
-  after_successful_strategy_response do |_request, response|
+  after_successful_strategy_response do |request, response|
     response.token&.update_column(:ip_address, Current.request_ip)
+
+    # This hook runs for every grant on the token endpoint. Only log a new
+    # authorization. A `refresh_token` grant happens every two hours and
+    # isn't one, and a `client_credentials` token has no user.
+    case request
+    when Doorkeeper::OAuth::AuthorizationCodeRequest, Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceCodeRequest
+      response.token&.create_authorized_activity
+    end
   end
 
   # Hook into Authorization flow in order to implement Single Sign Out

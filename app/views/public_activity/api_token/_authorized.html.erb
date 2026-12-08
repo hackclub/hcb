@@ -1,0 +1,9 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% possessive = current_user == activity.recipient ? "your" : "their" %>
+<% scopes = Array(activity.parameters["scopes"]) %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: current_user == activity.recipient ? settings_security_path : security_user_path(activity.recipient) } do %>
+  authorized <%= activity.parameters["application_name"] || "an app" %> to access <%= possessive %> account<%= " (#{scopes.join(", ")})" if scopes.any? %>
+<% end %>
