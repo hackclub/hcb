@@ -5,7 +5,7 @@ module SetGovernanceRequestContext
 
   included do
     before_action do
-      Current.governance_request_context = Governance::RequestContext.from_controller(self)
+      Current.governance_request_context_builder = -> { Governance::RequestContext.from_controller(self) }
     end
   end
 end

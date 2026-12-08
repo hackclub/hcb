@@ -55,7 +55,7 @@ class PublicActivity::Activity
 
         event.users.each do |user|
           streams << [user, "activities"]
-          streams << [user, Event.find(event_id), "activities"]
+          streams << [user, event, "activities"]
         end
 
         ::Discord::ProcessNotificationJob.perform_later(self.id) if event.has_discord_guild?
@@ -112,12 +112,16 @@ class PublicActivity::Activity
   end
 
   def event
+    return recipient if recipient_type == "Event" && association(:recipient).loaded? && recipient.present?
+
     id = serialized_event_id
     Event.find(id) if id
   end
 
   def user
     if recipient_type == "User"
+      return recipient if association(:recipient).loaded? && recipient.present?
+
       return User.find(recipient_id)
     end
   end

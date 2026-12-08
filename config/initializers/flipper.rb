@@ -26,8 +26,9 @@ Rails.application.configure do
   config.flipper.preload = false
 
   # Setting to `true` or `:raise` will raise error when a feature doesn't exist.
-  # Use `:warn` to log a warning instead.
-  config.flipper.strict = :warn
+  # Use `:warn` in dev/test; keep `false` in production so Flipper::Adapters::Strict
+  # doesn't double Redis reads on every feature check.
+  config.flipper.strict = Rails.env.production? ? false : :warn
 
   # Don't limit to 100 actors per feature
   config.flipper.actor_limit = false

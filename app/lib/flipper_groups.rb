@@ -64,7 +64,10 @@ module FlipperGroups
     # immediately. Rails' per-request SQL query cache collapses repeated checks
     # within a single request to one query.
     managed_event_ids = actor.organizer_positions.manager_access.pluck(:event_id)
-    managed_event_ids.any? { |event_id| hq_event_ids.include?(event_id) }
+    return false if managed_event_ids.empty?
+
+    hq_ids = hq_event_ids
+    managed_event_ids.any? { |event_id| hq_ids.include?(event_id) }
   end
 
   def hq_descendant_organization?(actor)
