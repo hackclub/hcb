@@ -32,6 +32,12 @@ export default class extends Controller {
   }
 
   leave(event) {
+    // Live refreshes visit the current URL and keep the draft.
+    if (
+      event.type === 'turbo:before-visit' &&
+      event.detail.url === location.href
+    )
+      return
     if (event.defaultPrevented || !this.unsaved) return
 
     // Modal and frame events only discard drafts inside that container.
