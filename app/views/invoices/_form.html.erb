@@ -8,7 +8,7 @@
     Once your organization is activated, you'll be able to create and send invoices
   </div>
 <% else %>
-  <%= form_with(model: invoice, url: event_invoices_path(@event), local: true, data: { controller: "invoice-form duplicate-contact", invoice_form_invalid_value: invalid_submission, duplicate_contact_contacts_value: duplicate_contact_candidates(sponsor) }) do |form| %>
+  <%= form_with(model: invoice, url: event_invoices_path(@event), local: true, data: { controller: "invoice-form", invoice_form_invalid_value: invalid_submission }) do |form| %>
     <div data-controller="tabs" data-tabs-default-tab-value="sponsor">
       <div class="flex mb-4 gap-5">
         <div
@@ -38,7 +38,7 @@
         <div class="field">
           <select
             data-invoice-form-target="selectSponsor"
-            data-action="change->invoice-form#selectSponsor change->duplicate-contact#check"
+            data-action="change->invoice-form#selectSponsor"
             name="invoice[sponsor_id]"
             id="invoice_sponsor_id"
             class="max-w-full"
@@ -63,22 +63,19 @@
           </summary>
           <%= form.fields_for :sponsor_attributes, sponsor do |form| %>
             <div data-invoice-form-target="sponsorForm">
-              <%= form.hidden_field :id, data: { duplicate_contact_target: "id" } %>
+              <%= form.hidden_field :id %>
               <div class="field mt2">
                 <%= form.label :name, "Name" %>
                 <span class="muted mb-2 block text-sm">Use company name if applicable</span>
-                <%= form.text_field :name, placeholder: "Raviga Capital", required: true, disabled: @event.demo_mode?,
-                                    data: { duplicate_contact_target: "name", action: "input->duplicate-contact#check" } %>
+                <%= form.text_field :name, placeholder: "Raviga Capital", required: true, disabled: @event.demo_mode? %>
               </div>
               <div class="field">
                 <%= form.label :contact_email, "Contact email" %>
                 <span class="muted mb-2 block text-sm">Email you'll send this invoice to</span>
                 <%= form.email_field :contact_email, placeholder: "peter.gregory@ravigacapital.com", required: true, disabled: @event.demo_mode?,
                                       pattern: "[^@\\s]+@[^@\\s]+\\.[A-Za-z][A-Za-z0-9-]*",
-                                      title: "Include the full domain, e.g. peter.gregory@ravigacapital.com",
-                                      data: { duplicate_contact_target: "email", action: "input->duplicate-contact#check" } %>
+                                      title: "Include the full domain, e.g. peter.gregory@ravigacapital.com" %>
               </div>
-              <%= render "sponsors/duplicate_warning", hint: "Pick them from the list above to invoice them again." %>
               <%= form.label :address_line1, "Street address" %>
               <div class="flex gap-2">
                 <div class="field">
