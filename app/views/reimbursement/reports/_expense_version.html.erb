@@ -29,6 +29,7 @@
         <% before, after = [before, after].map { |cents| cents && Money.new(cents, @report.currency).format } if field == "amount_cents" %>
         <% before, after = [before, after].map { |type| type&.demodulize&.sub("Expense", "Standard") } if field == "type" %>
         <% before, after = [before, after].map { |slug| TransactionCategory::Definition::ALL[slug]&.label || slug } if field == "transaction_category_slug" %>
+        <% before, after = [before, after].map { |code| code && (Reimbursement::Expense::LEGACY_CATEGORY_LABELS[code] || code) } if field == "category" %>
         <li>
           <strong class="muted"><%= field == "transaction_category_slug" ? "Category" : render_audit_log_field(field) %>:</strong>
           <%= render_audit_log_value(field, before, color: "primary") %> →
