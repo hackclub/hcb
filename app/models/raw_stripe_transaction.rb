@@ -19,6 +19,7 @@
 #  index_raw_stripe_transactions_on_card                     (((stripe_transaction ->> 'card'::text)))
 #  index_raw_stripe_transactions_on_card_id_text             ((((stripe_transaction -> 'card'::text) ->> 'id'::text))) USING hash
 #  index_raw_stripe_transactions_on_stripe_authorization_id  (stripe_authorization_id)
+#  index_raw_stripe_transactions_on_stripe_transaction_id    (stripe_transaction_id)
 #  index_raw_stripe_transactions_on_updated_at               (updated_at)
 #
 class RawStripeTransaction < ApplicationRecord
