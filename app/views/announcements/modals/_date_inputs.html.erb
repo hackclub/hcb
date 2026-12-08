@@ -1,17 +1,23 @@
 <%# locals: (block:, is_start_date_flexible: true) %>
 
+<%# Several of these modals share a page, so the label goes on the pair by a
+    fresh id instead of pointing at an input by a shared one %>
+<% label_id = "announcement_dates_#{SecureRandom.hex(4)}" %>
+
 <div>
-  <%= label_tag :start_date, "Dates" %>
+  <label id="<%= label_id %>">Dates</label>
   <%# Inline: the dates are all the modal asks for, and a popover would cover its button %>
   <div
     class="max-w-sm"
+    role="group"
+    aria-labelledby="<%= label_id %>"
     data-controller="date-range-picker"
     data-date-range-picker-filter-button-value="false"
+    data-date-range-picker-keep-invalid-value="true"
     data-date-range-picker-initial-start-value="<%= block.present? ? block.parameters["start_date"] : (is_start_date_flexible ? nil : 1.month.ago.to_date.to_s) %>"
     data-date-range-picker-initial-end-value="<%= block.present? ? block.parameters["end_date"] : Date.today.to_s %>"
     data-date-range-picker-name-start-value="start_date"
     data-date-range-picker-name-end-value="end_date"
-    data-date-range-picker-id-start-value="start_date"
     <% if is_start_date_flexible %>
       data-date-range-picker-placeholder-start-value="Earliest"
     <% end %>></div>
