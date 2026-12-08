@@ -1,0 +1,7 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: activity_recipient_security_path(activity, viewer: current_user) } do %>
+  changed <%= activity_recipient_possessive(activity, viewer: current_user) %> email from <%= activity_email(activity.parameters["original"], activity:, viewer: current_user) %> to <%= activity_email(activity.parameters["replacement"], activity:, viewer: current_user) %>
+<% end %>
