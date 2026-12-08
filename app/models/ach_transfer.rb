@@ -32,6 +32,7 @@
 #  creator_id                :bigint
 #  event_id                  :bigint
 #  increase_id               :text
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  processor_id              :bigint
 #
@@ -42,14 +43,17 @@
 #  index_ach_transfers_on_creator_id            (creator_id)
 #  index_ach_transfers_on_event_id              (event_id)
 #  index_ach_transfers_on_increase_id           (increase_id) UNIQUE
+#  index_ach_transfers_on_ledger_id             (ledger_id)
 #  index_ach_transfers_on_payment_recipient_id  (payment_recipient_id)
 #  index_ach_transfers_on_processor_id          (processor_id)
 #  index_ach_transfers_on_routing_number_bidx   (routing_number_bidx)
+#  index_ach_transfers_on_updated_at            (updated_at)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (creator_id => users.id)
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #
 class AchTransfer < ApplicationRecord
   # Column caps the ACH transfer `description` field at 255 characters.
@@ -95,9 +99,14 @@ class AchTransfer < ApplicationRecord
   tracked owner: proc { |controller, record| record.creator || controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :creator, class_name: "User", optional: true
   belongs_to :processor, class_name: "User", optional: true
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
 
   validates :amount, numericality: { greater_than: 0, message: "must be greater than 0" }
 
@@ -139,9 +148,6 @@ class AchTransfer < ApplicationRecord
   has_one :reimbursement_payout_holding, class_name: "Reimbursement::PayoutHolding", inverse_of: :ach_transfer, required: false
   has_one :payment_attempt, as: :payout, class_name: "Payment::Attempt"
   has_one :payment, through: :payment_attempt
-
-  has_one :raw_pending_outgoing_ach_transaction, foreign_key: :ach_transaction_id
-  has_one :canonical_pending_transaction, through: :raw_pending_outgoing_ach_transaction
 
   scope :scheduled_for_today, -> { scheduled.where(scheduled_on: ..Date.today) }
 
@@ -320,10 +326,6 @@ class AchTransfer < ApplicationRecord
     ColumnService.post "/transfers/ach/#{column_id}/reverse", reason:, idempotency_key: "reverse_#{self.id}"
   end
 
-  def pending_expired?
-    local_hcb_code.has_pending_expired?
-  end
-
   def approve!(processed_by = nil, send_realtime: false)
     GovernanceService::Admin::Transfer::Approval.new(
       transfer: self,
@@ -392,10 +394,6 @@ class AchTransfer < ApplicationRecord
     recipient_name.to_s
   end
 
-  def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code:)
-  end
-
   def estimated_arrival
     # https://column.com/docs/ach/timing
 
@@ -416,6 +414,10 @@ class AchTransfer < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   def scheduled_on_must_be_in_the_future
     if scheduled_on.present? && scheduled_on.before?(Date.today)

@@ -122,6 +122,52 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe "#retryable?" do
+    let(:user) { create(:user) }
+
+    before do
+      create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    end
+
+    def report_with_failed_payout(payout_method)
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, currency: payout_method.currency)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+      report
+    end
+
+    it "is true for a failed payout to a supported method" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+
+    it "is false when the payout has not failed" do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = create(:reimbursement_report, user:)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled)
+
+      expect(report).not_to be_retryable
+    end
+
+    it "is false once the payout method has been removed" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = report_with_failed_payout(payout_method)
+
+      payout_method.archive!
+
+      expect(report.reload).not_to be_retryable
+    end
+
+    it "is true for a Wise payout, which the admin button excludes separately" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build(:wise_transfer_payout_method_details))
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+  end
+
   describe "submitting" do
     let(:user) { create(:user) }
     let(:report) do
@@ -141,13 +187,13 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
 
     it "requires every expense to have a category" do
-      add_expense(category: "Project Supplies")
+      add_expense(transaction_category_slug: "project-supplies")
       uncategorized = add_expense
 
       expect(report.missing_categories?).to be(true)
       expect(report.may_mark_submitted?).to be(false)
 
-      uncategorized.update!(category: "Prizes")
+      uncategorized.update!(transaction_category_slug: "prizes")
 
       expect(report.missing_categories?).to be(false)
       expect(report.may_mark_submitted?).to be(true)
@@ -161,14 +207,14 @@ RSpec.describe Reimbursement::Report, type: :model do
       end
 
       it "can't be submitted as a new report" do
-        add_expense(category: "Project Supplies")
+        add_expense(transaction_category_slug: "project-supplies")
 
         expect(report.unsupported_payout_method?).to be(true)
         expect(report.may_mark_submitted?).to be(false)
       end
 
       it "doesn't block a report that was already submitted" do
-        add_expense(category: "Project Supplies")
+        add_expense(transaction_category_slug: "project-supplies")
         report.update_columns(aasm_state: "reimbursement_requested")
 
         expect(report.unsupported_payout_method?).to be(false)
@@ -177,7 +223,7 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
 
     it "does not require a category on fees" do
-      add_expense(category: "Project Supplies")
+      add_expense(transaction_category_slug: "project-supplies")
       report.expenses.create!(value: 1, memo: "Wise fee", type: Reimbursement::Expense::Fee.name)
 
       expect(report.missing_categories?).to be(false)
@@ -214,8 +260,8 @@ RSpec.describe Reimbursement::Report, type: :model do
   describe "#expenses_missing_category" do
     it "returns non-fee expenses without a category" do
       report = create(:reimbursement_report)
-      uncategorized = create(:reimbursement_expense, report:, category: nil)
-      create(:reimbursement_expense, report:, category: "Software")
+      uncategorized = create(:reimbursement_expense, report:, transaction_category_slug: nil)
+      create(:reimbursement_expense, report:, transaction_category_slug: "software-subscriptions")
 
       expect(report.expenses_missing_category).to contain_exactly(uncategorized)
       expect(report.missing_categories?).to be(true)
@@ -224,7 +270,7 @@ RSpec.describe Reimbursement::Report, type: :model do
 
     it "is empty when every expense has a category" do
       report = create(:reimbursement_report)
-      create(:reimbursement_expense, report:, category: "Travel")
+      create(:reimbursement_expense, report:, transaction_category_slug: "travel")
 
       expect(report.expenses_missing_category).to be_empty
       expect(report.missing_categories?).to be(false)

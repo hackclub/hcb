@@ -18,6 +18,7 @@
 #
 #  index_fees_on_canonical_event_mapping_id  (canonical_event_mapping_id)
 #  index_fees_on_event_id                    (event_id)
+#  index_fees_on_updated_at                  (updated_at)
 #
 # Foreign Keys
 #
@@ -47,10 +48,6 @@ class Fee < ApplicationRecord
     transfer_returned: "TRANSFER RETURNED", # (Doesn't charge fee) Revenue transactions with fee waived (either manually or automatically in certain cases)
     tbd: "TBD",                             # (Doesn't charge fee) Everything else (including non-revenue transactions)
   }
-
-  def anomaly?
-    amount_cents_as_decimal > 0 && canonical_transaction.likely_waveable_for_fee?
-  end
 
   def waived?
     reason != "revenue" && reason != "manual"

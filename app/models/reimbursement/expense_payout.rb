@@ -19,6 +19,7 @@
 #  index_expense_payouts_on_expense_payout_holdings_id  (reimbursement_payout_holdings_id)
 #  index_expense_payouts_on_expenses_id                 (reimbursement_expenses_id)
 #  index_reimbursement_expense_payouts_on_event_id      (event_id)
+#  index_reimbursement_expense_payouts_on_updated_at    (updated_at)
 #
 # Foreign Keys
 #
@@ -30,6 +31,7 @@ module Reimbursement
 
     include AASM
     include HasBookTransfer
+    include HasHcbCode
 
     include Hashid::Rails
     hashid_config salt: ""
@@ -50,7 +52,6 @@ module Reimbursement
     validate :expense_report_approved, on: :create
 
     belongs_to :local_hcb_code, foreign_key: "hcb_code", primary_key: "hcb_code", class_name: "HcbCode", inverse_of: :reimbursement_expense_payout, optional: true
-    has_many :canonical_transactions, through: :local_hcb_code
     has_one :canonical_pending_transaction, foreign_key: "reimbursement_expense_payout_id", inverse_of: :reimbursement_expense_payout
 
     scope :in_transit_or_pending, -> { where("aasm_state in (?)", ["pending", "in_transit"]) }
@@ -58,7 +59,9 @@ module Reimbursement
     after_create do
       cpt = CanonicalPendingTransaction.create!(reimbursement_expense_payout: self, event:, amount_cents:, memo: expense.memo, date: created_at, fronted: true)
 
-      TransactionCategoryService.new(model: cpt).set!(slug: "bank-fees", assignment_strategy: "automatic") if expense.is_fee?
+      if expense.transaction_category_slug
+        TransactionCategoryService.new(model: cpt).set!(slug: expense.transaction_category_slug, assignment_strategy: expense.transaction_category_assignment_strategy)
+      end
     end
 
     aasm do
@@ -76,7 +79,7 @@ module Reimbursement
       end
 
       event :mark_reversed do
-        transitions from: :settled, to: :reversed
+        transitions from: [:pending, :in_transit, :settled], to: :reversed
       end
     end
 
@@ -101,9 +104,23 @@ module Reimbursement
     end
 
     def reverse!
-      raise ArgumentError, "must be a settled expense payout" unless settled?
+      # Locking the row (SELECT ... FOR UPDATE + reload) serialises this against the nightly
+      # ExpensePayoutService::ProcessSingle run, which takes the same lock before sending the
+      # book transfer. Whichever side commits first decides the state the other one sees, so a
+      # payout can't be declined here as pending while the book transfer goes out anyway.
+      with_lock do
+        # A pending expense payout hasn't sent its book transfer yet (that happens in the nightly
+        # ProcessSingle run), so no money has moved. Declining the pending transaction is enough.
+        # Once it's marked reversed, the nightly job (which only picks up pending payouts) won't send it.
+        if pending?
+          mark_reversed!
+          canonical_pending_transaction.decline!
+          next
+        end
 
-      ActiveRecord::Base.transaction do
+        # in_transit means the book transfer has already been posted to Column; settled means we've
+        # also imported the canonical transaction. Either way, the money has moved and must be sent back.
+        raise ArgumentError, "must be a pending, in transit, or settled expense payout" unless in_transit? || settled?
 
         mark_reversed!
 
@@ -119,7 +136,7 @@ module Reimbursement
                            currency_code: "USD",
                            sender_bank_account_id:,
                            receiver_bank_account_id:,
-                           description: "HCB-#{local_hcb_code.short_code}"
+                           description: short_code_memo
       end
 
       true
