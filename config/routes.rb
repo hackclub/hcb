@@ -510,6 +510,7 @@ Rails.application.routes.draw do
 
   resources :wires, only: [:show, :edit, :update] do
     member do
+      get "track"
       post "send", to: "wires#send_wire"
       post "reject"
     end
@@ -645,6 +646,7 @@ Rails.application.routes.draw do
       resource :repayment, only: [:create] do
         get :candidates
       end
+      get "tag_menu"
       post "toggle_tag", to: "items#toggle_tag"
     end
   end
