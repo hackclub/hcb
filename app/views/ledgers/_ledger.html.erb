@@ -1,4 +1,4 @@
-<%# locals: (ledger: nil, items:, frame_id: ledger.present? ? dom_id(ledger) : "ledger", table_only: true, filter: nil, show_fee: false, show_author: true, receipt_upload_button: false, show_event_name: false, show_pagination: true, blankslate_text: "This ledger has no items yet", running_balances: nil) %>
+<%# locals: (ledger: nil, items:, frame_id: ledger.present? ? dom_id(ledger) : "ledger", table_only: true, filter: nil, show_fee: false, show_author: true, receipt_upload_button: false, show_event_name: false, show_pagination: true, blankslate_text: "This ledger has no items yet", running_balances: nil, lazy_tag_menu: false) %>
 
 <%#
   `frame_id: nil` renders the table without a turbo frame, for pages that put
@@ -65,7 +65,7 @@
         </thead>
         <tbody>
           <%= render partial: "ledgers/pending_fee_transaction", locals: { ledger:, running_balances: } if show_fee && ledger.present? %>
-          <%= render partial: "ledger/item", locals: { show_author:, receipt_upload_button:, show_event_name:, running_balances: }, collection: items, as: :item %>
+          <%= render partial: "ledger/item", locals: { show_author:, receipt_upload_button:, show_event_name:, running_balances:, lazy_tag_menu: }, collection: items, as: :item %>
         </tbody>
       </table>
     </div>
