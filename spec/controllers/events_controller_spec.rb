@@ -404,10 +404,10 @@ RSpec.describe EventsController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Removed Organizer")
-      expect(response.body).to match(/was removed .* ago\s*by <a[^>]*>Removing Manager<\/a>/m)
+      expect(response.body).to match(/was removed .* ago\s*by Removing Manager/m)
     end
 
-    it "attributes a self-removal to the previous member themselves" do
+    it "names a previous member who removed themselves" do
       removed = create(:user, full_name: "Departed Organizer")
       position = create(:organizer_position, event:, user: removed)
       PaperTrail.request(whodunnit: removed.id) { position.destroy! }
@@ -415,7 +415,7 @@ RSpec.describe EventsController do
       get(:team, params: { event_id: event.slug })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to match(/was removed .* ago\s*by themselves/m)
+      expect(response.body).to match(/was removed .* ago\s*by Departed Organizer/m)
     end
 
     it "prefers the deletion request's context when there is one" do
