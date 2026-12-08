@@ -21,7 +21,7 @@ RSpec.describe Ledger::Subscription::Detect do
   end
 
   def settle(day, amount_cents: -20_00, network_id: "vercel-1", card: stripe_card, merchant_category: "bakeries")
-    create_settled_card_charge(user:, stripe_card: card, settled_at: start + day.days, amount_cents:, merchant_network_id: network_id, merchant_category:).ledger_item
+    create_settled_card_charge(user:, stripe_card: card, settled_at: start + day.days, amount_cents:, merchant_network_id: network_id, merchant_category:)
   end
 
   # A separate Postgres session, the way another process would connect. Not

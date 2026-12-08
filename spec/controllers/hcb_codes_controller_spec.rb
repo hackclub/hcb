@@ -6,6 +6,21 @@ RSpec.describe HcbCodesController, type: :controller do
   include SessionSupport
   render_views
 
+  describe "GET #attach_receipt" do
+    it "links to the lost receipt form on the signed upload page" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+
+      secret = hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day)
+      get :attach_receipt, params: { id: hcb_code.hashid, s: secret }
+
+      expect(response).to be_successful
+      link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
+      expect(link["href"]).to include("s=#{secret}")
+    end
+  end
+
   describe "GET #show" do
     let(:event) {
       event = create(:event)
@@ -55,7 +70,7 @@ RSpec.describe HcbCodesController, type: :controller do
       it "shows the subscription to an auditor" do
         stripe_card = create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:)
         ledger_items = [70, 40, 10].map do |days_ago|
-          create_settled_card_charge(user:, stripe_card:, settled_at: days_ago.days.ago, amount_cents: -20_00, merchant_network_id: "vercel-1", merchant_category_code: "5734").ledger_item
+          create_settled_card_charge(user:, stripe_card:, settled_at: days_ago.days.ago, amount_cents: -20_00, merchant_network_id: "vercel-1", merchant_category_code: "5734")
         end
         attach_authorization(ledger_items.last, pending_transaction: true)
         ledger_items.each { |ledger_item| Ledger::Subscription::Detect.new(ledger_item.reload).run }
@@ -222,6 +237,98 @@ RSpec.describe HcbCodesController, type: :controller do
 
         expect(response.body).not_to include("Mark as repaid")
       end
+    end
+  end
+
+  describe "Process button" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :manager) } }
+
+    shared_examples "a Process button for staff" do
+      it "is shown to an auditor" do
+        create_session(create(:user, :make_auditor), verified: true)
+
+        get :show, params: { id: transfer.local_hcb_code.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).to include(%(action="#{process_path}"))
+      end
+
+      it "is shown to an admin" do
+        create_session(create(:user, :make_admin), verified: true)
+
+        get :show, params: { id: transfer.local_hcb_code.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).to include(%(action="#{process_path}"))
+      end
+
+      it "is hidden from an organization manager" do
+        create_session(member, verified: true)
+
+        get :show, params: { id: transfer.local_hcb_code.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).not_to include(process_path)
+      end
+    end
+
+    context "on a wire" do
+      let(:transfer) do
+        stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+          .to_return_json(status: 200, body: { country_code: "DE" })
+        create(:wire, :pending, event:, user: member)
+      end
+      let(:process_path) { wire_process_admin_path(transfer) }
+
+      it_behaves_like "a Process button for staff"
+    end
+
+    context "on a PayPal transfer" do
+      let(:transfer) do
+        # New PayPal transfers are refused at validation, so save past it to
+        # stand in for one created before that.
+        PaypalTransfer.new(
+          event:,
+          user: member,
+          amount_cents: 25_00,
+          memo: "Stickers",
+          payment_for: "Stickers",
+          recipient_name: "Orpheus",
+          recipient_email: "orpheus@example.com"
+        ).tap { |paypal_transfer| paypal_transfer.save!(validate: false) }
+      end
+      let(:process_path) { paypal_transfer_process_admin_path(transfer) }
+
+      it_behaves_like "a Process button for staff"
+    end
+  end
+
+  describe "GET #dispute" do
+    let(:event) { create(:event) }
+    let(:member) { create(:user) }
+
+    before do
+      create(:organizer_position, event:, user: member, role: :member)
+      create_session(member, verified: true)
+    end
+
+    it "sends a disputable transaction to the dispute form with its code" do
+      hcb_code = create(:canonical_transaction, event:, amount_cents: -500, date: 10.days.ago).local_hcb_code
+
+      get :dispute, params: { id: hcb_code.hashid }
+
+      expect(response).to redirect_to(a_string_starting_with("https://forms.hackclub.com/"))
+      expect(response.location).to include("prefill_Transaction+Code=#{CGI.escape(hcb_code.hashid)}")
+    end
+
+    it "explains why a transaction can't be disputed" do
+      hcb_code = create(:canonical_transaction, event:, amount_cents: -500, date: 91.days.ago).local_hcb_code
+
+      get :dispute, params: { id: hcb_code.hashid }
+
+      expect(response).to redirect_to(hcb_code_path(hcb_code))
+      expect(flash[:error]).to eq("Bank account transactions older than 90 days can not be disputed.")
     end
   end
 end

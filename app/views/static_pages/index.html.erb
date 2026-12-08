@@ -58,7 +58,7 @@
           <%= link_to "Activate my grant", grant, class: "btn" %>
           <p class="my-0 text-sm italic text-muted">
             <% if grant.expiration_at.future? %>
-              Spend within <%= distance_of_time_in_words(Time.current, grant.expiration_at) %>
+              Spend by <%= format_date grant.expiration_at %>
             <% else %>
               Expired <%= time_ago_in_words(grant.expiration_at) %> ago
             <% end %>
@@ -105,7 +105,7 @@
   <ul class="grid grid--wide mt0 mb-12 pb-2">
     <% current_user.onboarding_contractor_positions.each do |position| %>
       <% next_step = position.next_onboarding_step %>
-      <%= link_to onboarding_payroll_position_url(position) do %>
+      <%= link_to onboarding_payroll_position_path(position) do %>
         <li class="overflow-visible card card--hover flex flex-row justify-between items-center gap-2">
           <span>
             <%= status_badge "warning" %>

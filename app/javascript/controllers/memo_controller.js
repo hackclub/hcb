@@ -8,6 +8,7 @@ export default class extends Controller {
     'tooltip',
     'yield',
     'memoDisplay',
+    'sawSuggestion',
   ]
 
   connect() {
@@ -31,12 +32,14 @@ export default class extends Controller {
     this.inputTarget.defaultValue = memo
     this.tooltipTarget.title = memo
 
-    // If we were showing yielded content in place of the memo (e.g. no
-    // custom memo set yet), a successful rename means there's now a real
-    // memo to show instead.
+    // The heading yields the linked object's own description until the item
+    // has a custom memo, so a rename swaps in the memo and clearing it swaps
+    // the description back. The streamed memo text says which state we're in.
     if (this.hasYieldTarget) {
-      this.yieldTarget.hidden = true
-      this.memoDisplayTarget.hidden = false
+      const custom =
+        this.tooltipTarget.querySelector('[data-custom-memo="true"]') !== null
+      this.yieldTarget.hidden = custom
+      this.memoDisplayTarget.hidden = !custom
     }
   }
 
@@ -52,6 +55,7 @@ export default class extends Controller {
   edit(e) {
     e?.preventDefault()
 
+    if (this.hasSawSuggestionTarget) this.sawSuggestionTarget.value = 'false'
     this.displayTarget.hidden = true
     this.formTarget.hidden = false
     this.inputTarget.focus()
@@ -63,6 +67,7 @@ export default class extends Controller {
   editWithSuggestion(e) {
     this.edit(e)
 
+    if (this.hasSawSuggestionTarget) this.sawSuggestionTarget.value = 'true'
     this.inputTarget.value = e.params.suggestion
     this.inputTarget.select()
   }
@@ -73,7 +78,11 @@ export default class extends Controller {
   }
 
   keydown(e) {
-    if (e.key === 'Escape') this.cancel()
+    if (e.key !== 'Escape') return
+
+    // Claimed, so it doesn't also close what's open around it (app/javascript/layers.js)
+    e.preventDefault()
+    this.cancel()
   }
 
   save() {

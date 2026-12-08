@@ -13,7 +13,7 @@ RSpec.describe "ledger/subscriptions/_subscription" do
   let(:days) { [0, 30, 60] }
   let(:ledger_items) do
     days.map do |day|
-      create_settled_card_charge(user:, stripe_card:, settled_at: (days.last + 10).days.ago + day.days, amount_cents: -20_00, merchant_network_id: "vercel-1").ledger_item
+      create_settled_card_charge(user:, stripe_card:, settled_at: (days.last + 10).days.ago + day.days, amount_cents: -20_00, merchant_network_id: "vercel-1")
     end
   end
   let(:subscription) do

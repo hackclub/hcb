@@ -10,7 +10,7 @@ RSpec.describe Maintenance::DetectSubscriptionsTask do
   let(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
 
   def settle(at, network_id: "vercel-1", card: stripe_card)
-    create_settled_card_charge(user:, stripe_card: card, settled_at: at, amount_cents: -20_00, merchant_network_id: network_id, charge_event: card.event).ledger_item
+    create_settled_card_charge(user:, stripe_card: card, settled_at: at, amount_cents: -20_00, merchant_network_id: network_id, charge_event: card.event)
   end
 
   def run_task

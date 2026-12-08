@@ -22,10 +22,12 @@ class EventPolicy < ApplicationPolicy
   alias_method :team_stats?, :show?
   alias_method :recent_activity?, :show?
   alias_method :balance_transactions?, :show?
+  alias_method :balance_chart?, :show?
   alias_method :merchants_chart?, :show?
   alias_method :categories_chart?, :show?
   alias_method :tags_chart?, :show?
   alias_method :users_chart?, :show?
+  alias_method :money_flow_chart?, :show?
   alias_method :transaction_heatmap?, :show?
 
   alias_method :transactions?, :show?
@@ -301,10 +303,6 @@ class EventPolicy < ApplicationPolicy
   end
 
   def ledger?
-    is_public || auditor_or_reader?
-  end
-
-  def toggle_new_ledger?
     is_public || auditor_or_reader?
   end
 

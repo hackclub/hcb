@@ -87,8 +87,6 @@
               keydown.enter->text-filter#selectFirst
               click->menu#open
               focus->menu#open
-              click@document->menu#close
-              keydown@document->menu#keydown
               input->text-filter#query
               input->payment-recipient#clear
             ",
@@ -285,7 +283,6 @@
               min: 1,
               required: true,
               data: {
-                behavior: "check_amount_field",
                 controller: "truncate-decimal",
                 action: "truncate-decimal#truncate blur->truncate-decimal#pad"
               } %>
@@ -293,7 +290,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: @event, disabled: %>
     </div>
   </div>
 

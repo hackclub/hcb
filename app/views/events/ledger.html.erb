@@ -2,7 +2,7 @@
 
 <%= render "events/nav", selected: :transactions %>
 
-<%= render "events/heading", event: @event, new_ledger_active: true, show_ledger_toggle: true do %>
+<%= render "events/heading", event: @event do %>
   <span class="flex-grow">Transactions</span>
 <% end %>
 
@@ -40,4 +40,4 @@
 
 <%= render "ledgers/pinned_items", event: @ledger.event %>
 
-<%= render "ledgers/ledger", ledger: @ledger, items: @items, table_only: true, filter: capture { render partial: "ledgers/filters/filter" }, show_fee: true %>
+<%= render "ledgers/ledger", ledger: @ledger, items: @items, table_only: true, filter: capture { render partial: "ledgers/filters/filter" }, show_fee: true, running_balances: @running_balances %>
