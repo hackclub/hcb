@@ -80,7 +80,7 @@ class User
     validate :user_is_unlocked, on: :create
 
     def impersonated?
-      !impersonated_by.nil?
+      impersonated_by_id.present? || impersonated_by.present?
     end
 
     LAST_SEEN_AT_COOLDOWN = 5.minutes

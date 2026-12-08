@@ -139,9 +139,7 @@ module SessionsHelper
       required_role_num = OrganizerPosition.roles[inner_as]
       raise ArgumentError, "invalid role #{inner_as}" unless required_role_num.present?
 
-      valid_position = inner_event.ancestor_organizer_positions.find do |op|
-        next false unless op.user_id == current_user.id
-
+      valid_position = inner_event.ancestor_organizer_positions.where(user_id: current_user.id).find do |op|
         role_num = OrganizerPosition.roles[op.role]
         next false unless role_num.present?
 
@@ -185,7 +183,7 @@ module SessionsHelper
   # Use current_session unless not running in a subclass of ApplicationController
   def find_current_session
     session_token = cookies.encrypted[:session_token]
-    session_token.present? ? User::Session.not_expired.find_by(session_token:) : nil
+    session_token.present? ? User::Session.not_expired.eager_load(:user).find_by(session_token:) : nil
   end
 
   def signed_in_user

@@ -97,7 +97,7 @@ module SetLedgerFilters
       @missing_receipts = params[:missing_receipts].present?
       @merchant = params[:merchant].presence
       @direction = params[:direction].presence
-      @category = TransactionCategory.find_by(slug: params[:category])
+      @category = TransactionCategory.find_by(slug: params[:category]) if params[:category].present?
 
       @ledger = @event.ledger
       @ledgers = if @use_card_grant_ledgers

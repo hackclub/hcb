@@ -225,6 +225,27 @@ RSpec.describe Event, type: :model do
 
       expect(queries).to be_empty
     end
+
+    it "skips the recursive query for root events" do
+      root = create(:event)
+
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        expect(root.ancestor_ids).to eq([root.id])
+      end
+
+      expect(queries).to be_empty
+    end
+
+    it "falls back to the recursive query when parent_id was not selected" do
+      root = create(:event)
+      child = create(:event, parent: root)
+
+      partial_child = Event.select(:id).find(child.id)
+      expect(partial_child.ancestor_ids).to eq([child.id, root.id])
+    end
   end
 
   describe "#ancestors" do
