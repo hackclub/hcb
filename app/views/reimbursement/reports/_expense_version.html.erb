@@ -1,6 +1,6 @@
 <%# locals: (version:, expense:) %>
 
-<% changes = version.changeset.slice("memo", "amount_cents", "category", "description", "type").select { |field, change| change.first != change.second && change.any? { |value| value.present? && value != 0 } } %>
+<% changes = version.changeset.slice("memo", "amount_cents", "category", "transaction_category_slug", "description", "type").select { |field, change| change.first != change.second && change.any? { |value| value.present? && value != 0 } } %>
 <% if changes.any? %>
   <% expense_number = version.changeset["expense_number"]&.second || version.object&.dig("expense_number") %>
   <li class="conversation_item mt2" style="margin-bottom: 24px;">
@@ -28,8 +28,9 @@
       <% changes.each do |field, (before, after)| %>
         <% before, after = [before, after].map { |cents| cents && Money.new(cents, @report.currency).format } if field == "amount_cents" %>
         <% before, after = [before, after].map { |type| type&.demodulize&.sub("Expense", "Standard") } if field == "type" %>
+        <% before, after = [before, after].map { |slug| TransactionCategory::Definition::ALL[slug]&.label || slug } if field == "transaction_category_slug" %>
         <li>
-          <strong class="muted"><%= render_audit_log_field(field) %>:</strong>
+          <strong class="muted"><%= field == "transaction_category_slug" ? "Category" : render_audit_log_field(field) %>:</strong>
           <%= render_audit_log_value(field, before, color: "primary") %> →
           <%= render_audit_log_value(field, after, color: "success") %>
         </li>
