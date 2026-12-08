@@ -286,6 +286,37 @@ RSpec.describe HcbCodesController, type: :controller do
     end
   end
 
+  describe "wire tracking link" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :reader) } }
+    let(:wire) do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      create(:wire, :approved, event:, user: member, column_id: "iwire_123")
+    end
+
+    it "lets organizers copy a link that opens the tracking page" do
+      create_session(member, verified: true)
+
+      get :show, params: { id: wire.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include("Tracking link")
+      link = Nokogiri::HTML(response.body).at_css("[data-clipboard-text-value*='/track?s=']")["data-clipboard-text-value"]
+      expect(Wire.find_signed(Rack::Utils.parse_query(URI(link).query)["s"], purpose: :tracking)).to eq(wire)
+    end
+
+    it "is hidden until the wire is sent" do
+      wire.update!(aasm_state: "pending", column_id: nil)
+      create_session(member, verified: true)
+
+      get :show, params: { id: wire.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include("Tracking link")
+    end
+  end
+
   describe "GET #dispute" do
     let(:event) { create(:event) }
     let(:member) { create(:user) }

@@ -76,6 +76,15 @@
         </p>
       <% end %>
 
+      <% if @hcb_code.wire.column_id.present? && organizer_signed_in?(@hcb_code.wire.event) %>
+        <p>
+          <strong>Tracking link</strong>
+          <%= copy_to_clipboard @hcb_code.wire.tracking_url, class: "w-fit", tooltip_direction: "e" do %>
+            Copy link
+          <% end %>
+        </p>
+      <% end %>
+
       <p>
         <strong>Amount (<%= @hcb_code.wire.currency %>)</strong>
         <%= Money.from_cents(@hcb_code.wire.amount_cents, @hcb_code.wire.currency).format %>
