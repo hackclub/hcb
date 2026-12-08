@@ -70,16 +70,11 @@ module Reimbursement
     validates :expense_number, uniqueness: { scope: :reimbursement_report_id }
     validate :valid_expense_type
 
-    # The legacy accounting-code column, replaced by transaction_category_slug
-    # and backfilled by the since-removed
-    # Maintenance::BackfillReimbursementExpenseTransactionCategoriesTask.
-    # Ignored until the column is dropped.
-    self.ignored_columns += ["category"]
-
-    # The labels of the codes that column held, so the report timeline can
-    # still show edits to the category made while it was in use. PaperTrail
-    # stored the codes themselves, and without the enum its changesets return
-    # them as-is.
+    # The labels of the accounting codes the dropped `category` column held
+    # before transaction_category_slug replaced it (#15936), so the report
+    # timeline can still show edits to the category made while it was in use.
+    # PaperTrail stored the codes themselves, and without the enum its
+    # changesets return them as-is.
     LEGACY_CATEGORY_LABELS = {
       7000 => "Advertising / Marketing",
       7031 => "Customs Fees",
