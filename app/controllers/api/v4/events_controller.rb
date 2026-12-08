@@ -7,7 +7,7 @@ module Api
       skip_after_action :verify_authorized, only: [:index]
 
       def index
-        @events = current_user.events.not_hidden.includes(:users).order("organizer_positions.created_at DESC")
+        @events = current_user.events.not_hidden.includes(:parent, :plan).with_attached_logo.with_attached_background_image.order("organizer_positions.created_at DESC")
       end
 
       require_oauth2_scope "organizations:read", :index
@@ -15,7 +15,7 @@ module Api
       def sub_organizations
         authorize @event, :sub_organizations_in_v4?
 
-        @events = @event.subevents.includes(:users).order("organizer_positions.created_at DESC")
+        @events = @event.subevents.includes(:users, :parent, :plan).with_attached_logo.with_attached_background_image.order("organizer_positions.created_at DESC")
       end
 
       require_oauth2_scope "organizations:read", :sub_organizations

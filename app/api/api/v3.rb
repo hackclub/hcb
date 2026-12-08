@@ -19,7 +19,15 @@ module Api
       end
 
       def orgs
-        @orgs ||= paginate(Event.indexable.by_category(params[:category]).order(created_at: :asc))
+        @orgs ||= begin
+          base = Event.indexable.by_category(params[:category])
+          paginate(
+            Event.where(id: base.select(:id))
+                 .includes(:event_tags, :plan, :ledger, users: { profile_picture_attachment: :blob })
+                 .with_attached_logo.with_attached_donation_header_image.with_attached_background_image
+                 .order(created_at: :asc)
+          )
+        end
       end
 
       def activities

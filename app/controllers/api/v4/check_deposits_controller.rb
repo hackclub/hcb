@@ -9,7 +9,7 @@ module Api
 
       def index
         authorize @event, :index_in_v4?
-        @check_deposits = @event.check_deposits.order(created_at: :desc)
+        @check_deposits = @event.check_deposits.includes(created_by: { profile_picture_attachment: :blob }).with_attached_front.with_attached_back.order(created_at: :desc)
 
         render :index, status: :ok
       end
