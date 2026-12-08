@@ -166,6 +166,14 @@ RSpec.describe Ledger::Subscription::Detect do
     expect(charge(91, amount_cents: -7_00)).to eq(Ledger::Subscription.sole)
   end
 
+  it "leaves a one-off purchase out of usage-based billing" do
+    [[0, -31_40], [30, -18_05], [45, -9_99], [60, -22_00], [90, -14_50]].each { |day, amount_cents| charge(day, amount_cents:) }
+
+    subscription = charge(120, amount_cents: -8_00)
+    expect(subscription).to have_attributes(variable_amount: true, cadence_days: 30)
+    expect(subscription.ledger_items.map { |item| days_after_start(item.datetime) }).to contain_exactly(0, 30, 60, 90, 120)
+  end
+
   it "detects usage-based billing once a repeated amount is at most a third of its charges" do
     [[0, -5_00], [30, -12_34], [60, -5_00], [90, -7_10], [120, -9_80]].each do |day, amount_cents|
       expect(charge(day, amount_cents:)).to be_nil

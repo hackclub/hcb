@@ -55,8 +55,9 @@
 #                               Detect::CHAIN_TOLERANCE) before the next, or
 #                               Detect::MIN_YEARLY_CHARGES for yearly. Up to
 #                               Detect::MAX_CYCLES - 1 skipped cycles.
-#   Usage-based / foreign       Detect::MIN_CHARGES charges of amounts that
-#   currency                    vary, every gap one cycle. Marked
+#   Usage-based / foreign       A chain of Detect::MIN_CHARGES charges of
+#   currency                    amounts that vary, each a cycle (within
+#                               TIMING_TOLERANCE) before the next. Marked
 #                               variable_amount.
 #   Late charge (locked card)   Any charge after the due date links. It pays
 #                               for the cycle it is late for and the due dates

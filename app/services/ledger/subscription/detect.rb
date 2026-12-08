@@ -178,7 +178,7 @@ class Ledger
       # to each step and skipping up to max_cycles - 1 cycles. Walking a chain,
       # rather than requiring every charge to fit, finds a subscription among
       # one-off purchases, retries, and a second subscription at the same price.
-      def walk_chain(items, cadence_days, max_cycles)
+      def walk_chain(items, cadence_days, max_cycles, tolerance: CHAIN_TOLERANCE)
         chain = [@item]
         skips = 0
 
@@ -186,7 +186,7 @@ class Ledger
           earlier = items.select { |item| item.datetime < chain.first.datetime }
           step, previous = (1..max_cycles).filter_map do |k|
             closest = earlier.min_by { |item| off_by(item, chain.first, k * cadence_days) }
-            [k, closest] if closest && off_by(closest, chain.first, k * cadence_days) <= CHAIN_TOLERANCE * cadence_days
+            [k, closest] if closest && off_by(closest, chain.first, k * cadence_days) <= tolerance * cadence_days
           end.first
           return [chain, skips] if previous.nil?
 
@@ -199,18 +199,19 @@ class Ledger
         (days_between(earlier, later) - days).abs
       end
 
-      # Usage billing: every charge from the merchant, each gap exactly one cycle
-      # of the same known cadence, and amounts that vary.
+      # Usage billing: the longest chain of the merchant's charges ending at this
+      # one, each gap one cycle of a known cadence, whose amounts vary. A chain,
+      # so a one-off purchase between two bills is left out instead of stopping
+      # detection. Between equally long chains, the one whose gaps are closest to
+      # whole cycles wins, so a monthly bill and a one-off mid-month aren't read
+      # as every two weeks.
       def variable(items)
-        return if items.size < MIN_CHARGES
-        return if items.map(&:amount_cents).tally.values.max > items.size * MAX_REPEATED_AMOUNT_SHARE
+        cadence_days, chain = Subscription::CADENCES.keys.filter_map do |days|
+          charges, _skips = walk_chain(items, days, 1, tolerance: Subscription::TIMING_TOLERANCE)
+          [days, charges] if charges.size >= MIN_CHARGES && charges.map(&:amount_cents).tally.values.max <= charges.size * MAX_REPEATED_AMOUNT_SHARE
+        end.max_by { |days, charges| [charges.size, -charges.each_cons(2).sum { |a, b| off_by(a, b, days) } / days] }
 
-        gaps = items.each_cons(2).map { |a, b| days_between(a, b) }
-        cadence_days = Subscription::CADENCES.keys.find do |days|
-          gaps.all? { |gap| (gap - days).abs <= Subscription::TIMING_TOLERANCE * days }
-        end
-
-        create(items, variable_amount: true, cadence_days:) if cadence_days
+        create(chain, variable_amount: true, cadence_days:) if chain
       end
 
       def days_between(a, b)
