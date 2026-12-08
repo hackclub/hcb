@@ -205,6 +205,26 @@ RSpec.describe Event, type: :model do
 
       expect(grandchild.ancestor_ids).to eq([grandchild.id, child.id, root.id])
     end
+
+    it "uses the query cache and leaves other cached queries intact" do
+      root = create(:event)
+      child = create(:event, parent: root)
+
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA" }
+
+      ActiveRecord::Base.cache do
+        Event.where(id: root.id).to_a
+        child.ancestor_ids
+
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+          expect(child.ancestor_ids).to eq([child.id, root.id])
+          Event.where(id: root.id).to_a
+        end
+      end
+
+      expect(queries).to be_empty
+    end
   end
 
   describe "#ancestors" do
