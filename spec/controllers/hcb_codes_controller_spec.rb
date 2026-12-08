@@ -301,7 +301,7 @@ RSpec.describe HcbCodesController, type: :controller do
       get :show, params: { id: wire.local_hcb_code.hashid }
 
       expect(response).to be_successful
-      expect(response.body).to include("Copy tracking link")
+      expect(response.body).to include("Tracking link")
       link = Nokogiri::HTML(response.body).at_css("[data-clipboard-text-value*='/track?s=']")["data-clipboard-text-value"]
       expect(Wire.find_signed(Rack::Utils.parse_query(URI(link).query)["s"], purpose: :tracking)).to eq(wire)
     end
@@ -313,7 +313,7 @@ RSpec.describe HcbCodesController, type: :controller do
       get :show, params: { id: wire.local_hcb_code.hashid }
 
       expect(response).to be_successful
-      expect(response.body).not_to include("Copy tracking link")
+      expect(response.body).not_to include("Tracking link")
     end
   end
 
