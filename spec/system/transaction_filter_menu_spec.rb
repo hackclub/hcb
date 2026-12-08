@@ -6,6 +6,13 @@ RSpec.describe "Transaction filter menu", type: :system do
   let(:user) { create(:user, phone_number: "+18556254225") }
   let(:event) { create(:event, :with_positive_balance) }
 
+  def open_filter_menu
+    find("button[aria-label='Add filter']").click
+    # The menu slides in for 150ms. Its tab buttons are 24px tall, so a click
+    # aimed while it still moves can land between them
+    expect(page).to have_css(".menu__content", style: { transform: "matrix(1, 0, 0, 1, 0, 0)" })
+  end
+
   before do
     create(:canonical_event_mapping, event:, canonical_transaction: create(:canonical_transaction, amount_cents: 1_000, memo: "SMALL COFFEE"))
     create(:organizer_position_invite, :accepted, event:, user:)
@@ -15,7 +22,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     click_on "No thanks, bring me straight to HCB"
     # The overlay fades out over a second and intercepts clicks until it is gone
     expect(page).to have_no_css(".welcome")
-    find("button[aria-label='Add filter']").click
+    open_filter_menu
   end
 
   it "shows only the selected tab's panel and highlights its button" do
@@ -136,7 +143,7 @@ RSpec.describe "Transaction filter menu", type: :system do
 
   it "opens on the month of a filter with only an end, and keeps it when a start is picked" do
     visit event_transactions_path(event, end: "2020-01-31")
-    find("button[aria-label='Add filter']").click
+    open_filter_menu
 
     expect(page).to have_text("January 2020")
     day_button(Date.new(2020, 1, 30)).click
@@ -147,7 +154,7 @@ RSpec.describe "Transaction filter menu", type: :system do
 
   it "prefills the menu with the range already applied" do
     visit event_transactions_path(event, start: "2020-01-01", end: "2020-01-31")
-    find("button[aria-label='Add filter']").click
+    open_filter_menu
 
     # The Date tab opens first when a date filter is applied
     expect(page).to have_field("start", with: "2020-01-01")
@@ -163,7 +170,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_no_css("#shared_popover[open]", visible: :all)
     expect(page).to have_current_path(event_transactions_path(event))
 
-    find("button[aria-label='Add filter']").click
+    open_filter_menu
     click_on "Amount"
     fill_in "minimum_amount", with: "500"
     click_on "Filter transactions"
