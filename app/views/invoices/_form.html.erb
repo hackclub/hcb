@@ -63,10 +63,6 @@
           </summary>
           <%= form.fields_for :sponsor_attributes, sponsor do |form| %>
             <div data-invoice-form-target="sponsorForm">
-              <p id="sponsor-warning" class="flex items-center info leading-[1.25]" hidden>
-                <%= inline_icon "important", size: 32, class: "mr1" %>
-                You're currently updating a previous contact. This will also update all past invoices to them.
-              </p>
               <%= form.hidden_field :id %>
               <div class="field mt2">
                 <%= form.label :name, "Name" %>
