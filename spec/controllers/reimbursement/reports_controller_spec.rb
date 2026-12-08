@@ -66,6 +66,22 @@ RSpec.describe Reimbursement::ReportsController do
       expect(header_badges(response.body)).to eq(["Review requested from Fiona H"])
     end
 
+    it "shows an expense's category change in the timeline by label", versioning: true do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      report = create(:reimbursement_report, user: member, event:)
+      expense = create(:reimbursement_expense, report:, memo: "Flights", transaction_category_slug: "travel")
+      report.update!(aasm_state: "submitted")
+      expense.update!(transaction_category_slug: "food-fun")
+      create_session(member, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      changes = Nokogiri::HTML5(response.body).css(".conversation_item li").map { |li| li.text.squish }
+      expect(changes).to include("Category: Travel → Food / fun")
+    end
+
     it "asks submitters for a reviewer based on the organization's setting" do
       event = create(:event)
       member = create(:user)
