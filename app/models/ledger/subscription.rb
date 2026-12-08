@@ -284,6 +284,20 @@ class Ledger
       end
     end
 
+    # Swaps a linked charge for a later one that pays for the same cycle, and
+    # replays. The swapped-out charge is left unlinked. Returns whether it
+    # swapped, under the same guards as link!.
+    def replace!(ledger_item, with:)
+      with_lock do
+        linked = self.class.linkable_items.where(id: with.id).with_primary_ledger(ledger_id).update_all(subscription_id: id)
+        next false unless linked.positive?
+
+        Ledger::Item.where(id: ledger_item.id, subscription_id: id).update_all(subscription_id: nil)
+        recompute!
+        true
+      end
+    end
+
     # Replays the charges that still spend money, after one leaves, and deletes
     # the subscription when none are left.
     def recompute!

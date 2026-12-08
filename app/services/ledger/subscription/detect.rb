@@ -108,10 +108,29 @@ class Ledger
         subscription = @ledger.subscriptions.where(merchant_key: @merchant_key).includes(:payment_rail)
                               .select { |s| same_cardholder?(s.payment_rail) ? s.due?(@item.datetime) && s.amount_fits?(amount_cents) : takes_over?(s, amount_cents) }
                               .min_by { |s| [same_cardholder?(s.payment_rail) ? 0 : 1, s.payment_rail == @rail ? 0 : 1, (s.amount_cents - amount_cents).abs, (s.next_expected_at - @item.datetime).abs] }
-        return unless subscription
+        return replace_early_charge(amount_cents) unless subscription
 
         subscription.link!(@item, payment_rail: @rail)
         subscription
+      end
+
+      # A charge too soon to be due can still be the cycle's charge, when the
+      # last one was an extra purchase a few days before the billing day. Of the
+      # two, the one closer to where the cycle was due (a cycle after the charge
+      # before them) stays in.
+      def replace_early_charge(amount_cents)
+        @ledger.subscriptions.where(merchant_key: @merchant_key).includes(:payment_rail).find do |subscription|
+          next unless same_cardholder?(subscription.payment_rail) && subscription.amount_fits?(amount_cents)
+
+          last, before = subscription.ledger_items.order(datetime: :desc, id: :desc).first(2)
+          next if before.nil? || last.datetime >= @item.datetime
+
+          due = before.datetime + subscription.cadence_days.days
+          days_off = (@item.datetime - due).abs / 1.day
+          next unless days_off < (last.datetime - due).abs / 1.day && days_off <= Subscription::TIMING_TOLERANCE * subscription.cadence_days
+
+          subscription.replace!(last, with: @item)
+        end
       end
 
       # A replaced card belongs to the same cardholder, so it counts as the same

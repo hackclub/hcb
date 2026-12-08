@@ -313,6 +313,16 @@ RSpec.describe Ledger::Subscription::Detect do
       expect(days_after_start(subscription.reload.next_expected_at)).to eq(230)
     end
 
+    it "swaps an early extra purchase for the charge on the billing day" do
+      early = settle(85)
+      described_class.new(early).run
+      expect(early.reload.subscription).to eq(subscription)
+
+      expect(charge(90)).to eq(subscription)
+      expect(early.reload.subscription).to be_nil
+      expect(days_after_start(subscription.reload.next_expected_at)).to eq(120)
+    end
+
     it "leaves out a repeat charge" do
       expect(charge(62)).to be_nil
       expect(charge(90)).to eq(subscription)
