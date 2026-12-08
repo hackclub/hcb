@@ -2,11 +2,9 @@
 
 require "rails_helper"
 
-# Reviewing a contractor's invoice: clicking its row opens the attached invoice
-# in the receipt modal, which is the only place to approve or reject it.
+# Reviewing a contractor's invoice: clicking its row on the contractor's page
+# opens the invoice's own page, which is the only place to approve or reject it.
 RSpec.describe "Contractor invoice review", type: :system do
-  include ActionView::RecordIdentifier
-
   let(:manager) { create(:user) }
   let(:event) { create(:event) }
   let(:payee) { create(:payee, event:, display_name: "Fiona Hackworth") }
@@ -35,31 +33,32 @@ RSpec.describe "Contractor invoice review", type: :system do
   def visit_without_animations(path)
     visit path
     page.execute_script("jQuery.fx.off = true")
-    # The sidebar's badges load in their own turbo frames, and any frame rendering
-    # removes the modals opened from inside another frame (see application.js),
-    # so a badge landing late would close the invoice modal mid-review
+    # The sidebar's badges load in their own turbo frames; wait for them so a late
+    # frame render doesn't land mid-click
     expect(page).to have_no_css("turbo-frame[src]:not([loading=lazy]):not([complete])", visible: :all, wait: 10)
   end
 
-  # The rendered status, since a stray test-only favicon request can swallow the flash
-  def have_invoice_status(status)
-    have_css("tr", text: status, wait: 10)
-  end
-
-  # Clicks the row itself (its stretched link), away from the attachment thumbnail
+  # Clicks the row itself (its stretched link), near its left edge
   def open_row(text)
     find("tr.clickable", text:).find("a.stretched-link").click(x: 5, y: 5)
   end
 
+  # Opens the invoice the way a reviewer does: by clicking its row on the contractor's page
   def open_invoice(invoice)
-    open_row(invoice.name)
+    visit position_page
+    find("tr.clickable", text: invoice.name).find("a.stretched-link").click
+    expect(page).to have_current_path(payroll_invoice_path(invoice), wait: 10)
   end
 
-  # It animates in, so wait until it's where the clicks will land
-  def within_invoice_modal(invoice, &)
-    modal = "##{dom_id(invoice.receipts.first || invoice, :preview)}"
-    expect(page).to have_css(modal, style: { opacity: "1" })
-    within(modal, &)
+  # The rendered status, since a stray test-only favicon request can swallow the flash
+  def have_invoice_status(status)
+    have_css("aside .badge", text: status, wait: 10)
+  end
+
+  # Approving pays the contractor, so it asks for confirmation first
+  def approve_invoice
+    click_button "Approve"
+    within(".swal-modal") { click_button "Confirm" }
   end
 
   context "as a manager" do
@@ -68,35 +67,65 @@ RSpec.describe "Contractor invoice review", type: :system do
     it "approves only the invoice whose row was opened" do
       other = create_invoice("Week 1 hours", amount_cents: 75_00)
       invoice = create_invoice("Week 2 hours", amount_cents: 50_00)
-      visit_without_animations position_page
+      visit position_page
+      expect(page).to have_no_css("th", text: "Attachment")
 
       expect(page).to have_no_button("Approve").and have_no_button("Reject")
       expect(page).to have_css("h3 .contractor-review-badge", text: "2")
 
       open_invoice(invoice)
-      within_invoice_modal(invoice) do
-        expect(page).to have_button("Reject")
-        click_button "Approve"
-      end
+      expect(page).to have_text("receipt.png")
+      expect(page).to have_text("$50.00")
+      expect(page).to have_button("Reject")
+      approve_invoice
 
       expect(page).to have_invoice_status("Approved")
-      expect(page).to have_css("h3 .contractor-review-badge", text: "1")
+      expect(page).to have_current_path(payroll_invoice_path(invoice))
+      expect(page).to have_no_button("Approve")
       expect(invoice.reload).to be_approved
       expect(other.reload).to be_submitted
       expect(Payment.sole.amount_cents).to eq(50_00)
+
+      click_link "Back to Fiona Hackworth's contract"
+      expect(page).to have_css("h3 .contractor-review-badge", text: "1")
     end
 
-    it "rejects only after the confirmation, which shows above the modal" do
+    it "approves only after the confirmation" do
       invoice = create_invoice("Week 1 hours")
-      visit_without_animations position_page
       open_invoice(invoice)
 
-      within_invoice_modal(invoice) { click_button "Reject" }
+      click_button "Approve"
+      within(".swal-modal") do
+        expect(page).to have_text("Approve and pay $50.00 to Fiona Hackworth?")
+        click_button "Cancel"
+      end
+
+      expect(page).to have_no_css(".swal-modal")
+      expect(invoice.reload).to be_submitted
+      expect(Payment.count).to eq(0)
+    end
+
+    it "leaves a comment on the invoice" do
+      invoice = create_invoice("Week 1 hours")
+      open_invoice(invoice)
+
+      fill_in "comment_textarea", with: "Could you add the dates to this?"
+      click_button "Add comment"
+
+      expect(page).to have_css(".comments", text: "Could you add the dates to this?", wait: 10)
+      expect(invoice.comments.sole).to have_attributes(user: manager, content: "Could you add the dates to this?")
+    end
+
+    it "rejects only after the confirmation" do
+      invoice = create_invoice("Week 1 hours")
+      open_invoice(invoice)
+
+      click_button "Reject"
       within(".swal-modal") { click_button "Cancel" }
       expect(page).to have_no_css(".swal-modal")
       expect(invoice.reload).to be_submitted
 
-      within_invoice_modal(invoice) { click_button "Reject" }
+      click_button "Reject"
       within(".swal-modal") { click_button "Confirm" }
 
       expect(page).to have_invoice_status("Rejected")
@@ -104,13 +133,12 @@ RSpec.describe "Contractor invoice review", type: :system do
       expect(Payment.count).to eq(0)
     end
 
-    it "pays nothing when the invoice was reviewed while the modal was open" do
+    it "pays nothing when the invoice was reviewed while the page was open" do
       invoice = create_invoice("Week 1 hours")
-      visit_without_animations position_page
       open_invoice(invoice)
       invoice.mark_rejected!(create(:user))
 
-      within_invoice_modal(invoice) { click_button "Approve" }
+      approve_invoice
 
       expect(page).to have_invoice_status("Rejected")
       expect(invoice.reload).to be_rejected
@@ -120,98 +148,50 @@ RSpec.describe "Contractor invoice review", type: :system do
     it "offers no review actions on an invoice that was already reviewed" do
       invoice = create_invoice("Week 1 hours")
       invoice.mark_rejected!(manager)
-      visit_without_animations position_page
-      open_invoice(invoice)
-
-      within_invoice_modal(invoice) { expect(page).to have_text("receipt.png") }
-      expect(page).to have_no_button("Approve", visible: :all)
-      expect(page).to have_no_button("Reject", visible: :all)
+      visit position_page
       expect(page).to have_no_css("h3 .contractor-review-badge")
-    end
-
-    it "reviews an invoice without an attachment from a modal, never from the table" do
-      invoice = create_invoice("Week 1 hours", attachment: false)
-      visit_without_animations position_page
-
-      expect(page).to have_no_button("Approve").and have_no_button("Reject")
 
       open_invoice(invoice)
-      within_invoice_modal(invoice) do
-        expect(page).to have_text("no attachment to preview")
-        click_button "Approve"
-      end
-
-      expect(page).to have_invoice_status("Approved")
-      expect(invoice.reload).to be_approved
-    end
-
-    it "offers no review actions on a reviewed invoice without an attachment" do
-      invoice = create_invoice("Week 1 hours", attachment: false)
-      invoice.mark_rejected!(manager)
-      visit_without_animations position_page
-      open_invoice(invoice)
-
-      within_invoice_modal(invoice) { expect(page).to have_text("no attachment to preview") }
+      expect(page).to have_text("receipt.png")
       expect(page).to have_no_button("Approve", visible: :all)
       expect(page).to have_no_button("Reject", visible: :all)
     end
 
-    it "keeps the review actions on screen when the details outgrow the modal" do
-      manager.update!(access_level: :admin) # only admins see a receipt's extracted text
-      invoice = create_invoice("Week 1 hours")
-      invoice.receipts.sole.update_columns(textual_content: "A very long line of extracted text\n" * 2000)
-      page.driver.resize(1000, 700)
-      visit_without_animations position_page
+    it "reviews an invoice without an attachment from its page" do
+      invoice = create_invoice("Week 1 hours", attachment: false)
       open_invoice(invoice)
 
-      on_screen = within_invoice_modal(invoice) do
-        page.evaluate_script(<<~JS, find_button("Approve"))
-          (button => {
-            const { left, top, bottom, width, height } = button.getBoundingClientRect()
-            return bottom <= window.innerHeight && document.elementFromPoint(left + width / 2, top + height / 2) === button
-          })(arguments[0])
-        JS
-      end
-      expect(on_screen).to be(true)
-    end
-
-    it "opens the invoice above the contractor popover on the contractors page" do
-      invoice = create_invoice("Week 1 hours")
-      visit_without_animations event_contractors_path(event_id: event.slug)
-
-      open_row("Fiona Hackworth")
-      # The popover fetches the contract page, whose receipt previews are resized on render
-      expect(page).to have_css("#shared_popover tr.clickable", text: invoice.name, wait: 10)
-      open_invoice(invoice)
-      within_invoice_modal(invoice) { click_button "Approve" }
+      expect(page).to have_text("No attachment")
+      approve_invoice
 
       expect(page).to have_invoice_status("Approved")
       expect(invoice.reload).to be_approved
     end
 
-    it "blocks the popover and page under an invoice opened on the contractor popover" do
-      first_invoice = create_invoice("Week 1 hours")
-      second_invoice = create_invoice("Week 2 hours")
+    it "goes back to the contractor's page" do
+      invoice = create_invoice("Week 1 hours")
+      open_invoice(invoice)
+
+      click_link "Back to Fiona Hackworth's contract"
+
+      expect(page).to have_current_path(position_page)
+    end
+
+    it "opens the invoice's page from the contractor popover on the contractors page" do
+      invoice = create_invoice("Week 1 hours")
       visit_without_animations event_contractors_path(event_id: event.slug)
 
       open_row("Fiona Hackworth")
-      open_invoice(first_invoice)
-      within_invoice_modal(first_invoice) { expect(page).to have_button("Approve") }
+      # The popover fetches the contract page in its own frame
+      expect(page).to have_css("#shared_popover tr.clickable", text: invoice.name, wait: 10)
+      within("#shared_popover") { open_row(invoice.name) }
 
-      # Everything outside the invoice, including the other invoice's row and the sidebar, is under its backdrop
-      invoice_modal = dom_id(first_invoice.receipts.first, :preview)
-      second_row = evaluate_script(<<~JS)
-        [...document.querySelectorAll('#shared_popover tr.clickable')].find(r => r.textContent.includes('#{second_invoice.name}')).getBoundingClientRect().toJSON()
-      JS
-      covering = ->(x, y) { evaluate_script("(el => (el.matches('.modal-backdrop') ? el.nextElementSibling : el.closest('dialog'))?.id)(document.elementFromPoint(#{x}, #{y}))") }
-      expect(covering.call(second_row["right"] - 5, second_row["top"] + 5)).to eq(invoice_modal)
-      expect(covering.call(5, 300)).to eq(invoice_modal)
+      # The row's link breaks out of the popover's frame to the invoice's own page
+      expect(page).to have_current_path(payroll_invoice_path(invoice), wait: 10)
+      approve_invoice
 
-      page.driver.browser.mouse.click(x: 5, y: 300)
-
-      expect(page).to have_no_css("##{invoice_modal}[open]", visible: :all)
-      expect(page).to have_css("#shared_popover", text: second_invoice.name)
-      expect(covering.call(second_row["right"] - 5, second_row["top"] + 5)).to eq("shared_popover")
+      expect(page).to have_invoice_status("Approved")
+      expect(invoice.reload).to be_approved
     end
   end
 
@@ -221,13 +201,24 @@ RSpec.describe "Contractor invoice review", type: :system do
       create(:organizer_position, user: reader, event:, role: :reader, first_time: false)
       invoice = create_invoice("Week 1 hours")
       sign_in(reader)
-      visit_without_animations position_page
+
       open_invoice(invoice)
 
-      within_invoice_modal(invoice) { expect(page).to have_text("receipt.png") }
+      expect(page).to have_text("receipt.png")
       expect(page).to have_no_button("Approve", visible: :all)
       expect(page).to have_no_button("Reject", visible: :all)
-      expect(page).to have_no_css("h3 .contractor-review-badge")
+    end
+  end
+
+  context "as an outsider" do
+    it "can't open the invoice" do
+      invoice = create_invoice("Week 1 hours")
+      sign_in(create(:user))
+
+      visit payroll_invoice_path(invoice)
+
+      expect(page).to have_no_text("receipt.png")
+      expect(page).to have_no_current_path(payroll_invoice_path(invoice))
     end
   end
 end

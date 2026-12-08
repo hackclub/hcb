@@ -66,6 +66,7 @@ class WiseTransfer < ApplicationRecord
   set_public_id_prefix :wse
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :event
   # The ledger the money leaves. That's always the event's ledger for now, but
   # it won't be once transfers can come from other ledgers.

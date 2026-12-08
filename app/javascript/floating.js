@@ -71,7 +71,15 @@ export function openFloating({
     })
 
   position(true)
-  const stopPositioning = autoUpdate(anchor, content, () => position(false))
+  // Not on the content's own resizes, like menu_controller.js: flip can jitter (#8588)
+  const stopPositioning = autoUpdate(anchor, content, () => position(false), {
+    elementResize: false,
+  })
+  // A modal scales in as it opens, and while it's scaled, fixed positions are
+  // relative to it rather than the window. Opened partway through, the
+  // calendar would stay where the scaled modal put it.
+  const repositionAfterModal = () => position(false)
+  modal?.addEventListener('transitionend', repositionAfterModal)
 
   const closeOnOutsideClick = event => {
     if (
@@ -89,6 +97,7 @@ export function openFloating({
     onClose?.()
 
     stopPositioning()
+    modal?.removeEventListener('transitionend', repositionAfterModal)
     removeLayer(owner)
     document.removeEventListener('click', closeOnOutsideClick)
     document.removeEventListener('hcb:close-menus', closeOnRequest)
