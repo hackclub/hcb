@@ -643,6 +643,7 @@ Rails.application.routes.draw do
       resource :repayment, only: [:create] do
         get :candidates
       end
+      get "tag_menu"
       post "toggle_tag", to: "items#toggle_tag"
     end
   end
