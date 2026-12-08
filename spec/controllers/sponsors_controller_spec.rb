@@ -28,6 +28,17 @@ describe SponsorsController do
       expect(response.body).not_to include(other_sponsor.name)
     end
 
+    it "totals invoices the way the invoices page does" do
+      create(:invoice, sponsor:, event:, item_amount: 500_00, due_date: 30.days.from_now).update_columns(aasm_state: "paid_v2", archived_at: Time.current)
+      create(:invoice, sponsor:, event:, item_amount: 200_00, due_date: 30.days.from_now)
+      create(:invoice, sponsor:, event:, item_amount: 70_00, due_date: 30.days.from_now).update_columns(archived_at: Time.current)
+      create(:invoice, sponsor:, event:, item_amount: 30_00, due_date: 30.days.from_now).update_columns(aasm_state: "void_v2")
+
+      get :event_index, params: { event_id: event.friendly_id }
+
+      expect(response.body).to include("$700.00")
+    end
+
     it "filters sponsors by search query" do
       create(:sponsor, event:, name: "Pied Piper")
 

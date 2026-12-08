@@ -21,8 +21,12 @@ class SponsorsController < ApplicationController
 
     invoices = Invoice.where(sponsor_id: @sponsors.map(&:id))
     @invoice_counts = invoices.group(:sponsor_id).count
-    # Matches the "Total invoiced" stat on the invoices page, which excludes archived and voided invoices
-    @invoiced_totals = invoices.where(archived_at: nil).where.not(aasm_state: "void_v2").group(:sponsor_id).sum(:item_amount)
+    # Same formula as the "Total invoiced" stat in InvoicesController#index:
+    # voided invoices and archived unpaid invoices don't count, archived paid ones do.
+    totals = invoices.group(:sponsor_id).sum(:item_amount)
+    archived_unpaid = invoices.unpaid.archived.group(:sponsor_id).sum(:item_amount)
+    voided = invoices.void_v2.group(:sponsor_id).sum(:item_amount)
+    @invoiced_totals = totals.to_h { |sponsor_id, total| [sponsor_id, total - archived_unpaid.fetch(sponsor_id, 0) - voided.fetch(sponsor_id, 0)] }
     @last_invoiced_at = invoices.group(:sponsor_id).maximum(:created_at)
   end
 
