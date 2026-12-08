@@ -45,6 +45,13 @@ RSpec.describe Announcement::Block::HasEndDate do
     expect(block.errors.full_messages).to include("Start date must be on or before the end date")
   end
 
+  it "asks for an end date when a future start is left with a blank one (today)" do
+    block = top_merchants("start_date" => (Date.current + 5.days).iso8601, "end_date" => "")
+
+    expect(block).not_to be_valid
+    expect(block.errors.full_messages).to eq(["Pick an end date: a blank one means today, which is before the start date"])
+  end
+
   it "reads a blank end date saved before they were filled in as today, without changing it" do
     block = top_merchants("end_date" => "2026-01-20")
     block.save!

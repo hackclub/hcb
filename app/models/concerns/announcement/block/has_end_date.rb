@@ -24,7 +24,8 @@ class Announcement
 
       def default_end_date
         self.parameters ||= {}
-        self.parameters["end_date"] = Date.current.iso8601 if self.parameters["end_date"].blank?
+        @end_date_defaulted = self.parameters["end_date"].blank?
+        self.parameters["end_date"] = Date.current.iso8601 if @end_date_defaulted
       end
 
       def dates_are_valid
@@ -43,7 +44,8 @@ class Announcement
         end
 
         if dates["start_date"] && dates["end_date"] && dates["start_date"] > dates["end_date"]
-          errors.add(:base, "Start date must be on or before the end date")
+          # A blank end is today (see default_end_date), so a future start needs one picked
+          errors.add(:base, @end_date_defaulted ? "Pick an end date: a blank one means today, which is before the start date" : "Start date must be on or before the end date")
         end
       end
     end

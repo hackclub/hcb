@@ -71,6 +71,21 @@ RSpec.describe "Announcement block dates", type: :system do
     expect(Announcement::Block::TopMerchants.last.parameters).to include("start_date" => "2026-01-10", "end_date" => Date.current.iso8601)
   end
 
+  it "asks for an end date when only a future start is picked" do
+    visit event_announcements_new_path(event)
+    click_on "HCB"
+    click_on "Top merchants"
+
+    within("#insert_top_merchants_modal") do
+      expect(find("input[aria-label='End date']")[:placeholder]).to eq("Today (when saved)")
+      find("input[aria-label='Start date']").fill_in(with: (Date.current + 5.days).iso8601)
+      click_on "Add"
+
+      expect(page).to have_text("Pick an end date: a blank one means today, which is before the start date")
+    end
+    expect(Announcement::Block::TopMerchants.count).to eq(0)
+  end
+
   it "asks for a start date on a donation summary, and clears the message once one is typed" do
     visit event_announcements_new_path(event)
     click_on "HCB"
