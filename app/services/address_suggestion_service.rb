@@ -19,10 +19,19 @@ module AddressSuggestionService
     params = { autocomplete: true, types: "address", limit: LIMIT, language: "en" }
     params[:country] = country.downcase if country.to_s.match?(/\A[A-Za-z]{2}\z/)
 
-    Geocoder.search(query, params:).filter_map { |result| suggestion(result.data) }
-  rescue Geocoder::Error, Timeout::Error, SocketError, SystemCallError => e
-    Rails.logger.warn("AddressSuggestionService: #{e.class}: #{e.message}")
-    []
+    results = begin
+      Geocoder.search(query, params:)
+    rescue => e
+      # Geocoder already logs and returns nothing for the failures it knows
+      # about (timeouts, refused connections, Mapbox's 4xx/5xx, bodies that
+      # aren't JSON), so what gets here is whatever it didn't expect: the Redis
+      # cache being down, a TLS error, a truncated response. None of those are
+      # worth a 500 behind a dropdown, so report and show no suggestions.
+      Rails.error.report(e, handled: true)
+      return []
+    end
+
+    results.filter_map { |result| suggestion(result.data) }
   end
 
   # @param feature [Hash] a Mapbox Geocoding v5 feature

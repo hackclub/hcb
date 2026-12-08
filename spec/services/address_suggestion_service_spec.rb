@@ -89,10 +89,13 @@ RSpec.describe AddressSuggestionService do
       expect(described_class.search("1 Letterman")).to eq([])
     end
 
-    it "returns nothing when the geocoder fails" do
-      allow(Geocoder).to receive(:search).and_raise(Geocoder::OverQueryLimitError)
+    it "returns nothing and reports the error when the lookup fails" do
+      allow(Rails.error).to receive(:report)
+      error = Redis::CannotConnectError.new("Error connecting to Redis")
+      allow(Geocoder).to receive(:search).and_raise(error)
 
       expect(described_class.search("1 Letterman")).to eq([])
+      expect(Rails.error).to have_received(:report).with(error, handled: true)
     end
   end
 end

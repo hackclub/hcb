@@ -30,6 +30,17 @@ RSpec.describe "Address suggestions", type: :request do
                                          ])
     end
 
+    it "returns an empty list when the lookup fails" do
+      allow(Rails.error).to receive(:report)
+      allow(Geocoder).to receive(:search).and_raise(OpenSSL::SSL::SSLError)
+
+      get address_suggestions_path, params: { q: "1 Letterman" }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to eq([])
+      expect(Rails.error).to have_received(:report).with(an_instance_of(OpenSSL::SSL::SSLError), handled: true)
+    end
+
     it "returns an empty list for a query that is too short to search" do
       stub_address_suggestions
 
