@@ -567,6 +567,105 @@ RSpec.describe UsersController do
       end
     end
   end
+
+  describe "#update activity feed", versioning: true do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    def activities(key)
+      PublicActivity::Activity.where(key:)
+    end
+
+    context "when a user changes their own details" do
+      let(:user) { create(:user, email: "old@example.com", phone_number: "+18556254225") }
+
+      before { create_session(user, verified: true) }
+
+      it "credits the user with their phone number change" do
+        patch(:update, params: { id: user.id, user: { phone_number: "+14155550123" } })
+
+        expect(user.reload.phone_number).to eq("+14155550123")
+        activity = activities("user.phone_changed").sole
+        expect(activity.owner).to eq(user)
+        expect(activity.recipient).to eq(user)
+        expect(activity.parameters).to eq("change" => "changed", "last_four" => "0123")
+      end
+
+      it "logs removing their phone number" do
+        patch(:update, params: { id: user.id, user: { phone_number: "" } })
+
+        expect(user.reload.phone_number).to be_blank
+        expect(activities("user.phone_changed").sole.parameters).to eq("change" => "removed")
+      end
+
+      it "logs nothing when the form is saved with the same number" do
+        patch(:update, params: { id: user.id, user: { phone_number: "+18556254225", full_name: "New Name" } })
+
+        expect(user.reload.full_name).to eq("New Name")
+        expect(activities("user.phone_changed")).to be_empty
+      end
+
+      it "logs nothing when a phone change is rate limited" do
+        # Setting the number at signup already counts towards the limit of two.
+        patch(:update, params: { id: user.id, user: { phone_number: "+14155550123" } })
+        patch(:update, params: { id: user.id, user: { phone_number: "+14155550124" } })
+
+        expect(flash[:error]).to eq("You're updating your phone number too quickly. Contact support at hcb@hackclub.com.")
+        expect(user.reload.phone_number).to eq("+14155550123")
+        expect(activities("user.phone_changed").sole.parameters["last_four"]).to eq("0123")
+      end
+
+      it "logs only a request when they ask to change their email" do
+        patch(:update, params: { id: user.id, user: { email: "new@example.org" } })
+
+        expect(user.reload.email).to eq("old@example.com")
+        activity = activities("user_email_update.requested").sole
+        expect(activity.owner).to eq(user)
+        expect(activity.recipient).to eq(user)
+        expect(activities("user_email_update.confirmed")).to be_empty
+      end
+    end
+
+    context "when an admin changes someone else's details" do
+      let(:admin) { create(:user, :make_admin) }
+      let(:user) { create(:user, email: "old@example.com", phone_number: "+18556254225") }
+
+      before { create_session(admin, verified: true) }
+
+      it "credits the admin with the phone number change" do
+        patch(:update, params: { id: user.id, user: { phone_number: "+14155550123" } })
+
+        expect(user.reload.phone_number).to eq("+14155550123")
+        activity = activities("user.phone_changed").sole
+        expect(activity.owner).to eq(admin)
+        expect(activity.recipient).to eq(user)
+        expect(PublicActivity::Activity.for_user(user)).to include(activity)
+      end
+
+      it "credits the admin with adding a phone number" do
+        user.update_column(:phone_number, nil)
+
+        patch(:update, params: { id: user.id, user: { phone_number: "+14155550123" } })
+
+        activity = activities("user.phone_changed").sole
+        expect(activity.owner).to eq(admin)
+        expect(activity.parameters).to eq("change" => "added", "last_four" => "0123")
+      end
+
+      it "logs only a confirmation, owned by the admin, for an email change" do
+        patch(:update, params: { id: user.id, user: { email: "new@example.org" } })
+
+        expect(user.reload.email).to eq("new@example.org")
+        expect(activities("user_email_update.requested")).to be_empty
+        activity = activities("user_email_update.confirmed").sole
+        expect(activity.owner).to eq(admin)
+        expect(activity.recipient).to eq(user)
+        expect(activity.parameters).to eq("original" => "old@example.com", "replacement" => "new@example.org")
+      end
+    end
+  end
+
   describe "#admin_details_missing_receipts" do
     render_views
     include_context "card locking charges"
