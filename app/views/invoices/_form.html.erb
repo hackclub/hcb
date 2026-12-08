@@ -8,7 +8,7 @@
     Once your organization is activated, you'll be able to create and send invoices
   </div>
 <% else %>
-  <%= form_with(model: invoice, url: event_invoices_path(@event), local: true, data: { controller: "invoice-form", invoice_form_invalid_value: invalid_submission }) do |form| %>
+  <%= form_with(model: invoice, url: event_invoices_path(@event), local: true, data: { controller: "invoice-form", action: "combobox:change->invoice-form#selectSponsor", invoice_form_invalid_value: invalid_submission }) do |form| %>
     <div data-controller="tabs" data-tabs-default-tab-value="sponsor">
       <div class="flex mb-4 gap-5">
         <div
@@ -35,21 +35,26 @@
       <%= form_errors invoice %>
       <%= form_errors sponsor %>
       <div data-tabs-target="tab" id="sponsor">
-        <div class="field">
-          <select
-            data-invoice-form-target="selectSponsor"
-            data-action="change->invoice-form#selectSponsor"
-            name="invoice[sponsor_id]"
-            id="invoice_sponsor_id"
-            class="max-w-full"
-            <% if @event.sponsors.empty? %> disabled hidden<% end %>>
-            <option value="default" <% unless invalid_submission %> selected<% end %> disabled>Select…</option>
-            <option value="" <% if invalid_submission && sponsor.id.blank? %> selected<% end %>>+⠀New sponsor…</option>
-            <% @event.sponsors.select(:id, :name, :contact_email, :address_line1, :address_line2, :address_city, :address_state, :address_postal_code, :address_country).each do |option_sponsor| %>
-              <option value="<%= option_sponsor.id %>" data-json="<%= option_sponsor.to_json %>" <% if invalid_submission && sponsor.id == option_sponsor.id %> selected<% end %>><%= option_sponsor.name %></option>
-            <% end %>
-          </select>
-        </div>
+        <% if @event.sponsors.any? %>
+          <%# Not under `invoice[...]`: the sponsor is submitted via `sponsor_attributes[:id]`. %>
+          <% previous_sponsor = invalid_submission && sponsor.id.present? && @event.sponsors.find_by(id: sponsor.id) %>
+          <% selected_sponsor = if !invalid_submission
+                                  nil
+                                elsif previous_sponsor
+                                  { value: previous_sponsor.id, label: previous_sponsor.name }
+                                else
+                                  { value: InvoicesController::NEW_SPONSOR_VALUE, label: InvoicesController::NEW_SPONSOR_LABEL, placeholder: true }
+                                end %>
+          <div class="field">
+            <%= label_tag "invoice_sponsor_choice", "Sponsor" %>
+            <%= combobox_tag "sponsor_choice", event_invoice_sponsor_search_path(@event),
+                             id: "invoice_sponsor_choice",
+                             placeholder: "Search sponsors…",
+                             selected: selected_sponsor,
+                             class: "!max-w-full",
+                             data: { invoice_form_target: "selectSponsor" } %>
+          </div>
+        <% end %>
         <details
           id="sponsor-collapsible"
           <% if invalid_submission %> open<% end %>
