@@ -142,6 +142,7 @@ class Invoice < ApplicationRecord
   belongs_to :fee_reimbursement, optional: true
   belongs_to :archived_by, class_name: "User", optional: true
   belongs_to :voided_by, class_name: "User", optional: true
+  has_many :charge_disputes, as: :disputable, dependent: :restrict_with_error
 
   has_one :personal_transaction, required: false
   has_one_attached :manually_marked_as_paid_attachment

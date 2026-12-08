@@ -368,6 +368,9 @@ Rails.application.routes.draw do
       post "submit", on: :member
       post "reject", on: :member
     end
+    resources :charge_disputes, only: [:index, :show] do
+      post "accept", on: :member
+    end
     resources :payments, only: [:index]
     resources :payroll_positions, only: [:index] do
       post "reject", on: :member
