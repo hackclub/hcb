@@ -45,7 +45,7 @@ module Payroll
       @event = @position.event
 
       mail to: recipients,
-           subject: "Your contracting position for #{@event.name} has ended",
+           subject: "Your contracting position with #{@event.name} has ended",
            reply_to: reply_to_addresses
     end
 
