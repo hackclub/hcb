@@ -126,7 +126,16 @@ module Api
 
       def index_from_ledger
         limit = pagination_limit
-        items = ledger_query.execute(ledgers: [@event.ledger]).where.associated(:hcb_code)
+        items = ledger_query.execute(
+          ledgers: [@event.ledger],
+          preloads: [{
+            hcb_code: [
+              :event, :tags,
+              { canonical_transactions: :canonical_event_mapping },
+              { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
+            ]
+          }]
+        ).where.associated(:hcb_code)
         @total_count = items.unscope(:order).count
 
         if params[:after].present?
@@ -140,11 +149,7 @@ module Api
           )
         end
 
-        page = items.preload(hcb_code: [
-                               :event, :tags,
-                               { canonical_transactions: :canonical_event_mapping },
-                               { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
-                             ]).limit(limit + 1).to_a
+        page = items.limit(limit + 1).to_a
         @has_more = page.size > limit
         @transactions = page.first(limit)
       end

@@ -51,6 +51,32 @@ module SetLedgerFilters
       render plain: "Invalid parameters. Please try again", status: :bad_request
     end
 
+    # Accepts what the filter menu's date range picker does (see `#parseDate` in
+    # date_range_picker_controller.js): YYYY-MM-DD from year 1000, where a typed
+    # month or day can be a single digit. Anything else (a hand-edited URL, say)
+    # is ignored rather than raising `Date::Error`. The pattern is checked first
+    # because `strptime` ignores trailing characters. Zero-padded so the picker
+    # can prefill it.
+    def parse_filter_date(value)
+      return unless value.is_a?(String) && value.match?(/\A[1-9]\d{3}-\d{1,2}-\d{1,2}\z/)
+
+      Date.strptime(value, "%Y-%m-%d").iso8601
+    rescue Date::Error
+      nil
+    end
+
+    # The `start` or `end` filter. One that's ignored (see `parse_filter_date`)
+    # is also taken out of the request's query, which the page's filter links
+    # and forms are built from; it would ride along on every later filter.
+    def filter_date_param(name)
+      date = parse_filter_date(params[name])
+      if date.nil?
+        params.delete(name)
+        request.query_parameters.delete(name)
+      end
+      date
+    end
+
     def set_ledger_filters
       # The search query name was historically `search`. It has since been renamed
       # to `q`. This following line retains backwards compatibility.
@@ -64,8 +90,8 @@ module SetLedgerFilters
       end
 
       @type = params[:type].presence
-      @start_date = params[:start].presence
-      @end_date = params[:end].presence
+      @start_date = filter_date_param(:start)
+      @end_date = filter_date_param(:end)
       @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
       @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
       @missing_receipts = params[:missing_receipts].present?
