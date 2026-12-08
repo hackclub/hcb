@@ -88,14 +88,19 @@ class Repayment < ApplicationRecord
   # SQL for how much of a ledger item's cost live repayments haven't covered.
   # An expense that settles for less than was repaid has nothing left, not a
   # negative amount; one that settles for more has the difference left.
-  def self.unrepaid_cents_sql
-    repaid = not_failed.where("repayments.ledger_item_id = ledger_items.id").select("COALESCE(SUM(repayments.amount_cents), 0)")
-    "GREATEST(-ledger_items.amount_cents - (#{repaid.to_sql}), 0)"
+  def self.unrepaid_cents_expression
+    items = Ledger::Item.arel_table
+    repaid = not_failed
+             .where(arel_table[:ledger_item_id].eq(items[:id]))
+             .select(Arel::Nodes::NamedFunction.new("COALESCE", [arel_table[:amount_cents].sum, Arel::Nodes.build_quoted(0)]))
+    cost = Arel::Nodes::UnaryOperation.new("-", items[:amount_cents])
+
+    Arel::Nodes::NamedFunction.new("GREATEST", [Arel::Nodes::Subtraction.new(cost, repaid.arel), Arel::Nodes.build_quoted(0)])
   end
 
   # Repayable items with some of their cost not yet repaid.
   def self.unrepaid_ledger_items(event)
-    repayable_ledger_items(event).where("#{unrepaid_cents_sql} > 0")
+    repayable_ledger_items(event).where(unrepaid_cents_expression.gt(0))
   end
 
   # Settled money in on the organization's ledger that could have paid an
@@ -167,7 +172,7 @@ class Repayment < ApplicationRecord
     else
       return Ledger::Item.none unless unused_repaying_ledger_items(event, user).exists?(ledger_item.id)
 
-      expenses.where("#{unrepaid_cents_sql} >= ?", ledger_item.amount_cents)
+      expenses.where(unrepaid_cents_expression.gteq(ledger_item.amount_cents))
     end
   end
 
