@@ -29,6 +29,7 @@
 #
 #  index_receipts_on_receiptable_type_and_receiptable_id  (receiptable_type,receiptable_id)
 #  index_receipts_on_textual_content_bidx                 (textual_content_bidx)
+#  index_receipts_on_updated_at                           (updated_at)
 #  index_receipts_on_user_id                              (user_id)
 #
 # Foreign Keys
@@ -237,10 +238,6 @@ class Receipt < ApplicationRecord
     extract_textual_content.tap do |result|
       update!(textual_content: result[:text], textual_content_source: result[:textual_content_source])
     end
-  end
-
-  def has_textual_content?
-    !!(textual_content || extract_textual_content!)
   end
 
   def extracted_incorrect_amount_cents?
