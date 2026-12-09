@@ -2,7 +2,16 @@
 
 class ReceiptablePolicy < ApplicationPolicy
   def upload?
-    user&.admin? || present_in_events? || Pundit.policy(user, authorizable).try(:receiptable_upload?)
+    return false if user.nil?
+    return true if user.admin?
+
+    if record.is_a?(::Ledger::Item)
+      primary_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
+      return true if primary_event.present? && OrganizerPosition.role_at_least?(user, primary_event, :member)
+      return true if record.linked_object_type == "CardCharge" && record.author_id == user.id && record.hcb_code&.stripe_card?
+    end
+
+    present_in_events? || Pundit.policy(user, authorizable).try(:receiptable_upload?)
   end
 
   def link?
@@ -32,7 +41,8 @@ class ReceiptablePolicy < ApplicationPolicy
   end
 
   def present_in_events?
-    return false if authorizable.nil?
+    return false if authorizable.nil? || user.nil?
+    return false unless OrganizerPosition.member_access.where(user:).exists?
 
     # Ledger::Item deliberately has no generic `event`/`events` method (it can be
     # mapped onto more than one ledger), so look up its event the same way

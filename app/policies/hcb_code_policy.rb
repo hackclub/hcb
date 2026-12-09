@@ -33,7 +33,7 @@ class HcbCodePolicy < ApplicationPolicy
   # be resolved has a nil owner, so without the first clause the two compare
   # equal and an anonymous request is treated as the purchaser.
   def user_made_purchase?
-    user.present? && record.stripe_card? && record.stripe_cardholder&.user == user
+    user.present? && record.stripe_card? && StripeCardholder.where(user:).exists? && record.stripe_cardholder&.user == user
   end
 
   alias receiptable_upload? user_made_purchase?
