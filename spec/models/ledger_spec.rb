@@ -441,4 +441,53 @@ RSpec.describe Ledger, type: :model do
       expect(event.ledger.fee_balance_cents).to eq(-800)
     end
   end
+
+  describe "#preload_summary_totals!" do
+    let(:event) { create(:event) }
+    let(:ledger) { event.ledger }
+
+    it "computes balance, revenue, and expenses matching uncached queries in one base sum query" do
+      positive = create(:ledger_item)
+      negative = create(:ledger_item)
+      pending_in = create(:ledger_item)
+      [
+        [positive, { amount_cents: 1500, ct_count: 1 }],
+        [negative, { amount_cents: -400, ct_count: 1 }],
+        [pending_in, { amount_cents: 250, ct_count: 0, cpt_count: 1 }]
+      ].each do |item, attrs|
+        create(:ledger_mapping, :on_primary, ledger:, ledger_item: item)
+        item.update_columns(attrs)
+      end
+
+      unpreloaded = Ledger.find(ledger.id)
+      expected_balance = unpreloaded.balance_cents
+      expected_revenue = unpreloaded.revenue_cents
+      expected_expenses = unpreloaded.expenses_cents
+      expect(expected_balance).to eq(1350)
+      expect(expected_revenue).to eq(1750)
+      expect(expected_expenses).to eq(400)
+
+      queries = 0
+      callback = lambda do |_name, _start, _finish, _id, payload|
+        next if payload[:name] == "SCHEMA" || payload[:cached]
+
+        queries += 1 if payload[:sql].include?("SUM(ledger_items.amount_cents)")
+      end
+
+      preloaded = Ledger.find(ledger.id)
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        preloaded.preload_summary_totals!
+        expect(preloaded.balance_cents).to eq(expected_balance)
+        expect(preloaded.revenue_cents).to eq(expected_revenue)
+        expect(preloaded.expenses_cents).to eq(expected_expenses)
+      end
+
+      expect(queries).to eq(1)
+
+      new_item = create(:ledger_item)
+      create(:ledger_mapping, :on_primary, ledger: preloaded, ledger_item: new_item)
+      new_item.update_columns(amount_cents: 500, ct_count: 1)
+      expect(preloaded.reload.balance_cents).to eq(1850)
+    end
+  end
 end
