@@ -1,0 +1,45 @@
+<% title "Stripe cards" %>
+
+<%= form_with method: :get, class: "card filter-form" do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "events/filters/search", form: %>
+    <%= render "admin/filters/actions", form:, collection: @cards %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Cardholder</th>
+      <th>Last 4</th>
+      <th>Created</th>
+      <th>Card name</th>
+      <th>Status</th>
+      <th class="text-right">Type</th>
+      <th><%# view link %></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @cards.each do |card| %>
+      <tr>
+        <td><%= card.id %></td>
+        <td><%= link_to card.user.name, edit_user_path(card.user) %> (<%= card.user.email %>)</td>
+        <td><%= card.last4 %></td>
+        <td><%= card.created_at %></td>
+        <td><%= card.name %></td>
+        <td><%= card.status_text %></td>
+        <td class="text-right"><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
+        <td><%= pop_icon_to "external", card, "aria-label": "View", data: admin_popover_data_for(card) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<div class="table-footer">
+  <%= page_entries_info @cards, entry_name: "cards" %>
+  <%= paginate @cards %>
+</div>
+
+</div>

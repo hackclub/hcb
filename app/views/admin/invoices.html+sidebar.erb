@@ -1,0 +1,70 @@
+<% title "Invoices" %>
+
+<%= form_with local: true, class: "card filter-form", url: invoices_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "events/filters/search", form: %>
+    <%= render layout: "admin/filters/field", locals: { label: "Stripe invoice number" } do %>
+      <%= form.text_field :number, value: params[:number], placeholder: "Stripe Invoice Number" %>
+    <% end %>
+    <%= render "admin/filters/event", event: @event %>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "admin/filters/toggle", form:, name: :open, label: "Open", checked: @open %>
+    <%= render "admin/filters/toggle", form:, name: :paid, label: "Paid", checked: @paid %>
+    <%= render "admin/filters/toggle", form:, name: :missing_payout, label: "Missing payout", checked: @missing_payout %>
+    <%= render "admin/filters/toggle", form:, name: :missing_fee_reimbursement, label: "Missing fee reimbursement", checked: @missing_fee_reimbursement %>
+    <%= render "admin/filters/toggle", form:, name: :past_due, label: "Past due", checked: @past_due %>
+    <%= render "admin/filters/toggle", form:, name: :voided, label: "Voided", checked: @voided %>
+    <%= render "admin/filters/actions", form:, collection: @invoices %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th class="w-24">ID</th>
+      <th class="w-32">Date</th>
+      <th>Recipient</th>
+      <th>Stripe Invoice Number</th>
+      <th class="w-32">Amount</th>
+      <th class="w-24">Status</th>
+      <th class="w-32 text-right">FeeReimbursementId</th>
+      <th class="w-24">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @invoices.each do |invoice| %>
+      <tr class="<%= "shade-yellow" if invoice.open? %>">
+        <td><%= invoice.id %></td>
+        <td>
+          <%= invoice.created_at.strftime("%Y-%m-%d") %>
+          <% if invoice.pending_expired? %>
+            <span>⚠️ (Overdue)</span>
+          <% end %>
+        </td>
+        <td>
+          <%= link_to invoice_path(invoice), data: admin_popover_data_for(invoice) do %>
+            <%= invoice.event.name.upcase %>: <%= invoice.sponsor.name %>
+          <% end %>
+        </td>
+        <td><%= link_to invoice.number, invoice.stripe_dashboard_url %></td>
+        <td><%= render_money_amount(invoice.amount_due) %></td>
+        <td><%= invoice.status.upcase %></td>
+        <td class="text-right"><%= invoice.fee_reimbursement_id %></td>
+        <td>
+          <%= link_to "Process", invoice_process_admin_path(invoice.id), class: "btn btn-small" %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @invoices, entry_name: "invoices" %>
+  </div>
+  <%= paginate @invoices %>
+</div>
+
+</div>

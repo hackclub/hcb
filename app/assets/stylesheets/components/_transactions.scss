@@ -381,3 +381,9 @@ html[data-dark='true'] {
 .pending_transactions_tags:has(> div) {
   margin-top: 2px;
 }
+
+// Highlights the row under the pointer, for wide tables that are hard to follow
+// across without stripes. Put it on a container of tables.
+.tables--row-hover tbody tr:hover > td {
+  background-color: rgba(200, 200, 200, 0.12);
+}
