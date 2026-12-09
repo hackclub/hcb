@@ -29,6 +29,15 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).not_to include("HCB Admin")
     end
 
+    it "keeps the full admin layout for a frame request without the sidebar flag" do
+      Flipper.disable(Admin::SidebarLayout::FLAG)
+      request.headers["Turbo-Frame"] = ActionView::RecordIdentifier.dom_id(event, :event_process_frame)
+      get :event_process, params: { id: event.friendly_id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("HCB Admin")
+    end
+
     it "renders standalone with the layout, without the modal's close button" do
       get :event_process, params: { id: event.friendly_id }
 
