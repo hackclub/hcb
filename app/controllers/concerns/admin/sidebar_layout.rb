@@ -14,6 +14,10 @@ module Admin
 
     FLAG = :admin_sidebar_layout_2026_12_09
 
+    def self.enabled_for?(user)
+      user.present? && Flipper.enabled?(FLAG, user)
+    end
+
     included do
       layout "admin"
       before_action :set_admin_sidebar_variant
@@ -25,11 +29,16 @@ module Admin
     def admin_sidebar_layout?
       return @admin_sidebar_layout if defined?(@admin_sidebar_layout)
 
-      @admin_sidebar_layout = current_user.present? && Flipper.enabled?(FLAG, current_user)
+      @admin_sidebar_layout = SidebarLayout.enabled_for?(current_user)
     end
 
     def set_admin_sidebar_variant
-      request.variant = :sidebar if admin_sidebar_layout?
+      return unless admin_sidebar_layout?
+
+      request.variant = :sidebar
+      # So partials rendered inside an action (e.g. into a turbo stream) pick
+      # the variant too, not only the final `render`.
+      lookup_context.variants = [:sidebar]
     end
 
   end

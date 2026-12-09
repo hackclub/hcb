@@ -29,6 +29,16 @@ RSpec.describe AdminController, type: :controller do
       expect(frame["target"]).to eq("_top")
     end
 
+    it "serves the sidebar nav to the nav frame" do
+      allow_any_instance_of(Admin::SidebarNav::Item).to receive(:count).and_return(0)
+
+      get :nav, params: { title: "Organizations" }
+
+      frame = page.at_css("turbo-frame#admin_nav")
+      expect(frame["target"]).to eq("_top")
+      expect(frame.css("[data-nav-group-header]").map(&:text)).to eq(["Money", "Organizations & People"])
+    end
+
     it "has a search field that filters the sidebar links" do
       get :events
 
