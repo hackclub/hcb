@@ -119,7 +119,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, required: false, hint: "Optional" %>
     </fieldset>
 
     <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="payment" hidden>
@@ -155,7 +155,7 @@
       <% admin_tool do %>
         <h3 class="mb-2">Admin</h3>
 
-        <div class="field field--checkbox">
+        <div class="field field--checkbox" data-transfer-type-target="fee">
           <%= form.check_box :should_charge_fee, checked: true %>
           <%= form.label :should_charge_fee do %>
             Charge fiscal sponsorship fee?

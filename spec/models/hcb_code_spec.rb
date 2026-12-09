@@ -264,6 +264,12 @@ RSpec.describe HcbCode, type: :model do
           expect(hcb_code.type).to eq(:card_grant)
         end
       end
+
+      it "returns :check_deposit for check deposit codes" do
+        hcb_code = HcbCode.new(hcb_code: "HCB-402-1")
+
+        expect(hcb_code.type).to eq(:check_deposit)
+      end
     end
 
     describe "#shared_commentable?" do
@@ -370,6 +376,12 @@ RSpec.describe HcbCode, type: :model do
         hcb_code = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
 
         expect(hcb_code.humanized_type).to eq("Card grant")
+      end
+
+      it "returns 'Check deposit' for check deposits" do
+        hcb_code = HcbCode.new(hcb_code: "HCB-402-1")
+
+        expect(hcb_code.humanized_type).to eq("Check deposit")
       end
     end
   end

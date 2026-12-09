@@ -88,21 +88,37 @@ class RawColumnTransaction < ApplicationRecord
     Rails.cache.fetch([self, "ach_company_id"], skip_nil: true) { remote_object&.dig("company_id") }
   end
 
+  # Column's transfer object for this transaction. This is a live API call, so
+  # it is memoized per instance; callers should read it once rather than per
+  # field. Failed lookups return nil.
   def remote_object
+    return @remote_object if defined?(@remote_object)
+
+    @remote_object = fetch_remote_object
+  end
+
+  private
+
+  def remote_object_path
     transaction_id = column_transaction["transaction_id"]
     if transaction_id.start_with? "acht"
-      ColumnService.ach_transfer(transaction_id)
+      "/transfers/ach/#{transaction_id}"
     elsif transaction_id.start_with? "book"
-      ColumnService.get "/transfers/book/#{transaction_id}"
+      "/transfers/book/#{transaction_id}"
     elsif transaction_id.start_with? "wire"
-      ColumnService.get "/transfers/wire/#{transaction_id}"
+      "/transfers/wire/#{transaction_id}"
     elsif transaction_id.start_with? "swft_"
-      ColumnService.get "/transfers/international-wire/#{transaction_id}"
+      "/transfers/international-wire/#{transaction_id}"
     elsif transaction_id.start_with? "rttr_"
-      ColumnService.get "/transfers/realtime/#{transaction_id}"
-    else
-      nil
+      "/transfers/realtime/#{transaction_id}"
     end
+  end
+
+  def fetch_remote_object
+    path = remote_object_path
+    return nil if path.nil?
+
+    ColumnService.get(path)
   rescue
     nil
   end

@@ -39,6 +39,11 @@ gem "country_select", "~> 8.0"
 
 gem "faraday", "~> 1.10.6" # web requests
 
+# Receipt matching runs the LLM alongside the Ruby matcher (apprentice mode) and reports to Coolhand.
+gem "squishling", "~> 0.8.1"
+gem "coolhand", "~> 0.14.0" # monitors LLM calls and collects feedback on them
+gem "ruby_llm", "~> 2.2.3" # the LLM client Squishling uses
+
 gem "stripe", "11.7.0"
 gem "plaid", "~> 44.0"
 gem "yellow_pages", github: "hackclub/yellow_pages"

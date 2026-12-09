@@ -53,6 +53,12 @@ class Payment < ApplicationRecord
   pg_search_scope :search_purpose_and_event, against: [:purpose], associated_against: { event: [:name] }
 
   scope :successful_or_sent, -> { where(aasm_state: ["successful", "sent"]) }
+  # Money that actually reached (or is on its way to) the payee: settled, or
+  # sent with a transfer still in flight. A bounced transfer fails the attempt
+  # but leaves the payment `sent`, so `sent` alone overcounts.
+  scope :paid, -> { where(aasm_state: "successful").or(where(aasm_state: "sent").where(Payment::Attempt.active.where("payment_attempts.payment_id = payments.id").arel.exists)) }
+  # Attributed by `sent_at`, which doesn't move when the transfer later settles.
+  scope :paid_in_year, ->(year) { paid.where(sent_at: Time.zone.local(year).all_year) }
   scope :pending_or_under_review, -> { where(aasm_state: ["pending_legal_entity", "under_review"]) }
 
   ACCEPTANCE_REMINDER_DAYS = [1, 2, 7, 14, 30, 60, 80, 85, 89].freeze
