@@ -17,20 +17,19 @@ RSpec.describe Metric::User::TimeToReceipt do
   end
 
   def hcb_code
-    create(:canonical_pending_transaction).local_hcb_code.reload.tap do |code|
-      code.update_column(:created_at, created_at)
-    end
+    create(:canonical_pending_transaction).local_hcb_code.reload
   end
 
-  # A ledger item works out its author from its linked object whenever it
-  # changes (attaching a receipt included), so set it once the receipts are on.
-  def belongs_to!(code, author)
-    code.ledger_item.update_column(:author_id, author.id)
+  # A ledger item works out its author and times from its transactions
+  # whenever it changes (attaching a receipt included), so set them once the
+  # receipts are on.
+  def belongs_to!(code, author, pending_at: created_at, settled_at: nil)
+    code.ledger_item.update_columns(author_id: author.id, pending_at:, settled_at:)
   end
 
   # Receipts are attached to the ledger item (#14106); the time is measured
-  # from the HCB code's creation.
-  it "averages the time from the HCB code's creation to each receipt on its ledger item" do
+  # from when the transaction first showed up.
+  it "averages the time from the transaction showing up to each receipt on its ledger item" do
     code = hcb_code
     attach_receipt_to(code.ledger_item, user:, created_at: created_at + 1.hour)
     attach_receipt_to(code.ledger_item, user:, created_at: created_at + 3.hours)
@@ -45,6 +44,14 @@ RSpec.describe Metric::User::TimeToReceipt do
     belongs_to!(code, user)
 
     expect(described_class.new(subject: user).calculate).to be_nil
+  end
+
+  it "measures from the settled time when the transaction was never pending" do
+    code = hcb_code
+    attach_receipt_to(code.ledger_item, user:, created_at: created_at + 2.hours)
+    belongs_to!(code, user, pending_at: nil, settled_at: created_at)
+
+    expect(described_class.new(subject: user).calculate).to eq(2.hours.to_i)
   end
 
   it "ignores receipts the user uploaded for someone else's transaction" do

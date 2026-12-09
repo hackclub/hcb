@@ -29,18 +29,18 @@ class Metric
       include Subject
 
       def calculate
-        # A transaction's receipts are attached to its ledger item (see
-        # HcbCode#receipts); measure from the HCB code's creation. Only count
-        # the user's own transactions (the ledger item's author): uploading a
-        # receipt for a teammate's months-old charge says nothing about how
-        # quickly they keep up with their own.
-        Receipt.joins("JOIN hcb_codes h ON h.ledger_item_id = receipts.receiptable_id")
-               .joins("JOIN ledger_items li ON li.id = receipts.receiptable_id")
+        # A transaction's receipts are attached to its ledger item; measure
+        # from when the transaction first showed up (its pending time, or its
+        # settled time if it never had a pending stage). Only count the user's
+        # own transactions (the ledger item's author): uploading a receipt for
+        # a teammate's months-old charge says nothing about how quickly they
+        # keep up with their own.
+        Receipt.joins("JOIN ledger_items li ON li.id = receipts.receiptable_id")
                .where("EXTRACT(YEAR FROM receipts.created_at) = ?", Metric.year)
                .where(receiptable_type: "Ledger::Item")
                .where(user_id: user.id)
-               .where(li: { author_id: user.id })
-               .average("EXTRACT(EPOCH FROM (receipts.created_at - h.created_at))")
+               .where("li.author_id = ?", user.id)
+               .average("EXTRACT(EPOCH FROM (receipts.created_at - COALESCE(li.pending_at, li.settled_at)))")
       end
 
     end
