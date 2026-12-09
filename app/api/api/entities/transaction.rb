@@ -75,7 +75,8 @@ module Api
             # This logic really needs to be moved inside the HcbCode model
             [:card_charge, :card_force_capture].include?(transaction.type) &&
               !transaction.no_or_lost_receipt? &&
-              transaction.receipts.none?
+              # Statement-aware like `count` above, and answers from preloaded receipts without a query.
+              transaction.without_receipt?
           end
         end
 
