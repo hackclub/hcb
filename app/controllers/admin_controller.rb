@@ -6,7 +6,8 @@ class AdminController < Admin::BaseController
   include ComboboxSearchable
 
   def nav
-    @nav = Admin::Nav.new(page_title: params[:title])
+    nav_class = admin_sidebar_layout? ? Admin::SidebarNav : Admin::Nav
+    @nav = nav_class.new(page_title: params[:title])
 
     render :nav, layout: false
   end

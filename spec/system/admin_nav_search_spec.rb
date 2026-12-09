@@ -7,6 +7,8 @@ RSpec.describe "Searching the admin sidebar", type: :system do
   let(:search) { find("input[data-admin-nav-search-target=input]") }
 
   before do
+    Flipper.enable(Admin::SidebarLayout::FLAG, user)
+
     # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite. Re-calling
     # `driven_by :cuprite` keeps the session the shared hook already opened, so use a driver of our own.
     Capybara.register_driver(:cuprite_admin_nav_search) do |app|
