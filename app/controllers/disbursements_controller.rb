@@ -306,7 +306,7 @@ class DisbursementsController < ApplicationController
 
     if Repayment.repaying_transfers.exists?(@disbursement.id) && updates.present?
       slug = updates.values.first&.slug
-      ledger_item = @disbursement.incoming_disbursement.ledger_item || @disbursement.outgoing_disbursement.ledger_item
+      ledger_item = @disbursement.incoming_disbursement&.ledger_item || @disbursement.outgoing_disbursement&.ledger_item
       if ledger_item
         Repayment::Chain.new(ledger_item).set_category!(slug:)
       else
