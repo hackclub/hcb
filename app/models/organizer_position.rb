@@ -97,7 +97,7 @@ class OrganizerPosition < ApplicationRecord
     when "member"
       # Only check direct organizer positions, unless the user is a manager of an ancestor
       return true if event.organizer_positions.member_access.where(user:).exists?
-      return false if event.parent_id.nil?
+      return false if event.has_attribute?(:parent_id) && event.parent_id.nil?
 
       event.ancestor_organizer_positions.manager_access.where(user:).exists?
     when "manager"
