@@ -11,15 +11,14 @@ import React, {
 import { USDollar, USDollarNoCents } from '../../common/money'
 import { useDarkMode } from './utils'
 
-// Node kinds come from BreakdownEngine::MoneyFlow: income → hub → (group →) expense,
-// plus a balance node on whichever side makes the two sides add up.
+// Node kinds come from BreakdownEngine::MoneyFlow: income → hub → expense, plus a
+// balance node on whichever side makes the two sides add up.
 // Green/red passes contrast on both card surfaces, but its colorblind separation is
 // only at the floor, so sides must also stay distinguishable by position and labels.
 const COLORS = {
   income: '#0f9d74',
   hub: '#8492a6',
   balance: '#8492a6',
-  group: '#ec3750',
   expense: '#ec3750',
 }
 
@@ -27,10 +26,17 @@ const NODE_WIDTH = 8
 // Room for a two-line label between adjacent nodes, however thin they are
 const NODE_PADDING = 34
 const ROW_HEIGHT = 52
-// Below this, four columns don't fit, so the spending groups aren't broken down
+// Below this, there's no room to label the hub beside its bar
 const COMPACT_WIDTH = 560
 const LABEL_FONT_SIZE = 13
 const AVERAGE_CHARACTER_WIDTH = 7
+const AMOUNT_CHARACTER_WIDTH = 6.5
+
+const formatShare = share =>
+  share < 0.001 ? '<0.1%' : `${(share * 100).toFixed(share < 0.01 ? 1 : 0)}%`
+
+const shareOf = (node, hub) =>
+  hub && hub.value > 0 && node !== hub ? node.value / hub.value : null
 
 const truncate = (text, maxCharacters) =>
   text.length > maxCharacters
@@ -52,36 +58,8 @@ function useWidth(ref) {
   return width
 }
 
-// Turns each spending group into a terminal node by dropping its breakdown
-function collapseGroups(data) {
-  const isGroup = index => data.nodes[index].kind === 'group'
-  const isBreakdown = index =>
-    data.links.some(link => link.target === index && isGroup(link.source))
-
-  const kept = data.nodes
-    .map((node, index) => ({ node, index }))
-    .filter(({ index }) => !isBreakdown(index))
-  const newIndexes = new Map(
-    kept.map(({ index }, newIndex) => [index, newIndex])
-  )
-
-  return {
-    nodes: kept.map(({ node }) =>
-      node.kind === 'group' ? { ...node, kind: 'expense' } : node
-    ),
-    links: data.links
-      .filter(link => !isGroup(link.source))
-      .map(link => ({
-        ...link,
-        source: newIndexes.get(link.source),
-        target: newIndexes.get(link.target),
-      })),
-  }
-}
-
-function layout(fullData, width) {
+function layout(data, width) {
   const compact = width < COMPACT_WIDTH
-  const data = compact ? collapseGroups(fullData) : fullData
 
   const sources = new Set(data.links.map(link => link.source))
   const targets = new Set(data.links.map(link => link.target))
@@ -144,8 +122,7 @@ function labelPosition(node, graph) {
     }
   }
 
-  const onLeft =
-    node.x0 === graph.leftEdge || node.kind === 'hub' || node.kind === 'group'
+  const onLeft = node.x0 === graph.leftEdge || node.kind === 'hub'
 
   return {
     x: onLeft ? node.x0 - 6 : node.x1 + 6,
@@ -158,7 +135,11 @@ function labelPosition(node, graph) {
 function NodeLabel({ node, graph, colors }) {
   const { x, y, anchor, maxWidth } = labelPosition(node, graph)
   const maxCharacters = Math.floor(maxWidth / AVERAGE_CHARACTER_WIDTH)
-  const isSpending = node.kind === 'group' || node.kind === 'expense'
+  const amount = USDollarNoCents.format(node.value)
+  const share = shareOf(node, graph.hub)
+  const amountWithShare =
+    share === null ? amount : `${amount} (${formatShare(share)})`
+  const fitsShare = amountWithShare.length * AMOUNT_CHARACTER_WIDTH <= maxWidth
 
   return (
     <text
@@ -168,15 +149,14 @@ function NodeLabel({ node, graph, colors }) {
       fontSize={LABEL_FONT_SIZE}
       fill={colors.text}
       stroke={colors.surface}
-      strokeWidth={3}
+      strokeWidth={4}
       strokeLinejoin="round"
       paintOrder="stroke"
       style={{ pointerEvents: 'none' }}
     >
       <tspan fontWeight={600}>{truncate(node.name, maxCharacters)}</tspan>
-      <tspan x={x} dy={16} fontSize={12} fill={colors.muted}>
-        {isSpending && '−'}
-        {USDollarNoCents.format(node.value)}
+      <tspan x={x} dy={16} fontSize={12} fill={colors.secondary}>
+        {fitsShare ? amountWithShare : amount}
       </tspan>
     </text>
   )
@@ -211,7 +191,7 @@ function FlowTooltip({ hovered, hub, containerWidth }) {
   )
   const isLink = item.source !== undefined
   const title = isLink ? `${item.source.name} → ${item.target.name}` : item.name
-  const share = hub && hub.value > 0 ? item.value / hub.value : null
+  const share = shareOf(item, hub)
 
   return (
     <div
@@ -237,13 +217,28 @@ function FlowTooltip({ hovered, hub, containerWidth }) {
       <div style={{ fontWeight: 600 }}>{title}</div>
       <div>
         {USDollar.format(item.value)}
-        {share !== null && item !== hub && (
-          <span style={{ opacity: 0.7 }}>
-            {' '}
-            · {(share * 100).toFixed(share < 0.01 ? 1 : 0)}%
-          </span>
+        {share !== null && (
+          <span style={{ opacity: 0.8 }}> ({formatShare(share)})</span>
         )}
       </div>
+      {!isLink && item.breakdown?.length > 0 && (
+        <table
+          style={{
+            margin: '0.25rem 0',
+            fontSize: '0.875em',
+            borderCollapse: 'collapse',
+          }}
+        >
+          <tbody>
+            {item.breakdown.map(({ name, value }) => (
+              <tr key={name}>
+                <td style={{ paddingRight: '1rem', opacity: 0.8 }}>{name}</td>
+                <td style={{ textAlign: 'right' }}>{USDollar.format(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   )
 }
@@ -270,9 +265,11 @@ export default function MoneyFlow({ data }) {
     [data, width]
   )
 
+  // Labels can sit over ribbons, so the amounts are darker than the usual muted
+  // text: at least 5.4:1 against a ribbon of any color, in either theme
   const colors = {
     text: isDark ? '#e0e6ed' : '#1f2d3d',
-    muted: isDark ? '#8492a6' : '#5f6d82',
+    secondary: isDark ? '#c0ccda' : '#3c4858',
     surface: isDark ? '#252429' : '#ffffff',
   }
 
@@ -397,7 +394,10 @@ MoneyFlow.propTypes = {
     nodes: PropTypes.arrayOf(
       PropTypes.shape({
         name: PropTypes.string,
-        kind: PropTypes.oneOf(['income', 'hub', 'group', 'expense', 'balance']),
+        kind: PropTypes.oneOf(['income', 'hub', 'expense', 'balance']),
+        breakdown: PropTypes.arrayOf(
+          PropTypes.shape({ name: PropTypes.string, value: PropTypes.number })
+        ),
       })
     ),
     links: PropTypes.arrayOf(
