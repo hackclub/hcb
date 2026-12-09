@@ -28,33 +28,6 @@ module BreakdownEngine
     MAX_NODES = 8
     MIN_SHARE = 0.03
 
-    # The category of a ledger item is the one on its settled transactions,
-    # falling back to its pending ones (a user may have recategorized the
-    # settled transaction since it settled). One row per item, so joining it
-    # never duplicates an item's amount.
-    CATEGORY_SLUG_SQL = <<~SQL.squish
-      SELECT slug
-      FROM (
-        SELECT transaction_categories.slug, 1 AS priority
-        FROM canonical_transactions
-        INNER JOIN transaction_category_mappings
-          ON transaction_category_mappings.categorizable_type = 'CanonicalTransaction'
-          AND transaction_category_mappings.categorizable_id = canonical_transactions.id
-        INNER JOIN transaction_categories ON transaction_categories.id = transaction_category_mappings.transaction_category_id
-        WHERE canonical_transactions.ledger_item_id = ledger_items.id
-        UNION ALL
-        SELECT transaction_categories.slug, 2 AS priority
-        FROM canonical_pending_transactions
-        INNER JOIN transaction_category_mappings
-          ON transaction_category_mappings.categorizable_type = 'CanonicalPendingTransaction'
-          AND transaction_category_mappings.categorizable_id = canonical_pending_transactions.id
-        INNER JOIN transaction_categories ON transaction_categories.id = transaction_category_mappings.transaction_category_id
-        WHERE canonical_pending_transactions.ledger_item_id = ledger_items.id
-      ) categories
-      ORDER BY priority
-      LIMIT 1
-    SQL
-
     def initialize(event, start_date: nil, end_date: Time.current)
       @event = event
       @start_date = start_date
@@ -75,7 +48,7 @@ module BreakdownEngine
       cents_by_category = Hash.new(0)
       expense_totals.each do |slug, amount_cents|
         label = slug.present? ? TransactionCategory::Definition::ALL.fetch(slug).label : UNCATEGORIZED
-        cents_by_category[label] += amount_cents.abs
+        cents_by_category[label] += amount_cents
       end
       expenses = consolidate(cents_by_category, other_label: "Other spending")
 
@@ -106,8 +79,8 @@ module BreakdownEngine
       items.where("ledger_items.amount_cents > 0")
     end
 
-    def money_out
-      items.where("ledger_items.amount_cents < 0")
+    def money_out(*conditions)
+      items(*conditions).where("ledger_items.amount_cents < 0")
     end
 
     def gross_totals
@@ -118,11 +91,19 @@ module BreakdownEngine
       money_in.group(:linked_object_type).sum(:amount_cents)
     end
 
+    # One ledger query per category, matching the ledger page's category
+    # filter, so this breakdown shows the same items each filter does. An item
+    # matches a category on either its settled or its pending transactions, so
+    # one whose two transactions disagree counts under both. Whatever the
+    # categories don't account for is uncategorized.
     def expense_totals
-      money_out
-        .joins("LEFT JOIN LATERAL (#{CATEGORY_SLUG_SQL}) item_category ON true")
-        .group("item_category.slug")
-        .sum(:amount_cents)
+      categorized = TransactionCategory.pluck(:slug).index_with do |slug|
+        -money_out({ category: slug }).sum(:amount_cents)
+      end.select { |_, cents| cents.positive? }
+
+      uncategorized = -money_out.sum(:amount_cents) - categorized.values.sum
+      categorized[nil] = uncategorized if uncategorized.positive?
+      categorized
     end
 
     def build_graph(income, expenses)

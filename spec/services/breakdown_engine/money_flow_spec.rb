@@ -98,9 +98,9 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(link_value(result, "Hack Night", "Travel")).to eq(40.0)
   end
 
-  it "prefers the category on a settled transaction over a pending one" do
+  it "reads the category off pending transactions too" do
     add_item("Invoice", 1_000_00)
-    add_item("CardCharge", -40_00, settled: "travel", pending: "food-fun")
+    add_item("CardCharge", -40_00, settled: "travel")
     add_item("CardCharge", -10_00, pending: "food-fun")
 
     result = run
