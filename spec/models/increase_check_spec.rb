@@ -45,4 +45,43 @@ RSpec.describe IncreaseCheck do
       expect(transfer.errors[:ledger]).to include("must exist")
     end
   end
+
+  describe "public activity" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:check) do
+      IncreaseCheck.create!(
+        event:,
+        user: create(:user),
+        amount: 10_00,
+        memo: "Venue deposit",
+        payment_for: "Venue deposit",
+        recipient_name: "Recipient",
+        recipient_email: "recipient@example.com",
+        address_line1: "1 Main St",
+        address_city: "City",
+        address_state: "CA",
+        address_zip: "94000"
+      )
+    end
+
+    def activities(key)
+      PublicActivity::Activity.where(trackable: check, key:)
+    end
+
+    describe "#mark_rejected!" do
+      it "credits the rejection to whoever rejected it, not the sender" do
+        admin = create(:user, :make_admin)
+
+        PublicActivity.with_tracking { check.mark_rejected!(admin) }
+
+        expect(activities("increase_check.rejected").sole.owner).to eq(admin)
+      end
+
+      it "logs the rejection with no owner when nobody is given" do
+        PublicActivity.with_tracking { check.mark_rejected! }
+
+        expect(activities("increase_check.rejected").sole.owner).to be_nil
+      end
+    end
+  end
 end

@@ -21,6 +21,21 @@ RSpec.describe IncreaseChecksController do
     }.merge(overrides)
   end
 
+  describe "reject" do
+    it "credits the rejection to the admin who rejected it" do
+      admin = create(:user, :make_admin)
+      event = create(:event, :with_positive_balance)
+      check = event.increase_checks.create!(build_check_attributes(user: create(:user)))
+
+      create_session(admin, verified: true)
+
+      PublicActivity.with_tracking { post(:reject, params: { id: check.id }) }
+
+      expect(check.reload).to be_rejected
+      expect(PublicActivity::Activity.find_by!(trackable: check, key: "increase_check.rejected").owner).to eq(admin)
+    end
+  end
+
   describe "stop" do
     it "stops a stoppable check" do
       user = create(:user)

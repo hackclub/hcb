@@ -196,9 +196,11 @@ class IncreaseCheck < ApplicationRecord
     end
 
     event :mark_rejected do
-      after do
+      after do |rejected_by = nil|
         canonical_pending_transaction.decline!
-        create_activity(key: "increase_check.rejected")
+        # Without an explicit owner, public_activity falls back to the
+        # `tracked` default, the check's sender.
+        create_activity(key: "increase_check.rejected", owner: rejected_by)
         employee_payment&.mark_rejected!(send_email: false) # Operations will manually reach out
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
       end
