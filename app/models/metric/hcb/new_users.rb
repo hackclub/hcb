@@ -28,26 +28,11 @@ class Metric
     class NewUsers < Metric
       include AppWide
 
+      # Counts the same people as TotalUsers, if their account is from this year.
       def calculate
-        organizers.or(card_grant_recipients).or(reimbursement_report_users)
+        TotalUsers.counted_users
                   .where("EXTRACT(YEAR FROM users.created_at) = ?", Metric.year)
                   .count
-      end
-
-      private
-
-      def included_models = %i[organizer_positions card_grants reimbursement_reports]
-
-      def organizers
-        ::User.includes(included_models).where.not(organizer_positions: { id: nil })
-      end
-
-      def card_grant_recipients
-        ::User.includes(included_models).where.not(card_grants: { id: nil })
-      end
-
-      def reimbursement_report_users
-        ::User.includes(included_models).where.not(reimbursement_reports: { id: nil })
       end
 
     end
