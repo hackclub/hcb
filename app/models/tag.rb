@@ -52,13 +52,13 @@ class Tag < ApplicationRecord
   # event's tags, and they all share the same Tag records.
   def removal_confirmation_message
     @removal_confirmation_message ||= begin
-      message = "Are you sure you'd like to delete this tag?"
+      message = "Are you sure you'd like to delete this tag? This can't be undone"
       count = ledger_items.count
 
       if count.positive?
-        message + " It will be removed from #{pluralize(count, 'transaction')}."
+        message + ", and it will be removed from #{pluralize(count, 'transaction')}."
       else
-        message
+        message + "."
       end
     end
   end
