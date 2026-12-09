@@ -135,6 +135,19 @@ module ApplicationHelper
     end
   end
 
+  # Wraps the body of an error page (errors/*). A full page asks Turbo to reload
+  # the browser instead of rendering the error from a visit. Inside a
+  # <turbo-frame> that reload sends the browser to the frame's own URL, so a
+  # frame whose request errored or timed out (the ledger's merchants filter,
+  # say) replaced the whole page with itself. A frame request gets the error
+  # rendered into its frame instead.
+  def error_page(&block)
+    return turbo_frame_tag(turbo_frame_request_id, &block) if turbo_frame_request?
+
+    turbo_page_requires_reload
+    capture(&block)
+  end
+
   def no_app_shell
     @no_app_shell = true
   end
