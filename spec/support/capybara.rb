@@ -34,6 +34,10 @@ RSpec.configure do |config|
 
     # Block third-party requests (Stripe, CDNs, etc.), answering the ones pages need with stand-ins
     browser = page.driver.browser
+    # Match the app's time zone, so the browser's today is the server's (they
+    # differ on a US evening, which at month-end puts the calendar a month off)
+    browser.page.command("Emulation.setTimezoneOverride", timezoneId: Time.zone.tzinfo.identifier)
+
     cors_headers = { "Access-Control-Allow-Origin" => page.server.base_url, "Access-Control-Allow-Credentials" => "true" }
     browser.network.intercept
     browser.on(:request) do |request|

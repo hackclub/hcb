@@ -23,6 +23,7 @@
 #  index_canonical_transactions_on_hcb_code            (hcb_code)
 #  index_canonical_transactions_on_ledger_item_id      (ledger_item_id)
 #  index_canonical_transactions_on_transaction_source  (transaction_source_type,transaction_source_id)
+#  index_canonical_transactions_on_updated_at          (updated_at)
 #
 # Foreign Keys
 #

@@ -47,6 +47,7 @@
 #  index_ach_transfers_on_payment_recipient_id  (payment_recipient_id)
 #  index_ach_transfers_on_processor_id          (processor_id)
 #  index_ach_transfers_on_routing_number_bidx   (routing_number_bidx)
+#  index_ach_transfers_on_updated_at            (updated_at)
 #
 # Foreign Keys
 #

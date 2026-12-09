@@ -54,4 +54,25 @@ RSpec.describe OrganizerPosition, type: :model do
       expect(Event::ReimbursementReviewer::OptIn.exists?(opt_in.id)).to be(false)
     end
   end
+
+  describe "#removed_by", versioning: true do
+    let(:position) { create(:organizer_position) }
+    let(:remover) { create(:user) }
+
+    it "is the user whose request soft deleted the position" do
+      PaperTrail.request(whodunnit: remover.id) { position.destroy! }
+
+      expect(position.reload.removed_by).to eq(remover)
+    end
+
+    it "is nil while the position is active" do
+      expect(position.removed_by).to be_nil
+    end
+
+    it "is nil when nobody was attributed to the removal" do
+      position.destroy!
+
+      expect(position.reload.removed_by).to be_nil
+    end
+  end
 end
