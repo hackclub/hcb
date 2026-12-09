@@ -129,5 +129,17 @@ RSpec.describe IncreaseCheck do
         expect(activities("increase_check.approved")).to be_empty
       end
     end
+
+    describe "when Column settles the check" do
+      it "logs a deposited activity with no owner" do
+        check.update!(aasm_state: :approved, column_id: "chkt_1234", column_status: "issued")
+
+        PublicActivity.with_tracking { check.update!(column_status: "settled") }
+
+        activity = activities("increase_check.deposited").sole
+        expect(activity.owner).to be_nil
+        expect(activity.event_id).to eq(event.id)
+      end
+    end
   end
 end
