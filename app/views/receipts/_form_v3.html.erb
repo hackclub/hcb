@@ -20,12 +20,14 @@
           "file-drop-max-bytes-value" => Receipt::MAX_FILE_SIZE
         }.compact do |form| %>
 
-      <div class="card flex flex-col<%= " pt0" if defined?(show_banner) && defined?(receiptable) && (receiptable.receipts.any? || receiptable.no_or_lost_receipt?) %>">
+      <%# The banner is only rendered for a ledger item (hcb_codes/attach_receipt), whose cached count leaves out a lost receipt statement. %>
+      <% receipt_count = defined?(show_banner) && defined?(receiptable) ? receiptable.receipt_count : 0 %>
+      <div class="card flex flex-col<%= " pt0" if defined?(show_banner) && defined?(receiptable) && (receipt_count > 0 || receiptable.no_or_lost_receipt?) %>">
         <% if defined?(show_banner) %>
-          <% if defined?(receiptable) && receiptable.receipts.any? %>
+          <% if defined?(receiptable) && receipt_count > 0 %>
             <p class="card__banner bg-success white bold flex items-center mt0 mb2">
               <%= inline_icon "checkmark", size: 24, class: "mr2" %>
-              <%= pluralize receiptable.receipts.count, "receipt" %>
+              <%= pluralize receipt_count, "receipt" %>
               added
             </p>
           <% elsif defined?(receiptable) && receiptable.no_or_lost_receipt? %>
