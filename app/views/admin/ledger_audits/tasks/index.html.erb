@@ -39,7 +39,7 @@
             <%= render_money hcb_code.amount_cents %>
           </td>
           <td class="text-right">
-            <%= hcb_code.receipts.excluding_lost_receipt_statements.count %>
+            <%= hcb_code.ledger_item&.receipt_count || 0 %>
           </td>
           <td>
             <%= link_to "Review", admin_ledger_audits_task_path(task), class: "btn" %>

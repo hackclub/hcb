@@ -66,16 +66,14 @@ module Api
 
         expose :receipts do
           expose :count, documentation: { type: "integer" } do |transaction, options|
-            # A lost receipt statement is attached as a receipt but isn't one.
-            # Counted over the records, not with a query, so the index's
-            # preloaded receipts answer without one.
-            transaction.receipts.count { |receipt| !receipt.lost_receipt_statement? }
+            # The item's cached count, which leaves out a lost receipt statement.
+            transaction.ledger_item&.receipt_count || 0
           end
           expose :missing, documentation: { type: "boolean" } do |transaction, options|
             # This logic really needs to be moved inside the HcbCode model
             [:card_charge, :card_force_capture].include?(transaction.type) &&
               !transaction.no_or_lost_receipt? &&
-              # Statement-aware like `count` above, and answers from preloaded receipts without a query.
+              # From the same cached count as `count` above.
               transaction.without_receipt?
           end
         end

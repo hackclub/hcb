@@ -17,10 +17,12 @@ RSpec.describe Receiptable do
   end
 
   # A receipt row still pointing at the HCB code, the way the ones the backfill
-  # skips (codes with no ledger item) do.
+  # skips (codes with no ledger item) do. Moved with update_columns, which skips
+  # the touch that recounts the item, so recount by hand.
   def leave_receipt_on(hcb_code)
     attach_receipt_to(hcb_code.ledger_item).tap do |receipt|
       receipt.update_columns(receiptable_type: "HcbCode", receiptable_id: hcb_code.id)
+      hcb_code.ledger_item.refresh!
     end
   end
 

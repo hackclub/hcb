@@ -35,7 +35,7 @@
           </a>
         </td>
         <td>
-          <% receipt_count = hcb_code.local_hcb_code.receipts.excluding_lost_receipt_statements.count %>
+          <% receipt_count = hcb_code.local_hcb_code.ledger_item&.receipt_count || 0 %>
           <% if hcb_code.local_hcb_code.stripe_refund? %>
             <span style="color: #8492a6">Refund</span>
           <% elsif receipt_count > 0 %>

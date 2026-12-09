@@ -1,7 +1,7 @@
 <%# locals: (banner_id:) %>
 
 <% unless @hcb_code.stripe_refund? %>
-  <% receipt_count = @hcb_code.receipts.excluding_lost_receipt_statements.size %>
+  <% receipt_count = @hcb_code.ledger_item&.receipt_count || 0 %>
   <% if receipt_count > 0 %>
     <p class="card__banner bg-success white bold flex items-center mt0 mb0" id="<%= banner_id %>">
       <%= inline_icon "checkmark", size: 24, class: "mr2" %>

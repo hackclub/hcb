@@ -2,6 +2,6 @@
 
 <% if @cpt.ledger_item&.missing_receipt? %>
   <%= render partial: "canonical_pending_transaction_mailer/attach_receipt", locals: { hcb_code: @cpt.local_hcb_code, upload_url: @upload_url } %>
-<% elsif @cpt.local_hcb_code.receipts.excluding_lost_receipt_statements.any? %>
+<% elsif @cpt.ledger_item&.receipt_count&.positive? %>
   <%= render partial: "canonical_pending_transaction_mailer/receipt_uploaded", locals: { hcb_code: @cpt.local_hcb_code } %>
 <% end %>

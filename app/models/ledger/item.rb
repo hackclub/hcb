@@ -206,6 +206,12 @@ class Ledger
       !receipt_required?
     end
 
+    # The cached count, not the association: a lost receipt statement is in
+    # `receipts` but doesn't count (see #calculate_receipt_count).
+    def without_receipt?
+      receipt_count == 0
+    end
+
     # This is defined to take advantage of this model caching receipt count which the Receiptable concern does not implement
     def missing_receipt?
       receipt_required? && marked_no_or_lost_receipt_at.nil? && receipt_count == 0
@@ -494,10 +500,15 @@ class Ledger
       linked_object&.expense&.receipts if linked_object_type == "Reimbursement::ExpensePayout"
     end
 
+    # What everything reads as the transaction's receipt count: the badges,
+    # banners, filters, card locking, the APIs and HcbCode#without_receipt?.
+    # A lost receipt statement is attached as a Receipt but explains why there
+    # is none, so it's left out. Receipts from before upload_method existed
+    # have none, and count.
     def calculate_receipt_count
       return expense_payout_receipts&.size || 0 if linked_object_type == "Reimbursement::ExpensePayout"
 
-      receipts.excluding_lost_receipt_statements.size
+      receipts.where(upload_method: nil).or(receipts.where.not(upload_method: :lost_receipt_statement)).size
     end
 
     def calculate_receipt_required
