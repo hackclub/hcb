@@ -70,6 +70,16 @@ class OrganizerPosition < ApplicationRecord
 
   before_save -> { stripe_cards.active.find_each(&:freeze!) }, if: -> { will_save_change_to_role?(to: :reader) }
 
+  # Soft deleting runs the destroy callbacks, so PaperTrail records a
+  # `destroy` version whose whodunnit is the user who removed this position,
+  # whether or not an OrganizerPositionDeletionRequest was involved. Removals
+  # from jobs and the console have no whodunnit.
+  def removed_by
+    return nil unless deleted?
+
+    User.find_by(id: versions.where(event: "destroy").last&.whodunnit)
+  end
+
   def tourable_options
     {
       initial: initial?

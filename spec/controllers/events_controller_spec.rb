@@ -382,6 +382,55 @@ RSpec.describe EventsController do
     end
   end
 
+  describe "#team", versioning: true do
+    render_views
+
+    let(:event) { create(:event) }
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    it "shows who removed a previous member when there was no deletion request" do
+      removed = create(:user, full_name: "Removed Organizer")
+      remover = create(:user, full_name: "Removing Manager")
+      position = create(:organizer_position, event:, user: removed)
+      PaperTrail.request(whodunnit: remover.id) { position.destroy! }
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Removed Organizer")
+      expect(response.body).to match(/was removed .* ago\s*by Removing Manager/m)
+    end
+
+    it "names a previous member who removed themselves" do
+      removed = create(:user, full_name: "Departed Organizer")
+      position = create(:organizer_position, event:, user: removed)
+      PaperTrail.request(whodunnit: removed.id) { position.destroy! }
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to match(/was removed .* ago\s*by Departed Organizer/m)
+    end
+
+    it "prefers the deletion request's context when there is one" do
+      removed = create(:user, full_name: "Requested Organizer")
+      submitter = create(:user, full_name: "Requesting Manager")
+      position = create(:organizer_position, event:, user: removed)
+      request = OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: submitter, reason: "Left the club")
+      PaperTrail.request(whodunnit: admin.id) do
+        position.destroy!
+        request.close(admin)
+      end
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("at the request of Requesting Manager")
+    end
+  end
+
   describe "#edit" do
     render_views
 
@@ -460,6 +509,35 @@ RSpec.describe EventsController do
         manager_position.id => { checked: true, disabled: false },
         parent_position.id  => { checked: false, disabled: false }
       )
+    end
+
+    it "hides the manager peer review toggle when the organization only has one eligible manager" do
+      event = create(:event)
+      manager = create(:user)
+      member = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: member, event:, role: :member)
+      create_session(manager, verified: true)
+
+      get(:edit, params: { id: event.slug, tab: "reimbursements" })
+
+      checkbox = Nokogiri::HTML5(response.body).at_css("input[name='event[reimbursements_require_organizer_peer_review]']")
+      expect(checkbox).to be_nil
+    end
+
+    it "shows the manager peer review toggle on a sub-organization when a parent organization provides another manager" do
+      parent = create(:event)
+      event = create(:event, parent:)
+      manager = create(:user)
+      parent_manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: parent_manager, event: parent, role: :manager)
+      create_session(manager, verified: true)
+
+      get(:edit, params: { id: event.slug, tab: "reimbursements" })
+
+      checkbox = Nokogiri::HTML5(response.body).at_css("input[name='event[reimbursements_require_organizer_peer_review]']")
+      expect(checkbox).to be_present
     end
 
     it "lets an admin inspect the organization's associated records from the admin tab" do
