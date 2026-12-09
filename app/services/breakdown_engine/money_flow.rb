@@ -12,6 +12,7 @@ module BreakdownEngine
       "Check"                        => "Checks",
       "IncreaseCheck"                => "Checks",
       "CheckDeposit"                 => "Check deposits",
+      "CardCharge"                   => "Card refunds",
       "Disbursement::Outgoing"       => "Transfers out",
       "Disbursement::Incoming"       => "Transfers in",
       "StripeServiceFee"             => "Stripe fees",
@@ -22,11 +23,7 @@ module BreakdownEngine
       "Reimbursement::PayoutHolding" => "Reimbursements",
     }.freeze
 
-    EXPENSE_GROUPS = {
-      "Transfers" => ["ACH transfers", "Wires", "PayPal transfers", "Wise transfers", "Checks", "Transfers out", "Reimbursements"],
-      "Fees"      => ["HCB fees", "Stripe fees"],
-    }.freeze
-    CARD_GROUP = "Card spending"
+    UNCATEGORIZED = "Uncategorized"
     BALANCE = "Balance"
     MAX_NODES = 8
     MIN_SHARE = 0.03
@@ -37,43 +34,31 @@ module BreakdownEngine
       @end_date = end_date
     end
 
+    # Money in is broken down by what it came from (the linked object type),
+    # money out by what it was spent on (the transaction category). Each side
+    # sums every item flowing that way, so the two sides add up to the money
+    # in and money out totals shown above the chart.
     def run
-      net_cents_by_label = Hash.new(0)
-      non_card_totals.each do |linked_object_type, amount_cents|
-        net_cents_by_label[LABELS_BY_TYPE.fetch(linked_object_type, "Other")] += amount_cents
+      cents_by_source = Hash.new(0)
+      income_totals.each do |linked_object_type, amount_cents|
+        cents_by_source[LABELS_BY_TYPE.fetch(linked_object_type, "Other")] += amount_cents
       end
+      income = consolidate(cents_by_source, other_label: "Other income")
 
-      net_cents_by_card_category = Hash.new(0)
-      card_totals.each do |merchant_category, amount_cents|
-        label = merchant_category.present? ? BreakdownEngine::Categorizer.new(merchant_category).run.humanize : "Uncategorized"
-        net_cents_by_card_category[label] += amount_cents
+      cents_by_category = Hash.new(0)
+      expense_totals.each do |slug, amount_cents|
+        label = slug.present? ? TransactionCategory::Definition::ALL.fetch(slug).label : UNCATEGORIZED
+        cents_by_category[label] += amount_cents
       end
-
-      income = consolidate(
-        net_cents_by_label.merge(net_cents_by_card_category) { |_, a, b| a + b }.select { |_, cents| cents.positive? },
-        other_label: "Other income"
-      )
-
-      spending_by_group = Hash.new { |hash, group| hash[group] = {} }
-      net_cents_by_label.each do |label, cents|
-        next unless cents.negative?
-
-        group = EXPENSE_GROUPS.find { |_, labels| labels.include?(label) }&.first
-        spending_by_group[group][label == "Other" ? "Other spending" : label] = cents.abs
-      end
-      net_cents_by_card_category.each do |label, cents|
-        spending_by_group[CARD_GROUP][label] = cents.abs if cents.negative?
-      end
-
-      expenses = expense_tree(spending_by_group)
+      expenses = consolidate(cents_by_category, other_label: "Other spending")
 
       totals = gross_totals
 
       return { nodes: [], links: [], **totals } if income.empty? && expenses.empty?
 
-      difference = income.values.sum - expenses.sum { |_, cents, _| cents }
+      difference = income.values.sum - expenses.values.sum
       income[BALANCE] = -difference if difference.negative?
-      expenses << [BALANCE, difference, {}] if difference.positive?
+      expenses[BALANCE] = difference if difference.positive?
 
       build_graph(income, expenses).merge(totals)
     end
@@ -90,34 +75,35 @@ module BreakdownEngine
                         }).execute(ledgers: [@event.ledger]).unscope(:order)
     end
 
-    def non_card_totals
-      items({ linked_object_type: { "$ne": "CardCharge" } })
-        .group(:linked_object_type)
-        .sum(:amount_cents)
+    def money_in
+      items.where("ledger_items.amount_cents > 0")
+    end
+
+    def money_out(*conditions)
+      items(*conditions).where("ledger_items.amount_cents < 0")
     end
 
     def gross_totals
-      { money_in_cents: items.where("ledger_items.amount_cents > 0").sum(:amount_cents), money_out_cents: -items.where("ledger_items.amount_cents < 0").sum(:amount_cents) }
+      { money_in_cents: money_in.sum(:amount_cents), money_out_cents: -money_out.sum(:amount_cents) }
     end
 
-    def card_totals
-      items({ linked_object_type: "CardCharge" })
-        .joins("INNER JOIN card_charges ON card_charges.id = ledger_items.linked_object_id")
-        .group(Arel.sql("lower(trim(split_part(card_charges.merchant_category, '*', 1)))"))
-        .sum("ledger_items.amount_cents")
+    def income_totals
+      money_in.group(:linked_object_type).sum(:amount_cents)
     end
 
-    def expense_tree(spending_by_group)
-      entries = spending_by_group.flat_map do |group, cents_by_label|
-        next cents_by_label.map { |label, cents| [label, cents, {}] } if group.nil?
+    # One ledger query per category, matching the ledger page's category
+    # filter, so this breakdown shows the same items each filter does. An item
+    # matches a category on either its settled or its pending transactions, so
+    # one whose two transactions disagree counts under both. Whatever the
+    # categories don't account for is uncategorized.
+    def expense_totals
+      categorized = TransactionCategory.pluck(:slug).index_with do |slug|
+        -money_out({ category: slug }).sum(:amount_cents)
+      end.select { |_, cents| cents.positive? }
 
-        children = consolidate(cents_by_label, other_label: "Other #{group.downcase}")
-        next children.map { |label, cents| [label, cents, {}] } if children.size == 1
-
-        [[group, children.values.sum, children]]
-      end
-
-      entries.sort_by { |name, cents, _| [name == "Other spending" ? 1 : 0, -cents] }
+      uncategorized = -money_out.sum(:amount_cents) - categorized.values.sum
+      categorized[nil] = uncategorized if uncategorized.positive?
+      categorized
     end
 
     def build_graph(income, expenses)
@@ -133,20 +119,15 @@ module BreakdownEngine
       hub = add_node.call(@event.name, "hub")
       income_indexes.each { |index, cents| add_link.call(index, hub, cents) }
 
-      expenses.each do |name, cents, children|
-        kind = if name == BALANCE
-                 "balance"
-               else
-                 children.empty? ? "expense" : "group"
-               end
-        node = add_node.call(name, kind)
-        add_link.call(hub, node, cents)
-        children.each { |child, child_cents| add_link.call(node, add_node.call(child, "expense"), child_cents) }
+      expenses.each do |name, cents|
+        add_link.call(hub, add_node.call(name, name == BALANCE ? "balance" : "expense"), cents)
       end
 
       { nodes:, links: }
     end
 
+    # Largest first, with the small ones folded into one "Other" node. Items
+    # without a linked object are labelled "Other" and always folded.
     def consolidate(cents_by_label, other_label:)
       total = cents_by_label.values.sum
       sorted = cents_by_label.sort_by { |label, cents| [label == "Other" ? 1 : 0, -cents] }
