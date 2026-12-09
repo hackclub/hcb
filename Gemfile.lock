@@ -239,7 +239,7 @@ GEM
       parser
       rails (>= 7.0)
       rainbow
-    coolhand (0.13.0)
+    coolhand (0.14.0)
       base64 (~> 0.2)
     cose (1.3.1)
       cbor (~> 0.5.9)
@@ -1001,7 +1001,7 @@ DEPENDENCIES
   chronic
   comma (~> 4.8)
   console1984
-  coolhand (~> 0.13.0)
+  coolhand (~> 0.14.0)
   countries
   country_select (~> 8.0)
   cssbundling-rails (~> 1.4)
