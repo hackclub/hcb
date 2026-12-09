@@ -182,50 +182,60 @@ module ApplicationHelper
     content_tag :span, "#{options[:prefix]}#{time_ago_in_words time} ago#{options[:suffix]}", options.merge(title: time)
   end
 
+  ICON_HTML_CACHE_MAX_SIZE = 2_000
+  INLINE_ICON_SVG_CACHE = Concurrent::Map.new
+  INLINE_ICON_HTML_CACHE = Concurrent::Map.new
+  MERCHANT_ICON_SVG_CACHE = Concurrent::Map.new
+  MERCHANT_ICON_HTML_CACHE = Concurrent::Map.new
+
   def inline_icon(filename, **options)
-    # cache parsed SVG files to reduce file I/O operations
-    @icon_svg_cache ||= {}
-    if !@icon_svg_cache.key?(filename)
-      file = File.read(Rails.root.join("app", "assets", "images", "icons", "#{filename}.svg"))
-      @icon_svg_cache[filename] = Nokogiri::HTML::DocumentFragment.parse file
+    name = filename.to_s
+    attrs = normalize_inline_icon_options(options)
+
+    if Rails.env.development?
+      file = File.read(Rails.root.join("app", "assets", "images", "icons", "#{name}.svg"))
+      return render_svg_fragment(Nokogiri::HTML::DocumentFragment.parse(file), attrs)
     end
 
-    doc = @icon_svg_cache[filename].dup
-    svg = doc.at_css "svg"
-    options[:style] ||= ""
-    if options[:size]
-      options[:width] ||= options[:size]
-      options[:height] ||= options[:size]
-      options.delete :size
+    cache_key = [name, attrs]
+    cached = INLINE_ICON_HTML_CACHE[cache_key]
+    return cached if cached
+
+    fragment = INLINE_ICON_SVG_CACHE.compute_if_absent(name) do
+      file = File.read(Rails.root.join("app", "assets", "images", "icons", "#{name}.svg"))
+      Nokogiri::HTML::DocumentFragment.parse(file)
     end
-    unless options["aria-label"]
-      options["aria-hidden"] = true
-    end
-    options.each { |key, value| svg[key.to_s] = value }
-    doc.to_html.html_safe
+
+    rendered = render_svg_fragment(fragment, attrs)
+    INLINE_ICON_HTML_CACHE[cache_key] = rendered if INLINE_ICON_HTML_CACHE.size < ICON_HTML_CACHE_MAX_SIZE
+    rendered
   end
 
   def merchant_icon(yellow_pages_merchant, **options)
-    @icon_svg_cache ||= {}
+    merchant_key = yellow_pages_merchant.name
+    attrs = normalize_merchant_icon_options(options)
 
-    unless @icon_svg_cache.key?(yellow_pages_merchant)
-      icon = yellow_pages_merchant.icon
-      @icon_svg_cache[yellow_pages_merchant] = icon.present? ? Nokogiri::HTML::DocumentFragment.parse(icon) : nil
+    if !Rails.env.development? && merchant_key.present?
+      cache_key = [merchant_key, attrs]
+      if MERCHANT_ICON_HTML_CACHE.key?(cache_key)
+        return MERCHANT_ICON_HTML_CACHE[cache_key]
+      end
+
+      fragment = MERCHANT_ICON_SVG_CACHE.compute_if_absent(merchant_key) do
+        raw_icon = yellow_pages_merchant.icon
+        raw_icon.present? ? Nokogiri::HTML::DocumentFragment.parse(raw_icon) : :none
+      end
+      return nil if fragment == :none
+
+      rendered = render_svg_fragment(fragment, attrs)
+      MERCHANT_ICON_HTML_CACHE[cache_key] = rendered if MERCHANT_ICON_HTML_CACHE.size < ICON_HTML_CACHE_MAX_SIZE
+      return rendered
     end
 
-    icon = @icon_svg_cache[yellow_pages_merchant]
-    return nil if icon.nil?
+    raw_icon = yellow_pages_merchant.icon
+    return nil unless raw_icon.present?
 
-    doc = icon.dup
-    svg = doc.at_css "svg"
-    options[:style] ||= ""
-    if options[:size]
-      options[:width] ||= options[:size]
-      options[:height] ||= options[:size]
-      options.delete(:size)
-    end
-    options.each { |key, value| svg[key.to_s] = value }
-    doc.to_html.html_safe
+    render_svg_fragment(Nokogiri::HTML::DocumentFragment.parse(raw_icon), attrs)
   end
 
   def help_message
@@ -447,6 +457,38 @@ module ApplicationHelper
                   inline_icon icon, class: "!m-0"
                 end
               ])
+  end
+
+  private
+
+  def normalize_inline_icon_options(options)
+    attrs = {}
+    options.each { |key, value| attrs[key.to_s] = value }
+    attrs["style"] ||= ""
+    if (size = attrs.delete("size"))
+      attrs["width"] ||= size
+      attrs["height"] ||= size
+    end
+    attrs["aria-hidden"] = true unless attrs["aria-label"]
+    attrs
+  end
+
+  def normalize_merchant_icon_options(options)
+    attrs = {}
+    options.each { |key, value| attrs[key.to_s] = value }
+    attrs["style"] ||= ""
+    if (size = attrs.delete("size"))
+      attrs["width"] ||= size
+      attrs["height"] ||= size
+    end
+    attrs
+  end
+
+  def render_svg_fragment(fragment, attrs)
+    doc = fragment.dup
+    svg = doc.at_css("svg")
+    attrs.each { |key, value| svg[key] = value }
+    doc.to_html.html_safe.freeze
   end
 
 end
