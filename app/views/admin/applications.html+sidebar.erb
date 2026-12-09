@@ -18,8 +18,8 @@
       <th class="w-32">Date</th>
       <th>Project Name</th>
       <th>User</th>
-      <th class="text-right">Status</th>
-      <th class="w-24">Actions</th>
+      <th>Status</th>
+      <th class="w-24 text-right">Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -28,11 +28,13 @@
         <td><%= application.id %></td>
         <td><%= application.created_at.strftime("%Y-%m-%d") %></td>
         <td><%= application.name %></td>
-        <td><%= user_mention(application.user) %></td>
-        <td class="text-right"><%= application.aasm.human_state %></td>
-        <td class="text-nowrap">
-          <%= pop_icon_to "external", submission_application_path(application), "aria-label": "View" %>
-          <%= link_to "Airtable", airtable_application_path(application), target: "_blank" %>
+        <td><div class="flex items-center"><%= user_mention(application.user) %></div></td>
+        <td><%= application.aasm.human_state %></td>
+        <td>
+          <div class="flex items-center justify-end gap-3">
+            <%= link_to "Airtable", airtable_application_path(application), target: "_blank" %>
+            <%= pop_icon_to "external", submission_application_path(application), "aria-label": "View" %>
+          </div>
         </td>
       </tr>
     <% end %>
