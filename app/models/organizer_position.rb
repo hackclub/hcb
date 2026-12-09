@@ -95,7 +95,8 @@ class OrganizerPosition < ApplicationRecord
 
     role_name = role.to_s
     cache = (Current.role_at_least_cache ||= {})
-    cache_key = [user.id, event.id, event.parent_id, role_name]
+    parent_key = event.has_attribute?(:parent_id) ? event.parent_id : :unloaded
+    cache_key = [user.id, event.id, parent_key, role_name]
     return cache[cache_key] if cache.key?(cache_key)
 
     result =
