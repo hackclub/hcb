@@ -110,11 +110,11 @@ class EventsController < ApplicationController
   def balance_transactions
     authorize @event
 
-    pending_transactions = _show_pending_transactions
-    canonical_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run
-    all_transactions = [*pending_transactions, *canonical_transactions]
-
-    @recent_transactions = all_transactions.first(6)
+    # The newest rows of the organization's ledger, unfiltered: the same
+    # visibility rule as the ledger page, pending items first.
+    @recent_transactions = Ledger::Query.new(SetLedgerFilters::VISIBLE)
+                                        .execute(ledgers: [@event.ledger])
+                                        .limit(6)
 
     render partial: "events/home/balance_transactions", locals: { heatmap: @heatmap, event: @event }
   end
@@ -643,11 +643,6 @@ class EventsController < ApplicationController
                                    .execute(ledgers: [@ledger])
                                    .where(id: column_transactions.select(:ledger_item_id))
                                    .page((params[:page] || 1).to_i).per(safe_per(25))
-
-      # We only want to show this callout if there were transfers from before https://github.com/hackclub/hcb/pull/13684 was merged
-      @show_transfer_callout = column_transactions.where.not("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::UNKNOWN_CODE}%'")
-                                                  .where("created_at < ?", Date.new(2026, 5, 21))
-                                                  .any?
     end
 
     authorize @event

@@ -313,4 +313,57 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(Receipt.where(receiptable: hcb_code)).to be_empty
     end
   end
+
+  describe "#team_review_required?" do
+    it "is false for a sole manager even when peer review is enabled and non-managers belong to the organization" do
+      event = create(:event, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      member = create(:user)
+      reader = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: member, event:, role: :member)
+      create(:organizer_position, user: reader, event:, role: :reader)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(false)
+    end
+
+    it "is true for a manager when peer review is enabled and another manager belongs to the organization" do
+      event = create(:event, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      other_manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: other_manager, event:, role: :manager)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(true)
+    end
+
+    it "is true for a sole direct manager of a sub-organization when a parent organization has another manager" do
+      parent = create(:event)
+      event = create(:event, parent:, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      parent_manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: parent_manager, event: parent, role: :manager)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(true)
+    end
+
+    it "is false when the same user is the only manager on both the organization and its parent" do
+      parent = create(:event)
+      event = create(:event, parent:, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: manager, event: parent, role: :manager)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(false)
+    end
+  end
 end
