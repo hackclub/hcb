@@ -115,6 +115,8 @@ class AdminController < Admin::BaseController
 
   def event_process
     @event = Event.friendly.find(params[:id])
+
+    render_process_screen
   end
 
   def event_new
@@ -203,9 +205,9 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::ToggleApproved.new(@event).run
 
-    redirect_to event_process_admin_path(@event), flash: { success: "Successfully marked as #{state}" }
+    redirect_to event_process_return_path, flash: { success: "Successfully marked as #{state}" }
   rescue => e
-    redirect_to event_process_admin_path(@event), flash: { error: e.message }
+    redirect_to event_process_return_path, flash: { error: e.message }
   end
 
   def event_reject
@@ -213,9 +215,9 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::Reject.new(@event).run
 
-    redirect_to event_process_admin_path(@event), flash: { success: "Event has been #{state}" }
+    redirect_to event_process_return_path, flash: { success: "Event has been #{state}" }
   rescue => e
-    redirect_to event_process_admin_path(@event), flash: { error: e.message }
+    redirect_to event_process_return_path, flash: { error: e.message }
   end
 
   def bank_fees
@@ -1725,6 +1727,14 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  # Sends the admin back to the organizations table they reviewed from, filters
+  # intact. ApplicationController has already reduced return_to to a same-host
+  # URL (or nil), so anything else falls back to the process page. Only the
+  # redesign sends return_to.
+  def event_process_return_path
+    (params[:return_to].presence if admin_sidebar_layout?) || event_process_admin_path(@event)
+  end
 
   def cache_event_metric(metric_name, &block)
     @event = Event.friendly.find(params[:id])
