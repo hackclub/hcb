@@ -145,6 +145,28 @@ RSpec.describe AchTransfer, type: :model do
       activity = PublicActivity::Activity.find_by!(trackable: transfer, key: "ach_transfer.create")
       expect(activity.owner).to eq(creator)
     end
+
+    describe "when the transfer is deposited" do
+      let(:transfer) { create(:ach_transfer, event:, creator: create(:user), aasm_state: :in_transit) }
+
+      it "logs a deposited activity with no owner on the organization's feed" do
+        PublicActivity.with_tracking { transfer.mark_deposited! }
+
+        activity = PublicActivity::Activity.find_by!(trackable: transfer, key: "ach_transfer.deposited")
+        expect(activity.owner).to be_nil
+        expect(activity.event_id).to eq(event.id)
+      end
+
+      it "logs only once when a resent transfer is deposited again" do
+        PublicActivity.with_tracking do
+          transfer.mark_deposited!
+          transfer.mark_in_transit!
+          transfer.mark_deposited!
+        end
+
+        expect(PublicActivity::Activity.where(trackable: transfer, key: "ach_transfer.deposited").count).to eq(1)
+      end
+    end
   end
 
   describe "invoiced_at validation" do
