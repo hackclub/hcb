@@ -64,6 +64,8 @@ class OrganizerPosition < ApplicationRecord
 
   after_update :remove_payroll_managers, if: -> { role_previously_changed?(from: :manager) }
   after_destroy :remove_payroll_managers
+  after_save -> { Current.role_at_least_cache = nil }
+  after_destroy -> { Current.role_at_least_cache = nil }
   after_create :opt_in_to_reimbursement_reviews, if: :manager?
   after_update :opt_in_to_reimbursement_reviews, if: -> { role_previously_changed?(to: :manager) }
   after_update :opt_out_of_reimbursement_reviews, if: -> { role_previously_changed?(from: :manager) }
@@ -88,23 +90,28 @@ class OrganizerPosition < ApplicationRecord
   end
 
   def self.role_at_least?(user, event, role)
-    return false unless event.present? && role.present?
-    return true if user&.admin?
+    return false unless user.present? && event.present? && role.present?
+    return true if user.admin?
 
-    if role.to_s == "reader"
-      return event.ancestor_organizer_positions.reader_access.where(user:).exists?
-    end
+    role_name = role.to_s
+    cache = (Current.role_at_least_cache ||= {})
+    cache_key = [user.id, event.id, event.parent_id, role_name]
+    return cache[cache_key] if cache.key?(cache_key)
 
-    if role.to_s == "member"
-      # Only check direct organizer positions, unless the user is a manager of an ancestor
-      return event.organizer_positions.member_access.where(user:).exists? || event.ancestor_organizer_positions.manager_access.where(user:).exists?
-    end
+    result =
+      case role_name
+      when "reader"
+        event.ancestor_organizer_positions.reader_access.where(user:).exists?
+      when "member"
+        # Only check direct organizer positions, unless the user is a manager of an ancestor
+        event.organizer_positions.member_access.where(user:).exists? || event.ancestor_organizer_positions.manager_access.where(user:).exists?
+      when "manager"
+        event.ancestor_organizer_positions.manager_access.where(user:).exists?
+      else
+        false
+      end
 
-    if role.to_s == "manager"
-      return event.ancestor_organizer_positions.manager_access.where(user:).exists?
-    end
-
-    false
+    cache[cache_key] = result
   end
 
   private
