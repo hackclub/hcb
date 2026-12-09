@@ -133,28 +133,42 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(link_value(result, "Hack Night", "Rent")).to eq(200.0)
   end
 
-  it "folds sources under 3% of income into Other income" do
+  it "folds sources under 3% of income into Other income and lists what it folded" do
+    add_item("Invoice", 1_000_00)
+    add_item("Donation", 10_00)
+    add_item("CheckDeposit", 5_00)
+
+    result = run
+
+    expect(node_names(result, "income")).to eq(["Invoices", "Other income"])
+    expect(link_value(result, "Other income", "Hack Night")).to eq(15.0)
+    expect(result[:nodes].find { |node| node[:name] == "Other income" }[:breakdown]).to eq([{ name: "Donations", value: 10.0 }, { name: "Check deposits", value: 5.0 }])
+  end
+
+  it "folds categories under 3% of spending into Other spending and lists what it folded" do
+    add_item("Invoice", 1_000_00)
+    add_item("CardCharge", -500_00, settled: "travel")
+    add_item("CardCharge", -5_00, settled: "food-fun")
+    add_item("CardCharge", -3_00, settled: "prizes")
+
+    result = run
+
+    expect(node_names(result, "expense")).to eq(["Travel", "Other spending"])
+    expect(link_value(result, "Hack Night", "Other spending")).to eq(8.0)
+    expect(result[:nodes].find { |node| node[:name] == "Other spending" }[:breakdown]).to eq([{ name: "Food / fun", value: 5.0 }, { name: "Prizes", value: 3.0 }])
+  end
+
+  it "keeps a lone small source under its own name" do
     add_item("Invoice", 1_000_00)
     add_item("Donation", 10_00)
 
     result = run
 
-    expect(node_names(result, "income")).to eq(["Invoices", "Other income"])
-    expect(link_value(result, "Other income", "Hack Night")).to eq(10.0)
+    expect(node_names(result, "income")).to eq(["Invoices", "Donations"])
+    expect(result[:nodes].find { |node| node[:name] == "Donations" }).not_to have_key(:breakdown)
   end
 
-  it "folds categories under 3% of spending into Other spending" do
-    add_item("Invoice", 1_000_00)
-    add_item("CardCharge", -500_00, settled: "travel")
-    add_item("CardCharge", -5_00, settled: "food-fun")
-
-    result = run
-
-    expect(node_names(result, "expense")).to eq(["Travel", "Other spending"])
-    expect(link_value(result, "Hack Night", "Other spending")).to eq(5.0)
-  end
-
-  it "always folds income without a linked object into Other income" do
+  it "always folds income without a linked object into Other income, without listing it" do
     add_item(nil, 500_00)
     add_item("Invoice", 100_00)
 
@@ -162,6 +176,17 @@ RSpec.describe BreakdownEngine::MoneyFlow do
 
     expect(node_names(result, "income")).to eq(["Invoices", "Other income"])
     expect(link_value(result, "Other income", "Hack Night")).to eq(500.0)
+    expect(result[:nodes].find { |node| node[:name] == "Other income" }).not_to have_key(:breakdown)
+  end
+
+  it "labels Stripe fee reimbursements apart from Stripe fees" do
+    add_item("FeeReimbursementGroup", 100_00)
+    add_item("StripeServiceFee", -30_00, settled: "stripe-service-fees")
+
+    result = run
+
+    expect(link_value(result, "Stripe fee reimbursements", "Hack Night")).to eq(100.0)
+    expect(link_value(result, "Hack Night", "Stripe service fees")).to eq(30.0)
   end
 
   it "only includes transactions within the date range" do
