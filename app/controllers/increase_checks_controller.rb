@@ -50,7 +50,7 @@ class IncreaseChecksController < ApplicationController
     ensure_admin_may_approve!(@check, amount_cents: @check.amount)
     ensure_legal_entity_payable!(@check, classification: params[:classification])
 
-    @check.send_check!
+    @check.send_check!(approved_by: current_user)
 
     redirect_to increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
 

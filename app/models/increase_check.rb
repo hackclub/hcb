@@ -178,13 +178,14 @@ class IncreaseCheck < ApplicationRecord
     state :rejected
 
     event :mark_approved do
-      after do
+      after do |approved_by = nil|
         if self.send_email_notification
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: 30.days).perform_later(self)
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: (180 - 30).days).perform_later(self)
         end
 
         canonical_pending_transaction.update(fronted: true)
+        create_activity(key: "increase_check.approved", owner: approved_by)
       end
       transitions from: :pending, to: :approved
 
@@ -339,12 +340,12 @@ class IncreaseCheck < ApplicationRecord
     "#{address_line1} #{address_line2} - #{address_city}, #{address_state} #{address_zip}"
   end
 
-  def send_check!
+  def send_check!(approved_by: User.system_user)
     return unless may_mark_approved?
 
     send_column!
 
-    mark_approved!
+    mark_approved!(approved_by)
   end
 
   def can_cancel?

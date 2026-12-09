@@ -83,5 +83,51 @@ RSpec.describe IncreaseCheck do
         expect(activities("increase_check.rejected").sole.owner).to be_nil
       end
     end
+
+    describe "#send_check!" do
+      before do
+        allow(ColumnService).to receive(:post).with(/\/account-numbers\z/, anything).and_return(
+          { "id" => "acno_1234", "account_number" => "1234", "routing_number" => "1234", "bic" => "1234" }
+        )
+      end
+
+      context "when Column issues the check" do
+        before do
+          allow(ColumnService).to receive(:post).with("/transfers/checks/issue", anything).and_return(
+            { "id" => "chkt_1234", "status" => "issued", "delivery_status" => "created" }
+          )
+        end
+
+        it "credits the approval to the given user" do
+          admin = create(:user, :make_admin)
+
+          PublicActivity.with_tracking { check.send_check!(approved_by: admin) }
+
+          activity = activities("increase_check.approved").sole
+          expect(activity.owner).to eq(admin)
+          expect(activity.event_id).to eq(event.id)
+        end
+
+        it "credits the approval to the system user by default" do
+          system_user = create(:user, email: User::SYSTEM_USER_EMAIL)
+          allow(User).to receive(:system_user).and_return(system_user)
+
+          PublicActivity.with_tracking { check.send_check! }
+
+          expect(activities("increase_check.approved").sole.owner).to eq(system_user)
+        end
+      end
+
+      it "logs nothing when Column fails to issue the check" do
+        allow(ColumnService).to receive(:post).with("/transfers/checks/issue", anything).and_raise(Faraday::BadRequestError, "nope")
+
+        PublicActivity.with_tracking do
+          expect { check.send_check!(approved_by: create(:user)) }.to raise_error(Faraday::BadRequestError)
+        end
+
+        expect(check.reload).to be_pending
+        expect(activities("increase_check.approved")).to be_empty
+      end
+    end
   end
 end
