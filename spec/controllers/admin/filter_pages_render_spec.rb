@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# Smoke coverage for the shared admin filter bar (app/views/admin/filters/*).
+# These pages have no other specs, so a render check is the cheapest guard
+# against a mistyped partial local breaking an admin index.
+RSpec.describe AdminController, type: :controller do
+  include SessionSupport
+  render_views
+
+  filtered_actions = %i[
+    events balances donations recurring_donations invoices sponsors reimbursements
+    ach checks wires wise_transfers disbursements paypal_transfers increase_checks
+    google_workspaces bank_fees account_numbers pending_ledger ledger ledger_items
+    hcb_codes users emails employees employee_payments contracts applications
+    raw_transactions stripe_cards stripe_card_personalization_designs
+  ].freeze
+
+  let(:admin) { create(:user, :make_admin) }
+
+  before { create_session(admin, verified: true) }
+
+  # Rendered both ways: the old pages must keep working while the redesign is flagged.
+  { "with the sidebar flag" => true, "without the sidebar flag" => false }.each do |context_name, sidebar|
+    context context_name do
+      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar }
+
+      filtered_actions.each do |action|
+        it "renders ##{action}" do
+          get action
+          expect(response).to have_http_status(:ok)
+        end
+      end
+    end
+  end
+end
+
+[
+  Admin::PaymentsController,
+  Admin::TaxFormsController,
+  Admin::LegalEntitiesController,
+  Admin::PayrollPositionsController,
+  Admin::W9sController,
+].each do |controller_class|
+  RSpec.describe controller_class, type: :controller do
+    include SessionSupport
+    render_views
+
+    [true, false].each do |sidebar|
+      it "renders #index #{sidebar ? "with" : "without"} the sidebar flag" do
+        admin = create(:user, :make_admin)
+        Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar
+        create_session(admin, verified: true)
+        get :index
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
+end
