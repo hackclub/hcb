@@ -8,7 +8,10 @@
   <%= render "admin/filters/events", form:, actions: false %>
 
   <div class="filter-form__grid">
-    <%= render layout: "admin/filters/field", locals: { label: "Dates" } do %>
+    <%# Not admin/filters/field: that wraps its control in a <label>, and clicks
+        inside the picker's calendar would be forwarded to the start date. %>
+    <div class="flex flex-col gap-1 min-w-0">
+      <%= form.label :start_date, "Dates", class: "eyebrow m-0 block leading-none whitespace-nowrap" %>
       <div
         data-controller="date-range-picker"
         data-date-range-picker-mode-value="popover"
@@ -18,7 +21,7 @@
         data-date-range-picker-name-start-value="start_date"
         data-date-range-picker-name-end-value="end_date"
         data-date-range-picker-id-start-value="start_date"></div>
-    <% end %>
+    </div>
   </div>
 
   <div class="flex flex-wrap items-center gap-2">
