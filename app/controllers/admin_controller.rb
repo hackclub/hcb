@@ -5,6 +5,40 @@ class AdminController < Admin::BaseController
   include Admin::TransferApprovable
   include ComboboxSearchable
 
+  def index
+    # /admin used to redirect here; keep that for admins without the redesign.
+    return redirect_to events_admin_index_path unless admin_sidebar_layout?
+
+    today = Date.current
+    start_date = today - 29.days
+    days = (start_date..today).to_a
+
+    # One pass over the month for both series, cached briefly: this page is every
+    # admin's landing page, and the stats scope joins through to event plans.
+    by_day = Rails.cache.fetch("admin/index/daily_totals/#{today.iso8601}", expires_in: 10.minutes) do
+      CanonicalTransaction.included_in_stats
+                          .where(date: start_date..today)
+                          .group("canonical_transactions.date")
+                          .pluck(
+                            Arel.sql("canonical_transactions.date"),
+                            Arel.sql("COALESCE(SUM(canonical_transactions.amount_cents) FILTER (WHERE canonical_transactions.amount_cents > 0), 0)"),
+                            Arel.sql("COALESCE(SUM(canonical_transactions.amount_cents) FILTER (WHERE canonical_transactions.amount_cents < 0), 0)")
+                          )
+                          .to_h { |date, raised, spent| [date, [raised, spent]] }
+    end
+
+    # Amounts are signed (incoming positive, outgoing negative); expose spending
+    # as a positive magnitude for display, matching Event#total_spent_cents.
+    @raised_series = days.map { |date| { date: date.iso8601, value: by_day.dig(date, 0).to_i } }
+    @spent_series = days.map { |date| { date: date.iso8601, value: by_day.dig(date, 1).to_i.abs } }
+
+    @raised_total = @raised_series.sum { |point| point[:value] }
+    @spent_total = @spent_series.sum { |point| point[:value] }
+
+    # Ordered by id rather than created_at, which isn't indexed on this table.
+    @activities = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(8)
+  end
+
   def nav
     nav_class = admin_sidebar_layout? ? Admin::SidebarNav : Admin::Nav
     @nav = nav_class.new(page_title: params[:title])
