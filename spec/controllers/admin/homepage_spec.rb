@@ -6,21 +6,9 @@ RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
-
-  before { create_session(admin, verified: true) }
-
-  describe "#index with the sidebar flag off" do
-    it "still redirects to the organizations table" do
-      get :index
-
-      expect(response).to redirect_to(events_admin_index_path)
-    end
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "#index" do
-    before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
-
     it "is served at /admin instead of redirecting to the organizations table" do
       expect(admin_index_path).to eq("/admin")
 

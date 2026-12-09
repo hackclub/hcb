@@ -9,11 +9,7 @@ RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "#event_process" do
     let(:event) { create(:event, aasm_state: :approved) }
@@ -27,15 +23,6 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).to include(%(id="#{frame_id}"))
       # The layout's sidebar must not be re-rendered inside the modal.
       expect(response.body).not_to include("HCB Admin")
-    end
-
-    it "keeps the full admin layout for a frame request without the sidebar flag" do
-      Flipper.disable(Admin::SidebarLayout::FLAG)
-      request.headers["Turbo-Frame"] = ActionView::RecordIdentifier.dom_id(event, :event_process_frame)
-      get :event_process, params: { id: event.friendly_id }
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("HCB Admin")
     end
 
     it "renders standalone with the layout, without the modal's close button" do
@@ -65,14 +52,6 @@ RSpec.describe AdminController, type: :controller do
 
     it "falls back to the standalone page without return_to" do
       put :event_toggle_approved, params: { id: event.id }
-
-      expect(response).to redirect_to(event_process_admin_path(event))
-    end
-
-    it "ignores return_to without the sidebar flag" do
-      Flipper.disable(Admin::SidebarLayout::FLAG)
-
-      put :event_toggle_approved, params: { id: event.id, return_to: "/admin/events?page=3" }
 
       expect(response).to redirect_to(event_process_admin_path(event))
     end

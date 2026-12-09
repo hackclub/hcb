@@ -1,10 +1,11 @@
-<%= stylesheet_link_tag "application", media: "all", "data-turbo-track": "reload" %>
-
 <% @hcb_code = @task.hcb_code %>
 <% @event = @hcb_code.event %>
 <% event = @event %>
 
-<h2>Fraud-O-Matic: Ledger Auditor (<%= link_to @hcb_code.hcb_code, @hcb_code, target: "_blank" %>)</h2>
+<% title "Ledger audit" %>
+<% content_for :admin_actions do %>
+  <%= link_to @hcb_code.hcb_code, @hcb_code, target: "_blank", class: "btn btn-small bg-muted font-mono" %>
+<% end %>
 
 <% if @hcb_code.receipts.any? { |r| r.extracted_incorrect_amount_cents? } %>
   <div class="warning bold mb2">
@@ -149,7 +150,7 @@
     min-width: 440px;
   }
   .hack_club_hq > div > .card {
-    border: 2px solid var(--hcb-primary);
+    border: 2px solid var(--primary);
   }
   .event_wrapper {
     display: flex;

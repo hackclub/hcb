@@ -17,21 +17,12 @@ RSpec.describe AdminController, type: :controller do
     raw_transactions stripe_cards stripe_card_personalization_designs
   ].freeze
 
-  let(:admin) { create(:user, :make_admin) }
+  before { create_session(create(:user, :make_admin), verified: true) }
 
-  before { create_session(admin, verified: true) }
-
-  # Rendered both ways: the old pages must keep working while the redesign is flagged.
-  { "with the sidebar flag" => true, "without the sidebar flag" => false }.each do |context_name, sidebar|
-    context context_name do
-      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar }
-
-      filtered_actions.each do |action|
-        it "renders ##{action}" do
-          get action
-          expect(response).to have_http_status(:ok)
-        end
-      end
+  filtered_actions.each do |action|
+    it "renders the ##{action} filter bar" do
+      get action
+      expect(response).to have_http_status(:ok)
     end
   end
 end
@@ -47,14 +38,10 @@ end
     include SessionSupport
     render_views
 
-    [true, false].each do |sidebar|
-      it "renders #index #{sidebar ? "with" : "without"} the sidebar flag" do
-        admin = create(:user, :make_admin)
-        Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar
-        create_session(admin, verified: true)
-        get :index
-        expect(response).to have_http_status(:ok)
-      end
+    it "renders the #index filter bar" do
+      create_session(create(:user, :make_admin), verified: true)
+      get :index
+      expect(response).to have_http_status(:ok)
     end
   end
 end

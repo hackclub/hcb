@@ -8,11 +8,7 @@ RSpec.describe AdminController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "organization screens submit to the same endpoints with the same params" do
     it "organization: approve/pending toggle and reject are PUTs" do

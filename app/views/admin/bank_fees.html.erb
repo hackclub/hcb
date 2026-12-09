@@ -1,22 +1,14 @@
 <% title "HCB Fees" %>
 
-<%= form_with local: true, class: "card overflow-visible", url: bank_fees_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-col sm:flex-row items-center gap-2">
-    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
-  </div>
-  <div class="flex items-center mt-2">
-    <%= form.submit "Search", class: "ml-auto" %>
+<%= form_with local: true, class: "card filter-form", url: bank_fees_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "admin/filters/event", event: @event %>
+    <%= render "admin/filters/actions", form:, collection: @bank_fees %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @bank_fees, entry_name: "HCB fees" %>
-    (<%= render_money @sum %>)
-  </div>
-  <%= paginate @bank_fees %>
-</div>
-
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -47,5 +39,14 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @bank_fees %>
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @bank_fees, entry_name: "HCB fees" %>
+    (<%= render_money @sum %>)
+  </div>
+  <%= paginate @bank_fees %>
+</div>
+
+</div>
