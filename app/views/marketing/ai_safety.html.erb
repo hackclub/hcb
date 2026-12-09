@@ -250,7 +250,7 @@
         <div class="mk-ais-talk__grid">
           <div>
             <h2 id="talk-to-us-title" class="mk-section__title">Talk to our team.</h2>
-            <p class="mk-lead">Melanie, Paul, and Gary read every note and reply within one business day. Or email <a href="mailto:aisafety@hackclub.com">aisafety@hackclub.com</a>.</p>
+            <p class="mk-lead">Send us a note using the form. Melanie, Paul, and Gary read every message and reply within one business day.</p>
             <ul class="mk-ais-team">
               <% funder_team.each do |member| %>
                 <li>
@@ -265,6 +265,7 @@
               <p id="ai-safety-form-error" class="mk-ais-talk__error" role="alert"><%= flash[:error] %></p>
             <% end %>
             <%= render "marketing/ai_safety_inquiry_form" %>
+            <p class="mk-ais-talk__email">Prefer email? Write to <a href="mailto:aisafety@hackclub.com">aisafety@hackclub.com</a>.</p>
           </div>
         </div>
       <% end %>

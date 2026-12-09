@@ -567,7 +567,7 @@ module MarketingHelper
       {
         id: "private",
         q: "Can we keep our finances private?",
-        a: "Yes. Transparency is optional. We can set your books to private at setup, or you can switch them at any time while keeping read access for your team and approved funders."
+        a: "Yes. Making your ledger public is optional. We can set your books to private at setup, or you can switch them at any time while keeping read access for your team and approved funders."
       },
       {
         id: "policy-work",
@@ -587,7 +587,7 @@ module MarketingHelper
       {
         id: "teenagers",
         q: "Isn't HCB for teenagers?",
-        a: "Not only. Hack Club built HCB in 2018 for teen hackathons, and the open-source platform now supports #{stats[:organizations]} adult- and student-led organizations, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
+        a: "Not only. Hack Club built HCB in 2018 for teen hackathons, and the open-source platform now supports #{stats[:organizations]} organizations led by adults and students, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
       },
       {
         id: "research-agenda",

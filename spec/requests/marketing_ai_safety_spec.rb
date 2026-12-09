@@ -154,7 +154,7 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("text/markdown")
       expect(response.headers["X-Robots-Tag"]).to be_nil
-      expect(response.body).to include("# Fiscal sponsorship for AI safety teams.", "## A 501(c)(3) back office, without building one.", "moved on HCB", "(Within days)", "$465,000")
+      expect(response.body).to include("# Fiscal sponsorship for AI safety teams.", "## A 501(c)(3) back office, without building one.", "moved on HCB", "(Within days)", "$465,000", "aisafety@hackclub.com")
       expect(response.body).to include(*helper_faqs.map { |faq| "### #{faq[:q]}" })
       expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "Our team replies", "-$12,400", "<", "\u2014")
       expect(response.body).to include("**7% of incoming grants and donations.** On a $500,000 grant")

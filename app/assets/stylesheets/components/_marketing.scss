@@ -4413,12 +4413,6 @@ $mk-term-green: #62d196;
 
     .mk-lead {
       margin: 16px 0 24px;
-
-      a {
-        color: $mk-ink;
-        font-weight: 600;
-        text-underline-offset: 2px;
-      }
     }
   }
 
@@ -4427,6 +4421,20 @@ $mk-term-green: #62d196;
     border-radius: var(--radius-2xl);
     background: $white;
     box-shadow: var(--shadow-border-md);
+  }
+
+  &__email {
+    margin: 14px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid $smoke;
+    font-size: 0.875rem;
+    color: $muted-text;
+
+    a {
+      color: $mk-ink;
+      font-weight: 600;
+      text-underline-offset: 2px;
+    }
   }
 
   &__status,
