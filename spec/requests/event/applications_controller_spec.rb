@@ -54,6 +54,42 @@ RSpec.describe "Event::ApplicationsController", type: :request do
     end
   end
 
+  describe "PATCH /applications/:id" do
+    let(:user) { create(:user, verified: true) }
+    let(:application) { create(:event_application, user:) }
+
+    before do
+      session = create(:user_session, user:, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    end
+
+    it "redirects to return_to when it's on this host" do
+      patch application_path(application), params: { event_application: { name: "New name" }, return_to: personal_info_application_path(application) }
+
+      expect(application.reload.name).to eq("New name")
+      expect(response).to redirect_to(personal_info_application_path(application))
+    end
+
+    it "falls back to the application when return_to is missing" do
+      patch application_path(application), params: { event_application: { name: "New name" } }
+
+      expect(response).to redirect_to(application_path(application))
+    end
+
+    it "falls back to the application when return_to points off-host" do
+      patch application_path(application), params: { event_application: { name: "New name" }, return_to: "https://example.com/elsewhere" }
+
+      expect(response).to redirect_to(application_path(application))
+    end
+
+    it "responds with no content when autosaving" do
+      patch application_path(application), params: { event_application: { name: "New name" }, autosave: "true" }
+
+      expect(application.reload.name).to eq("New name")
+      expect(response).to have_http_status(:no_content)
+    end
+  end
+
   describe "GET /applications/start" do
     # The URL a visitor lands on after signing in, via the login's return_to.
     context "when signed in" do
