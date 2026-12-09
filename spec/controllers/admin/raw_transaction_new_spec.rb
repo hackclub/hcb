@@ -49,6 +49,16 @@ RSpec.describe AdminController, type: :controller do
     expect(flash[:error]).to eq("bad date")
   end
 
+  it "sends the admin back to the empty form without the sidebar flag" do
+    Flipper.disable(Admin::SidebarLayout::FLAG)
+    allow(RawCsvTransactionService::Create).to receive(:new).and_raise(ArgumentError, "bad date")
+
+    post :raw_transaction_create, params: form_params
+
+    expect(response).to redirect_to(raw_transaction_new_admin_index_path)
+    expect(flash[:error]).to eq("bad date")
+  end
+
   context "when rendering the form" do
     render_views
 

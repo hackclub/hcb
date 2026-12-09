@@ -325,8 +325,9 @@ class AdminController < Admin::BaseController
 
     redirect_to raw_transactions_admin_index_path, flash: { success: "Success" }
   rescue => e
-    redirect_to raw_transaction_new_admin_index_path(params.permit(:unique_bank_identifier, :date, :memo, :amount)),
-                flash: { error: e.message }
+    # The redesign's form refills itself from these; the old one doesn't read them.
+    retry_params = admin_sidebar_layout? ? params.permit(:unique_bank_identifier, :date, :memo, :amount) : {}
+    redirect_to raw_transaction_new_admin_index_path(retry_params), flash: { error: e.message }
   end
 
   def raw_intrafi_transactions
