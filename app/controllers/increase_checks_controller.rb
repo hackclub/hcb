@@ -86,6 +86,7 @@ class IncreaseChecksController < ApplicationController
       :amount,
       :payment_for,
       :recipient_name,
+      :recipient_company,
       :address_line1,
       :address_line2,
       :address_city,

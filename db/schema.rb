@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_012236) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1535,6 +1535,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_012236) do
     t.string "memo"
     t.string "payment_for"
     t.bigint "payment_recipient_id"
+    t.string "recipient_company"
     t.string "recipient_email"
     t.string "recipient_name"
     t.boolean "send_email_notification", default: false

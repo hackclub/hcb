@@ -21,6 +21,7 @@
 #  increase_status         :string
 #  memo                    :string
 #  payment_for             :string
+#  recipient_company       :string
 #  recipient_email         :string
 #  recipient_name          :string
 #  send_email_notification :boolean          default(FALSE)
@@ -138,7 +139,7 @@ class IncreaseCheck < ApplicationRecord
   belongs_to :user, optional: true
 
   def payment_recipient_attributes
-    %i[address_line1 address_line2 address_city address_state address_zip]
+    %i[recipient_company address_line1 address_line2 address_city address_state address_zip]
   end
 
   has_one :canonical_pending_transaction
@@ -209,6 +210,8 @@ class IncreaseCheck < ApplicationRecord
   validates :amount, numericality: { greater_than: 0, message: "can't be zero!" }
   validates :memo, length: { in: 1..40 }, on: :create
   validates :recipient_name, length: { in: 1..250 }
+  validates :recipient_company, length: { maximum: 40 } # Column's limit for `payee_company`
+  normalizes :recipient_company, with: ->(recipient_company) { recipient_company.strip.presence }
   validates_presence_of :memo, :payment_for, :recipient_name, :address_line1, :address_city, :address_zip
   validates_presence_of :address_state, message: "Please select a state!"
   validates :address_state, inclusion: { in: US_STATES.values, message: "This isn't a valid US state!", allow_blank: true }
@@ -393,6 +396,7 @@ class IncreaseCheck < ApplicationRecord
                                       mail_check_request: {
                                         message: "Check from #{event.name}",
                                         memo:,
+                                        payee_company: recipient_company,
                                         payee_address: {
                                           line_1: address_line1,
                                           line_2: address_line2,
@@ -409,7 +413,7 @@ class IncreaseCheck < ApplicationRecord
                                           postal_code: "90069",
                                           country_code: "US",
                                         },
-                                      }
+                                      }.compact
 
     update!(
       column_id: column_check["id"],
