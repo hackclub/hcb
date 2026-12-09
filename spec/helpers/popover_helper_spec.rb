@@ -3,6 +3,50 @@
 require "rails_helper"
 
 RSpec.describe PopoverHelper, type: :helper do
+  describe "#admin_popover_data_for" do
+    before { allow(helper).to receive(:admin_popovers_enabled?).and_return(true) }
+
+    it "adds the organization without touching the user-facing title" do
+      event = build_stubbed(:event, name: "ExpensiCon 2023")
+      hcb_code = HcbCode.new(hcb_code: "HCB-100-1")
+      allow(helper).to receive(:hcb_code_popover_data).with(hcb_code, title: nil)
+                                                      .and_return({ popover_title: "Donation of $5.00" })
+      allow(hcb_code).to receive(:event).and_return(event)
+
+      data = helper.admin_popover_data_for(hcb_code)
+
+      expect(data[:popover_title]).to eq("Donation of $5.00")
+      expect(data[:popover_subtitle]).to eq("ExpensiCon 2023")
+    end
+
+    it "titles a transfer from its own columns" do
+      wire = build_stubbed(:wire, memo: "Venue deposit", amount_cents: 1_234_00)
+      create(:hcb_code, hcb_code: wire.hcb_code)
+
+      data = helper.admin_popover_data_for(wire)
+
+      expect(data[:modal]).to eq("shared_popover")
+      expect(data[:popover_title]).to eq("Venue deposit · $1,234.00")
+    end
+
+    it "doesn't create an HCB code just to render a popover" do
+      wire = build_stubbed(:wire)
+
+      expect { expect(helper.admin_popover_data_for(wire)).to eq({}) }.not_to change(HcbCode, :count)
+    end
+
+    it "omits the subtitle for records with no organization" do
+      legal_entity = LegalEntity.new(id: 3)
+      allow(helper).to receive(:legal_entity_popover_data).with(legal_entity)
+                                                          .and_return({ popover_title: "Payment information for Orpheus" })
+
+      data = helper.admin_popover_data_for(legal_entity)
+
+      expect(data[:popover_title]).to eq("Payment information for Orpheus")
+      expect(data).not_to have_key(:popover_subtitle)
+    end
+  end
+
   describe "#stripe_card_popover_data" do
     let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
 

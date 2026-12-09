@@ -5,6 +5,8 @@ class LegalEntitiesController < ApplicationController
 
   def show
     authorize @legal_entity
+
+    render :frame if params[:frame].present? && turbo_frame_request?
   end
 
   def replace
