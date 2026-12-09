@@ -1,0 +1,238 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Collapsing the admin sidebar", type: :system do
+  let(:user) { create(:user, :make_admin) }
+  let(:main) { find("main.admin-app") }
+
+  before do
+    Flipper.enable(Admin::SidebarLayout::FLAG, user)
+
+    # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite. Re-calling
+    # `driven_by :cuprite` keeps the session the shared hook already opened, so use a driver of our own.
+    Capybara.register_driver(:cuprite_admin_sidebar) do |app|
+      Capybara::Cuprite::Driver.new(
+        app,
+        window_size: [1400, 900],
+        timeout: 15,
+        process_timeout: 60,
+        js_errors: false,
+        url_whitelist: [/\Ahttp:\/\/127\.0\.0\.1:\d+\//],
+      )
+    end
+    Capybara.current_driver = :cuprite_admin_sidebar
+    allow_any_instance_of(ApplicationController).to receive(:find_current_session)
+      .and_return(create(:user_session, user:, expiration_at: 1.day.from_now, verified: true))
+    allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
+  end
+
+  def move_mouse(x:, y: 450)
+    page.driver.browser.mouse.move(x:, y:)
+  end
+
+  def hover_left_edge = move_mouse(x: 2)
+
+  # Clicks land on coordinates, so let the sidebar finish sliding in first.
+  def wait_for_sidebar_in_place
+    page.document.synchronize do
+      left = page.evaluate_script("document.getElementById('sidebar').getBoundingClientRect().left")
+      raise Capybara::ExpectationNotMet, "sidebar still sliding" unless left.zero?
+    end
+  end
+
+  def leave_sidebar = move_mouse(x: 900)
+
+  it "collapses, peeks on hover, and remembers the choice across pages" do
+    visit events_admin_index_path
+    expect(page).to have_no_css(".admin-app__expand", visible: true)
+
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(main[:class]).to include("admin-app--sidebar-collapsed")
+    expect(page).to have_css(".admin-app__expand", visible: true)
+    expect(page).to have_css("#sidebar", visible: :hidden)
+
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css("#sidebar", visible: true)
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Keep sidebar open']")
+
+    leave_sidebar
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css("#sidebar", visible: :hidden)
+
+    visit users_admin_index_path
+    expect(main[:class]).to include("admin-app--sidebar-collapsed")
+
+    find(".admin-app__expand").click
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+
+    visit events_admin_index_path
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+  end
+
+  it "pins the sidebar open from a peek" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
+    find("[data-admin-sidebar-target=collapseButton]").click
+
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+    expect(main[:class]).not_to include("admin-app--sidebar-peek")
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-label='Hide sidebar']")
+  end
+
+  it "hides a peek once the pointer leaves, even after clicking something in it" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+    expect(page).to have_css("turbo-frame#admin_nav[complete]", visible: :all)
+
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
+    first("#admin_nav summary").click # takes focus
+
+    leave_sidebar
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+  end
+
+  it "doesn't bring back a peek or a stale collapsed state from Turbo's cache" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+    expect(page).to have_css("turbo-frame#admin_nav[complete]", visible: :all)
+
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
+    find("#sidebar a.dock__item", text: "Home").click
+    expect(page).to have_current_path(admin_index_path)
+
+    # Pin the sidebar open here, then go back to the cached, collapsed page.
+    hover_left_edge
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    wait_for_sidebar_in_place
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(main[:class]).not_to include("admin-app--sidebar-collapsed")
+
+    page.go_back
+    expect(page).to have_current_path(events_admin_index_path)
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-expanded=true]")
+  end
+
+  it "moves focus to the expand button when ` hides the sidebar from inside it" do
+    visit events_admin_index_path
+    expect(page).to have_css("[data-admin-sidebar-target=collapseButton][aria-expanded=true]")
+
+    page.execute_script(<<~JS)
+      const home = [...document.querySelectorAll("#sidebar a.dock__item")].find(a => a.textContent.trim() == "Home")
+      home.focus()
+      home.dispatchEvent(new KeyboardEvent("keydown", { key: "`", bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    expect(page).to have_css(".admin-app__expand:focus")
+    expect(page).to have_css(".admin-app__expand[aria-expanded=false]")
+  end
+
+  it "doesn't peek when the pointer only sweeps past the edge" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit events_admin_index_path
+
+    hover_left_edge
+    leave_sidebar
+    sleep 0.5 # longer than the peek delay
+
+    expect(main[:class]).not_to include("admin-app--sidebar-peek")
+  end
+
+  it "toggles with the backtick key, except while typing" do
+    visit events_admin_index_path
+
+    find("[data-admin-sidebar-target=collapseButton]").hover
+    expect(page).to have_css("#tooltip-container.active", text: "Hide sidebar")
+    expect(page).to have_css("#tooltip-container kbd.tooltip__key", text: "`")
+
+    find("body").send_keys("`")
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+
+    find("body").send_keys("`")
+    expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
+
+    search = first("input[type=search], input[type=text]")
+    search.send_keys("`")
+    expect(search.value).to eq("`")
+    expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
+  end
+
+  it "peeks the collapsed sidebar to focus its search with Shift+/" do
+    visit events_admin_index_path
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    leave_sidebar
+
+    # Dispatched directly: Cuprite would also type the "?" into the newly focused field.
+    page.execute_script(<<~JS)
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
+
+    # Stays out while the search has focus, even with the pointer over the page or out of the window.
+    leave_sidebar
+    page.execute_script("document.documentElement.dispatchEvent(new MouseEvent('mouseleave'))")
+    sleep 0.5 # past UNPEEK_DELAY
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+
+    page.execute_script("document.activeElement.blur()")
+    leave_sidebar
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+  end
+
+  it "closes a peek with Escape and hands focus back to the expand button" do
+    visit events_admin_index_path
+    find("[data-admin-sidebar-target=collapseButton]").click
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    leave_sidebar
+
+    page.execute_script(<<~JS)
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
+
+    page.execute_script(<<~JS)
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+    expect(page).to have_css(".admin-app__expand:focus")
+  end
+
+  it "closes a peek when focus is tabbed out of it" do
+    visit events_admin_index_path
+    find("[data-admin-sidebar-target=collapseButton]").click
+    leave_sidebar
+
+    page.execute_script(<<~JS)
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true, cancelable: true }))
+    JS
+    expect(page).to have_css("main.admin-app--sidebar-peek")
+
+    page.execute_script("document.querySelector('.admin-app__content a[href]').focus()")
+    expect(page).to have_no_css("main.admin-app--sidebar-peek")
+  end
+
+  it "doesn't peek on narrow screens" do
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    page.driver.resize(800, 900)
+    visit events_admin_index_path
+
+    expect(page).to have_no_css(".admin-app__expand", visible: true)
+    hover_left_edge
+    sleep 0.5 # longer than the peek delay
+    expect(main[:class]).not_to include("admin-app--sidebar-peek")
+  end
+end
