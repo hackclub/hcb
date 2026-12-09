@@ -323,7 +323,7 @@ module Reimbursement
     end
 
     def team_review_required?
-      user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.users.size > 1)
+      user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
     end
 
     def reviewer_selectable?

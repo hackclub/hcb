@@ -24,9 +24,13 @@ RSpec.describe "Renaming a transaction from its page", type: :system do
     visit ledger_item_path(item)
   end
 
+  # Types over the memo, which Rename focuses and selects, and saves with
+  # Enter, like a person would. Not fill_in: Cuprite ends that with a blur
+  # event, which saves on its own, so Enter would send a second save.
   def rename_to(memo)
     find("#{heading} [aria-label='Rename']").click
-    find(memo_input).fill_in(with: memo).send_keys(:enter)
+    expect(page).to have_css(memo_input, focused: true)
+    page.driver.browser.keyboard.type(:backspace, *memo.presence, :enter)
   end
 
   it "titles the tab after the transaction" do

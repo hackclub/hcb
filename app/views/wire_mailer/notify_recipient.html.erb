@@ -8,6 +8,10 @@
   <i>"<%= @wire.payment_for %>"</i>.
 </p>
 
+<p>
+  You can follow this wire as it moves between banks: <%= link_to "track your wire", @wire.tracking_url %>.
+</p>
+
 <% if (details = @wire.column_wire_details).present? %>
   <h3>Wire Transfer Details</h3>
   <table>
