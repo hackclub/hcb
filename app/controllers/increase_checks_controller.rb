@@ -4,6 +4,7 @@ class IncreaseChecksController < ApplicationController
   include SetEvent
   include ResolvesPaymentRecipient
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
   include Admin::PaymentApprovable
 
   before_action :set_event, only: %i[new create]
@@ -52,7 +53,7 @@ class IncreaseChecksController < ApplicationController
 
     @check.send_check!
 
-    redirect_to increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
+    redirect_after_review increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
 
   rescue Faraday::Error => e
     redirect_to increase_check_process_admin_path(@check), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }

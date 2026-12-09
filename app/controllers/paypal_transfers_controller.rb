@@ -2,6 +2,7 @@
 
 class PaypalTransfersController < ApplicationController
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
 
   before_action :set_paypal_transfer, only: %i[approve reject mark_failed]
 
@@ -11,7 +12,7 @@ class PaypalTransfersController < ApplicationController
     ensure_admin_may_approve!(@paypal_transfer, amount_cents: @paypal_transfer.amount_cents)
     @paypal_transfer.mark_approved!
 
-    redirect_to paypal_transfer_process_admin_path(@paypal_transfer), flash: { success: "Thanks for sending that PayPal transfer." }
+    redirect_after_review paypal_transfer_process_admin_path(@paypal_transfer), flash: { success: "Thanks for sending that PayPal transfer." }
 
   rescue => e
     redirect_to paypal_transfer_process_admin_path(@paypal_transfer), flash: { error: e.message }
