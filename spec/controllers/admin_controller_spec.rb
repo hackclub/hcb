@@ -283,7 +283,11 @@ RSpec.describe AdminController do
   def wise_refund(amount_cents:, memo:, company_id: WiseTransfer::ACH_COMPANY_ID)
     transaction_id = "acht_#{SecureRandom.hex(8)}"
     company_name, _, company_entry_description = memo.rpartition(" ")
-    allow(ColumnService).to receive(:ach_transfer).with(transaction_id).and_return("company_id" => company_id, "company_name" => company_name, "company_entry_description" => company_entry_description)
+    # Stubbed at the HTTP level: the memo reads the transfer through
+    # `ColumnService.ach_transfer`, while `RawColumnTransaction#ach_company_id`
+    # reads it through `#remote_object`, and both end up on this endpoint.
+    stub_request(:get, "https://api.column.com/transfers/ach/#{transaction_id}")
+      .to_return_json(status: 200, body: { company_id:, company_name:, company_entry_description: })
 
     RawColumnTransaction.create!(amount_cents:, date_posted: Date.current, column_transaction: { "transaction_id" => transaction_id }).canonical_transaction
   end
