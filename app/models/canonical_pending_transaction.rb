@@ -42,6 +42,7 @@
 #  index_canonical_pending_transactions_on_increase_check_id        (increase_check_id)
 #  index_canonical_pending_transactions_on_ledger_item_id           (ledger_item_id)
 #  index_canonical_pending_transactions_on_paypal_transfer_id       (paypal_transfer_id)
+#  index_canonical_pending_transactions_on_updated_at               (updated_at)
 #  index_canonical_pending_transactions_on_wire_id                  (wire_id)
 #  index_canonical_pending_transactions_on_wise_transfer_id         (wise_transfer_id)
 #  index_canonical_pending_txs_on_raw_pending_bank_fee_tx_id        (raw_pending_bank_fee_transaction_id)

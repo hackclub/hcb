@@ -11,15 +11,14 @@ import React, {
 import { USDollar, USDollarNoCents } from '../../common/money'
 import { useDarkMode } from './utils'
 
-// Node kinds come from BreakdownEngine::MoneyFlow: income → hub → (group →) expense,
-// plus a balance node on whichever side makes the two sides add up.
+// Node kinds come from BreakdownEngine::MoneyFlow: income → hub → expense, plus a
+// balance node on whichever side makes the two sides add up.
 // Green/red passes contrast on both card surfaces, but its colorblind separation is
 // only at the floor, so sides must also stay distinguishable by position and labels.
 const COLORS = {
   income: '#0f9d74',
   hub: '#8492a6',
   balance: '#8492a6',
-  group: '#ec3750',
   expense: '#ec3750',
 }
 
@@ -27,7 +26,7 @@ const NODE_WIDTH = 8
 // Room for a two-line label between adjacent nodes, however thin they are
 const NODE_PADDING = 34
 const ROW_HEIGHT = 52
-// Below this, four columns don't fit, so the spending groups aren't broken down
+// Below this, there's no room to label the hub beside its bar
 const COMPACT_WIDTH = 560
 const LABEL_FONT_SIZE = 13
 const AVERAGE_CHARACTER_WIDTH = 7
@@ -59,42 +58,8 @@ function useWidth(ref) {
   return width
 }
 
-// Turns each spending group into a terminal node by dropping its breakdown
-function collapseGroups(data) {
-  const isGroup = index => data.nodes[index].kind === 'group'
-  const isBreakdown = index =>
-    data.links.some(link => link.target === index && isGroup(link.source))
-
-  const kept = data.nodes
-    .map((node, index) => ({ node, index }))
-    .filter(({ index }) => !isBreakdown(index))
-  const newIndexes = new Map(
-    kept.map(({ index }, newIndex) => [index, newIndex])
-  )
-  const breakdownOf = index =>
-    data.links
-      .filter(link => link.source === index)
-      .map(link => ({ name: data.nodes[link.target].name, value: link.value }))
-
-  return {
-    nodes: kept.map(({ node, index }) =>
-      node.kind === 'group'
-        ? { ...node, kind: 'expense', breakdown: breakdownOf(index) }
-        : node
-    ),
-    links: data.links
-      .filter(link => !isGroup(link.source))
-      .map(link => ({
-        ...link,
-        source: newIndexes.get(link.source),
-        target: newIndexes.get(link.target),
-      })),
-  }
-}
-
-function layout(fullData, width) {
+function layout(data, width) {
   const compact = width < COMPACT_WIDTH
-  const data = compact ? collapseGroups(fullData) : fullData
 
   const sources = new Set(data.links.map(link => link.source))
   const targets = new Set(data.links.map(link => link.target))
@@ -157,8 +122,7 @@ function labelPosition(node, graph) {
     }
   }
 
-  const onLeft =
-    node.x0 === graph.leftEdge || node.kind === 'hub' || node.kind === 'group'
+  const onLeft = node.x0 === graph.leftEdge || node.kind === 'hub'
 
   return {
     x: onLeft ? node.x0 - 6 : node.x1 + 6,
@@ -430,7 +394,7 @@ MoneyFlow.propTypes = {
     nodes: PropTypes.arrayOf(
       PropTypes.shape({
         name: PropTypes.string,
-        kind: PropTypes.oneOf(['income', 'hub', 'group', 'expense', 'balance']),
+        kind: PropTypes.oneOf(['income', 'hub', 'expense', 'balance']),
         breakdown: PropTypes.arrayOf(
           PropTypes.shape({ name: PropTypes.string, value: PropTypes.number })
         ),
