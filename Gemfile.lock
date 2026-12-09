@@ -1,6 +1,6 @@
 GIT
   remote: https://github.com/hackclub/yellow_pages.git
-  revision: 78b87240950f98330bf3278af7cf7af7479ad289
+  revision: 9f65e41055ffbe985dcc91fc8308b558c39ec26f
   specs:
     yellow_pages (0.4.0)
 
