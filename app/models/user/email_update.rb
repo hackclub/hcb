@@ -37,7 +37,9 @@ class User
     has_paper_trail
 
     # Activities are created by hand (no `tracked`) so only the two states
-    # that matter for spotting an account takeover show up in the feed.
+    # that matter for spotting an account takeover show up in the feed. The
+    # views read the emails from the trackable, so they're never copied into
+    # the activity's parameters.
     include PublicActivity::Model
 
     EXPIRATION = 15.minutes
@@ -117,15 +119,11 @@ class User
     private
 
     def create_requested_activity
-      create_activity(key: "user_email_update.requested", owner: updated_by, recipient: user, parameters: activity_parameters)
+      create_activity(key: "user_email_update.requested", owner: updated_by, recipient: user)
     end
 
     def create_confirmed_activity
-      create_activity(key: "user_email_update.confirmed", owner: updated_by, recipient: user, parameters: activity_parameters)
-    end
-
-    def activity_parameters
-      { "original" => original, "replacement" => replacement }
+      create_activity(key: "user_email_update.confirmed", owner: updated_by, recipient: user)
     end
 
     def ensure_tokens

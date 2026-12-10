@@ -8,8 +8,7 @@ RSpec.describe "public_activity/user_email_update/_requested" do
   let(:email_update) { User::EmailUpdate.create!(user:, original: user.email, replacement: "jane@new.example", updated_by: user) }
   let(:activity) do
     PublicActivity::Activity.create!(
-      trackable: email_update, key: "user_email_update.requested", owner: user, recipient: user,
-      parameters: { "original" => "jane@old.example", "replacement" => "jane@new.example" }
+      trackable: email_update, key: "user_email_update.requested", owner: user, recipient: user
     )
   end
 

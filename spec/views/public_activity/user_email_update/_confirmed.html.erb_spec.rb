@@ -10,8 +10,7 @@ RSpec.describe "public_activity/user_email_update/_confirmed" do
 
   def activity_by(owner)
     PublicActivity::Activity.create!(
-      trackable: email_update, key: "user_email_update.confirmed", owner:, recipient: user,
-      parameters: { "original" => "jane@old.example", "replacement" => "jane@new.example" }
+      trackable: email_update, key: "user_email_update.confirmed", owner:, recipient: user
     )
   end
 

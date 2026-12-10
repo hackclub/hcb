@@ -49,7 +49,7 @@ RSpec.describe "Users::EmailUpdatesController", type: :request do
       expect(activity.owner).to eq(user)
       expect(activity.recipient).to eq(user)
       expect(activity.event_id).to be_nil
-      expect(activity.parameters).to eq("original" => "old@example.com", "replacement" => "new@example.org")
+      expect(activity.parameters).to be_empty
       expect(activities("user_email_update.confirmed")).to be_empty
     end
 
@@ -75,7 +75,7 @@ RSpec.describe "Users::EmailUpdatesController", type: :request do
       expect(activity.owner).to eq(user)
       expect(activity.recipient).to eq(user)
       expect(activity.event_id).to be_nil
-      expect(activity.parameters).to eq("original" => "old@example.com", "replacement" => "new@example.org")
+      expect(activity.parameters).to be_empty
     end
 
     it "logs exactly one confirmation once both links are clicked (authorize, then verify)" do
@@ -108,7 +108,7 @@ RSpec.describe "Users::EmailUpdatesController", type: :request do
 
       expect(user.reload.email).to eq("old@example.com")
       expect(activities("user_email_update.confirmed")).to be_empty
-      expect(activities("user_email_update.requested").map { |a| a.parameters["replacement"] })
+      expect(activities("user_email_update.requested").map { |a| a.trackable.replacement })
         .to contain_exactly("first@example.org", "second@example.org")
     end
 

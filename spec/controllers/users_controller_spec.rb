@@ -661,7 +661,7 @@ RSpec.describe UsersController do
         activity = activities("user_email_update.confirmed").sole
         expect(activity.owner).to eq(admin)
         expect(activity.recipient).to eq(user)
-        expect(activity.parameters).to eq("original" => "old@example.com", "replacement" => "new@example.org")
+        expect(activity.parameters).to be_empty
       end
     end
   end
