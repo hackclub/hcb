@@ -345,7 +345,7 @@ RSpec.describe Reimbursement::Report, type: :model do
 
     describe "submitting" do
       before do
-        expense = report.expenses.create!(value: 12.34, memo: "Stickers", category: "Project Supplies")
+        expense = report.expenses.create!(value: 12.34, memo: "Stickers", transaction_category_slug: "project-supplies")
         ReceiptService::Create.new(
           receiptable: expense,
           uploader: user,
@@ -375,7 +375,7 @@ RSpec.describe Reimbursement::Report, type: :model do
     describe "approving" do
       before do
         report.update_columns(aasm_state: "reimbursement_requested")
-        report.expenses.create!(value: 12.34, memo: "Stickers", category: "Project Supplies", aasm_state: :approved)
+        report.expenses.create!(value: 12.34, memo: "Stickers", transaction_category_slug: "project-supplies", aasm_state: :approved)
         allow(report).to receive(:reimburse!)
       end
 
@@ -417,7 +417,7 @@ RSpec.describe Reimbursement::Report, type: :model do
     it "waits for the payout to be sent before logging the report as reimbursed" do
       create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
       report.update_columns(aasm_state: "reimbursement_requested")
-      report.expenses.create!(value: 12.34, memo: "Stickers", category: "Project Supplies", aasm_state: :approved)
+      report.expenses.create!(value: 12.34, memo: "Stickers", transaction_category_slug: "project-supplies", aasm_state: :approved)
 
       report.mark_reimbursement_approved!(approved_by: create(:user))
 
