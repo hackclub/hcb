@@ -214,15 +214,53 @@ RSpec.describe BreakdownEngine::MoneyFlow do
       expect(link_value(result, "Internal transfer", "Hackathon Fund")).to eq(100.0)
     end
 
-    it "puts internal transfers that aren't to another organization under Other transfers" do
+    it "puts internal transfers that aren't to another organization under Other organizations" do
       add_item("Invoice", 1_000_00)
       add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 300_00)
       add_item("AchTransfer", -100_00, settled: "internal-transfer")
 
       result = run
 
-      expect(node_names(result, "destination")).to eq(["Robotics Club", "Other transfers"])
-      expect(link_value(result, "Internal transfer", "Other transfers")).to eq(100.0)
+      expect(node_names(result, "destination")).to eq(["Robotics Club", "Other organizations"])
+      expect(link_value(result, "Internal transfer", "Other organizations")).to eq(100.0)
+    end
+
+    it "doesn't name destinations that aren't transparent" do
+      add_item("Invoice", 1_000_00)
+      add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 300_00)
+      add_transfer(to: create(:event, name: "Secret Club", is_public: false), amount_cents: 200_00)
+      add_transfer(to: create(:event, name: "Hidden Club", hidden_at: Time.current), amount_cents: 100_00)
+
+      result = run
+
+      expect(node_names(result, "destination")).to eq(["Robotics Club", "Other organizations"])
+      expect(link_value(result, "Internal transfer", "Other organizations")).to eq(300.0)
+      expect(result.to_s).not_to include("Secret Club", "Hidden Club")
+    end
+
+    it "doesn't name the destination of a transfer whose memo was renamed" do
+      add_item("Invoice", 1_000_00)
+      add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 300_00)
+      add_transfer(to: create(:event, name: "Secret Club"), amount_cents: 200_00).update_columns(custom_memo: "Supplies")
+
+      result = run
+
+      expect(node_names(result, "destination")).to eq(["Robotics Club", "Other organizations"])
+      expect(link_value(result, "Internal transfer", "Other organizations")).to eq(200.0)
+      expect(result.to_s).not_to include("Secret Club")
+    end
+
+    it "doesn't list unnamed destinations in Other organizations' breakdown" do
+      add_item("Invoice", 100_000_00)
+      add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 50_000_00)
+      add_transfer(to: create(:event, name: "Tiny Club"), amount_cents: 10_00)
+      add_transfer(to: create(:event, name: "Secret Club", is_public: false), amount_cents: 20_00)
+
+      result = run
+
+      breakdown = result[:nodes].find { |node| node[:name] == "Other organizations" }[:breakdown]
+      expect(breakdown.map { |entry| entry[:name] }).to eq(["Tiny Club", "Other"])
+      expect(result.to_s).not_to include("Secret Club")
     end
 
     it "adds no further level without internal transfers" do

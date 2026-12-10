@@ -112,27 +112,42 @@ module BreakdownEngine
     end
 
     # Where the money in the internal transfer category went, by destination
-    # organization, for a further level to the right of that category. Items
-    # in the category that aren't transfers to another organization make up
-    # the rest. Empty when the category doesn't have a node of its own.
+    # organization, for a further level to the right of that category. Empty
+    # when the category doesn't have a node of its own.
+    #
+    # A destination is only named where its own ledger would name it publicly
+    # and the sender hasn't renamed the transfer's memo, which can be done to
+    # keep the destination's name off the ledger. The rest, along with items
+    # in the category that aren't transfers to another organization, go under
+    # Other organizations without being listed.
     def internal_transfer_destinations(expenses)
       label = TransactionCategory::Definition::ALL.fetch(INTERNAL_TRANSFER_SLUG).label
       total_cents = expenses[label]
       return {} unless total_cents
+
+      shown_name = Arel.sql(<<~SQL.squish)
+        CASE WHEN events.is_public AND events.hidden_at IS NULL
+          AND ledger_items.custom_memo IS NULL
+          AND disbursements.source_subledger_id IS NULL
+          AND disbursements.destination_subledger_id IS NULL
+        THEN events.name END
+      SQL
 
       cents_by_destination = Hash.new(0)
       money_out({ category: INTERNAL_TRANSFER_SLUG })
         .where(linked_object_type: "Disbursement::Outgoing")
         .joins("INNER JOIN disbursements ON disbursements.id = ledger_items.linked_object_id")
         .joins("INNER JOIN events ON events.id = disbursements.event_id")
-        .group("events.id", "events.name")
+        .group(shown_name)
         .sum("ledger_items.amount_cents")
-        .each { |(_id, name), amount_cents| cents_by_destination[name] -= amount_cents }
+        .each { |name, amount_cents| cents_by_destination[name || "Other"] -= amount_cents }
 
-      remaining_cents = total_cents - cents_by_destination.values.sum
-      cents_by_destination["Other"] += remaining_cents if remaining_cents.positive?
+      # Whatever isn't a named destination, so the level adds up to the category
+      named_cents = cents_by_destination.except("Other").values.sum
+      cents_by_destination.delete("Other")
+      cents_by_destination["Other"] = total_cents - named_cents if total_cents > named_cents
 
-      { label => consolidate(cents_by_destination, other_label: "Other transfers") }
+      { label => consolidate(cents_by_destination, other_label: "Other organizations") }
     end
 
     def build_graph(income, expenses, destinations_by_expense = {})
