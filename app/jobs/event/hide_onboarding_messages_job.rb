@@ -7,7 +7,7 @@ class Event
     def perform
       hcb_codes_count = HcbCode.where("hcb_codes.event_id = events.id").select("COUNT(*)")
       events = Event.joins(:config)
-                    .includes(:config)
+                    .preload(:config)
                     .where(config: { hide_onboarding_message: false })
                     .select("events.*, (#{hcb_codes_count.to_sql}) AS hcb_codes_count")
 

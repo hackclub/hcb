@@ -66,7 +66,7 @@ class Event
     end
 
     def airtable_point_of_contact(event)
-      return ROBOTICS_POINT_OF_CONTACT if event.event_tags.any? { |tag| tag.name == EventTag::Tags::ROBOTICS_TEAM }
+      return ROBOTICS_POINT_OF_CONTACT if event.robotics_team?
 
       POINTS_OF_CONTACT.key(event.point_of_contact&.public_id)
     end
