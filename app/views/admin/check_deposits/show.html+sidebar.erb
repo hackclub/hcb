@@ -68,6 +68,6 @@
 
   <%= form_with url: reject_admin_check_deposit_path, class: "mt2" do |form| %>
     <%= form.select :reason, CheckDeposit.rejection_descriptions.invert, { prompt: "Select a reason" } %>
-    <%= form.submit "Process", class: "btn bg-success" %>
+    <%= form.submit "Reject", class: "btn bg-error" %>
   <% end %>
 </ol>
