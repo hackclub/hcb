@@ -534,6 +534,7 @@ Rails.application.routes.draw do
     member do
       post "cancel"
       post "toggle_speed"
+      post "reverse"
     end
     collection do
       post "validate_routing_number"

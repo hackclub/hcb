@@ -1,0 +1,25 @@
+<%# locals: (ach_transfer:) %>
+
+<%= form_with(model: false, url: reverse_ach_transfer_path(ach_transfer), method: :post) do |form| %>
+  <p>
+    Column will pull the <%= render_money ach_transfer.amount %> back from <%= ach_transfer.recipient_name %>'s bank
+    account as a separate ACH transfer. The funds show up on this transaction once they come back, which takes a few
+    banking days and can fail if the account no longer holds them.
+  </p>
+  <p>
+    Column only accepts a reversal within 5 banking days of the deposit, and NACHA rules require that the recipient be
+    told about the reversal and its reason. HCB does not notify them, so reach out to them yourself.
+  </p>
+
+  <div class="field">
+    <%= form.label :reason, class: "bold mb1" %>
+    <%= form.select :reason, AchTransfer::REVERSAL_REASONS.map { |value, label| [label, value] }, {}, required: true %>
+  </div>
+
+  <div class="field">
+    <%= form.label :description, "Description (optional)", class: "bold mb1" %>
+    <%= form.text_field :description, maxlength: AchTransfer::PAYMENT_FOR_MAX_LENGTH, placeholder: "Shown to the recipient's bank" %>
+  </div>
+
+  <%= form.submit "Reverse transfer", class: "btn bg-error", data: { turbo_confirm: "Pull #{render_money ach_transfer.amount} back from #{ach_transfer.recipient_name}? A transfer can only be reversed once.", turbo_confirm_danger: true } %>
+<% end %>
