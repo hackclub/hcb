@@ -33,11 +33,6 @@ class PaymentsController < ApplicationController
       return render :new, layout: "transfer", status: :unprocessable_content
     end
 
-    if payment_params[:file].blank?
-      flash.now[:error] = "Please attach a receipt or invoice for this payment."
-      return render :new, layout: "transfer", status: :unprocessable_content
-    end
-
     if @legal_entity&.managed? && @legal_entity.default_payout_method.nil? && LegalEntity::PayoutMethod.details_class_for(params.dig(:user, :payout_method_type).presence).nil?
       flash.now[:error] = "Please choose a payout method for this payment."
       return render :new, layout: "transfer", status: :unprocessable_content
@@ -55,12 +50,14 @@ class PaymentsController < ApplicationController
 
       @payment.save!
 
-      ::ReceiptService::Create.new(
-        uploader: current_user,
-        attachments: payment_params[:file],
-        upload_method: :transfer_create_page,
-        receiptable: @payment
-      ).run!
+      if payment_params[:file].present?
+        ::ReceiptService::Create.new(
+          uploader: current_user,
+          attachments: payment_params[:file],
+          upload_method: :transfer_create_page,
+          receiptable: @payment
+        ).run!
+      end
     end
 
     flash[:success] = "Payment submitted for review"

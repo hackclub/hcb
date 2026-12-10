@@ -456,6 +456,35 @@ RSpec.describe Ledger::Item, type: :model do
       expect(item.receipt_required).to eq(false)
     end
 
+    it "does not require a receipt for a payment's payout" do
+      event = create(:event)
+      payment = create(:payment, payee: create(:payee, event:))
+      ach_transfer = create(:ach_transfer, event:)
+      create(:payment_attempt, :ach, payment:, payout: ach_transfer, aasm_state: "under_review")
+
+      item = ach_transfer.reload.ledger_item
+      create(:canonical_pending_transaction, amount_cents: -500, ledger_item_id: item.id)
+      Ledger::Mapping.find_or_create_by!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+
+      item.refresh!
+
+      expect(item.reload.receipt_required).to eq(false)
+      expect(ach_transfer.local_hcb_code.receipt_required?).to eq(false)
+    end
+
+    it "still requires a receipt for an ACH transfer that isn't a payment's payout" do
+      event = create(:event)
+      ach_transfer = create(:ach_transfer, event:)
+
+      item = ach_transfer.reload.ledger_item
+      create(:canonical_pending_transaction, amount_cents: -500, ledger_item_id: item.id)
+      Ledger::Mapping.find_or_create_by!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+
+      item.refresh!
+
+      expect(item.reload.receipt_required).to eq(true)
+    end
+
     it "still requires a receipt when GUSTO only appears later in the memo" do
       primary_ledger = create(:event).ledger
 

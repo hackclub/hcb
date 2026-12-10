@@ -100,5 +100,28 @@ RSpec.describe PaymentsController do
       expect(flash[:error]).to eq("Please choose a payout method for this payment.")
       expect(legal_entity.reload.default_payout_method).to be_nil
     end
+
+    it "creates a payment without a receipt" do
+      legal_entity = create(:legal_entity, :business, managing_event: event)
+      payee = create(:payee, event:, legal_entity:, display_name: "Managed Co")
+      create(:legal_entity_payout_method, legal_entity:, default: true)
+      allow_any_instance_of(Event).to receive(:balance_available_v2_cents).and_return(100_00)
+      allow_any_instance_of(Payment).to receive(:create_payment_attempt!)
+      allow_any_instance_of(Payment).to receive(:send_initial_email)
+
+      expect {
+        post :create, params: {
+          event_id: event.slug,
+          payment: {
+            payee_id: payee.hashid,
+            amount: "10.00",
+            purpose: "Supplies",
+            classification: "general_services"
+          }
+        }
+      }.to change(Payment, :count).by(1)
+
+      expect(Payment.last.receipts).to be_empty
+    end
   end
 end
