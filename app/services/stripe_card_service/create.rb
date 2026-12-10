@@ -43,7 +43,7 @@ module StripeCardService
         # this would read as them issuing their own card. The grant's own
         # activity covers it instead.
         unless @subledger&.card_grant
-          card.create_activity(key: "stripe_card.create", owner: @current_user, recipient: card.user, event_id: card.event_id)
+          card.create_activity(key: "stripe_card.create", owner: @current_user || User.system_user, recipient: card.user, event_id: card.event_id)
         end
 
         card

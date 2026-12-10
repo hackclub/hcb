@@ -30,6 +30,17 @@ RSpec.describe StripeCardService::Create do
     expect(activity).to have_attributes(key: "stripe_card.create", owner: user, recipient: user, event_id: event.id)
   end
 
+  it "credits HCB when nobody is given as the issuer" do
+    system_user = create(:user, email: User::SYSTEM_USER_EMAIL)
+    allow(User).to receive(:system_user).and_return(system_user)
+    # The cardholder is otherwise looked up from the current user
+    allow_any_instance_of(described_class).to receive(:stripe_cardholder).and_return(user.stripe_cardholder)
+
+    card = described_class.new(current_user: nil, ip_address: "127.0.0.1", event_id: event.id, card_type: "virtual").run
+
+    expect(PublicActivity::Activity.find_by!(trackable: card).owner).to eq(system_user)
+  end
+
   it "doesn't log a card issued for a card grant" do
     allow_any_instance_of(CardGrant).to receive(:transfer_money)
     card_grant = create(:card_grant, event:, user:, stripe_card: nil)
