@@ -20,6 +20,7 @@
 #
 #  index_organizer_positions_on_event_id                        (event_id)
 #  index_organizer_positions_on_fiscal_sponsorship_contract_id  (fiscal_sponsorship_contract_id)
+#  index_organizer_positions_on_updated_at                      (updated_at)
 #  index_organizer_positions_on_user_id                         (user_id)
 #
 # Foreign Keys
@@ -68,6 +69,16 @@ class OrganizerPosition < ApplicationRecord
   after_update :opt_out_of_reimbursement_reviews, if: -> { role_previously_changed?(from: :manager) }
 
   before_save -> { stripe_cards.active.find_each(&:freeze!) }, if: -> { will_save_change_to_role?(to: :reader) }
+
+  # Soft deleting runs the destroy callbacks, so PaperTrail records a
+  # `destroy` version whose whodunnit is the user who removed this position,
+  # whether or not an OrganizerPositionDeletionRequest was involved. Removals
+  # from jobs and the console have no whodunnit.
+  def removed_by
+    return nil unless deleted?
+
+    User.find_by(id: versions.where(event: "destroy").last&.whodunnit)
+  end
 
   def tourable_options
     {

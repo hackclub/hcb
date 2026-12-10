@@ -23,6 +23,7 @@
 #  index_reimbursement_payout_holdings_on_increase_check_id         (increase_check_id)
 #  index_reimbursement_payout_holdings_on_paypal_transfer_id        (paypal_transfer_id)
 #  index_reimbursement_payout_holdings_on_reimbursement_reports_id  (reimbursement_reports_id)
+#  index_reimbursement_payout_holdings_on_updated_at                (updated_at)
 #  index_reimbursement_payout_holdings_on_wire_id                   (wire_id)
 #  index_reimbursement_payout_holdings_on_wise_transfer_id          (wise_transfer_id)
 #

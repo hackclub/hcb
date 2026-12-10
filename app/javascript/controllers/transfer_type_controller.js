@@ -25,6 +25,7 @@ export default class extends Controller {
     'chooseLabel',
     'changeLabel',
     'repaidError',
+    'fee',
   ]
   static values = { transactions: Array }
   static outlets = ['repayment-picker']
@@ -55,6 +56,14 @@ export default class extends Controller {
       const active = panel.dataset.type === (this.type || '')
       panel.hidden = !active
       panel.disabled = !active
+    }
+
+    // Repayments never charge a fee, so admins don't get the option.
+    if (this.hasFeeTarget) {
+      const repayment = this.type === 'repayment'
+      this.feeTarget.hidden = repayment
+      for (const input of this.feeTarget.querySelectorAll('input'))
+        input.disabled = repayment
     }
   }
 

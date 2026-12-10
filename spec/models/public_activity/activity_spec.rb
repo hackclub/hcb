@@ -3,6 +3,26 @@
 require "rails_helper"
 
 RSpec.describe PublicActivity::Activity do
+  describe "stream broadcasts" do
+    it "sends the admin activities stream to every auditor-role user" do
+      auditor = create(:user, :make_auditor)
+      admin = create(:user, :make_admin)
+      user = create(:user)
+      allow(Turbo::StreamsChannel).to receive(:broadcast_action_later_to)
+
+      described_class.create!(trackable: user, key: "user.create", owner: user, recipient: user)
+
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_action_later_to)
+        .with([auditor, "admin_activities"], hash_including(target: "activities-1"))
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_action_later_to)
+        .with([admin, "admin_activities"], hash_including(target: "activities-1"))
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_action_later_to)
+        .with([user, "activities"], hash_including(target: "activities-1"))
+      expect(Turbo::StreamsChannel).not_to have_received(:broadcast_action_later_to)
+        .with([user, "admin_activities"], anything)
+    end
+  end
+
   describe ".preloaded_for_feed" do
     before do
       # Wires look up their recipient's bank at Column on creation.

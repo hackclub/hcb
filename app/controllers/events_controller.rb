@@ -110,11 +110,11 @@ class EventsController < ApplicationController
   def balance_transactions
     authorize @event
 
-    pending_transactions = _show_pending_transactions
-    canonical_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run
-    all_transactions = [*pending_transactions, *canonical_transactions]
-
-    @recent_transactions = all_transactions.first(6)
+    # The newest rows of the organization's ledger, unfiltered: the same
+    # visibility rule as the ledger page, pending items first.
+    @recent_transactions = Ledger::Query.new(SetLedgerFilters::VISIBLE)
+                                        .execute(ledgers: [@event.ledger])
+                                        .limit(6)
 
     render partial: "events/home/balance_transactions", locals: { heatmap: @heatmap, event: @event }
   end
@@ -265,8 +265,9 @@ class EventsController < ApplicationController
 
     max = [365, (Date.today - @event.created_at.to_date).to_i + 5].min
 
-    balance_by_date = Rails.cache.fetch("balance_by_date_#{@event.id}", expires_in: 5.minutes) do
-      ::TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).running_balance_by_date
+    balance_by_date = Rails.cache.fetch("ledger_balance_by_date_#{@event.id}", expires_in: 5.minutes) do
+      # The chart starts at zero, so a balance that dipped below it is drawn at zero
+      @event.ledger.balance_by_date.transform_values { |cents| [cents, 0].max }
     end
 
     balance_by_date[0.days.ago.to_date] = @event.balance_v2_cents
@@ -643,11 +644,6 @@ class EventsController < ApplicationController
                                    .execute(ledgers: [@ledger])
                                    .where(id: column_transactions.select(:ledger_item_id))
                                    .page((params[:page] || 1).to_i).per(safe_per(25))
-
-      # We only want to show this callout if there were transfers from before https://github.com/hackclub/hcb/pull/13684 was merged
-      @show_transfer_callout = column_transactions.where.not("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::UNKNOWN_CODE}%'")
-                                                  .where("created_at < ?", Date.new(2026, 5, 21))
-                                                  .any?
     end
 
     authorize @event
@@ -1708,8 +1704,8 @@ class EventsController < ApplicationController
     @user = @event.users.friendly.find(params[:user], allow_nil: true) if params[:user]
 
     @type = params[:type].presence
-    @start_date = params[:start].presence
-    @end_date = params[:end].presence
+    @start_date = filter_date_param(:start)
+    @end_date = filter_date_param(:end)
     @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
     @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
     @missing_receipts = params[:missing_receipts].present?

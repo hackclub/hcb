@@ -35,6 +35,7 @@
 #  index_card_grants_on_sent_by_id       (sent_by_id)
 #  index_card_grants_on_stripe_card_id   (stripe_card_id) UNIQUE
 #  index_card_grants_on_subledger_id     (subledger_id) UNIQUE
+#  index_card_grants_on_updated_at       (updated_at)
 #  index_card_grants_on_user_id          (user_id)
 #
 # Foreign Keys
