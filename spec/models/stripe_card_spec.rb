@@ -211,6 +211,7 @@ RSpec.describe StripeCard, type: :model do
     end
 
     it "logs no cancellation when cancelling the card's grant fails" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
       card_grant = create(:card_grant)
       card = card_grant.stripe_card
       allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
