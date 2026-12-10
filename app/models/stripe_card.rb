@@ -432,8 +432,6 @@ class StripeCard < ApplicationRecord
     Stripe::EphemeralKey.create({ nonce:, issuing_card: stripe_id }, { stripe_version: })
   end
 
-  private
-
   # `owner` defaults to HCB. It's looked up only when tracking is on, so
   # callers that never log don't need the system user to exist. This runs
   # after the card has changed on Stripe and here, so a failure is reported
@@ -445,6 +443,8 @@ class StripeCard < ApplicationRecord
       create_activity(key: "stripe_card.#{action}", owner: owner || User.system_user, recipient: user, event_id:)
     end
   end
+
+  private
 
   def canonical_transaction_hcb_codes
     @canonical_transaction_hcb_codes ||= canonical_transactions.pluck(:hcb_code)

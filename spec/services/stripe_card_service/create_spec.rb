@@ -41,6 +41,15 @@ RSpec.describe StripeCardService::Create do
     expect(PublicActivity::Activity.find_by!(trackable: card).owner).to eq(system_user)
   end
 
+  it "keeps the card when logging its activity fails" do
+    allow_any_instance_of(StripeCard).to receive(:create_activity).and_raise(ActiveRecord::RecordNotFound)
+
+    card = create_card
+
+    expect(card).to be_persisted
+    expect(StripeCard.exists?(card.id)).to be(true)
+  end
+
   it "doesn't log a card issued for a card grant" do
     allow_any_instance_of(CardGrant).to receive(:transfer_money)
     card_grant = create(:card_grant, event:, user:, stripe_card: nil)
