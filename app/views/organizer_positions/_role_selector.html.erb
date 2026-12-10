@@ -1,10 +1,10 @@
-<%# locals: (organizer_position:, label_class: "h4 medium info") %>
+<%# locals: (organizer_position:, label_class: "h4 medium info mt2 mb2", caret_class: "info") %>
 <% if policy(organizer_position).change_position_role? %>
   <div data-controller="menu" data-menu-placement-value="bottom-start">
-    <div class="flex items-center cursor-pointer" data-menu-target="toggle" data-action="click->menu#toggle">
-      <p class="<%= label_class %>"><%= organizer_position.role.capitalize %></p>
-      <%= inline_icon "down-caret", class: "info menu__toggle" %>
-    </div>
+    <button type="button" class="inline-flex items-center p0 bg-transparent border-none cursor-pointer link-reset [font:inherit] text-left" data-menu-target="toggle" data-action="click->menu#toggle" aria-haspopup="menu">
+      <span class="<%= label_class %>"><%= organizer_position.role.capitalize %></span>
+      <%= inline_icon "down-caret", class: "#{caret_class} menu__toggle" %>
+    </button>
     <div data-menu-target="content" class="menu__content menu__content--2 menu__content--compact">
       <% active_card_count = organizer_position.stripe_cards.active.count %>
       <% OrganizerPosition.roles.keys.each do |role| %>
