@@ -167,7 +167,7 @@ module Reimbursement
       event :mark_reimbursement_approved do
         transitions from: :reimbursement_requested, to: :reimbursement_approved do
           guard do
-            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen?
+            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && event && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen?
           end
         end
         after do |options = {}|
@@ -244,7 +244,7 @@ module Reimbursement
     end
 
     def status_description
-      return "Review requested from #{event.name}" if submitted?
+      return "Review requested from #{event&.name || "the organization"}" if submitted?
       return "HCB is reviewing this report" if reimbursement_requested?
 
       nil
@@ -336,23 +336,29 @@ module Reimbursement
       draft? && submitted_at.nil?
     end
 
+    # Reports can be eventless while they're drafts (e.g. created via Discord,
+    # SMS, or email); the event-dependent helpers below must tolerate that.
     def team_review_required?
+      return false if event.nil?
+
       user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
     end
 
     def reviewer_selectable?
-      card_grant.blank? && !event.reviewer_selection_disabled?
+      event.present? && card_grant.blank? && !event.reviewer_selection_disabled?
     end
 
     def reviewer_assignable_by_creator?
-      card_grant.present? && !event.reviewer_selection_disabled?
+      event.present? && card_grant.present? && !event.reviewer_selection_disabled?
     end
 
     def assigned_reviewer_required?
-      event.reviewer_selection_required?
+      event.present? && event.reviewer_selection_required?
     end
 
     def eligible_reviewers
+      return User.none if event.nil?
+
       event.eligible_reimbursement_reviewers
     end
 
@@ -405,10 +411,10 @@ module Reimbursement
       maximum_amount_cents && amount_cents > maximum_amount_cents && currency == "USD"
     end
 
-    delegate :minimum_wire_amount_cents, to: :event
+    delegate :minimum_wire_amount_cents, to: :event, allow_nil: true
 
     def below_minimum_amount?
-      payout_method&.details.is_a?(LegalEntity::PayoutMethod::Wire) && amount_cents < minimum_wire_amount_cents
+      payout_method&.details.is_a?(LegalEntity::PayoutMethod::Wire) && minimum_wire_amount_cents.present? && amount_cents < minimum_wire_amount_cents
     end
 
     def from_public_reimbursement_form?
@@ -434,6 +440,8 @@ module Reimbursement
     end
 
     def wise_transfer_may_exceed_balance?
+      return false if event.nil?
+
       !::Shared::AmpleBalance.ample_balance?(wise_transfer_quote_amount.cents, event)
     end
 
