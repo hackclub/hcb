@@ -271,23 +271,6 @@ class DonationsController < ApplicationController
     @donation = Donation.find(params[:id])
   end
 
-  def check_dark_param
-    if params[:dark].present? || cookies[:donation_dark]
-      @dark = true
-      cookies[:donation_dark] = true
-    end
-  end
-
-  def check_background_param
-    # because we're going to be injecting this value into a stylesheet,
-    # we ensure that it's a hex code to prevent: https://css-tricks.com/css-security-vulnerabilities/
-    @background = params[:background] unless (params[:background] =~ /\A[0-9a-fA-F]{6}\z/).nil?
-  end
-
-  def hide_seasonal_decorations
-    @hide_seasonal_decorations = true
-  end
-
   def donation_params
     params.require(:donation).permit(:email, :name, :amount, :message, :anonymous, :goods, :fee_covered, :referrer, :utm_source, :utm_medium, :utm_campaign, :utm_term, :utm_content)
   end

@@ -58,7 +58,9 @@ module Users
           reimbursementAmount: Metric::User::ReimbursementAmount.from(@user).metric,
           wiseTransferCount: Metric::User::WiseTransferCount.from(@user).metric,
           wiseTransferAmount: Metric::User::WiseTransferAmount.from(@user).metric,
-          bestFriend: Metric::User::MostInteractedWith.from(@user).metric
+          bestFriend: Metric::User::MostInteractedWith.from(@user).metric,
+          contractorEarnings: Metric::User::ContractorEarnings.from(@user).metric,
+          contractorsPaid: Metric::User::ContractorsPaid.from(@user).metric
         },
         organizations: @user.events.to_h do |event|
           [

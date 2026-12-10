@@ -110,11 +110,11 @@ class EventsController < ApplicationController
   def balance_transactions
     authorize @event
 
-    pending_transactions = _show_pending_transactions
-    canonical_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run
-    all_transactions = [*pending_transactions, *canonical_transactions]
-
-    @recent_transactions = all_transactions.first(6)
+    # The newest rows of the organization's ledger, unfiltered: the same
+    # visibility rule as the ledger page, pending items first.
+    @recent_transactions = Ledger::Query.new(SetLedgerFilters::VISIBLE)
+                                        .execute(ledgers: [@event.ledger])
+                                        .limit(6)
 
     render partial: "events/home/balance_transactions", locals: { heatmap: @heatmap, event: @event }
   end
@@ -315,7 +315,7 @@ class EventsController < ApplicationController
     elsif @filter
       @all_positions = @all_positions.where(role: @filter)
     end
-    @positions = @all_positions.includes(:user).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
+    @positions = @all_positions.includes(:event, :fiscal_sponsorship_contract, user: { profile_picture_attachment: :blob }, organizer_position_invite: [:sender, :user]).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
 
     if @event.parent
       # `ancestor_organizer_positions` covers this organization as well as its
@@ -548,7 +548,7 @@ class EventsController < ApplicationController
     per_page = safe_per(18)
     grouped = !(params[:user] || @q)
 
-    all_stripe_cards = all_stripe_cards.includes(:card_grant, stripe_cardholder: { user: { profile_picture_attachment: :blob } })
+    all_stripe_cards = all_stripe_cards.includes(:card_grant, personalization_design: { logo_attachment: :blob }, user: { profile_picture_attachment: :blob }, stripe_cardholder: :user)
                                        .order("stripe_status asc, created_at desc")
 
     if current_user.present?
@@ -643,11 +643,6 @@ class EventsController < ApplicationController
                                    .execute(ledgers: [@ledger])
                                    .where(id: column_transactions.select(:ledger_item_id))
                                    .page((params[:page] || 1).to_i).per(safe_per(25))
-
-      # We only want to show this callout if there were transfers from before https://github.com/hackclub/hcb/pull/13684 was merged
-      @show_transfer_callout = column_transactions.where.not("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::UNKNOWN_CODE}%'")
-                                                  .where("created_at < ?", Date.new(2026, 5, 21))
-                                                  .any?
     end
 
     authorize @event
@@ -1072,7 +1067,7 @@ class EventsController < ApplicationController
           # top level point at this organization, which has no row of its own.
           csv << ["ID", "Name", "Slug", "Balance", "Tags", "Parent ID"]
 
-          Event.where(id: visible_descendant_ids).includes(:scoped_tags, :parent).find_each do |e|
+          Event.where(id: visible_descendant_ids).includes(:ledger, :scoped_tags, :parent).find_each do |e|
             tags_for_parent = e.scoped_tags.select { |tag| tag.parent_event_id == e.parent_id }
             csv << [e.public_id, e.name, e.slug, e.balance_v2_cents / 100.0, tags_for_parent.map(&:name).join(", "), e.parent&.public_id].map { |value| SafeCsv.sanitize(value) }
           end
@@ -1708,8 +1703,8 @@ class EventsController < ApplicationController
     @user = @event.users.friendly.find(params[:user], allow_nil: true) if params[:user]
 
     @type = params[:type].presence
-    @start_date = params[:start].presence
-    @end_date = params[:end].presence
+    @start_date = filter_date_param(:start)
+    @end_date = filter_date_param(:end)
     @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
     @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
     @missing_receipts = params[:missing_receipts].present?

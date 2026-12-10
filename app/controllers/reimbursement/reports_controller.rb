@@ -377,7 +377,7 @@ module Reimbursement
       authorize @report
 
       begin
-        @report.expenses.pending.each do |expense|
+        @report.expenses.pending.includes(:tasks).find_each do |expense|
           expense.mark_approved!(current_user)
         end
         @report.mark_reimbursement_requested!

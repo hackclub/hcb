@@ -1,4 +1,4 @@
-<%# locals: (item:, event:) %>
+<%# locals: (item:, event:, lazy: false) %>
 
 <%#
   The body of an item's "+ Add tag" menu: the event's tags (each a toggle,
@@ -12,26 +12,12 @@
   across orgs) offers only the event's existing tags, with no divider under
   them.
 %>
-<% can_create_tag = @event.present? && TagPolicy.new(current_user, @event).create? %>
 <div class="menu__content menu__content--2 menu__content--compact menu__content--left text-sm" data-menu-target="content">
-  <% event.tags.each do |tag| %>
-    <div class="flex items-center" data-tag="<%= tag.hashid %>">
-      <%= button_to ledger_item_toggle_tag_path(item), params: { tag_id: tag.hashid }, class: "menu__action #{tag_dom_id(item, tag, "_toggle")}", form_class: "flex-auto", form: { "data-turbo" => "true" } do %>
-        <%= render partial: "ledger/items/tag_icon", locals: { tag: } %>
-        <%= tag.label %>
-        <%= "✓" if item.tags.include?(tag) %>
-      <% end %>
-      <% if policy(tag).destroy? %>
-        <%= button_to event_tag_path(event, tag), class: "menu__action", method: :delete, title: "Delete this tag", form: { "data-turbo" => "true", "data-turbo-confirm" => tag.removal_confirmation_message, "data-turbo-confirm-danger" => true } do %>
-          <%= inline_icon "delete", size: 18, style: "margin: 0" %>
-        <% end %>
-      <% end %>
-    </div>
-  <% end %>
-  <% if can_create_tag %>
-    <% if event.tags.any? %>
-      <div class="menu__divider tags__divider"></div>
+  <% if lazy %>
+    <%= turbo_frame_tag dom_id(item, :tag_menu), src: ledger_item_tag_menu_path(item, create_tag: @event.present?), loading: :lazy, target: "_top" do %>
+      <span class="menu__action">Loading tags…</span>
     <% end %>
-    <%= render partial: "ledger/items/create_tag", locals: { button: item.hashid } %>
+  <% else %>
+    <%= render "ledger/items/tag_menu_actions", item:, event: %>
   <% end %>
 </div>
