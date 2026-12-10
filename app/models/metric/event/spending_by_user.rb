@@ -27,50 +27,18 @@ class Metric
   module Event
     class SpendingByUser < Metric
       include Subject
+      include LedgerItems
 
-      # Cents each person spent from this organization this year: card
-      # purchases, ACH transfers and checks, all as positive amounts. Transfers
-      # to other HCB organizations (disbursements) move money rather than spend
-      # it, so they're left out, as in Metric::User::TotalSpent.
+      # Cents each person spent from this organization this year with cards,
+      # ACH transfers and checks. Each ledger item already knows who is behind
+      # it (its author) and its amount net of refunds.
       def calculate
-        sql = ActiveRecord::Base.sanitize_sql([<<~SQL, { event_id: event.id }])
-          SELECT user_id, sum(cents_spent) as spent
-          FROM (
-              SELECT raw_stripe_transactions.amount_cents * -1 AS cents_spent, stripe_cardholders.user_id
-              FROM "raw_stripe_transactions"
-              LEFT JOIN canonical_transactions ct ON raw_stripe_transactions.id = ct.transaction_source_id AND ct.transaction_source_type = 'RawStripeTransaction'
-              LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id
-              LEFT JOIN "stripe_cardholders" on stripe_cardholders.stripe_id = raw_stripe_transactions.stripe_transaction->>'cardholder'
-              WHERE EXTRACT(YEAR FROM raw_stripe_transactions.date_posted) = #{Metric.year}
-              AND event_mapping.event_id = :event_id
-
-              UNION ALL
-
-              SELECT ct.amount_cents * -1 AS cents_spent, ach_transfers.creator_id as user_id
-              FROM "ach_transfers"
-              LEFT JOIN canonical_transactions ct ON CONCAT('HCB-300-', ach_transfers.id) = ct.hcb_code
-              LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id
-              WHERE EXTRACT(YEAR FROM ach_transfers.created_at) = #{Metric.year}
-              AND event_mapping.event_id = :event_id
-
-              UNION ALL
-
-              SELECT ct.amount_cents * -1 as cents_spent, increase_checks.user_id
-              FROM "increase_checks"
-              LEFT JOIN canonical_transactions ct ON CONCAT('HCB-401-', increase_checks.id) = ct.hcb_code
-              LEFT JOIN canonical_event_mappings event_mapping ON ct.id = event_mapping.canonical_transaction_id
-              WHERE EXTRACT(YEAR FROM increase_checks.created_at) = #{Metric.year}
-              AND event_mapping.event_id = :event_id
-          ) results
-          group by user_id
-          ORDER BY spent desc
-        SQL
-
-        raw = ActiveRecord::Base.connection.exec_query(sql)
-
-        raw.map { |item| [item["user_id"], item["spent"].to_f] }
-           .sort_by { |_, spent| -spent }
-           .to_h
+        organization_items(event).where(linked_object_type: SPENDING_TYPES)
+                                 .where.not(author_id: nil)
+                                 .group(:author_id)
+                                 .order(Arel.sql("#{AMOUNT_SPENT} DESC"))
+                                 .pluck(:author_id, Arel.sql(AMOUNT_SPENT))
+                                 .to_h { |user_id, spent| [user_id, spent.to_f] }
       end
 
     end
