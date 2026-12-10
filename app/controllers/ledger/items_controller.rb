@@ -101,7 +101,6 @@ class Ledger
       authorize @item, :toggle_tag?
 
       @tag_event = @item.primary_ledger&.event || @item.primary_ledger&.card_grant&.event
-      return head :not_found if @tag_event.demo_mode?
 
       @event = @tag_event if params[:create_tag] == "true"
     end

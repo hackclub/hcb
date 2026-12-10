@@ -151,7 +151,6 @@ class Disbursement < ApplicationRecord
   # A repayment pays back an expense, so it isn't revenue to charge a fee on.
   validates :should_charge_fee, absence: { message: "can't be charged on a repayment" }, if: :transfer_type_repayment?, on: :create
   validate :events_are_different
-  validate :events_are_not_demos, on: :create
   validate :scheduled_on_must_be_in_the_future, on: :create
 
   # Written alongside the events and subledgers they come from. Reads still go
@@ -291,11 +290,6 @@ class Disbursement < ApplicationRecord
 
   def events_are_different
     self.errors.add(:event, "must be different than source event") if event_id == source_event_id && destination_subledger_id == source_subledger_id
-  end
-
-  def events_are_not_demos
-    self.errors.add(:event, "cannot be a demo event") if event.demo_mode?
-    self.errors.add(:source_event, "cannot be a demo event") if source_event.demo_mode?
   end
 
   def scheduled_on_must_be_in_the_future
