@@ -23,19 +23,15 @@
 <% else %>
   <%# Right after the account number is generated without JavaScript, the page shows it revealed. %>
   <%= render "events/account_number_details", revealed: @animated, animated: @animated %>
+
+  <%= render "application/callout", type: "warning", title: "Moving money between HCB organizations? Don't use these account details.", class: "mt-2 mb-3" do %>
+    To receive funds from another HCB organization, including for reimbursements, use an
+    <%= link_to "HCB transfer", new_disbursement_path(event_id: @event.slug) %>
+    instead of an ACH transfer or wire to this account number. Not in both organizations? Contact the HCB team at <%= mail_to "hcb@hackclub.com" %>.
+  <% end %>
 <% end %>
 
 <% if @event.column_account_number.present? %>
-  <% if @show_transfer_callout %>
-    <%= render "application/callout", type: "info", title: "Starting May 21st, 2026, this page only shows direct #{@event.column_account_number.deposit_only? ? "credits" : "debits and credits"}.", class: "mt-2 mb-3" do %>
-      <% if Flipper.enabled?(:payments_contractors_refresh_2026_06_26, @event) %>
-        Your previous payments can still be viewed on the <%= link_to "Payments", event_payments_path(@event) %> page.
-      <% else %>
-        Your previous transfers can still be viewed on the <%= link_to "Transfers", event_transfers_path(@event) %> page.
-      <% end %>
-    <% end %>
-  <% end %>
-
   <%= render "ledgers/ledger", ledger: @ledger, items: @ledger_items, show_author: false %>
 <% elsif !@event.demo_mode? %>
   <%= blankslate "No transactions yet" %>

@@ -125,8 +125,7 @@ module LostReceipt
 
     # The name the signature has to match. Someone signed in signs as themselves;
     # the emailed link goes to the cardholder. Nil when we know neither, and then
-    # any name is accepted: anyone holding the emailed link can file a statement,
-    # which the PDF records as "not signed in".
+    # any name is accepted: anyone holding the emailed link can file a statement.
     def expected_signer_name
       # A ledger item has no cardholder of its own; its HCB code does.
       cardholder = (receiptable.try(:receipt_hcb_code) || receiptable).try(:stripe_cardholder)

@@ -64,6 +64,7 @@ class Wire < ApplicationRecord
   blind_index :account_number, :bic_code
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :reimbursement_payout_holding, class_name: "Reimbursement::PayoutHolding", inverse_of: :wire, required: false
   has_one :payment_attempt, as: :payout, class_name: "Payment::Attempt"
   has_one :payment, through: :payment_attempt
@@ -255,6 +256,14 @@ class Wire < ApplicationRecord
     self.uetr = column_wire_transfer["uetr"]
     mark_approved
     save!
+  end
+
+  # Long enough for a slow wire or a return to settle; organizers can copy a fresh link after that.
+  TRACKING_LINK_EXPIRY = 90.days
+
+  # Lets the recipient follow the wire without an HCB account.
+  def tracking_url
+    Rails.application.routes.url_helpers.track_wire_url(self, s: signed_id(purpose: :tracking, expires_in: TRACKING_LINK_EXPIRY))
   end
 
   def can_cancel?

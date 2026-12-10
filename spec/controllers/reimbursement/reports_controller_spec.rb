@@ -66,6 +66,45 @@ RSpec.describe Reimbursement::ReportsController do
       expect(header_badges(response.body)).to eq(["Review requested from Fiona H"])
     end
 
+    it "shows an expense's category change in the timeline by label", versioning: true do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      report = create(:reimbursement_report, user: member, event:)
+      expense = create(:reimbursement_expense, report:, memo: "Flights", transaction_category_slug: "travel")
+      report.update!(aasm_state: "submitted")
+      expense.update!(transaction_category_slug: "food-fun")
+      create_session(member, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      changes = Nokogiri::HTML5(response.body).css(".conversation_item li").map { |li| li.text.squish }
+      expect(changes).to include("Category: Travel → Food / fun")
+    end
+
+    it "shows a change to the legacy category code in the timeline by its label", versioning: true do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      report = create(:reimbursement_report, user: member, event:)
+      expense = create(:reimbursement_expense, report:, memo: "Flights", transaction_category_slug: "travel")
+      report.update!(aasm_state: "submitted")
+      # The enum is gone, so this is the change as PaperTrail recorded it while
+      # the column was in use: the accounting codes, not their labels.
+      expense.versions.create!(
+        event: "update",
+        whodunnit: member.id.to_s,
+        object: { "reimbursement_report_id" => report.id, "expense_number" => expense.expense_number },
+        object_changes: { "category" => [8110, 8130] }
+      )
+      create_session(member, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      changes = Nokogiri::HTML5(response.body).css(".conversation_item li").map { |li| li.text.squish }
+      expect(changes).to include("Category: Travel → Food & Entertainment")
+    end
+
     it "asks submitters for a reviewer based on the organization's setting" do
       event = create(:event)
       member = create(:user)
@@ -949,6 +988,103 @@ RSpec.describe Reimbursement::ReportsController do
         expect(response.body).to include("Edit this report&#39;s properties.")
         expect(select_tag).to be_present
         expect(select_tag).not_to include("disabled")
+      end
+    end
+
+    context "when the report is closed" do
+      def form_controls
+        Nokogiri::HTML5(response.body).css("dialog#edit input[name^='reimbursement_report'], dialog#edit select")
+      end
+
+      let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+      let(:manager) { create(:user) }
+      let(:report) { create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursed, reviewer: manager, maximum_amount_cents: 500_00) }
+
+      before do
+        create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+        create(:organizer_position, user: manager, event:, role: :manager)
+        Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :sent)
+      end
+
+      it "shows the settings to a manager with every field disabled and no way to save" do
+        create_session(manager, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(response.body).to include("Report settings")
+        expect(form_controls.map { |control| control["name"] }).to contain_exactly(
+          "reimbursement_report[report_name]",
+          "reimbursement_report[report_to]",
+          "reimbursement_report[maximum_amount]",
+          "reimbursement_report[event_id]",
+          "reimbursement_report[reviewer_id]"
+        )
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        selected = Nokogiri::HTML5(response.body).css("select[name='reimbursement_report[reviewer_id]'] option[selected]")
+        expect(selected.map { |option| option["value"].to_i }).to eq([manager.id])
+      end
+
+      it "lets the creator, who is not an organizer, view the settings too" do
+        create_session(report.user, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        expect(response.body).not_to include("Delete report")
+      end
+    end
+
+    context "when expenses were edited after the report was submitted", versioning: true do
+      it "shows the expense edits in the timeline, but not edits made while drafting" do
+        admin = create(:user, :make_admin, full_name: "Ops Person")
+        report = create(:reimbursement_report, currency: "EUR")
+        expense = create(:reimbursement_expense, report:, memo: "Draft memo", value: 10)
+        expense.update!(memo: "Train ticket")
+        fee = create(:reimbursement_expense, report:, memo: "Wise transfer fee")
+        report.update!(aasm_state: :submitted)
+
+        PaperTrail.request(whodunnit: admin.id) { expense.update!(value: 7.5, memo: "Train ticket (capped)") }
+        fee.destroy
+
+        create_session(admin, verified: true)
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        timeline = Nokogiri::HTML5(response.body).css(".comments .conversation_item").map { |item| item.text.squish }
+        edit = timeline.find { |text| text.include?("edited expense ##{expense.expense_number}") }
+
+        expect(edit).to include("Ops P")
+        expect(edit).to include("Amount: €10.00 → €7.50")
+        expect(edit).to include("Memo: Train ticket → Train ticket (capped)")
+        expect(timeline.join).not_to include("Draft memo")
+        expect(timeline.join).not_to include("Wise transfer fee")
+      end
+
+      it "keeps the history of an expense that was later deleted, marked as deleted and without a link" do
+        admin = create(:user, :make_admin)
+        report = create(:reimbursement_report)
+        report.update!(aasm_state: :submitted)
+        expense = create(:reimbursement_expense, report:, memo: "Hotel", value: 80)
+        expense.update!(memo: "Hostel")
+        expense.destroy
+
+        create_session(admin, verified: true)
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        timeline = Nokogiri::HTML5(response.body).css(".comments .conversation_item")
+        edit = timeline.find { |item| item.text.squish.include?("edited expense ##{expense.expense_number}") }
+
+        expect(edit.text.squish).to include("edited expense ##{expense.expense_number} (deleted)")
+        expect(edit.text.squish).to include("Memo: Hotel → Hostel")
+        expect(edit.css("a[href='##{expense.expense_number}']")).to be_empty
+        expect(timeline.map { |item| item.text.squish }).not_to include(a_string_matching(/removed expense|destroy/))
       end
     end
 

@@ -658,8 +658,6 @@ class AdminController < Admin::BaseController
     return unless enforce_sudo_mode
 
     ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
-    ensure_admin_may_approve!(ach_transfer, amount_cents: ach_transfer.amount)
-
     ach_transfer.approve!(current_user)
 
     redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
@@ -674,8 +672,6 @@ class AdminController < Admin::BaseController
     return unless enforce_sudo_mode
 
     ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
-    ensure_admin_may_approve!(ach_transfer, amount_cents: ach_transfer.amount)
-
     ach_transfer.approve!(current_user, send_realtime: true)
 
     redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success - sent in realtime" }

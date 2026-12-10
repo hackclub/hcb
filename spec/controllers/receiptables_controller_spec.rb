@@ -29,7 +29,7 @@ RSpec.describe ReceiptablesController do
       receipt = hcb_code.receipts.sole
       expect(receipt).to be_lost_receipt_statement
       expect(receipt.file.download).to start_with("%PDF")
-      expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("Alex Example", "Receipt request link (not signed in)"))
+      expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("Alex Example"))
       expect(receipt.user).to be_nil
       expect(hcb_code.reload).to be_no_or_lost_receipt
       expect(flash[:success]).to eq("Lost receipt statement submitted.")

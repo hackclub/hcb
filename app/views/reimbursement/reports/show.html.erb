@@ -19,6 +19,9 @@
       <% end %>
       <%= "from #{@event.name}" if @event && @use_user_nav %> for
     </span>
+    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && policy(wire).track? %>
+      <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
+    <% end %>
     <% if @report.reviewer.present? && @report.submitted? %>
       <span class="ml0 badge bg-<%= @report.status_color %>">Review requested from <%= @report.reviewer.initial_name %></span>
     <% else %>
@@ -55,7 +58,16 @@
                       style: "height: 32px; width: 32px; background: #338eda20; color: #338eda",
                       'aria-label': "View the associated card grant." %>
     <% end %>
-    <% unless @report.closed? || !(organizer_signed_in?(as: :member) || policy(@report).change_event? || (@report.reviewer_assignable_by_creator? && policy(@report).edit?)) %>
+    <% if @report.closed? %>
+      <%# Closed reports keep their settings viewable (read-only) by anyone who can see the report. %>
+      <%= pop_icon_to "settings",
+                      "#",
+                      data: { modal: "edit" },
+                      icon_size: 28,
+                      class: "tooltipped tooltipped--w",
+                      style: "height: 32px; width: 32px;",
+                      'aria-label': "View this report's properties." %>
+    <% elsif organizer_signed_in?(as: :member) || policy(@report).change_event? || (@report.reviewer_assignable_by_creator? && policy(@report).edit?) %>
       <%= pop_icon_to "settings",
                       "#",
                       data: { modal: "edit" },
@@ -81,7 +93,7 @@
   <% end %>
 <% end %>
 
-<%= modal "Edit report", id: "edit", class: "lg:max-w-[450px]" do %>
+<%= modal @report.closed? ? "Report settings" : "Edit report", id: "edit", class: "lg:max-w-[450px]" do %>
   <%= render "reimbursement/reports/edit_form" %>
 <% end %>
 

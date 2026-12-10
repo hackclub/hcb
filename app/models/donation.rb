@@ -48,6 +48,7 @@
 #  index_donations_on_fee_reimbursement_id   (fee_reimbursement_id)
 #  index_donations_on_payout_id              (payout_id)
 #  index_donations_on_recurring_donation_id  (recurring_donation_id)
+#  index_donations_on_updated_at             (updated_at)
 #
 # Foreign Keys
 #
