@@ -154,6 +154,17 @@ RSpec.describe "OAuth token activities", type: :request do
 
       expect { revoke(token.refresh_token) }.not_to change(PublicActivity::Activity, :count)
     end
+
+    it "logs one activity when the app revokes its refresh token" do
+      expect { revoke(token.refresh_token) }.to change(token_activities, :count).by(1)
+
+      expect(token_activities.sole).to have_attributes(key: "api_token.signed_out", trackable_id: token.id)
+      expect(token.reload).to be_revoked
+    end
+
+    it "doesn't log a revoke for a token it doesn't know" do
+      expect { revoke("not-a-real-token") }.not_to change(PublicActivity::Activity, :count)
+    end
   end
 
   it "doesn't log account locks" do
