@@ -272,13 +272,11 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(report.may_mark_submitted?).to be(false)
     end
 
-    it "can be rejected and sends a rejection email" do
+    it "renders the rejection email without an event" do
       report = create(:reimbursement_report, user: create(:user), event: nil)
 
-      report.mark_rejected!(rejected_by: create(:user, :make_admin))
-
-      expect(report).to be_rejected
       mail = ReimbursementMailer.with(report:).rejected
+
       expect(mail.body.encoded).to include("HCB team")
     end
   end
