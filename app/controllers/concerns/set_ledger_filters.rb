@@ -11,39 +11,18 @@ module SetLedgerFilters
     missing_receipts merchant direction category filters
   ].freeze
 
-  FILTER_TYPES = %w[
-    ach_transfer card_charge check_deposit donation fiscal_sponsorship_fee hcb_transfer
-    invoice mailed_check paypal_transfer reimbursement wire wise_transfer
-  ].freeze
-
-  TYPE_PREDICATES = {
-    "ach_transfer"           => { "$eq": "AchTransfer" },
-    "mailed_check"           => { "$in": ["Check", "IncreaseCheck"] },
-    "hcb_transfer"           => { "$in": ["Disbursement::Outgoing", "Disbursement::Incoming"] },
-    "card_charge"            => { "$eq": "CardCharge" },
-    "check_deposit"          => { "$eq": "CheckDeposit" },
-    "donation"               => { "$eq": "Donation" },
-    "invoice"                => { "$eq": "Invoice" },
-    "fiscal_sponsorship_fee" => { "$eq": "BankFee" },
-    "reimbursement"          => { "$eq": "Reimbursement::ExpensePayout" },
-    "wire"                   => { "$eq": "Wire" },
-    "paypal_transfer"        => { "$eq": "PaypalTransfer" },
-    "wise_transfer"          => { "$eq": "WiseTransfer" }
-  }.freeze
-
-  # Zero-amount items are subject to a status allowlist.
-  VISIBLE = {
-    "$or": [
-      { amount_cents: { "$ne": 0 } },
-      { status: { "$in": ["settled", "pending", "reversed"] } }
-    ]
-  }.freeze
-
   included do
-    rescue_from Ledger::Query::Error, with: :render_invalid_filters
-    helper_method :ledger_filter_applied?
+    helper_method :ledger_filters, :ledger_filters_frame
 
     private
+
+    def ledger_filters
+      @filters
+    end
+
+    def ledger_filters_frame
+      @use_card_grant_ledgers ? "card_grant_transaction_overview" : "_top"
+    end
 
     # Filtering is what makes a transparent organization expensive to read
     # anonymously: every combination is a separate, uncacheable trip through the
@@ -91,17 +70,19 @@ module SetLedgerFilters
                    .with_attached_profile_picture
                    .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
 
-      @tag = @event.tags.find { |tag| ledger_filter_applied?(:tag, tag) }
-      @user = @users.find { |user| ledger_filter_applied?(:user, user) }
-      @type = FILTER_TYPES.find { |type| ledger_filter_applied?(:type, type) }
-      @direction = %w[revenue expenses].find { |direction| ledger_filter_applied?(:direction, direction) }
-      @category = TransactionCategory.all.find { |category| ledger_filter_applied?(:category, category) }
-      @missing_receipts = ledger_filter_applied?(:missing_receipts, true)
-      @merchant = ledger_filter_value("merchant", "merchant", "$eq")
-      @start_date = ledger_filter_date("start", "datetime", "$gte")
-      @end_date = ledger_filter_date("end", "datetime", "$lt")&.prev_day
-      @minimum_amount = ledger_filter_money("minimum_amount", "$or", 0, "amount_cents", "$gte")
-      @maximum_amount = ledger_filter_money("maximum_amount", "amount_cents", "$lte")
+      @tag = @event.tags.find_by(id: @filters[:tag]) if @filters[:tag]
+      @user = @users.find_by(slug: @filters[:user]) if @filters[:user]
+      @category = TransactionCategory.find_by(slug: @filters[:category]) if @filters[:category]
+      @filters = @filters.except(*{ tag: @tag, user: @user, category: @category }.filter_map { |filter, record| filter if record.nil? })
+
+      @type = @filters[:type]
+      @direction = @filters[:direction]
+      @missing_receipts = @filters[:missing_receipts]
+      @merchant = @filters[:merchant]
+      @start_date = @filters[:start]
+      @end_date = @filters[:end]
+      @minimum_amount = @filters[:minimum_amount]&.then { |cents| Money.new(cents) }
+      @maximum_amount = @filters[:maximum_amount]&.then { |cents| Money.new(cents) }
 
       if @merchant
         merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
@@ -111,39 +92,32 @@ module SetLedgerFilters
     end
 
     def parse_ledger_filters
-      return {} if params[:filters].blank?
-
-      filters = JSON.parse(params[:filters].to_s)
-      filters if filters.is_a?(Hash) && filters.values.all?(Hash)
-    rescue JSON::ParserError
+      Ledger::Query::Filters.new(JSON.parse(params[:filters].to_s.presence || "{}").merge(separate_filter_params))
+    rescue JSON::ParserError, Ledger::Query::Error
       nil
     end
 
-    def ledger_filter_applied?(filter, value)
-      @filters[filter.to_s] == helpers.ledger_filter_clause(filter, value)
+    def separate_filter_params
+      params.to_unsafe_h.slice(*(FILTER_PARAMS - [:filters])).to_h do |filter, value|
+        value = value.presence
+        value = case filter
+                when "tag" then value && @event.tags.find_by(label: value)&.id
+                when "minimum_amount", "maximum_amount" then value && to_cents(value)
+                when "missing_receipts" then value && true
+                else value
+                end
+
+        [filter, value]
+      end
     end
 
-    def ledger_filter_value(*path)
-      @filters.dig(*path)
-    rescue TypeError
-      nil
-    end
-
-    def ledger_filter_date(*path)
-      Date.iso8601(ledger_filter_value(*path).to_s)
-    rescue Date::Error
-      nil
-    end
-
-    def ledger_filter_money(*path)
-      cents = ledger_filter_value(*path)
-      Money.new(cents) if cents.is_a?(Integer)
+    def to_cents(amount)
+      dollars = Float(amount, exception: false)
+      dollars&.finite? ? (dollars * 100).round : amount
     end
 
     def ledger_query
-      search = params[:q].present? ? [{ memo: { "$search": params[:q] } }] : []
-
-      Ledger::Query.new({ "$and": [*search, *@filters.values, VISIBLE] })
+      @filters.to_query(search: params[:q])
     end
 
   end

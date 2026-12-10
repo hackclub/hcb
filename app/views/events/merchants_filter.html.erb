@@ -2,9 +2,7 @@
   <% @merchants.each do |merchant| %>
     <div class="flex items-center">
       <% if params[:ledger] %>
-        <%= ledger_filter_option(:merchant, merchant[:id]) do %>
-          <%= merchant[:name] %>
-        <% end %>
+        <%= link_to(merchant[:name], event_ledger_path(@event, ledger_filters_query(merchant: merchant[:id])), class: class_names("flex-auto menu__action", "menu__action--active": ledger_filters[:merchant] == merchant[:id]), data: { turbo_prefetch: "false", turbo_frame: "_top" }) %>
       <% else %>
         <%= link_to(merchant[:name], event_transactions_list_path(@event, request.query_parameters.merge("merchant" => merchant[:id])), class: "flex-auto menu__action #{"menu__action--active" if @merchant == merchant[:id]}", data: { turbo_prefetch: "false" }) %>
       <% end %>

@@ -191,9 +191,9 @@ module Api
 
         query << { category: { "$eq": f[:category] } } if f[:category].present?
         query << { merchant: { "$eq": f[:merchant] } } if f[:merchant].present?
-        query << { linked_object_type: SetLedgerFilters::TYPE_PREDICATES[params[:type]] } if SetLedgerFilters::TYPE_PREDICATES.key?(params[:type])
+        query << { linked_object_type: Ledger::Query::Filters::TYPES[params[:type]] } if Ledger::Query::Filters::TYPES.key?(params[:type])
 
-        query << SetLedgerFilters::VISIBLE
+        query << Ledger::Query::Filters::VISIBLE
         Ledger::Query.new({ "$and": query })
       end
 

@@ -288,8 +288,7 @@ RSpec.describe EventsController do
         small.update_columns(amount_cents: -1_000, ct_count: 1)
         large.update_columns(amount_cents: -90_000, ct_count: 1)
 
-        filters = { maximum_amount: { amount_cents: { "$lte": 50_000, "$gte": -50_000 } } }
-        get(:ledger, params: { event_id: event.slug, filters: filters.to_json })
+        get(:ledger, params: { event_id: event.slug, filters: { maximum_amount: 50_000 }.to_json })
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Small purchase")
@@ -300,6 +299,52 @@ RSpec.describe EventsController do
         get(:ledger, params: { event_id: event.slug, filters: { tag: { tag: { "$gt": 1 } } }.to_json })
 
         expect(response).to have_http_status(:bad_request)
+      end
+
+      it "shows the applied tag as a chip and marks it active in the menu" do
+        tag = create(:tag, event:, label: "Hardware")
+        tagged = create(:ledger_item, custom_memo: "Soldering iron", datetime: Time.current)
+        untagged = create(:ledger_item, custom_memo: "Pizza night", datetime: Time.current)
+        [tagged, untagged].each do |item|
+          Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+          item.update_columns(amount_cents: -1_000, ct_count: 1)
+        end
+        Ledger::Item::Tag.create!(ledger_item: tagged, tag:)
+
+        get(:ledger, params: { event_id: event.slug, filters: { tag: tag.id }.to_json })
+
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css(".filter-menu__chips").text).to include("Hardware")
+        expect(page.at_css("a.menu__action--active").text).to include("Hardware")
+        expect(response.body).to include("Soldering iron")
+        expect(response.body).not_to include("Pizza night")
+      end
+
+      it "applies a filter from a link made before the filters param" do
+        get(:ledger, params: { event_id: event.slug, missing_receipts: "true", minimum_amount: "12.50" })
+
+        chips = Nokogiri::HTML5(response.body).at_css(".filter-menu__chips").text.squish
+        expect(chips).to include("Missing receipts")
+        expect(chips).to include("More than $12.50")
+      end
+
+      it "links each merchant to the ledger with the current filters kept" do
+        allow_any_instance_of(Event).to receive(:merchants).and_return([{ id: "MID-DIGIKEY", name: "Digikey" }])
+
+        get(:merchants_filter, params: { event_id: event.slug, ledger: true, filters: { direction: "expenses" }.to_json })
+
+        link = Nokogiri::HTML5(response.body).at_css("a.menu__action")
+        query = Rack::Utils.parse_query(URI(link["href"]).query)
+        expect(JSON.parse(query["filters"])).to eq({ "direction" => "expenses", "merchant" => "MID-DIGIKEY" })
+      end
+
+      it "drops a tag that isn't the organization's instead of applying it without a chip" do
+        other_tag = create(:tag, event: create(:event))
+
+        get(:ledger, params: { event_id: event.slug, filters: { tag: other_tag.id }.to_json })
+
+        expect(response).to have_http_status(:ok)
+        expect(Nokogiri::HTML5(response.body).at_css(".filter-menu__chips")).to be_nil
       end
 
       # The default status filter hides declined/failed/rejected/canceled/
