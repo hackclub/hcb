@@ -1,0 +1,38 @@
+# Cards, Donations, Receipts, Mailboxes & Background Jobs
+
+Owning guides: `dev-docs/guides/card_transactions.md`, `dev-docs/guides/stripe_payouts.md`, `dev-docs/guides/stripe_service_fees.md`, `dev-docs/guides/receipt_matching.md`, `dev-docs/guides/long_running_jobs.md`.
+
+## Stripe Issuing Cards & Real-Time Authorization
+- **2-second real-time auth contract (`app/controllers/stripe_controller.rb`, `StripeAuthorizationService::Webhook::HandleIssuingAuthorizationRequest`):** Stripe never retries `issuing_authorization.request` and auto-declines on timeout/error. Reject external HTTP calls, N+1/unbounded queries, or unguarded user-supplied regexes (`keyword_lock`) on this path. Return metadata inline; keep ledger writes, notifications, and one-time-use freezing async on `issuing_authorization.created` (`:critical`).
+- **Global merchant bans & decision order:** `FORBIDDEN_MERCHANT_NETWORK_IDS` and `FORBIDDEN_MERCHANT_NAME_PREFIXES` can **never** be allowlisted (`ALLOWLISTED_MERCHANT_NETWORK_IDS` overrides categories only). On card grants, disallowed lists beat allowed lists; allowlists restrict only when non-empty.
+- **Card lifecycle & `last_frozen_by`:** `inactive` (`!initially_activated?`) != `frozen` (`initially_activated? && stripe_status == "inactive"`). `freeze!` must be idempotent so re-freezing never overwrites `last_frozen_by` (which prevents cardholders defrosting manager/admin-frozen cards). `defrost!` clears `one_time_use`; `cancel!` cascades to `card_grant.cancel!`.
+- **Multi-cardholder schema & live Stripe callbacks:** `stripe_cardholders` has **no unique index on `user_id`**. `user.stripe_cardholder` / `user.stripe_cards` (`has_one`) see only one row — compliance/enforcement queries must join across all `stripe_cardholders` for `user_id`. Note `StripeCardholder` fires a live Stripe API update in `after_validation on: :update` and omits DOB under age 13.
+- **Authorizations vs captures:** Partial captures, over-captures, multi-captures, reversals, and force captures (no prior auth; can drive negative balances) mean external IDs (`iauth_` vs `ipi_`) and amounts must be checked carefully at boundaries. `CardGrant::ZeroJob` clears negative balances after cancel/expire.
+
+## Account Lock vs Receipt Card Locking (`User#lock!` Footgun)
+- **NEVER call `user.with_lock` or `user.lock!` (P0):** `User#lock!` overrides ActiveRecord's pessimistic row lock to **lock the user's account, freeze all cards, and revoke all sessions/tokens**. Row-locking a `User` **must** use `User.transaction { user.reload(lock: true) ... }`.
+- **Card locking invariants (`app/services/card_locking.rb`, `UserService::UpdateCardLocking`):**
+  - Clock starts at **settlement** (`Ledger::Item#settled_at`), never authorization; `SalaryAccount` plans are exempt (`card_lockable? == false`).
+  - `ENFORCEMENT_START_DATE` must never advance (would falsely unlock enforced users). Deadlines are monotonic (future deadlines only lengthen; overdue deadlines freeze; `FIRST_DEADLINE_FLOOR` applies only on first materialization of an unresolved charge for an unlocked user).
+  - Unlock runs refresh deadlines first; disabling `CardLocking.enabled?` evaluates `should_lock = false` so sweeps release locked users instead of stranding them; notifications enqueue post-commit.
+
+## Card Grants & Pre-Authorizations
+- **Single canonical pre-auth gate:** Access checks must use `CardGrant::PreAuthorization#authorized?` / `#unauthorized?` (which respects `card_grant_setting.block_suspected_fraud?`) rather than duplicating status checks across controllers/policies.
+- **Activation & LLM privacy:** `create_stripe_card` locks and guards `return if stripe_card.present?`. Pre-auth OpenAI calls include signed screenshot URLs and must **never** enable Coolhand capture.
+
+## Donations & Recurring Donations
+- **Webhook idempotency & fresh Stripe state:** `donations.stripe_payment_intent_id` lacks a DB unique index, and `StripeService` does not enforce idempotency keys automatically — verify replay protection on `invoice.paid`, `charge.refunded` (topups), and callback-driven Stripe writes. On `setup_intent.succeeded`, fetch fresh subscription status from Stripe (not memoized `stripe_subscription`) before mutating.
+- **Anonymity, settlement & payouts:** Mask anonymous donors across views, search (`public_search_name`), exports, and mailers. Refunds require settled CTs (otherwise retry later) and must un-front CPTs and waive fees. Keep syncing `paid` Stripe payouts for 3 days because they can still transition to `failed`.
+
+## Receipts, Lost Receipts, LLM/Coolhand & Mailboxes/Mailers
+- **Ownership, lock order & `touch` recount:** Transaction receipts belong to `Ledger::Item`. Lock in fixed order (`Receipt` → `Ledger::Item` `FOR NO KEY UPDATE`) to avoid auto-attach vs accept deadlocks. Clearing `marked_no_or_lost_receipt_at` on a *previous* receiptable must run in `after_update_commit` (saving another copy in-transaction suppresses Rails' deferred `touch` recount of `receipt_count`).
+- **Lost-receipt statements:** Lock `receipt_target` against duplicates, enforce item/numeric bounds against DoS, purge orphaned blobs on failure, and `abandon!` on terminal failure so `marked_no_or_lost_receipt_at` is cleared.
+- **LLM & Coolhand (`config/initializers/coolhand.rb`, `app/services/receipt_service/`):** Keep global `capture = false`; opt in only via Flipper-gated `Coolhand.with_capture` with PII-free IDs and fail-closed rate limits. Re-check record + `file.attached?` **after** slow LLM calls before saving, validate LLM-selected IDs against offered candidates, use block-scoped `Tempfile`s, and never fail user flows on telemetry errors.
+- **Mailboxes & mailers:** Enforce Pundit in inbound mailboxes (`HcbCodeMailbox`, `CommentMailbox`), bounce without leaking record existence, read `part.decoded` (not raw bytes), inherit `ApplicationMailer` (keeps `MailDeliveryJob` SES throttling), and keep `EARMUFFED_USER_IDS` production-only.
+
+## Sidekiq, Continuations, Cron, `safely` & `MaintenanceTasks`
+- **Deploys restart Sidekiq (25s timeout):** Jobs are at-least-once and restart from the beginning unless fanned out or using `ActiveJob::Continuable` (`dev-docs/guides/long_running_jobs.md`). With `Continuable`: checkpoint `<20s`, store run-wide state in cursor, **never** checkpoint inside a DB transaction, and set `resume_errors_after_advancing = false` when intentional errors must fail the run.
+- **Exception handling & queues:** **Never** `rescue`, `discard_on`, or `retry_on` `Exception` (breaks `Sidekiq::Shutdown` and continuation interrupts). Remember later `discard_on`/`retry_on` declarations take precedence. Isolate per-record errors in `find_each` sweeps so one poison record doesn't starve higher IDs. Assign queues intentionally (`critical`, `default`, `low`, `metrics` capsule).
+- **Cron (`config/schedule.yml`):** Schedules are UTC; call finish-only `Appsignal::CheckIn.cron(...)` at the end of `perform` (never block form).
+- **`safely` (`safely_block`):** Allowed only for best-effort/telemetry/per-record isolation — never financial, auth, or required-state invariants; callers must handle `nil` return in production.
+- **`MaintenanceTasks` (`app/tasks/maintenance/`):** Iterate single-column PKs only (composite PKs break cursor resume); account for `acts_as_paranoid` / `default_scope` (`with_deleted.unscope(:order)`); use shrinking/idempotent collections + in-`process` re-checks; use `.in_batches` + bulk updates deliberately when skipping PaperTrail/notifications/unlock storms, and refresh cached columns (e.g., `receipt_count`, `Ledger::Item#refresh!`) when bypassing callbacks.

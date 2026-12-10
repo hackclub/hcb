@@ -1,0 +1,30 @@
+# Migrations, Runtime, Database & Performance Invariants
+
+Owning guide: `dev-docs/code_style.md`.
+
+## Zero-Downtime Schema Migrations (`db/migrate/`, `db/functions/`)
+Always test every migration against one question: **will the previous deploy's running code continue working during and after the migration?**
+- **Indexes:** Require `disable_ddl_transaction!`, `algorithm: :concurrently`, and `if_not_exists: true`. When adding a concurrent index that could have failed earlier, drop any leftover invalid index first (otherwise `if_not_exists` skips it). Before adding `unique: true` on a populated table, verify existing duplicates are cleaned up and check whether `WHERE deleted_at IS NULL` is needed for `acts_as_paranoid` models.
+- **Foreign keys:** Add with `validate: false`, then `validate_foreign_key` in a separate step/migration.
+- **`NOT NULL` on existing tables:** Add an unvalidated `CHECK (col IS NOT NULL)` constraint → validate it → `change_column_null` → drop the check constraint.
+- **Removing columns:** Staged across deploys — stop reading/writing and add to `self.ignored_columns` in deploy 1; `remove_column` (with `safety_assured` + deploy-order comment) in deploy 2. Never add, backfill, and drop a live column in one deploy.
+- **Data backfills:** Never run unbatched `UPDATE`s or live-model backfills inside `db/migrate/` — put them in `app/tasks/maintenance/` (`MaintenanceTasks`).
+- **SQL functions (`fx` gem):** Stored as versioned files under `db/functions/*_vNN.sql`. Changes must create a new version file — **never** edit an existing version file in place.
+
+## Request Timeouts, Outbound Clients & Rate Limiting
+- **30-second `Rack::Timeout`:** Active in every non-development environment. Most `Faraday.new` clients (Column, Wise quote, DocuSeal, Discord, TaxBandits, OpenAI pre-auth) set **no timeout**, and RubyLLM defaults to 60s. Slow third-party or LLM calls belong in background jobs; any synchronous outbound call on a request path needs an explicit timeout `<30s` and error handling.
+- **Coolhand capture privacy:** Global `capture` defaults to `false` (off in test). Never enable capture on calls sending PII, credentials, or signed file URLs.
+- **`Rack::Attack` (`config/initializers/rack_attack.rb`):** Runs in **production only** (never exercised by specs). Rules key on `action_dispatch.remote_ip` and string cookie keys. Any new expensive unauthenticated/public endpoint (ledger/query engines, exports, tax forms) needs an explicit throttle.
+
+## ActiveRecord, Callbacks, Bulk Writes & Soft-Deletes
+- **Helper scoping:** `include_all_helpers = false` (explicit includes live in `ApplicationHelper` or the specific controller).
+- **Bulk writes bypass invariants:** `update_column(s)`, `update_all`, `insert_all`, `upsert_all`, and `delete_all` skip validations, callbacks, `PaperTrail` versions, AASM guards, counter caches, and `Ledger::Item#refresh!`. Verify no downstream invariant depends on skipped hooks.
+- **Callback & commit ordering:** `after_create_commit` / `after_commit` runs after the **outermost** transaction commits; verify enqueued jobs or post-commit hooks do not rely on sibling records created later or miss uncommitted state.
+- **Encrypted & soft-deleted queries:** `where`, `pluck`, `order`, `LIKE`, or uniqueness validations on Lockbox encrypted attributes **without** a `blind_index` query nonexistent columns (P1). `acts_as_paranoid` hides soft-deleted rows from associations, joins, uniqueness validations, and ActiveJob GlobalID deserialization (`DeserializationError` if soft-deleted before job runs).
+- **Dev/maintenance scripts:** Scripts that mutate or delete data must guard against non-local `DATABASE_URL` hosts, not just `Rails.env.development?`.
+
+## Query Performance, Pagination & Caching
+- **CI never catches N+1s:** `action_on_strict_loading_violation = :log` only logs and Bullet runs in development only. Inspect loops over associations and per-record balance/count calls manually on tables that grow with org history.
+- **Unbounded in-memory work:** Flag loading full org-wide collections into Ruby (`.to_a`, `.sort_by`, per-row balance queries). In API v4, `paginate_cursor` performs an `Array#index` scan over the materialized collection — inputs must already be bounded and ordered.
+- **Pagination stability & indexes:** Kaminari offset paging over changing sets (running balances, merged pending/settled lists) can skip or duplicate rows; ensure deterministic tie-breakers. New filters, sorts, or incremental `updated_at`/FK reads on large tables need a supporting index.
+- **Cache key completeness (`Rails.cache.fetch`):** Every input that changes the cached output — viewer role/permissions, public vs private org visibility, filters, locale/format — must be part of the cache key.
