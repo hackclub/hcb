@@ -260,9 +260,10 @@ class StripeCard < ApplicationRecord
     sync_from_stripe!
     save!
     # Cancelling the grant cancels this card again, which logs nothing
-    # because it's already cancelled.
-    record_activity("cancelled", owner: canceled_by) if log_activity && !was_canceled && canceled?
+    # because it's already cancelled. Log only once the grant is cancelled,
+    # so a failed grant cancel leaves no "cancelled" activity behind.
     card_grant.cancel!(canceled_by || User.system_user) if card_grant&.active?
+    record_activity("cancelled", owner: canceled_by) if log_activity && !was_canceled && canceled?
   end
 
   def frozen?

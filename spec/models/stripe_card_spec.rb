@@ -210,6 +210,20 @@ RSpec.describe StripeCard, type: :model do
       card.cancel!(canceled_by: manager)
     end
 
+    it "logs no cancellation when cancelling the card's grant fails" do
+      card_grant = create(:card_grant)
+      card = card_grant.stripe_card
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "canceled"
+        c
+      end
+      allow_any_instance_of(CardGrant).to receive(:cancel!).and_raise(ArgumentError)
+
+      expect {
+        expect { card.cancel!(canceled_by: manager) }.to raise_error(ArgumentError)
+      }.not_to(change { card_activity_count })
+    end
+
     it "credits whoever cancelled a grant on its card's cancellation" do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
       allow_any_instance_of(CardGrant).to receive(:zero!)
