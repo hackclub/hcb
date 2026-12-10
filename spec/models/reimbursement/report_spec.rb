@@ -257,6 +257,32 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe "eventless draft reports" do
+    it "handles event-dependent helpers without raising" do
+      report = create(:reimbursement_report, user: create(:user), event: nil)
+
+      expect(report.team_review_required?).to be(false)
+      expect(report.reviewer_selectable?).to be(false)
+      expect(report.reviewer_assignable_by_creator?).to be(false)
+      expect(report.assigned_reviewer_required?).to be(false)
+      expect(report.eligible_reviewers).to be_empty
+      expect(report.minimum_wire_amount_cents).to be_nil
+      expect(report.below_minimum_amount?).to be_falsey
+      expect(report.wise_transfer_may_exceed_balance?).to be(false)
+      expect(report.may_mark_submitted?).to be(false)
+    end
+
+    it "can be rejected and sends a rejection email" do
+      report = create(:reimbursement_report, user: create(:user), event: nil)
+
+      report.mark_rejected!(rejected_by: create(:user, :make_admin))
+
+      expect(report).to be_rejected
+      mail = ReimbursementMailer.with(report:).rejected
+      expect(mail.body.encoded).to include("HCB team")
+    end
+  end
+
   describe "#expenses_missing_category" do
     it "returns non-fee expenses without a category" do
       report = create(:reimbursement_report)
