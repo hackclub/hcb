@@ -666,6 +666,49 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#admin_details_payments" do
+    render_views
+
+    it "lists the payments sent to the user's legal entities, newest first, for an auditor" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user)
+      payee = create(:payee, legal_entity: user.personal_legal_entity)
+      # Insertion order deliberately differs from `created_at desc`.
+      older = create(:payment, payee:, purpose: "Older payment", created_at: 2.days.ago)
+      newer = create(:payment, payee:, purpose: "Newer payment", created_at: 1.hour.ago)
+      create(:payment, purpose: "Someone else's payment")
+      create_session(auditor, verified: true)
+
+      get(:admin_details_payments, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Newer payment", "Older payment", payee.event.name)
+      expect(response.body).not_to include("Someone else's payment")
+      expect(response.body.index(payment_path(newer))).to be < response.body.index(payment_path(older))
+    end
+
+    it "shows a blank slate when the user has received no payments" do
+      auditor = create(:user, :make_auditor)
+      user = create(:user)
+      create_session(auditor, verified: true)
+
+      get(:admin_details_payments, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("No payments received")
+    end
+
+    it "is not available to regular users" do
+      user = create(:user)
+      other = create(:user)
+      create_session(user, verified: true)
+
+      get(:admin_details_payments, params: { id: other.id })
+
+      expect(response).not_to have_http_status(:ok)
+    end
+  end
+
   describe "#admin_details_missing_receipts" do
     render_views
     include_context "card locking charges"

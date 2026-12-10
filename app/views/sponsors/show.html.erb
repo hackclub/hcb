@@ -1,9 +1,15 @@
-<% page_sm %>
-<%= render "events/nav" %>
+<% title @sponsor.name %>
+<% page_md %>
+<%= render "events/nav", selected: :invoices %>
 
 <h1 class="heading">
   <%= @sponsor.name %>
-  <%= link_to "Edit", edit_sponsor_path(@sponsor), class: "btn bg-info" %>
+  <% if policy(@sponsor).edit? %>
+    <%= link_to edit_sponsor_path(@sponsor), class: "btn btn--icon bg-info" do %>
+      <%= inline_icon "edit" %>
+      Edit
+    <% end %>
+  <% end %>
 </h1>
 
 <section class="details">
@@ -14,41 +20,60 @@
 
   <p>
     <strong>Address</strong>
-    <%= @sponsor.address_line1 %><br>
-    <% if @sponsor.address_line2.present? %>
-      <%= @sponsor.address_line2 %><br>
-    <% end %>
-    <%= @sponsor.address_city %>, <%= @sponsor.address_state %> <%= @sponsor.address_postal_code %><br>
-    <%= @sponsor.address_country %>
+    <span>
+      <%= @sponsor.address_line1 %><br>
+      <% if @sponsor.address_line2.present? %>
+        <%= @sponsor.address_line2 %><br>
+      <% end %>
+      <%= @sponsor.address_city %>, <%= @sponsor.address_state %> <%= @sponsor.address_postal_code %><br>
+      <%= ISO3166::Country[@sponsor.address_country]&.common_name || @sponsor.address_country %>
+    </span>
   </p>
 </section>
 
 <% admin_tool do %>
-<p>
-  <%= link_to "Open in Stripe dashboard", @sponsor.stripe_dashboard_url, target: "_blank" %>
-</p>
+  <p>
+    <%= link_to "Open in Stripe dashboard", @sponsor.stripe_dashboard_url, target: "_blank" %>
+  </p>
 <% end %>
 
 <h2 class="heading">
   Invoices
-  <%= link_to "New Invoice", new_event_invoice_path(@event), class: "btn bg-success" %>
+  <% if InvoicePolicy.new(current_user, @event).create? %>
+    <%= link_to new_event_invoice_path(@event), class: "btn btn--icon bg-success" do %>
+      <%= inline_icon "send" %>
+      Send an invoice
+    <% end %>
+  <% end %>
 </h2>
 
-<% if @sponsor.invoices.any? %>
-  <ul class="list">
-    <% @sponsor.invoices.each do |invoice| %>
-      <%= link_to invoice_path(invoice) do %>
-        <li>
-          <strong>
-            <%= render_money invoice.total %> – <span class="<%= invoice.paid_v2? ? "success" : "error" %>">
-              <%= invoice.paid_v2? ? "PAID" : "UNPAID" %>
-            </span>
-          </strong>
-          <span class="muted">Due <%= invoice.due_date.to_date %></span>
-        </li>
-      <% end %>
-    <% end %>
-  </ul>
+<% invoices = @sponsor.invoices.order(created_at: :desc) %>
+<% if invoices.any? %>
+  <article class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>Date</th>
+          <th>Description</th>
+          <th style="text-align: right;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% invoices.each do |invoice| %>
+          <tr class="clickable">
+            <td><span class="ml0 badge bg-<%= invoice.state %>"><%= invoice.state_text %></span></td>
+            <td><%= format_date invoice.created_at %></td>
+            <td><%= invoice.item_description %></td>
+            <td style="text-align: right;">
+              <%= render_money invoice.item_amount %>
+              <%= link_to "", invoice_path(invoice), class: "stretched-link", "aria-label": "View invoice for #{render_money invoice.item_amount}" %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </article>
 <% else %>
   <%= blankslate "No invoices yet" %>
 <% end %>
