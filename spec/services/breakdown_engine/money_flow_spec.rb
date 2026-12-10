@@ -189,6 +189,50 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(link_value(result, "Hack Night", "Stripe service fees")).to eq(30.0)
   end
 
+  describe "internal transfers" do
+    def add_transfer(to:, amount_cents:)
+      disbursement = create(:disbursement, source_event: event, event: to, amount: amount_cents)
+      add_item("Disbursement::Outgoing", -amount_cents, settled: "internal-transfer").tap do |item|
+        item.update_columns(linked_object_id: disbursement.id)
+      end
+    end
+
+    it "breaks them down by the organization they went to" do
+      robotics = create(:event, name: "Robotics Club")
+      fund = create(:event, name: "Hackathon Fund")
+      add_item("Invoice", 1_000_00)
+      add_transfer(to: robotics, amount_cents: 200_00)
+      add_transfer(to: robotics, amount_cents: 100_00)
+      add_transfer(to: fund, amount_cents: 100_00)
+      add_item("CardCharge", -50_00, settled: "travel")
+
+      result = run
+
+      expect(link_value(result, "Hack Night", "Internal transfer")).to eq(400.0)
+      expect(node_names(result, "destination")).to eq(["Robotics Club", "Hackathon Fund"])
+      expect(link_value(result, "Internal transfer", "Robotics Club")).to eq(300.0)
+      expect(link_value(result, "Internal transfer", "Hackathon Fund")).to eq(100.0)
+    end
+
+    it "puts internal transfers that aren't to another organization under Other transfers" do
+      add_item("Invoice", 1_000_00)
+      add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 300_00)
+      add_item("AchTransfer", -100_00, settled: "internal-transfer")
+
+      result = run
+
+      expect(node_names(result, "destination")).to eq(["Robotics Club", "Other transfers"])
+      expect(link_value(result, "Internal transfer", "Other transfers")).to eq(100.0)
+    end
+
+    it "adds no further level without internal transfers" do
+      add_item("Invoice", 1_000_00)
+      add_item("CardCharge", -50_00, settled: "travel")
+
+      expect(node_names(run, "destination")).to be_empty
+    end
+  end
+
   it "only includes transactions within the date range" do
     add_item("Invoice", 1_000_00, date: 2.years.ago.to_date)
     add_item("Donation", 300_00, date: 1.week.ago.to_date)

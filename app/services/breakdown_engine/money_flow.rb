@@ -24,6 +24,7 @@ module BreakdownEngine
     }.freeze
 
     UNCATEGORIZED = "Uncategorized"
+    INTERNAL_TRANSFER_SLUG = "internal-transfer"
     BALANCE = "Balance"
     # Breaking more sources and categories out keeps each "Other" node's
     # breakdown short enough to read in its tooltip
@@ -64,7 +65,7 @@ module BreakdownEngine
       income[BALANCE] = -difference if difference.negative?
       expenses[BALANCE] = difference if difference.positive?
 
-      build_graph(income, expenses).merge(totals)
+      build_graph(income, expenses, internal_transfer_destinations(expenses)).merge(totals)
     end
 
     private
@@ -110,7 +111,31 @@ module BreakdownEngine
       categorized
     end
 
-    def build_graph(income, expenses)
+    # Where the money in the internal transfer category went, by destination
+    # organization, for a further level to the right of that category. Items
+    # in the category that aren't transfers to another organization make up
+    # the rest. Empty when the category doesn't have a node of its own.
+    def internal_transfer_destinations(expenses)
+      label = TransactionCategory::Definition::ALL.fetch(INTERNAL_TRANSFER_SLUG).label
+      total_cents = expenses[label]
+      return {} unless total_cents
+
+      cents_by_destination = Hash.new(0)
+      money_out({ category: INTERNAL_TRANSFER_SLUG })
+        .where(linked_object_type: "Disbursement::Outgoing")
+        .joins("INNER JOIN disbursements ON disbursements.id = ledger_items.linked_object_id")
+        .joins("INNER JOIN events ON events.id = disbursements.event_id")
+        .group("events.id", "events.name")
+        .sum("ledger_items.amount_cents")
+        .each { |(_id, name), amount_cents| cents_by_destination[name] -= amount_cents }
+
+      remaining_cents = total_cents - cents_by_destination.values.sum
+      cents_by_destination["Other"] += remaining_cents if remaining_cents.positive?
+
+      { label => consolidate(cents_by_destination, other_label: "Other transfers") }
+    end
+
+    def build_graph(income, expenses, destinations_by_expense = {})
       nodes = []
       links = []
       add_node = lambda do |name, kind|
@@ -124,7 +149,12 @@ module BreakdownEngine
       income_indexes.each { |index, cents| add_link.call(index, hub, cents) }
 
       expenses.each do |name, cents|
-        add_link.call(hub, add_node.call(name, name == BALANCE ? "balance" : "expense"), cents)
+        expense = add_node.call(name, name == BALANCE ? "balance" : "expense")
+        add_link.call(hub, expense, cents)
+
+        destinations_by_expense.fetch(name, {}).each do |destination, destination_cents|
+          add_link.call(expense, add_node.call(destination, "destination"), destination_cents)
+        end
       end
 
       { nodes:, links: }
