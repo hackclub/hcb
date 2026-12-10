@@ -40,6 +40,7 @@
 #  index_increase_checks_on_ledger_id             (ledger_id)
 #  index_increase_checks_on_payment_recipient_id  (payment_recipient_id)
 #  index_increase_checks_on_transaction_id        ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
+#  index_increase_checks_on_updated_at            (updated_at)
 #  index_increase_checks_on_user_id               (user_id)
 #
 # Foreign Keys
@@ -169,6 +170,7 @@ class IncreaseCheck < ApplicationRecord
 
   after_update if: -> { column_status_previously_changed?(to: "settled") } do
     payment_attempt&.mark_successful!
+    create_activity(key: "increase_check.deposited", owner: nil)
   end
 
   aasm timestamps: true, whiny_persistence: true do
@@ -177,13 +179,14 @@ class IncreaseCheck < ApplicationRecord
     state :rejected
 
     event :mark_approved do
-      after do
+      after do |approved_by = nil|
         if self.send_email_notification
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: 30.days).perform_later(self)
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: (180 - 30).days).perform_later(self)
         end
 
         canonical_pending_transaction.update(fronted: true)
+        create_activity(key: "increase_check.approved", owner: approved_by)
       end
       transitions from: :pending, to: :approved
 
@@ -195,9 +198,11 @@ class IncreaseCheck < ApplicationRecord
     end
 
     event :mark_rejected do
-      after do
+      after do |rejected_by = nil|
         canonical_pending_transaction.decline!
-        create_activity(key: "increase_check.rejected")
+        # An explicit `owner: nil` overrides the `tracked` default (the
+        # check's sender), so a rejection with no actor is logged ownerless.
+        create_activity(key: "increase_check.rejected", owner: rejected_by)
         employee_payment&.mark_rejected!(send_email: false) # Operations will manually reach out
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
       end
@@ -336,21 +341,21 @@ class IncreaseCheck < ApplicationRecord
     "#{address_line1} #{address_line2} - #{address_city}, #{address_state} #{address_zip}"
   end
 
-  def send_check!
+  def send_check!(approved_by: User.system_user)
     return unless may_mark_approved?
 
     send_column!
 
-    mark_approved!
+    mark_approved!(approved_by)
   end
 
   def can_cancel?
     pending? || (approved? && can_stop?)
   end
 
-  def cancel!
+  def cancel!(canceled_by = nil)
     if pending?
-      mark_rejected!
+      mark_rejected!(canceled_by)
     elsif approved?
       stop!
     end
