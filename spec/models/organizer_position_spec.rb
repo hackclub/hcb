@@ -47,6 +47,13 @@ RSpec.describe OrganizerPosition, type: :model do
       expect(card.reload).to be_frozen
       expect(PublicActivity::Activity.where(trackable: card).sole).to have_attributes(key: "stripe_card.frozen", owner: manager)
     end
+
+    it "forgets who changed the role once saved" do
+      organizer_position.role_changed_by = create(:user)
+      organizer_position.update!(role: :reader)
+
+      expect(organizer_position.role_changed_by).to be_nil
+    end
   end
 
   describe "reimbursement reviewer opt-ins" do

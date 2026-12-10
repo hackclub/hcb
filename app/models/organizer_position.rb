@@ -72,6 +72,8 @@ class OrganizerPosition < ApplicationRecord
   attr_accessor :role_changed_by
 
   before_save -> { stripe_cards.active.find_each { |card| card.freeze!(frozen_by: role_changed_by || User.system_user) } }, if: -> { will_save_change_to_role?(to: :reader) }
+  # Clear it so a later save on the same instance doesn't credit them again
+  after_save -> { self.role_changed_by = nil }
 
   def tourable_options
     {
