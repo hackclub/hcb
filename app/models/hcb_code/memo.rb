@@ -122,7 +122,7 @@ class HcbCode
       end
 
       def wise_transfer_memo
-        "Wise transfer to #{wise_transfer.recipient_name}"
+        "Local bank transfer to #{wise_transfer.recipient_name}"
       end
 
     end

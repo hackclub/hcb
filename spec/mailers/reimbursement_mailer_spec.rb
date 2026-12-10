@@ -81,8 +81,40 @@ RSpec.describe ReimbursementMailer do
     end
   end
 
+  describe "#reimbursement_approved" do
+    it "tells a local bank transfer reimbursee no Wise account is needed and names their bank" do
+      user = create(:user, email: "uk@example.com")
+      details = create(:wise_transfer_payout_method_details, currency: "GBP", bank_name: "Barclays")
+      payout_method = create(:legal_entity_payout_method, legal_entity: user.personal_legal_entity, details:)
+      report = create(:reimbursement_report, user:, name: "Stickers", currency: "GBP", legal_entity_payout_method: payout_method)
+
+      mail = described_class.with(report:).reimbursement_approved
+      mail.deliver_now
+      text = Nokogiri::HTML5.parse(mail.html_part.body.to_s).text.squish
+
+      expect(text).to include("local bank transfer")
+      expect(text).to include("to your account at Barclays")
+      expect(text).to include("you don't need a Wise account")
+    end
+
+    it "handles a missing bank_name cleanly for a local bank transfer" do
+      user = create(:user, email: "eu@example.com")
+      details = create(:wise_transfer_payout_method_details, currency: "EUR", bank_name: nil)
+      payout_method = create(:legal_entity_payout_method, legal_entity: user.personal_legal_entity, details:)
+      report = create(:reimbursement_report, user:, name: "Venue deposit", currency: "EUR", legal_entity_payout_method: payout_method)
+
+      mail = described_class.with(report:).reimbursement_approved
+      mail.deliver_now
+      text = Nokogiri::HTML5.parse(mail.html_part.body.to_s).text.squish
+
+      expect(text).to include("local bank transfer")
+      expect(text).not_to include("to your account at")
+      expect(text).to include("you don't need a Wise account")
+    end
+  end
+
   describe "#wise_transfer_failed" do
-    it "tells the reimbursee why their Wise payout failed and where to fix their details" do
+    it "tells the reimbursee why their local bank transfer failed and where to fix their details" do
       create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
       user = create(:user, email: "user@example.com")
       report = create(:reimbursement_report, user:, name: "Food & drinks for event")
@@ -92,12 +124,27 @@ RSpec.describe ReimbursementMailer do
 
       expect { mail.deliver_now }.to send_email(
         to: "user@example.com",
-        subject: "[Reimbursements] Wise transfer for Food & drinks for event failed to send"
+        subject: "[Reimbursements] Action required: couldn't send payout for Food & drinks for event"
       )
 
       body = Nokogiri::HTML5.parse(mail.html_part.body.to_s)
       expect(body.css("pre").map(&:text)).to eq(["Account number is invalid"])
+      expect(body.text).to include("You don't need a Wise account")
       expect(body.css("a").map { |a| a["href"] }).to include(Rails.application.routes.url_helpers.settings_payouts_url)
+    end
+
+    it "omits the error block when no reason is provided" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      user = create(:user, email: "user@example.com")
+      report = create(:reimbursement_report, user:, name: "Food & drinks for event")
+      payout_holding = Reimbursement::PayoutHolding.create!(report:, amount_cents: 130_00, aasm_state: :failed)
+
+      mail = described_class.with(reimbursement_payout_holding: payout_holding, reason: nil).wise_transfer_failed
+      mail.deliver_now
+
+      body = Nokogiri::HTML5.parse(mail.html_part.body.to_s)
+      expect(body.css("pre")).to be_empty
+      expect(body.text).not_to include("Here's the error")
     end
   end
 

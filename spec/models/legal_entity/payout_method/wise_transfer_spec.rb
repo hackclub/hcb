@@ -53,4 +53,27 @@ RSpec.describe LegalEntity::PayoutMethod::WiseTransfer, type: :model do
       )
     end
   end
+
+  describe "display labels" do
+    it "presents as a local bank transfer rather than a Wise account" do
+      pm = build(:wise_transfer_payout_method_details, bank_name: "Barclays", currency: "GBP")
+      expect(pm.name).to eq("a local bank transfer")
+      expect(pm.human_kind).to eq("local bank transfer")
+      expect(pm.title_kind).to eq("Local Bank Transfer")
+      expect(pm.short_label).to eq("Local Bank Transfer (GBP)")
+      expect(pm.detail_summary).to eq("Barclays (GBP)")
+      expect(pm.payout_summary).to eq("local bank transfer to Barclays in GBP (processed by Wise)")
+    end
+
+    it "handles missing bank_name and currency cleanly" do
+      without_bank = build(:wise_transfer_payout_method_details, bank_name: nil, currency: "EUR")
+      expect(without_bank.detail_summary).to eq("Local bank account (EUR)")
+      expect(without_bank.payout_summary).to eq("local bank transfer in EUR (processed by Wise)")
+
+      without_currency = build(:wise_transfer_payout_method_details, bank_name: nil, currency: nil)
+      expect(without_currency.short_label).to eq("Local Bank Transfer")
+      expect(without_currency.detail_summary).to eq("Local bank account")
+      expect(without_currency.payout_summary).to eq("local bank transfer (processed by Wise)")
+    end
+  end
 end

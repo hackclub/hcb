@@ -13,13 +13,13 @@
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
     <span>
       <% if @hcb_code.wise_transfer.failed? %>
-        <span class="regular muted">Attempted to Wise transfer to</span>
+        <span class="regular muted">Attempted local bank transfer to</span>
         <%= @hcb_code.wise_transfer.recipient_name %>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(@hcb_code.wise_transfer.amount_cents, @hcb_code.wise_transfer.currency).format %></span>
         <span class="regular muted">(charged <%= render_money(@hcb_code.amount_cents * -1) %>)</span>
       <% else %>
-        <span class="regular muted">Wise transfer to</span>
+        <span class="regular muted">Local bank transfer to</span>
         <%= @hcb_code.wise_transfer.recipient_name %>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(@hcb_code.wise_transfer.amount_cents, @hcb_code.wise_transfer.currency).format %> <%= @hcb_code.wise_transfer.currency %></span>
@@ -60,6 +60,13 @@
         <%= @hcb_code.wise_transfer.recipient_country %>
       </p>
 
+      <% if @hcb_code.wise_transfer.bank_name.present? %>
+        <p>
+          <strong>Recipient bank</strong>
+          <%= @hcb_code.wise_transfer.bank_name %>
+        </p>
+      <% end %>
+
       <p>
         <strong>Payment purpose</strong>
         <%= @hcb_code.wise_transfer.payment_for %>
@@ -93,12 +100,11 @@
     </section>
 
     <% unless @hcb_code.ct.present? || @hcb_code.pt&.settled? %>
-      <section class="card__banner relative bg-[#9FE870] dark:text-[#9FE870] text-[#163300] dark:bg-[#163300] flex flex-row items-center justify-start gap-4 mt-0 md:gap-2">
-        <%= inline_icon "wise", size: 16 %>
-        <div class="flex md:flex-row flex-col items-start justify-start gap-1 flex-grow">
-          The amount you pay (<%= render_money @hcb_code.amount_cents.abs %> USD) might change.
-          <span class="md:flex-grow"></span>
-          <%= link_to "Learn more about Wise transfers on HCB →", "https://help.hcb.hackclub.com/article/65-wise", class: "dark:!text-[#9FE870] !text-[#163300] bold no-underline after:content-[''] after:top-0 after:left-0 after:bottom-0 after:right-0 after:z-index-1 after:absolute", target: "_blank" %>
+      <section class="card__banner card__darker relative flex flex-row items-start md:items-center gap-2.5 mt-0 text-sm">
+        <%= inline_icon "bank-account", size: 16, class: "flex-shrink-0 mt-0.5 md:mt-0 muted" %>
+        <div class="flex md:flex-row flex-col items-start md:items-center justify-between gap-1 flex-grow min-w-0">
+          <span>The amount you pay (<%= render_money @hcb_code.amount_cents.abs %> USD) is an estimate until the transfer settles via Wise.</span>
+          <%= link_to "Learn more →", "https://help.hcb.hackclub.com/article/65-wise", class: "bold no-underline whitespace-nowrap after:content-[''] after:top-0 after:left-0 after:bottom-0 after:right-0 after:z-index-1 after:absolute", target: "_blank" %>
         </div>
       </section>
     <% end %>

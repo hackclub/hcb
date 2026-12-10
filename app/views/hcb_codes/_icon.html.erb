@@ -18,7 +18,7 @@
     <% label = "Wire" %>
     <% icon = inline_icon "web" %>
   <% elsif tx.local_hcb_code.wise_transfer? %>
-    <% label = "Wise transfer" %>
+    <% label = "Local bank transfer (via Wise)" %>
     <% icon = inline_icon "wise" %>
   <% elsif tx.local_hcb_code.check_deposit? %>
     <% label = "Check deposit" %>

@@ -40,7 +40,7 @@ class WiseTransfersController < ApplicationController
           receiptable: @wise_transfer.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
         ).run!
       end
-      redirect_to url_for(@wise_transfer.local_hcb_code), flash: { success: "Your Wise transfer has been sent!" }
+      redirect_to url_for(@wise_transfer.local_hcb_code), flash: { success: "Your local bank transfer has been submitted for review!" }
     else
       render "new", layout: "transfer", status: :unprocessable_content
     end
@@ -95,7 +95,7 @@ class WiseTransfersController < ApplicationController
 
     @wise_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wire has been canceled." }
+    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Transfer has been canceled." }
   end
 
   def mark_failed

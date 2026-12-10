@@ -1,5 +1,31 @@
-We're writing to let you know your Wise payout for "<%= link_to @report.name, @report %>" was rejected and failed to send.<% if @reason.present? %> Here's the explanation given by Wise / the receiving bank:
+<% payout_method = @report.payout_method&.details %>
+<% bank_phrase = payout_method.try(:bank_name).present? ? " at #{payout_method.bank_name}" : "" %>
+<p>Hey <%= @report.user.name %>,</p>
 
-<pre><%= @reason %></pre><% end %>
+<p>
+  We couldn't complete the local bank transfer to your account<%= bank_phrase %> for your reimbursement
+  "<%= link_to @report.name, @report %>".<% if @reason.present? %> Here's the error returned by the receiving bank or our transfer partner:<% end %>
+</p>
 
-Please <%= link_to "update your payout details", settings_payouts_url %>; afterwards, we'll reattempt the transfer.
+<% if @reason.present? %>
+  <pre style="white-space: pre-wrap; background: #f9fafc; border: 1px solid #e0e6ed; border-radius: 6px; padding: 10px 12px; font-size: 13px;"><%= @reason %></pre>
+<% end %>
+
+<p>
+  Please review and update your bank details (such as your account number/IBAN, name on the account, and address) in your
+  <%= link_to "payout settings", settings_payouts_url %>. Once updated, our team will retry the payment.
+</p>
+
+<p>
+  <strong>Note:</strong> You don't need a Wise account. We use Wise behind the scenes to send a local bank transfer straight to your regular bank account.
+</p>
+
+<p>
+  If you need help, reply to this email or contact us at <%= ApplicationMailer::OPERATIONS_EMAIL %>.
+</p>
+
+<p>
+  Sincerely,
+  <br><br>
+  The HCB Team
+</p>

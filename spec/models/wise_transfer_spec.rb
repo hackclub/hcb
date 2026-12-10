@@ -126,11 +126,11 @@ RSpec.describe WiseTransfer do
       expect(wise_transfer.reload).to be_approved
     end
 
-    it "suggests a local bank transfer via Wise, then an international wire, for unsupported rails" do
+    it "suggests a regular bank account, then an international wire, for unsupported rails" do
       instance = build_instance(currency: "CAD", account_type: "interac")
       instance.validate
 
-      expect(instance.errors[:base].sole).to end_with("We recommend using a local bank transfer via Wise instead. If that isn't possible, please send an international wire.")
+      expect(instance.errors[:base].sole).to end_with("Please choose a regular bank account type (such as an account number or IBAN) instead. If that isn't possible, please send an international wire.")
     end
   end
 

@@ -5,9 +5,25 @@
   for <i>"<%= @payment.purpose %>"</i> is on its way!
 </p>
 
-<p>
-  <%# payout-method specific phrase %>
-</p>
+<%# Falls back to default_payout_method if current_attempt is no longer active when the async job runs. %>
+<% payout_method = @payment.current_attempt&.payout_method&.details || @payment.legal_entity&.default_payout_method&.details %>
+<% if payout_method&.kind == "wise_transfer" %>
+  <p>
+    It's being sent directly to your bank account<%= " at #{payout_method.bank_name}" if payout_method.bank_name.present? %> as a local bank transfer via Wise and usually arrives in 2-3 business days. You don't need a Wise account, and there's nothing you need to do to claim it.
+  </p>
+<% elsif payout_method&.kind == "ach_transfer" %>
+  <p>
+    It's being sent via ACH transfer to your bank account and usually arrives in 2-3 business days.
+  </p>
+<% elsif payout_method&.kind == "check" %>
+  <p>
+    A check is being mailed to your address and usually arrives in 10-12 business days.
+  </p>
+<% elsif payout_method&.kind == "international_wire" %>
+  <p>
+    It's being sent via international wire transfer to your bank account and usually arrives in 2-3 business days.
+  </p>
+<% end %>
 
 <p>
   If you have any questions about this payment, please contact <%= @payment.event.name %>.
