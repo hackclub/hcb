@@ -169,7 +169,7 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     end
 
     it "breaks out categories the regular chart folds, folding only those under 0.1%" do
-      result = run(detailed: true)
+      result = described_class.new(event).run(detailed: true)
 
       expect(node_names(result, "expense")).to eq(["Travel", "Food / fun", "Prizes", "Other spending"])
       expect(result[:nodes].find { |node| node[:name] == "Other spending" }[:breakdown]).to eq([{ name: "Rent", value: 2.0 }, { name: "Venue", value: 1.0 }])
