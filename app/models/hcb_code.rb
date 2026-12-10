@@ -25,6 +25,7 @@
 #  index_hcb_codes_on_ledger_item_id          (ledger_item_id)
 #  index_hcb_codes_on_open_receipt_due_at     (receipt_due_at) WHERE ((receipt_due_at IS NOT NULL) AND (receipt_resolved_at IS NULL))
 #  index_hcb_codes_on_short_code              (short_code) UNIQUE
+#  index_hcb_codes_on_updated_at              (updated_at)
 #
 # Foreign Keys
 #
@@ -54,12 +55,6 @@ class HcbCode < ApplicationRecord
   monetize :amount_cents
 
   has_many :hcb_code_tags
-  has_many :tags, through: :hcb_code_tags, class_name: "::Tag"
-  has_many :hcb_code_tag_suggestions, class_name: "HcbCode::Tag::Suggestion"
-  has_many :suggested_hcb_code_tag_suggestions, -> { where(aasm_state: "suggested") }, class_name: "HcbCode::Tag::Suggestion", inverse_of: :hcb_code
-
-  has_many :suggested_pairings
-  has_many :suggested_receipts, source: :receipt, through: :suggested_pairings
 
   has_one :pin, required: false
 
@@ -67,9 +62,15 @@ class HcbCode < ApplicationRecord
   belongs_to :subledger, optional: true
 
   belongs_to :ledger_item, class_name: "Ledger::Item", optional: true, touch: true
-
-  # Card-locking scopes, columns, and the materializer. See the concern.
-  include CardLocking::ChargeBehavior
+  # Tags live on the ledger item; this reads through to them. Declared after
+  # `belongs_to :ledger_item` since a `through:` needs its association defined
+  # first. Nested through, so read-only — write via `ledger_item.tags`.
+  has_many :tags, through: :ledger_item, source: :tags, class_name: "::Tag"
+  # Receipts live on the ledger item as well
+  # (https://github.com/hackclub/hcb/issues/14106); this reads through to them,
+  # replacing the `has_many` Receiptable declared. A code with no ledger item
+  # has none. Read-only like `tags` — attach via the ledger item.
+  has_many :receipts, through: :ledger_item, source: :receipts
 
   scope :on_main_ledger, -> { where(subledger_id: nil) }
   scope :mapped, -> { where.not(event_id: nil).or(where.not(subledger_id: nil)) }
@@ -91,8 +92,8 @@ class HcbCode < ApplicationRecord
     date "Transaction date"
     hashid "URL" do |hashid| "https://hcb.hackclub.com/hcb/#{hashid}" end
     memo
-    receipts size: "Receipt count"
-    receipts "Has receipt?" do |receipts| receipts.exists? end
+    ledger_item "Receipt count" do |ledger_item| ledger_item&.receipt_count || 0 end
+    ledger_item "Has receipt?" do |ledger_item| ledger_item.present? && ledger_item.receipt_count > 0 end
   end
 
   def popover_path(**params)
@@ -108,16 +109,6 @@ class HcbCode < ApplicationRecord
     else
       "receipts+hcb-#{hashid}@hcb.hackclub.com"
     end
-  end
-
-  def best_suggested_receipts(limit: nil, threshold: nil, only_unreviewed: false)
-    pairings = only_unreviewed ? suggested_pairings.unreviewed : suggested_pairings
-
-    if threshold
-      pairings = pairings.where("distance <= ?", threshold)
-    end
-
-    pairings.includes(:receipt).order(distance: :asc).limit(limit).map(&:receipt).compact
   end
 
   def date
@@ -143,6 +134,7 @@ class HcbCode < ApplicationRecord
     return :donation if donation?
     return :ach if ach_transfer?
     return :check if check? || increase_check?
+    return :check_deposit if check_deposit?
     return :card_grant if card_grant?
     return :disbursement if outgoing_disbursement? || incoming_disbursement?
     return :card_charge if stripe_card?
@@ -187,18 +179,6 @@ class HcbCode < ApplicationRecord
       else
         canonical_pending_transactions.sum(:amount_cents)
       end
-  end
-
-  # this replicates our balance calculation
-  def smart_amount_cents
-    sum = canonical_transactions.sum(:amount_cents)
-    sum += canonical_pending_transactions.outgoing.unsettled.sum(:amount_cents)
-    if event&.can_front_balance?
-      fronted_pt_sum = canonical_pending_transactions.incoming.fronted.not_declined.sum(:amount_cents)
-      settled_ct_sum = [canonical_transactions.sum(:amount_cents), 0].max
-      sum += [fronted_pt_sum - settled_ct_sum, 0].max
-    end
-    sum
   end
 
   def amount_cents_by_event(event)
@@ -287,7 +267,7 @@ class HcbCode < ApplicationRecord
 
   def pretty_title(show_event_name: true, show_amount: false, event: self.event)
     event_preposition = [:unknown, :invoice, :ach, :check, :card_charge, :bank_fee, :card_grant].include?(type || :unknown) ? "in" : "to"
-    amount_preposition = [:transaction, :donation, :disbursement, :card_charge, :bank_fee, :card_grant].include?(type || :unknown) ? "of" : "for"
+    amount_preposition = [:transaction, :donation, :disbursement, :card_charge, :bank_fee, :card_grant, :check_deposit].include?(type || :unknown) ? "of" : "for"
 
     amount_preposition = "refunded" if stripe_refund?
 
@@ -316,6 +296,21 @@ class HcbCode < ApplicationRecord
 
   def stripe_merchant_currency
     pt&.raw_pending_stripe_transaction&.stripe_transaction&.dig("merchant_currency") || raw_stripe_transaction.stripe_transaction["merchant_currency"]
+  end
+
+  # What the merchant charged, in their own currency. Prefers the settled
+  # transaction, since that's where `amount_cents` comes from too.
+  def stripe_merchant_amount
+    txn = (raw_stripe_transaction || pt&.raw_pending_stripe_transaction)&.stripe_transaction
+    amount, currency = txn&.values_at("merchant_amount", "merchant_currency")
+    return nil if amount.nil? || currency.blank? || Money::Currency.find(currency).nil?
+
+    Money.from_cents(amount.abs, currency.upcase)
+  end
+
+  def stripe_foreign_currency?
+    amount = stripe_merchant_amount
+    amount.present? && amount.currency != Money.default_currency
   end
 
   def stripe_refund?
@@ -529,6 +524,10 @@ class HcbCode < ApplicationRecord
     @stripe_service_fee ||= StripeServiceFee.find_by(id: hcb_i2) if stripe_service_fee?
   end
 
+  def fee_reimbursement_group
+    @fee_reimbursement_group ||= FeeReimbursementGroup.find_by(key: hcb_i2) if outgoing_fee_reimbursement?
+  end
+
   def card_charge
     return nil unless card_charge?
 
@@ -628,42 +627,13 @@ class HcbCode < ApplicationRecord
       incoming_disbursement || bank_fee ||
       fee_revenue || reimbursement_expense_payout ||
       reimbursement_payout_holding || stripe_service_fee ||
-      card_charge
+      fee_reimbursement_group || card_charge
   end
 
-  # The `:receipt_required` scope determines the type of
-  # transaction based on its HCB Code, for reference:
-  # HCB-300: ACH Transfers (receipts required starting from Feb. 2024; marked_no_or_lost_receipt_at backfilled on 7/1/2026)
-  # HCB-310: Wires
-  # HCB-350: PayPal Transfers
-  # HCB-400 & HCB-401: Checks & Increase Checks (receipts required starting from Feb. 2024; marked_no_or_lost_receipt_at backfilled on 7/1/2026)
-  # HCB-600: Stripe card charges (always required)
-  # HCB-601: Stripe force captures (always required)
-  # @sampoder
-
-  # receipt_required (the scope) diverges from receipt_required?
-  # in a couple of ways:
-  #
-  # 1) it doesn't consider event plan
-  # 2) it doesn't consider the amount of the HCB code
-  #
-  # this is because these two things are expensive to compute on an HCB code.
-
-  scope :receipt_required, -> {
-    joins("LEFT JOIN canonical_pending_transactions ON canonical_pending_transactions.hcb_code = hcb_codes.hcb_code")
-      .joins("LEFT JOIN canonical_pending_declined_mappings ON canonical_pending_declined_mappings.canonical_pending_transaction_id = canonical_pending_transactions.id")
-      .where("(hcb_codes.hcb_code LIKE 'HCB-600%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-300%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-400%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-401%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-350%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-310%' AND canonical_pending_declined_mappings.id IS NULL)
-              ")
-  }
-
-  # we optionally take an event parameter here. this
-  # is a performance optimisation because it allows us to
-  # load the event once on the ledger and never again
+  # Whether a receipt is required is the ledger item's call
+  # (Ledger::Item#receipt_required?, cached on the item); every page, mailer and
+  # API reads it there. This copy only backs the Receiptable concern's own use
+  # on HCB codes (its upload task and #missing_receipt?).
   def receipt_required?(event = self.event, type = self.type)
     return false if pt&.declined?
 
@@ -677,10 +647,6 @@ class HcbCode < ApplicationRecord
     false
   end
 
-  def receipt_optional?(event = self.event, type = self.type)
-    !receipt_required?(event, type)
-  end
-
   # we have a custom implementation here for caching
   def missing_receipt?(event = self.event, type = self.type)
     receipt_required?(event, type) && without_receipt? && !no_or_lost_receipt?
@@ -690,6 +656,20 @@ class HcbCode < ApplicationRecord
     return reimbursement_expense_payout.expense.receipts if reimbursement_expense_payout? && reimbursement_expense_payout.present?
 
     super
+  end
+
+  # A code's receipts live on its ledger item (see `has_many :receipts`), and
+  # the item's cached count (Ledger::Item#calculate_receipt_count) is what
+  # counts as a receipt: a lost receipt statement is in `receipts` but doesn't.
+  # A code with no ledger item has none.
+  def without_receipt?
+    ledger_item.nil? || ledger_item.receipt_count == 0
+  end
+
+  # The same, for the receipt scopes and the raw transaction queries. Keyed on
+  # the code's own columns so they can use it without a join.
+  def self.receipts_exist_sql
+    "EXISTS (#{Ledger::Item.select("1").where("ledger_items.id = hcb_codes.ledger_item_id AND ledger_items.receipt_count > 0").to_sql})"
   end
 
   def local_hcb_code
@@ -765,7 +745,6 @@ class HcbCode < ApplicationRecord
     return stripe_cardholder&.user if stripe_card?
     return reimbursement_expense_payout&.expense&.report&.user if reimbursement_expense_payout?
     return paypal_transfer&.user if paypal_transfer?
-    return donation&.collected_by if donation? && donation&.in_person?
     return wise_transfer&.user if wise_transfer?
   end
 

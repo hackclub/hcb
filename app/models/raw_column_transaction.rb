@@ -82,27 +82,39 @@ class RawColumnTransaction < ApplicationRecord
     column_transaction["transaction_id"]
   end
 
+  # Column's transfer object for this transaction. This is a live API call, so
+  # it is memoized per instance; callers should read it once rather than per
+  # field. Failed lookups return nil.
   def remote_object
-    transaction_id = column_transaction["transaction_id"]
-    if transaction_id.start_with? "acht"
-      ColumnService.ach_transfer(transaction_id)
-    elsif transaction_id.start_with? "book"
-      ColumnService.get "/transfers/book/#{transaction_id}"
-    elsif transaction_id.start_with? "wire"
-      ColumnService.get "/transfers/wire/#{transaction_id}"
-    elsif transaction_id.start_with? "swft_"
-      ColumnService.get "/transfers/international-wire/#{transaction_id}"
-    elsif transaction_id.start_with? "rttr_"
-      ColumnService.get "/transfers/realtime/#{transaction_id}"
-    else
-      nil
-    end
-  rescue
-    nil
+    return @remote_object if defined?(@remote_object)
+
+    @remote_object = fetch_remote_object
   end
 
-  def extract_remote_object
-    update(column_transfer: remote_object)
+  private
+
+  def remote_object_path
+    transaction_id = column_transaction["transaction_id"]
+    if transaction_id.start_with? "acht"
+      "/transfers/ach/#{transaction_id}"
+    elsif transaction_id.start_with? "book"
+      "/transfers/book/#{transaction_id}"
+    elsif transaction_id.start_with? "wire"
+      "/transfers/wire/#{transaction_id}"
+    elsif transaction_id.start_with? "swft_"
+      "/transfers/international-wire/#{transaction_id}"
+    elsif transaction_id.start_with? "rttr_"
+      "/transfers/realtime/#{transaction_id}"
+    end
+  end
+
+  def fetch_remote_object
+    path = remote_object_path
+    return nil if path.nil?
+
+    ColumnService.get(path)
+  rescue
+    nil
   end
 
 end

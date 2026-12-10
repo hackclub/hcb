@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 class AdminController < Admin::BaseController
+  include Admin::PaymentApprovable
   include Admin::TransferApprovable
+  include ComboboxSearchable
 
   def nav
     @nav = Admin::Nav.new(page_title: params[:title])
@@ -43,7 +45,7 @@ class AdminController < Admin::BaseController
     @canonical_pending_transactions = CanonicalPendingTransaction.unmapped.where(amount_cents: @canonical_transaction.amount_cents)
     @ahoy_events = Ahoy::Event.where("name in (?) and (properties->'canonical_transaction'->>'id')::int = ?", [::SystemEventService::Write::SettledTransactionMapped::NAME, ::SystemEventService::Write::SettledTransactionCreated::NAME], @canonical_transaction.id).order("time desc")
 
-    if @canonical_transaction.memo.include?("WISE INC")
+    if @canonical_transaction.memo.include?("WISE INC") || @canonical_transaction.memo.include?("WISE LTD") || @canonical_transaction.memo.include?("WISE US")
       potential_wise_transfers = WiseTransfer.sent.where(usd_amount_cents: -@canonical_transaction.amount_cents)
 
       if potential_wise_transfers.one?
@@ -61,7 +63,7 @@ class AdminController < Admin::BaseController
 
   def events
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @csv_export = params[:format] == "csv"
 
     @events = filtered_events
@@ -100,8 +102,7 @@ class AdminController < Admin::BaseController
       is_public: params[:is_public].to_i == 1,
       plan: params[:plan],
       tags: params[:tags],
-      risk_level: params[:risk_level],
-      demo_mode: params[:demo_mode].to_i == 1
+      risk_level: params[:risk_level]
     ).run
 
     redirect_to events_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
@@ -126,8 +127,7 @@ class AdminController < Admin::BaseController
       country: country&.alpha2,
       point_of_contact_id: current_user.id,
       approved: true,
-      tags:,
-      demo_mode: true
+      tags:
     ).run
 
     record["HCB account URL"] = "https://hcb.hackclub.com/#{event.slug}"
@@ -146,7 +146,19 @@ class AdminController < Admin::BaseController
   end
 
   def event_raised
-    @raised = cache_event_metric(:raised) { @event.total_raised.to_i }
+    @frame_id = :raised
+
+    @raised = case params[:period]
+              when "ytd"
+                @frame_id = :raised_ytd
+                cache_event_metric(:raised_ytd) { @event.raised_ytd_cents }
+              when "last_year"
+                @frame_id = :raised_last_year
+                cache_event_metric(:raised_last_year) { @event.raised_last_year_cents }
+              else
+                cache_event_metric(:raised) { @event.total_raised.to_i }
+              end
+
     render :event_raised, layout: false
   end
 
@@ -172,7 +184,7 @@ class AdminController < Admin::BaseController
 
   def bank_fees
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @event_id = params[:event_id].presence
 
     if @event_id
@@ -191,7 +203,7 @@ class AdminController < Admin::BaseController
 
   def users
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @q = params[:q].presence
     @access_level = params[:access_level]
     @event_id = params[:event_id].presence
@@ -232,7 +244,7 @@ class AdminController < Admin::BaseController
 
   def stripe_cards
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
 
     @q = params[:q].presence
 
@@ -252,7 +264,7 @@ class AdminController < Admin::BaseController
 
   def raw_transactions
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @unique_bank_identifier = params[:unique_bank_identifier].presence
 
     relation = RawCsvTransaction
@@ -281,7 +293,7 @@ class AdminController < Admin::BaseController
 
   def raw_intrafi_transactions
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
 
     @count = RawIntrafiTransaction.count
     @imported = flash[:imported_transactions] || []
@@ -310,13 +322,13 @@ class AdminController < Admin::BaseController
       transactions.each do |tx|
         date_posted, memo, amount_cents = tx.values_at(:date_posted, :memo, :amount_cents)
 
-        unless RawIntrafiTransaction.where(date_posted:, memo:, amount_cents:).count > 0
+        unless RawIntrafiTransaction.where(date_posted:, memo:, amount_cents:).exists?
           raw_intrafi_transactions << RawIntrafiTransaction.create!(date_posted:, memo:, amount_cents:)
         end
       end
     end
 
-    # Auto mapp the transactions
+    # Auto map the transactions
     ::EventMappingEngine::Nightly.new.run
 
     duplicates = transactions.count - raw_intrafi_transactions.count
@@ -332,7 +344,7 @@ class AdminController < Admin::BaseController
 
   def ledger
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @q = params[:q].presence
     @amount = params[:amount].presence
     @unmapped = params[:unmapped] != "0"
@@ -387,7 +399,7 @@ class AdminController < Admin::BaseController
 
   def ledger_items
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @amount = params[:amount].presence
     @q = params[:q].presence
     @unmapped = params[:unmapped] != "0"
@@ -402,10 +414,10 @@ class AdminController < Admin::BaseController
                  Ledger::Item.all
                end
 
-    relation = relation.where.missing(:primary_mapping) if @unmapped.present? && @q.blank?
+    relation = relation.unmapped if @unmapped
 
     relation = relation.where(amount_cents: @amount.to_i).or(relation.where(amount_cents: -@amount.to_i)) if @amount
-    relation = relation.where.not(amount_cents: 0) if @nonzero.present? && @q.blank?
+    relation = relation.where.not(amount_cents: 0) if @nonzero
 
     @count = relation.count
 
@@ -413,29 +425,39 @@ class AdminController < Admin::BaseController
                             .page(@page).per(@per).order(datetime: :desc)
   end
 
+  # Ledger items are addressed by hashid everywhere user-facing, but admin
+  # tooling (Blazer, logs, the console) hands around raw database ids. This
+  # resolves an id and sends the admin to the ledger item page.
+  def ledger_item
+    item = Ledger::Item.find_by!(id: params[:id])
+
+    redirect_to ledger_item_path(item)
+  end
+
   def event_search
     @q = params[:q].presence
-    @events = if @q.present?
-                Event.search_name(@q).order(Event::CUSTOM_SORT).limit(20).select(:id, :name)
-              else
-                Event.order(Event::CUSTOM_SORT).limit(20).select(:id, :name)
-              end
-    render turbo_stream: helpers.async_combobox_options(@events)
+    events = @q.present? ? Event.search_name(@q) : Event.all
+    events = combobox_page(events.order(Event::CUSTOM_SORT).select(:id, :name, :slug))
+
+    render json: events.map { |event|
+      { value: event.id.to_s, label: helpers.combobox_display(event), sublabel: event.slug, badge: helpers.combobox_badge(event) }
+    }
   end
 
   def user_search
     @q = params[:q].presence
-    @users = if @q.present?
-               User.search_name(@q).limit(20).select(:id, :full_name, :email)
-             else
-               User.order(:full_name).limit(20).select(:id, :full_name, :email)
-             end
-    render turbo_stream: helpers.async_combobox_options(@users)
+    users = @q.present? ? User.search_name(@q) : User.order(:full_name, :id)
+    users = combobox_page(users.select(:id, :full_name, :email))
+
+    # A nameless user is already labelled by their email.
+    render json: users.map { |user|
+      { value: user.id.to_s, label: helpers.combobox_display(user), sublabel: (user.email if user.full_name.present?), badge: helpers.combobox_badge(user) }
+    }
   end
 
   def pending_ledger
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @q = params[:q].presence
     @unsettled = params[:unsettled] == "1" ? true : nil
     @event_id = params[:event_id].presence
@@ -477,7 +499,7 @@ class AdminController < Admin::BaseController
 
   def ach
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @pending = params[:pending] == "1" ? true : nil
     @start_date = params[:start_date].presence
@@ -538,7 +560,7 @@ class AdminController < Admin::BaseController
 
   def reimbursements
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @pending = params[:pending] == "1" ? true : nil
     @failed = params[:failed] == "1" ? true : nil
@@ -548,9 +570,9 @@ class AdminController < Admin::BaseController
     if @event_id
       @event = Event.find(@event_id)
 
-      relation = @event.reimbursement_reports.includes(:event).visible
+      relation = @event.reimbursement_reports.includes(:event, user: :comments).visible
     else
-      relation = Reimbursement::Report.includes(:event).visible
+      relation = Reimbursement::Report.includes(:event, user: :comments).visible
     end
 
     relation = relation.search(@q) if @q
@@ -580,7 +602,7 @@ class AdminController < Admin::BaseController
 
   def stripe_card_personalization_designs
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @pending = params[:pending] == "1"
     @unlisted = params[:unlisted] == "1"
@@ -635,8 +657,7 @@ class AdminController < Admin::BaseController
     ach_transfer = AchTransfer.find(params[:id])
     return unless enforce_sudo_mode
 
-    ensure_admin_may_approve!(ach_transfer, amount_cents: ach_transfer.amount)
-
+    ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
     ach_transfer.approve!(current_user)
 
     redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
@@ -650,8 +671,7 @@ class AdminController < Admin::BaseController
     ach_transfer = AchTransfer.find(params[:id])
     return unless enforce_sudo_mode
 
-    ensure_admin_may_approve!(ach_transfer, amount_cents: ach_transfer.amount)
-
+    ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
     ach_transfer.approve!(current_user, send_realtime: true)
 
     redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success - sent in realtime" }
@@ -678,11 +698,14 @@ class AdminController < Admin::BaseController
 
   def disbursement_approve
     disbursement = Disbursement.find(params[:id])
+    authorize disbursement, :approve?
     return unless enforce_sudo_mode
 
     disbursement.approve_by_admin(current_user)
 
     redirect_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+  rescue Pundit::NotAuthorizedError
+    raise
   rescue => e
     Rails.error.report(e)
     redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }
@@ -690,12 +713,15 @@ class AdminController < Admin::BaseController
 
   def disbursement_reject
     disbursement = Disbursement.find(params[:id])
+    authorize disbursement, :reject?
 
     disbursement.mark_rejected!(current_user)
 
     disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+  rescue Pundit::NotAuthorizedError
+    raise
   rescue => e
     Rails.error.report(e)
     redirect_to disbursement_process_admin_path(params[:id]), flash: { error: e.message }
@@ -703,7 +729,7 @@ class AdminController < Admin::BaseController
 
   def checks
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @in_transit = params[:in_transit] == "1" ? true : nil
     @start_date = params[:start_date].presence
@@ -762,7 +788,7 @@ class AdminController < Admin::BaseController
 
   def increase_checks
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @exclude_reimbursements = params[:exclude_reimbursements] == "1" ? true : nil
 
     relation = IncreaseCheck.all
@@ -777,12 +803,16 @@ class AdminController < Admin::BaseController
 
   def increase_check_process
     @check = IncreaseCheck.find(params[:id])
-
+    if !@check.pending?
+      # check papertrail for user who took action to move from pending to new state by searching the jsonb object
+      approval_attempt = @check.versions.where("object_changes->'aasm_state'->>0 = 'pending'").where("object_changes->'aasm_state'->>1 = 'approved'").order(created_at: :desc).first
+      @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
+    end
   end
 
   def paypal_transfers
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @event = Event.find_by(id: params[:event_id]) if params[:event_id].present?
 
@@ -806,7 +836,7 @@ class AdminController < Admin::BaseController
 
   def wires
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @start_date = params[:start_date].presence
     @end_date = params[:end_date].presence
@@ -844,7 +874,7 @@ class AdminController < Admin::BaseController
 
   def wise_transfers
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @event_id = params[:event_id].presence
     @status = WiseTransfer.aasm.states.collect(&:name).include?(params[:status]&.to_sym) ? params[:status] : nil
@@ -885,6 +915,34 @@ class AdminController < Admin::BaseController
 
   def wire_process
     @wire = Wire.find(params[:id])
+    if !@wire.pending?
+      # check papertrail for user who took action to move from pending to new state by searching the jsonb object
+      approval_attempt = @wire.versions.where("object_changes->'aasm_state'->>0 = 'pending'").where("object_changes->'aasm_state'->>1 = 'approved'").order(created_at: :desc).first
+      @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
+    end
+  end
+
+  def wire_lookup
+    @uetr = params[:uetr].presence
+    return if @uetr.blank?
+
+    unless Wire::UETR.valid?(@uetr)
+      flash.now[:error] = "That isn't a valid UETR or Column transfer ID."
+      @uetr = nil
+      return
+    end
+
+    @wire = Wire.find_by(uetr: @uetr)
+    @tracking = Wire::UETR::Tracking.new(Wire::UETR.lookup(@uetr))
+
+    begin
+      @transfer = Wire::UETR::Transfer.fetch(@tracking.id || @wire&.column_id)
+    rescue Faraday::Error => e
+      Rails.error.report(e)
+    end
+  rescue Faraday::Error => e
+    Rails.error.report(e)
+    flash.now[:error] = "Something went wrong: #{ColumnService.error_to_admin_message(e)}"
   end
 
   def wise_transfer_process
@@ -893,7 +951,7 @@ class AdminController < Admin::BaseController
 
   def applications
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @include_archived = params[:include_archived] == "1" ? true : nil
 
@@ -910,7 +968,7 @@ class AdminController < Admin::BaseController
 
   def donations
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @ip_address = params[:ip_address].presence
     @user_agent = params[:user_agent].presence
@@ -968,21 +1026,15 @@ class AdminController < Admin::BaseController
 
     relation = relation.where(event_id: @event_id) if @event_id
 
-    @donations = relation.page(params[:page]).per(params[:per] || 20).order(created_at: :desc)
+    @donations = relation.page(params[:page]).per(safe_per(20)).order(created_at: :desc)
 
   end
 
   def fee_revenues
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
 
-    # Pending fees that haven't been converted to FeeRevenue yet
-    # Pre-calculate fee balances to avoid calling fee_balance_v2_cents multiple times per event
-    events_with_balances = Event.pending_fees_v2.map do |event|
-      { event: event, balance: event.fee_balance_v2_cents }
-    end
-
-    @uncharged_fees_events = events_with_balances.sort_by { |item| -item[:balance] }
+    @uncharged_fees_events = FeeRevenueService::UnchargedFeeBalances.new.run
     @total_pending_fees = @uncharged_fees_events.sum { |item| item[:balance] }
 
     relation = FeeRevenue.all
@@ -993,7 +1045,7 @@ class AdminController < Admin::BaseController
 
   def disbursements
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @reviewing = params[:reviewing] == "1" ? true : nil
     @pending = params[:pending] == "1" ? true : nil
@@ -1053,7 +1105,7 @@ class AdminController < Admin::BaseController
   def hcb_codes
     @params = params.permit(:page, :per, :q, :has_receipt, :start_date, :end_date)
     @page = @params[:page] || 1
-    @per = @params[:per] || 20
+    @per = safe_per(20)
     @q = @params[:q].presence
     @has_receipt = @params[:has_receipt]
     @start_date = @params[:start_date]
@@ -1062,7 +1114,7 @@ class AdminController < Admin::BaseController
     relation = HcbCode
 
     relation = relation.where("hcb_codes.hcb_code ILIKE ?", "%#{@q}%") if @q
-    relation = relation.receipt_required.missing_receipt if @has_receipt == "no"
+    relation = relation.joins(:ledger_item).merge(Ledger::Item.missing_receipt) if @has_receipt == "no"
     relation = relation.has_receipt_or_marked_no_or_lost if @has_receipt == "yes"
     relation = relation.lost_receipt if @has_receipt == "lost"
 
@@ -1092,7 +1144,7 @@ class AdminController < Admin::BaseController
 
   def invoices
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @number = params[:number].presence
     @open = params[:open] == "1" ? true : nil
@@ -1157,7 +1209,7 @@ class AdminController < Admin::BaseController
 
   def sponsors
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
 
     @event_id = params[:event_id].presence
@@ -1179,7 +1231,7 @@ class AdminController < Admin::BaseController
 
   def google_workspaces
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @needs_ops_review = params[:needs_ops_review] == "1" ? true : nil
     @configuring = params[:configuring] == "1" ? true : nil
@@ -1305,70 +1357,6 @@ class AdminController < Admin::BaseController
     redirect_back fallback_location: ledger_admin_index_path
   end
 
-  def set_paypal_transfer
-    ActiveRecord::Base.transaction do
-      paypal_transfer = PaypalTransfer.find(params[:paypal_transfer_id])
-
-      canonical_transaction = CanonicalTransactionService::SetEvent.new(
-        canonical_transaction_id: params[:id],
-        event_id: paypal_transfer.event.id,
-        user: current_user
-      ).run
-
-      safely do
-        ledger = Ledger.find_or_create_by!(primary: true, event_id: paypal_transfer.event.id)
-
-        Ledger::Mapping.map_primary!(ledger:, ledger_item: canonical_transaction.ledger_item, mapped_by: current_user)
-      end
-
-      CanonicalPendingTransactionService::Unsettle.new(canonical_pending_transaction: paypal_transfer.canonical_pending_transaction).run
-
-      CanonicalPendingTransactionService::Settle.new(
-        canonical_transaction:,
-        canonical_pending_transaction: paypal_transfer.canonical_pending_transaction
-      ).run!
-
-      canonical_transaction.update!(hcb_code: paypal_transfer.hcb_code, transaction_source_type: "PaypalTransfer", transaction_source_id: paypal_transfer.id)
-
-      paypal_transfer.mark_deposited!
-
-      redirect_to transaction_admin_path(canonical_transaction)
-    end
-  rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
-  end
-
-  def set_wire
-    ActiveRecord::Base.transaction do
-      wire = Wire.find(params[:wire_id])
-
-      canonical_transaction = CanonicalTransactionService::SetEvent.new(
-        canonical_transaction_id: params[:id],
-        event_id: wire.event.id,
-        user: current_user
-      ).run
-
-      safely do
-        ledger = Ledger.find_or_create_by!(primary: true, event_id: wire.event.id)
-
-        Ledger::Mapping.map_primary!(ledger:, ledger_item: canonical_transaction.ledger_item, mapped_by: current_user)
-      end
-
-      CanonicalPendingTransactionService::Settle.new(
-        canonical_transaction:,
-        canonical_pending_transaction: wire.canonical_pending_transaction
-      ).run!
-
-      canonical_transaction.update!(hcb_code: wire.hcb_code, transaction_source_type: "Wire", transaction_source_id: wire.id)
-
-      wire.mark_deposited!
-
-      redirect_to transaction_admin_path(canonical_transaction)
-    end
-  rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
-  end
-
   def set_wise_transfer
     ActiveRecord::Base.transaction do
       wise_transfer = WiseTransfer.find(params[:wise_transfer_id])
@@ -1382,7 +1370,12 @@ class AdminController < Admin::BaseController
       safely do
         ledger = Ledger.find_or_create_by!(primary: true, event_id: wise_transfer.event.id)
 
-        Ledger::Mapping.map_primary!(ledger:, ledger_item: li, mapped_by: current_user)
+        # The transfer's pending transaction owns the ledger item this all ends
+        # up on: settling below re-points the canonical transaction onto it and
+        # abandons the one it arrived with. Mapping that abandoned item instead
+        # would lose the admin's mapping, and the system would remap the
+        # surviving item on commit.
+        Ledger::Mapping.map_primary!(ledger:, ledger_item: wise_transfer.canonical_pending_transaction.ledger_item, mapped_by: current_user)
       end
 
       CanonicalPendingTransactionService::Settle.new(
@@ -1413,9 +1406,15 @@ class AdminController < Admin::BaseController
     redirect_back(fallback_location: root_path)
   end
 
+  def request_canonical_transaction_balance_export
+    ExportJob.perform_later(export_id: Export::Event::CanonicalTransactionBalances.create(requested_by: current_user, end_date: params[:end_date].presence).id)
+    flash[:success] = "We've emailed you an export of all HCB organizations' canonical transaction balances."
+    redirect_back(fallback_location: root_path)
+  end
+
   def balances
-    @start_date = params[:start_date].present? ? Date.parse(params[:start_date]) : nil
-    @end_date = params[:end_date].present? ? Date.parse(params[:end_date]) : nil
+    @start_date = params[:start_date].present? ? Date.parse(params[:start_date]).beginning_of_day : nil
+    @end_date = params[:end_date].present? ? Date.parse(params[:end_date]).end_of_day : nil
     @monthly_breakdown = params[:monthly_breakdown] || false
 
     if @start_date && @end_date && @start_date > @end_date
@@ -1508,11 +1507,11 @@ class AdminController < Admin::BaseController
           end
         end
 
-        stream_data("text/csv", "#{filename}.csv", csv)
+        stream_file(csv, filename: "#{filename}.csv", type: "text/csv")
       end
 
       format.json do
-        stream_data("application/json", "#{filename}.json", @data.to_json, false)
+        stream_file(@data.to_json, filename: "#{filename}.json", type: "application/json", disposition: "inline")
       end
 
     end
@@ -1520,14 +1519,14 @@ class AdminController < Admin::BaseController
 
   def hq_receipts
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @users = User.where(id: Event.omitted.includes(:users).flat_map(&:users).map(&:id)).page(@page).per(@per).order(created_at: :desc)
 
   end
 
   def account_numbers
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @event_id = params[:event_id].presence
     @account_number_type = params[:account_number_type].presence # default/nil = show all, 1 = deposit only, 2 = spend + deposit
@@ -1567,7 +1566,7 @@ class AdminController < Admin::BaseController
 
   def emails
     @page = params[:page] || 1
-    @per = params[:per] || 100
+    @per = safe_per(100)
     @q = params[:q].presence
     @user_id = params[:user_id]
     @to = params[:to].presence
@@ -1624,7 +1623,7 @@ class AdminController < Admin::BaseController
 
   def employees
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @employees = Employee.all.includes(:event, :entity).page(@page).per(@per).order(
       Arel.sql("aasm_state = 'onboarding' DESC"),
       "employees.created_at desc"
@@ -1633,7 +1632,7 @@ class AdminController < Admin::BaseController
 
   def employee_payments
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @payments = Employee::Payment.all.page(@page).per(@per)
   end
 
@@ -1660,7 +1659,7 @@ class AdminController < Admin::BaseController
 
   def contracts
     @page = params[:page] || 1
-    @per = params[:per] || 20
+    @per = safe_per(20)
     @q = params[:q].presence
     @type = params[:type].presence
     @status = params[:status].presence
@@ -1682,16 +1681,6 @@ class AdminController < Admin::BaseController
     Rails.cache.fetch("admin_event_#{metric_name}_#{@event.id}", expires_in: 5.minutes) do
       block.call
     end
-  end
-
-  def stream_data(content_type, filename, data, download = true)
-    headers["Content-Type"] = content_type
-    headers["Content-disposition"] = "#{download ? 'attachment; ' : ''}filename=#{filename}"
-    headers["X-Accel-Buffering"] = "no"
-    headers.delete("Content-Length")
-
-    response.status = 200
-    self.response_body = data
   end
 
   def filtered_events(events: Event.all)
@@ -1813,12 +1802,16 @@ class AdminController < Admin::BaseController
   end
 
   def hackathons_task_size
-    hackathons = Faraday
-                 .new(ssl: { verify: false }, request: { open_timeout: 5, timeout: 8 }) { |c| c.response :json }
-                 .get("https://dash.hackathons.hackclub.com/api/v1/stats/hackathons")
-                 .body
+    client = Faraday.new(ssl: { verify: false }, request: { open_timeout: 5, timeout: 8 }) do |c|
+      c.response :json
+      c.response :raise_error
+    end
 
-    hackathons.dig("status", "pending", "meta", "count")
+    hackathons = client.get("https://dash.hackathons.hackclub.com/api/v1/stats/hackathons").body
+
+    raise TypeError, "unexpected response: #{hackathons.inspect.truncate(200)}" unless hackathons.is_a?(Hash)
+
+    hackathons.dig("status", "pending", "meta", "count") || 0
   rescue => e
     Rails.error.report(e)
     9999

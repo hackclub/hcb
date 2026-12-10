@@ -21,13 +21,13 @@ class EventPolicy < ApplicationPolicy
   # Turbo frames for the event homepage (show)
   alias_method :team_stats?, :show?
   alias_method :recent_activity?, :show?
-  alias_method :money_movement?, :show?
   alias_method :balance_transactions?, :show?
+  alias_method :balance_chart?, :show?
   alias_method :merchants_chart?, :show?
   alias_method :categories_chart?, :show?
-  alias_method :top_categories?, :show?
   alias_method :tags_chart?, :show?
   alias_method :users_chart?, :show?
+  alias_method :money_flow_chart?, :show?
   alias_method :transaction_heatmap?, :show?
 
   alias_method :transactions?, :show?
@@ -51,8 +51,10 @@ class EventPolicy < ApplicationPolicy
     is_public || auditor_or_reader?
   end
 
+  # Readers may view settings; every settings form is disabled unless
+  # `update?` passes, and mutations are gated on `update?` server-side.
   def edit?
-    auditor_or_member?
+    auditor_or_reader?
   end
 
   # pinning a transaction to an event
@@ -177,7 +179,7 @@ class EventPolicy < ApplicationPolicy
     # The contractors list is visible in transparency mode (public events),
     # but only shows status/name/period/purpose to the public. Sensitive
     # details (email, rate, totals, invoices) are gated by contractor_details?.
-    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? && record.plan.transfers_enabled?
+    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? && record.plan.transfers_enabled? && record.plan.contractors_enabled?
   end
 
   def contractor_details?
@@ -210,6 +212,10 @@ class EventPolicy < ApplicationPolicy
   end
 
   def reimbursements_pending_review_icon?
+    show?
+  end
+
+  def contractors_pending_review_icon?
     show?
   end
 
@@ -252,16 +258,20 @@ class EventPolicy < ApplicationPolicy
     show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   end
 
+  def export_invoices?
+    invoices? && auditor_or_reader?
+  end
+
+  def sponsors?
+    invoices? && auditor_or_reader?
+  end
+
   def account_number?
-    (auditor? || member?) && record.plan.account_number_enabled?
+    (auditor? || manager?) && record.plan.account_number_enabled?
   end
 
   def toggle_event_tag?
     user.admin?
-  end
-
-  def receive_grant?
-    OrganizerPosition.role_at_least?(user, record, :reader)
   end
 
   def audit_log?
@@ -300,12 +310,6 @@ class EventPolicy < ApplicationPolicy
     is_public || auditor_or_reader?
   end
 
-  alias_method :ledger_stats?, :ledger?
-
-  def toggle_new_ledger?
-    is_public || auditor_or_reader?
-  end
-
   alias hide_onboarding_message? request_call?
 
   private
@@ -316,10 +320,6 @@ class EventPolicy < ApplicationPolicy
 
   def auditor_or_reader?
     auditor? || reader?
-  end
-
-  def auditor_or_member?
-    auditor? || member?
   end
 
   def admin?
@@ -348,10 +348,6 @@ class EventPolicy < ApplicationPolicy
 
   def admin_or_manager?
     admin? || manager?
-  end
-
-  def admin_or_reader?
-    admin? || reader?
   end
 
   def is_not_demo_mode?

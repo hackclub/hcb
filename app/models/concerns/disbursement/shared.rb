@@ -40,6 +40,8 @@ class Disbursement
       belongs_to :source_event, class_name: "Event", inverse_of: "outgoing_disbursements"
       belongs_to :destination_subledger, class_name: "Subledger", optional: true
       belongs_to :source_subledger, class_name: "Subledger", optional: true
+      belongs_to :destination_ledger, class_name: "Ledger"
+      belongs_to :source_ledger, class_name: "Ledger"
 
       belongs_to(:source_transaction_category, class_name: "TransactionCategory", optional: true)
       belongs_to(:destination_transaction_category, class_name: "TransactionCategory", optional: true)
@@ -102,22 +104,14 @@ class Disbursement
 
       # State methods
       def state
-        if fulfilled?
+        if fulfilled? || processed? || pending?
           :success
-        elsif processed? || pending?
-          if destination_event.can_front_balance?
-            :success
-          else
-            :muted
-          end
         elsif rejected?
           :error
         elsif scheduled?
           :info
         elsif errored?
           :error
-        elsif reviewing?
-          :muted
         else
           :info
         end
@@ -125,14 +119,8 @@ class Disbursement
       alias_method :status, :state
 
       def state_text
-        if fulfilled?
+        if fulfilled? || processed? || pending?
           "fulfilled"
-        elsif processed? || pending?
-          if destination_event.can_front_balance?
-            "fulfilled"
-          else
-            "processing"
-          end
         elsif rejected? && approved_at.present? # Disbursements that were approved, then rejected
           "canceled"
         elsif rejected?
@@ -149,7 +137,7 @@ class Disbursement
       end
 
       def state_icon
-        "checkmark" if fulfilled? || processed? || (pending? && destination_event.can_front_balance?)
+        "checkmark" if fulfilled? || processed? || pending?
       end
 
       # Special appearance methods

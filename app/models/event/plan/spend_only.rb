@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -36,7 +37,7 @@ class Event
       end
 
       def features
-        %w[cards transfers promotions google_workspace documentation reimbursements]
+        %w[cards transfers contractors promotions google_workspace documentation reimbursements]
       end
 
     end

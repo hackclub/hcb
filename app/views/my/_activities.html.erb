@@ -1,3 +1,5 @@
+<%# locals: () %>
+
 <ul class="list-reset comments w-100 my-0 p-3 activity overflow-y-visible overflow-x-hidden">
   <% if auditor_signed_in? && cookies[:admin_activities] == "everyone" %>
     <%= turbo_stream_from current_user, "admin_activities" %>

@@ -26,5 +26,137 @@ RSpec.describe UsersHelper, type: :helper do
       expect(html).not_to include('data-controller="menu"')
       expect(html).not_to include("Copy email")
     end
+
+    # Mentions are rendered inside links (a document card, a card charge's spender), and
+    # HTML doesn't nest links: without the <template>, the browser closes the outer link at
+    # the menu's first link and the menu's items land on the page, outside the menu.
+    it "keeps the admin tools menu intact when the mention is inside a link" do
+      allow(helper).to receive(:current_session).and_return(nil)
+
+      page = Nokogiri::HTML5.fragment(%(<a id="outer" href="/stripe_cards/1">#{helper.user_mention(mentioned_user)}</a>))
+      outer = page.at_css("#outer")
+      menu = outer.at_css("template[data-menu-target='content']")
+
+      expect(menu).to be_present
+      items = page.css(".menu__content > .menu__item")
+      expect(items.map { |item| item.ancestors("template").first }).to all(eq(menu)) # none spilled out
+
+      expect(items.map { |item| item.text.strip }).to eq(["Email", "Copy email", "Impersonate", "Settings"])
+      expect(items.first["href"]).to eq("mailto:#{mentioned_user.email}")
+    end
+
+    describe "impersonate menu item" do
+      let(:admin) { create(:user, :make_admin) }
+      let(:session) { nil }
+
+      before do
+        allow(helper).to receive(:current_user).and_return(admin)
+        allow(helper).to receive(:current_session).and_return(session)
+      end
+
+      it "is shown to an admin viewing another user" do
+        html = helper.user_mention(mentioned_user)
+
+        expect(html).to include("Impersonate")
+        expect(html).to include(helper.impersonate_user_path(mentioned_user.id))
+      end
+
+      # Markdown comments render mentions outside a request
+      it "renders without a request" do
+        allow(helper).to receive(:request).and_return(nil)
+
+        expect(helper.user_mention(mentioned_user)).to include("Impersonate")
+      end
+
+      it "is hidden from auditors, who can't impersonate" do
+        allow(helper).to receive(:current_user).and_return(create(:user, :make_auditor))
+
+        expect(helper.user_mention(mentioned_user)).not_to include("Impersonate")
+      end
+
+      it "is hidden on the admin's own mention" do
+        expect(helper.user_mention(admin)).not_to include("Impersonate")
+      end
+
+      context "when already impersonating" do
+        let(:session) { build_stubbed(:user_session, user: admin, impersonated_by: create(:user, :make_admin)) }
+
+        it "is hidden to prevent nested impersonation" do
+          expect(helper.user_mention(mentioned_user)).not_to include("Impersonate")
+        end
+      end
+    end
+  end
+
+  describe "#show_wrapped_nudge?" do
+    let(:user) { create(:user) }
+
+    before { create(:reimbursement_report, user:) }
+
+    after do
+      Flipper.disable(:bank_wrapped)
+      Flipper.disable(:bank_wrapped_discoverability)
+    end
+
+    it "nudges when both bank_wrapped and bank_wrapped_discoverability are on" do
+      Flipper.enable(:bank_wrapped, user)
+      Flipper.enable(:bank_wrapped_discoverability, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(true)
+    end
+
+    # Wrapped can be live for people with the link before we advertise it.
+    it "doesn't nudge with bank_wrapped alone" do
+      Flipper.enable(:bank_wrapped, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(false)
+    end
+
+    # Never point someone at a page they can't open.
+    it "doesn't nudge with bank_wrapped_discoverability alone" do
+      Flipper.enable(:bank_wrapped_discoverability, user)
+
+      expect(helper.show_wrapped_nudge?(user)).to be(false)
+    end
+
+    it "doesn't nudge someone with nothing to show" do
+      other = create(:user)
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(other)).to be(false)
+    end
+
+    # Contractors can be paid through HCB without belonging to an organization.
+    it "nudges a contractor who has been paid through HCB" do
+      contractor = create(:user)
+      payee = create(:payee, legal_entity: create(:legal_entity_user, user: contractor).legal_entity)
+      create(:payment, :successful, payee:, sent_at: Time.zone.local(Metric.year, 6, 1))
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(contractor)).to be(true)
+    end
+
+    # The Payday slide only covers payments that went out this year, so don't
+    # send someone to a deck without one.
+    it "doesn't nudge a contractor whose only payments are pending, rejected, or from last year" do
+      contractor = create(:user)
+      payee = create(:payee, legal_entity: create(:legal_entity_user, user: contractor).legal_entity)
+      create(:payment, payee:)
+      create(:payment, payee:).tap { |p| p.update_columns(aasm_state: "rejected") }
+      create(:payment, :successful, payee:, sent_at: Time.zone.local(Metric.year - 1, 6, 1))
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(contractor)).to be(false)
+    end
+
+    it "doesn't nudge when signed out" do
+      Flipper.enable(:bank_wrapped)
+      Flipper.enable(:bank_wrapped_discoverability)
+
+      expect(helper.show_wrapped_nudge?(nil)).to be(false)
+    end
   end
 end

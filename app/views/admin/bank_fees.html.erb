@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card overflow-visible", url: bank_fees_admin_index_path, method: :get do |form| %>
   <div class="flex flex-col sm:flex-row items-center gap-2">
-    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", value: @event&.to_combobox_display %>
+    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
   </div>
   <div class="flex items-center mt-2">
     <%= form.submit "Search", class: "ml-auto" %>
@@ -26,7 +26,7 @@
       <th>HCB Code</th>
       <th>Memo</th>
       <th>Amount</th>
-      <th>Event</th>
+      <th class="text-right">Event</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -40,7 +40,7 @@
         <td><%= bank_fee.hcb_code %></td>
         <td></td>
         <td><%= bank_fee.amount %></td>
-        <td><%= bank_fee.event_id %></td>
+        <td class="text-right"><%= bank_fee.event_id %></td>
         <td>
         </td>
       </tr>

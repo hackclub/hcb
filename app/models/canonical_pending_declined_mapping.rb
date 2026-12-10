@@ -11,7 +11,8 @@
 #
 # Indexes
 #
-#  index_canonical_pending_declined_mappings_on_cpt_id  (canonical_pending_transaction_id) UNIQUE
+#  index_canonical_pending_declined_mappings_on_cpt_id      (canonical_pending_transaction_id) UNIQUE
+#  index_canonical_pending_declined_mappings_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -22,7 +23,6 @@ class CanonicalPendingDeclinedMapping < ApplicationRecord
 
   after_commit if: -> { canonical_pending_transaction.ledger_item.present? } do
     canonical_pending_transaction.ledger_item.map!
-    canonical_pending_transaction.ledger_item.refresh!
   end
 
 end

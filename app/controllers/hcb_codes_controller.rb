@@ -77,11 +77,6 @@ class HcbCodesController < ApplicationController
     end
   end
 
-  def memo_frame
-    @hcb_code = HcbCode.find(params[:id])
-    authorize @hcb_code
-  end
-
   def edit
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
     @event = @hcb_code.event
@@ -104,7 +99,12 @@ class HcbCodesController < ApplicationController
     hcb_code_params = params.require(:hcb_code).permit(:memo, :prepended_to_memo, :location, :ledger_instance)
     hcb_code_params[:memo] = hcb_code_params[:memo].presence
 
+    previous_memo = @hcb_code.ledger_item&.custom_memo
+    displayed_memo = @hcb_code.memo # what the rename form was filled with
     @hcb_code.update_custom_memo!(hcb_code_params[:memo])
+    if params[:hcb_code][:saw_suggestion] == "true"
+      ReceiptService::MatchLog.record_memo!(ledger_item: @hcb_code.ledger_item, previous_memo:, displayed_memo:, memo: hcb_code_params[:memo], user: current_user)
+    end
 
     if params[:hcb_code][:inline].present?
       return render partial: "hcb_codes/memo/memo", locals: { hcb_code: @hcb_code, form: false, prepended_to_memo: params[:hcb_code][:prepended_to_memo], location: params[:hcb_code][:location], ledger_instance: params[:hcb_code][:ledger_instance], renamed: true }
@@ -118,8 +118,6 @@ class HcbCodesController < ApplicationController
       redirect_to @hcb_code
     end
   end
-
-  include HcbCodeHelper # for disputed_transactions_airtable_form_url and attach_receipt_url
 
   def attach_receipt
     @hcb_code = HcbCode.find(params[:id])
@@ -157,7 +155,7 @@ class HcbCodesController < ApplicationController
     can_dispute, error_reason = ::HcbCodeService::CanDispute.new(hcb_code: @hcb_code).run
 
     if can_dispute
-      redirect_to disputed_transactions_airtable_form_url(embed: false, hcb_code: @hcb_code, user: @current_user), allow_other_host: true
+      redirect_to helpers.disputed_transactions_airtable_form_url(hcb_code: @hcb_code, user: current_user), allow_other_host: true
     else
       redirect_to @hcb_code, flash: { error: error_reason }
     end
@@ -171,40 +169,9 @@ class HcbCodesController < ApplicationController
       raise Pundit::NotAuthorizedError
     end
 
-    file_name = @hcb_code.missing_receipt? ? "receipt_status_upload.png" : "receipt_status_uploaded.png"
+    file_name = @hcb_code.ledger_item&.missing_receipt? ? "receipt_status_upload.png" : "receipt_status_uploaded.png"
 
     send_file Rails.root.join("app", "assets", "images", file_name), type: "image/png", disposition: "inline"
-  end
-
-  def toggle_tag
-    hcb_code = HcbCode.find(params[:id])
-    tag = Tag.find(params[:tag_id])
-    @event = tag.event
-
-    authorize hcb_code
-    authorize tag
-
-    raise Pundit::NotAuthorizedError unless hcb_code.events.include?(tag.event)
-
-    removed = false
-
-    if hcb_code.tags.exists?(tag.id)
-      removed = true
-      hcb_code.tags.destroy(tag)
-    else
-      hcb_code.tags << tag
-    end
-
-    respond_to do |format|
-      format.turbo_stream do
-        if removed
-          render partial: "tags/destroy", locals: { hcb_code:, tag: }
-        else
-          render partial: "tags/create", locals: { hcb_code:, tag: }
-        end
-      end
-      format.any { redirect_back fallback_location: @event }
-    end
   end
 
 end

@@ -21,6 +21,38 @@
   text-decoration: none;
 }
 
+// Visually hidden until focused, so keyboard users can jump past the chrome.
+.skip-to-main {
+  position: absolute;
+  left: -999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  z-index: -999;
+
+  &:focus,
+  &:active {
+    color: $black;
+    background-color: $white;
+    left: auto;
+    top: auto;
+    width: 30%;
+    height: auto;
+    margin: 10px 35%;
+    padding: 5px;
+    border-radius: var(--radius-2xl);
+    text-align: center;
+    z-index: 999;
+  }
+
+  html[data-dark='true'] &:focus,
+  html[data-dark='true'] &:active {
+    color: $smoke;
+    background-color: $dark;
+  }
+}
+
 .medium {
   font-weight: 500;
 }
@@ -90,8 +122,10 @@
 
 $shades: (
   red: rgba($red, 0.125),
+  orange: rgba($orange, 0.125),
   yellow: rgba($yellow, 0.125),
   green: rgba($green, 0.125),
+  cyan: rgba($cyan, 0.125),
   neutral: rgba($muted, 0.125),
 );
 
@@ -111,13 +145,18 @@ $shades: (
   @extend .shade-neutral;
 }
 
+:root {
+  --muted-text: #{$muted-text};
+  --muted-text-hover: #{darken($muted-text, 10%)};
+}
+
 @each $name, $value in $palette {
   .#{'' + $name} {
-    color: $value;
+    color: if($name == muted, var(--muted-text), $value);
   }
   a.#{'' + $name}:hover,
   a.#{'' + $name}:focus {
-    color: darken($value, 10%);
+    color: if($name == muted, var(--muted-text-hover), darken($value, 10%));
   }
 
   .bg-#{'' + $name} {

@@ -23,7 +23,7 @@ module Api
         else
           skip_authorization
         end
-        @receipt = Receipt.create!(file: params[:file], receiptable: @hcb_code, user: current_user, upload_method: :api)
+        @receipt = Receipt.create!(file: params[:file], receiptable: @hcb_code&.ledger_item, user: current_user, upload_method: :api)
 
         render "show", status: :created
       end
@@ -34,7 +34,9 @@ module Api
         @receipt = Receipt.find_by_public_id(params[:id]) || Receipt.find_by_hashid!(params[:id]) # TODO: remove hash ID after mobile app update
         authorize @receipt
 
+        in_bin = @receipt.receiptable.nil?
         @receipt.destroy!
+        ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if in_bin
         render json: { message: "Receipt successfully deleted" }, status: :ok
       end
 

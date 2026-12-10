@@ -10,6 +10,8 @@
 
 <h3>Transfer Details</h3>
 
+<%= render "events/mission_statement", event: @paypal_transfer.event %>
+
 <table class="table--autosize">
   <tbody>
     <tr>
@@ -67,6 +69,8 @@
 <%= render partial: "receipts/receipt", collection: @paypal_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
 
 <hr>
+
+<%= render "governance/admin/transfer/approval_attempts/history", transfer: @paypal_transfer %>
 
 <p>This transfer's status is <b><%= @paypal_transfer.aasm.current_state.to_s.humanize(capitalize: false) %></b>.</p>
 

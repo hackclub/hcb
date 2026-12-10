@@ -23,6 +23,7 @@
 #  index_reimbursement_payout_holdings_on_increase_check_id         (increase_check_id)
 #  index_reimbursement_payout_holdings_on_paypal_transfer_id        (paypal_transfer_id)
 #  index_reimbursement_payout_holdings_on_reimbursement_reports_id  (reimbursement_reports_id)
+#  index_reimbursement_payout_holdings_on_updated_at                (updated_at)
 #  index_reimbursement_payout_holdings_on_wire_id                   (wire_id)
 #  index_reimbursement_payout_holdings_on_wise_transfer_id          (wise_transfer_id)
 #
@@ -30,6 +31,7 @@ module Reimbursement
   class PayoutHolding < ApplicationRecord
     include AASM
     include HasBookTransfer
+    include HasHcbCode
 
     include Hashid::Rails
     hashid_config salt: ""
@@ -38,6 +40,8 @@ module Reimbursement
     set_public_id_prefix :rph
 
     has_paper_trail
+
+    REMINDER_DAYS = [3, 7, 14].freeze
 
     has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
     has_many :expense_payouts, class_name: "Reimbursement::ExpensePayout", foreign_key: "reimbursement_payout_holdings_id", inverse_of: :payout_holding
@@ -50,7 +54,6 @@ module Reimbursement
 
     after_create :set_and_create_hcb_code
     belongs_to :local_hcb_code, foreign_key: "hcb_code", primary_key: "hcb_code", class_name: "HcbCode", inverse_of: :reimbursement_payout_holding, optional: true
-    has_many :canonical_transactions, through: :local_hcb_code
     has_one :canonical_pending_transaction, foreign_key: "reimbursement_payout_holding_id", inverse_of: :reimbursement_payout_holding
 
     after_create do
@@ -85,6 +88,15 @@ module Reimbursement
       end
 
       event :mark_failed do
+        after do
+          failure_id = current_failure_id
+          next if failure_id.nil?
+
+          REMINDER_DAYS.each do |days|
+            Reimbursement::FailedPayoutReminderJob.set(wait: days.days).perform_later(self, days, failure_id)
+          end
+        end
+
         transitions from: [:sent, :settled], to: :failed
       end
 
@@ -107,6 +119,11 @@ module Reimbursement
       ach_transfer || increase_check || paypal_transfer || wire || wise_transfer
     end
 
+    # Version id of the latest transition into `failed`, used to tie reminder jobs to a single failure.
+    def current_failure_id
+      versions.where_object_changes_to(aasm_state: "failed").last&.id
+    end
+
     def reverse!
       raise ArgumentError, "must be a reimbursed report" unless report.reimbursed?
       raise ArgumentError, "must be a failed payout holding" unless failed?
@@ -115,7 +132,9 @@ module Reimbursement
       raise ArgumentError, "a check must have been rejected / stopped" unless increase_check.nil? || increase_check.column_rejected? || increase_check.column_stopped?
       raise ArgumentError, "a wire must have been rejected / failed" unless wire.nil? || wire.rejected? || wire.failed?
       raise ArgumentError, "a Wise transfer must have been rejected / failed" unless wise_transfer.nil? || wise_transfer.rejected? || wise_transfer.failed?
-      raise ArgumentError, "must have settled expense payouts" unless expense_payouts.all? { |ep| ep.settled? }
+      # Expense payouts can be reversed in any non-reversed state: pending ones are just declined
+      # (no book transfer was sent), in transit / settled ones get a reverse book transfer.
+      raise ArgumentError, "expense payouts must not already be reversed" if expense_payouts.any?(&:reversed?)
 
       ActiveRecord::Base.transaction do
 
@@ -138,7 +157,7 @@ module Reimbursement
                            currency_code: "USD",
                            sender_bank_account_id:,
                            receiver_bank_account_id:,
-                           description: "HCB-#{local_hcb_code.short_code}"
+                           description: short_code_memo
       end
 
       expense_payouts.each do |expense_payout|

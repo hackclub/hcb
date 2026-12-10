@@ -1,18 +1,48 @@
 <%= turbo_frame_tag dom_id(@position, :invoice_form) do %>
   <p class="h5 leading-[1.25] muted mt0 mb-3">
-    Invoice <strong><%= @position.event.name %></strong> for your work as
-    <strong><%= @position.title %></strong>.<br>
+    <% if @on_behalf %>
+      Upload an invoice on behalf of <strong><%= @position.payee.display_name %></strong>
+      for their work as <strong><%= @position.title %></strong>.<br>
+    <% else %>
+      Invoice <strong><%= @position.event.name %></strong> for your work as
+      <strong><%= @position.title %></strong>.<br>
+    <% end %>
     Need an invoice? <%= link_to "Use our template", "https://docuseal.com/d/LJuTkqCU3MKDoT", target: "_blank" %>!
   </p>
 
-  <%= form_with(model: @invoice, url: payroll_position_invoices_path(@position), scope: :payroll_invoice, local: true) do |form| %>
+  <% if flash[:error] %>
+    <div class="flash error mb-3"><%= flash[:error] %></div>
+  <% end %>
+
+  <%= form_with(model: @invoice, url: payroll_position_invoices_path(@position), scope: :payroll_invoice, local: true, data: { turbo_frame: "_top" }) do |form| %>
     <div class="card mb-4 flex flex-col gap-3">
       <div class="flex justify-between items-center">
         <div>
           <%= form.label :name, "Description" %>
           <span class="muted block">What is this invoice for?</span>
         </div>
-        <%= form.text_field :name, placeholder: "e.g. Engineering hours (Jun 1–15)", required: true %>
+        <%= form.text_field :name, placeholder: "e.g. Engineering hours", required: true %>
+      </div>
+
+      <div class="menu__divider my-0"></div>
+
+      <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+        <div>
+          <%= form.label :start_date, "Period" %>
+          <span class="muted block">When was this work done?</span>
+        </div>
+        <div
+          data-controller="date-range-picker"
+          data-date-range-picker-mode-value="popover"
+          data-date-range-picker-required-value="true"
+          data-date-range-picker-initial-start-value="<%= @invoice.start_date&.iso8601 %>"
+          data-date-range-picker-initial-end-value="<%= @invoice.end_date&.iso8601 %>"
+          data-date-range-picker-min-value="<%= @position.start_date&.iso8601 %>"
+          data-date-range-picker-max-value="<%= @position.end_date&.iso8601 %>"
+          data-date-range-picker-name-start-value="<%= form.field_name(:start_date) %>"
+          data-date-range-picker-name-end-value="<%= form.field_name(:end_date) %>"
+          data-date-range-picker-id-start-value="<%= form.field_id(:start_date) %>"
+          data-date-range-picker-id-end-value="<%= form.field_id(:end_date) %>"></div>
       </div>
 
       <div class="menu__divider my-0"></div>
@@ -41,15 +71,15 @@
           <%= form.label :description, "Notes" %>
           <span class="muted block">Optional details</span>
         </div>
-        <%= form.text_area :description, rows: 2, placeholder: "Anything the organizer or HCB should know" %>
+        <%= form.text_area :description, rows: 2, placeholder: (@on_behalf ? "Anything HCB should know" : "Anything the organizer or HCB should know") %>
       </div>
 
       <div class="menu__divider my-0"></div>
 
-      <%= render "events/transfers/attach_receipt", form:, required: true,
+      <%= render "events/transfers/attach_receipt", form:, event: @position.event, required: true,
             label: "Invoice or timesheet", hint: "Attach an invoice, timesheet, or other supporting document" %>
     </div>
 
-    <%= form.submit "Submit invoice", class: "btn bg-success w-full" %>
+    <%= form.submit (@on_behalf ? "Upload & approve invoice" : "Submit invoice"), class: "btn bg-success w-full" %>
   <% end %>
 <% end %>
