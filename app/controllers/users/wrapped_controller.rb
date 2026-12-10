@@ -35,6 +35,7 @@ module Users
         @user = User.find_by(email: params[:user_email])
       end
       @user ||= current_user
+      spending_by_merchant = Metric::User::SpendingByMerchant.from(@user)
 
       @data = {
         individual: {
@@ -51,7 +52,8 @@ module Users
           words: Metric::User::Words.from(@user).metric.first(20).to_h.keys, # needs a format change to an array (rn it's a has)
           spendingByLocation: Metric::User::SpendingByLocation.from(@user).metric, # needs a format change on the React-side, should match spendingByCat format
           spendingByCategory: Metric::User::SpendingByCategory.from(@user).metric,
-          spendingByMerchant: Metric::User::SpendingByMerchant.from(@user).metric,
+          spendingByMerchant: spending_by_merchant.metric,
+          topMerchant: spending_by_merchant.top_merchant, # { name:, icon: (an SVG, or nil) }
           cardGrantCount: Metric::User::CardGrantCount.from(@user).metric,
           cardGrantAmount: Metric::User::CardGrantAmount.from(@user).metric,
           reimbursementCount: Metric::User::ReimbursementCount.from(@user).metric,
