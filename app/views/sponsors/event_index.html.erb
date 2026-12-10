@@ -1,0 +1,65 @@
+<% title "Contacts for #{@event.name}" %>
+<% page_md %>
+<%= render "events/nav", selected: :invoices %>
+
+<h1 class="heading border-0 mb-2">
+  <span class="flex items-center">
+    Contacts
+    <%= badge_for @sponsors.total_count, class: "bg-muted" %>
+  </span>
+</h1>
+
+<% if @sponsors.total_count > 0 || params[:q].present? %>
+  <%= form_with(model: false, local: true, method: :get) do |form| %>
+    <%= render "events/filters/search", form: %>
+  <% end %>
+<% end %>
+
+<% if @sponsors.total_count > 0 %>
+  <article class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Invoices</th>
+          <th>Last invoiced</th>
+          <th style="text-align: right;" class="tooltipped tooltipped--s" aria-label="Excludes voided invoices and archived unpaid invoices, like the total on the invoices page">Total invoiced</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+
+      <tbody>
+        <% @sponsors.each do |sponsor| %>
+          <tr class="clickable">
+            <td>
+              <strong><%= sponsor.name %></strong>
+              <span class="block text-sm muted"><%= sponsor.contact_email %></span>
+            </td>
+            <td><%= @invoice_counts.fetch(sponsor.id, 0) %></td>
+            <td>
+              <% if (last_invoiced_at = @last_invoiced_at[sponsor.id]) %>
+                <%= format_date last_invoiced_at %>
+              <% else %>
+                <span class="muted">Never</span>
+              <% end %>
+            </td>
+            <td style="text-align: right;">
+              <%= render_money @invoiced_totals.fetch(sponsor.id, 0) %>
+              <%= link_to "", sponsor_path(sponsor), class: "stretched-link", "aria-label": "View #{sponsor.name}" %>
+            </td>
+            <td style="text-align: right;">
+              <% if policy(sponsor).edit? %>
+                <%= link_to "Edit", edit_sponsor_path(sponsor), class: "btn btn-small bg-info pointer-events-auto" %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </article>
+  <%= paginate @sponsors %>
+<% elsif params[:q].present? %>
+  <%= blankslate "No contacts match \"#{params[:q]}\"" %>
+<% else %>
+  <%= blankslate "No contacts yet. They'll appear here after you send your first invoice." %>
+<% end %>

@@ -32,8 +32,10 @@
 #  creator_id                :bigint
 #  event_id                  :bigint
 #  increase_id               :text
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  processor_id              :bigint
+#  reversal_column_id        :text
 #
 # Indexes
 #
@@ -42,14 +44,18 @@
 #  index_ach_transfers_on_creator_id            (creator_id)
 #  index_ach_transfers_on_event_id              (event_id)
 #  index_ach_transfers_on_increase_id           (increase_id) UNIQUE
+#  index_ach_transfers_on_ledger_id             (ledger_id)
 #  index_ach_transfers_on_payment_recipient_id  (payment_recipient_id)
 #  index_ach_transfers_on_processor_id          (processor_id)
+#  index_ach_transfers_on_reversal_column_id    (reversal_column_id) UNIQUE
 #  index_ach_transfers_on_routing_number_bidx   (routing_number_bidx)
+#  index_ach_transfers_on_updated_at            (updated_at)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (creator_id => users.id)
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #
 class AchTransfer < ApplicationRecord
   # Column caps the ACH transfer `description` field at 255 characters.
@@ -64,6 +70,15 @@ class AchTransfer < ApplicationRecord
   def self.truncate_payment_for(payment_for)
     payment_for&.truncate(PAYMENT_FOR_MAX_LENGTH)
   end
+
+  # The reasons Column accepts for reversing an ACH credit, with how they read
+  # to an admin. https://docs.column.com/api/ach-transfer/reverse-an-ach-transfer/
+  REVERSAL_REASONS = {
+    "duplicated_entry"           => "Duplicate of another transfer",
+    "incorrect_amount"           => "Incorrect amount",
+    "incorrect_receiver_account" => "Incorrect recipient account",
+    "credit_later_than_intended" => "Sent later than intended",
+  }.freeze
 
   has_paper_trail skip: [:account_number, :routing_index] # ciphertext columns will still be tracked
   has_encrypted :account_number
@@ -95,9 +110,14 @@ class AchTransfer < ApplicationRecord
   tracked owner: proc { |controller, record| record.creator || controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :creator, class_name: "User", optional: true
   belongs_to :processor, class_name: "User", optional: true
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
 
   validates :amount, numericality: { greater_than: 0, message: "must be greater than 0" }
 
@@ -310,11 +330,32 @@ class AchTransfer < ApplicationRecord
     mark_rejected!
   end
 
-  # reason must be listed on https://column.com/docs/api/#ach-transfer/reverse
-  def reverse!(reason)
-    raise ArgumentError, "must have been sent" unless column_id
+  def reversed?
+    reversal_column_id.present?
+  end
 
-    ColumnService.post "/transfers/ach/#{column_id}/reverse", reason:, idempotency_key: "reverse_#{self.id}"
+  # Column reverses an outgoing ACH transfer at most once, and only within
+  # five banking days of its settlement. Realtime transfers use another rail
+  # with no reversals. https://docs.column.com/ach/reversals/
+  def may_reverse?
+    deposited? && column_id.present? && !realtime? && !reversed?
+  end
+
+  # Pulls the deposited funds back from the recipient. Column sends the
+  # reversal as a separate ACH transfer, so its id is kept to recognize the
+  # funds as this transfer's when they land (CanonicalTransaction#linked_object_v2).
+  # Column keeps the original transfer settled, and so does HCB.
+  def reverse!(reason, description: nil, processed_by: nil)
+    raise ArgumentError, "only a deposited ACH transfer can be reversed" unless may_reverse?
+    raise ArgumentError, "unknown reversal reason: #{reason.inspect}" unless REVERSAL_REASONS.key?(reason)
+
+    reversal = ColumnService.post(
+      "/transfers/ach/#{column_id}/reverse",
+      { reason:, description: self.class.truncate_payment_for(description.presence), idempotency_key: "reverse_#{id}" }.compact
+    )
+
+    update!(reversal_column_id: reversal["id"])
+    create_activity(key: "ach_transfer.reversed", owner: processed_by, parameters: { reason: })
   end
 
   def approve!(processed_by = nil, send_realtime: false)
@@ -405,6 +446,10 @@ class AchTransfer < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   def scheduled_on_must_be_in_the_future
     if scheduled_on.present? && scheduled_on.before?(Date.today)

@@ -34,6 +34,7 @@
 #  index_reimbursement_reports_on_invited_by_id                  (invited_by_id)
 #  index_reimbursement_reports_on_legal_entity_payout_method_id  (legal_entity_payout_method_id)
 #  index_reimbursement_reports_on_reviewer_id                    (reviewer_id)
+#  index_reimbursement_reports_on_updated_at                     (updated_at)
 #  index_reimbursement_reports_on_user_id                        (user_id)
 #
 # Foreign Keys
@@ -333,7 +334,7 @@ module Reimbursement
     end
 
     def team_review_required?
-      user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.users.size > 1)
+      user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
     end
 
     def reviewer_selectable?
@@ -363,7 +364,9 @@ module Reimbursement
     end
 
     def expenses_missing_category
-      expenses.where.not(type: Reimbursement::Expense::Fee.name).where(category: nil)
+      # Fees are always bank fees (Reimbursement::Expense::Fee overrides the
+      # slug in Ruby), so the column alone can't tell them apart from uncategorized expenses.
+      expenses.where.not(type: Reimbursement::Expense::Fee.name).where(transaction_category_slug: nil)
     end
 
     def missing_categories?
@@ -486,6 +489,24 @@ module Reimbursement
       end
 
       wise_transfer
+    end
+
+    # Whether a failed payout can be sent again by settling its holding so the
+    # nightly job picks it up. A removed (archived) method is treated like a
+    # missing one: the report still points at it until the user saves new
+    # payout info, and the nightly job would otherwise pay out to it.
+    #
+    # This diverges from Reimbursement::ReportsController#retry on purpose:
+    # Wise payouts are retryable (resaving Wise info resubmits them through
+    # the nightly job like any other method), but the admin "Retry payout"
+    # button isn't allowed for them yet, so the controller refuses Wise on
+    # top of these checks rather than this method claiming Wise reports
+    # can't be retried.
+    def retryable?
+      return false unless payout_holding&.failed?
+      return false if payout_method.blank? || payout_method.unsupported? || payout_method.archived?
+
+      true
     end
 
     private

@@ -61,6 +61,7 @@ $palette: (
 }
 
 :root {
+  --table-border: rgba(0, 0, 0, 0.0625);
   --shadow-border: inset 0 0 0 0.5px rgba(0, 0, 0, 0.125);
   --shadow-border-xs: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
   --shadow-xs: 0 2px 2px rgba(0, 0, 0, 0.02);
