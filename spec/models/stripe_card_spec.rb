@@ -196,6 +196,20 @@ RSpec.describe StripeCard, type: :model do
       expect(PublicActivity::Activity.where(trackable: card).sole).to have_attributes(key: "stripe_card.cancelled", owner: manager)
     end
 
+    it "cancels a card's grant as whoever cancelled the card" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      allow_any_instance_of(CardGrant).to receive(:zero!)
+      card_grant = create(:card_grant)
+      card = card_grant.stripe_card
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "canceled"
+        c
+      end
+      expect_any_instance_of(CardGrant).to receive(:cancel!).with(manager).and_call_original
+
+      card.cancel!(canceled_by: manager)
+    end
+
     it "credits whoever cancelled a grant on its card's cancellation" do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)
       allow_any_instance_of(CardGrant).to receive(:zero!)
