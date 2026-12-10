@@ -53,6 +53,26 @@ RSpec.describe "My activities", type: :request do
       expect(stream_inside_frame).to eq(signed_name(admin, "activities"))
     end
 
+    it "subscribes an auditor viewing everyone to the admin activities stream" do
+      auditor = create(:user, :make_auditor)
+      sign_in_with(auditor)
+      cookies[:admin_activities] = "everyone"
+
+      get my_activities_path
+
+      expect(stream_inside_frame).to eq(signed_name(auditor, "admin_activities"))
+    end
+
+    it "subscribes an admin pretending not to be one to their own activities stream" do
+      admin = create(:user, :make_admin, pretend_is_not_admin: true)
+      sign_in_with(admin)
+      cookies[:admin_activities] = "everyone"
+
+      get my_activities_path
+
+      expect(stream_inside_frame).to eq(signed_name(admin, "activities"))
+    end
+
     it "ignores the admin activities cookie for non-admins" do
       user = create(:user)
       sign_in_with(user)
