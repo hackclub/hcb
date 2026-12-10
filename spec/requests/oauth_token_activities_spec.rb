@@ -92,6 +92,15 @@ RSpec.describe "OAuth token activities", type: :request do
       expect(token_activities.sole).to have_attributes(owner: user, recipient: user, trackable: ApiToken.sole)
     end
 
+    it "still issues the token when the activity can't be logged" do
+      allow_any_instance_of(ApiToken).to receive(:create_authorized_activity).and_raise(ActiveRecord::RecordNotFound)
+
+      tokens = authorize_with_code
+
+      expect(tokens).to include("access_token")
+      expect(token_activities).to be_empty
+    end
+
     it "doesn't log refreshes" do
       tokens = authorize_with_code
 
