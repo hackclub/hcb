@@ -1,0 +1,32 @@
+<%= turbo_frame_tag :admin_details_payments do %>
+  <h3 class="mb2 mt1">Payments received</h3>
+  <% if @payments.present? %>
+    <div class="overflow-x-auto">
+      <table>
+        <tr>
+          <th>Date</th>
+          <th>Organization</th>
+          <th>Recipient</th>
+          <th>Purpose</th>
+          <th>Amount</th>
+          <th class="text-right">Status</th>
+          <th><%# view link %></th>
+        </tr>
+        <% @payments.each do |payment| %>
+          <tr>
+            <td><%= format_date payment.created_at %></td>
+            <td><%= link_to payment.event.name, event_path(payment.event), data: { turbo_frame: "_top" } %></td>
+            <td><%= payment.payee.display_name %></td>
+            <td><%= payment.purpose %></td>
+            <td><%= render_money payment.amount %></td>
+            <td class="text-right"><span class="badge ml-0 bg-<%= payment.state_color %>"><%= payment.state_text %></span></td>
+            <td><%= link_to "View", payment_path(payment), data: { turbo_frame: "_top" } %></td>
+          </tr>
+        <% end %>
+      </table>
+    </div>
+    <%= paginate @payments %>
+  <% else %>
+    <%= blankslate "No payments received" %>
+  <% end %>
+<% end %>
