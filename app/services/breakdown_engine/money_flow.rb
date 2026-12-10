@@ -30,20 +30,29 @@ module BreakdownEngine
     # breakdown short enough to read in its tooltip
     MAX_NODES = 12
     MIN_SHARE = 0.01
+    # The expanded chart has room for far more, so it folds only the slivers
+    # too thin to see
+    DETAILED_MAX_NODES = 40
+    DETAILED_MIN_SHARE = 0.001
 
     def initialize(event, start_date: nil, end_date: Time.current)
       @event = event
       @start_date = start_date
       @end_date = end_date
-      # What each "Other" node folded, by node name, for its tooltip
-      @breakdowns = {}
     end
 
     # Money in is broken down by what it came from (the linked object type),
     # money out by what it was spent on (the transaction category). Each side
     # sums every item flowing that way, so the two sides add up to the money
     # in and money out totals shown above the chart.
-    def run
+    #
+    # `detailed: true` folds far less into each "Other" node, for the expanded
+    # chart. Run both on one instance and the queries behind them run once.
+    def run(detailed: false)
+      # What each "Other" node folded, by node name, for its tooltip
+      @breakdowns = {}
+      @max_nodes, @min_share = detailed ? [DETAILED_MAX_NODES, DETAILED_MIN_SHARE] : [MAX_NODES, MIN_SHARE]
+
       cents_by_source = Hash.new(0)
       income_totals.each do |linked_object_type, amount_cents|
         cents_by_source[LABELS_BY_TYPE.fetch(linked_object_type, "Other")] += amount_cents
@@ -89,11 +98,11 @@ module BreakdownEngine
     end
 
     def gross_totals
-      { money_in_cents: money_in.sum(:amount_cents), money_out_cents: -money_out.sum(:amount_cents) }
+      @gross_totals ||= { money_in_cents: money_in.sum(:amount_cents), money_out_cents: -money_out.sum(:amount_cents) }
     end
 
     def income_totals
-      money_in.group(:linked_object_type).sum(:amount_cents)
+      @income_totals ||= money_in.group(:linked_object_type).sum(:amount_cents)
     end
 
     # One ledger query per category, matching the ledger page's category
@@ -102,13 +111,15 @@ module BreakdownEngine
     # one whose two transactions disagree counts under both. Whatever the
     # categories don't account for is uncategorized.
     def expense_totals
-      categorized = TransactionCategory.pluck(:slug).index_with do |slug|
-        -money_out({ category: slug }).sum(:amount_cents)
-      end.select { |_, cents| cents.positive? }
+      @expense_totals ||= begin
+        categorized = TransactionCategory.pluck(:slug).index_with do |slug|
+          -money_out({ category: slug }).sum(:amount_cents)
+        end.select { |_, cents| cents.positive? }
 
-      uncategorized = -money_out.sum(:amount_cents) - categorized.values.sum
-      categorized[nil] = uncategorized if uncategorized.positive?
-      categorized
+        uncategorized = -money_out.sum(:amount_cents) - categorized.values.sum
+        categorized[nil] = uncategorized if uncategorized.positive?
+        categorized
+      end
     end
 
     # Where the money in the internal transfer category went, by destination
@@ -123,16 +134,8 @@ module BreakdownEngine
       total_cents = expenses[label]
       return {} unless total_cents
 
-      shown_name = Arel.sql("CASE WHEN events.is_public AND events.hidden_at IS NULL THEN events.name END")
-
       cents_by_destination = Hash.new(0)
-      money_out({ category: INTERNAL_TRANSFER_SLUG })
-        .where(linked_object_type: "Disbursement::Outgoing")
-        .joins("INNER JOIN disbursements ON disbursements.id = ledger_items.linked_object_id")
-        .joins("INNER JOIN events ON events.id = disbursements.event_id")
-        .group(shown_name)
-        .sum("ledger_items.amount_cents")
-        .each { |name, amount_cents| cents_by_destination[name || "Other"] -= amount_cents }
+      internal_transfer_totals.each { |name, amount_cents| cents_by_destination[name || "Other"] -= amount_cents }
 
       # Whatever isn't a named destination, so the level adds up to the category
       named_cents = cents_by_destination.except("Other").values.sum
@@ -140,6 +143,19 @@ module BreakdownEngine
       cents_by_destination["Other"] = total_cents - named_cents if total_cents > named_cents
 
       { label => consolidate(cents_by_destination, other_label: "Other organizations") }
+    end
+
+    def internal_transfer_totals
+      @internal_transfer_totals ||= begin
+        shown_name = Arel.sql("CASE WHEN events.is_public AND events.hidden_at IS NULL THEN events.name END")
+
+        money_out({ category: INTERNAL_TRANSFER_SLUG })
+          .where(linked_object_type: "Disbursement::Outgoing")
+          .joins("INNER JOIN disbursements ON disbursements.id = ledger_items.linked_object_id")
+          .joins("INNER JOIN events ON events.id = disbursements.event_id")
+          .group(shown_name)
+          .sum("ledger_items.amount_cents")
+      end
     end
 
     def build_graph(income, expenses, destinations_by_expense = {})
@@ -174,7 +190,7 @@ module BreakdownEngine
       sorted = cents_by_label.sort_by { |label, cents| [label == "Other" ? 1 : 0, -cents] }
 
       kept, folded = sorted.partition.with_index do |(label, cents), i|
-        label != "Other" && i < MAX_NODES - 1 && cents >= total * MIN_SHARE
+        label != "Other" && i < @max_nodes - 1 && cents >= total * @min_share
       end
 
       # An "Other" node hiding a single named thing says less than its name would

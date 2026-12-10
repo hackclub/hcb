@@ -15,7 +15,16 @@
         </div>
       </div>
     <% else %>
-      <h3 class="mt-0 px-0 sm:mt-2 mb-2">Flow</h3>
+      <%# One source flowing to one destination (e.g. Donations → org → Balance) says nothing the totals don't %>
+      <% show_chart = money_flow[:nodes].size > 3 %>
+      <div class="flex items-center justify-between gap-2 mt-0 sm:mt-2 mb-2">
+        <h3 class="m-0 px-0">Flow</h3>
+        <% if show_chart %>
+          <button type="button" class="pop muted" data-modal="money_flow_expanded" aria-label="Expand money flow" title="Expand">
+            <%= inline_icon "expand", size: 28 %>
+          </button>
+        <% end %>
+      </div>
       <% net_cents = money_flow[:money_in_cents] - money_flow[:money_out_cents] %>
       <% format_cents = ->(cents) { "#{"−" if cents.negative?}#{render_money(cents.abs)}" } %>
       <div class="flex flex-wrap items-end gap-x-10 gap-y-3 mb-4">
@@ -36,9 +45,20 @@
           <% end %>
         </div>
       </div>
-      <%# One source flowing to one destination (e.g. Donations → org → Balance) says nothing the totals don't %>
-      <% if money_flow[:nodes].size > 3 %>
+      <% if show_chart %>
         <%= react_component "home/MoneyFlow", { data: money_flow.slice(:nodes, :links) }, { camelize_props: false } %>
+
+        <%= modal "Money flow", id: "money_flow_expanded", size: :huge do %>
+          <p class="muted mt-0 mb-4">
+            <%= start_date ? "#{start_date.strftime("%b %-d, %Y")} – #{(end_date || Date.current).strftime("%b %-d, %Y")}" : "All time" %>
+          </p>
+          <%# With this many nodes, a phone-width chart would squeeze every label, so it scrolls sideways instead %>
+          <div class="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+            <div class="min-w-[760px]">
+              <%= react_component "home/MoneyFlow", { data: money_flow[:detailed] || money_flow.slice(:nodes, :links), expanded: true }, { camelize_props: false } %>
+            </div>
+          </div>
+        <% end %>
       <% end %>
     <% end %>
   </div>

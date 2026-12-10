@@ -158,6 +158,36 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(result[:nodes].find { |node| node[:name] == "Other spending" }[:breakdown]).to eq([{ name: "Food / fun", value: 5.0 }, { name: "Prizes", value: 3.0 }])
   end
 
+  describe "detailed" do
+    before do
+      add_item("Invoice", 10_000_00)
+      add_item("CardCharge", -5_000_00, settled: "travel")
+      add_item("CardCharge", -50_00, settled: "food-fun")
+      add_item("CardCharge", -30_00, settled: "prizes")
+      add_item("CardCharge", -2_00, settled: "rent")
+      add_item("CardCharge", -1_00, settled: "venue")
+    end
+
+    it "breaks out categories the regular chart folds, folding only those under 0.1%" do
+      result = run(detailed: true)
+
+      expect(node_names(result, "expense")).to eq(["Travel", "Food / fun", "Prizes", "Other spending"])
+      expect(result[:nodes].find { |node| node[:name] == "Other spending" }[:breakdown]).to eq([{ name: "Rent", value: 2.0 }, { name: "Venue", value: 1.0 }])
+    end
+
+    it "runs alongside the regular chart on one instance without mixing their breakdowns" do
+      engine = described_class.new(event)
+
+      regular = engine.run
+      detailed = engine.run(detailed: true)
+
+      expect(node_names(regular, "expense")).to eq(["Travel", "Other spending"])
+      expect(regular[:nodes].find { |node| node[:name] == "Other spending" }[:breakdown].size).to eq(4)
+      expect(detailed[:nodes].find { |node| node[:name] == "Other spending" }[:breakdown].size).to eq(2)
+      expect(detailed.except(:nodes, :links)).to eq(regular.except(:nodes, :links))
+    end
+  end
+
   it "keeps a lone small source under its own name" do
     add_item("Invoice", 1_000_00)
     add_item("Donation", 10_00)
