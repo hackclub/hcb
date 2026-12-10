@@ -512,14 +512,7 @@ class Ledger
     end
 
     def calculate_receipt_required
-      amount_cents < 0 && primary_ledger&.receipt_required? && !linked_object_type.in?(["Disbursement::Outgoing", "Reimbursement::ExpensePayout", "StripeServiceFee", "BankFee", "FeeReimbursementGroup"]) && !gusto_debit? && !payment_payout?
-    end
-
-    # Payments, like HCB transfers, don't require a receipt. A payment is paid
-    # out through a transfer (ACH, check, wire or Wise) that belongs to one of
-    # its attempts, and that transfer is the item's linked object.
-    def payment_payout?
-      linked_object.respond_to?(:payment_attempt) && linked_object.payment_attempt.present?
+      amount_cents < 0 && primary_ledger&.receipt_required? && !linked_object_type.in?(["Disbursement::Outgoing", "Reimbursement::ExpensePayout", "StripeServiceFee", "BankFee", "FeeReimbursementGroup"]) && !gusto_debit?
     end
 
     # Gusto pulls payroll straight from an organization's account number, so

@@ -641,9 +641,6 @@ class HcbCode < ApplicationRecord
 
     return false unless event&.plan&.receipt_required?
 
-    # Payments, like HCB transfers, don't require a receipt.
-    return false if ledger_item&.payment_payout?
-
     return true if [:card_charge, :card_force_capture, :ach, :check, :increase_check, :paypal_transfer, :wire, :wise_transfer].include?(type)
 
     # This HcbCode is likely revenue (e.g. donation, invoice, etc.) so receipts are not required

@@ -172,9 +172,8 @@ class Payment < ApplicationRecord
     create_payment_attempt!
   end
 
-  # Like HCB transfers, payments don't require a receipt.
   def receipt_required?
-    false
+    true
   end
 
   def marked_no_or_lost_receipt_at
