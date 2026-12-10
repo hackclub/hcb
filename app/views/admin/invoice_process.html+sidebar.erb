@@ -7,6 +7,10 @@
       <span class="text-[1.75rem] font-bold leading-[1.1] tabular-nums"><%= render_money invoice.item_amount %></span>
       <span class="badge <%= invoice_state_badge(invoice) %> ml-0"><%= invoice.state_text %></span>
       <span class="flex-grow"></span>
+      <%= link_to invoice_path(invoice), class: "btn btn-small bg-muted flex-shrink-0", target: "_top" do %>
+        <%= inline_icon "payment-docs" %>
+        Invoice page
+      <% end %>
       <% hosted_invoice_url = external_url(invoice.hosted_invoice_url) %>
       <% if hosted_invoice_url %>
         <%= link_to hosted_invoice_url, class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
@@ -32,7 +36,7 @@
         <%= render "admin/review_fact", label: "Sponsor", value: invoice.sponsor.name %>
         <%= render "admin/review_fact", label: "Due", value: format_date(invoice.due_date) %>
         <%= render "admin/review_fact", label: "Sent", value: format_datetime(invoice.created_at) %>
-        <%= render "admin/review_fact", label: "Sent by", value: user_mention(invoice.creator) %>
+        <%= render "admin/review_fact", label: "Sent by", value: safe_join([user_mention(invoice.creator), mail_to(invoice.creator.email)], " ") %>
 
         <% if invoice.amount_paid.present? && invoice.amount_paid != invoice.item_amount %>
           <%= render "admin/review_fact", label: "Amount paid", value: render_money(invoice.amount_paid) %>
@@ -67,7 +71,7 @@
           <div class="field">
             <%= form.label :reason, "Reason" %>
             <span class="block text-sm muted leading-snug">How was this invoice actually paid?</span>
-            <%= form.text_field :reason, placeholder: "Paid by check #1234, deposited Jul 22", required: true %>
+            <%= form.text_field :reason, placeholder: "Paid by check #1234, deposited Jul 22" %>
           </div>
 
           <div class="field">

@@ -4,7 +4,9 @@
 <% hcb_code = transfer.local_hcb_code %>
 <% state, state_badge = if transfer.pending?
                           ["Pending review", "bg-pending"]
-                        elsif transfer.rejected? || transfer.failed?
+                        elsif transfer.rejected?
+                          ["Rejected", "bg-error"]
+                        elsif transfer.failed?
                           ["Failed", "bg-error"]
                         else
                           [transfer.aasm.current_state.to_s.humanize, "bg-muted"]

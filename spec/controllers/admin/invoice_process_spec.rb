@@ -47,6 +47,24 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).not_to include("HCB Admin")
     end
 
+    it "links the invoice page and shows the sender's email, like the old screen" do
+      invoice = stub_invoice
+
+      get :invoice_process, params: { id: 7 }
+
+      expect(response.body).to include(%(href="#{invoice_path(invoice)}"))
+      expect(response.body).to include(invoice.creator.email)
+    end
+
+    it "lets the mark-paid reason stay blank, as before" do
+      stub_invoice
+
+      get :invoice_process, params: { id: 7 }
+
+      reason = Nokogiri::HTML(response.body).at_css("input[name=reason]")
+      expect(reason["required"]).to be_nil
+    end
+
     it "offers no action once the invoice is settled" do
       stub_invoice(status: "paid")
 
