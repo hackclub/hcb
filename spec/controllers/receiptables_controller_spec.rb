@@ -165,6 +165,31 @@ RSpec.describe ReceiptablesController do
       expect(hcb_code.receipts.sole).to be_lost_receipt_statement
     end
 
+    it "uses the user's preferred name on the form and accepts signing with preferred or legal name" do
+      user = create(:user, full_name: "Jordan Rivera", preferred_name: "Jordy")
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      get(:lost_receipt, params: base_params.merge(continue: 1))
+      document = Nokogiri::HTML.fragment(response.body)
+      signature_input = document.at_css('input[name="lost_receipt_statement[signer_name]"]')
+      expect(signature_input["placeholder"]).to eq("Jordy")
+      expect(JSON.parse(signature_input["data-names"])).to eq(["Jordy", "Jordan Rivera"])
+      expect(document.at_css("#signature-error").text).to eq("The name on your HCB account is Jordy.")
+
+      post(:mark_no_or_lost, params: base_params.merge(lost_receipt_statement: details.merge(signer_name: "Jordy")))
+      expect(hcb_code.receipts.sole).to be_lost_receipt_statement
+    end
+
+    it "allows a user with a preferred name to sign with their legal name instead" do
+      user = create(:user, full_name: "Jordan Rivera", preferred_name: "Jordy")
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      post(:mark_no_or_lost, params: base_params.merge(lost_receipt_statement: details.merge(signer_name: "Jordan Rivera")))
+      expect(hcb_code.receipts.sole).to be_lost_receipt_statement
+    end
+
     it "ignores an external return_to" do
       user = create(:user, full_name: "Alex Example")
       create(:organizer_position, user:, event:)

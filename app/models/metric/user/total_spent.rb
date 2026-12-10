@@ -29,6 +29,8 @@ class Metric
       include Subject
       include LedgerItems
 
+      # Metric::Hcb::SpendingByUser ranks users by this same total in SQL, so
+      # change both together.
       def calculate
         items_this_year.where(author_id: user.id, linked_object_type: SPENDING_TYPES).sum(:amount_cents) * -1
       end

@@ -29,10 +29,17 @@ class Metric
       include AppWide
       include LedgerItems
 
+      # Each user's spending, added up the same way as Metric::User::TotalSpent
+      # (the "you spent" number), so a user's rank always matches it.
+      # Disbursements aren't spending (see SPENDING_TYPES): they move money
+      # between organizations, and counting the people who request them ranked
+      # staff above everyone else. The system user isn't a person, so it's left
+      # out too.
       def calculate
         items_this_year.where(linked_object_type: SPENDING_TYPES)
-                       .where.not(author_id: nil)
+                       .where.not(author_id: [nil, ::User::SYSTEM_USER_ID])
                        .group(:author_id)
+                       .having(Arel.sql("#{AMOUNT_SPENT} > 0"))
                        .order(Arel.sql("#{AMOUNT_SPENT} DESC"))
                        .pluck(:author_id, Arel.sql(AMOUNT_SPENT))
                        .to_h { |user_id, spent| [user_id, spent.to_i] }

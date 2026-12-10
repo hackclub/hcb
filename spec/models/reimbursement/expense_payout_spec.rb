@@ -5,9 +5,8 @@ require "rails_helper"
 RSpec.describe Reimbursement::ExpensePayout, type: :model do
   let(:event) { create(:event) }
   let(:report) { create(:reimbursement_report, event:) }
-  let(:expense) { create(:reimbursement_expense, report:, memo: "Test expense") }
 
-  let!(:payout) do
+  def payout_for(expense)
     expense.update_column(:aasm_state, "approved")
     report.update_column(:aasm_state, "reimbursement_approved")
 
@@ -15,6 +14,9 @@ RSpec.describe Reimbursement::ExpensePayout, type: :model do
   end
 
   describe "#reverse!" do
+    let(:expense) { create(:reimbursement_expense, report:, memo: "Test expense") }
+    let!(:payout) { payout_for(expense) }
+
     let(:reverse_book_transfer) do
       [
         "/transfers/book",
@@ -71,6 +73,34 @@ RSpec.describe Reimbursement::ExpensePayout, type: :model do
 
       expect(payout.reverse!).to be(true)
       expect(payout.reload).to be_reversed
+    end
+  end
+
+  describe "the pending transaction's category" do
+    it "is the expense's transaction category" do
+      expense = create(:reimbursement_expense, report:, memo: "Flights", transaction_category_slug: "travel")
+
+      payout = payout_for(expense)
+
+      expect(payout.canonical_pending_transaction.category.slug).to eq("travel")
+      expect(payout.canonical_pending_transaction.category_mapping).to be_manual
+    end
+
+    it "is bank fees for a fee expense" do
+      expense = create(:reimbursement_expense, report:, memo: "Wire fee", type: "Reimbursement::Expense::Fee")
+
+      payout = payout_for(expense)
+
+      expect(payout.canonical_pending_transaction.category.slug).to eq("bank-fees")
+      expect(payout.canonical_pending_transaction.category_mapping).to be_automatic
+    end
+
+    it "is left unset when the expense has no category" do
+      expense = create(:reimbursement_expense, report:, memo: "Mystery")
+
+      payout = payout_for(expense)
+
+      expect(payout.canonical_pending_transaction.category).to be_nil
     end
   end
 end
