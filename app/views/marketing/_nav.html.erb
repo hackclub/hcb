@@ -9,9 +9,10 @@
       <%= image_tag "logo-#{logo_env}.svg", alt: "HCB", height: 30 %>
     </a>
 
+    <% on_funders = controller_name == "marketing" && action_name.start_with?("funder") %>
     <nav class="marketing-nav__links" aria-label="Primary">
       <a href="https://hackclub.com/fiscal-sponsorship">Fiscal sponsorship</a>
-      <a href="<%= funders_path %>" aria-current="page">For funders</a>
+      <a href="<%= funders_path %>" <%= 'aria-current="page"'.html_safe if on_funders %>>For funders</a>
     </nav>
 
     <div class="marketing-nav__actions">
@@ -23,7 +24,11 @@
         </a>
       <% else %>
         <a href="<%= auth_users_path %>" class="marketing-nav__login">Log in</a>
-        <a href="#talk-to-us" class="marketing-btn marketing-btn--sm marketing-btn--primary">Talk to our team</a>
+        <% if on_funders %>
+          <a href="#talk-to-us" class="marketing-btn marketing-btn--sm marketing-btn--primary">Talk to our team</a>
+        <% else %>
+          <a href="<%= apply_path %>" class="marketing-btn marketing-btn--sm marketing-btn--primary">Apply now</a>
+        <% end %>
       <% end %>
     </div>
   </div>

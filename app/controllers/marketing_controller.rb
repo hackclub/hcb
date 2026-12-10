@@ -1,19 +1,25 @@
 # frozen_string_literal: true
 
-# Public marketing landing pages (e.g. /for/funders).
+# Public marketing landing pages (e.g. /for/organizations, /for/funders).
 #
 # These pages are intentionally outside the authenticated app shell: they skip the
 # global sign-in requirement and Pundit authorization, render with the lightweight
 # "marketing" layout, and are safe to index. The page bodies are fully static — the
 # only dynamic behavior is the funder inquiry form, which emails the operations team.
 class MarketingController < ApplicationController
+  include MarketingStats
+
   skip_before_action :signed_in_user
   skip_before_action :redirect_to_onboarding
   skip_after_action :verify_authorized # not Pundit-managed
 
   invisible_captcha only: [:funder_inquiry], honeypot: :subtitle
 
-  after_action :allow_indexing, only: [:funders, :funders_faq]
+  after_action :allow_indexing, only: [:home, :funders, :funders_faq]
+
+  # When on, signed-out visitors to / see the HCB landing page (marketing#home) instead of
+  # being sent straight to the sign-in page. /for/organizations is always reachable for previewing.
+  HOME_FLAG = :hcb_landing_page
 
   # Gates just the "Funders on HCB" testimonials section, so the page can ship while we
   # await sign-off on the funder quotes. Enable once the quotes are approved.
@@ -28,11 +34,16 @@ class MarketingController < ApplicationController
   # When off, the page falls back to the original static comparison table and the FAQ subpage 404s.
   COMPARISON_FAQ_FLAG = :funders_landing_comparison_faq
 
-  FUNDER_STATS_CACHE_KEY = "marketing/funder_stats"
-
   # Minimum inquiry note length (after stripping). Low on purpose: a single sentence should
   # pass; it only filters out notes like "hi" that give the team nothing to go on.
   FUNDER_MESSAGE_MIN_LENGTH = 20
+
+  # General HCB landing page for organizations (also rendered at / for signed-out
+  # visitors when HOME_FLAG is on — see StaticPagesController#index).
+  def home
+    @stats = funder_stats
+    @skip_layout_og_tags = true # page provides its own meta
+  end
 
   def funders
     @stats = funder_stats
@@ -88,46 +99,6 @@ class MarketingController < ApplicationController
   end
 
   private
-
-  # Headline figures for the funders page, computed live and cached so the page never
-  # runs heavy aggregates inline.
-  #
-  # TODO(stats): confirm the exact scopes/formatting with the team before launch, and
-  # wire `countries` to a real source (currently a placeholder).
-  def funder_stats
-    Rails.cache.fetch(FUNDER_STATS_CACHE_KEY, expires_in: 12.hours) do
-      {
-        moved: humanized_money(CanonicalTransaction.included_in_stats.sum("ABS(amount_cents)")),
-        organizations: humanized_count(Event.not_omitted.not_hidden.not_demo_mode.approved.count),
-        countries: "40+", # TODO(stats): compute from a real country source
-        founded: "2018",
-      }
-    end
-  end
-
-  # Floors to a round figure so the trailing "+" is always truthful (e.g. "$143M+").
-  def humanized_money(cents)
-    dollars = cents.to_i / 100
-
-    if dollars >= 1_000_000_000
-      "$#{(dollars / 100_000_000) / 10.0}B+"
-    elsif dollars >= 1_000_000
-      "$#{dollars / 1_000_000}M+"
-    elsif dollars >= 1_000
-      "$#{dollars / 1_000}K+"
-    else
-      "$#{dollars}"
-    end
-  end
-
-  # Floors a count to two significant figures (e.g. 5_234 -> "5,200+").
-  def humanized_count(count)
-    return count.to_s if count < 1_000
-
-    unit = 10**(Math.log10(count).floor - 1)
-    floored = (count / unit) * unit
-    "#{ActiveSupport::NumberHelper.number_to_delimited(floored)}+"
-  end
 
   def allow_indexing
     response.delete_header("X-Robots-Tag")

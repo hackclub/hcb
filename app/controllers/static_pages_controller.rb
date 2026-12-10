@@ -3,6 +3,8 @@
 require "net/http"
 
 class StaticPagesController < ApplicationController
+  include MarketingStats
+
   skip_after_action :verify_authorized # do not force pundit
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
@@ -15,7 +17,11 @@ class StaticPagesController < ApplicationController
   def index
     return redirect_to first_index_path if current_user(allow_unverified: true)&.redirect_to_first_dashboard?
 
-    return redirect_to auth_users_path(require_reload: true, signup: params[:signup]) unless signed_in?
+    unless signed_in?
+      return render_landing_page if params[:signup].blank? && Flipper.enabled?(MarketingController::HOME_FLAG)
+
+      return redirect_to auth_users_path(require_reload: true, signup: params[:signup])
+    end
 
     @service = StaticPageService::Index.new(current_user:)
 
@@ -235,6 +241,15 @@ class StaticPagesController < ApplicationController
     render json: {
       event_id: nil
     }
+  end
+
+  private
+
+  # Signed-out visitors land on the public HCB landing page rather than the sign-in screen.
+  def render_landing_page
+    @stats = funder_stats
+    @skip_layout_og_tags = true # page provides its own meta
+    render "marketing/home", layout: "marketing"
   end
 
 end

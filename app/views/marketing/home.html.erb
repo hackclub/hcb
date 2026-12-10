@@ -1,0 +1,224 @@
+<% content_for :title, "HCB: the foundation for your nonprofit" %>
+
+<% content_for :head do %>
+  <% description = "HCB by Hack Club is a fiscal sponsor and financial platform for nonprofits. Raise tax-deductible donations, issue debit cards, pay people, and run your finances in the open." %>
+  <meta name="description" content="<%= description %>">
+  <link rel="canonical" href="<%= organizations_landing_url %>">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HCB">
+  <meta property="og:url" content="<%= organizations_landing_url %>">
+  <meta property="og:title" content="HCB: the foundation for your nonprofit">
+  <meta property="og:description" content="<%= description %>">
+  <meta property="og:image" content="<%= request.base_url %>/brand/hcb-icon-icon-original.png">
+  <meta name="twitter:card" content="summary">
+
+  <link rel="preconnect" href="https://assets.hackclub.com" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Bold.woff2" crossorigin>
+<% end %>
+
+<%# MOCKUP: copy adapted from hackclub.com/hcb. Confirm fees, numbers, and claims with the
+    HCB team before this ships to signed-out visitors (see MarketingController::HOME_FLAG). %>
+
+<%# ============================ HERO ============================ %>
+<section class="mk-hero">
+  <div class="mk-hero__bg" aria-hidden="true">
+    <div class="mk-hero__glow"></div>
+    <div class="mk-hero__ledger"></div>
+  </div>
+  <div class="mk-container mk-hero__inner">
+    <div class="mk-hero__copy">
+      <p class="mk-eyebrow">HCB by Hack Club</p>
+      <h1 class="mk-hero__title">The foundation for your nonprofit.</h1>
+      <p class="mk-hero__subtitle">
+        Skip the paperwork of starting a 501(c)(3). HCB is a fiscal sponsor and financial
+        platform that gives your project nonprofit status, a bank account, debit cards, and
+        a team of people to help, so you can get back to the work that matters.
+      </p>
+      <div class="mk-hero__cta mk-home__cta">
+        <a href="<%= apply_path %>" class="marketing-btn marketing-btn--primary marketing-btn--lg">Apply now</a>
+        <a href="<%= auth_users_path %>" class="marketing-btn marketing-btn--ghost marketing-btn--lg">Log in</a>
+      </div>
+      <p class="mk-home__fineprint">Free to apply. No startup costs. Most organizations are set up within days.</p>
+    </div>
+
+    <div class="mk-hero__media">
+      <figure class="mk-window">
+        <%= image_tag "https://cdn.hackclub.com/019e85ef-c890-772a-bf24-8252b544a015/image.png",
+              class: "mk-window__shot", width: 2624, height: 1640, decoding: "async",
+              alt: "An organization's real-time transaction feed on HCB" %>
+      </figure>
+    </div>
+  </div>
+
+  <div class="mk-container">
+    <dl class="mk-stats">
+      <div class="mk-stats__item">
+        <dt><%= @stats[:moved] %></dt><dd>moved through HCB</dd>
+      </div>
+      <div class="mk-stats__item">
+        <dt><%= @stats[:organizations] %></dt><dd>organizations</dd>
+      </div>
+      <div class="mk-stats__item">
+        <dt><%= @stats[:countries] %></dt><dd>countries</dd>
+      </div>
+      <div class="mk-stats__item">
+        <dt>501(c)(3)</dt><dd>since <%= @stats[:founded] %></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<%# ============================ WHAT YOU GET ============================ %>
+<section class="mk-section">
+  <div class="mk-container">
+    <div class="mk-section__head">
+      <p class="mk-eyebrow">Everything in one place</p>
+      <h2 class="mk-section__title">A nonprofit's whole back office, built in.</h2>
+      <p class="mk-lead">
+        Everything you need to raise money, spend it, and stay compliant, without hiring an
+        accountant or opening a bank account.
+      </p>
+    </div>
+
+    <ul class="mk-features">
+      <% [
+           ["support", "501(c)(3) status", "Operate under Hack Club's nonprofit status from day one. Donors get tax deductions; you skip the IRS paperwork."],
+           ["payment", "Donations", "A customizable donation page, recurring giving, and automatic tax receipts for every donor."],
+           ["card", "Debit cards", "Physical and virtual HCB cards for your whole team, with spending controls and receipt reminders."],
+           ["payment-docs", "Invoices & sponsorships", "Send invoices to sponsors and get paid by card, ACH, or check, all tracked automatically."],
+           ["payment-transfer", "Transfers & reimbursements", "Pay vendors by ACH, check, wire, or PayPal, and reimburse teammates for what they've spent."],
+           ["people-2", "Payroll & contractors", "Pay staff and contractors around the world, with the tax forms handled for you."],
+           ["view", "Transparency Mode", "Make your finances public in one click and show supporters exactly where their money goes."],
+           ["bank-account", "Account & routing numbers", "Receive wires and direct deposits straight into your organization's account."],
+           ["phone", "Mobile app", "Snap receipts, check balances, and manage cards on the go with HCB for iOS and Android."],
+         ].each do |icon, title, body| %>
+        <li class="mk-feature">
+          <span class="mk-feature__icon"><%= inline_icon icon, size: 28 %></span>
+          <h3><%= title %></h3>
+          <p><%= body %></p>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+</section>
+
+<%# ============================ HOW IT WORKS ============================ %>
+<section class="mk-section mk-section--alt">
+  <div class="mk-container">
+    <div class="mk-section__head">
+      <p class="mk-eyebrow">How it works</p>
+      <h2 class="mk-section__title">From idea to funded nonprofit, in days.</h2>
+    </div>
+    <ol class="mk-steps">
+      <li class="mk-step">
+        <span class="mk-step__num">1</span>
+        <h3>Apply</h3>
+        <p>Tell us about your project and your team. It takes about ten minutes.</p>
+      </li>
+      <li class="mk-step">
+        <span class="mk-step__num">2</span>
+        <h3>Get approved</h3>
+        <p>A real person reviews your application, usually within a few days.</p>
+      </li>
+      <li class="mk-step">
+        <span class="mk-step__num">3</span>
+        <h3>Start raising</h3>
+        <p>Share your donation page, invoice sponsors, and accept grants right away.</p>
+      </li>
+      <li class="mk-step">
+        <span class="mk-step__num">4</span>
+        <h3>Spend with confidence</h3>
+        <p>Issue cards, pay people, and let HCB handle the bookkeeping and taxes.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<%# ============================ WHO USES HCB (dark band) ============================ %>
+<section class="mk-section mk-dark">
+  <div class="mk-container">
+    <div class="mk-section__head">
+      <p class="mk-eyebrow mk-eyebrow--light">Who uses HCB</p>
+      <h2 class="mk-section__title">Built for builders, organizers, and dreamers.</h2>
+      <p class="mk-lead">
+        Thousands of organizations, from teenagers running their first hackathon to
+        open-source projects and research labs, run their finances on HCB.
+      </p>
+    </div>
+    <div class="mk-uses">
+      <article class="mk-use mk-use--wide">
+        <h3>Hackathons & events</h3>
+        <p>Raise sponsorships, buy pizza and prizes, and reimburse organizers, all with a
+          transparent ledger your sponsors can see.</p>
+      </article>
+      <article class="mk-use">
+        <h3>Open-source projects</h3>
+        <p>Accept tax-deductible donations and pay maintainers.</p>
+      </article>
+      <article class="mk-use">
+        <h3>Robotics & student teams</h3>
+        <p>Fund parts, travel, and competitions without a parent's bank account.</p>
+      </article>
+      <article class="mk-use">
+        <h3>Research & AI labs</h3>
+        <p>Receive grants and run programs before you incorporate.</p>
+      </article>
+      <article class="mk-use">
+        <h3>Community & mutual aid</h3>
+        <p>Collect and distribute funds for the people you serve.</p>
+      </article>
+    </div>
+    <p class="mk-home__directory">
+      <a href="https://hackclub.com/fiscal-sponsorship/directory">Browse organizations on HCB &rarr;</a>
+    </p>
+  </div>
+</section>
+
+<%# ============================ PRICING ============================ %>
+<section class="mk-section">
+  <div class="mk-container mk-narrow mk-trust">
+    <p class="mk-eyebrow">Simple pricing</p>
+    <%# TODO(content): confirm the current fee before launch. %>
+    <h2 class="mk-section__title">No startup costs. No monthly fees.</h2>
+    <p class="mk-lead">
+      HCB takes a flat 7% fee on revenue, which covers fiscal sponsorship, banking, cards,
+      bookkeeping, tax filings, and a support team that replies in hours, not weeks.
+      Spending, transfers, and card issuance are free.
+    </p>
+    <ul class="mk-badges">
+      <li>501(c)(3) nonprofit</li>
+      <li>Column N.A., Member FDIC</li>
+      <li><a href="https://github.com/hackclub/hcb">Open source</a></li>
+      <li><a href="<%= security_path %>">Security</a></li>
+    </ul>
+  </div>
+</section>
+
+<%# ============================ FUNDERS CROSS-LINK ============================ %>
+<section class="mk-section mk-section--alt">
+  <div class="mk-container mk-narrow mk-trust">
+    <p class="mk-eyebrow">Funding others?</p>
+    <h2 class="mk-section__title">Deploy capital as grants, in days.</h2>
+    <p class="mk-lead">
+      Foundations, companies, and individuals use HCB to send tax-deductible grants to
+      nonprofits and brand-new initiatives at any scale.
+    </p>
+    <p class="mk-faq__more">
+      <a class="marketing-btn marketing-btn--ghost" href="<%= funders_path %>">HCB for funders</a>
+    </p>
+  </div>
+</section>
+
+<%# ============================ FINAL CTA ============================ %>
+<section class="mk-section mk-cta">
+  <div class="mk-container mk-narrow mk-cta__inner">
+    <h2 class="mk-cta__title">Start your nonprofit today.</h2>
+    <p class="mk-lead">Apply in minutes and get set up in days. We'll be with you every step of the way.</p>
+    <div class="mk-home__cta mk-home__cta--center">
+      <a href="<%= apply_path %>" class="marketing-btn marketing-btn--primary marketing-btn--lg">Apply now</a>
+      <a href="https://help.hcb.hackclub.com" class="marketing-btn marketing-btn--ghost marketing-btn--lg">Read the docs</a>
+    </div>
+    <p class="mk-cta__brandline">HCB. The foundation for your nonprofit.</p>
+  </div>
+</section>
