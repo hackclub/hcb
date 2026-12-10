@@ -940,6 +940,33 @@ export default class extends Controller {
     window.location.href = url.toString()
   }
 
+  // The menu works on a copy of this picker outside the filter form, so the
+  // form's own fields would still hold the old dates when its Search button
+  // submits. Keep them, and the copy the menu clones next time, in step.
+  #syncFormAnchor() {
+    if (!this.hasFormAnchorValue) return
+    const form = document.getElementById(this.formAnchorValue)?.closest('form')
+    if (!form || form.contains(this.element)) return
+    const start = this.#formatDate(this.start)
+    const end = this.#formatDate(this.end)
+    for (const [name, value] of [
+      [this.nameStartValue, start],
+      [this.nameEndValue, end],
+    ]) {
+      form
+        .querySelectorAll(`[name="${CSS.escape(name)}"]`)
+        .forEach(input => (input.value = value))
+    }
+    form
+      .querySelectorAll(
+        `[data-date-range-picker-form-anchor-value="${CSS.escape(this.formAnchorValue)}"]`
+      )
+      .forEach(source => {
+        source.setAttribute('data-date-range-picker-initial-start-value', start)
+        source.setAttribute('data-date-range-picker-initial-end-value', end)
+      })
+  }
+
   #rangeKey() {
     return `${this.#formatDate(this.start)}/${this.#formatDate(this.end)}`
   }
@@ -949,6 +976,7 @@ export default class extends Controller {
   // (`date-range-picker:change->form#submit`). Filter menus have no calendar
   // to close, so it's on every pick, including a range's first click.
   #emitChange() {
+    this.#syncFormAnchor()
     if (this.#isOpen) return
     const range = this.#rangeKey()
     if (range === this.emittedRange) return
