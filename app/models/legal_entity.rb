@@ -168,10 +168,6 @@ class LegalEntity < ApplicationRecord
     update!(electronic_consent: consented, electronic_consent_at: Time.current)
   end
 
-  def electronic_consent?
-    electronic_consent == true
-  end
-
   def archive!
     update!(archived_at: Time.current)
   end

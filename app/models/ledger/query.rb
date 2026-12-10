@@ -55,7 +55,10 @@ class Ledger
     # given ledgers — an empty collection returns nothing, so a caller passing a
     # dynamically-empty set (e.g. an event with no card grants) can never leak
     # another organization's items.
-    def execute(ledgers: [], all_ledgers: false)
+    #
+    # preloads are added on top of the ones every ledger row needs (see below),
+    # for callers that render more than the item partial does.
+    def execute(ledgers: [], all_ledgers: false, preloads: [])
       results = apply_query(relation: Ledger::Item.all, query: @query_hash)
       results = results.strict_loading.where.not(ct_count: 0, cpt_count: 0)
 
@@ -71,9 +74,9 @@ class Ledger
       # Everything a ledger row renders: the item partial reads all of these per
       # item, so preloading them here is what keeps a ledger page's query count
       # flat in the number of rows. Callers that render something else (the API
-      # serializer wants canonical transactions and receipts) chain their own on
-      # top; callers that only aggregate pay nothing, since preloads don't fire
-      # until records are materialized.
+      # serializer wants canonical transactions and receipts) pass their own in
+      # preloads; callers that only aggregate pay nothing, since preloads don't
+      # fire until records are materialized.
       #
       # hcb_code is for ledger/_item's receipt affordances (receiptable id,
       # upload policy). Its event is no longer needed: the tag partials and
@@ -91,7 +94,7 @@ class Ledger
       # (EagerLoadPolymorphicError). It also costs one query per distinct
       # linked_object_type in the result, not one per row.
       results.order(self.class.pending_first.asc, datetime: :desc, created_at: :desc, id: :desc)
-             .preload(:author, :linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
+             .preload(:author, :linked_object, :tags, :hcb_code, { primary_ledger: [:event, { card_grant: :event }] }, *preloads)
     end
 
     # Pending items sort first regardless of datetime.

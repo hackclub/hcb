@@ -4,26 +4,27 @@
 #
 # Table name: reimbursement_expenses
 #
-#  id                      :bigint           not null, primary key
-#  aasm_state              :string           not null
-#  amount_cents            :integer          default(0), not null
-#  approved_at             :datetime
-#  category                :integer
-#  deleted_at              :datetime
-#  description             :text
-#  expense_number          :integer          not null
-#  memo                    :text
-#  type                    :string
-#  value                   :decimal(, )      default(0.0), not null
-#  created_at              :datetime         not null
-#  updated_at              :datetime         not null
-#  approved_by_id          :bigint
-#  reimbursement_report_id :bigint           not null
+#  id                        :bigint           not null, primary key
+#  aasm_state                :string           not null
+#  amount_cents              :integer          default(0), not null
+#  approved_at               :datetime
+#  deleted_at                :datetime
+#  description               :text
+#  expense_number            :integer          not null
+#  memo                      :text
+#  transaction_category_slug :string
+#  type                      :string
+#  value                     :decimal(, )      default(0.0), not null
+#  created_at                :datetime         not null
+#  updated_at                :datetime         not null
+#  approved_by_id            :bigint
+#  reimbursement_report_id   :bigint           not null
 #
 # Indexes
 #
 #  index_reimbursement_expenses_on_approved_by_id           (approved_by_id)
 #  index_reimbursement_expenses_on_reimbursement_report_id  (reimbursement_report_id)
+#  index_reimbursement_expenses_on_updated_at               (updated_at)
 #
 # Foreign Keys
 #
@@ -69,25 +70,41 @@ module Reimbursement
     validates :expense_number, uniqueness: { scope: :reimbursement_report_id }
     validate :valid_expense_type
 
-    enum :category, {
-      "Advertising / Marketing": 7000,
-      "Customs Fees": 7031,
-      "Dues & Subscriptions": 7042,
-      "Equipment & Furniture": 7053,
-      "Food & Entertainment": 8130,
-      "Gifts": 8805,
-      "Janitorial & Maintenance": 7050,
-      "Mileage": 8120,
-      "Office Supplies": 7044,
-      "Postage & Shipping": 7047,
-      "Prizes": 7030,
-      "Project Supplies": 7034,
-      "Software": 7045,
-      "Taxes & Licenses": 7041,
-      "Technical Infrastructure": 7035,
-      "Training": 8150,
-      "Travel": 8110
-    }, instance_methods: false
+    # The labels of the accounting codes the dropped `category` column held
+    # before transaction_category_slug replaced it (#15936), so the report
+    # timeline can still show edits to the category made while it was in use.
+    # PaperTrail stored the codes themselves, and without the enum its
+    # changesets return them as-is.
+    LEGACY_CATEGORY_LABELS = {
+      7000 => "Advertising / Marketing",
+      7031 => "Customs Fees",
+      7042 => "Dues & Subscriptions",
+      7053 => "Equipment & Furniture",
+      8130 => "Food & Entertainment",
+      8805 => "Gifts",
+      7050 => "Janitorial & Maintenance",
+      8120 => "Mileage",
+      7044 => "Office Supplies",
+      7047 => "Postage & Shipping",
+      7030 => "Prizes",
+      7034 => "Project Supplies",
+      7045 => "Software",
+      7041 => "Taxes & Licenses",
+      7035 => "Technical Infrastructure",
+      8150 => "Training",
+      8110 => "Travel"
+    }.freeze
+
+    # What the expense's payout is categorized as on the ledger, picked by the
+    # reimbursee from the same categories the payment transfer form offers.
+    # Fees answer "bank-fees" instead (Reimbursement::Expense::Fee), which is
+    # in that list too.
+    validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition.payment_selectable.keys }, allow_nil: true
+
+    # The reimbursee chose it, like a category picked on the transfer form.
+    def transaction_category_assignment_strategy
+      "manual"
+    end
 
     before_validation do
       unless self.expense_number
@@ -133,7 +150,7 @@ module Reimbursement
     end
 
     before_update do
-      if approved? && (memo_changed? || amount_cents_changed? || category_changed? || description_changed?)
+      if approved? && (memo_changed? || amount_cents_changed? || transaction_category_slug_changed? || description_changed?)
         mark_pending!
         self.approved_by = nil
       end
@@ -205,7 +222,7 @@ module Reimbursement
     delegate :currency, to: :report
 
     def missing_category?
-      !is_fee? && category.nil?
+      transaction_category_slug.nil?
     end
 
     def card_label

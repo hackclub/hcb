@@ -101,12 +101,20 @@
                 <%= form.label :starts_on, "Duration" %>
                 <span class="muted block">Up to <%= Payroll::Position::MAX_DURATION.inspect %>, starting within <%= Payroll::Position::MAX_START_LEAD_TIME.inspect %></span>
               </div>
-              <div class="flex items-center gap-2">
-                <%= form.date_field :starts_on, value: position&.start_date, required: true, disabled:,
-                      max: (Date.current + Payroll::Position::MAX_START_LEAD_TIME).iso8601 %>
-                <span class="muted">to</span>
-                <%= form.date_field :ends_on, value: position&.end_date, required: true, disabled: %>
-              </div>
+              <div
+                data-controller="date-range-picker"
+                data-date-range-picker-mode-value="popover"
+                data-date-range-picker-required-value="true"
+                data-date-range-picker-disabled-value="<%= disabled %>"
+                data-date-range-picker-initial-start-value="<%= position&.start_date&.iso8601 %>"
+                data-date-range-picker-initial-end-value="<%= position&.end_date&.iso8601 %>"
+                data-date-range-picker-start-max-value="<%= (Date.current + Payroll::Position::MAX_START_LEAD_TIME).iso8601 %>"
+                data-date-range-picker-end-after-start-value="true"
+                data-date-range-picker-max-length-months-value="<%= Payroll::Position::MAX_DURATION.in_months.to_i %>"
+                data-date-range-picker-name-start-value="<%= form.field_name(:starts_on) %>"
+                data-date-range-picker-name-end-value="<%= form.field_name(:ends_on) %>"
+                data-date-range-picker-id-start-value="<%= form.field_id(:starts_on) %>"
+                data-date-range-picker-id-end-value="<%= form.field_id(:ends_on) %>"></div>
             </div>
 
             <div class="menu__divider my-0"></div>

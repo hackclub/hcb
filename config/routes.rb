@@ -178,6 +178,7 @@ Rails.application.routes.draw do
       get "admin_details_invoices", to: "users#admin_details_invoices"
       get "admin_details_lob_checks", to: "users#admin_details_lob_checks"
       get "admin_details_missing_receipts", to: "users#admin_details_missing_receipts"
+      get "admin_details_payments", to: "users#admin_details_payments"
       get "admin_details_reimbursement_reports", to: "users#admin_details_reimbursement_reports"
       get "admin_details_stripe_cards", to: "users#admin_details_stripe_cards"
       get "admin_details_stripe_transactions", to: "users#admin_details_stripe_transactions"
@@ -453,7 +454,10 @@ Rails.application.routes.draw do
     resources :revocations, only: [:create, :destroy], controller: "g_suite/revocations"
   end
 
-  resources :sponsors
+  resources :sponsors, path: "contacts"
+  get "sponsors", to: redirect(path: "/contacts", status: 301)
+  get "sponsors/*path", to: redirect(path: "/contacts/%{path}", status: 301), format: false
+  resources :sponsors, only: [:create, :update, :destroy], as: :legacy_sponsors
 
   resources :invoices, only: [:show] do
     post "manually_mark_as_paid"
@@ -508,6 +512,7 @@ Rails.application.routes.draw do
 
   resources :wires, only: [:show, :edit, :update] do
     member do
+      get "track"
       post "send", to: "wires#send_wire"
       post "reject"
     end
@@ -530,6 +535,7 @@ Rails.application.routes.draw do
     member do
       post "cancel"
       post "toggle_speed"
+      post "reverse"
     end
     collection do
       post "validate_routing_number"
@@ -643,6 +649,7 @@ Rails.application.routes.draw do
       resource :repayment, only: [:create] do
         get :candidates
       end
+      get "tag_menu"
       post "toggle_tag", to: "items#toggle_tag"
     end
   end
@@ -674,7 +681,7 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :payroll_invoices, only: [], controller: "payroll/invoices" do
+  resources :payroll_invoices, only: [:show], controller: "payroll/invoices", concerns: :commentable do
     member do
       post "approve"
       post "reject"
@@ -839,7 +846,7 @@ Rails.application.routes.draw do
         resources :wires, only: [:index, :show, :create]
         resources :ach_transfers, only: [:create]
 
-        resources :comments, only: [:index, :create]
+        resources :comments, only: [:index, :create, :update]
 
         get "stripe_terminal_connection_token", to: "stripe_terminal#connection_token"
 
@@ -1014,10 +1021,12 @@ Rails.application.routes.draw do
     get :team_stats
     get :recent_activity
     get :balance_transactions
+    get :balance_chart
     get :merchants_chart
     get :categories_chart
     get :tags_chart
     get :users_chart
+    get :money_flow_chart
     get :transaction_heatmap
 
     get "edit", to: redirect("/%{event_id}/settings")
@@ -1105,6 +1114,8 @@ Rails.application.routes.draw do
     get "fiscal_sponsorship_letter", to: "documents#fiscal_sponsorship_letter"
     get "verification_letter", to: "documents#verification_letter"
     resources :invoices, only: [:new, :create, :index]
+    get "contacts", to: "sponsors#event_index", as: :contacts
+    get "sponsors", to: redirect(path: "/%{event_id}/contacts", status: 301)
     resources :tags, only: [:create, :update, :destroy] do
       post :set_index, on: :member
     end
