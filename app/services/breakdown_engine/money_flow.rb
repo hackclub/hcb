@@ -47,24 +47,26 @@ module BreakdownEngine
     # in and money out totals shown above the chart.
     #
     # `detailed: true` folds far less into each "Other" node, for the expanded
-    # chart. Run both on one instance and the queries behind them run once.
+    # chart. Run both on one instance and the queries behind them run once:
+    # their results are memoized, so an instance is a snapshot of the ledger
+    # for one request and shouldn't be kept around after it.
     def run(detailed: false)
       # What each "Other" node folded, by node name, for its tooltip
       @breakdowns = {}
-      @max_nodes, @min_share = detailed ? [DETAILED_MAX_NODES, DETAILED_MIN_SHARE] : [MAX_NODES, MIN_SHARE]
+      limits = detailed ? { max_nodes: DETAILED_MAX_NODES, min_share: DETAILED_MIN_SHARE } : { max_nodes: MAX_NODES, min_share: MIN_SHARE }
 
       cents_by_source = Hash.new(0)
       income_totals.each do |linked_object_type, amount_cents|
         cents_by_source[LABELS_BY_TYPE.fetch(linked_object_type, "Other")] += amount_cents
       end
-      income = consolidate(cents_by_source, other_label: "Other income")
+      income = consolidate(cents_by_source, other_label: "Other income", **limits)
 
       cents_by_category = Hash.new(0)
       expense_totals.each do |slug, amount_cents|
         label = slug.present? ? TransactionCategory::Definition::ALL.fetch(slug).label : UNCATEGORIZED
         cents_by_category[label] += amount_cents
       end
-      expenses = consolidate(cents_by_category, other_label: "Other spending")
+      expenses = consolidate(cents_by_category, other_label: "Other spending", **limits)
 
       totals = gross_totals
 
@@ -74,7 +76,7 @@ module BreakdownEngine
       income[BALANCE] = -difference if difference.negative?
       expenses[BALANCE] = difference if difference.positive?
 
-      build_graph(income, expenses, internal_transfer_destinations(expenses)).merge(totals)
+      build_graph(income, expenses, internal_transfer_destinations(expenses, limits)).merge(totals)
     end
 
     private
@@ -129,7 +131,7 @@ module BreakdownEngine
     # A destination is only named if it's transparent. The rest, along with
     # items in the category that aren't transfers to another organization, go
     # under Other organizations without being listed.
-    def internal_transfer_destinations(expenses)
+    def internal_transfer_destinations(expenses, limits)
       label = TransactionCategory::Definition::ALL.fetch(INTERNAL_TRANSFER_SLUG).label
       total_cents = expenses[label]
       return {} unless total_cents
@@ -142,7 +144,7 @@ module BreakdownEngine
       cents_by_destination.delete("Other")
       cents_by_destination["Other"] = total_cents - named_cents if total_cents > named_cents
 
-      { label => consolidate(cents_by_destination, other_label: "Other organizations") }
+      { label => consolidate(cents_by_destination, other_label: "Other organizations", **limits) }
     end
 
     def internal_transfer_totals
@@ -185,12 +187,12 @@ module BreakdownEngine
 
     # Largest first, with the small ones folded into one "Other" node. Items
     # without a linked object are labelled "Other" and always folded.
-    def consolidate(cents_by_label, other_label:)
+    def consolidate(cents_by_label, other_label:, max_nodes:, min_share:)
       total = cents_by_label.values.sum
       sorted = cents_by_label.sort_by { |label, cents| [label == "Other" ? 1 : 0, -cents] }
 
       kept, folded = sorted.partition.with_index do |(label, cents), i|
-        label != "Other" && i < @max_nodes - 1 && cents >= total * @min_share
+        label != "Other" && i < max_nodes - 1 && cents >= total * min_share
       end
 
       # An "Other" node hiding a single named thing says less than its name would

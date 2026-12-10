@@ -158,10 +158,12 @@ class EventsController < ApplicationController
       return render html: helpers.turbo_frame_tag("money_flow")
     end
 
-    cache_key = ["money_flow", "with_detailed", @event.id, @start_date&.to_date, @end_date&.to_date]
+    # v2 added :detailed
+    cache_key = ["money_flow_v2", @event.id, @start_date&.to_date, @end_date&.to_date]
     @money_flow = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
       engine = BreakdownEngine::MoneyFlow.new(@event, start_date: @start_date, end_date: @end_date)
-      # The expanded chart's, with less folded into "Other", from the same queries
+      # The card's graph and totals, plus the expanded chart's graph, which folds
+      # less into "Other". Its totals are the same, so only its graph is kept.
       engine.run.merge(detailed: engine.run(detailed: true).slice(:nodes, :links))
     end
 

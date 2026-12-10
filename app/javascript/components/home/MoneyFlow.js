@@ -30,6 +30,9 @@ const NODE_PADDING = 34
 const ROW_HEIGHT = 52
 // Below this, there's no room to label the hub beside its bar
 const COMPACT_WIDTH = 560
+// Expanded charts at least this wide get a wider margin, to spell out longer names
+const WIDE_EXPANDED_WIDTH = 960
+const WIDE_LABEL_MARGIN = 176
 const LABEL_FONT_SIZE = 13
 const AVERAGE_CHARACTER_WIDTH = 7
 const AMOUNT_CHARACTER_WIDTH = 6.5
@@ -76,6 +79,13 @@ function columnsOf(data) {
   return columns
 }
 
+function labelMarginFor(width, expanded) {
+  if (width < COMPACT_WIDTH) return 80
+  if (width < 720) return 104
+  if (expanded && width >= WIDE_EXPANDED_WIDTH) return WIDE_LABEL_MARGIN
+  return 128
+}
+
 function layout(data, width, expanded) {
   const compact = width < COMPACT_WIDTH
 
@@ -87,14 +97,7 @@ function layout(data, width, expanded) {
   const nodesBottom =
     Math.max(expanded ? 480 : 320, tallestColumn * ROW_HEIGHT) - 8
   const height = nodesBottom + 20
-  // Expanded, there's room to spell out longer names
-  const labelMargin = compact
-    ? 80
-    : width < 720
-      ? 104
-      : expanded && width >= 960
-        ? 176
-        : 128
+  const labelMargin = labelMarginFor(width, expanded)
   // Compact charts label the hub above its bar, as there's no room beside it
   const top = compact ? 44 : 24
 
