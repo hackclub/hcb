@@ -15,7 +15,9 @@ RSpec.describe "BreakdownEngine card spending" do
                   date: Date.current, status: "settled", name: "Corner Bakery")
     raw = create(:raw_pending_stripe_transaction)
     raw.update_columns(stripe_transaction: raw.stripe_transaction.merge("merchant_data" => { "name" => name, "network_id" => network_id, "category" => category }))
-    charge = create(:card_charge, raw_pending_stripe_transaction: raw, merchant_network_id: network_id, merchant_category: category)
+    # Creating the raw transaction links it to a new card charge
+    charge = raw.card_charge
+    charge.update_columns(merchant_network_id: network_id, merchant_category: category)
 
     item = create(:ledger_item)
     Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
