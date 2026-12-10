@@ -620,6 +620,18 @@ RSpec.describe UsersController do
         delete(:revoke_oauth_application, params: { id: application.id })
       }.not_to change(PublicActivity::Activity.where(trackable_type: "ApiToken"), :count)
     end
+
+    it "still revokes the app when the activity can't be logged" do
+      create(:api_token, user:, application:)
+      create_session(user, verified: true)
+      allow_any_instance_of(ApiToken).to receive(:create_revoked_activity).and_raise(ActiveRecord::RecordNotFound)
+
+      expect {
+        delete(:revoke_oauth_application, params: { id: application.id })
+      }.not_to raise_error
+
+      expect(user.api_tokens.not_revoked).to be_empty
+    end
   end
 
   describe "#make_oauth_authorization_eternal" do
