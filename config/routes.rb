@@ -177,6 +177,7 @@ Rails.application.routes.draw do
       get "admin_details_invoices", to: "users#admin_details_invoices"
       get "admin_details_lob_checks", to: "users#admin_details_lob_checks"
       get "admin_details_missing_receipts", to: "users#admin_details_missing_receipts"
+      get "admin_details_payments", to: "users#admin_details_payments"
       get "admin_details_reimbursement_reports", to: "users#admin_details_reimbursement_reports"
       get "admin_details_stripe_cards", to: "users#admin_details_stripe_cards"
       get "admin_details_stripe_transactions", to: "users#admin_details_stripe_transactions"
@@ -533,6 +534,7 @@ Rails.application.routes.draw do
     member do
       post "cancel"
       post "toggle_speed"
+      post "reverse"
     end
     collection do
       post "validate_routing_number"

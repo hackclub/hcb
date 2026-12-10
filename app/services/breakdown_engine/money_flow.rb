@@ -17,7 +17,7 @@ module BreakdownEngine
       "Disbursement::Incoming"       => "Transfers in",
       "StripeServiceFee"             => "Stripe fees",
       "BankFee"                      => "HCB fees",
-      "FeeReimbursementGroup"        => "Stripe fees",
+      "FeeReimbursementGroup"        => "Stripe fee reimbursements",
       "FeeRevenue"                   => "Fee revenue",
       "Reimbursement::ExpensePayout" => "Reimbursements",
       "Reimbursement::PayoutHolding" => "Reimbursements",
@@ -25,13 +25,17 @@ module BreakdownEngine
 
     UNCATEGORIZED = "Uncategorized"
     BALANCE = "Balance"
-    MAX_NODES = 8
-    MIN_SHARE = 0.03
+    # Breaking more sources and categories out keeps each "Other" node's
+    # breakdown short enough to read in its tooltip
+    MAX_NODES = 12
+    MIN_SHARE = 0.01
 
     def initialize(event, start_date: nil, end_date: Time.current)
       @event = event
       @start_date = start_date
       @end_date = end_date
+      # What each "Other" node folded, by node name, for its tooltip
+      @breakdowns = {}
     end
 
     # Money in is broken down by what it came from (the linked object type),
@@ -110,7 +114,7 @@ module BreakdownEngine
       nodes = []
       links = []
       add_node = lambda do |name, kind|
-        nodes << { name:, kind: }
+        nodes << { name:, kind:, breakdown: @breakdowns[name] }.compact
         nodes.size - 1
       end
       add_link = ->(source, target, cents) { links << { source:, target:, value: cents / 100.0 } }
@@ -136,9 +140,18 @@ module BreakdownEngine
         label != "Other" && i < MAX_NODES - 1 && cents >= total * MIN_SHARE
       end
 
+      # An "Other" node hiding a single named thing says less than its name would
+      if folded.one? && folded.first.first != "Other"
+        kept += folded
+        folded = []
+      end
+
       result = kept.to_h
       other_cents = folded.sum { |_, cents| cents }
-      result[other_label] = other_cents if other_cents.positive?
+      if other_cents.positive?
+        result[other_label] = other_cents
+        @breakdowns[other_label] = folded.map { |label, cents| { name: label, value: cents / 100.0 } } unless folded.all? { |label, _| label == "Other" }
+      end
       result
     end
 
