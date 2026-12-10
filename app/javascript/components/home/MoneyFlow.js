@@ -169,25 +169,39 @@ NodeLabel.propTypes = {
 }
 
 const TOOLTIP_EDGE_GAP = 4
+const TOOLTIP_CURSOR_GAP = 12
 
-function FlowTooltip({ hovered, hub, containerWidth }) {
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max))
+
+function FlowTooltip({ hovered, hub, containerWidth, containerHeight }) {
   const ref = useRef(null)
-  const [tooltipWidth, setTooltipWidth] = useState(0)
+  const [size, setSize] = useState({ width: 0, height: 0 })
 
   // Measured before paint so the tooltip can be kept inside the card, which clips overflow
   useLayoutEffect(() => {
-    if (ref.current) setTooltipWidth(ref.current.offsetWidth)
+    if (ref.current) {
+      setSize({
+        width: ref.current.offsetWidth,
+        height: ref.current.offsetHeight,
+      })
+    }
   }, [hovered?.item, containerWidth])
 
   if (!hovered) return null
 
   const { item, x, y } = hovered
-  const left = Math.max(
+  const left = clamp(
+    x - size.width / 2,
     TOOLTIP_EDGE_GAP,
-    Math.min(
-      x - tooltipWidth / 2,
-      containerWidth - tooltipWidth - TOOLTIP_EDGE_GAP
-    )
+    containerWidth - size.width - TOOLTIP_EDGE_GAP
+  )
+  // Above the cursor when there's room, otherwise below it: a long "Other"
+  // breakdown over a node near the top would be cut off by the card
+  const above = y - TOOLTIP_CURSOR_GAP - size.height
+  const top = clamp(
+    above >= TOOLTIP_EDGE_GAP ? above : y + TOOLTIP_CURSOR_GAP,
+    TOOLTIP_EDGE_GAP,
+    containerHeight - size.height - TOOLTIP_EDGE_GAP
   )
   const isLink = item.source !== undefined
   const title = isLink ? `${item.source.name} → ${item.target.name}` : item.name
@@ -200,8 +214,7 @@ function FlowTooltip({ hovered, hub, containerWidth }) {
       style={{
         position: 'absolute',
         left,
-        top: y,
-        transform: 'translateY(calc(-100% - 12px))',
+        top,
         pointerEvents: 'none',
         width: 'max-content',
         maxWidth: containerWidth - TOOLTIP_EDGE_GAP * 2,
@@ -230,10 +243,13 @@ function FlowTooltip({ hovered, hub, containerWidth }) {
           }}
         >
           <tbody>
+            {/* Tighter than the page's table rows, so a long list stays short enough to fit */}
             {item.breakdown.map(({ name, value }) => (
-              <tr key={name}>
-                <td style={{ paddingRight: '1rem', opacity: 0.8 }}>{name}</td>
-                <td style={{ textAlign: 'right' }}>{USDollar.format(value)}</td>
+              <tr key={name} style={{ border: 0 }}>
+                <td style={{ padding: '0 1rem 0 0', opacity: 0.8 }}>{name}</td>
+                <td style={{ padding: 0, textAlign: 'right' }}>
+                  {USDollar.format(value)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -251,6 +267,7 @@ FlowTooltip.propTypes = {
   }),
   hub: PropTypes.object,
   containerWidth: PropTypes.number.isRequired,
+  containerHeight: PropTypes.number.isRequired,
 }
 
 export default function MoneyFlow({ data }) {
@@ -364,7 +381,12 @@ export default function MoneyFlow({ data }) {
         </svg>
       )}
 
-      <FlowTooltip hovered={hovered} hub={graph?.hub} containerWidth={width} />
+      <FlowTooltip
+        hovered={hovered}
+        hub={graph?.hub}
+        containerWidth={width}
+        containerHeight={graph?.height ?? 0}
+      />
 
       <table className="sr-only">
         <caption>Money flow</caption>

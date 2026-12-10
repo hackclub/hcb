@@ -133,7 +133,7 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(link_value(result, "Hack Night", "Rent")).to eq(200.0)
   end
 
-  it "folds sources under 3% of income into Other income and lists what it folded" do
+  it "folds sources under 1% of income into Other income and lists what it folded" do
     add_item("Invoice", 1_000_00)
     add_item("Donation", 10_00)
     add_item("CheckDeposit", 5_00)
@@ -145,7 +145,7 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(result[:nodes].find { |node| node[:name] == "Other income" }[:breakdown]).to eq([{ name: "Donations", value: 10.0 }, { name: "Check deposits", value: 5.0 }])
   end
 
-  it "folds categories under 3% of spending into Other spending and lists what it folded" do
+  it "folds categories under 1% of spending into Other spending and lists what it folded" do
     add_item("Invoice", 1_000_00)
     add_item("CardCharge", -500_00, settled: "travel")
     add_item("CardCharge", -5_00, settled: "food-fun")
