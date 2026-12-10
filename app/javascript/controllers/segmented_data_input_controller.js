@@ -9,7 +9,7 @@ export default class extends Controller {
       if (event.target.dataset.pickerId !== this.pickerIdValue) return
       if (event.detail.start) this.#applyDate(event.detail.start)
     }
-    document.addEventListener('daterange:change', this._onPick)
+    document.addEventListener('date-range-picker:change', this._onPick)
 
     const initial = String(this.initialValue || '')
     const usMatch = initial.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
@@ -30,7 +30,7 @@ export default class extends Controller {
   }
 
   disconnect() {
-    document.removeEventListener('daterange:change', this._onPick)
+    document.removeEventListener('date-range-picker:change', this._onPick)
   }
 
   onMonthInput(event) {
