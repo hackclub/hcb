@@ -346,7 +346,7 @@ class UsersController < ApplicationController
 
     @payments = @user.payments_received
                      .order(created_at: :desc)
-                     .includes(:event, :payee)
+                     .includes(:event)
                      .page(params[:page] || 1).per(safe_per(10))
   end
 
