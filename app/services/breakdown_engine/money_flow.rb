@@ -25,8 +25,10 @@ module BreakdownEngine
 
     UNCATEGORIZED = "Uncategorized"
     BALANCE = "Balance"
-    MAX_NODES = 8
-    MIN_SHARE = 0.03
+    # Breaking more sources and categories out keeps each "Other" node's
+    # breakdown short enough to read in its tooltip
+    MAX_NODES = 12
+    MIN_SHARE = 0.01
 
     def initialize(event, start_date: nil, end_date: Time.current)
       @event = event
