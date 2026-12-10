@@ -320,8 +320,8 @@ class AchTransfer < ApplicationRecord
     pending? || scheduled?
   end
 
-  def cancel!
-    mark_rejected!
+  def cancel!(canceled_by = nil)
+    mark_rejected!(canceled_by)
   end
 
   # reason must be listed on https://column.com/docs/api/#ach-transfer/reverse

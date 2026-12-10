@@ -84,6 +84,17 @@ RSpec.describe IncreaseCheck do
       end
     end
 
+    describe "#cancel!" do
+      it "credits the rejection of a pending check to whoever canceled it" do
+        canceler = create(:user)
+
+        PublicActivity.with_tracking { check.cancel!(canceler) }
+
+        expect(check).to be_rejected
+        expect(activities("increase_check.rejected").sole.owner).to eq(canceler)
+      end
+    end
+
     describe "#send_check!" do
       before do
         allow(ColumnService).to receive(:post).with(/\/account-numbers\z/, anything).and_return(

@@ -353,9 +353,9 @@ class IncreaseCheck < ApplicationRecord
     pending? || (approved? && can_stop?)
   end
 
-  def cancel!
+  def cancel!(canceled_by = nil)
     if pending?
-      mark_rejected!
+      mark_rejected!(canceled_by)
     elsif approved?
       stop!
     end
