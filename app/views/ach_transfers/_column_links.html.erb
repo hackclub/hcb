@@ -1,0 +1,15 @@
+<%# locals: (ach_transfer:, redirect_to: nil) %>
+
+<% if ach_transfer.column_id.present? %>
+  <% admin_tool("mt3 flex flex-wrap items-center g2") do %>
+    <%= link_to "View transfer on Column", "https://dashboard.column.com/app/transfers/edit/ach/#{ach_transfer.column_id}", class: "btn bg-accent", target: "_blank" %>
+    <% if ach_transfer.reversed? %>
+      <%= link_to "View reversal on Column", "https://dashboard.column.com/app/transfers/edit/ach/#{ach_transfer.reversal_column_id}", class: "btn bg-accent", target: "_blank" %>
+    <% elsif ach_transfer.may_reverse? && policy(ach_transfer).reverse? %>
+      <button type="button" class="btn bg-error" data-modal="reverse_ach_transfer">Reverse transfer</button>
+      <%= modal "Reverse this ACH transfer?", id: "reverse_ach_transfer" do %>
+        <%= render "ach_transfers/reverse_form", ach_transfer:, redirect_to: %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -46,6 +46,25 @@ describe AchTransfersController do
       expect(flash[:success]).to include("Reversal sent")
     end
 
+    it "goes back to the page the button was on" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount", redirect_to: ledger_item_path(ach_transfer.ledger_item) }
+
+      expect(response).to redirect_to(ledger_item_path(ach_transfer.ledger_item))
+      expect(ach_transfer.reload.reversal_column_id).to eq("acht_reversal")
+    end
+
+    it "ignores a redirect to another host" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount", redirect_to: "https://example.com/phish" }
+
+      expect(response).to redirect_to(hcb_code_path(ach_transfer.local_hcb_code.hashid))
+    end
+
     it "requires sudo mode" do
       admin = create(:user, :make_admin)
       Flipper.enable(:sudo_mode_2015_07_21, admin)

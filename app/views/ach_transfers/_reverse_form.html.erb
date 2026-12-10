@@ -1,6 +1,7 @@
-<%# locals: (ach_transfer:) %>
+<%# locals: (ach_transfer:, redirect_to: nil) %>
 
 <%= form_with(model: false, url: reverse_ach_transfer_path(ach_transfer), method: :post) do |form| %>
+  <%= form.hidden_field :redirect_to, value: redirect_to if redirect_to %>
   <p>
     Column will pull the <%= render_money ach_transfer.amount %> back from <%= ach_transfer.recipient_name %>'s bank
     account as a separate ACH transfer. The funds show up on this transaction once they come back, which takes a few

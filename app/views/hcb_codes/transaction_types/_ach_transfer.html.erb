@@ -1,18 +1,6 @@
 <%# locals: () %>
 
-<% if @hcb_code.ach_transfer.column_id.present? %>
-  <% admin_tool("mt3 flex flex-wrap items-center g2") do %>
-    <%= link_to "View transfer on Column", "https://dashboard.column.com/app/transfers/edit/ach/#{@hcb_code.ach_transfer.column_id}", class: "btn bg-accent", target: "_blank" %>
-    <% if @hcb_code.ach_transfer.reversed? %>
-      <%= link_to "View reversal on Column", "https://dashboard.column.com/app/transfers/edit/ach/#{@hcb_code.ach_transfer.reversal_column_id}", class: "btn bg-accent", target: "_blank" %>
-    <% elsif @hcb_code.ach_transfer.may_reverse? && policy(@hcb_code.ach_transfer).reverse? %>
-      <button type="button" class="btn bg-error" data-modal="reverse_ach_transfer">Reverse transfer</button>
-      <%= modal "Reverse this ACH transfer?", id: "reverse_ach_transfer" do %>
-        <%= render "ach_transfers/reverse_form", ach_transfer: @hcb_code.ach_transfer %>
-      <% end %>
-    <% end %>
-  <% end %>
-<% end %>
+<%= render "ach_transfers/column_links", ach_transfer: @hcb_code.ach_transfer %>
 
 <article class="hcb-code">
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
