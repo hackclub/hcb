@@ -98,7 +98,6 @@ module Users
       }
     end
 
-
     # The share of spenders who spent more than the user: 0 for the top
     # spender. Someone who didn't spend isn't ranked, so they come last rather
     # than (as `nil.to_f` would make them) first.
