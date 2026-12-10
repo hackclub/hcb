@@ -203,6 +203,11 @@ class AchTransfer < ApplicationRecord
       transitions from: :in_transit, to: :deposited
       after do
         payment_attempt&.mark_successful!
+        # A resent transfer can be deposited again (mark_in_transit accepts
+        # deposited transfers), so only log the first deposit.
+        unless PublicActivity::Activity.exists?(trackable: self, key: "ach_transfer.deposited")
+          create_activity(key: "ach_transfer.deposited", owner: nil)
+        end
       end
     end
 
@@ -326,8 +331,8 @@ class AchTransfer < ApplicationRecord
     pending? || scheduled?
   end
 
-  def cancel!
-    mark_rejected!
+  def cancel!(canceled_by = nil)
+    mark_rejected!(canceled_by)
   end
 
   def reversed?
