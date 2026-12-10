@@ -90,13 +90,16 @@ class AchTransfersController < ApplicationController
     authorize @ach_transfer
     return unless enforce_sudo_mode
 
+    # The button is on both the HCB code page and the ledger item page
+    destination = url_from(params[:redirect_to]) || @ach_transfer.local_hcb_code
+
     @ach_transfer.reverse!(params[:reason], description: params[:description], processed_by: current_user)
 
-    redirect_to @ach_transfer.local_hcb_code, flash: { success: "Reversal sent to Column. The funds will show up here once they come back." }
+    redirect_to destination, flash: { success: "Reversal sent to Column. The funds will show up here once they come back." }
   rescue Faraday::Error => e
-    redirect_to @ach_transfer.local_hcb_code, flash: { error: "Column rejected the reversal: #{ColumnService.error_to_admin_message(e)}" }
+    redirect_to destination, flash: { error: "Column rejected the reversal: #{ColumnService.error_to_admin_message(e)}" }
   rescue ArgumentError => e
-    redirect_to @ach_transfer.local_hcb_code, flash: { error: e.message }
+    redirect_to destination, flash: { error: e.message }
   end
 
   def validate_routing_number
