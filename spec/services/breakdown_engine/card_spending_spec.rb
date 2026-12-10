@@ -38,6 +38,14 @@ RSpec.describe "BreakdownEngine card spending" do
                                                    ])
     end
 
+    it "counts pending charges and leaves out merchants refunded in full" do
+      card_charge(amount_cents: -25_00, network_id: "1", status: "pending")
+      card_charge(amount_cents: -10_00, network_id: "2", name: "Hardware Store")
+      card_charge(amount_cents: 10_00, network_id: "2", name: "Hardware Store")
+
+      expect(described_class.new(event).run).to eq([{ name: "Corner Bakery", truncated: "Corner Bakery", value: 25.0 }])
+    end
+
     it "prefers the YellowPages name" do
       allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "1").and_return(double(name: "bakery co"))
       card_charge(amount_cents: -30_00, network_id: "1")
@@ -82,6 +90,8 @@ RSpec.describe "BreakdownEngine card spending" do
       card_charge(amount_cents: -10_00, author: alice)
       card_charge(amount_cents: -40_00, author: bob)
       card_charge(amount_cents: -99_00, author: outsider)
+      card_charge(amount_cents: -15_00, author: bob, status: "pending")
+      card_charge(amount_cents: 15_00, author: bob)
 
       result = described_class.new(event).run
       expect(result.map { |user| [user[:name], user[:value]] }).to eq([[bob.initial_name, 40.0], [alice.initial_name, 10.0]])
