@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -42,6 +42,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_090000) do
     t.string "recipient_name"
     t.string "recipient_tel"
     t.datetime "rejected_at", precision: nil
+    t.text "reversal_column_id"
     t.string "routing_number_bidx"
     t.text "routing_number_ciphertext"
     t.boolean "same_day", default: false, null: false
@@ -57,6 +58,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_090000) do
     t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_ach_transfers_on_payment_recipient_id"
     t.index ["processor_id"], name: "index_ach_transfers_on_processor_id"
+    t.index ["reversal_column_id"], name: "index_ach_transfers_on_reversal_column_id", unique: true
     t.index ["routing_number_bidx"], name: "index_ach_transfers_on_routing_number_bidx"
     t.index ["updated_at"], name: "index_ach_transfers_on_updated_at"
   end
@@ -2510,13 +2512,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_090000) do
     t.integer "amount_cents", default: 0, null: false
     t.datetime "approved_at"
     t.bigint "approved_by_id"
-    t.integer "category"
     t.datetime "created_at", null: false
     t.datetime "deleted_at", precision: nil
     t.text "description"
     t.integer "expense_number", null: false
     t.text "memo"
     t.bigint "reimbursement_report_id", null: false
+    t.string "transaction_category_slug"
     t.string "type"
     t.datetime "updated_at", null: false
     t.decimal "value", default: "0.0", null: false
