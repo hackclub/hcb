@@ -28,6 +28,13 @@ RSpec.describe Admin::SidebarNav do
       expect(instance.active_section.items.find(&:active?).name).to eq("Donations")
     end
 
+    it "links every spending list, including PayPal transfers" do
+      instance = described_class.new(page_title: "")
+      paths = instance.sections.flat_map(&:items).map(&:path)
+
+      expect(paths).to include(Rails.application.routes.url_helpers.paypal_transfers_admin_index_path)
+    end
+
     it "counts unmapped ledger items on the Ledger Items item" do
       create(:ledger_item)
       create(:ledger_item, :with_primary_ledger)

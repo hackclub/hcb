@@ -166,6 +166,11 @@ module Admin
             path: wise_transfers_admin_index_path,
             count: ->{ WiseTransfer.pending.count }
           ),
+          # Not in the old nav; its process screen's back link was the only way to the list.
+          make_item(
+            name: "PayPal Transfers",
+            path: paypal_transfers_admin_index_path
+          ),
           make_item(
             name: "Reimbursements",
             path: reimbursements_admin_index_path,
