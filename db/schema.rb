@@ -2532,10 +2532,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000058) do
     t.bigint "ach_transfer_id"
     t.integer "amount_cents", null: false
     t.datetime "created_at", null: false
+    t.string "failure_reason"
     t.string "hcb_code"
     t.bigint "increase_check_id"
     t.bigint "paypal_transfer_id"
     t.bigint "reimbursement_reports_id", null: false
+    t.datetime "retry_at"
     t.datetime "updated_at", null: false
     t.bigint "wire_id"
     t.bigint "wise_transfer_id"
