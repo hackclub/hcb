@@ -27,7 +27,7 @@ RSpec.describe Metric::Hcb::SpendingByUser do
   def disbursement(user, amount)
     row = {
       requested_by_id: user.id, amount:, name: "Transfer", event_id: event.id, source_event_id: event.id,
-      source_ledger_id: ledger.id, destination_ledger_id: ledger.id, aasm_state: "deposited"
+      source_ledger_id: ledger.id, destination_ledger_id: ledger.id, aasm_state: "deposited", transfer_type: "transfer"
     }
     Disbursement.insert!(row)
   end
