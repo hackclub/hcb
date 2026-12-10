@@ -36,7 +36,7 @@ RSpec.describe "Reimbursement report activities", type: :system do
         create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
         Reimbursement::PayoutHolding.create!(report: report_in("reimbursed", "Snacks"), amount_cents: 12_34, aasm_state: :settled).mark_sent!
         report_in("submitted", "Tape").mark_rejected!(rejected_by: manager)
-        report_in("reimbursed", "Batteries").mark_reversed!
+        report_in("reimbursed", "Batteries").mark_reversed!(reversed_by: manager)
       end
     end
 
@@ -48,7 +48,7 @@ RSpec.describe "Reimbursement report activities", type: :system do
       expect(page).to have_text("Morgan Manager approved your report Pizza on Hack The Seas")
       expect(page).to have_text("Your reimbursement for Snacks on Hack The Seas was sent")
       expect(page).to have_text("Morgan Manager rejected your report Tape on Hack The Seas")
-      expect(page).to have_text("Your reimbursement for Batteries failed, so the money went back to Hack The Seas")
+      expect(page).to have_text("Morgan Manager reversed your failed reimbursement for Batteries, so the money went back to Hack The Seas")
     end
 
     it "shows the same activities in the organization's audit log" do
@@ -59,7 +59,7 @@ RSpec.describe "Reimbursement report activities", type: :system do
       expect(page).to have_text("You approved Riley Reimburse's report Pizza on Hack The Seas")
       expect(page).to have_text("Riley Reimburse's reimbursement for Snacks on Hack The Seas was sent")
       expect(page).to have_text("You rejected Riley Reimburse's report Tape on Hack The Seas")
-      expect(page).to have_text("Riley Reimburse's reimbursement for Batteries failed, so the money went back to Hack The Seas")
+      expect(page).to have_text("You reversed Riley Reimburse's failed reimbursement for Batteries, so the money went back to Hack The Seas")
     end
   end
 

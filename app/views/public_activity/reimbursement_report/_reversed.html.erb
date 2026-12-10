@@ -3,8 +3,16 @@
 <% current_user ||= p[:current_user] %>
 
 <% if activity.trackable.present? %>
-  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: reimbursement_report_path(activity.trackable), possessive: true } do %>
-    reimbursement for <i><%= link_to activity.trackable.name, activity.trackable %></i> failed, so the money went back to
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: reimbursement_report_path(activity.trackable) } do %>
+    reversed
+    <% if activity.trackable.user == current_user %>
+      your
+    <% elsif activity.trackable.user != activity.owner %>
+      <span class="muted"><%= activity.trackable.user&.name || "a user" %></span>'s
+    <% else %>
+      their
+    <% end %>
+    failed reimbursement for <i><%= link_to activity.trackable.name, activity.trackable %></i>, so the money went back to
     <% if activity.trackable.event %>
       <%= link_to activity.trackable.event.name, activity.trackable.event %>
     <% else %>

@@ -442,7 +442,7 @@ module Reimbursement
         flash[:error] = "This report can't be reversed yet."
       else
         begin
-          @report.payout_holding.reverse!
+          @report.payout_holding.reverse!(reversed_by: current_user)
           flash[:success] = "Reversed the report."
         rescue => e
           flash[:error] = e.message

@@ -426,12 +426,23 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(activities(:reimbursed)).to be_empty
     end
 
-    it "logs a reversed activity when the payout fails" do
+    it "credits the reversed activity to whoever reversed the report" do
       report.update_columns(aasm_state: "reimbursed")
+      admin = create(:user, :make_admin)
+
+      report.mark_reversed!(reversed_by: admin)
+
+      expect(activities(:reversed).sole).to have_attributes(owner: admin, recipient: user, event_id: event.id)
+    end
+
+    it "credits HCB for a reversal nobody is named for" do
+      report.update_columns(aasm_state: "reimbursed")
+      system_user = create(:user, email: User::SYSTEM_USER_EMAIL)
+      allow(User).to receive(:system_user).and_return(system_user)
 
       report.mark_reversed!
 
-      expect(activities(:reversed).sole).to have_attributes(owner: user, recipient: user, event_id: event.id)
+      expect(activities(:reversed).sole.owner).to eq(system_user)
     end
   end
 

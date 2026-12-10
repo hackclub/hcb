@@ -205,8 +205,11 @@ module Reimbursement
 
       event :mark_reversed do
         transitions from: :reimbursed, to: :reversed
-        after do
-          create_activity(key: "reimbursement_report.reversed", owner: user, recipient: user, event_id: event&.id)
+        # Credited to whoever reversed it (today, an admin clicking "Reverse"),
+        # falling back to HCB. Read from `options`, as in `mark_rejected`.
+        after do |options = {}|
+          reversed_by = options[:reversed_by] || User.system_user
+          create_activity(key: "reimbursement_report.reversed", owner: reversed_by, recipient: user, event_id: event&.id)
         end
       end
     end
