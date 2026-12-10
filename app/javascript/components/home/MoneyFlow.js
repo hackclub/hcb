@@ -30,6 +30,9 @@ const NODE_PADDING = 34
 const ROW_HEIGHT = 52
 // Below this, there's no room to label the hub beside its bar
 const COMPACT_WIDTH = 560
+// Expanded charts at least this wide get a wider margin, to spell out longer names
+const WIDE_EXPANDED_WIDTH = 960
+const WIDE_LABEL_MARGIN = 176
 const LABEL_FONT_SIZE = 13
 const AVERAGE_CHARACTER_WIDTH = 7
 const AMOUNT_CHARACTER_WIDTH = 6.5
@@ -76,7 +79,14 @@ function columnsOf(data) {
   return columns
 }
 
-function layout(data, width) {
+function labelMarginFor(width, expanded) {
+  if (width < COMPACT_WIDTH) return 80
+  if (width < 720) return 104
+  if (expanded && width >= WIDE_EXPANDED_WIDTH) return WIDE_LABEL_MARGIN
+  return 128
+}
+
+function layout(data, width, expanded) {
   const compact = width < COMPACT_WIDTH
 
   const nodesPerColumn = {}
@@ -84,9 +94,10 @@ function layout(data, width) {
     nodesPerColumn[column] = (nodesPerColumn[column] ?? 0) + 1
   }
   const tallestColumn = Math.max(...Object.values(nodesPerColumn), 1)
-  const nodesBottom = Math.max(320, tallestColumn * ROW_HEIGHT) - 8
+  const nodesBottom =
+    Math.max(expanded ? 480 : 320, tallestColumn * ROW_HEIGHT) - 8
   const height = nodesBottom + 20
-  const labelMargin = compact ? 80 : width < 720 ? 104 : 128
+  const labelMargin = labelMarginFor(width, expanded)
   // Compact charts label the hub above its bar, as there's no room beside it
   const top = compact ? 44 : 24
 
@@ -286,7 +297,7 @@ FlowTooltip.propTypes = {
   containerHeight: PropTypes.number.isRequired,
 }
 
-export default function MoneyFlow({ data }) {
+export default function MoneyFlow({ data, expanded = false }) {
   const isDark = useDarkMode()
   const containerRef = useRef(null)
   const width = useWidth(containerRef)
@@ -294,8 +305,8 @@ export default function MoneyFlow({ data }) {
   const [hovered, setHovered] = useState(null)
 
   const graph = useMemo(
-    () => (width > 0 ? layout(data, width) : null),
-    [data, width]
+    () => (width > 0 ? layout(data, width, expanded) : null),
+    [data, width, expanded]
   )
 
   // Labels can sit over ribbons, so the amounts are darker than the usual muted
@@ -428,6 +439,8 @@ export default function MoneyFlow({ data }) {
 }
 
 MoneyFlow.propTypes = {
+  // Shown in the expand modal, with more room to label each node
+  expanded: PropTypes.bool,
   data: PropTypes.shape({
     nodes: PropTypes.arrayOf(
       PropTypes.shape({
