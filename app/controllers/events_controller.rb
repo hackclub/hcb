@@ -265,8 +265,9 @@ class EventsController < ApplicationController
 
     max = [365, (Date.today - @event.created_at.to_date).to_i + 5].min
 
-    balance_by_date = Rails.cache.fetch("balance_by_date_#{@event.id}", expires_in: 5.minutes) do
-      ::TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).running_balance_by_date
+    balance_by_date = Rails.cache.fetch("ledger_balance_by_date_#{@event.id}", expires_in: 5.minutes) do
+      # The chart starts at zero, so a balance that dipped below it is drawn at zero
+      @event.ledger.balance_by_date.transform_values { |cents| [cents, 0].max }
     end
 
     balance_by_date[0.days.ago.to_date] = @event.balance_v2_cents
