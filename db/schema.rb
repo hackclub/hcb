@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_000058) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -744,7 +744,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000058) do
     t.bigint "source_ledger_id", null: false
     t.bigint "source_subledger_id"
     t.bigint "source_transaction_category_id"
-    t.string "transfer_type"
+    t.string "transfer_type", null: false
     t.datetime "updated_at", precision: nil, null: false
     t.index ["destination_ledger_id"], name: "index_disbursements_on_destination_ledger_id"
     t.index ["destination_subledger_id"], name: "index_disbursements_on_destination_subledger_id"
