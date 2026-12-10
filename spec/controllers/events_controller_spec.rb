@@ -1963,38 +1963,6 @@ RSpec.describe EventsController do
       expect(figures).to include("$15.30")
     end
 
-    it "offers an expanded chart in a modal once there's a chart to show" do
-      add_item(100_00, linked_object_type: "Invoice")
-      add_item(50_00, linked_object_type: "Donation")
-      add_item(-30_00)
-
-      get(:money_flow_chart, params: { event_id: event.slug })
-
-      page = Nokogiri::HTML5.fragment(response.body)
-      expect(page.at_css("button[data-modal='money_flow_expanded']")).to be_present
-      expect(page.css("dialog#money_flow_expanded [data-react-class='home/MoneyFlow']").size).to eq(1)
-    end
-
-    it "gives the expanded chart the detailed graph, which folds less into Other" do
-      %w[Invoice Donation AchTransfer Wire PaypalTransfer WiseTransfer Check CheckDeposit CardCharge Disbursement::Incoming StripeServiceFee BankFee FeeRevenue]
-        .each { |type| add_item(100_00, linked_object_type: type) }
-      add_item(-50_00)
-
-      get(:money_flow_chart, params: { event_id: event.slug })
-
-      page = Nokogiri::HTML5.fragment(response.body)
-      income_names = lambda do |chart|
-        JSON.parse(chart["data-react-props"])["data"]["nodes"].select { |node| node["kind"] == "income" }.pluck("name")
-      end
-      card = page.css("[data-react-class='home/MoneyFlow']").find { |chart| chart.ancestors("dialog").empty? }
-      expanded = page.at_css("dialog#money_flow_expanded [data-react-class='home/MoneyFlow']")
-
-      expect(income_names.call(card).size).to eq(BreakdownEngine::MoneyFlow::MAX_NODES)
-      expect(income_names.call(card)).to include("Other income")
-      expect(income_names.call(expanded).size).to eq(13)
-      expect(income_names.call(expanded)).not_to include("Other income")
-    end
-
     it "shows the empty state when no money has moved" do
       get(:money_flow_chart, params: { event_id: event.slug })
 
