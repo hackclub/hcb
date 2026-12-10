@@ -38,7 +38,7 @@ class PaymentRecipient < ApplicationRecord
   normalizes :email, with: ->(email) { email.strip.downcase }
 
   has_encrypted :information, type: :json
-  store :information, accessors: [:account_number, :routing_number, :bank_name, :address_line1, :address_line2, :address_city, :address_state, :address_zip, :address_postal_code, :recipient_country, :bic_code, :recipient_information]
+  store :information, accessors: [:account_number, :routing_number, :bank_name, :address_line1, :address_line2, :address_city, :address_state, :address_zip, :address_postal_code, :recipient_country, :bic_code, :recipient_information, :recipient_company]
 
   def masked_account_number
     return account_number if account_number.length <= 4
@@ -62,6 +62,7 @@ class PaymentRecipient < ApplicationRecord
                  })
     when IncreaseCheck.name
       base.merge({
+                   recipient_company:,
                    address_line1:,
                    address_line2:,
                    address_city:,

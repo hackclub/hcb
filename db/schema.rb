@@ -1537,6 +1537,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_000058) do
     t.string "memo"
     t.string "payment_for"
     t.bigint "payment_recipient_id"
+    t.string "recipient_company"
     t.string "recipient_email"
     t.string "recipient_name"
     t.boolean "send_email_notification", default: false
