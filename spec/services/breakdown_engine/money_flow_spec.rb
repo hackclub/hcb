@@ -238,18 +238,6 @@ RSpec.describe BreakdownEngine::MoneyFlow do
       expect(result.to_s).not_to include("Secret Club", "Hidden Club")
     end
 
-    it "doesn't name the destination of a transfer whose memo was renamed" do
-      add_item("Invoice", 1_000_00)
-      add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 300_00)
-      add_transfer(to: create(:event, name: "Secret Club"), amount_cents: 200_00).update_columns(custom_memo: "Supplies")
-
-      result = run
-
-      expect(node_names(result, "destination")).to eq(["Robotics Club", "Other organizations"])
-      expect(link_value(result, "Internal transfer", "Other organizations")).to eq(200.0)
-      expect(result.to_s).not_to include("Secret Club")
-    end
-
     it "doesn't list unnamed destinations in Other organizations' breakdown" do
       add_item("Invoice", 100_000_00)
       add_transfer(to: create(:event, name: "Robotics Club"), amount_cents: 50_000_00)

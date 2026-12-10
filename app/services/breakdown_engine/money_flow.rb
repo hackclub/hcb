@@ -115,23 +115,15 @@ module BreakdownEngine
     # organization, for a further level to the right of that category. Empty
     # when the category doesn't have a node of its own.
     #
-    # A destination is only named where its own ledger would name it publicly
-    # and the sender hasn't renamed the transfer's memo, which can be done to
-    # keep the destination's name off the ledger. The rest, along with items
-    # in the category that aren't transfers to another organization, go under
-    # Other organizations without being listed.
+    # A destination is only named if it's transparent. The rest, along with
+    # items in the category that aren't transfers to another organization, go
+    # under Other organizations without being listed.
     def internal_transfer_destinations(expenses)
       label = TransactionCategory::Definition::ALL.fetch(INTERNAL_TRANSFER_SLUG).label
       total_cents = expenses[label]
       return {} unless total_cents
 
-      shown_name = Arel.sql(<<~SQL.squish)
-        CASE WHEN events.is_public AND events.hidden_at IS NULL
-          AND ledger_items.custom_memo IS NULL
-          AND disbursements.source_subledger_id IS NULL
-          AND disbursements.destination_subledger_id IS NULL
-        THEN events.name END
-      SQL
+      shown_name = Arel.sql("CASE WHEN events.is_public AND events.hidden_at IS NULL THEN events.name END")
 
       cents_by_destination = Hash.new(0)
       money_out({ category: INTERNAL_TRANSFER_SLUG })
