@@ -13,9 +13,11 @@ RSpec.describe Metric::Hcb::SpendingByUser do
 
   def card_spend(user, cents)
     cardholder = create(:stripe_cardholder, user:)
-    RawStripeTransaction.insert!({ amount_cents: -cents, date_posted: Date.current, unique_bank_identifier: "STRIPEISSUING1",
-                                   stripe_transaction: { "cardholder" => cardholder.stripe_id }
-})
+    row = {
+      amount_cents: -cents, date_posted: Date.current, unique_bank_identifier: "STRIPEISSUING1",
+      stripe_transaction: { "cardholder" => cardholder.stripe_id }
+    }
+    RawStripeTransaction.insert!(row)
   end
 
   def ach_transfer(user, amount, **attributes)
@@ -23,9 +25,23 @@ RSpec.describe Metric::Hcb::SpendingByUser do
   end
 
   def disbursement(user, amount)
-    Disbursement.insert!({ requested_by_id: user.id, amount:, name: "Transfer", event_id: event.id, source_event_id: event.id,
-                           source_ledger_id: ledger.id, destination_ledger_id: ledger.id, aasm_state: "deposited"
-})
+    row = {
+      requested_by_id: user.id, amount:, name: "Transfer", event_id: event.id, source_event_id: event.id,
+      source_ledger_id: ledger.id, destination_ledger_id: ledger.id, aasm_state: "deposited"
+    }
+    Disbursement.insert!(row)
+  end
+
+  def check(user, amount, **attributes)
+    Check.insert!({ creator_id: user.id, amount:, aasm_state: "deposited", **attributes })
+  end
+
+  def increase_check(user, amount, **attributes)
+    row = {
+      user_id: user.id, amount:, event_id: event.id, ledger_id: ledger.id, aasm_state: "approved",
+      increase_status: "deposited", approved_at: Time.current, **attributes
+    }
+    IncreaseCheck.insert!(row)
   end
 
   def ranking = described_class.new.calculate
@@ -62,6 +78,17 @@ RSpec.describe Metric::Hcb::SpendingByUser do
     ach_transfer(transferrer, 9_000, rejected_at: Time.current)
 
     expect(ranking[transferrer.id]).to eq(500)
+  end
+
+  it "only counts checks that weren't rejected and Increase checks that were approved and deposited" do
+    check(transferrer, 400)
+    check(transferrer, 9_000, rejected_at: Time.current)
+    increase_check(transferrer, 600)
+    increase_check(transferrer, 9_000, increase_status: "pending")
+    increase_check(transferrer, 9_000, approved_at: nil)
+
+    expect(ranking[transferrer.id]).to eq(1_000)
+    expect(ranking[transferrer.id]).to eq(Metric::User::TotalSpent.new(subject: transferrer).calculate)
   end
 
   it "leaves out the system user" do
