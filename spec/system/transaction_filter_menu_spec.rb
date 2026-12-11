@@ -27,13 +27,13 @@ RSpec.describe "Transaction filter menu", type: :system do
 
   it "shows only the selected tab's panel and highlights its button" do
     expect(page).to have_css("button#user.active")
-    expect(page).to have_no_button("Filter transactions")
+    expect(page).to have_no_button("Filter Transactions")
 
     click_on "Amount"
 
     expect(page).to have_css("button#amount.active")
     expect(page).to have_no_css("button#user.active")
-    expect(page).to have_button("Filter transactions")
+    expect(page).to have_button("Filter Transactions")
   end
 
   it "filters the ledger by a minimum amount entered in the menu" do
@@ -41,7 +41,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     click_on "Amount"
 
     fill_in "minimum_amount", with: "500"
-    click_on "Filter transactions"
+    click_on "Filter Transactions"
 
     expect(page).to have_current_path(/minimum_amount=500\.00/)
     expect(page).to have_text("TEST DONATION")
@@ -55,7 +55,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_css("button[aria-label='Previous month']")
     fill_in "start", with: "2020-01-01"
     fill_in "end", with: "2020-01-31"
-    click_on "Filter transactions"
+    click_on "Filter Transactions"
 
     expect(page).to have_current_path(/start=2020-01-01/)
     expect(page).to have_current_path(/end=2020-01-31/)
@@ -77,7 +77,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_css("button[aria-pressed='true']", count: 2)
     expect(page).to have_field("start", with: first_of_month.iso8601)
     expect(page).to have_field("end", with: (first_of_month + 1).iso8601)
-    click_on "Filter transactions"
+    click_on "Filter Transactions"
 
     expect(page).to have_current_path(/start=#{first_of_month.iso8601}/)
     expect(page).to have_current_path(/end=#{(first_of_month + 1).iso8601}/)
@@ -115,7 +115,7 @@ RSpec.describe "Transaction filter menu", type: :system do
 
     fill_in "end", with: "2024-05-01"
     fill_in "start", with: "2024-05-10"
-    click_on "Filter transactions"
+    click_on "Filter Transactions"
 
     expect(page).to have_current_path(event_transactions_path(event))
     expect(page).to have_field("end", with: "2024-05-01")
@@ -135,7 +135,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     expect(page).to have_css("input[name='end'][aria-invalid='false']")
     # The calendar shows the range again: its three days
     expect(page).to have_css("[data-role=weeks] button.bg-info", count: 3)
-    click_on "Filter transactions"
+    click_on "Filter Transactions"
 
     expect(page).to have_current_path(/start=2024-04-29/)
     expect(page).to have_current_path(/end=2024-05-01/)
@@ -173,7 +173,7 @@ RSpec.describe "Transaction filter menu", type: :system do
     open_filter_menu
     click_on "Amount"
     fill_in "minimum_amount", with: "500"
-    click_on "Filter transactions"
+    click_on "Filter Transactions"
     expect(page).to have_no_text("SMALL COFFEE")
 
     go_back

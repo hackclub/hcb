@@ -60,7 +60,7 @@ RSpec.describe Tax::FormsController do
       get :electronic_consent, params: { id: form.hashid }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Consent to electronic delivery")
+      expect(response.body).to include("Consent to Electronic Delivery")
     end
 
     it "records consent" do

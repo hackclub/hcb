@@ -1,4 +1,4 @@
-<% title "Application reminders" %>
+<% title "Application Reminders" %>
 
 <div class="flex flex-col gap-3 w-full items-start md:items-center justify-start mt-6">
   <% if @application.archived? %>
@@ -12,7 +12,7 @@
     <p class="max-w-xl md:text-center">This will archive your application<% if @application.name.present? %> for <strong><%= @application.name %></strong><% end %>. We won't send you any more reminders to complete it.</p>
 
     <% content_for :footer do %>
-      <%= button_to "Archive application and stop reminders", unsubscribe_application_path(params[:id]), class: "btn btn--destroy" %>
+      <%= button_to "Archive Application and Stop Reminders", unsubscribe_application_path(params[:id]), class: "btn btn--destroy" %>
     <% end %>
   <% end %>
 </div>

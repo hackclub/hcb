@@ -3,7 +3,7 @@
 <%# herb:state (selected_payment_recipient_id: initial_recipient_id, selected_editing: initial_editing, selected_bic_code: initial_bic_code, selected_masked_account_number: initial_masked_account_number, selected_recipient_country: initial_country) %>
 <% disabled = !policy(@event).create_transfer? %>
 
-<% title "Send a wire" %>
+<% title "Send a Wire" %>
 <% subtitle "From #{@event.name}" %>
 
 <% if @event.present? && !policy(@event).create_transfer? %>
@@ -30,7 +30,7 @@
   <input type="hidden" name="<%= form.field_name(:payment_recipient_id) %>" id="<%= form.field_id(:payment_recipient_id) %>" value="<%= selected_payment_recipient_id %>" autocomplete="off">
 
   <div data-scroll-seek-target="section">
-    <h3 class="mb-2">Recipient details</h3>
+    <h3 class="mb-2">Recipient Details</h3>
     <div class="card mb-4 relative flex flex-col gap-3">
       <div id="wire_name_field" data-controller="menu text-filter" data-menu-content-id-value="payment-recipient-search" data-menu-append-to-value="#wire_name_field" data-text-filter-empty-class="display-none">
         <%= form.label :recipient_name, "Legal name (use company name if applicable)" %>
@@ -100,7 +100,7 @@
   </div>
 
   <div data-scroll-seek-target="section">
-    <h3 class="mb-2">Payment details</h3>
+    <h3 class="mb-2">Payment Details</h3>
     <div class="card mb-4 relative flex flex-col gap-3">
       <div>
         <%= form.label :payment_for, "What are you paying for with this wire?" %>
@@ -145,12 +145,12 @@
 
     <% if disabled %>
       <button type="submit" class="gap-2 btn w-full bg-blue mt-2" disabled>
-        Send wire
+        Send Wire
         <%= inline_icon "send" %>
       </button>
     <% else %>
       <button type="submit" class="gap-2 btn w-full bg-blue mt-2" disabled="<%= selected_recipient_country == "US" %>">
-        Send wire
+        Send Wire
         <%= inline_icon "send" %>
       </button>
     <% end %>

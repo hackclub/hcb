@@ -71,7 +71,7 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
       render partial: "ledger/items/linked_objects/card_charge", locals: { ledger_item: }
 
       expect(page.at_css(%([data-modal="verification_details_#{ledger_item.hashid}"]))).to be_present
-      expect(page.at_css("#verification_details_#{ledger_item.hashid}").text).to include("Charge details")
+      expect(page.at_css("#verification_details_#{ledger_item.hashid}").text).to include("Charge Details")
     end
 
     it "opens the merchant and charge method details as modals in a popover too" do
@@ -81,7 +81,7 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
 
       expect(page.css("details")).to be_empty
       expect(page.at_css(%([data-modal="merchant_details_#{ledger_item.hashid}"]))).to be_present
-      expect(page.at_css("#merchant_details_#{ledger_item.hashid}").text).to include("Merchant details")
+      expect(page.at_css("#merchant_details_#{ledger_item.hashid}").text).to include("Merchant Details")
       expect(page.at_css(%([data-modal="verification_details_#{ledger_item.hashid}"]))).to be_present
       expect(page.at_css("#verification_details_#{ledger_item.hashid}")).to be_present
     end
@@ -93,7 +93,7 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
       render partial: "ledger/items/linked_objects/card_charge", locals: { ledger_item: ledger_item.reload }
 
       expect(page.at_css(%([data-modal="declined_information_#{ledger_item.hashid}"]))).to be_present
-      expect(page.at_css("#declined_information_#{ledger_item.hashid}").text).to include("Transaction declined")
+      expect(page.at_css("#declined_information_#{ledger_item.hashid}").text).to include("Transaction Declined")
     end
   end
 end

@@ -1,5 +1,5 @@
 <% if @onboarding %>
-  <% title "Set up your account" %>
+  <% title "Set Up Your Account" %>
   <% page_full %>
   <% no_app_shell %>
   <style>
@@ -27,7 +27,7 @@
           <%= inline_icon "door-leave", size: home_action_size %>
         <% end %>
       </div>
-      <h1 class="border-0 mt-10 mb-2">Create your account</h1>
+      <h1 class="border-0 mt-10 mb-2">Create Your Account</h1>
       <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth">
         <p class="muted">Let's get your profile set up in less than two minutes.</p>
         <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
@@ -89,7 +89,7 @@
 
           <div class="actions flex">
             <button type="submit" class="btn bg-info w-full gap-2">
-              Start using HCB
+              Start Using HCB
               <%= inline_icon "enter", size: 40 %>
             </button>
           </div>
@@ -99,7 +99,7 @@
         <%= javascript_include_tag "phone_input.js" %>
 
         <% if @user.phone_number_in_database.present? %>
-          <%= modal "Verify phone number", id: "verify_phone" do %>
+          <%= modal "Verify Phone Number", id: "verify_phone" do %>
             <%= react_component "settings/SmsVerification",
                                 phone_number: @user.phone_number_in_database,
                                 turnstile_sitekey: (TurnstileService.site_key if TurnstileService.enabled?) %>
@@ -118,7 +118,7 @@
     </div>
   </div>
 <% else %>
-  <% title "Account settings" %>
+  <% title "Account Settings" %>
   <% page_md %>
   <%= render "users/nav", selected: :settings_home %>
   <% disabled = !policy(@user).update? %>
@@ -243,7 +243,7 @@
         </fieldset>
 
         <div class="actions flex">
-          <%= form.submit "Save settings", disabled: %>
+          <%= form.submit "Save Settings", disabled: %>
         </div>
       <% end %>
       <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.13/js/intlTelInput.min.js" integrity="sha512-QMUqEPmhXq1f3DnAVdXvu40C8nbTgxvBGvNruP6RFacy3zWKbNTmx7rdQVVM2gkd2auCWhlPYtcW2tHwzso4SA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -252,7 +252,7 @@
     </section>
 
     <% if @user.phone_number_in_database.present? %>
-      <%= modal "Verify phone number", id: "verify_phone" do %>
+      <%= modal "Verify Phone Number", id: "verify_phone" do %>
         <%= react_component "settings/SmsVerification",
                             phone_number: @user.phone_number_in_database,
                             turnstile_sitekey: (TurnstileService.site_key if TurnstileService.enabled?) %>

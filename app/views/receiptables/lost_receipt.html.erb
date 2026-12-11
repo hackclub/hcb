@@ -1,4 +1,4 @@
-<% title "Lost receipt statement" %>
+<% title "Lost Receipt Statement" %>
 <% charged = @transaction.try(:amount_cents)&.abs %>
 <% subtitle [@transaction.try(:memo), (render_money(charged) if charged)].compact.join(" · ") %>
 
@@ -11,7 +11,7 @@
   <%= hidden_field_tag :continue, 1, id: nil %>
 
   <div data-scroll-seek-target="section">
-  <h3 class="mb-2">Purchase details</h3>
+  <h3 class="mb-2">Purchase Details</h3>
   <div class="card mb-4 flex flex-col gap-3">
     <div class="flex flex-wrap gap-2">
       <div class="flex-1 min-w-[12rem]">
@@ -48,7 +48,7 @@
   </template>
   <button type="button" class="btn bg-success mt-3" data-action="lost-receipt#add" data-lost-receipt-target="addButton">
     <%= inline_icon "plus" %>
-    Add item
+    Add Item
   </button>
 
   <div class="statset mt-4">
@@ -94,7 +94,7 @@
   </div>
 
   <%= tag.button type: "submit", class: "gap-2 btn w-full bg-blue mt-2", data: { disable_with: "Creating your statement...", lost_receipt_target: "submit" } do %>
-    Submit statement
+    Submit Statement
     <%= inline_icon "send" %>
   <% end %>
   <p class="muted mt-3 text-center text-sm">Lost receipt statements are reviewed by HCB operations. We'll contact you if we need more details.</p>

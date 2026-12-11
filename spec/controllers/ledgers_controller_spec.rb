@@ -120,7 +120,7 @@ RSpec.describe LedgersController, type: :controller do
         get :show, params: { id: ledger.to_param }
 
         expect(response.body).to include("tags__divider")
-        expect(response.body).to include("Create tag")
+        expect(response.body).to include("Create Tag")
       end
 
       it "offers the Create tag link alone, with no divider, when the org has no tags yet" do
@@ -129,7 +129,7 @@ RSpec.describe LedgersController, type: :controller do
         get :show, params: { id: ledger.to_param }
 
         expect(response.body).to include("+ Add tag")
-        expect(response.body).to include("Create tag")
+        expect(response.body).to include("Create Tag")
         expect(response.body).not_to include("tags__divider")
       end
     end

@@ -46,13 +46,13 @@
               message: "Reversing: #{incoming_disbursement.name}"
             ), class: "flex items-center" do %>
           <%= inline_icon "reply", size: 24 %>
-          Reverse HCB transfer
+          Reverse HCB Transfer
         <% end %>
       <% end %>
       <% if repayable %>
         <%= link_to new_disbursement_path(event_id: event.slug, repaid_ledger_item_id: ledger_item.hashid), class: "flex items-center" do %>
           <%= inline_icon "payment", size: 24 %>
-          Repay this
+          Repay This
         <% end %>
       <% end %>
       <% if markable_repayment %>
@@ -64,31 +64,31 @@
       <% if flaggable %>
         <%= link_to ledger_item_invoice_as_personal_transaction_path(ledger_item), class: "flex items-center", data: { turbo_method: :post, turbo_confirm: "Are you sure you'd like to invoice #{ledger_item.author&.name || "yourself"} for this transaction? They'll be emailed an invoice." } do %>
           <%= inline_icon "sad", size: 24 %>
-          Flag as personal transaction
+          Flag as Personal Transaction
         <% end %>
       <% end %>
       <% if open_invoice %>
         <%= link_to "#", data: { modal: "manually_mark_as_paid_#{invoice.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "checkmark", size: 24 %>
-          Manually mark as paid
+          Manually Mark as Paid
         <% end %>
       <% end %>
       <% if ledger_item.linked_object_type == "Donation" && organizer_signed_in?(as: :member) %>
         <%= link_to "#", data: { modal: "update_donation_#{ledger_item.linked_object.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "person", size: 24 %>
-          Edit donor
+          Edit Donor
         <% end %>
       <% end %>
       <% if disputable %>
         <%= link_to ledger_item_dispute_path(ledger_item), target: "_blank" do %>
           <%= inline_icon "flag-fill", size: 24 %>
-          Dispute this transaction
+          Dispute This Transaction
         <% end %>
       <% end %>
       <% if allowable_on_card %>
         <%= link_to permit_merchant_event_card_grant_path(id: card_grant.hashid, event_id: card_grant.event.slug, merchant: merchant["network_id"]), class: "flex items-center", data: { turbo_method: :post, turbo_confirm: "Are you sure you'd like to allow this merchant? This will permit future purchases from #{humanized_merchant_name merchant} on this grant card." } do %>
           <%= inline_icon "checkmark", size: 24 %>
-          Allow merchant on this card
+          Allow Merchant on This Card
         <% end %>
       <% end %>
       <% if allowable_on_event %>
@@ -106,14 +106,14 @@
 <% end %>
 
 <% if open_invoice %>
-  <%= modal "Mark as paid", id: "manually_mark_as_paid_#{invoice.hashid}" do %>
+  <%= modal "Mark as Paid", id: "manually_mark_as_paid_#{invoice.hashid}" do %>
     <p>
       This will void the invoice; only use this tool if the sponsor has paid this invoice through alternative means.
       <span class="bold">Please provide context about how this invoice was paid below:</span>
     </p>
     <%= form_with url: invoice_manually_mark_as_paid_path(invoice), method: :post do |form| %>
       <%= form.text_area :manually_marked_as_paid_reason, class: "card mb2 overflow-visible", placeholder: "This was paid by…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px", required: true %>
-      <%= form.submit "Mark as paid" %>
+      <%= form.submit "Mark as Paid" %>
     <% end %>
   <% end %>
 <% end %>

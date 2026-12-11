@@ -1,6 +1,6 @@
 <%= turbo_frame_tag :admin_details_stripe_transactions do %>
   <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Stripe transactions</h3>
+    <h3 class="mb2 mt1">Stripe Transactions</h3>
     <%= render "ledgers/ledger", items: @stripe_transactions, show_author: false %>
   <% end %>
 <% end %>

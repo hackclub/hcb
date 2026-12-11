@@ -1,4 +1,4 @@
-<% title "Account settings" %>
+<% title "Account Settings" %>
 <% page_md %>
 <% disabled = !policy(@user).update? %>
 
@@ -8,7 +8,7 @@
   <%= render "users/settings_header", active: "security" %>
 
   <section class="mb4">
-    <h2 class="mt0 mb1">Two-factor authentication</h2>
+    <h2 class="mt0 mb1">Two-Factor Authentication</h2>
     <p class="h5 muted mt0 mb3">
       Add a second step after your email login code.
     </p>
@@ -85,7 +85,7 @@
               </span>
             </div>
           </div>
-          <%= form.submit "Update preferences", disabled: two_factor_disabled %>
+          <%= form.submit "Update Preferences", disabled: two_factor_disabled %>
         <% end %>
       </div>
     <% end %>
@@ -167,7 +167,7 @@
       <%= link_to logout_all_user_path(@user), data: { turbo_method: :delete },
               class: "btn bg-error py1 px2 h4", disabled: @sessions.size <= (current_user == @user ? 1 : 0) || disabled do %>
         <%= inline_icon "door-leave", size: home_action_size %>
-        Sign out everywhere else
+        Sign Out Everywhere Else
       <% end %>
     </div>
     <p class="h5 muted mt0 mb3">
@@ -221,7 +221,7 @@
   </section>
 
   <% if @user.phone_number.present? %>
-    <%= modal "Verify phone number", id: "verify_phone" do %>
+    <%= modal "Verify Phone Number", id: "verify_phone" do %>
       <%= react_component "settings/SmsVerification",
               phone_number: @user.phone_number,
               turnstile_sitekey: (TurnstileService.site_key if TurnstileService.enabled?) %>

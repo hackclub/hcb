@@ -28,7 +28,7 @@ RSpec.describe "Modal edge cases", type: :system do
     create(:event, organizers: [user])
     sign_in(user)
     visit my_reimbursements_path
-    expect(page).to have_css("[data-modal=create_reimbursement_report]", text: "Start report")
+    expect(page).to have_css("[data-modal=create_reimbursement_report]", text: "Start Report")
   end
 
   context "removed or replaced while open" do
@@ -47,7 +47,7 @@ RSpec.describe "Modal edge cases", type: :system do
       expect(page).to have_no_css("#doomed", visible: :all)
       expect(page).to have_no_css(".modal-backdrop", visible: :all)
       expect(page_overflow).to eq("visible")
-      click_on "Start report" # the page behind takes clicks again
+      click_on "Start Report" # the page behind takes clicks again
       expect_open("#create_reimbursement_report")
     end
 
@@ -539,7 +539,7 @@ RSpec.describe "Modal edge cases", type: :system do
       expect(page).to have_current_path(my_reimbursements_path)
       expect(page).to have_no_css("dialog[open]", visible: :all)
       expect(page).to have_no_css(".modal-backdrop", visible: :all)
-      click_on "Start report"
+      click_on "Start Report"
       expect_open("#create_reimbursement_report")
       press_escape
       expect_closed("#create_reimbursement_report")

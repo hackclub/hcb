@@ -145,7 +145,7 @@
   <% admin_tool "p-3" do %>
     <%= form_with(model: event, local: true) do |form| %>
 
-      <h3 id="sub_organizations" class="mb2 mt1">Sub-organizations</h3>
+      <h3 id="sub_organizations" class="mb2 mt1">Sub-Organizations</h3>
 
       <ul>
         <% event.subevents.order(created_at: :desc).each do |subevent| %>
@@ -185,7 +185,7 @@
   <% end %>
 
   <% admin_tool "p-3" do %>
-    <h3 id="admin_fees" class="mb2 mt1">Custom fees</h3>
+    <h3 id="admin_fees" class="mb2 mt1">Custom Fees</h3>
     <%= form_with(model: [event, Fee], local: true, class: "mb3", data: { turbo_frame: "_top", turbo_confirm: "Are you sure you want to charge a fee to #{event.name}?", turbo_confirm_danger: true }) do |form| %>
       <div class="field">
         <%= form.label :memo %>
@@ -196,7 +196,7 @@
         <%= form.number_field :amount, placeholder: 100, min: 1, step: 0.01, required: true, disabled: %>
       </div>
       <div class="action">
-        <%= form.submit "Charge fee", disabled: !policy(event.fees.build).create? %>
+        <%= form.submit "Charge Fee", disabled: !policy(event.fees.build).create? %>
       </div>
     <% end %>
     <details>
@@ -211,7 +211,7 @@
 
   <% unless event.plan.exempt_from_wire_minimum? %>
     <% admin_tool "p-3" do %>
-      <h3 id="admin_fees" class="mb2 mt1">Wire minimum exemption</h3>
+      <h3 id="admin_fees" class="mb2 mt1">Wire Minimum Exemption</h3>
       <% if Flipper.enabled?(:exempt_from_wire_minimum, event) %>
         <%= link_to "Disable", disable_feature_path(feature: :exempt_from_wire_minimum, event_id: event.id), class: "btn bg-accent", data: { turbo_method: :post }, disabled: %>
       <% else %>
@@ -222,8 +222,8 @@
 
   <% if !Rails.env.development? && event.airtable_record.present? %>
     <% admin_tool "p-3" do %>
-      <h3 id="airtable" class="mb2 mt1">Airtable record</h3>
-      <%= link_to "Airtable application", "https://airtable.com/apppALh5FEOKkhjLR/tblctmRFEeluG4do7/viwDmqZrI6Swoq4Yr/#{event.airtable_record.id}", class: "btn bg-info" %>
+      <h3 id="airtable" class="mb2 mt1">Airtable Record</h3>
+      <%= link_to "Airtable Application", "https://airtable.com/apppALh5FEOKkhjLR/tblctmRFEeluG4do7/viwDmqZrI6Swoq4Yr/#{event.airtable_record.id}", class: "btn bg-info" %>
     <% end %>
   <% end %>
 
@@ -232,7 +232,7 @@
   <% end %>
 
   <% admin_tool "p-3" do %>
-    <%= button_to "Delete organization", event_path(event), method: :delete, class: "btn bg-error", disabled: !event.demo_mode?, data: { turbo_confirm: "⚠️ Are you sure you'd like to delete this organization?", turbo_confirm_danger: true } %>
+    <%= button_to "Delete Organization", event_path(event), method: :delete, class: "btn bg-error", disabled: !event.demo_mode?, data: { turbo_confirm: "⚠️ Are you sure you'd like to delete this organization?", turbo_confirm_danger: true } %>
     <% unless event.demo_mode? %>
       <p class="h5 muted mt0 mb1">
         Only demo accounts can be deleted.

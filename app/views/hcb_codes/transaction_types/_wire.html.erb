@@ -2,7 +2,7 @@
 
 <% if @hcb_code.wire.column_id.present? %>
   <% admin_tool("mt3") do %>
-    <%= link_to "View wire on Column", "https://dashboard.column.com/app/transfers/edit/intl-wire/#{@hcb_code.wire.column_id}", class: "btn bg-accent", target: "_blank" %>
+    <%= link_to "View Wire on Column", "https://dashboard.column.com/app/transfers/edit/intl-wire/#{@hcb_code.wire.column_id}", class: "btn bg-accent", target: "_blank" %>
   <% end %>
 <% end %>
 

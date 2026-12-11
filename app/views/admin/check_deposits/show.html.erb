@@ -1,6 +1,6 @@
 <%= link_to admin_check_deposits_path, class: "btn btn-small bg-muted" do %>
   <%= inline_icon "view-back" %>
-  Back to check deposits
+  Back to Check Deposits
 <% end %>
 
 <h1>Process Check Deposit #<%= @check_deposit.id %></h1>
@@ -14,11 +14,11 @@
     <div>
       <%= link_to rails_blob_path(@check_deposit.front, disposition: "attachment"), class: "btn mr-2" do %>
         <%= inline_icon :download %>
-        Download front
+        Download Front
       <% end %>
       <%= link_to rails_blob_path(@check_deposit.back, disposition: "attachment"), class: "btn" do %>
         <%= inline_icon :download %>
-        Download back
+        Download Back
       <% end %>
     </div>
   </li>

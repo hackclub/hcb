@@ -40,7 +40,7 @@
         <%= form.hidden_field :payee_id, value: payee&.hashid %>
 
         <div id="payment-details" data-scroll-seek-target="section">
-          <h3 class="mb-2">Payment details</h3>
+          <h3 class="mb-2">Payment Details</h3>
           <div class="card mb-4 flex flex-col gap-3">
             <div class="flex justify-between items-center">
               <%= form.label :amount, class: "flex items-center gap-1" do %>
@@ -73,7 +73,7 @@
         </div>
 
         <div data-scroll-seek-target="section" <% unless manual %> hidden<% end %>>
-          <h3 class="mb-2">Payout method</h3>
+          <h3 class="mb-2">Payout Method</h3>
           <% if existing_payout_method %>
             <details class="card mb-4 p-0 overflow-hidden">
               <summary class="flex items-center gap-3 px-5 py-4 cursor-pointer list-none select-none">
@@ -108,7 +108,7 @@
         </div>
 
         <button type="submit" class="gap-2 btn w-full bg-blue mt-2" <% if disabled %> disabled<% end %>>
-          Send payment
+          Send Payment
           <%= inline_icon "send" %>
         </button>
       <% end %>

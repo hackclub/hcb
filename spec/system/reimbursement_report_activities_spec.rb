@@ -68,7 +68,7 @@ RSpec.describe "Reimbursement report activities", type: :system do
 
     sign_in(manager)
     visit reimbursement_report_path(report)
-    click_on "Reject & close report"
+    click_on "Reject & Close Report"
     expect(page).to have_text("Rejected & closed the report")
 
     visit edit_event_path(event, tab: "audit_log")

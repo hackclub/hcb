@@ -3,7 +3,7 @@
 <% approval_attempts = transfer.approval_attempts.includes(:user, request_context: :impersonator).order(created_at: :desc).load %>
 
 <section class="mb-6">
-  <h4>Approval history</h4>
+  <h4>Approval History</h4>
 
   <% if approval_attempts.empty? %>
     <p class="muted">No approval attempts recorded.</p>

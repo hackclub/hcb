@@ -194,9 +194,9 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         get :show, params: { id: charge_item.hashid }
 
         expect(response).to be_successful
-        expect(response.body).to include("Dispute this transaction")
+        expect(response.body).to include("Dispute This Transaction")
         expect(response.body).to include(ledger_item_dispute_path(charge_item))
-        expect(response.body).to include("Flag as personal transaction")
+        expect(response.body).to include("Flag as Personal Transaction")
         expect(response.body).to include(ledger_item_invoice_as_personal_transaction_path(charge_item))
         expect(response.body).not_to include(dispute_hcb_code_path(charge.local_hcb_code))
       end
@@ -235,7 +235,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
         expect(response).to be_successful
         modal = Nokogiri::HTML5(response.body).at_css("#reverse_receipt_modal")
-        expect(modal.text).to include("Reverse receipt pairing")
+        expect(modal.text).to include("Reverse Receipt Pairing")
         expect(modal.at_css("form")["action"]).to eq(reverse_receipt_path(receipt.id, format: :html))
         expect(modal.ancestors("turbo-frame")).to be_empty
       end
@@ -384,7 +384,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
       expect(response).to be_successful
       expect(response.body).to include(%(action="#{ach_start_approval_admin_path(ach_transfer)}"))
-      expect(response.body).not_to include("Cancel transfer")
+      expect(response.body).not_to include("Cancel Transfer")
     end
 
     it "lets an admin reverse a deposited ACH transfer and come back here" do

@@ -52,7 +52,7 @@
           <% unless payout_method.default? %>
             <%= link_to set_default_payout_method_path(payout_method), class: "flex items-center", data: { turbo_method: :patch, turbo_frame: "_top" } do %>
               <%= inline_icon "star-fill", size: 24 %>
-              Set as default
+              Set as Default
             <% end %>
           <% end %>
           <% unless locked %>
@@ -74,7 +74,7 @@
   </div>
 
   <% if locked %>
-    <%= modal "Reimbursements in progress", id: locked_modal_id do %>
+    <%= modal "Reimbursements in Progress", id: locked_modal_id do %>
       <p class="muted mt0 mb3">
         This payout method can't be edited or removed while
         <%= pluralize(locking_reports.size, "reimbursement") %> using it

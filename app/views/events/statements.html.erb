@@ -14,10 +14,10 @@
 
 <ul class="tab-container mt-0">
   <%= settings_tab do %>
-    <%= link_to "Legal documents", event_documents_path(@event), data: { turbo: true, turbo_action: "advance" } %>
+    <%= link_to "Legal Documents", event_documents_path(@event), data: { turbo: true, turbo_action: "advance" } %>
   <% end %>
   <%= settings_tab active: true do %>
-    <%= link_to "Financial statements", event_statements_path(@event), data: { turbo: true, turbo_action: "advance" } %>
+    <%= link_to "Financial Statements", event_statements_path(@event), data: { turbo: true, turbo_action: "advance" } %>
   <% end %>
 </ul>
 

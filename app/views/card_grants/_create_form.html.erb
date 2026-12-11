@@ -84,10 +84,10 @@
   <footer class="modal__action-row pt1 flex items-center justify-between sticky bottom-0 <%= "mt2" if popover %>" style="<%= "border-top: none;" if popover %>">
     <% if @event.card_grant_setting.present? %>
       <%= link_to edit_event_path(@event, tab: "card_grants"), data: { turbo_frame: "_top" }, class: "btn btn--primary mr2" do %>
-        Manage card grant settings
+        Manage Card Grant Settings
       <% end %>
     <% end %>
     <span></span>
-    <%= form.submit "Send grant", disabled: %>
+    <%= form.submit "Send Grant", disabled: %>
   </footer>
 <% end %>

@@ -1,4 +1,4 @@
-<% title "Sign your HCB agreement" %>
+<% title "Sign Your HCB Agreement" %>
 
 <script src="https://cdn.docuseal.com/js/form.js"></script>
 
@@ -31,7 +31,7 @@
           <% if @contract.contractable.is_a?(Event::Application) %>
             <% if @contract.contractable.event.present? %>
               <p>This application has already been activated.</p>
-              <%= link_to "Go to organization", @contract.contractable.event, class: "btn w-full" %>
+              <%= link_to "Go to Organization", @contract.contractable.event, class: "btn w-full" %>
             <% else %>
               <%= form_with url: admin_activate_application_path(@contract.contractable), method: :post do |form| %>
                 <div class="field">
@@ -76,7 +76,7 @@
 </div>
 
 <% if @party.hcb? %>
-  <%= modal "Reissue contract", id: "reissue_modal" do %>
+  <%= modal "Reissue Contract", id: "reissue_modal" do %>
     <p>Use this if the signee or cosigner has made an error in filling out the contract.</p>
     <p>
       This will void the existing contract and resend a new contract along with the messages you provide.

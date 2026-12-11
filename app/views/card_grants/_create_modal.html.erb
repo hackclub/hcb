@@ -1,6 +1,6 @@
 <%# locals: () %>
 
-<%= modal "Send a grant", id: "create_card_grant", size: :wide do %>
+<%= modal "Send a Grant", id: "create_card_grant", size: :wide do %>
 
   <%= render partial: "events/unauthorized_callout", locals: { action: "send a grant" } unless policy(@event).create_transfer? %>
 

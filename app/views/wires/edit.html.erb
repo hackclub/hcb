@@ -3,7 +3,7 @@
 <%# herb:state (selected_recipient_country: initial_country) %>
 <% disabled = !policy(@event).create_transfer? %>
 
-<% title "Edit a wire" %>
+<% title "Edit a Wire" %>
 <%= render "events/nav", selected: :transfers %>
 <% page_sm %>
 
@@ -27,7 +27,7 @@
         disabled: %>
   </div>
 
-  <h2 class="mb2 mt3">Recipient details</h2>
+  <h2 class="mb2 mt3">Recipient Details</h2>
 
   <div class="field mt2">
   <%= form.label :recipient_name, "Name (use company name if applicable)" %>
@@ -41,7 +41,7 @@
 
   <%= render "transfers/recipient_details", form:, disabled:, required: true, state: { selected_recipient_country: selected_recipient_country } %>
 
-  <h2 class="mb2 mt3">Payment information</h2>
+  <h2 class="mb2 mt3">Payment Information</h2>
 
   <div class="field">
     <%= form.label :payment_for, "What are you paying for with this wire?" %>
@@ -54,6 +54,6 @@
   <%= render partial: "wires/country_specific_details", locals: { form:, disabled:, required: true } %>
 
   <div class="actions inline-block mt1">
-    <%= form.submit "Update wire", disabled: %>
+    <%= form.submit "Update Wire", disabled: %>
   </div>
 <% end %>

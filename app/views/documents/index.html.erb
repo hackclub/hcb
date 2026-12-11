@@ -1,4 +1,4 @@
-<% title "Legal documents for #{@event.name}" %>
+<% title "Legal Documents for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :documentation %>
 
@@ -14,16 +14,16 @@
 
 <ul class="tab-container mt-0">
   <%= settings_tab active: true do %>
-    <%= link_to "Legal documents", event_documents_path(@event), data: { turbo: true, turbo_action: "advance" } %>
+    <%= link_to "Legal Documents", event_documents_path(@event), data: { turbo: true, turbo_action: "advance" } %>
   <% end %>
   <%= settings_tab do %>
-      <%= link_to "Financial statements", event_statements_path(@event), data: { turbo: true, turbo_action: "advance" } %>
+      <%= link_to "Financial Statements", event_statements_path(@event), data: { turbo: true, turbo_action: "advance" } %>
   <% end %>
 </ul>
 
 <ul class="grid">
   <div class="grid-row text">
-    <h3>General documents</h3>
+    <h3>General Documents</h3>
     <div class="grid grid-cols-3 gap-4">
       <% if @event.approved? && !@event.demo_mode? %>
         <%= link_to event_verification_letter_path(event_id: @event.slug, format: "pdf") do %>
@@ -50,13 +50,13 @@
       <%= render partial: "documents/document", collection: @active_common_documents.general %>
     </div>
 
-    <h3>Nonprofit status</h3>
+    <h3>Nonprofit Status</h3>
     <div class="grid grid-cols-3 gap-4">
       <%= render partial: "documents/document", collection: @active_documents&.nonprofit_status %>
       <%= render partial: "documents/document", collection: @active_common_documents.nonprofit_status %>
     </div>
 
-    <h3>Tax-exemption documents</h3>
+    <h3>Tax-Exemption Documents</h3>
     <div class="grid grid-cols-3 gap-4">
       <%= render partial: "documents/document", collection: @active_documents&.tax_exemption %>
       <%= render partial: "documents/document", collection: @active_common_documents.tax_exemption %>
@@ -81,7 +81,7 @@
     <li class="mb3">
       <details>
         <summary class="relative mb2">
-          <h3 class="inline mb1">Archived documents</h3>
+          <h3 class="inline mb1">Archived Documents</h3>
         </summary>
         <article>
           <ul class="grid">

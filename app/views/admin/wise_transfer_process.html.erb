@@ -4,7 +4,7 @@
 <div class="flex flex-row items-center justify-start gap-4">
   <%= link_to wise_transfers_admin_index_path, class: "btn btn-small bg-muted flex-shrink-0" do %>
     <%= inline_icon "view-back" %>
-    Back to Wise transfers
+    Back to Wise Transfers
   <% end %>
 
   <%= link_to ledger_item_path(@wise_transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
@@ -300,7 +300,7 @@
             <%= form.label "Failure reason", class: "bold mb1" %> <br>
             <%= form.text_area :reason, class: "w-[400px]", placeholder: "(Markdown supported)" %>
           </div>
-          <%= form.submit "Mark failed", data: { turbo_confirm: "Mark as failed?", turbo_confirm_danger: true } %>
+          <%= form.submit "Mark Failed", data: { turbo_confirm: "Mark as failed?", turbo_confirm_danger: true } %>
         <% end %>
       </fieldset>
     <% end %>
@@ -313,7 +313,7 @@
 </div>
 
 <div class="flex flex-col gap-4 border-box">
-  <h3>Sending Wise transfers</h3>
+  <h3>Sending Wise Transfers</h3>
   <div class="flex flex-row items-start justify-start gap-4">
     <span class="-m-[2px] w-7 h-7 flex-shrink-0 rounded-full flex items-center justify-center text-xs font-bold border-2 border-solid border-smoke">1</span>
     <p class="m-0">

@@ -78,7 +78,7 @@ module EventsHelper
       available_proc: ->(event) { policy(event).transactions? }
     },
     {
-      name: "Account numbers",
+      name: "Account Numbers",
       path_proc: ->(event_id) { account_number_event_path(id: event_id) },
       tooltip: "View account numbers",
       icon: "hashtag",
@@ -107,7 +107,7 @@ module EventsHelper
       available_proc: ->(event) { policy(event).invoices? }
     },
     {
-      name: "Check deposits",
+      name: "Check Deposits",
       path_proc: ->(event_id) { event_check_deposits_path(event_id:) },
       tooltip: "Deposit a check",
       icon: "cheque",
@@ -220,7 +220,7 @@ module EventsHelper
       available_proc: ->(event) { policy(event).documentation? }
     },
     {
-      name: "Sub-organizations",
+      name: "Sub-Organizations",
       path_proc: ->(event_id) { event_sub_organizations_path(event_id:) },
       tooltip: "Create & manage sub-organizations",
       icon: "channels",
@@ -255,7 +255,7 @@ module EventsHelper
           available_proc: ->(event) { event.approved? && event.plan.reimbursements_enabled? }
         },
         {
-          name: "Card grants",
+          name: "Card Grants",
           path_proc: ->(event_id) { edit_event_path(event_id, tab: "card_grants") },
           tooltip: "Edit card grant default settings, restrictions, and support",
           symbol: :settings_card_grants,
@@ -283,14 +283,14 @@ module EventsHelper
           available_proc: ->(event) { true }
         },
         {
-          name: "Feature previews",
+          name: "Feature Previews",
           path_proc: ->(event_id) { edit_event_path(event_id, tab: "features") },
           tooltip: "Enable new HCB features",
           symbol: :settings_features,
           available_proc: ->(event) { true }
         },
         {
-          name: "Audit log",
+          name: "Audit Log",
           path_proc: ->(event_id) { edit_event_path(event_id, tab: "audit_log") },
           tooltip: "View all organization activity",
           symbol: :settings_audit_log,

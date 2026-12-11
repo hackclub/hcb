@@ -1,6 +1,6 @@
 <%# locals: (auto_open: false) %>
 
-<%= modal "Schedule onboarding call", id: "request_call_modal", class: "max-w-md", open: auto_open do %>
+<%= modal "Schedule Onboarding Call", id: "request_call_modal", class: "max-w-md", open: auto_open do %>
   <p>If you have questions or would like to go over the HCB platform with a member of our team, feel free to request a call!</p>
 
   <%= button_to "Request", request_call_event_path(@event), class: "left bg-success btn w-full", method: :post %>

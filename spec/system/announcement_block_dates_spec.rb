@@ -14,7 +14,7 @@ RSpec.describe "Announcement block dates", type: :system do
   it "inserts a block for the dates picked in its modal" do
     visit event_announcements_new_path(event)
     click_on "HCB"
-    click_on "Top merchants"
+    click_on "Top Merchants"
 
     within("#insert_top_merchants_modal") do
       find("input[aria-label='Start date']").fill_in(with: "2026-01-10")
@@ -29,7 +29,7 @@ RSpec.describe "Announcement block dates", type: :system do
   it "picks a range with two clicks" do
     visit event_announcements_new_path(event)
     click_on "HCB"
-    click_on "Top merchants"
+    click_on "Top Merchants"
 
     # The calendar opens on this month, with nothing picked
     first, second = Date.current.beginning_of_month, Date.current.beginning_of_month + 1.day
@@ -45,7 +45,7 @@ RSpec.describe "Announcement block dates", type: :system do
   it "flags a typed date it can't read instead of dropping it" do
     visit event_announcements_new_path(event)
     click_on "HCB"
-    click_on "Top merchants"
+    click_on "Top Merchants"
 
     within("#insert_top_merchants_modal") do
       find("input[aria-label='Start date']").fill_in(with: "2026-02-31")
@@ -60,7 +60,7 @@ RSpec.describe "Announcement block dates", type: :system do
   it "saves a blank end date as the day the block is added" do
     visit event_announcements_new_path(event)
     click_on "HCB"
-    click_on "Top merchants"
+    click_on "Top Merchants"
 
     within("#insert_top_merchants_modal") do
       find("input[aria-label='Start date']").fill_in(with: "2026-01-10")
@@ -74,7 +74,7 @@ RSpec.describe "Announcement block dates", type: :system do
   it "asks for an end date when only a future start is picked" do
     visit event_announcements_new_path(event)
     click_on "HCB"
-    click_on "Top merchants"
+    click_on "Top Merchants"
 
     within("#insert_top_merchants_modal") do
       expect(find("input[aria-label='End date']")[:placeholder]).to eq("Today (when saved)")
@@ -89,7 +89,7 @@ RSpec.describe "Announcement block dates", type: :system do
   it "asks for a start date on a donation summary, and clears the message once one is typed" do
     visit event_announcements_new_path(event)
     click_on "HCB"
-    click_on "Donation summary"
+    click_on "Donation Summary"
 
     within("#insert_donation_summary_modal") do
       find("input[aria-label='Start date']").fill_in(with: "")

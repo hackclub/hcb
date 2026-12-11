@@ -20,7 +20,7 @@
   <% end %>
 
   <div data-scroll-seek-target="section">
-  <h3 class="mb-2">Recipient details</h3>
+  <h3 class="mb-2">Recipient Details</h3>
   <div class="card mb-4 relative flex flex-col gap-3">
     <div id="ach_transfer_name_field" data-controller="menu text-filter" data-menu-content-id-value="payment-recipient-search" data-menu-append-to-value="#ach_transfer_name_field" data-text-filter-empty-class="display-none">
       <%= form.label :recipient_name, "Legal name" %>
@@ -84,7 +84,7 @@
   </div>
 
   <div data-scroll-seek-target="section">
-  <h3 class="mb-2">Payment details</h3>
+  <h3 class="mb-2">Payment Details</h3>
   <div class="card mb-4 relative">
     <fieldset class="contents" data-payment-recipient-target="editable" hidden="<%= selected_payment_recipient_id.present? && !selected_editing %>" disabled="<%= selected_payment_recipient_id.present? && !selected_editing %>">
       <div class="flex flex-col gap-3">
@@ -160,7 +160,7 @@
   <% end %>
 
   <%= tag.button type: "submit", class: "gap-2 btn w-full bg-blue mt-2", disabled: do %>
-    Send transfer
+    Send Transfer
     <%= inline_icon "send" %>
   <% end %>
 <% end %>

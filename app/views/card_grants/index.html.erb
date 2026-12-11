@@ -1,4 +1,4 @@
-<% title "Card grants for #{@event.name}" %>
+<% title "Card Grants for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :card_grants %>
 
@@ -16,7 +16,7 @@
     <%= render "application/loading_container", klass: "mt-8" %>
   <% end %>
 
-  <h2 class="heading mt4 pb1">Card grant transactions</h2>
+  <h2 class="heading mt4 pb1">Card Grant Transactions</h2>
   <%= turbo_frame_tag :card_grant_transaction_overview, src: event_card_grant_transaction_overview_path(@event), loading: :eager do %>
     <%= render "application/loading_container", klass: "mt-8" %>
   <% end %>

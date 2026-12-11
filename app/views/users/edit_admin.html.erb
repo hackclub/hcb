@@ -1,4 +1,4 @@
-<% title "Account settings" %>
+<% title "Account Settings" %>
 <% page_md %>
 <%= render "users/nav", selected: :settings_admin %>
 
@@ -17,7 +17,7 @@
   <% end %>
 
   <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">User info</h3>
+    <h3 class="mb2 mt1">User Info</h3>
     <section>
       <p>
         <%= user_mention @user %>'s profile was created on <%= @user.created_at.strftime("%B %d, %Y at %I:%M %P") %>
@@ -33,14 +33,14 @@
       </p>
       <% if @user.stripe_cardholder.present? %>
         <p>
-          <%= link_to "View cardholder on Stripe", @user.stripe_cardholder.stripe_dashboard_url, class: "btn" %>
+          <%= link_to "View Cardholder on Stripe", @user.stripe_cardholder.stripe_dashboard_url, class: "btn" %>
         </p>
       <% end %>
     </section>
   <% end %>
 
   <% admin_tool "p-3", override_pretend: true do %>
-    <h3 id="admin" class="mb2 mt1">Admin configurations</h3>
+    <h3 id="admin" class="mb2 mt1">Admin Configurations</h3>
       <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
         <%= form_errors @user %>
 
@@ -89,13 +89,13 @@
         <% end %>
 
         <div class="actions flex">
-          <%= form.submit "Save settings" %>
+          <%= form.submit "Save Settings" %>
         </div>
       <% end %>
   <% end %>
 
   <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Card locking</h3>
+    <h3 class="mb2 mt1">Card Locking</h3>
     <section>
       <p>
         Cards are currently
@@ -111,13 +111,13 @@
             <%= form.number_field :hours, value: 24, min: 1, max: 720 %>
           </div>
           <div class="actions flex">
-            <%= form.submit "Suppress card locking", data: { turbo_confirm: "Pause card locking for this user and unlock their cards now?" } %>
+            <%= form.submit "Suppress Card Locking", data: { turbo_confirm: "Pause card locking for this user and unlock their cards now?" } %>
           </div>
         <% end %>
         <% if @user.card_locking_suppressed? %>
           <%= form_with url: card_locking_suppression_user_path(@user), method: :delete, data: { turbo_frame: "_top" } do |form| %>
             <div class="actions flex">
-              <%= form.submit "Clear suppression", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
+              <%= form.submit "Clear Suppression", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
             </div>
           <% end %>
         <% end %>
@@ -126,7 +126,7 @@
   <% end %>
 
   <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Admin transfer limit</h3>
+    <h3 class="mb2 mt1">Admin Transfer Limit</h3>
     <section>
       <p>Admin transfer limit is currently: <strong><%= @limit ? render_money(@limit.amount_cents) : "None" %></strong></p>
       <% if superadmin_signed_in? %>
@@ -137,7 +137,7 @@
           </div>
           <div class="actions flex">
             <%# The confirmation names the amount in the field, which only the browser knows. %>
-            <%= form.submit "Set admin transfer limit", data: {
+            <%= form.submit "Set Admin Transfer Limit", data: {
                   turbo_confirm: "Set the admin transfer limit for this user to $0.00?",
                   controller: "confirm-amount",
                   action: "click->confirm-amount#update",

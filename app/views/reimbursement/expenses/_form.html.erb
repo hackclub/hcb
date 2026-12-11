@@ -30,7 +30,7 @@
       <div class="flex flex-row items-center justify-between flex-wrap gap-x-3">
         <%= form.label :description, "Description", class: "bold" %>
         <span class="h5 muted mt0 mb0 flex items-center">
-          <%= inline_icon "markdown", size: 32 %> Additional context for this expense
+          <%= inline_icon "markdown", size: 32 %> Additional Context for This Expense
         </span>
       </div>
       <%= form.text_area :description, placeholder: "This was for...", class: "w-100 fit flex-grow min-h-[96px]", data: { "expense-form-target": "field", behavior: "ctrl_enter_submit" } %>
@@ -45,7 +45,7 @@
     <% elsif expense.report.submitted? %>
       <%= link_to reimbursement_expense_unapprove_path(expense_id: expense.id), class: "btn bg-muted", data: { turbo: true, "turbo-method": "post" } do %>
         <%= inline_icon "reply" %>
-        Remove approval
+        Remove Approval
       <% end %>
     <% end %>
   <% end %>

@@ -1,8 +1,8 @@
-<% title "Deposit a check to #{@event.name}" %>
+<% title "Deposit a Check to #{@event.name}" %>
 <% page_sm %>
 <%= render "events/nav", selected: :deposit_check %>
 
-<h1 class="heading">Deposit a check</h1>
+<h1 class="heading">Deposit a Check</h1>
 
 <div class="grid">
   <%= render "check_deposits/new", event: @event %>
@@ -29,7 +29,7 @@
 <% if @check_deposits.any? %>
   <hr>
 
-  <h3 class="mt3 center">Deposit history</h3>
+  <h3 class="mt3 center">Deposit History</h3>
 
   <div class="table-container">
     <table>

@@ -17,10 +17,10 @@ RSpec.describe CardGrantsController do
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Billing address")
+      expect(response.body).to include("Billing Address")
       expect(response.body).to include("Show details")
-      expect(response.body).to include("What you can spend it on")
-      expect(response.body).to include("Upload a receipt for every purchase")
+      expect(response.body).to include("What You Can Spend It On")
+      expect(response.body).to include("Upload a Receipt for Every Purchase")
       expect(response.body).not_to include("Merchant IDs")
     end
 
@@ -32,8 +32,8 @@ RSpec.describe CardGrantsController do
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Activate your grant card")
-      expect(response.body).not_to include("Billing address")
+      expect(response.body).to include("Activate Your Grant Card")
+      expect(response.body).not_to include("Billing Address")
     end
 
     it "shows an organizer the masked card but not the grantee's billing address or PIN" do
@@ -46,12 +46,12 @@ RSpec.describe CardGrantsController do
       get(:show, params: { id: card_grant.hashid, show_details: "true" })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Virtual card")
-      expect(response.body).to include("Spending controls")
+      expect(response.body).to include("Virtual Card")
+      expect(response.body).to include("Spending Controls")
       expect(response.body).to include("Merchant IDs: abc123")
       expect(response.body).to include("Name on card")
       expect(response.body).to include(card_grant.stripe_card.hidden_card_number_with_last_four)
-      expect(response.body).not_to include("Billing address")
+      expect(response.body).not_to include("Billing Address")
       expect(response.body).not_to include("Show details")
       expect(response.body).not_to include("card-pin")
     end
@@ -109,9 +109,9 @@ RSpec.describe CardGrantsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("This grant has been canceled")
       expect(response.body).to include("Canceled on")
-      expect(response.body).to include("Your card")
-      expect(response.body).to include("Upload a receipt for every purchase")
-      expect(response.body).not_to include("What you can spend it on")
+      expect(response.body).to include("Your Card")
+      expect(response.body).to include("Upload a Receipt for Every Purchase")
+      expect(response.body).not_to include("What You Can Spend It On")
       expect(response.body).not_to include("Pause spending instantly")
       expect(response.body).not_to include("grant-section__icon")
     end
@@ -126,7 +126,7 @@ RSpec.describe CardGrantsController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("canceled before the card was activated")
-      expect(response.body).not_to include("Activate your grant card")
+      expect(response.body).not_to include("Activate Your Grant Card")
       expect(response.body).not_to include("Name on card")
     end
 
@@ -144,7 +144,7 @@ RSpec.describe CardGrantsController do
       expect(response.body).to include("This grant expired on <time")
       expect(response.body).not_to include("&lt;time")
       expect(response.body).to include("Expired on")
-      expect(response.body).to include("Spending controls")
+      expect(response.body).to include("Spending Controls")
       expect(response.body).to include("status bg-muted")
     end
 
@@ -159,7 +159,7 @@ RSpec.describe CardGrantsController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("converted into a reimbursement report")
-      expect(response.body).to include("View reimbursement report")
+      expect(response.body).to include("View Reimbursement Report")
       expect(response.body).not_to include("Name on card")
       expect(response.body).not_to include("This grant has been canceled")
     end
@@ -176,7 +176,7 @@ RSpec.describe CardGrantsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("to activate this grant")
       expect(response.body).to include("status bg-info")
-      expect(response.body).not_to include("Virtual card")
+      expect(response.body).not_to include("Virtual Card")
     end
 
     it "explains why cancel is disabled for a member who can't cancel" do
@@ -269,7 +269,7 @@ RSpec.describe CardGrantsController do
 
       expect(response.parsed_body.at_css(".grant-limits__note .btn")).to be_nil
       expect(response.body).not_to include("Questions about this grant?")
-      expect(response.body).to include("Common questions")
+      expect(response.body).to include("Common Questions")
     end
 
     it "lets the grantee contact the organization about a canceled grant" do

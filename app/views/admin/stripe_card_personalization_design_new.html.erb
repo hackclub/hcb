@@ -1,6 +1,6 @@
-<% title "Create a card design" %>
+<% title "Create a Card Design" %>
 
-<h1>Create a new card design</h1>
+<h1>Create a New Card Design</h1>
 
 <%= form_with(model: false, local: true, url: stripe_card_personalization_design_create_admin_index_path, data: {
                 turbo: "false",
@@ -35,7 +35,7 @@
   </fieldset>
 
   <p>
-    <%= form.submit "Create design", class: "mr1" %>
+    <%= form.submit "Create Design", class: "mr1" %>
     By default, new card designs are private, but this can be changed later.
   </p>
 <% end %>

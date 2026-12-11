@@ -1,6 +1,6 @@
 <% title "Tax1099 Import" %>
 
-<h1>Tax1099 → TaxBandits import</h1>
+<h1>Tax1099 → TaxBandits Import</h1>
 
 <%# admin.css, unlike application.css, has no global [hidden] rule, so a utility
     class like `block` or `flex` would otherwise override the hidden attribute
@@ -21,7 +21,7 @@
   data-tax1099-import-country-codes-by-name-value="<%= @country_codes_by_name.to_json %>"
   data-tax1099-import-hack-club-ein-value="<%= @hack_club_ein %>">
   <div class="card mb-4">
-    <h2 class="mt-0">Load the Tax1099 export</h2>
+    <h2 class="mt-0">Load the Tax1099 Export</h2>
     <%# Same picker as comment attachments (file_upload_controller.js). %>
     <div data-controller="file-upload" data-file-upload-placeholder-value="Choose Tax1099 CSV">
       <input
@@ -160,7 +160,7 @@
             Import to TaxBandits
           </button>
           <button type="button" class="bg-muted" data-action="click->tax1099-import#skip" data-skip>
-            Skip this row
+            Skip This Row
           </button>
         </div>
       </div>

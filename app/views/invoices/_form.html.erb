@@ -155,7 +155,7 @@
           <%= form.date_field :due_date, min: 3.days.from_now, value: invoice.due_date || 30.days.from_now, class: "!max-w-full", disabled: @event.demo_mode? %>
         </div>
         <div class="actions tooltipped tooltipped--n inline-block" aria-label="Your invoice will immediately be emailed to the contact">
-          <%= form.submit "Send invoice now", disabled: !organizer_signed_in? || @event.demo_mode? %>
+          <%= form.submit "Send Invoice Now", disabled: !organizer_signed_in? || @event.demo_mode? %>
         </div>
       </div>
     </div>

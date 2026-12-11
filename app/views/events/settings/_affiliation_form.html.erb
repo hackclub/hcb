@@ -98,7 +98,7 @@
   <%# `actions_disabled` is the caller's: an edit modal locks with its affiliable's policy, like the button that opens it. %>
   <% if affiliation.new_record? %>
     <div class="flex flex-row items-center justify-between" hidden="<%= selected_type == "" %>">
-      <%= form.submit "Save affiliation", disabled: actions_disabled %>
+      <%= form.submit "Save Affiliation", disabled: actions_disabled %>
       <%= tag.button "Cancel", type: "button", class: "btn btn-secondary", disabled: actions_disabled, data: { herb_set: "selected_type=''", action: "unsaved-affiliation#clear" } %>
     </div>
   <% elsif actions_disabled %>

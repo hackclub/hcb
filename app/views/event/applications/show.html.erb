@@ -1,5 +1,5 @@
 <% if @application.archived? %>
-  <% title "Archived application" %>
+  <% title "Archived Application" %>
 
   <div class="flex flex-col gap-3 w-full items-start md:items-center justify-start mt-6">
     <h2 class="text-3xl md:text-4xl m-0">This application has been archived.</h2>
@@ -8,13 +8,13 @@
       If you'd like to continue with this application, you can unarchive it.
     </p>
 
-    <%= button_to "Unarchive application", unarchive_application_path(@application), class: "btn btn--destroy" %>
+    <%= button_to "Unarchive Application", unarchive_application_path(@application), class: "btn btn--destroy" %>
 
     <% content_for :footer do %>
-      <%= link_to "Back to dashboard", applications_path, class: "btn bg-muted flex-shrink-0" %>
+      <%= link_to "Back to Dashboard", applications_path, class: "btn bg-muted flex-shrink-0" %>
 
       <div class="w-full flex-grow flex items-center justify-end gap-4">
-        <%= link_to "View submission", submission_application_path(@application), class: "btn bg-muted" %>
+        <%= link_to "View Submission", submission_application_path(@application), class: "btn bg-muted" %>
       </div>
     <% end %>
   </div>
@@ -22,7 +22,7 @@
   <% title "Apply" %>
   <%= render partial: "event/applications/begin", locals: { application: @application } %>
 <% elsif @application.rejected? %>
-  <% title "Application status" %>
+  <% title "Application Status" %>
 
   <div class="flex flex-col gap-3 w-full items-start md:items-center justify-start mt-6">
     <h2 class="text-3xl md:text-4xl m-0">Your application has been reviewed</h2>
@@ -30,15 +30,15 @@
   </div>
 
   <% content_for :footer do %>
-    <%= link_to "Back to dashboard", applications_path, class: "btn bg-muted flex-shrink-0" %>
+    <%= link_to "Back to Dashboard", applications_path, class: "btn bg-muted flex-shrink-0" %>
 
     <div class="w-full flex-grow flex items-center justify-end gap-4">
       <%= mobile_button_to archive_application_path(@application), text: "Archive application", icon: "delete", class: "btn btn--destroy", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?" } %>
-      <%= link_to "View submission", submission_application_path(@application), class: "btn bg-muted" %>
+      <%= link_to "View Submission", submission_application_path(@application), class: "btn bg-muted" %>
     </div>
   <% end %>
 <% else %>
-  <% title "Application status" %>
+  <% title "Application Status" %>
 
   <%= render partial: "event/applications/status_header", locals: { application: @application, steps: @steps } %>
 

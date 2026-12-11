@@ -3,7 +3,7 @@
 <% if @organizers.any? %>
   <div class="card card--breakdown flex flex-col p-0 pb-4 sm:h-[150px]" style="height:auto">
     <div class="p-4 pb-0 sm:pb-4 flex items-center justify-between">
-      <h3 class="m-0">Team members</h3>
+      <h3 class="m-0">Team Members</h3>
       <%= link_to event_team_path(@event), class: "flex items-center shrink-0 no-underline" do %>
         See all
         <%= inline_icon "view-forward" %>
@@ -38,7 +38,7 @@
     </div>
   </div>
   <% if policy(@event).can_invite_user? %>
-    <%= modal "Invite a team member", id: "invite_member" do %>
+    <%= modal "Invite a Team Member", id: "invite_member" do %>
       <div>
         <%= render "organizer_position_invites/form", invite: OrganizerPositionInviteService::Create.new(event: @event).model %>
       </div>

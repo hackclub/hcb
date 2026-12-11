@@ -1,6 +1,6 @@
 <%= link_to paypal_transfers_admin_index_path, class: "btn btn-small bg-muted" do %>
     <%= inline_icon "view-back" %>
-    Back to PayPal transfers
+    Back to PayPal Transfers
 <% end %>
 
 <h1>Process PayPal Transfer #<%= @paypal_transfer.id %></h1>
@@ -92,5 +92,5 @@
 <% end %>
 
 <% if @paypal_transfer.may_mark_failed? %>
-  <%= button_to "Mark failed", mark_failed_paypal_transfer_path(@paypal_transfer) %>
+  <%= button_to "Mark Failed", mark_failed_paypal_transfer_path(@paypal_transfer) %>
 <% end %>

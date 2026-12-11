@@ -1,9 +1,9 @@
-<% title "Emburse cards for #{@event.name}" %>
+<% title "Emburse Cards for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav" %>
 
 <h1>
-  Emburse cards
+  Emburse Cards
 </h1>
 
 <article class="card overflow-visible pt0">
@@ -41,7 +41,7 @@ West Hollywood, CA 90069</pre>
     <% if @event.emburse_department_path.nil? %>
       <%= link_to "Set Emburse Department ID", edit_event_path(@event), class: "btn bg-accent mr2" %>
     <% else %>
-      <%= link_to "Set Emburse budget", @event.emburse_department_path, class: "btn bg-accent mr2" %>
+      <%= link_to "Set Emburse Budget", @event.emburse_department_path, class: "btn bg-accent mr2" %>
     <% end %>
     <span class="h5 mt1 mb1">
       (Current: <strong>$<%= render_money_amount @event.emburse_budget_limit %></strong>)
@@ -50,7 +50,7 @@ West Hollywood, CA 90069</pre>
 </article>
 
 <h2 class="heading">
-  Issued cards
+  Issued Cards
 </h2>
 <% if @event.emburse_cards.any? %>
   <section class="mixed-grid grid--spacious mt2">
@@ -58,7 +58,7 @@ West Hollywood, CA 90069</pre>
   </section>
   <% if @event.emburse_cards.deactivated.any? %>
     <details class="w-100 text-left">
-      <summary><h3 class="inline-block pb0 border-none">Deactivated cards</h3></summary>
+      <summary><h3 class="inline-block pb0 border-none">Deactivated Cards</h3></summary>
       <section class="mixed-grid grid--spacious mt2">
         <%= render partial: "emburse_cards/emburse_card", collection: @event.emburse_cards.deactivated %>
       </section>
@@ -71,7 +71,7 @@ West Hollywood, CA 90069</pre>
 <% end %>
 
 <% if @emburse_card_requests.outstanding.any? %>
-<h2 class="mt3 mb1">Card requests</h2>
+<h2 class="mt3 mb1">Card Requests</h2>
   <% @emburse_card_requests.outstanding.each do |request| %>
     <%# Rails has link_to_if but that doesn't support blocks. I feel like there should be a better way to do this but couldn't find one. -Theo %>
     <% if auditor_signed_in? %>
@@ -99,7 +99,7 @@ West Hollywood, CA 90069</pre>
 <% end %>
 <% if @emburse_card_requests.accepted.any? %>
   <% admin_tool("mt3") do %>
-    <h2 class="mt0 mb1">Accepted card requests</h2>
+    <h2 class="mt0 mb1">Accepted Card Requests</h2>
     <% @emburse_card_requests.accepted.each do |request| %>
       <%= link_to request, class: "text-decoration-none mb2" do %>
         <%= creator_bar request %>
@@ -113,14 +113,14 @@ West Hollywood, CA 90069</pre>
 
 <% if @event.emburse_transfers %>
   <h2 class="heading">
-    Transfers to Emburse balance
+    Transfers to Emburse Balance
   </h2>
   <div class="table-container">
     <table>
       <thead>
         <tr>
-          <th>Requested at</th>
-          <th>Requested by</th>
+          <th>Requested At</th>
+          <th>Requested By</th>
           <th>Status</th>
           <th class="text-right">Amount</th>
         </tr>
@@ -141,7 +141,7 @@ West Hollywood, CA 90069</pre>
 
 <% if @emburse_transactions.any? %>
 <h2 class="mt3 mb2">
-  Emburse card transactions
+  Emburse Card Transactions
 </h2>
 <div class="table-container">
   <table>
@@ -150,7 +150,7 @@ West Hollywood, CA 90069</pre>
         <th>Date</th>
         <th>Name</th>
         <th class="text-right">Amount</th>
-        <th class="text-right">Running total</th>
+        <th class="text-right">Running Total</th>
         <th class="text-right">On</th>
         <th><%# more link %></th>
       </tr>

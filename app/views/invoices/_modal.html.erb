@@ -1,6 +1,6 @@
 <%# locals: () %>
 
-<%= modal "Send an invoice", id: "new_invoice" do %>
+<%= modal "Send an Invoice", id: "new_invoice" do %>
   <% if @event.invoices.none? && !@event.demo_mode %>
     <%= render "application/callout",
           type: "info",

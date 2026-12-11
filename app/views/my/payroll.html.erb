@@ -1,4 +1,4 @@
-<% title "Your payroll" %>
+<% title "Your Payroll" %>
 <% page_md %>
 <%= render "users/nav", selected: :payroll %>
 
@@ -10,19 +10,19 @@
   <% if @payout_method.present? %>
     <%= link_to settings_payouts_path, class: "btn bg-muted" do %>
       <%= inline_icon @payout_method.icon %>
-      Payout settings
+      Payout Settings
     <% end %>
   <% else %>
     <%= link_to settings_payouts_path, class: "btn bg-warning" do %>
       <%= inline_icon "payment-docs" %>
-      Configure payouts
+      Configure Payouts
     <% end %>
   <% end %>
 
   <% if @jobs.onboarded.any? %>
     <%= link_to "#", class: "btn bg-success", data: { modal: "create_employee_payment" } do %>
       <%= inline_icon "plus" %>
-      Submit invoice
+      Submit Invoice
     <% end %>
   <% end %>
 </h1>

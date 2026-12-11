@@ -121,7 +121,7 @@
   <% if ach_transfer.may_mark_rejected? || auditor_signed_in? %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if ach_transfer.may_mark_rejected? %>
-        <% cancel_button = button_to "Cancel transfer", cancel_ach_transfer_path(ach_transfer), class: "btn bg-error #{"disabled" unless policy(ach_transfer).cancel?}" %>
+        <% cancel_button = button_to "Cancel Transfer", cancel_ach_transfer_path(ach_transfer), class: "btn bg-error #{"disabled" unless policy(ach_transfer).cancel?}" %>
         <% if policy(ach_transfer).cancel? %>
           <%= cancel_button %>
         <% else %>

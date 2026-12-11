@@ -1,4 +1,4 @@
-<% title "Lost receipt statement" %>
+<% title "Lost Receipt Statement" %>
 <% charged = @transaction.try(:amount_cents)&.abs %>
 <% merchant = @transaction.try(:memo).presence || "the merchant" %>
 <% date = (@transaction.try(:date) || @transaction.try(:datetime))&.strftime("%B %-d") %>

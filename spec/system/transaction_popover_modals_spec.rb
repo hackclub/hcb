@@ -174,7 +174,7 @@ RSpec.describe "Modals in transaction popovers", type: :system do
 
     within(popover) { find("[data-modal='#{merchant_id}']").click }
 
-    expect(page).to have_css("##{merchant_id}[open]", text: "Merchant details", style: { scale: "none" })
+    expect(page).to have_css("##{merchant_id}[open]", text: "Merchant Details", style: { scale: "none" })
     expect(open_modals).to contain_exactly("shared_popover", merchant_id)
 
     within("##{merchant_id}") { find(".modal__close").click }

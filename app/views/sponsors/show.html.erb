@@ -42,7 +42,7 @@
   <% if InvoicePolicy.new(current_user, @event).create? %>
     <%= link_to new_event_invoice_path(@event), class: "btn btn--icon bg-success" do %>
       <%= inline_icon "send" %>
-      Send an invoice
+      Send an Invoice
     <% end %>
   <% end %>
 </h2>

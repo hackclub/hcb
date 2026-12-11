@@ -1,4 +1,4 @@
-<% title "My cards" %>
+<% title "My Cards" %>
 <% page_md %>
 <%= render "users/nav", selected: :cards %>
 <% if @stripe_cards.any? || current_user(allow_unverified: true).verified? %>
@@ -15,7 +15,7 @@
                       data: { turbo_prefetch: "false" } %>
       <button class="btn bg-success mb-1" data-modal="order_card" <% if current_user.events.not_demo_mode.where.not(id: current_user.reader_events).none? %> disabled<% end %>>
         <%= inline_icon "card-add" %>
-        Order a card
+        Order a Card
       </button>
     </div>
   </h1>
@@ -54,7 +54,7 @@
       <% end %>
     </div>
   <% end %>
-  <%= modal "Order a card", id: "order_card" do %>
+  <%= modal "Order a Card", id: "order_card" do %>
     <%= render "stripe_cards/form", stripe_card: StripeCard.new %>
   <% end %>
   <%= turbo_frame_tag :my_cards_shipping, src: my_cards_shipping_path, target: "_top" %>
@@ -82,7 +82,7 @@
   <% if @emburse_cards.any? %>
     <details class="mt3">
       <summary>
-        <h2 class="inline-block mt0">Emburse cards</h2>
+        <h2 class="inline-block mt0">Emburse Cards</h2>
       </summary>
       <article class="grid">
         <%= render @emburse_cards, headless: true %>
@@ -116,7 +116,7 @@
     ] do %>
     <%= link_to auth_users_path(return_to: my_cards_path), class: "btn" do %>
       <%= inline_icon "email" %>
-      Verify your email first
+      Verify Your Email First
     <% end %>
     <% content_for :caption do %>
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/cards" target="_blank" class="underline">how we utilize cards on HQ!</a></span>

@@ -7,7 +7,7 @@
 
 <% if increase_check.column_id.present? %>
   <% admin_tool("mt3") do %>
-    <%= link_to "View check on Column", "https://dashboard.column.com/app/transfers/edit/check/#{increase_check.column_id}", class: "btn bg-accent", target: "_blank" %>
+    <%= link_to "View Check on Column", "https://dashboard.column.com/app/transfers/edit/check/#{increase_check.column_id}", class: "btn bg-accent", target: "_blank" %>
   <% end %>
 <% end %>
 
@@ -123,7 +123,7 @@
   <% if increase_check.may_mark_rejected? || increase_check.column_id.present? || auditor_signed_in? %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if increase_check.may_mark_rejected? %>
-        <% cancel_button = button_to "Cancel check", reject_increase_check_path(increase_check), class: "btn bg-error", data: { turbo_confirm: "Are you sure you want to cancel this check?", turbo_confirm_danger: true }, disabled: !policy(increase_check).reject? %>
+        <% cancel_button = button_to "Cancel Check", reject_increase_check_path(increase_check), class: "btn bg-error", data: { turbo_confirm: "Are you sure you want to cancel this check?", turbo_confirm_danger: true }, disabled: !policy(increase_check).reject? %>
         <% if policy(increase_check).reject? %>
           <%= cancel_button %>
         <% else %>
@@ -138,7 +138,7 @@
       <% end %>
 
       <% if increase_check.column_id.present? %>
-        <% stop_button = button_to "Stop payment", stop_increase_check_path(increase_check), class: "btn bg-error", target: "_blank", data: { turbo_confirm: "This action will stop the check and is irreversible. The recipient may still receive a check in the mail. This check will no longer be valid and can be disposed of safely.", turbo_confirm_danger: true }, disabled: !policy(increase_check).stop? %>
+        <% stop_button = button_to "Stop Payment", stop_increase_check_path(increase_check), class: "btn bg-error", target: "_blank", data: { turbo_confirm: "This action will stop the check and is irreversible. The recipient may still receive a check in the mail. This check will no longer be valid and can be disposed of safely.", turbo_confirm_danger: true }, disabled: !policy(increase_check).stop? %>
         <% if policy(increase_check).stop? %>
           <%= stop_button %>
         <% elsif increase_check.can_stop? %>

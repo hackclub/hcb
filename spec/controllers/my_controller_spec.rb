@@ -210,8 +210,8 @@ RSpec.describe MyController do
       get :reimbursements
 
       expect(response.status).to eq(200)
-      expect(response.body).to include("Verify your email")
-      expect(response.body).not_to include("Your reports")
+      expect(response.body).to include("Verify Your Email")
+      expect(response.body).not_to include("Your Reports")
     end
 
     it "separates reports assigned to the user, reports open to any manager, and the user's own reports" do
@@ -230,7 +230,7 @@ RSpec.describe MyController do
 
       get :reimbursements
 
-      expect(response.body).to include("Assigned to you for review", "Awaiting review", "Your reports")
+      expect(response.body).to include("Assigned to You for Review", "Awaiting Review", "Your Reports")
 
       sections = controller.instance_variable_get(:@sections)
       expect(sections[:assigned]).to contain_exactly(assigned)
@@ -486,7 +486,7 @@ RSpec.describe MyController do
 
             expect(response.body).to include("+ Add tag")
             expect(response.body).to include(ledger_item_toggle_tag_path(charge))
-            expect(response.body).not_to include("Create tag")
+            expect(response.body).not_to include("Create Tag")
             expect(response.body).not_to include("tags__divider")
           end
 

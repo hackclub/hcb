@@ -34,7 +34,7 @@
 
   <% if current_user.birthday.nil? %>
     <section class="grid grid--split">
-    <h2 class="grid__fill">Account details</h2>
+    <h2 class="grid__fill">Account Details</h2>
       <div class="field">
         <%= form.label :birthday %>
         <p class="h5 muted mt0 mb1">
@@ -52,7 +52,7 @@
   <% end %>
 
   <section class="grid grid--split" data-behavior="shipping_address_inputs autohide">
-    <h2 class="grid__fill">Shipping info</h2>
+    <h2 class="grid__fill">Shipping Info</h2>
     <div class="field">
       <%= form.label :stripe_shipping_name, "Shipping name" %>
       <%= form.text_field :stripe_shipping_name, value: current_user&.full_name, disabled: @event&.demo_mode? %>
@@ -85,7 +85,7 @@
     <% designs = [@event&.stripe_card_personalization_designs&.available, StripeCard::PersonalizationDesign.common.available].flatten.compact %>
     <% designs += StripeCard::PersonalizationDesign.unlisted.available if auditor_signed_in? %>
     <% if designs.any? %>
-      <h2 class="grid__fill">Card design</h2>
+      <h2 class="grid__fill">Card Design</h2>
       <div class="field field--options" style="max-width: unset;">
         <% designs.each do |design| %>
           <%= form.radio_button :stripe_card_personalization_design_id, design.id %>
@@ -112,6 +112,6 @@
     Your name, birthday, and contact information is shared with them and their banking partners.
   </p>
   <div class="actions">
-    <%= form.submit "Issue my card", disabled: @event&.demo_mode? %>
+    <%= form.submit "Issue My Card", disabled: @event&.demo_mode? %>
   </div>
 <% end %>

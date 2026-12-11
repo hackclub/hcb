@@ -1,4 +1,4 @@
-<% title "Account settings" %>
+<% title "Account Settings" %>
 <% page_md %>
 <% disabled = !policy(@user).update? %>
 
@@ -53,7 +53,7 @@
       <div class="actions mt1 flex gap-2 items-center">
         <%= submit_tag "Save", disabled:, form: "billing_address_form" %>
         <% unless disabled || @user.stripe_cardholder.default_billing_address? %>
-          <%= button_to "Reset to default address",
+          <%= button_to "Reset to Default Address",
                 reset_billing_address_user_path(@user),
                 method: :post,
                 class: "btn bg-muted",

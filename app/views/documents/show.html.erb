@@ -49,7 +49,7 @@
 <% if @downloads.any? %>
   <% admin_tool do %>
     <%= turbo_frame_tag :downloads do %>
-        <h2 class="my0">Download history</h2>
+        <h2 class="my0">Download History</h2>
         <ul class="list list--unlinked">
           <% @downloads.each do |download| %>
             <li>

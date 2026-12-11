@@ -2,13 +2,13 @@
   <% admin_tool "p-3" do %>
     <div class="flex items-center mb2 mt1">
       <h3 class="m0 flex-grow">Emails</h3>
-      <%= link_to "View all", emails_admin_index_path(user_id: @user.id), class: "btn btn-small", data: { turbo_frame: "_top" } %>
+      <%= link_to "View All", emails_admin_index_path(user_id: @user.id), class: "btn btn-small", data: { turbo_frame: "_top" } %>
     </div>
     <% if @messages.present? %>
       <div class="overflow-x-auto">
         <table>
           <tr>
-            <th>Sent at</th>
+            <th>Sent At</th>
             <th>Subject</th>
             <th>Mailer</th>
             <th class="text-right">To</th>

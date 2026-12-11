@@ -24,7 +24,7 @@
           <% end %>
           <%= link_to logout_users_path, data: { turbo_method: :delete } do %>
             <%= inline_icon "door-leave", size: 23 %>
-            Sign out
+            Sign Out
           <% end %>
         </div>
       <% elsif signed_in?(allow_unverified: true) %>
@@ -43,18 +43,18 @@
           <p class="muted font-medium h5 pl-2 p-1 m0">Account</p>
           <%= link_to verify_email_first_index_path, data: { turbo_method: :post } do %>
             <%= inline_icon "email-exclamation", style: "width:30px;height:30px;margin-left:-5px;margin-right:-2px" %>
-            Verify your email
+            Verify Your Email
           <% end %>
           <%= link_to sign_out_first_index_path, data: { turbo_method: :delete } do %>
             <%= inline_icon "door-leave", size: 23 %>
-            Sign out
+            Sign Out
           <% end %>
         </div>
       <% else %>
         <%= link_to sign_in_path_returning_here, class: "dock__item user-menu-trigger max-w-full", data: { remembered_organizations_target: "signIn" } do %>
           <%= inline_icon "door-enter", size: 28 %>
           <div class="text-left flex-1 truncate block" style="flex:1;overflow: hidden;">
-            <span class="truncate">Sign in</span>
+            <span class="truncate">Sign In</span>
             <span class="text-xs -mt-0.5 block opacity-60 truncate hidden" style="font-weight: 400" data-remembered-organizations-target="hint">You’ve been signed out</span>
           </div>
         <% end %>

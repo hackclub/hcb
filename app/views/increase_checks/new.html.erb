@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (selected_payment_recipient_id: initial_recipient_id, selected_editing: initial_editing, selected_recipient_company: initial_recipient_company, selected_address_line1: initial_address_line1, selected_address_line2: initial_address_line2, selected_address_city: initial_address_city, selected_address_state: initial_address_state, selected_address_zip: initial_address_zip) %>
 <% disabled = !policy(@event).create_transfer? %>
-<% title "Send a check" %>
+<% title "Send a Check" %>
 <% subtitle "From #{@event.name}" %>
 
 <% content_for :table_of_contents do %>
@@ -66,7 +66,7 @@
   <input type="hidden" name="<%= form.field_name(:payment_recipient_id) %>" id="<%= form.field_id(:payment_recipient_id) %>" value="<%= selected_payment_recipient_id %>" autocomplete="off">
 
   <div data-scroll-seek-target="section" class="lg:-mt-8">
-    <h3 class="mb-2" id="contact-information">Recipient details</h3>
+    <h3 class="mb-2" id="contact-information">Recipient Details</h3>
     <div class="card mb-4 relative flex flex-col gap-3">
       <div id="increase_check_name_field" data-controller="menu text-filter"
         data-menu-content-id-value="payment-recipient-search"
@@ -242,7 +242,7 @@
   </div>
 
   <div data-scroll-seek-target="section">
-    <h3 class="mb-2">Payment details</h3>
+    <h3 class="mb-2">Payment Details</h3>
     <div class="card mb-4 relative flex flex-col gap-3">
       <div>
         <%= form.label :payment_for,
@@ -310,7 +310,7 @@
 
   <div class="flex gap-2">
     <%= tag.button type: "submit", class: "gap-2 btn flex-[4] w-full bg-blue", disabled: do %>
-      Send check
+      Send Check
       <%= inline_icon "send" %>
     <% end %>
     <a role="button" tabindex="0"

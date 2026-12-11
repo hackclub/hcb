@@ -78,7 +78,7 @@ RSpec.describe "Contractor position dates", type: :system do
       expect(end_input.value).to eq(new_end.iso8601)
       expect(page).to have_no_css("[role=dialog].menu__content")
 
-      click_on "Save changes"
+      click_on "Save Changes"
       Timeout.timeout(10) { sleep 0.1 until position.reload.end_date == new_end }
       expect(position.start_date).to eq(Date.current)
     end

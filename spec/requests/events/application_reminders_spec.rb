@@ -12,7 +12,7 @@ RSpec.describe "Application reminder unsubscribe", type: :request do
 
     get path
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("Archive application and stop reminders")
+    expect(response.body).to include("Archive Application and Stop Reminders")
     expect(application.reload).not_to be_archived
 
     post path

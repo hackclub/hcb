@@ -1,8 +1,8 @@
 <% page_sm %>
 <%= render "events/nav" %>
 
-<% title "Bulk send card grants" %>
-<h1>Bulk send card grants</h1>
+<% title "Bulk Send Card Grants" %>
+<h1>Bulk Send Card Grants</h1>
 
 <p class="muted">
   Upload a CSV file to send multiple grants at once. If there is an issue with any row, we will let you know and will not send any grants until everything looks good.
@@ -90,7 +90,7 @@
 
   <%= link_to event_card_grants_bulk_upload_template_path(@event), class: "btn btn--primary" do %>
     <%= inline_icon "download" %>
-    Download CSV template
+    Download CSV Template
   <% end %>
 </div>
 
@@ -105,7 +105,7 @@
 
     <div class="flex items-center justify-between mt3">
       <%= link_to "Cancel", event_card_grant_overview_path(@event), class: "btn" %>
-      <%= form.submit "Upload and send grants", class: "btn bg-success" %>
+      <%= form.submit "Upload and Send Grants", class: "btn bg-success" %>
     </div>
   <% end %>
 </div>

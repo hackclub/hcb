@@ -59,21 +59,21 @@
     <% if closed %>
       <span class="muted mt2">This report is closed, so its settings can no longer be changed.</span>
     <% else %>
-      <%= form.submit "Update report", class: "left mt2" %>
+      <%= form.submit "Update Report", class: "left mt2" %>
     <% end %>
 
     <% if closed %>
       <% if policy(@report).destroy? %>
         <% admin_tool("right mt2") do %>
-          <%= button_to "Delete report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button" %>
+          <%= button_to "Delete Report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button" %>
         <% end %>
       <% end %>
     <% elsif current_user.admin? && !@report.draft? %>
       <% admin_tool("right mt2") do %>
-        <%= button_to "Delete report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button" %>
+        <%= button_to "Delete Report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button" %>
       <% end %>
     <% else %>
-      <%= button_to "Delete report", reimbursement_report_path(@report), class: "right mt2 bg-error btn", method: :delete, type: "button" %>
+      <%= button_to "Delete Report", reimbursement_report_path(@report), class: "right mt2 bg-error btn", method: :delete, type: "button" %>
     <% end %>
   </div>
 <% end %>

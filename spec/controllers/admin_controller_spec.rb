@@ -42,7 +42,7 @@ RSpec.describe AdminController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Source mission statement")
       expect(response.body).to include("Destination mission statement")
-      expect(response.body).to include("Approval history")
+      expect(response.body).to include("Approval History")
       expect(response.body).to include("No approval attempts recorded.")
     end
 
@@ -95,7 +95,7 @@ RSpec.describe AdminController do
       expect(response.body).not_to include("No approval attempts recorded.")
 
       rows = Nokogiri::HTML(response.body)
-                     .xpath("//section[h4[normalize-space()='Approval history']]//tbody/tr")
+                     .xpath("//section[h4[normalize-space()='Approval History']]//tbody/tr")
                      .map { |row| row.text.squish }
 
       expect(rows.size).to eq(3)

@@ -11,7 +11,7 @@
 <% hero_footer = capture do %>
   <div class="flex items-baseline flex-wrap justify-between gap-x-4 gap-y-1">
     <div class="flex items-baseline flex-wrap gap-x-2">
-      <h3 class="m-0 p-0">Pre-authorization</h3>
+      <h3 class="m-0 p-0">Pre-Authorization</h3>
       <p class="m-0 muted">Before you can start spending, tell us what you're planning&nbsp;to&nbsp;buy.</p>
     </div>
     <%= render partial: "card_grant/pre_authorizations/status_badge", locals: { pre_authorization: @pre_authorization, organizer: false } %>
@@ -23,7 +23,7 @@
 <% if @pre_authorization.authorized? %>
   <%= render "application/callout", type: "success", title: "Your card grant has been approved!" do %>
     <p class="m-0">You're all set — your card is ready to spend.</p>
-    <%= link_to "View card details", card_grant_path(@card_grant), class: "btn bg-success mt-3" %>
+    <%= link_to "View Card Details", card_grant_path(@card_grant), class: "btn bg-success mt-3" %>
   <% end %>
 <% end %>
 
@@ -47,7 +47,7 @@
 
 <%= render partial: "card_grant/pre_authorizations/organizer_info", locals: { pre_authorization: @pre_authorization, link_to_pre_authorization: false } %>
 
-<%= render "card_grants/section_heading", icon: "1", title: "Link to the product page" %>
+<%= render "card_grants/section_heading", icon: "1", title: "Link to the Product Page" %>
 <p class="muted mt-0 mb-3">
   Submit a link to the product you're looking to purchase. We'll use this to verify that the item is in line with the purpose of the grant.
 </p>
@@ -63,7 +63,7 @@
       <div class="grant-row">
         <span class="grant-row__label">
           <%= inline_icon "link", size: 20 %>
-          Product page
+          Product Page
         </span>
         <% if @pre_authorization.product_url.present? %>
           <%= ugc_link_to @pre_authorization.product_url, @pre_authorization.product_url, target: :_blank, rel: "noopener", class: "grant-row__value" %>
@@ -75,7 +75,7 @@
   </div>
 <% end %>
 
-<%= render "card_grants/section_heading", icon: "2", title: "Screenshot of your cart" %>
+<%= render "card_grants/section_heading", icon: "2", title: "Screenshot of Your Cart" %>
 <p class="muted mt-0 mb-3">
   Upload a screenshot of your cart showing the item you want to purchase. Make sure it includes the total cost, as well as any taxes, fees, and shipping costs. This helps us verify the total amount you need to spend.
 </p>
@@ -98,7 +98,7 @@
       } %>
 </section>
 
-<%= render "card_grants/section_heading", icon: "3", title: "Submit for review" %>
+<%= render "card_grants/section_heading", icon: "3", title: "Submit for Review" %>
 
 <div class="card grant-submit mb-20">
   <p class="m-0 muted">

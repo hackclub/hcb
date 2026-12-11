@@ -82,11 +82,11 @@ RSpec.describe "Stripe card personalization logos", type: :system do
       white_design
       visit_cards_overview
 
-      click_on "Order a card", match: :first
+      click_on "Order a Card", match: :first
       within("#order_card") { find("label", text: "Plastic").click }
 
       within("#order_card") do
-        expect(page).to have_text("Card design")
+        expect(page).to have_text("Card Design")
         expect(blend_modes(".stripe-card--black .stripe-card__personalization-image")).to eq(["screen"])
         expect(blend_modes(".stripe-card--white .stripe-card__personalization-image")).to eq(["multiply"])
       end

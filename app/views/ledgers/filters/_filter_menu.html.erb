@@ -97,7 +97,7 @@
             </div>
 
             <div class="flex justify-start m-1">
-              <%= form.submit "Filter transactions" %>
+              <%= form.submit "Filter Transactions" %>
             </div>
 
             <% unless @use_card_grant_ledgers %>
@@ -134,10 +134,10 @@
         </div>
         <div data-tabs-target="tab" id="receipts">
           <div class="flex items-center">
-            <%= link_to("Missing receipts", event_ledger_path(@event, upsert_query_params(missing_receipts: true, page: 1)), class: "flex-auto menu__action #{"menu__action--active" if @missing_receipts}", data: { turbo_prefetch: "false" }) %>
+            <%= link_to("Missing Receipts", event_ledger_path(@event, upsert_query_params(missing_receipts: true, page: 1)), class: "flex-auto menu__action #{"menu__action--active" if @missing_receipts}", data: { turbo_prefetch: "false" }) %>
           </div>
           <div>
-            <%= link_to("All transactions", event_ledger_path(@event, upsert_query_params(missing_receipts: nil, page: 1)), class: "flex-auto menu__action #{"menu__action--active" unless @missing_receipts}", data: { turbo_prefetch: "false" }) %>
+            <%= link_to("All Transactions", event_ledger_path(@event, upsert_query_params(missing_receipts: nil, page: 1)), class: "flex-auto menu__action #{"menu__action--active" unless @missing_receipts}", data: { turbo_prefetch: "false" }) %>
           </div>
         </div>
       </div>

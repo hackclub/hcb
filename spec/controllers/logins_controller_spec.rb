@@ -134,7 +134,7 @@ RSpec.describe LoginsController do
       }.to send_email(to: user.email)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Resend code")
+      expect(response.body).to include("Resend Code")
       expect(response.body).to include(email_login_path(login))
 
       expect {
@@ -172,11 +172,11 @@ RSpec.describe LoginsController do
 
       post(:sms, params: { id: login.hashid })
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Resend code")
+      expect(response.body).to include("Resend Code")
 
       post(:sms, params: { id: login.hashid })
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Resend code")
+      expect(response.body).to include("Resend Code")
     end
 
     # The UI never offers SMS for an unverified number, so this request only

@@ -32,7 +32,7 @@ RSpec.describe "Event ledger running balance", type: :request do
     get event_ledger_path(event)
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("Running balance")
+    expect(response.body).to include("Running Balance")
     expect(running_balance_cells).to eq(["$7.00", "$10.00"])
   end
 
@@ -55,7 +55,7 @@ RSpec.describe "Event ledger running balance", type: :request do
       get event_ledger_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("Running balance")
+      expect(response.body).not_to include("Running Balance")
     end
   end
 
@@ -70,7 +70,7 @@ RSpec.describe "Event ledger running balance", type: :request do
       get event_ledger_path(event)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("Running balance")
+      expect(response.body).not_to include("Running Balance")
     end
 
     it "renders tag menu actions only when the row's menu is requested" do
@@ -92,7 +92,7 @@ RSpec.describe "Event ledger running balance", type: :request do
       content = Nokogiri::HTML5(response.body).at_css("##{frame_id}")
       expect(content.at_css("form[action='#{ledger_item_toggle_tag_path(item)}']").text).to include("Food", "✓")
       expect(content.at_css("form[action='#{event_tag_path(event, tag)}']")).to be_present
-      expect(content.text).to include("Create tag")
+      expect(content.text).to include("Create Tag")
     end
   end
 end

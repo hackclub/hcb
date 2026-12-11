@@ -161,7 +161,7 @@
     <%= form.submit "Update", disabled: %>
   </div>
 
-  <h3 class="mb1" id="cards_heading">HCB card</h3>
+  <h3 class="mb1" id="cards_heading">HCB Card</h3>
   <div class="card mb3">
     <div class="field">
       <%= form.label :stripe_card_logo, "Card logo" %>
@@ -205,7 +205,7 @@
     <%= form.submit "Update", disabled: %>
   </div>
 
-  <h3 class="mb1" id="cards_heading">Contact information</h3>
+  <h3 class="mb1" id="cards_heading">Contact Information</h3>
   <div class="card mb3">
     <div class="field">
       <%= form.fields_for :config do |config| %>
@@ -219,7 +219,7 @@
     <%= form.submit "Update", disabled: %>
   </div>
 
-  <h3 class="mb1">Danger zone</h3>
+  <h3 class="mb1">Danger Zone</h3>
   <div class="card border b--warning mb3"
     data-controller="external-validation"
     data-external-validation-url-value="<%= validate_slug_event_path(event) %>"
