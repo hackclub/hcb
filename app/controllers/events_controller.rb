@@ -341,7 +341,7 @@ class EventsController < ApplicationController
       end.sort_by { |user, role| [-OrganizerPosition.roles[role], user.name.to_s] }.to_h
     end
 
-    @invites = @event.organizer_position_invites.pending.includes(:sender)
+    @invites = @event.organizer_position_invites.pending.includes(:sender, :user)
     @invite_requests = @event.organizer_position_invite_requests.pending.includes(requester: { profile_picture_attachment: :blob })
     @invite_links = @event.organizer_position_invite_links.active
   end
@@ -671,7 +671,7 @@ class EventsController < ApplicationController
   def g_suite_overview
     authorize @event
 
-    @g_suite = @event.g_suites.first
+    @g_suite = @event.g_suites.includes(:revocation).first
     @waitlist_form_submitted = GWaitlistTable.all(filter: "{OrgID} = '#{@event.id}'").any? unless Flipper.enabled?(:google_workspace, @event) || Rails.env.development?
 
     if @g_suite.present?
@@ -715,7 +715,7 @@ class EventsController < ApplicationController
     # to `q`. This following line retains backwards compatibility.
     params[:q] ||= params[:search]
 
-    relation = @event.donations.not_pending.includes(:recurring_donation)
+    relation = @event.donations.not_pending.includes(:recurring_donation, :ledger_item)
 
     @stats = {
       deposited: relation.succeeded_and_not_refunded.sum(:amount),
@@ -760,13 +760,13 @@ class EventsController < ApplicationController
     # The search query name was historically `search`. It has since been renamed
     # to `q`. This following line retains backwards compatibility.
     @payments = @event.payments.includes(:payee)
-    @ach_transfers = @event.ach_transfers.where.missing(:payment_attempt)
-    @paypal_transfers = @event.paypal_transfers
-    @wires = @event.wires.where.missing(:payment_attempt)
-    @wise_transfers = @event.wise_transfers.where.missing(:payment_attempt)
-    @checks = @event.checks.includes(:lob_address)
-    @increase_checks = @event.increase_checks.where.missing(:payment_attempt)
-    @disbursements = @event.outgoing_disbursements.includes(:destination_event)
+    @ach_transfers = @event.ach_transfers.where.missing(:payment_attempt).includes(:ledger_item)
+    @paypal_transfers = @event.paypal_transfers.includes(:ledger_item)
+    @wires = @event.wires.where.missing(:payment_attempt).includes(:ledger_item)
+    @wise_transfers = @event.wise_transfers.where.missing(:payment_attempt).includes(:ledger_item)
+    @checks = @event.checks.includes(:lob_address, :ledger_item)
+    @increase_checks = @event.increase_checks.where.missing(:payment_attempt).includes(:ledger_item)
+    @disbursements = @event.outgoing_disbursements.includes(:destination_event, :ledger_item)
 
     @disbursements = @disbursements.not_card_grant_related
 
@@ -857,13 +857,13 @@ class EventsController < ApplicationController
 
     params[:q] ||= params[:search]
 
-    @ach_transfers = @event.ach_transfers
-    @paypal_transfers = @event.paypal_transfers
-    @wires = @event.wires
-    @wise_transfers = @event.wise_transfers
-    @checks = @event.checks.includes(:lob_address)
-    @increase_checks = @event.increase_checks
-    @disbursements = @event.outgoing_disbursements.includes(:destination_event)
+    @ach_transfers = @event.ach_transfers.includes(:ledger_item)
+    @paypal_transfers = @event.paypal_transfers.includes(:ledger_item)
+    @wires = @event.wires.includes(:ledger_item)
+    @wise_transfers = @event.wise_transfers.includes(:ledger_item)
+    @checks = @event.checks.includes(:lob_address, :ledger_item)
+    @increase_checks = @event.increase_checks.includes(:ledger_item)
+    @disbursements = @event.outgoing_disbursements.includes(:destination_event, :ledger_item)
 
     @disbursements = @disbursements.not_card_grant_related
 
@@ -1536,7 +1536,7 @@ class EventsController < ApplicationController
     search = params[:q] || params[:search]
     scoped_tag = Event::ScopedTag.find_by(name: params[:tag])
 
-    relation = @event.subevents.where(id: visible_descendant_ids).includes(:scoped_tags, :parent, logo_attachment: :blob, background_image_attachment: :blob, organizer_positions: :user)
+    relation = @event.subevents.where(id: visible_descendant_ids).includes(:scoped_tags, :parent, :ledger, :plan, logo_attachment: :blob, background_image_attachment: :blob, organizer_positions: :user)
     relation = relation.where("name ILIKE ?", "%#{search}%") if search.present?
     relation = relation.joins(:scoped_tags).where("event_scoped_tags.id = #{scoped_tag.id}") if scoped_tag.present?
     relation = relation.order(created_at: :desc)

@@ -185,7 +185,7 @@ describe AchTransfersController do
 
       expect(response).to redirect_to(event_transfers_path(event))
 
-      ach_transfer = event.ach_transfers.sole
+      ach_transfer = event.ach_transfers.strict_loading(false).sole
       expect(ach_transfer).to be_pending
       expect(ach_transfer.creator).to eq(user)
       expect(ach_transfer.routing_number).to eq("026002532")

@@ -71,7 +71,7 @@ class InvoicesController < ApplicationController
       return stream_invoices_json(relation)
     end
 
-    @invoices = relation.includes(:sponsor).page(params[:page]).per(safe_per(25))
+    @invoices = relation.includes(:sponsor, :ledger_item).page(params[:page]).per(safe_per(25))
 
     @sponsor = Sponsor.new(event: @event)
     @invoice = Invoice.new(sponsor: @sponsor, event: @event)

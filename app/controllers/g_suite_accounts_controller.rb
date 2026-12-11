@@ -180,7 +180,7 @@ class GSuiteAccountsController < ApplicationController
     set_event
     return if performed?
 
-    @g_suite = @event.g_suites.first
+    @g_suite = @event.g_suites.includes(:revocation).first
     raise ActiveRecord::RecordNotFound if @g_suite.nil?
   end
 

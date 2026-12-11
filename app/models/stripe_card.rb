@@ -412,7 +412,7 @@ class StripeCard < ApplicationRecord
   def active_spending_control
     return @active_spending_control if defined?(@active_spending_control)
 
-    @active_spending_control = event.organizer_positions.find_by(user:)&.active_spending_control
+    @active_spending_control = event.organizer_positions.includes(:active_spending_control).find_by(user:)&.active_spending_control
   end
 
   def balance_available

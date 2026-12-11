@@ -96,7 +96,7 @@ module GSuiteAccountService
         raise ValidationError.new(["CSV file has no data rows"])
       end
 
-      existing_addresses = @g_suite.accounts.pluck(:address).map(&:downcase).to_set
+      existing_addresses = GSuiteAccount.where(g_suite_id: @g_suite.id).pluck(:address).map(&:downcase).to_set
       existing_aliases = GSuiteAlias.joins(:g_suite_account).where(g_suite_account: { g_suite_id: @g_suite.id }).pluck(:address).map(&:downcase).to_set
       seen_addresses = {}
       to_create = []
