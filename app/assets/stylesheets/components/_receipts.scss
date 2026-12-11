@@ -1,42 +1,18 @@
-// Paper torn off a till: a strip below the element cut into downward teeth,
-// with the outline drawn by drop-shadows so it follows the points. Used by
-// receipt cards and the add-a-receipt form. Leave var(--tooth) of space below.
-@mixin torn-paper {
-  --tooth: 9px;
+// The surface shared by receipt cards and the add-a-receipt form: the same
+// white sheet, hairline border and soft shadow as `.card`
+@mixin receipt-surface {
   --paper: #{$white};
-  --paper-edge: rgba(0, 0, 0, 0.4);
+  --surface-ring: transparent;
 
   position: relative;
-  box-shadow: none;
-  filter: drop-shadow(0 0 0.5px var(--paper-edge))
-    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.06));
+  background-color: var(--paper);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 2px var(--surface-ring),
+    var(--shadow-border-sm);
 
   [data-dark='true'] & {
     --paper: #252429; // $darkless, as on .card
-    --paper-edge: rgba(255, 255, 255, 0.35);
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    // Overlaps the paper by a pixel so no seam shows
-    top: calc(100% - 1px);
-    left: 0;
-    right: 0;
-    height: calc(var(--tooth) + 1px);
-    background-color: var(--paper);
-    // Each tile's wedge opens upward from its bottom centre, so the paper
-    // ends in a row of points
-    $teeth: conic-gradient(
-        from -45deg at bottom,
-        transparent,
-        #000 1deg 89deg,
-        transparent 90deg
-      )
-      50% 0 / calc(2 * var(--tooth)) 100% repeat-x;
-    -webkit-mask: $teeth;
-    mask: $teeth;
-    pointer-events: none;
   }
 }
 
@@ -96,11 +72,11 @@
 
 .receipt__preview {
   display: block;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 
   .receipt--image {
     display: block;
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     box-shadow: 0 0 0 1px rgba(map-get($palette, muted), 0.2);
     transition: box-shadow 0.125s ease-in-out;
   }
@@ -161,61 +137,56 @@
   color: map-get($palette, muted);
 }
 
-// Over the preview's top-right corner
+// Over the preview's top-right corner. The app's usual `.pop` buttons, made
+// opaque (their tints are translucent) so they read over any image
 .receipt__actions {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 0.375rem;
 
   .pop {
-    width: 32px;
-    height: 32px;
-    // Opaque, with an outline and a lifted shadow, so they read over white
-    // paper and dark photos alike
     background-color: $white;
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.1),
-      0 2px 6px rgba(0, 0, 0, 0.16);
-    transition:
-      background-color 0.15s ease-out,
-      box-shadow 0.15s ease-out;
+    box-shadow: var(--shadow-border-sm);
 
     [data-dark='true'] & {
       background-color: #252429;
-      box-shadow:
-        0 0 0 1px rgba(255, 255, 255, 0.12),
-        0 2px 6px rgba(0, 0, 0, 0.4);
     }
 
-    // Same tint and colour as the add-a-receipt plus, made opaque
-    &.error {
-      color: map-get($palette, primary) !important;
-      background-color: mix(map-get($palette, primary), $white, 10%);
+    &:hover,
+    &:focus-visible {
+      background-color: mix(map-get($palette, muted), $white, 20%);
 
       [data-dark='true'] & {
-        background-color: mix(map-get($palette, primary), #252429, 10%);
+        background-color: mix(map-get($palette, muted), #252429, 20%);
       }
     }
 
-    // Tinted like the delete button. Dark mode's translucent `.pop.info`
-    // tint would let the paper show through, so keep it opaque
+    &.error {
+      background-color: mix(map-get($palette, error), $white, 12.5%);
+
+      [data-dark='true'] & {
+        background-color: mix(map-get($palette, error), #252429, 20%);
+      }
+    }
+
     &.info {
-      background-color: mix(map-get($palette, info), $white, 10%);
+      background-color: mix(map-get($palette, info), $white, 12.5%);
 
       [data-dark='true'] & {
         background-color: mix(map-get($palette, info), #252429, 20%);
       }
     }
 
-    &:hover,
-    &:focus-visible {
-      box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.14),
-        0 3px 10px rgba(0, 0, 0, 0.22);
+    &.warning {
+      background-color: mix(map-get($palette, warning), $white, 12.5%);
+
+      [data-dark='true'] & {
+        background-color: mix(map-get($palette, warning), #252429, 20%);
+      }
     }
   }
 }
@@ -244,12 +215,25 @@
 
 // `.receipt.` so this beats `.card`'s padding regardless of stylesheet order
 .receipt.receipt--card {
-  @include torn-paper;
+  @include receipt-surface;
   padding: 0;
-  // Square at the bottom, where the paper tears
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  background-color: var(--paper);
-  margin-bottom: var(--tooth);
+  // Only the drop shadow here: the border and ring are drawn by ::before
+  box-shadow: var(--shadow-sm);
+
+  // The card's border is an inset shadow, which the preview image would
+  // cover; draw it on top instead, so it runs all the way round and matches
+  // the add-a-receipt card's (drawing it twice would make it darker)
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    box-shadow:
+      0 0 0 2px var(--surface-ring),
+      var(--shadow-border);
+    pointer-events: none;
+  }
   // Let the action buttons' tooltips escape the card
   overflow: visible;
 
@@ -258,7 +242,7 @@
     height: 180px;
     padding: 0;
     // Match the card's corners on top; square where it meets the details
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: none;
     box-shadow: none;
     overflow: hidden;
@@ -306,36 +290,35 @@
   .receipt__info {
     margin-top: 0;
     padding: 0.75rem 1rem 0.875rem;
+    // Sets the details off from a preview whose edge is white too
+    border-top: 1px solid var(--table-border);
   }
 }
 
-// The add-a-receipt form, drawn as a till receipt fresh off the printer: one
-// sheet of paper with a torn, zigzag bottom edge. The top is one big upload
-// target (a <label> for the file input); a printed dashed rule sets off the
-// footer, which holds the secondary ways in. Stacks in narrow
-// spaces (like the gallery tile) and sits side by side when there's room.
+// The add-a-receipt form: one card whose top is a big upload target (a
+// <label> for the file input), with a divided footer holding the secondary
+// ways in. Stacks in narrow spaces (like the gallery tile) and sits side by
+// side when there's room.
 .receipt-uploader {
   container-type: inline-size;
 }
 
 .receipt-ticket {
-  @include torn-paper;
-  --ticket-rule: #{rgba(map-get($palette, muted), 0.55)};
+  @include receipt-surface;
 
   display: flex;
   flex-direction: column;
-  margin-bottom: var(--tooth);
+  overflow: hidden;
 }
 
 // Inside attach_receipt's banner card, the card is the edge
 .receipt-ticket--in-card {
-  filter: none;
+  box-shadow: none;
 }
 
 // A file dragged over a restricted drop zone (file-drop adds `.dropzone` to the
-// form): tint the whole sheet, torn edge included, and outline it in the
-// primary colour, instead of the generic marching border, which draws a
-// square box behind the rounded paper
+// form): tint the card and outline it in the primary colour, instead of the
+// generic marching border, which draws a square box behind the rounded card
 .dropzone.my-inbox-dropzone > div:has(> .receipt-ticket) {
   animation: none;
   background-image: none;
@@ -343,11 +326,10 @@
 
 .dropzone .receipt-ticket {
   --paper: #{mix(map-get($palette, primary), $white, 6%)};
-  --paper-edge: #{map-get($palette, primary)};
+  --surface-ring: #{map-get($palette, primary)};
 
   [data-dark='true'] & {
     --paper: #{mix(map-get($palette, primary), #252429, 12%)};
-    --paper-edge: #{map-get($palette, primary)};
   }
 
   .receipt-ticket__icon {
@@ -371,7 +353,6 @@
   gap: 0.75rem;
   margin: 0;
   padding: 1.75rem 1.25rem 1.5rem;
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   background-color: var(--paper);
   color: inherit;
   font-weight: inherit;
@@ -379,8 +360,7 @@
   cursor: pointer;
   transition: background-color 0.15s ease-out;
 
-  // Only the plus reacts: tinting the paper would leave the footer and torn
-  // edge white, so the sheet looks patched
+  // Only the plus reacts: tinting just the top would leave the footer white
   &:hover {
     .receipt-ticket__icon {
       color: $white;
@@ -523,20 +503,7 @@ input:focus-visible + .receipt-ticket__main {
   padding: 1.125rem 1.25rem 1rem;
   background-color: var(--paper);
 
-  // A printed dashed rule, like the ones between a receipt's sections
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 1.25rem;
-    right: 1.25rem;
-    height: 1.5px;
-    background-image: repeating-linear-gradient(
-      90deg,
-      var(--ticket-rule) 0 4px,
-      transparent 4px 8px
-    );
-  }
+  border-top: 1px solid var(--table-border);
 }
 
 .receipt-ticket__bin.btn {
@@ -615,7 +582,7 @@ input:focus-visible + .receipt-ticket__main {
 }
 
 // Room for both halves side by side: the stub moves to the right, the
-// perforation turns vertical
+// divider turns vertical
 @container (min-width: 36rem) {
   .receipt-ticket {
     flex-direction: row;
@@ -626,45 +593,19 @@ input:focus-visible + .receipt-ticket__main {
     justify-content: flex-start;
     gap: 1.125rem;
     padding: 1.5rem 1.75rem;
-    border-radius: var(--radius-xl) 0 0 0;
     text-align: left;
   }
 
   .receipt-ticket__stub {
     flex: 0 0 17rem;
     padding: 1.25rem 1.5rem;
-    border-radius: 0 var(--radius-xl) 0 0;
-
-    &::before {
-      top: 1.25rem;
-      bottom: 1.25rem;
-      left: 0;
-      right: auto;
-      width: 1.5px;
-      height: auto;
-      background-image: repeating-linear-gradient(
-        180deg,
-        var(--ticket-rule) 0 4px,
-        transparent 4px 8px
-      );
-    }
+    border-top: none;
+    border-left: 1px solid var(--table-border);
   }
 
   .receipt-ticket__links {
     flex-direction: column;
     align-items: center;
-  }
-
-  // A sheet this wide isn't a tile among the cards, so it gets a plain
-  // rounded bottom edge instead of the torn one
-  .receipt-ticket {
-    margin-bottom: 0;
-    border-radius: var(--radius-xl);
-    overflow: hidden;
-
-    &::after {
-      display: none;
-    }
   }
 }
 
@@ -687,7 +628,7 @@ input:focus-visible + .receipt-ticket__main {
 
   .receipt.receipt--card {
     max-width: none;
-    margin: 0 0 var(--tooth);
+    margin: 0;
   }
 }
 
@@ -696,15 +637,37 @@ input:focus-visible + .receipt-ticket__main {
 .grid.receipt-picker-list {
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   gap: 1rem;
-  // Room for the selected card's ring and torn edge inside the scrolling modal
+  // Room for the selected card's ring inside the scrolling modal
   padding: 2px 2px 0.5rem;
+}
+
+// The picker's action row sits a few levels inside the modal (turbo frame,
+// form), past the reach of the modal's own sticky-footer styles, so give it
+// the same opaque background and top border or the cards show through it
+.modal footer.receipt-picker__actions {
+  z-index: 3;
+  // Stuck into the modal's bottom padding, as the modal's own footers are
+  bottom: calc(-2rem - 1px);
+  margin: 1rem -1rem -2rem;
+  padding: 0.75rem 1rem;
+  background-color: $white;
+  border-top: 1px solid var(--table-border);
+
+  @media (min-width: 32em) {
+    margin: 1rem -2rem -2rem;
+    padding: 0.75rem 2rem;
+  }
+
+  [data-dark='true'] & {
+    background-color: #252429;
+  }
 }
 
 .receipt.receipt--card.receipt--selectable {
   --ring: #{map-get($palette, info)};
 
   max-width: none;
-  margin: 0 0 var(--tooth);
+  margin: 0;
   cursor: pointer;
   user-select: none;
   transition: transform 0.15s ease-out;
@@ -718,7 +681,7 @@ input:focus-visible + .receipt-ticket__main {
     position: absolute;
     top: 0.5rem;
     right: 0.5rem;
-    z-index: 1;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -740,7 +703,7 @@ input:focus-visible + .receipt-ticket__main {
     position: absolute;
     top: 0.5rem;
     left: 0.5rem;
-    z-index: 1;
+    z-index: 2;
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -766,16 +729,12 @@ input:focus-visible + .receipt-ticket__main {
 
   &:focus-visible {
     outline: none;
-    --paper-edge: var(--ring);
-    filter: drop-shadow(0 0 1px var(--ring)) drop-shadow(0 0 1px var(--ring));
+    --surface-ring: var(--ring);
   }
 
   &.receipt--selected {
     --paper: #{mix(map-get($palette, info), $white, 8%)};
-    --paper-edge: var(--ring);
-    // Twice, so the outline reads as a ring that follows the torn edge too
-    filter: drop-shadow(0 0 1px var(--ring)) drop-shadow(0 0 1px var(--ring))
-      drop-shadow(0 4px 10px rgba(map-get($palette, info), 0.25));
+    --surface-ring: var(--ring);
 
     [data-dark='true'] & {
       --paper: #{mix(map-get($palette, info), #252429, 16%)};
@@ -810,7 +769,7 @@ input:focus-visible + .receipt-ticket__main {
 
   .receipt.receipt--card {
     max-width: none;
-    margin: 0 0 var(--tooth);
+    margin: 0;
   }
 
   // Each card sits in an <li> that is itself a `.grid`: give it one column
@@ -886,30 +845,12 @@ input:focus-visible + .receipt-ticket__main {
   }
 }
 
-// A full-width add-a-receipt sheet has a plain rounded bottom edge; the torn
-// one is for when it's a tile among the receipt cards. Full width means the
-// Receipt Bin's form, always, and a transaction's until it has a receipt.
-.receipts-gallery:not(:has(> .receipts_list > .receipt, > .receipt--uploading))
-  > .receipt-uploader,
-.receipt-bin-uploader {
-  .receipt-ticket {
-    margin-bottom: 0;
-    border-radius: var(--radius-xl);
-    // Rounds the bottom corners of the halves, whichever way they're laid out
-    overflow: hidden;
-
-    &::after {
-      display: none;
-    }
-  }
-}
-
 // Placeholder cards while files upload (see uploading_controller.js). On a
 // transaction page they sit in the gallery grid beside the real cards, outside
 // the receipts list; in the Receipt Bin they lead its list, styled by it.
 .receipts-gallery > .receipt--uploading {
   max-width: none;
-  margin: 0 0 var(--tooth);
+  margin: 0;
 }
 
 .receipt.receipt--card .receipt__skeleton {
