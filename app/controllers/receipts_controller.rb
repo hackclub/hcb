@@ -135,29 +135,11 @@ class ReceiptsController < ApplicationController
 
     streams += generate_streams
 
-    unless @receiptable && [:receipts_page, "receipts_page_drag_and_drop"].include?(params[:upload_method])
-      receipt_upload_form_config = {
-        upload_method: params[:upload_method].sub("_drag_and_drop", ""),
-        restricted_dropzone: params[:upload_method] != :transaction_page,
-        include_spacing: params[:upload_method] != :receipt_center,
-        success: "#{"Receipt".pluralize(params[file_param].length)} added!",
-        global_paste: !@receiptable,
-        turbo: true
-      }
-      if @receiptable
-        receipt_upload_form_config[:enable_linking] = true
-        receipt_upload_form_config[:receiptable] = @receiptable
-      end
-      if @frame && (@hcb_code || @receiptable.is_a?(Ledger::Item))
-        receipt_upload_form_config[:restricted_dropzone] = true
-        receipt_upload_form_config[:upload_method] = "transaction_popover"
-        receipt_upload_form_config[:popover] = "HcbCode:#{@hcb_code.hashid}" if @hcb_code
-        receipt_upload_form_config[:show_receipt_button] = @show_receipt_button
-        receipt_upload_form_config[:show_author_img] = @show_author_img
-      end
-      streams.append(
-        turbo_stream.replace(@receiptable ? "#{@receiptable.id}_receipt_upload_form" : :receipt_upload_form, partial: "receipts/form_v3", locals: receipt_upload_form_config)
-      )
+    if replace_upload_form?
+      # A transaction's new receipt shows up as its own card, so its form just
+      # resets; the Receipt Bin's form confirms the upload itself
+      success = "#{"Receipt".pluralize(params[file_param].length)} added!" unless @receiptable
+      streams.append(upload_form_stream(success:))
     end
 
     flash_type = :success
@@ -173,23 +155,23 @@ class ReceiptsController < ApplicationController
     flash_type = :error
     flash_message = "There was an error uploading your receipt. Please try again."
 
-    # The form replaced below is the receipts page's. A transaction's own form
-    # or row has no such element, so show the error in the page's flash instead.
     if @receiptable
       flash.now[:error] = flash_message
       streams.append(turbo_stream.replace("flash-container", partial: "application/flash"))
-    end
-
-    streams.append(
-      turbo_stream.replace(
-        :receipt_upload_form,
-        partial: "receipts/form_v3", locals: {
-          upload_method: "receipt_center",
-          restricted_dropzone: true,
-          error: e.message
-        }
+      # Re-render the transaction's form too, or it stays stuck on "Uploading..."
+      streams.append(upload_form_stream(error: "Upload failed. Try again.")) if replace_upload_form?
+    else
+      streams.append(
+        turbo_stream.replace(
+          :receipt_upload_form,
+          partial: "receipts/form_v3", locals: {
+            upload_method: "receipt_center",
+            restricted_dropzone: true,
+            error: e.message
+          }
+        )
       )
-    )
+    end
   ensure
     respond_to do |format|
       format.turbo_stream { render turbo_stream: streams }
@@ -249,6 +231,35 @@ class ReceiptsController < ApplicationController
   end
 
   private
+
+  # The receipts page reloads its own form; everywhere else, create re-renders it
+  def replace_upload_form?
+    !(@receiptable && [:receipts_page, "receipts_page_drag_and_drop"].include?(params[:upload_method]))
+  end
+
+  # The upload form, re-rendered after an upload with its result (`success:` or `error:`)
+  def upload_form_stream(**status)
+    config = {
+      upload_method: params[:upload_method].sub("_drag_and_drop", ""),
+      restricted_dropzone: params[:upload_method] != :transaction_page,
+      include_spacing: params[:upload_method] != :receipt_center,
+      global_paste: !@receiptable,
+      turbo: true,
+      **status
+    }
+    if @receiptable
+      config[:enable_linking] = true
+      config[:receiptable] = @receiptable
+    end
+    if @frame && (@hcb_code || @receiptable.is_a?(Ledger::Item))
+      config[:restricted_dropzone] = true
+      config[:upload_method] = "transaction_popover"
+      config[:popover] = "HcbCode:#{@hcb_code.hashid}" if @hcb_code
+      config[:show_receipt_button] = @show_receipt_button
+      config[:show_author_img] = @show_author_img
+    end
+    turbo_stream.replace(@receiptable ? "#{@receiptable.id}_receipt_upload_form" : :receipt_upload_form, partial: "receipts/form_v3", locals: config)
+  end
 
   # A transaction's receipts are attached to its ledger item, never its HCB code
   # (https://github.com/hackclub/hcb/issues/14106).

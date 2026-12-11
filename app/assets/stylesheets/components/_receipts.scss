@@ -444,18 +444,39 @@
     .receipt-ticket__icon {
       color: $white;
       background-color: map-get($palette, primary);
-      transform: rotate(90deg);
     }
   }
+}
 
-  // Uploading: the controller sets [disabled] and swaps the title for "Uploading..."
-  &[disabled] {
+// Uploading: the uploading controller sets [disabled] on the label and swaps
+// the title for "Uploading...". Strip the sheet down to a spinner and that
+// title; the hints and the footer's other options don't apply mid-upload.
+.receipt-ticket__spinner {
+  display: none;
+}
+
+.receipt-ticket:has(.receipt-ticket__main[disabled]) {
+  .receipt-ticket__main {
     pointer-events: none;
     cursor: progress;
+  }
 
-    .receipt-ticket__icon {
-      animation: receipt-ticket-pulse 1s ease-in-out infinite alternate;
-    }
+  // Just the spinner, no tinted circle
+  .receipt-ticket__icon {
+    transform: none !important;
+    color: inherit !important;
+    background-color: transparent !important;
+  }
+
+  .receipt-ticket__spinner {
+    display: block;
+  }
+
+  .receipt-ticket__glyph,
+  .receipt-ticket__hint,
+  .receipt-ticket__limits,
+  .receipt-ticket__stub {
+    display: none;
   }
 }
 
@@ -529,12 +550,6 @@ input:focus-visible + .receipt-ticket__main {
 
   .receipt-ticket__title {
     color: map-get($palette, error);
-  }
-}
-
-@keyframes receipt-ticket-pulse {
-  to {
-    opacity: 0.45;
   }
 }
 
@@ -656,9 +671,28 @@ input:focus-visible + .receipt-ticket__main {
 }
 
 .receipt-ticket__error {
-  margin: 0.5rem 0 0;
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: map-get($palette, error);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 
   &[hidden] {
+    display: none;
+  }
+}
+
+// A file over the limit: the plus turns red and the error takes the limits'
+// place, all on the paper
+.receipt-ticket:has(.receipt-ticket__error:not([hidden])) {
+  .receipt-ticket__icon {
+    color: $white;
+    background-color: map-get($palette, error);
+  }
+
+  .receipt-ticket__limits {
     display: none;
   }
 }
@@ -784,5 +818,69 @@ input:focus-visible + .receipt-ticket__main {
   // No receipts yet: use the full row
   &:not(:has(.receipt)) > .receipt-uploader {
     grid-column: 1 / -1;
+  }
+}
+
+// Placeholder cards while files upload (see uploading_controller.js). They sit
+// in the gallery grid beside the real cards, outside the receipts list.
+.receipts-gallery > .receipt--uploading {
+  max-width: none;
+  margin: 0 0 var(--tooth);
+}
+
+.receipt.receipt--card .receipt__skeleton {
+  min-height: 180px;
+  background-color: rgba(map-get($palette, muted), 0.12);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: receipt-skeleton 1.4s ease-in-out infinite;
+
+  [data-dark='true'] & {
+    background-color: rgba(255, 255, 255, 0.06);
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.06) 50%,
+      transparent 70%
+    );
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes receipt-skeleton {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.receipt__uploading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+// The form while its files show as placeholders: still there, but resting
+.receipt-ticket__main.is-busy {
+  pointer-events: none;
+}
+
+.receipt-ticket:has(.receipt-ticket__main.is-busy) {
+  opacity: 0.5;
+  transition: opacity 0.15s ease-out;
+
+  .receipt-ticket__stub {
+    pointer-events: none;
   }
 }

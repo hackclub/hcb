@@ -219,6 +219,20 @@ RSpec.describe ReceiptsController do
       expect(stream.inner_html).to include("There was an error uploading your receipt")
     end
 
+    it "#create re-renders a transaction's upload form after a failed upload, so it isn't left on Uploading..." do
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")
+      expect(stream.inner_html).to include("Upload failed. Try again.")
+    end
+
     it "#create links the flash to the HCB code page" do
       post(:create, params: {
              receiptable_type: "Ledger::Item",

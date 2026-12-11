@@ -39,6 +39,23 @@
             </p>
           <% end %>
         <% end %>
+        <%# In a receipts gallery, uploading adds one of these per file, until the response replaces the form %>
+        <template data-uploading-target="placeholder">
+          <div class="receipt receipt--card receipt--uploading card flex flex-col relative" aria-busy="true">
+            <span class="receipt__preview receipt__skeleton" aria-hidden="true"></span>
+            <footer class="receipt__info">
+              <div class="receipt__heading">
+                <span class="receipt__name" data-field="name" data-controller="middle-truncate"></span>
+                <span class="receipt__size" data-field="size"></span>
+              </div>
+              <span class="receipt__meta receipt__uploading">
+                <%= inline_icon "loading", size: 16 %>
+                Uploading…
+              </span>
+            </footer>
+          </div>
+        </template>
+
         <%# A tear-off ticket: the top is one big upload target, the stub below the perforation holds the other ways in %>
         <div class="receipt-ticket<%= " receipt-ticket--in-card" if has_banner %>">
 
@@ -80,6 +97,8 @@
             <span class="receipt-ticket__icon" aria-hidden="true">
               <%= inline_icon "plus", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--add" %>
               <%= inline_icon "checkmark", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--done" %>
+              <%# The app's usual spinner, shown while uploading %>
+              <%= inline_icon "loading", size: 32, class: "receipt-ticket__spinner" %>
             </span>
             <span class="receipt-ticket__text">
               <%= tag.strong local_assigns[:success] || local_assigns[:error] || "Add a receipt", class: "receipt-ticket__title", data: { uploading_label: true, reset_after_target: ("label" if status) } %>
@@ -88,6 +107,8 @@
                 <span class="receipt-ticket__hint--touch">Tap to take a photo or choose a file</span>
               </span>
               <span class="receipt-ticket__limits">Images or PDFs, up to <%= number_to_human_size Receipt::MAX_FILE_SIZE %></span>
+              <%# Filled in by file-drop when a file is over the limit; replaces the limits line %>
+              <span class="receipt-ticket__error" role="alert" hidden data-file-drop-target="sizeError"></span>
             </span>
           <% end %>
 
@@ -113,7 +134,6 @@
             </div>
           </div>
 
-          <p class="receipt-ticket__error error break-words" role="alert" hidden data-file-drop-target="sizeError"></p>
         </div>
       </div>
 
