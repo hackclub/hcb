@@ -27,6 +27,9 @@ export default class extends Controller {
     // Inline only: the picker's own Filter button, which navigates with the
     // range. Turn it off when a form submits the fields (see #keepsTyped).
     filterButton: { type: Boolean, default: true },
+    // Picks one day instead of a range, with no fields of its own (another
+    // field shows the date, like the segmented date of birth)
+    single: Boolean,
   }
 
   connect() {
@@ -764,7 +767,10 @@ export default class extends Controller {
     const hadFocus = this.$weeksGrid.contains(document.activeElement)
     let keptEnd = false
 
-    if (this.#isPopover) {
+    if (this.singleValue) {
+      this.start = day
+      this.end = day
+    } else if (this.#isPopover) {
       if (role === 'start') {
         // From the start field, an end that still works stays. From the end
         // field, an earlier day starts the range over.
@@ -819,6 +825,9 @@ export default class extends Controller {
     // The day picked as the start may not work as an end, and is disabled
     // now: keyboard focus moves to one that does
     else if (hadFocus && this.#isUnpickable(day)) this.#focusDay(day)
+
+    if (this.singleValue)
+      document.dispatchEvent(new CustomEvent('hcb:close-menus'))
   }
 
   #inRange(day) {
@@ -990,7 +999,7 @@ export default class extends Controller {
     const popover = this.#isPopover
     return `
       <div class="${popover ? 'w-fit max-w-full' : 'w-full max-w-xl'}">
-        <div data-role="inputs" class="${popover ? 'input input-group input-group--date-range' : 'flex items-center gap-2 mb-3'}">
+        <div data-role="inputs" class="${popover ? 'input input-group input-group--date-range' : 'flex items-center gap-2 mb-3'}" ${this.singleValue ? 'hidden' : ''}>
           ${popover ? this.#input('start') : `<div class="relative flex-1">${this.#input('start')}</div>`}
           <span class="text-gray-400 select-none ${popover ? 'text-sm' : ''}">to</span>
           ${popover ? this.#input('end') : `<div class="relative flex-1">${this.#input('end')}</div>`}
@@ -1010,7 +1019,7 @@ export default class extends Controller {
           </div>
 
           <div data-role="weeks" class="grid grid-cols-7 gap-0 py-2"></div>
-          ${!popover && this.filterButtonValue ? '<button type="button" data-action="click->date-range-picker#submitFilter" class="btn w-full">Filter</button>' : ''}
+          ${!popover && !this.singleValue && this.filterButtonValue ? '<button type="button" data-action="click->date-range-picker#submitFilter" class="btn w-full">Filter</button>' : ''}
         </div>
       </div>
     `

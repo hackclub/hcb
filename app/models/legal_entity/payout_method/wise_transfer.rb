@@ -28,6 +28,13 @@ class LegalEntity
 
       validates_presence_of :address_line1, :address_city, :address_state, :address_postal_code, :recipient_country, :currency
 
+      # Not enforced on update so older records predating a field stay saveable; they're flagged incomplete instead.
+      REQUIRED_RECIPIENT_FIELDS = %w[recipient_birthday].freeze
+
+      validate :required_recipient_fields_present, on: [:create, :complete_details]
+      # Unlike the presence check, this runs on every save: a date that's there should always be a real one
+      validate :recipient_birthday_is_valid_date, if: -> { recipient_birthday.present? }
+
       def self.permitted_attributes
         [:address_line1, :address_line2, :address_city, :address_state, :address_postal_code,
          :recipient_country, :currency] +
@@ -98,8 +105,22 @@ class LegalEntity
         end
       end
 
+      def missing_required_fields
+        REQUIRED_RECIPIENT_FIELDS.select { |key| public_send(key).blank? }
+      end
+
+      def required_field_definitions(keys)
+        self.class.information_required_for(currency).select { |field| field[:key].in?(keys) }
+      end
+
       def fee_reason
         "Wise transfers incur a fee"
+      end
+
+      private
+
+      def required_recipient_fields_present
+        missing_required_fields.each { |key| errors.add(key, :blank) }
       end
 
     end
