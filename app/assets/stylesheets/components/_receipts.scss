@@ -4,16 +4,17 @@
 @mixin torn-paper {
   --tooth: 9px;
   --paper: #{$white};
-  --paper-edge: rgba(0, 0, 0, 0.4);
+  // As light as .card's shadow border, while still showing on the teeth
+  --paper-edge: rgba(0, 0, 0, 0.25);
 
   position: relative;
   box-shadow: none;
   filter: drop-shadow(0 0 0.5px var(--paper-edge))
-    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.06));
+    drop-shadow(0 2px 2px rgba(0, 0, 0, 0.04));
 
   [data-dark='true'] & {
-    --paper: #252429; // $darkless, as on .card
-    --paper-edge: rgba(255, 255, 255, 0.35);
+    --paper: #{$darkless};
+    --paper-edge: rgba(255, 255, 255, 0.1);
   }
 
   &::after {
@@ -96,11 +97,11 @@
 
 .receipt__preview {
   display: block;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 
   .receipt--image {
     display: block;
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     box-shadow: 0 0 0 1px rgba(map-get($palette, muted), 0.2);
     transition: box-shadow 0.125s ease-in-out;
   }
@@ -170,52 +171,58 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
+}
 
-  .pop {
-    width: 32px;
-    height: 32px;
-    // Opaque, with an outline and a lifted shadow, so they read over white
-    // paper and dark photos alike
-    background-color: $white;
-    box-shadow:
-      0 0 0 1px rgba(0, 0, 0, 0.1),
-      0 2px 6px rgba(0, 0, 0, 0.16);
-    transition:
-      background-color 0.15s ease-out,
-      box-shadow 0.15s ease-out;
+// HCB's usual .pop tints, laid over the paper so they stay opaque on photos.
+// Nested under .receipt to beat .pop's colour classes in _dark.scss.
+.receipt .receipt__actions .pop {
+  --pop-tint: #{rgba(map-get($palette, muted), 0.125)};
 
-    [data-dark='true'] & {
-      background-color: #252429;
-      box-shadow:
-        0 0 0 1px rgba(255, 255, 255, 0.12),
-        0 2px 6px rgba(0, 0, 0, 0.4);
-    }
+  width: 32px;
+  height: 32px;
+  color: darken(map-get($palette, muted), 20%);
+  background: linear-gradient(var(--pop-tint), var(--pop-tint)) var(--paper);
+  box-shadow: var(--shadow-border-md);
+  transition: filter 0.125s ease-in-out;
 
-    // Same tint and colour as the add-a-receipt plus, made opaque
-    &.error {
-      color: map-get($palette, primary) !important;
-      background-color: mix(map-get($palette, primary), $white, 10%);
+  &.info {
+    --pop-tint: #{rgba(map-get($palette, info), 0.125)};
+  }
 
-      [data-dark='true'] & {
-        background-color: mix(map-get($palette, primary), #252429, 10%);
-      }
-    }
+  &.warning {
+    --pop-tint: #{rgba(map-get($palette, warning), 0.125)};
+  }
 
-    // Tinted like the delete button. Dark mode's translucent `.pop.info`
-    // tint would let the paper show through, so keep it opaque
+  &.error {
+    --pop-tint: #{rgba(map-get($palette, error), 0.125)};
+  }
+
+  &:hover,
+  &:focus-visible {
+    filter: brightness(0.94);
+  }
+
+  [data-dark='true'] & {
+    --pop-tint: #{rgba(map-get($palette, muted), 0.2)};
+
+    color: lighten(map-get($palette, muted), 20%);
+    background-color: var(--paper);
+
     &.info {
-      background-color: mix(map-get($palette, info), $white, 10%);
+      --pop-tint: #{rgba(map-get($palette, info), 0.2)};
+    }
 
-      [data-dark='true'] & {
-        background-color: mix(map-get($palette, info), #252429, 20%);
-      }
+    &.warning {
+      --pop-tint: #{rgba(map-get($palette, warning), 0.3)};
+    }
+
+    &.error {
+      --pop-tint: #{rgba(map-get($palette, error), 0.3)};
     }
 
     &:hover,
     &:focus-visible {
-      box-shadow:
-        0 0 0 1px rgba(0, 0, 0, 0.14),
-        0 3px 10px rgba(0, 0, 0, 0.22);
+      filter: brightness(1.1);
     }
   }
 }
@@ -247,7 +254,7 @@
   @include torn-paper;
   padding: 0;
   // Square at the bottom, where the paper tears
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background-color: var(--paper);
   margin-bottom: var(--tooth);
   // Let the action buttons' tooltips escape the card
@@ -258,7 +265,7 @@
     height: 180px;
     padding: 0;
     // Match the card's corners on top; square where it meets the details
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     background: none;
     box-shadow: none;
     overflow: hidden;
@@ -276,12 +283,17 @@
       padding: 0;
       border-radius: 0;
       box-shadow: none;
-      transition: opacity 0.125s ease-in-out;
+      transition: filter 0.125s ease-in-out;
     }
 
+    // Same hover as .card--hover
     &:hover .receipt--image {
       box-shadow: none;
-      opacity: 0.9;
+      filter: brightness(0.94);
+
+      [data-dark='true'] & {
+        filter: brightness(1.05);
+      }
     }
   }
 
@@ -346,7 +358,7 @@
   --paper-edge: #{map-get($palette, primary)};
 
   [data-dark='true'] & {
-    --paper: #{mix(map-get($palette, primary), #252429, 12%)};
+    --paper: #{mix(map-get($palette, primary), $darkless, 12%)};
     --paper-edge: #{map-get($palette, primary)};
   }
 
@@ -371,7 +383,7 @@
   gap: 0.75rem;
   margin: 0;
   padding: 1.75rem 1.25rem 1.5rem;
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background-color: var(--paper);
   color: inherit;
   font-weight: inherit;
@@ -626,14 +638,14 @@ input:focus-visible + .receipt-ticket__main {
     justify-content: flex-start;
     gap: 1.125rem;
     padding: 1.5rem 1.75rem;
-    border-radius: var(--radius-xl) 0 0 0;
+    border-radius: var(--radius-lg) 0 0 0;
     text-align: left;
   }
 
   .receipt-ticket__stub {
     flex: 0 0 17rem;
     padding: 1.25rem 1.5rem;
-    border-radius: 0 var(--radius-xl) 0 0;
+    border-radius: 0 var(--radius-lg) 0 0;
 
     &::before {
       top: 1.25rem;
@@ -659,7 +671,7 @@ input:focus-visible + .receipt-ticket__main {
   // rounded bottom edge instead of the torn one
   .receipt-ticket {
     margin-bottom: 0;
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     overflow: hidden;
 
     &::after {
@@ -778,7 +790,7 @@ input:focus-visible + .receipt-ticket__main {
       drop-shadow(0 4px 10px rgba(map-get($palette, info), 0.25));
 
     [data-dark='true'] & {
-      --paper: #{mix(map-get($palette, info), #252429, 16%)};
+      --paper: #{mix(map-get($palette, info), $darkless, 16%)};
     }
 
     .receipt__check {
@@ -894,7 +906,7 @@ input:focus-visible + .receipt-ticket__main {
 .receipt-bin-uploader {
   .receipt-ticket {
     margin-bottom: 0;
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     // Rounds the bottom corners of the halves, whichever way they're laid out
     overflow: hidden;
 
