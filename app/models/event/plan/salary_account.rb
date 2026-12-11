@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -28,7 +29,7 @@ class Event
       end
 
       def description
-        "Used for living expense reimbursement. Has access to all standard features (except perks); and receipts are not required."
+        "Used for living expense reimbursement. Has access to all standard features (except perks)."
       end
 
       def features

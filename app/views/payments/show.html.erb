@@ -45,7 +45,7 @@
           <%= @payment.payee.email %>
 
           <% if @payment.payee.legal_entity.nil? %>
-            <%= link_to "#", class: "tooltipped h-5", "aria-label": "Change recipient email", data: { behavior: "modal_trigger", modal: "payee_#{@payment.payee.hashid}_change_email" } do %>
+            <%= link_to "#", class: "tooltipped h-5", "aria-label": "Change recipient email", data: { modal: "payee_#{@payment.payee.hashid}_change_email" } do %>
               <%= inline_icon "edit", size: 24 %>
             <% end %>
           <% end %>
@@ -63,6 +63,12 @@
         <strong>Organization</strong>
         <%= link_to @payment.event.name, event_path(@payment.event), data: { turbo_frame: "_top" } %>
       </p>
+      <% if @payment.payroll_position.present? %>
+        <p>
+          <strong>Contractor</strong>
+          <%= link_to @payment.payee.display_name, payroll_position_path(@payment.payroll_position) %>
+        </p>
+      <% end %>
       <p>
         <strong>Status</strong>
         <%= @payment.state_text %>
@@ -106,7 +112,7 @@
         <div class="card flex items-center w-full">
           <p class="my-0">
             <% if attempt.payout.present? %>
-              <%= link_to "Attempt ##{index + 1}", attempt.payout.local_hcb_code %>
+              <%= link_to "Attempt ##{index + 1}", ledger_item_path(attempt.payout.ledger_item) %>
             <% else %>
               Attempt #<%= index + 1 %>
             <% end %>
@@ -120,7 +126,7 @@
     </div>
   <% end %>
 
-  <% unless @payment.attempts.any?(&:active?) %>
+  <% if @payment.attempts.any? && !@payment.attempts.any?(&:active?) %>
     <%= button_to "Retry payment", retry_payment_path(@payment), class: "btn mt-2" %>
   <% end %>
 

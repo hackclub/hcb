@@ -75,6 +75,13 @@
       <%= @hcb_code.increase_check.recipient_name %>
     </p>
 
+    <% if @hcb_code.increase_check.recipient_company.present? %>
+      <p>
+        <strong>Company</strong>
+        <%= @hcb_code.increase_check.recipient_company %>
+      </p>
+    <% end %>
+
     <p>
       <strong>Addressed to</strong>
       <%= @hcb_code.increase_check.address %>
@@ -95,6 +102,8 @@
       <%= @hcb_code.increase_check.payment_for %>
     </p>
 
+    <%= render partial: "hcb_codes/associated_payment", locals: { payout: @hcb_code.increase_check } %>
+
     <% if @hcb_code.increase_check.check_number.present? %>
       <p>
         <strong>Check number</strong>
@@ -109,6 +118,7 @@
       <% end %>
     <% end %>
 
+    <%= render "ledger/items/repayments", ledger_item: @hcb_code.ledger_item if @hcb_code.ledger_item %>
     <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
   </section>
 

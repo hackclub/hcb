@@ -31,7 +31,7 @@
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/converge/announcements" target="_blank" rel="noopener noreferrer" class="underline">how Converge sends announcements!</a></span>
     <% end %>
     <div class="flex gap-2 flex-row-reverse">
-      <%= render "announcement_header" %>
+      <%= render "events/announcement_header" %>
     </div>
   <% end %>
 
@@ -42,16 +42,15 @@
       <% show_followers_modal = organizer_signed_in?(as: :reader) && @event.followers.any? %>
       <%= render "events/followers_modal", event_follows: @event.event_follows if show_followers_modal %>
       <% if show_followers_modal %>
-        <%= link_to "#", class: "list-badge quick-action ml-4", data: { behavior: "modal_trigger", modal: "edit_followers" } do %>
+        <%= link_to "#", class: "list-badge quick-action ml-4", data: { modal: "edit_followers" } do %>
           <%= inline_icon "person", size: 20 %>
           <%= pluralize(@event.followers.count, "follower") %>
         <% end %>
       <% end %>
-      </span>
     </span>
 
     <div class="mt-1 sm:mt-0 flex items-center gap-2">
-      <%= render "announcement_header" %>
+      <%= render "events/announcement_header" %>
     </div>
   </h1>
 

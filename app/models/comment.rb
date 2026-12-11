@@ -20,6 +20,7 @@
 #
 #  index_comments_on_commentable_id_and_commentable_type  (commentable_id,commentable_type)
 #  index_comments_on_commentable_type_and_commentable_id  (commentable_type,commentable_id)
+#  index_comments_on_updated_at                           (updated_at)
 #  index_comments_on_user_id                              (user_id)
 #
 class Comment < ApplicationRecord
@@ -49,8 +50,8 @@ class Comment < ApplicationRecord
 
   scope :admin_only, -> { where(admin_only: true) }
   scope :not_admin_only, -> { where(admin_only: false) }
+  scope :by_admin, -> { joins(:user).merge(User.admin.where(pretend_is_not_admin: false)) }
   scope :edited, -> { joins(:versions).where("has_untracked_edit IS TRUE OR versions.event = 'update' OR versions.event = 'destroy'") }
-  scope :has_attached_file, -> { joins(:file_attachment) }
 
   enum :action, {
     commented: 0,
@@ -76,15 +77,14 @@ class Comment < ApplicationRecord
   end
 
   def reactions_by_emoji
-    reactions.joins(:reactor)
-             .select("comment_reactions.reactor_id, comment_reactions.emoji, users.*")
+    reactions.includes(:reactor)
              .order(created_at: :asc)
              .group_by(&:emoji)
   end
 
-  def reacted_by(emoji)
+  def reacted_by(emoji, grouped_reactions = reactions_by_emoji)
     max_users = 5
-    user_names = reactions_by_emoji[emoji]&.map(&:reactor)&.map(&:name) || []
+    user_names = grouped_reactions[emoji]&.map { |reaction| reaction.reactor.name } || []
     user_names.count > max_users ? "#{user_names.first(max_users).join(", ")} +#{user_names.count - max_users} more" : user_names.to_sentence
   end
 

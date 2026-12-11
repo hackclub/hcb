@@ -20,6 +20,7 @@
 #
 #  index_organizer_positions_on_event_id                        (event_id)
 #  index_organizer_positions_on_fiscal_sponsorship_contract_id  (fiscal_sponsorship_contract_id)
+#  index_organizer_positions_on_updated_at                      (updated_at)
 #  index_organizer_positions_on_user_id                         (user_id)
 #
 # Foreign Keys
@@ -48,6 +49,7 @@ class OrganizerPosition < ApplicationRecord
   has_one :organizer_position_invite, required: true
   has_many :organizer_position_deletion_requests
   has_many :tours, as: :tourable, dependent: :destroy
+  has_many :reimbursement_reviewer_opt_ins, class_name: "Event::ReimbursementReviewer::OptIn", dependent: :destroy
 
   validates :user, uniqueness: { scope: :event, conditions: -> { where(deleted_at: nil) } }
   validate :user_must_be_verified, on: :create
@@ -62,6 +64,27 @@ class OrganizerPosition < ApplicationRecord
 
   after_update :remove_payroll_managers, if: -> { role_previously_changed?(from: :manager) }
   after_destroy :remove_payroll_managers
+  after_create :opt_in_to_reimbursement_reviews, if: :manager?
+  after_update :opt_in_to_reimbursement_reviews, if: -> { role_previously_changed?(to: :manager) }
+  after_update :opt_out_of_reimbursement_reviews, if: -> { role_previously_changed?(from: :manager) }
+
+  # Set by whoever changes the role, so the cards frozen below are credited
+  # to them in the activity feed instead of HCB.
+  attr_accessor :role_changed_by
+
+  before_save -> { stripe_cards.active.find_each { |card| card.freeze!(frozen_by: role_changed_by || User.system_user) } }, if: -> { will_save_change_to_role?(to: :reader) }
+  # Clear it so a later save on the same instance doesn't credit them again
+  after_save -> { self.role_changed_by = nil }
+
+  # Soft deleting runs the destroy callbacks, so PaperTrail records a
+  # `destroy` version whose whodunnit is the user who removed this position,
+  # whether or not an OrganizerPositionDeletionRequest was involved. Removals
+  # from jobs and the console have no whodunnit.
+  def removed_by
+    return nil unless deleted?
+
+    User.find_by(id: versions.where(event: "destroy").last&.whodunnit)
+  end
 
   def tourable_options
     {
@@ -111,6 +134,16 @@ class OrganizerPosition < ApplicationRecord
     if user&.unverified?
       errors.add(:user, "must verify their email before becoming an organizer")
     end
+  end
+
+  # Managers review their own organization's reimbursement reports unless
+  # they opt out in its settings
+  def opt_in_to_reimbursement_reviews
+    reimbursement_reviewer_opt_ins.find_or_create_by!(event:)
+  end
+
+  def opt_out_of_reimbursement_reviews
+    reimbursement_reviewer_opt_ins.destroy_all
   end
 
   def remove_payroll_managers

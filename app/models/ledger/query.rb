@@ -55,9 +55,12 @@ class Ledger
     # given ledgers — an empty collection returns nothing, so a caller passing a
     # dynamically-empty set (e.g. an event with no card grants) can never leak
     # another organization's items.
-    def execute(ledgers: [], all_ledgers: false)
+    #
+    # preloads are added on top of the ones every ledger row needs (see below),
+    # for callers that render more than the item partial does.
+    def execute(ledgers: [], all_ledgers: false, preloads: [])
       results = apply_query(relation: Ledger::Item.all, query: @query_hash)
-      results = results.where.not(ct_count: 0, cpt_count: 0)
+      results = results.strict_loading.where.not(ct_count: 0, cpt_count: 0)
 
       # Strict boolean: only a literal true opts out of scoping, so a caller that
       # accidentally passes a truthy value (e.g. the string "false") fails closed.
@@ -68,27 +71,21 @@ class Ledger
         results = results.where(id: Ledger::Mapping.where(ledger_id: ledgers).select(:ledger_item_id))
       end
 
-      # Pending items sort first regardless of datetime.
-      pending_first = Arel::Nodes::Case.new
-                                       .when(Ledger::Item.arel_table[:status].eq(Ledger::Item.statuses[:pending])).then(0)
-                                       .else(1)
-
       # Everything a ledger row renders: the item partial reads all of these per
       # item, so preloading them here is what keeps a ledger page's query count
       # flat in the number of rows. Callers that render something else (the API
-      # serializer wants canonical transactions and receipts) chain their own on
-      # top; callers that only aggregate pay nothing, since preloads don't fire
-      # until records are materialized.
+      # serializer wants canonical transactions and receipts) pass their own in
+      # preloads; callers that only aggregate pay nothing, since preloads don't
+      # fire until records are materialized.
       #
-      # hcb_code: :event is here for one line of ledger/items/_tags, which gates
-      # on `hcb_code.event&.demo_mode?` even where the page already holds @event
-      # — the next line down uses @event, and _tag_menu prefers it. Reaching
-      # through the HCB code for an event the page already has costs a query a
-      # row without this preload, and one with it. #15023 moves tags onto
-      # Ledger::Item and takes that partial's other use of the HCB code with it,
-      # leaving the guard as the last one; it can go the same way.
+      # hcb_code is for ledger/_item's receipt affordances (receiptable id,
+      # upload policy). Its event is no longer needed: the tag partials and
+      # Ledger::ItemPolicy#toggle_tag? now resolve the owning event through the
+      # primary ledger (or its card grant) instead of the HCB code.
       #
-      # The preload outlives that, though: the admin cardholder page runs
+      # primary_ledger: [:event, { card_grant: :event }] feeds both
+      # Ledger::ItemPolicy#toggle_tag? (checked per row by _tag_menu) and the
+      # tag partials' demo_mode guard. The admin cardholder page runs
       # all_ledgers with no @event, over items spanning every org the cardholder
       # holds a card for, so there the event really is per item.
       #
@@ -96,8 +93,34 @@ class Ledger
       # JOINed — and includes makes pluck/count attempt exactly that join
       # (EagerLoadPolymorphicError). It also costs one query per distinct
       # linked_object_type in the result, not one per row.
-      results.order(pending_first.asc, datetime: :desc, created_at: :desc, id: :desc)
-             .preload(:author, :linked_object, :tags, hcb_code: :event)
+      results.order(self.class.pending_first.asc, datetime: :desc, created_at: :desc, id: :desc)
+             .preload({ author: { profile_picture_attachment: :blob } }, :linked_object, :tags, :hcb_code, { primary_ledger: [:event, { card_grant: :event }] }, *preloads)
+    end
+
+    # Pending items sort first regardless of datetime.
+    def self.pending_first
+      Arel::Nodes::Case.new
+                       .when(Ledger::Item.arel_table[:status].eq(Ledger::Item.statuses[:pending])).then(0)
+                       .else(1)
+    end
+
+    # The balance of `ledgers` once each of `items` had landed, keyed by item
+    # id. The sum runs over every item on the ledgers, not just the rows of a
+    # filtered page, so the figure beside a row is the ledger's balance at that
+    # point however the page is filtered. Items accumulate in the reverse of
+    # the order #execute renders them in, so the newest row's running balance
+    # is Ledger#balance_cents.
+    def self.running_balance_cents(items:, ledgers:)
+      ids = items.map(&:id)
+      return {} if ids.empty?
+
+      table = Ledger::Item.arel_table
+      window = Arel::Nodes::Window.new.order(pending_first.desc, table[:datetime].asc, table[:created_at].asc, table[:id].asc)
+      window.rows(Arel::Nodes::Preceding.new) # returns the frame, not the window
+      running = Arel::Nodes::As.new(table[:amount_cents].sum.over(window), Arel.sql("running_balance_cents"))
+
+      balances = new({}).execute(ledgers:).unscope(:order, :preload).select(table[:id], running)
+      Ledger::Item.from(balances, :ledger_items).where(id: ids).pluck(:id, Arel.sql("running_balance_cents")).to_h
     end
 
     def self.sanitize_query(query_hash)
@@ -310,8 +333,7 @@ class Ledger
 
       case key.to_s
       when "tag"
-        # Tags hang off the HCB code, which points back at the ledger item.
-        relation.where(id: HcbCode.where(id: HcbCodeTag.where(tag_id: operand).select(:hcb_code_id)).select(:ledger_item_id))
+        relation.where(id: Ledger::Item::Tag.where(tag_id: operand).select(:ledger_item_id))
       when "category"
         # Categories are assigned to the underlying canonical transactions, and
         # an item matches if either kind carries the category. Resolving the slug

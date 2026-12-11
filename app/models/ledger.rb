@@ -32,6 +32,7 @@ class Ledger < ApplicationRecord
   self.table_name = "ledgers"
 
   include Hashid::Rails
+  prepend MemoWise
   has_paper_trail
 
   # Possible owners for a primary ledger
@@ -51,8 +52,31 @@ class Ledger < ApplicationRecord
     query_items(start_date:, end_date:).sum(:amount_cents)
   end
 
+  # The balance at the end of each day that had activity, keyed by date, from
+  # the same items balance_cents sums: the last entry is the current balance.
+  # One query: each day's items are summed, then the days are accumulated.
+  def balance_by_date
+    daily = query_items.unscope(:order, :preload)
+                       .group(Arel.sql("DATE(ledger_items.datetime)"))
+                       .select(Arel.sql("DATE(ledger_items.datetime) AS date, SUM(ledger_items.amount_cents) AS amount_cents"))
+
+    Ledger::Item.unscoped.from(daily, :daily)
+                .order(Arel.sql("daily.date"))
+                .pluck(Arel.sql("daily.date"), Arel.sql("SUM(daily.amount_cents) OVER (ORDER BY daily.date)"))
+                .to_h { |date, balance_cents| [date, balance_cents.to_i] }
+  end
+
+  # Repayments pay an expense back, so they come off expenses rather than
+  # counting as revenue, the same way Event::StatementOfActivity does it.
   monetize def revenue_cents(start_date: nil, end_date: nil)
-    query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents)
+    query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
+  end
+
+  # Money in that paid an expense back (see Repayment.received_ledger_items).
+  # Memoized per date range, since both revenue_cents and expenses_cents take
+  # it off their totals.
+  monetize memo_wise def repayments_received_cents(start_date: nil, end_date: nil)
+    query_items(start_date:, end_date:, amount: { "$gt": 0 }).where(id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
   end
 
   # The fiscal sponsorship fee accrues as revenue arrives but only lands on the
@@ -61,7 +85,8 @@ class Ledger < ApplicationRecord
   # "Fiscal sponsorship" row, and the same amount available_balance_cents holds
   # back, which keeps revenue - expenses == available balance. A negative fee
   # balance is a fee credit, not an expense, hence the floor at zero.
-  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs + [fronted_fee_balance_cents, 0].max
+  # Repayments received come off expenses, mirroring revenue_cents.
+  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
 
   # A negative fee balance is a fee credit. Credits are not spendable, so
   # they never add to the available balance.
@@ -69,12 +94,6 @@ class Ledger < ApplicationRecord
 
   def receipt_required?
     event&.plan&.receipt_required? || card_grant&.event&.plan&.receipt_required?
-  end
-
-  def refresh_all!
-    items.find_each do |item|
-      item.refresh!
-    end
   end
 
   def fronted_fee_balance_cents
@@ -129,12 +148,13 @@ class Ledger < ApplicationRecord
 
   # Every total goes through Ledger::Query so they all count the same set of
   # items as the balance does.
-  def query_items(start_date: nil, end_date: nil, amount: nil)
+  def query_items(start_date: nil, end_date: nil, amount: nil, also: nil)
     Ledger::Query.new({
                         "$and": [
                           ({ datetime: { "$gte": start_date } } if start_date),
                           ({ datetime: { "$lte": end_date } } if end_date),
-                          ({ amount_cents: amount } if amount)
+                          ({ amount_cents: amount } if amount),
+                          also
                         ].compact
                       }).execute(ledgers: [self])
   end

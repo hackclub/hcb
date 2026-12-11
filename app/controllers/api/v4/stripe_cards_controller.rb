@@ -6,13 +6,14 @@ module Api
       include SetEvent
 
       def index
+        preloads = [:last_frozen_by, { personalization_design: { logo_attachment: :blob }, user: { profile_picture_attachment: :blob }, event: [:parent, :plan, { logo_attachment: :blob, background_image_attachment: :blob }] }]
         if params[:event_id].present?
           set_api_event
           authorize @event, :card_overview_in_v4?
-          @stripe_cards = @event.stripe_cards.includes(:user, :event).order(created_at: :desc)
+          @stripe_cards = @event.stripe_cards.includes(preloads).order(created_at: :desc)
         else
           skip_authorization
-          @stripe_cards = current_user.stripe_cards.includes(:user, :event).order(created_at: :desc)
+          @stripe_cards = current_user.stripe_cards.includes(preloads).order(created_at: :desc)
         end
       end
 
@@ -24,14 +25,14 @@ module Api
         @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
 
         @hcb_codes = @stripe_card.local_hcb_codes.order(created_at: :desc)
-        @hcb_codes = @hcb_codes.select(&:missing_receipt?) if params[:missing_receipts] == "true"
+        @hcb_codes = @hcb_codes.joins(:ledger_item).merge(Ledger::Item.missing_receipt) if params[:missing_receipts] == "true"
 
-        @hcb_codes = paginate_cursor(@hcb_codes, &:public_id)
+        @transactions = resolve_engines(paginate_cursor(@hcb_codes, &:public_id))
       end
 
       def create
         event = Event.find_by_public_id(params[:card][:organization_id]) || Event.friendly.find(params[:card][:organization_id])
-        authorize event, :create_stripe_card?, policy_class: EventPolicy
+        authorize event, :create_stripe_card?, policy_class: ::EventPolicy
 
         card = params.require(:card).permit(
           :organization_id,
@@ -94,7 +95,7 @@ module Api
         end
 
         begin
-          @stripe_card.cancel!
+          @stripe_card.cancel!(canceled_by: current_user)
           render json: { success: "Card cancelled successfully" }
         rescue => e
           render json: { error: "Failed to cancel card", message: e.message }, status: :internal_server_error
@@ -114,25 +115,15 @@ module Api
         render json: { ephemeralKeyId: @ephemeral_key.id, ephemeralKeySecret: @ephemeral_key.secret, ephemeralKeyCreated: @ephemeral_key.created, ephemeralKeyExpires: @ephemeral_key.expires, stripe_id: @stripe_card.stripe_id }
       end
 
-      def card_designs
-        if params[:event_id].present?
-          set_api_event
-          authorize @event, :create_stripe_card?, policy_class: EventPolicy
-
-          @designs = [@event.stripe_card_personalization_designs&.available, StripeCard::PersonalizationDesign.common.available].flatten.compact
-        else
-          skip_authorization
-          @designs = StripeCard::PersonalizationDesign.common.available
-        end
-
-        @designs += StripeCard::PersonalizationDesign.unlisted.available if can_admin?(:read)
-      end
-
       def freeze
         @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
 
         if @stripe_card.canceled?
           return render json: { error: "Card is canceled." }, status: :unprocessable_content
+        end
+
+        if @stripe_card.frozen?
+          return render json: { error: "Card is already frozen." }, status: :unprocessable_content
         end
 
         @stripe_card.freeze!(frozen_by: current_user)
@@ -146,7 +137,7 @@ module Api
           return render json: { error: "Card is already active." }, status: :unprocessable_content
         end
 
-        @stripe_card.defrost!
+        @stripe_card.defrost!(defrosted_by: current_user)
         return render json: { success: "Card defrosted!" }
       end
 
@@ -170,12 +161,13 @@ module Api
         # If this replaces another card, attempt to cancel the old card.
         if @stripe_card.replacement_for
           suppress(Stripe::InvalidRequestError) do
-            @stripe_card.replacement_for.cancel!
+            @stripe_card.replacement_for.cancel!(canceled_by: current_user)
           end
         end
 
         @stripe_card.update(initially_activated: true)
-        @stripe_card.defrost!
+        # Turning a card on for the first time isn't an unfreeze
+        @stripe_card.defrost!(log_activity: false)
 
         render json: { success: "Card activated!" }
       end

@@ -9,6 +9,13 @@ class WirePolicy < ApplicationPolicy
     user&.auditor?
   end
 
+  # Anyone holding the signed tracking link can also view it (see `WiresController#track`).
+  def track?
+    return false if user.nil?
+
+    user.auditor? || record.reimbursement_payout_holding&.report&.user == user
+  end
+
   def create?
     user_who_can_transfer?
   end
@@ -33,10 +40,6 @@ class WirePolicy < ApplicationPolicy
 
   def auditor_or_user?
     user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def admin_or_user?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :reader)
   end
 
   def user_who_can_transfer?

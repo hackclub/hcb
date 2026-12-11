@@ -32,8 +32,10 @@
 #  creator_id                :bigint
 #  event_id                  :bigint
 #  increase_id               :text
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  processor_id              :bigint
+#  reversal_column_id        :text
 #
 # Indexes
 #
@@ -42,16 +44,42 @@
 #  index_ach_transfers_on_creator_id            (creator_id)
 #  index_ach_transfers_on_event_id              (event_id)
 #  index_ach_transfers_on_increase_id           (increase_id) UNIQUE
+#  index_ach_transfers_on_ledger_id             (ledger_id)
 #  index_ach_transfers_on_payment_recipient_id  (payment_recipient_id)
 #  index_ach_transfers_on_processor_id          (processor_id)
+#  index_ach_transfers_on_reversal_column_id    (reversal_column_id) UNIQUE
 #  index_ach_transfers_on_routing_number_bidx   (routing_number_bidx)
+#  index_ach_transfers_on_updated_at            (updated_at)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (creator_id => users.id)
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #
 class AchTransfer < ApplicationRecord
+  # Column caps the ACH transfer `description` field at 255 characters.
+  # https://docs.column.com/api/ach-transfer/create-an-ach-transfer/
+  PAYMENT_FOR_MAX_LENGTH = 255
+
+  # Transfers built by HCB itself describe themselves using text with no length
+  # limit of its own (a report's name, a payment's title). Those descriptions
+  # get shortened rather than failing validation, which would leave a payout
+  # stuck. Records predating the validation are exempt from it, so this is also
+  # applied when handing a description to Column.
+  def self.truncate_payment_for(payment_for)
+    payment_for&.truncate(PAYMENT_FOR_MAX_LENGTH)
+  end
+
+  # The reasons Column accepts for reversing an ACH credit, with how they read
+  # to an admin. https://docs.column.com/api/ach-transfer/reverse-an-ach-transfer/
+  REVERSAL_REASONS = {
+    "duplicated_entry"           => "Duplicate of another transfer",
+    "incorrect_amount"           => "Incorrect amount",
+    "incorrect_receiver_account" => "Incorrect recipient account",
+    "credit_later_than_intended" => "Sent later than intended",
+  }.freeze
+
   has_paper_trail skip: [:account_number, :routing_index] # ciphertext columns will still be tracked
   has_encrypted :account_number
   blind_index :account_number
@@ -82,9 +110,14 @@ class AchTransfer < ApplicationRecord
   tracked owner: proc { |controller, record| record.creator || controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :creator, class_name: "User", optional: true
   belongs_to :processor, class_name: "User", optional: true
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
 
   validates :amount, numericality: { greater_than: 0, message: "must be greater than 0" }
 
@@ -105,6 +138,7 @@ class AchTransfer < ApplicationRecord
       errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{(event.balance_available_v2_cents / 100).to_money.format}.")
     end
   end
+  validates :payment_for, length: { maximum: PAYMENT_FOR_MAX_LENGTH }, if: :payment_for_changed?
   validates :company_entry_description, length: { maximum: 10 }, allow_blank: true
   validates :company_name, length: { maximum: 16 }, allow_blank: true
   # validates :invoiced_at, presence: true, on: :create
@@ -125,9 +159,6 @@ class AchTransfer < ApplicationRecord
   has_one :reimbursement_payout_holding, class_name: "Reimbursement::PayoutHolding", inverse_of: :ach_transfer, required: false
   has_one :payment_attempt, as: :payout, class_name: "Payment::Attempt"
   has_one :payment, through: :payment_attempt
-
-  has_one :raw_pending_outgoing_ach_transaction, foreign_key: :ach_transaction_id
-  has_one :canonical_pending_transaction, through: :raw_pending_outgoing_ach_transaction
 
   scope :scheduled_for_today, -> { scheduled.where(scheduled_on: ..Date.today) }
 
@@ -157,6 +188,9 @@ class AchTransfer < ApplicationRecord
     event :mark_rejected do
       after do |processed_by = nil|
         canonical_pending_transaction&.decline!
+        # A scheduled transfer has no pending transaction to decline, so its
+        # intended ledger item learns of the rejection here instead.
+        ledger_item&.refresh! if canonical_pending_transaction.nil?
         update!(processor: processed_by) if processed_by.present?
         create_activity(key: "ach_transfer.rejected", owner: processed_by)
         employee_payment&.mark_rejected!(send_email: false) # Operations will manually reach out
@@ -169,6 +203,11 @@ class AchTransfer < ApplicationRecord
       transitions from: :in_transit, to: :deposited
       after do
         payment_attempt&.mark_successful!
+        # A resent transfer can be deposited again (mark_in_transit accepts
+        # deposited transfers), so only log the first deposit.
+        unless PublicActivity::Activity.exists?(trackable: self, key: "ach_transfer.deposited")
+          create_activity(key: "ach_transfer.deposited", owner: nil)
+        end
       end
     end
 
@@ -213,6 +252,22 @@ class AchTransfer < ApplicationRecord
     )
   end
 
+  # A scheduled transfer has no pending transaction until the day it's sent
+  # (AchTransfer::DailyJob, then the nightly import), so eagerly create its
+  # ledger item on creation, as Invoice does. It starts "intended" (no CTs or
+  # CPTs) and is filled in when the pending transaction maps back to it
+  # (CanonicalPendingTransaction#calculated_ledger_item). Until then it is what
+  # the transfer's receipts, comments and tags hang off.
+  after_create_commit if: -> { scheduled_on.present? && ledger_item.nil? } do
+    safely do
+      # amount_cents stays 0 — it's the balance-impacting amount, which is only
+      # realized once the pending transaction maps back to this item. memo and
+      # status are recomputed by Ledger::Item#refresh! on create; intended_at
+      # preserves the creation time through it (see #calculate_intended_at).
+      create_ledger_item!(amount_cents: 0, datetime: created_at, intended_at: created_at, memo: "ACH to #{smart_memo}", short_code: local_hcb_code.short_code, hcb_code: local_hcb_code)
+    end
+  end
+
   def send_ach_transfer!
     return unless may_mark_in_transit?
 
@@ -231,7 +286,7 @@ class AchTransfer < ApplicationRecord
       },
       company_name:,
       company_entry_description:,
-      description: payment_for,
+      description: AchTransfer.truncate_payment_for(payment_for),
       account_number_id:,
       same_day:,
     }.compact_blank)
@@ -258,7 +313,7 @@ class AchTransfer < ApplicationRecord
       amount:,
       currency_code: "USD",
       counterparty_id: column_counterparty["id"],
-      description: payment_for,
+      description: AchTransfer.truncate_payment_for(payment_for),
       account_number_id:,
     }.compact_blank)
 
@@ -276,19 +331,36 @@ class AchTransfer < ApplicationRecord
     pending? || scheduled?
   end
 
-  def cancel!
-    mark_rejected!
+  def cancel!(canceled_by = nil)
+    mark_rejected!(canceled_by)
   end
 
-  # reason must be listed on https://column.com/docs/api/#ach-transfer/reverse
-  def reverse!(reason)
-    raise ArgumentError, "must have been sent" unless column_id
-
-    ColumnService.post "/transfers/ach/#{column_id}/reverse", reason:, idempotency_key: "reverse_#{self.id}"
+  def reversed?
+    reversal_column_id.present?
   end
 
-  def pending_expired?
-    local_hcb_code.has_pending_expired?
+  # Column reverses an outgoing ACH transfer at most once, and only within
+  # five banking days of its settlement. Realtime transfers use another rail
+  # with no reversals. https://docs.column.com/ach/reversals/
+  def may_reverse?
+    deposited? && column_id.present? && !realtime? && !reversed?
+  end
+
+  # Pulls the deposited funds back from the recipient. Column sends the
+  # reversal as a separate ACH transfer, so its id is kept to recognize the
+  # funds as this transfer's when they land (CanonicalTransaction#linked_object_v2).
+  # Column keeps the original transfer settled, and so does HCB.
+  def reverse!(reason, description: nil, processed_by: nil)
+    raise ArgumentError, "only a deposited ACH transfer can be reversed" unless may_reverse?
+    raise ArgumentError, "unknown reversal reason: #{reason.inspect}" unless REVERSAL_REASONS.key?(reason)
+
+    reversal = ColumnService.post(
+      "/transfers/ach/#{column_id}/reverse",
+      { reason:, description: self.class.truncate_payment_for(description.presence), idempotency_key: "reverse_#{id}" }.compact
+    )
+
+    update!(reversal_column_id: reversal["id"])
+    create_activity(key: "ach_transfer.reversed", owner: processed_by, parameters: { reason: })
   end
 
   def approve!(processed_by = nil, send_realtime: false)
@@ -359,10 +431,6 @@ class AchTransfer < ApplicationRecord
     recipient_name.to_s
   end
 
-  def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code:)
-  end
-
   def estimated_arrival
     # https://column.com/docs/ach/timing
 
@@ -383,6 +451,10 @@ class AchTransfer < ApplicationRecord
   end
 
   private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
 
   def scheduled_on_must_be_in_the_future
     if scheduled_on.present? && scheduled_on.before?(Date.today)
