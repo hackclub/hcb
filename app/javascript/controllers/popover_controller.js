@@ -32,7 +32,7 @@ export default class extends Controller {
     const trigger = document.querySelector(
       `[data-popover-state-url="${CSS.escape(stateUrl)}"]`
     )
-    if (trigger) openModal(this.element, trigger)
+    if (trigger) return openModal(this.element, trigger)
   }
 
   populate({ detail: { trigger } }) {
@@ -96,8 +96,13 @@ export default class extends Controller {
   }
 
   popstate({ detail: { popover } }) {
-    if (popover) this.openFromUrl()
-    else closeModal(this.element)
+    const result = popover ? this.openFromUrl() : closeModal(this.element)
+    if (result === false) {
+      // The browser already changed the URL, but the draft's popover stayed open.
+      const url = new URL(location.href)
+      url.searchParams.set('popover', this.stateUrl)
+      this.pushEntry(url)
+    }
   }
 
   // Marks the entry being left as the popover's too, so Back to it is the popover's
