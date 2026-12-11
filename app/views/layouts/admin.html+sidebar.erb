@@ -8,7 +8,7 @@
   <body class="bg-snow overflow-x-hidden min-h-screen max-w-[100vw]">
     <%# ui.js renders every .tooltipped element's tooltip into this. %>
     <div id="tooltip-container"></div>
-    <a class="skip-to-main" href="#main">Skip to main content</a>
+    <a class="skip-to-main" href="#main" data-turbo="false">Skip to content</a>
     <% title = content_for?(:title) ? yield(:title) : nil %>
     <% nav = Admin::SidebarNav.new(page_title: title) %>
 
@@ -78,7 +78,7 @@
       <article class="flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0 bg-snow dark:bg-dark min-h-screen">
         <%= render(partial: "admin/flash") %>
         <%# This column scrolls horizontally itself, so tables don't need the viewport cap. %>
-        <div id="main" class="p-4 md:p-7 w-full overflow-x-auto space-y-4 [--table-max-width:none]">
+        <div id="main" tabindex="-1" class="skip-target p-4 md:p-7 w-full overflow-x-auto space-y-4 [--table-max-width:none]">
           <% if title.present? || content_for?(:admin_actions) %>
             <%# Actions wrap under the title on narrow screens rather than squeezing. %>
             <div class="flex flex-wrap w-full mb-2 items-center gap-2 [&>.btn]:whitespace-nowrap">

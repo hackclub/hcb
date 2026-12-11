@@ -28,37 +28,52 @@ class Metric
     class SpendingByUser < Metric
       include AppWide
 
-      # Gathers every spending row for the year, tagged with the user behind it,
-      # and sums per user in one pass. (A per-user correlated subquery scanned
-      # raw_stripe_transactions once for every user and took ~25 minutes.)
+      # Each user's spending, added up the same way as Metric::User::TotalSpent
+      # (the "you spent" number), so a user's rank always matches it: card
+      # spending, ACH transfers that weren't rejected, and checks that weren't
+      # rejected or bounced. Each source is summed per user in one pass (a
+      # per-user correlated subquery took ~25 minutes). Disbursements aren't
+      # spending: they move money between organizations, and counting the
+      # people who request them ranked staff above everyone else.
       def calculate
-        sql = ActiveRecord::Base.sanitize_sql_array([<<~SQL, { year: Metric.year }])
-          SELECT user_id, SUM(amount) AS spent
-          FROM (
-            SELECT stripe_cardholders.user_id, raw_stripe_transactions.amount_cents * -1 AS amount
+        sql = ActiveRecord::Base.sanitize_sql_array([<<~SQL, { year: Metric.year, system_user_id: ::User::SYSTEM_USER_ID }])
+          WITH card AS (
+            SELECT stripe_cardholders.user_id, ABS(SUM(raw_stripe_transactions.amount_cents)) AS spent
             FROM raw_stripe_transactions
             JOIN stripe_cardholders ON stripe_cardholders.stripe_id = raw_stripe_transactions.stripe_transaction->>'cardholder'
             WHERE EXTRACT(YEAR FROM raw_stripe_transactions.date_posted) = :year
+            GROUP BY stripe_cardholders.user_id
+          ),
+          ach AS (
+            SELECT creator_id AS user_id, ABS(SUM(amount)) AS spent
+            FROM ach_transfers
+            WHERE rejected_at IS NULL AND EXTRACT(YEAR FROM created_at) = :year
+            GROUP BY creator_id
+          ),
+          all_checks AS (
+            SELECT user_id, ABS(SUM(amount)) AS spent
+            FROM (
+              SELECT creator_id AS user_id, amount FROM checks
+              WHERE rejected_at IS NULL AND EXTRACT(YEAR FROM created_at) = :year
 
+              UNION ALL
+
+              SELECT user_id, amount FROM increase_checks
+              WHERE increase_status = 'deposited' AND approved_at IS NOT NULL AND EXTRACT(YEAR FROM created_at) = :year
+            ) AS checks_and_increase_checks
+            GROUP BY user_id
+          )
+          SELECT user_id, SUM(spent) AS spent
+          FROM (
+            SELECT * FROM card
             UNION ALL
-
-            SELECT creator_id, amount FROM ach_transfers WHERE EXTRACT(YEAR FROM created_at) = :year
-
+            SELECT * FROM ach
             UNION ALL
-
-            SELECT requested_by_id, amount FROM disbursements WHERE EXTRACT(YEAR FROM created_at) = :year
-
-            UNION ALL
-
-            SELECT user_id, amount FROM increase_checks WHERE EXTRACT(YEAR FROM created_at) = :year
-
-            UNION ALL
-
-            SELECT creator_id, amount FROM checks WHERE EXTRACT(YEAR FROM created_at) = :year
+            SELECT * FROM all_checks
           ) AS spending
-          WHERE user_id IN (SELECT id FROM users)
+          WHERE user_id IN (SELECT id FROM users) AND user_id <> :system_user_id
           GROUP BY user_id
-          HAVING SUM(amount) IS NOT NULL
+          HAVING SUM(spent) > 0
           ORDER BY spent DESC
         SQL
 
