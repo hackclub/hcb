@@ -38,7 +38,9 @@
 </table>
 
 <div class="table-footer">
-  <%= page_entries_info @cards, entry_name: "cards" %>
+  <div class="flex-grow">
+    <%= page_entries_info @cards, entry_name: "cards" %>
+  </div>
   <%= paginate @cards %>
 </div>
 
