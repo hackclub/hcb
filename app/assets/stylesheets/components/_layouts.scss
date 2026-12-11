@@ -91,19 +91,18 @@
   }
 }
 
-// The admin layout shares the app's look, so a thin bar along the top of every
-// admin page keeps it clear you're in admin mode. Orange, like `.admin-tools`.
-.admin-app::before {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: map-get($palette, warning);
-  // Above the sidebar, the expand button and sticky table footers.
-  z-index: 50;
-  pointer-events: none;
+// The admin layout shares the app's look, so its sidebar gets a faint orange
+// wash and edge (orange, like `.admin-tools`) to show you're in admin mode.
+// The wash is a background-image so it sits over the sidebar's own translucent
+// background-color in every mode and breakpoint.
+.admin-app .sidebar {
+  background-image: linear-gradient(rgba($orange, 0.07), rgba($orange, 0.07));
+  border-color: rgba($orange, 0.35) !important;
+
+  [data-dark='true'] & {
+    background-image: linear-gradient(rgba($orange, 0.06), rgba($orange, 0.06));
+    border-color: rgba($orange, 0.25) !important;
+  }
 }
 
 // Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
