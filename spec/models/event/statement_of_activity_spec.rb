@@ -166,20 +166,86 @@ RSpec.describe Event::StatementOfActivity do
   end
 
   describe "#category_totals, #net_asset_change, #total_revenue, #total_expense" do
+    def add_transaction(event, amount_cents, category_slug: nil)
+      transaction = create(:canonical_transaction, amount_cents:, category_slug:)
+      create(:canonical_event_mapping, event:, canonical_transaction: transaction)
+      transaction.reload
+    end
+
     specify "repayments lower expenses instead of counting as revenue" do
       event = create(:event)
-
-      [[100_00, "donations"], [-40_00, "repayment"], [-10_00, "rent"], [40_00, "repayment"]].each do |amount_cents, category_slug|
-        transaction = create(:canonical_transaction, amount_cents:, category_slug:)
-        create(:canonical_event_mapping, event:, canonical_transaction: transaction)
-      end
+      add_transaction(event, 100_00, category_slug: "donations")
+      add_transaction(event, -10_00, category_slug: "rent")
+      marked = add_transaction(event, -40_00) # no category
+      transferred = add_transaction(event, -25_00, category_slug: "rent")
+      repay_by_marking(marked.ledger_item, repaying: add_transaction(event, 40_00).ledger_item)
+      repay_by_transfer(transferred.ledger_item, incoming: add_transaction(event, 25_00, category_slug: "donations").ledger_item)
+      # Categorized by hand, but repays nothing.
+      add_transaction(event, 5_00, category_slug: Repayment::CATEGORY_SLUG)
 
       instance = described_class.new(event, start_date_param: "1970-01-01")
 
-      expect(instance.total_revenue).to eq(100_00)
+      expect(instance.total_revenue).to eq(105_00)
       expect(instance.total_expense).to eq(-10_00)
-      expect(instance.net_asset_change).to eq(90_00)
-      expect(instance.category_totals["repayment"]).to eq(0)
+      expect(instance.net_asset_change).to eq(95_00)
+    end
+
+    specify "rejected and errored repayment transfers count as revenue" do
+      event = create(:event)
+      repay_by_transfer(add_transaction(event, -40_00).ledger_item, incoming: add_transaction(event, 40_00).ledger_item, state: :rejected)
+      repay_by_transfer(add_transaction(event, -25_00).ledger_item, incoming: add_transaction(event, 25_00).ledger_item, state: :errored)
+
+      instance = described_class.new(event, start_date_param: "1970-01-01")
+
+      expect(instance.total_revenue).to eq(65_00)
+      expect(instance.total_expense).to eq(-65_00)
+    end
+
+    specify "repayments in a group" do
+      group = create(:event_group)
+      event1, event2 = create_list(:event, 2)
+      [event1, event2].each { |event| group.memberships.create!(event:) }
+      add_transaction(event1, 100_00, category_slug: "donations")
+      expense = add_transaction(event1, -40_00)
+      add_transaction(event2, -40_00) # event2's side of the repayment transfer
+      repay_by_transfer(expense.ledger_item, incoming: add_transaction(event1, 40_00).ledger_item)
+
+      instance = described_class.new(group, start_date_param: "1970-01-01")
+
+      expect(instance.total_revenue).to eq(100_00)
+      expect(instance.total_expense).to eq(-40_00)
+    end
+
+    specify "repayments with descendants" do
+      parent = create(:event)
+      child = create(:event, parent:)
+      add_transaction(parent, 100_00, category_slug: "donations")
+      repay_by_marking(add_transaction(child, -40_00).ledger_item, repaying: add_transaction(child, 40_00).ledger_item)
+
+      instance = described_class.new(parent, start_date_param: "1970-01-01", include_descendants: true)
+
+      expect(instance.total_revenue).to eq(100_00)
+      expect(instance.total_expense).to eq(0)
+    end
+
+    # event2 repays event1's expense, and event3 repays event2's side of that transfer.
+    specify "a repayment whose sending side was itself repaid" do
+      group = create(:event_group)
+      event1, event2, event3 = create_list(:event, 3)
+      [event1, event2, event3].each { |event| group.memberships.create!(event:) }
+      expense = add_transaction(event1, -40_00)
+      first_sent = add_transaction(event2, -40_00)
+      repay_by_transfer(expense.ledger_item, incoming: add_transaction(event1, 40_00).ledger_item)
+      add_transaction(event3, -40_00)
+      repay_by_transfer(first_sent.ledger_item, incoming: add_transaction(event2, 40_00).ledger_item)
+
+      in_group = described_class.new(group, start_date_param: "1970-01-01")
+      expect(in_group.total_revenue).to eq(0)
+      expect(in_group.total_expense).to eq(-40_00)
+
+      middle = described_class.new(event2, start_date_param: "1970-01-01")
+      expect(middle.total_revenue).to eq(0)
+      expect(middle.total_expense).to eq(0)
     end
 
     specify "single event" do
@@ -341,6 +407,72 @@ RSpec.describe Event::StatementOfActivity do
       expect(instance.category_totals["intra-organization-transfer"]).to eq(0)
     end
 
+    it "leaves intra-org transfers out of revenue and expense for a group, but keeps inter-org ones" do
+      # #15898: the summary sentence would otherwise count money moved inside the group as both raised and spent.
+      group = create(:event_group)
+      event_a, event_b, outside = create_list(:event, 3)
+      group.memberships.create!(event: event_a)
+      group.memberships.create!(event: event_b)
+
+      donation = create(:canonical_transaction, amount_cents: 1_000_00)
+      create(:canonical_event_mapping, event: event_a, canonical_transaction: donation)
+
+      internal = create(:disbursement, source_event: event_a, event: event_b)
+      create_disbursement_transaction(disbursement: internal, event: event_a, hcb_code: internal.outgoing_hcb_code, amount_cents: -100_00)
+      create_disbursement_transaction(disbursement: internal, event: event_b, hcb_code: internal.incoming_hcb_code, amount_cents: 100_00)
+
+      external = create(:disbursement, source_event: event_b, event: outside)
+      create_disbursement_transaction(disbursement: external, event: event_b, hcb_code: external.outgoing_hcb_code, amount_cents: -30_00)
+
+      # #15898 only drops intra-org transfers, so money coming in from outside the group is still revenue.
+      incoming = create(:disbursement, source_event: outside, event: event_a)
+      create_disbursement_transaction(disbursement: incoming, event: event_a, hcb_code: incoming.incoming_hcb_code, amount_cents: 50_00)
+
+      instance = described_class.new(group, start_date_param: "1970-01-01")
+
+      expect(instance.total_revenue).to eq(1_050_00)
+      expect(instance.total_expense).to eq(-30_00)
+      expect(instance.net_asset_change).to eq(1_020_00)
+    end
+
+    it "leaves intra-org transfers out of revenue and expense for parent/child with include_descendants" do
+      # #15898: same as the group case, for an organization's statement that includes its sub-organizations (e.g. /hq).
+      parent = create(:event)
+      child = create(:event, parent:)
+
+      donation = create(:canonical_transaction, amount_cents: 1_000_00)
+      create(:canonical_event_mapping, event: parent, canonical_transaction: donation)
+
+      disbursement = create(:disbursement, source_event: parent, event: child)
+      create_disbursement_transaction(disbursement:, event: parent, hcb_code: disbursement.outgoing_hcb_code, amount_cents: -100_00)
+      create_disbursement_transaction(disbursement:, event: child, hcb_code: disbursement.incoming_hcb_code, amount_cents: 100_00)
+
+      instance = described_class.new(parent, start_date_param: "1970-01-01", include_descendants: true)
+
+      expect(instance.total_revenue).to eq(1_000_00)
+      expect(instance.total_expense).to eq(0)
+    end
+
+    it "still counts an intra-org transfer leg whose other leg falls outside the date range" do
+      # #15898: dropping a lone leg would leave raised + spent no longer adding up to the net change.
+      group = create(:event_group)
+      event_a, event_b = create_list(:event, 2)
+      group.memberships.create!(event: event_a)
+      group.memberships.create!(event: event_b)
+
+      disbursement = create(:disbursement, source_event: event_a, event: event_b)
+      outgoing = create_disbursement_transaction(disbursement:, event: event_a, hcb_code: disbursement.outgoing_hcb_code, amount_cents: -100_00)
+      incoming = create_disbursement_transaction(disbursement:, event: event_b, hcb_code: disbursement.incoming_hcb_code, amount_cents: 100_00)
+      outgoing.update!(date: Date.new(2025, 12, 31))
+      incoming.update!(date: Date.new(2026, 1, 1))
+
+      instance = described_class.new(group, start_date_param: "2026-01-01", end_date_param: "2026-01-31")
+
+      expect(instance.net_asset_change).to eq(100_00)
+      expect(instance.total_revenue).to eq(100_00)
+      expect(instance.total_expense).to eq(0)
+    end
+
     describe "payments (#15894)" do
       let(:event_a) { create(:event) }
       let(:supplies) { TransactionCategory.find_or_create_by!(slug: "project-supplies") }
@@ -412,14 +544,17 @@ RSpec.describe Event::StatementOfActivity do
         # The sender's side takes the expense's category, the recipient's becomes a repayment.
         RepaymentService::Mark.new(ledger_item: incoming.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: user).run
 
-        result = described_class.new(group, start_date_param: "1970-01-01").transactions_by_category
+        instance = described_class.new(group, start_date_param: "1970-01-01")
+        result = instance.transactions_by_category
 
         expect(result[supplies]).to eq([outgoing])
         expect(result).not_to have_key(described_class::INTRA_ORG_TRANSFER)
+        expect(instance.total_revenue).to eq(0)
+        expect(instance.total_expense).to eq(-10_00)
       end
 
-      # #15894: repayments_received already takes a repayment leg out of revenue, so moving it to intra-org would count it twice.
-      it "keeps a payment leg an admin set to repayment under repayment" do
+      # Repayments are found by their links, so a leg only categorized as one is still a payment between the two.
+      it "moves a payment leg categorized as a repayment, but not marked as one, to intra-org transfers" do
         group = create(:event_group)
         event_b = create(:event)
         group.memberships.create!(event: event_a)
@@ -427,10 +562,11 @@ RSpec.describe Event::StatementOfActivity do
         outgoing, incoming = create_payment(event_b)
         incoming.category_mapping.update!(category: TransactionCategory.find_or_create_by!(slug: Repayment::CATEGORY_SLUG))
 
-        result = described_class.new(group, start_date_param: "1970-01-01").transactions_by_category
+        instance = described_class.new(group, start_date_param: "1970-01-01")
 
-        expect(result[described_class::INTRA_ORG_TRANSFER]).to eq([outgoing])
-        expect(result[TransactionCategory.find_by!(slug: Repayment::CATEGORY_SLUG)]).to eq([incoming.reload])
+        expect(instance.transactions_by_category[described_class::INTRA_ORG_TRANSFER]).to contain_exactly(outgoing, incoming.reload)
+        expect(instance.total_revenue).to eq(0)
+        expect(instance.total_expense).to eq(0)
       end
     end
   end

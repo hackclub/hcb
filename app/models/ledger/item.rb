@@ -145,6 +145,7 @@ class Ledger
     end
 
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
+    scope :unmapped, -> { where.missing(:primary_mapping) }
 
     def status_text
       status.humanize
@@ -203,6 +204,12 @@ class Ledger
 
     def receipt_optional?
       !receipt_required?
+    end
+
+    # The cached count, not the association: a lost receipt statement is in
+    # `receipts` but doesn't count (see #calculate_receipt_count).
+    def without_receipt?
+      receipt_count == 0
     end
 
     # This is defined to take advantage of this model caching receipt count which the Receiptable concern does not implement
@@ -493,14 +500,32 @@ class Ledger
       linked_object&.expense&.receipts if linked_object_type == "Reimbursement::ExpensePayout"
     end
 
+    # What everything reads as the transaction's receipt count: the badges,
+    # banners, filters, card locking, the APIs and HcbCode#without_receipt?.
+    # A lost receipt statement is attached as a Receipt but explains why there
+    # is none, so it's left out. Receipts from before upload_method existed
+    # have none, and count.
     def calculate_receipt_count
       return expense_payout_receipts&.size || 0 if linked_object_type == "Reimbursement::ExpensePayout"
 
-      receipts.size
+      receipts.where(upload_method: nil).or(receipts.where.not(upload_method: :lost_receipt_statement)).size
     end
 
     def calculate_receipt_required
-      amount_cents < 0 && primary_ledger&.receipt_required? && !linked_object_type.in?(["Disbursement::Outgoing", "Reimbursement::ExpensePayout", "StripeServiceFee", "BankFee", "FeeReimbursementGroup"])
+      amount_cents < 0 && primary_ledger&.receipt_required? && !linked_object_type.in?(["Disbursement::Outgoing", "Reimbursement::ExpensePayout", "StripeServiceFee", "BankFee", "FeeReimbursementGroup"]) && !gusto_debit?
+    end
+
+    # Gusto pulls payroll straight from an organization's account number, so
+    # there is no receipt to upload. The memo of a Column ACH transaction is
+    # "#{company_name} #{company_entry_description}" (see
+    # RawColumnTransaction#memo), so a memo whose first word is GUSTO is one
+    # whose ACH company name is GUSTO.
+    def gusto_debit?
+      return false unless linked_object_type.nil?
+
+      canonical_transactions.any? do |ct|
+        ct.transaction_source_type == "RawColumnTransaction" && ct.memo.to_s.split(" ", 2).first&.casecmp?("GUSTO")
+      end
     end
 
     def calculate_status

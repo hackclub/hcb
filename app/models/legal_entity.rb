@@ -50,7 +50,6 @@ class LegalEntity < ApplicationRecord
   has_one :default_payout_method, -> { where(default: true) }, class_name: "LegalEntity::PayoutMethod", inverse_of: :legal_entity
 
   scope :managed, -> { where.not(managing_event_id: nil) }
-  scope :unmanaged, -> { where(managing_event_id: nil) }
   scope :not_archived, -> { where(archived_at: nil) }
 
   validate :managing_event_cannot_change, on: :update
@@ -163,10 +162,6 @@ class LegalEntity < ApplicationRecord
   # said yes or no yet.
   def record_electronic_consent!(consented)
     update!(electronic_consent: consented, electronic_consent_at: Time.current)
-  end
-
-  def electronic_consent?
-    electronic_consent == true
   end
 
   def archive!

@@ -57,3 +57,12 @@
                         template: ->(value) { value ? "Create draft" : "Publish now" } %>
   <% end %>
 <% end %>
+
+<%# Outside the form, so their fields never join it: a half-typed link or date
+    would fail its validation and block autosave and publishing %>
+<%= render "announcements/modals/hcb_code" %>
+<%= render "announcements/modals/donation_summary" %>
+<%= render "announcements/modals/top_merchants" %>
+<%= render "announcements/modals/top_categories" %>
+<%= render "announcements/modals/top_tags" %>
+<%= render "announcements/modals/top_spenders" %>

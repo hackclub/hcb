@@ -38,7 +38,7 @@
           <% end %>
           <th>Title</th>
           <th>Amount</th>
-          <th>Created</th>
+          <th class="text-right">Created</th>
         </tr>
       </thead>
       <tbody>
@@ -53,13 +53,13 @@
               <td><%= payment.employee.event.name %></td>
             <% end %>
             <td>
-              <%= link_to payment.title, "#", data: { behavior: "modal_trigger", modal: "employee_payment_#{payment.id}" } %>
+              <%= link_to payment.title, "#", data: { modal: "employee_payment_#{payment.id}" } %>
               <%= render "employee/payments/modal", payment: %>
             </td>
             <td>
               <%= render_money payment.amount_cents %>
             </td>
-            <td>
+            <td class="text-right">
               <%= format_date payment.created_at %>
             </td>
           </tr>

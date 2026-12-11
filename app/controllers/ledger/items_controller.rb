@@ -7,15 +7,6 @@ class Ledger
     def show
       @item = Ledger::Item.find_by_hashid!(params[:id])
 
-      # Non-auditors see the user-facing HCB code page rather than the raw
-      # ledger item. hcb_codes#show performs its own authorization.
-      unless auditor_signed_in?
-        skip_authorization
-        return not_found if @item.hcb_code.nil?
-
-        return redirect_to hcb_code_path(@item.hcb_code, reverse: params[:reverse].presence)
-      end
-
       @reverse_receipt_id = params[:reverse]
 
       if params[:show_details] == "true" && @item.linked_object_type == "AchTransfer"
@@ -96,13 +87,27 @@ class Ledger
       authorize @item
 
       memo = params.require(:ledger_item).permit(:memo)[:memo].presence
+      previous_memo = @item.custom_memo
+      displayed_memo = @item.memo # what the rename form was filled with; refresh! rewrites it below
       @item.update_custom_memo!(memo)
+      if params[:ledger_item][:saw_suggestion] == "true"
+        ReceiptService::MatchLog.record_memo!(ledger_item: @item, previous_memo:, displayed_memo:, memo:, user: current_user)
+      end
 
       render partial: "ledger/items/memo/stream", locals: { item: @item }, formats: :turbo_stream
     end
 
+    def tag_menu
+      authorize @item, :toggle_tag?
+
+      @tag_event = @item.primary_ledger&.event || @item.primary_ledger&.card_grant&.event
+      return head :not_found if @tag_event.demo_mode?
+
+      @event = @tag_event if params[:create_tag] == "true"
+    end
+
     def toggle_tag
-      tag = Tag.find(params[:tag_id])
+      tag = Tag.find_by_hashid!(params[:tag_id])
       @event = tag.event
 
       authorize tag

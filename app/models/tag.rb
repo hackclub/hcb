@@ -8,6 +8,7 @@
 #  color      :text
 #  emoji      :string           not null
 #  label      :text
+#  sort_index :integer
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #  event_id   :bigint           not null
@@ -47,13 +48,14 @@ class Tag < ApplicationRecord
   include PgSearch::Model
   pg_search_scope :search_label, against: :label
 
+  # Memoized: every row of a ledger page renders a delete button for each of the
+  # event's tags, and they all share the same Tag records.
   def removal_confirmation_message
-    message = "Are you sure you'd like to delete this tag?"
+    @removal_confirmation_message ||= begin
+      count = ledger_items.count
+      removal = count.positive? ? ", and it will be removed from #{pluralize(count, 'transaction')}" : ""
 
-    if ledger_items.any?
-      message + " It will be removed from #{pluralize(ledger_items.size, 'transaction')}."
-    else
-      message
+      "Are you sure you'd like to delete this tag? This can't be undone#{removal}."
     end
   end
 

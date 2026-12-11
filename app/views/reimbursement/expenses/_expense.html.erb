@@ -49,7 +49,7 @@
     <% else %>
       Approval removed by
     <% end %>
-    <%= user_mention expense.approved_by, avatar: { style: "vertical-align: sub;" }, disable_tooltip: true, default_name: "Unknown User" %>
+    <%= user_mention expense.approved_by, disable_tooltip: true, default_name: "Unknown User" %>
   <% end %>
   <% unless expense.report.reimbursed? || expense.is_fee? %>
     <button class="edit-or-save pop pointer tooltipped tooltipped--w" data-expense-form-target="button" aria-label="<%= "This expense is read-only. #{"Mark it as a draft to edit." unless expense.report.closed? || read_only}" %>">
@@ -68,7 +68,7 @@
                   class: "align-middle muted",
                   "aria-label": "More Options",
                   color: "muted",
-                  data: { turbo: true, "menu-target": "toggle", action: "menu#toggle click@document->menu#close keydown@document->menu#keydown" } %>
+                  data: { turbo: true, "menu-target": "toggle", action: "menu#toggle" } %>
       <div class="menu__content z-[9999] menu__content--2 h5 menu__content--compact" data-menu-target="content">
         <% unless expense.is_standard? %>
           <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense", value: 0 }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
@@ -77,12 +77,12 @@
           <% end %>
         <% end %>
         <% unless expense.type == "Reimbursement::Expense::Mileage" %>
-          <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense::Mileage", value: 0, category: "Mileage" }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
+          <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense::Mileage", value: 0, transaction_category_slug: "travel" }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
             <%= inline_icon "car", size: 24 %>
             Mileage expense
           <% end %>
         <% end %>
-        <%= link_to "#", data: { behavior: "modal_trigger", modal: "move_#{expense.id}", "expense-form-target": "move", "action": "menu#close" } do %>
+        <%= link_to "#", data: { modal: "move_#{expense.id}", "expense-form-target": "move", "action": "menu#close" } do %>
           <%= inline_icon "inserter", size: 24 %>
           Move this expense
         <% end %>
@@ -101,8 +101,7 @@
 </article>
 <div class="lightbox" data-expense-form-target="lightbox"></div>
 </div>
-<section data-behavior="modal" role="dialog" id="move_<%= expense.id %>" class="modal modal--scroll bg-snow">
-  <%= modal_header "Move expense" %>
+<%= modal "Move expense", id: "move_#{expense.id}" do %>
   <%= render "reimbursement/expenses/move_form", expense: %>
-</section>
+<% end %>
 <% end %>

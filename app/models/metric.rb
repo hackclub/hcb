@@ -98,6 +98,20 @@ class Metric < ApplicationRecord
     return loc_array[0, loc_array.length - 1].join(" - ")
   end
 
+  # Geocoding maps several ZIPs to the same city, so add their amounts together
+  # rather than letting later rows overwrite earlier ones.
+  def sum_by_geocoded_location(rows)
+    rows.each_with_object(Hash.new(0)) { |row, totals| totals[geocode(row[:location])] += row[:amount_spent] }.to_h
+  end
+
+  # Payments can be in any currency. Sum each currency first so we convert
+  # once per currency rather than once per payment (each conversion may fetch
+  # exchange rates).
+  def self.usd_cents(payments)
+    totals = payments.is_a?(ActiveRecord::Relation) ? payments.group(:currency).sum(:amount_cents) : payments.group_by(&:currency).transform_values { |ps| ps.sum(&:amount_cents) }
+    totals.sum { |currency, cents| MoneyService.convert_to_usd(cents, currency) }
+  end
+
   def self.queue_for_later_from(subject)
     metric = self.order(completed_at: :desc, updated_at: :desc).find_or_create_by!(subject:, year: Metric.year)
 
@@ -115,7 +129,7 @@ class Metric < ApplicationRecord
   end
 
   def self.year
-    2025
+    2026
   end
 
 end
