@@ -358,15 +358,15 @@ input[type='button'][disabled] {
   cursor: not-allowed;
 }
 
-.button:focus,
+.button:focus-visible,
 .button:enabled:hover,
-button:focus,
+button:focus-visible,
 button:enabled:hover,
-input[type='submit']:focus,
+input[type='submit']:focus-visible,
 input[type='submit']:enabled:hover,
-input[type='reset']:focus,
+input[type='reset']:focus-visible,
 input[type='reset']:enabled:hover,
-input[type='button']:focus,
+input[type='button']:focus-visible,
 input[type='button']:enabled:hover {
   background: var(--hcb-accent);
 }
@@ -558,30 +558,11 @@ video {
   max-width: 100%;
 }
 
-/* Skip to main navigation item */
-.skip-to-main {
-  left: -999px;
-  position: absolute;
-  top: auto;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  z-index: -999;
-}
-
-.skip-to-main:focus,
-.skip-to-main:active {
+// Skip link: shared with the app (_utilities.scss), in admin's colours
+.skip-to-main,
+html[data-dark='true'] .skip-to-main {
   color: var(--hcb-tx-1);
   background-color: var(--hcb-bg-1);
-  left: auto;
-  top: auto;
-  width: 30%;
-  height: auto;
-  margin: 10px 35%;
-  padding: 5px;
-  border-radius: 15px;
-  text-align: center;
-  z-index: 999;
 }
 
 /* Pagination styles */

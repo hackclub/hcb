@@ -59,7 +59,7 @@
     }
   }
 
-  &:focus,
+  &:focus-visible,
   &:hover {
     box-shadow:
       0 20px 25px -5px rgb(0 0 0 / 0.1),
@@ -135,7 +135,7 @@
   background-repeat: repeat;
   background-color: #123;
   background-image: radial-gradient(ellipse at top left, #867ae7, transparent);
-  &:focus,
+  &:focus-visible,
   &:hover {
     box-shadow:
       0 20px 25px -5px rgb(0 0 0 / 0.1),

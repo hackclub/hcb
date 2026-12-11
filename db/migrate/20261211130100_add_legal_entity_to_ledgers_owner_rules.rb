@@ -24,6 +24,7 @@ class AddLegalEntityToLedgersOwnerRules < ActiveRecord::Migration[8.1]
   def down
     add_check_constraint :ledgers, OLD_RULES, name: "ledgers_owner_rules", validate: false
     remove_check_constraint :ledgers, name: "ledgers_owner_rules_v2"
+    validate_check_constraint :ledgers, name: "ledgers_owner_rules"
   end
 
 end
