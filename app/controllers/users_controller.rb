@@ -124,7 +124,18 @@ class UsersController < ApplicationController
   end
 
   def revoke_oauth_application
+    # Found before revoking: `revoke_tokens_and_grants_for` bulk-updates every
+    # token for the app, so the activity is logged once here, not per token.
+    # An app whose tokens are all revoked already (say, a second click) has
+    # nothing left to revoke, so nothing is logged. Expired tokens still count:
+    # they can't be used, but revoking them is still the user cutting off the app.
+    latest_token = current_user.api_tokens.not_revoked.where(application_id: params[:id]).order(created_at: :desc).first
+
     Doorkeeper::Application.revoke_tokens_and_grants_for(params[:id], current_user)
+    # Cutting off the app matters more than the log entry, so a failure to log
+    # is reported rather than raised, and never undoes the revoke.
+    Rails.error.handle { latest_token&.create_revoked_activity(owner: current_user) }
+
     redirect_back_or_to security_user_path(current_user)
   end
 
@@ -133,6 +144,7 @@ class UsersController < ApplicationController
     authorize token, :make_eternal?
 
     if token.update(expires_in: nil)
+      token.create_made_eternal_activity(owner: current_user)
       flash[:success] = "Authorization made eternal."
     else
       flash[:error] = "Failed to make authorization eternal."

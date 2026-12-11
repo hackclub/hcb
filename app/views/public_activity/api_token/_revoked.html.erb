@@ -1,0 +1,7 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: current_user == activity.recipient ? settings_security_path : security_user_path(activity.recipient) } do %>
+  revoked <%= activity.parameters["application_name"] || "an app" %>'s access
+<% end %>
