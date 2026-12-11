@@ -78,8 +78,14 @@ class LegalEntity
         end
       end
 
+      # A replaced method is archived in #run, so the failed and draft reports on
+      # it move to its replacement. Only a new default also takes over the ones
+      # pointed at other methods: that is how fixing payout details after a
+      # failed payout gets it sent again, and editing a non-default method
+      # shouldn't pull payouts away from the default.
       def repoint_failed_and_draft_reports
         reports = Reimbursement::Report.where(user: @legal_entity.users)
+        reports = reports.where(legal_entity_payout_method: @replacing) unless @make_default
 
         failed = reports.joins(:payout_holding).where(reimbursement_payout_holdings: { aasm_state: :failed })
         draft = reports.where(aasm_state: :draft)
