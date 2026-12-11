@@ -473,6 +473,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
   end
 
   create_table "card_charges", force: :cascade do |t|
+    t.string "authorization_method"
     t.datetime "created_at", null: false
     t.string "merchant_category"
     t.string "merchant_network_id"
@@ -1677,6 +1678,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
     t.text "short_code"
     t.string "special_appearance"
     t.string "status", default: "pending", null: false
+    t.bigint "subscription_id"
     t.text "system_memo"
     t.datetime "updated_at", null: false
     t.index ["amount_cents"], name: "index_ledger_items_on_amount_cents"
@@ -1687,6 +1689,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
     t.index ["receipt_due_at"], name: "index_ledger_items_on_open_receipt_due_at", where: "((receipt_due_at IS NOT NULL) AND receipt_required AND (receipt_count = 0) AND (marked_no_or_lost_receipt_at IS NULL))"
     t.index ["short_code"], name: "index_ledger_items_on_short_code", unique: true
     t.index ["status"], name: "index_ledger_items_on_status"
+    t.index ["subscription_id"], name: "index_ledger_items_on_subscription_id"
   end
 
   create_table "ledger_items_tags", primary_key: ["ledger_item_id", "tag_id"], force: :cascade do |t|
@@ -1711,6 +1714,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
     t.index ["ledger_item_id"], name: "index_ledger_mappings_on_ledger_item_id"
     t.index ["ledger_item_id"], name: "index_ledger_mappings_unique_item_on_primary", unique: true, where: "(on_primary_ledger = true)"
     t.index ["mapped_by_id"], name: "index_ledger_mappings_on_mapped_by_id"
+  end
+
+  create_table "ledger_subscriptions", force: :cascade do |t|
+    t.integer "amount_cents", null: false
+    t.integer "cadence_days", null: false
+    t.integer "confidence", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "last_charged_at", null: false
+    t.bigint "ledger_id", null: false
+    t.string "merchant_key", null: false
+    t.string "name", null: false
+    t.datetime "next_expected_at", null: false
+    t.bigint "payment_rail_id", null: false
+    t.string "payment_rail_type", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "variable_amount", default: false, null: false
+    t.index ["ledger_id", "merchant_key"], name: "index_ledger_subscriptions_on_ledger_id_and_merchant_key"
+    t.index ["payment_rail_type", "payment_rail_id"], name: "index_ledger_subscriptions_on_payment_rail"
   end
 
   create_table "ledgers", force: :cascade do |t|
@@ -3316,6 +3337,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
   add_foreign_key "invoices", "users", column: "creator_id"
   add_foreign_key "invoices", "users", column: "manually_marked_as_paid_user_id"
   add_foreign_key "invoices", "users", column: "voided_by_id"
+  add_foreign_key "ledger_items", "ledger_subscriptions", column: "subscription_id", on_delete: :nullify
   add_foreign_key "ledger_items", "users", column: "author_id"
   add_foreign_key "ledger_items_tags", "ledger_items"
   add_foreign_key "ledger_items_tags", "tags"
@@ -3323,6 +3345,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
   add_foreign_key "ledger_mappings", "ledgers"
   add_foreign_key "ledger_mappings", "ledgers", column: ["ledger_id", "on_primary_ledger"], primary_key: ["id", "primary"], name: "fk_ledger_mappings_primary_match"
   add_foreign_key "ledger_mappings", "users", column: "mapped_by_id"
+  add_foreign_key "ledger_subscriptions", "ledgers"
   add_foreign_key "ledgers", "card_grants"
   add_foreign_key "ledgers", "events"
   add_foreign_key "lob_addresses", "events"
