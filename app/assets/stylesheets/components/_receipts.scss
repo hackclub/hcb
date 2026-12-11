@@ -402,13 +402,9 @@
   cursor: pointer;
   transition: background-color 0.15s ease-out;
 
+  // Only the plus reacts: tinting the paper would leave the footer and torn
+  // edge white, so the sheet looks patched
   &:hover {
-    background-color: mix(map-get($palette, primary), $white, 4%);
-
-    [data-dark='true'] & {
-      background-color: mix(map-get($palette, primary), #252429, 8%);
-    }
-
     .receipt-ticket__icon {
       color: $white;
       background-color: map-get($palette, primary);
