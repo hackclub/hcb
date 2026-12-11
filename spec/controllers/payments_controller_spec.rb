@@ -100,5 +100,55 @@ RSpec.describe PaymentsController do
       expect(flash[:error]).to eq("Please choose a payout method for this payment.")
       expect(legal_entity.reload.default_payout_method).to be_nil
     end
+
+    context "when a managed payee already has an ACH payout method" do
+      let(:event) { create(:event, :with_positive_balance, organizers: [user]) }
+      let(:legal_entity) { create(:legal_entity, :business, managing_event: event) }
+      let(:payee) { create(:payee, event:, legal_entity:, display_name: "Managed Co") }
+      let!(:existing) do
+        legal_entity.payout_methods.create!(
+          default: true,
+          details: LegalEntity::PayoutMethod::AchTransfer.new(account_number: "12345678", routing_number: "021000021")
+        )
+      end
+
+      def submit(ach_attrs)
+        post :create, params: {
+          event_id: event.slug,
+          payment: {
+            payee_id: payee.hashid,
+            amount: "10.00",
+            purpose: "Supplies",
+            classification: "general_services",
+            file: [fixture_file_upload("receipt.png", "image/png")]
+          },
+          user: {
+            payout_method_type: "LegalEntity::PayoutMethod::AchTransfer",
+            payout_method_ach_transfer: ach_attrs
+          }
+        }
+      end
+
+      it "saves a new recipient name even though the numbers come back masked" do
+        expect {
+          submit(account_number: "••••5678", routing_number: "•••••0021", recipient_name: "Managed Co LLC")
+        }.to change(Payment, :count).by(1)
+
+        details = legal_entity.reload.default_payout_method.details
+        expect(details.recipient_name).to eq("Managed Co LLC")
+        expect(details.account_number).to eq("12345678")
+        expect(details.routing_number).to eq("021000021")
+        expect(existing.reload.archived).to be(true)
+      end
+
+      it "leaves the payout method alone when nothing changed" do
+        expect {
+          submit(account_number: "••••5678", routing_number: "•••••0021", recipient_name: "")
+        }.to change(Payment, :count).by(1)
+
+        expect(legal_entity.reload.default_payout_method).to eq(existing)
+        expect(existing.reload.archived).to be(false)
+      end
+    end
   end
 end

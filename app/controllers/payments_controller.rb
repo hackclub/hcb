@@ -99,8 +99,31 @@ class PaymentsController < ApplicationController
 
     details_attrs = LegalEntity::PayoutMethod.details_params_from(params, type)
 
-    # ACH methods pre-fills existing payout details with masked values (ex ••••1234)
-    return if @legal_entity.default_payout_method && details_attrs.values.any? { |value| value.to_s.include?("•") }
+    existing = @legal_entity.default_payout_method
+    masked = ->(value) { value.to_s.include?("•") }
+
+    # The ACH fields are pre-filled with the existing method's masked numbers
+    # (ex ••••1234). A value that comes back still masked wasn't changed, so the
+    # existing method is only replaced when one of the other fields was.
+    if existing && details_attrs.values.any?(&masked)
+      details = existing.details
+      return unless details.is_a?(LegalEntity::PayoutMethod.details_class_for(type))
+
+      changed = details_attrs.to_h.any? do |field, value|
+        !masked.call(value) && details.public_send(field).to_s != value.to_s.squish
+      end
+      return unless changed
+
+      # `replacing:` restores the masked values from the existing method.
+      return LegalEntity::PayoutMethodService::Update.new(
+        legal_entity: @legal_entity,
+        details_type: type,
+        details_attrs:,
+        name: existing.name,
+        make_default: true,
+        replacing: existing
+      ).run!
+    end
 
     LegalEntity::PayoutMethodService::Update.new(
       legal_entity: @legal_entity,

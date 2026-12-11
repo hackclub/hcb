@@ -63,11 +63,9 @@
     </div>
 
     <div class="field">
-      <%= form.label :recipient_name, "Name on check" %>
-      <%= form.text_field :recipient_name,
-          required: false,
-          placeholder: user.full_name %>
-      <span class="muted">If the name on the check should differ from your legal name on HCB.</span>
+      <%= form.label :recipient_name, "Name on check (optional)" %>
+      <%= form.text_field :recipient_name, required: false, maxlength: 250, autocomplete: "off" %>
+      <span class="muted">Only needed if the check should be made out to a name other than the legal name on HCB.</span>
     </div>
 
     <% unless embedded %>
@@ -134,10 +132,13 @@
 </fieldset>
 
 <% ach = pm_is.call(LegalEntity::PayoutMethod::AchTransfer) ? payout_method : nil %>
-<% ach_errored = ach&.invalid? || false %>
+<%# Numbers are shown unmasked only when one of them failed validation (they were just typed). A number restored from the stored method stays masked, and an error elsewhere (such as the name) never unmasks anything. %>
+<% ach_errored = ach.present? && ach.invalid? && (ach.errors[:routing_number].any? || ach.errors[:account_number].any?) %>
+<% routing_errored = ach_errored && ach.restored_fields.exclude?(:routing_number) %>
+<% account_errored = ach_errored && ach.restored_fields.exclude?(:account_number) %>
 <% mask = ->(value) { value = value.to_s; "•" * [value.length - 4, 0].max + value[[-4, -value.length].max..] } %>
-<% routing_display = ach_errored ? ach.routing_number : mask.call(ach&.routing_number) %>
-<% account_display = ach_errored ? ach.account_number : mask.call(ach&.account_number) %>
+<% routing_display = routing_errored ? ach.routing_number : mask.call(ach&.routing_number) %>
+<% account_display = account_errored ? ach.account_number : mask.call(ach&.account_number) %>
 <fieldset
   class="contents"
   hidden="<%= selected_payout_method_type != "LegalEntity::PayoutMethod::AchTransfer" %>"
@@ -182,11 +183,9 @@
     </div>
 
     <div class="field">
-      <%= form.label :recipient_name, "Name on account" %>
-      <%= form.text_field :recipient_name,
-          required: false,
-          placeholder: user.full_name %>
-      <span class="muted">If the name on the bank account differs from your legal name on HCB.</span>
+      <%= form.label :recipient_name, "Name on account (optional)" %>
+      <%= form.text_field :recipient_name, required: false, maxlength: 250, autocomplete: "off" %>
+      <span class="muted">Only needed if the name on the bank account differs from the legal name on HCB.</span>
     </div>
 
     <% unless embedded %>

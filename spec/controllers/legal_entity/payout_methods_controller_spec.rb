@@ -30,6 +30,23 @@ RSpec.describe LegalEntity::PayoutMethodsController do
       end.to change { legal_entity.reload.payout_methods.count }.by(1)
     end
 
+    it "stores a recipient name on a check method" do
+      post(:create, params: {
+             user: {
+               payout_method_type: "LegalEntity::PayoutMethod::Check",
+               payout_method_check: {
+                 address_line1: "8605 Santa Monica Blvd",
+                 address_city: "West Hollywood",
+                 address_state: "CA",
+                 address_postal_code: "90069",
+                 recipient_name: "Jane's Business LLC"
+               }
+             }
+           })
+
+      expect(legal_entity.reload.default_payout_method.details.recipient_name).to eq("Jane's Business LLC")
+    end
+
     it "stores the user-provided nickname" do
       post(:create, params: {
              user: {
@@ -161,6 +178,56 @@ RSpec.describe LegalEntity::PayoutMethodsController do
       expect(new_pm.name).to eq("My Chase Bank Account")
       expect(new_pm.details.account_number).to eq("12345678")
       expect(new_pm.details.routing_number).to eq("021000021")
+    end
+
+    it "saves a recipient name when ACH numbers come back masked, keeping the real values" do
+      pm = legal_entity.payout_methods.create!(default: true, details: ach(account: "12345678"))
+
+      patch(:update, params: {
+              id: pm.id,
+              user: {
+                payout_method_ach_transfer: { account_number: "••••5678", routing_number: "•••••0021", recipient_name: " Jane's Business LLC " }
+              }
+            })
+
+      details = legal_entity.reload.default_payout_method.details
+      expect(details.recipient_name).to eq("Jane's Business LLC")
+      expect(details.account_number).to eq("12345678")
+      expect(details.routing_number).to eq("021000021")
+    end
+
+    context "when the save fails" do
+      render_views
+
+      it "keeps the stored ACH numbers masked when only the recipient name is invalid" do
+        pm = legal_entity.payout_methods.create!(default: true, details: ach(account: "9988776655"))
+
+        patch(:update, params: {
+                id: pm.id,
+                user: {
+                  payout_method_ach_transfer: { account_number: "••••••6655", routing_number: "•••••0021", recipient_name: "a" * 251 }
+                }
+              })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(pm.reload.archived).to be(false)
+        expect(response.body).not_to include("9988776655")
+        expect(response.body).not_to include("021000021")
+      end
+
+      it "keeps a stored ACH number masked when the other number is invalid" do
+        pm = legal_entity.payout_methods.create!(default: true, details: ach(account: "9988776655"))
+
+        patch(:update, params: {
+                id: pm.id,
+                user: {
+                  payout_method_ach_transfer: { account_number: "••••••6655", routing_number: "123" }
+                }
+              })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).not_to include("9988776655")
+      end
     end
 
     it "blocks editing a method while a report using it is in-flight" do

@@ -19,6 +19,14 @@ class LegalEntity
       validates :routing_number, format: { with: /\A\d{9}\z/, message: "must be 9 digits" }
       validates :account_number, format: { with: /\A\d+\z/, message: "must be only numbers" }
 
+      # Fields whose stored value was carried over from the method being edited
+      # (they were submitted still masked). Never shown unmasked in the form.
+      attr_writer :restored_fields
+
+      def restored_fields
+        @restored_fields || []
+      end
+
       # Overrides the legal entity's name on the transfer when present.
       normalizes :recipient_name, with: ->(name) { name.squish.presence }
       validates :recipient_name, length: { maximum: 250 }
