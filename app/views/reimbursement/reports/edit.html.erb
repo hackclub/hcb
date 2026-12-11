@@ -1,7 +1,8 @@
 <% title @report.name %>
 <% page_md %>
-<%= render "events/nav", selected: :reimbursements unless @use_user_nav %>
-<%= render "users/nav", selected: :reimbursements if @use_user_nav %>
+<% use_user_nav = @use_user_nav || @event.nil? %>
+<%= render "events/nav", selected: :reimbursements unless use_user_nav %>
+<%= render "users/nav", selected: :reimbursements if use_user_nav %>
 
 <div class="mt4">
     <h3 class="mt2 mb1 muted flex" style="font-weight: 400; gap: 4px;">

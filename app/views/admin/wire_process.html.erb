@@ -138,7 +138,9 @@
       </tbody>
     </table>
 
-    <%= render partial: "receipts/receipt", collection: @wire.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    <div class="grid receipts_list text-left mt2 mb2">
+      <%= render partial: "receipts/receipt", collection: @wire.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    </div>
   </div>
 
   <div>
