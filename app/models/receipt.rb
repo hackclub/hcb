@@ -239,10 +239,6 @@ class Receipt < ApplicationRecord
     end
   end
 
-  def has_textual_content?
-    !!(textual_content || extract_textual_content!)
-  end
-
   def extracted_incorrect_amount_cents?
     if receiptable.respond_to?(:amount_cents) && extracted_total_amount_cents
       return extracted_total_amount_cents.abs != receiptable.amount_cents.abs
