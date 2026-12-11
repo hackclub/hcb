@@ -158,8 +158,15 @@ class ReceiptsController < ApplicationController
     if @receiptable
       flash.now[:error] = flash_message
       streams.append(turbo_stream.replace("flash-container", partial: "application/flash"))
-      # Re-render the transaction's form too, or it stays stuck on "Uploading..."
-      streams.append(upload_form_stream(error: "Upload failed. Try again.")) if replace_upload_form?
+      # Re-render the form too, or it stays stuck on "Uploading..."
+      if @receiptable.is_a?(Reimbursement::Expense)
+        # An expense's form is part of its receipts frame, not `form_v3`
+        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable }))
+      elsif replace_upload_form? && params[:upload_method].present?
+        # Without an upload_method, the request didn't come from this form, and
+        # a re-rendered one would send the blank value back and fail again
+        streams.append(upload_form_stream(error: "Upload failed. Try again."))
+      end
     else
       streams.append(
         turbo_stream.replace(
@@ -239,7 +246,6 @@ class ReceiptsController < ApplicationController
 
   # The upload form, re-rendered after an upload with its result (`success:` or `error:`)
   def upload_form_stream(**status)
-    # `.to_s`: this also runs from create's rescue, where upload_method may be the missing param
     upload_method = params[:upload_method].to_s.delete_suffix("_drag_and_drop")
     config = {
       upload_method:,
@@ -433,7 +439,7 @@ class ReceiptsController < ApplicationController
       end
     end
 
-    unless params[:upload_method] == :transaction_page
+    unless params[:upload_method].to_s.delete_suffix("_drag_and_drop") == "transaction_page"
       streams.append(turbo_stream.refresh_link_modals)
     end
 

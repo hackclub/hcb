@@ -12,16 +12,25 @@ export default class extends Controller {
     // Watch the parent: the element's own width changes as its text does
     this.observer = new ResizeObserver(() => this.fit())
     this.observer.observe(this.element.parentElement)
-    // The CSS ellipsis is only a fallback for before this runs; left on, it
-    // adds a second "…" whenever the fit is off by a subpixel
-    this.element.style.textOverflow = 'clip'
-    this.fit()
+    // A Turbo morph (page refresh) puts the full text and the CSS ellipsis
+    // back without reconnecting this controller
+    this.refit = this.refit.bind(this)
+    this.element.addEventListener('turbo:morph-element', this.refit)
+    this.refit()
     // Widths change once the web font loads
     document.fonts?.ready.then(() => this.fit())
   }
 
   disconnect() {
     this.observer?.disconnect()
+    this.element.removeEventListener('turbo:morph-element', this.refit)
+  }
+
+  refit() {
+    // The CSS ellipsis is only a fallback for before this runs; left on, it
+    // adds a second "…" whenever the fit is off by a subpixel
+    this.element.style.textOverflow = 'clip'
+    this.fit()
   }
 
   fit() {

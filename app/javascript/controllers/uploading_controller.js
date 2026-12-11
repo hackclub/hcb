@@ -8,6 +8,10 @@ import { Controller } from '@hotwired/stimulus'
 // The response replaces the form, which disconnects this controller and
 // removes the placeholders. If the upload or request fails without that, it
 // resets itself so the user can try again.
+//
+// While busy, it keeps Turbo's morphing (page refreshes) away from the form
+// and the placeholders. The form is flagged `data-uploading-busy`, so a copy
+// restored from Turbo's page cache, with no upload behind it, gets reset too.
 export default class extends Controller {
   static targets = ['placeholder']
   static values = {
@@ -19,14 +23,48 @@ export default class extends Controller {
   connect() {
     this.reset = this.reset.bind(this)
     this.submitEnd = this.submitEnd.bind(this)
+    this.beforeMorph = this.beforeMorph.bind(this)
     this.element.addEventListener('direct-upload:error', this.reset)
     this.element.addEventListener('turbo:submit-end', this.submitEnd)
+    document.addEventListener('turbo:before-morph-element', this.beforeMorph)
+
+    // Left over from a cached snapshot of a page that was mid-upload
+    if (this.element.hasAttribute('data-uploading-busy')) {
+      this.gallery
+        ?.querySelectorAll(':scope > [data-uploading-placeholder]')
+        .forEach(el => el.remove())
+      this.reset()
+    }
   }
 
   disconnect() {
     this.element.removeEventListener('direct-upload:error', this.reset)
     this.element.removeEventListener('turbo:submit-end', this.submitEnd)
+    document.removeEventListener('turbo:before-morph-element', this.beforeMorph)
     this.placeholders?.forEach(el => el.remove())
+  }
+
+  get uploader() {
+    return this.element.closest('.receipts-gallery > *')
+  }
+
+  get gallery() {
+    return this.uploader?.parentElement
+  }
+
+  get busy() {
+    return this.element.hasAttribute('data-uploading-busy')
+  }
+
+  // A morph mid-upload would strip the busy state and drop the placeholders
+  beforeMorph(event) {
+    if (!this.busy) return
+    if (
+      event.target === this.element ||
+      this.placeholders?.includes(event.target)
+    ) {
+      event.preventDefault()
+    }
   }
 
   // A successful response replaces the form; anything else leaves it busy
@@ -37,6 +75,8 @@ export default class extends Controller {
   reset() {
     this.placeholders?.forEach(el => el.remove())
     this.placeholders = null
+    this.element.removeAttribute('data-uploading-busy')
+    this.resetFileInputs()
 
     const button = this.element.querySelector(`#${this.buttonValue}`)
     if (!button) return
@@ -47,9 +87,25 @@ export default class extends Controller {
     this.originalText = null
   }
 
+  // After a direct upload, Active Storage leaves the file input disabled and
+  // the uploaded blob's signed id in a hidden input beside it. Undo both, or
+  // the form can't pick a file again and would resend the old one.
+  resetFileInputs() {
+    this.element.querySelectorAll('input[type=file]').forEach(input => {
+      const signedIds = [
+        ...this.element.querySelectorAll('input[type=hidden]'),
+      ].filter(hidden => hidden.name === input.name)
+      signedIds.forEach(hidden => hidden.remove())
+      // Only when Active Storage disabled it; leave a server-disabled input be
+      if (signedIds.length) input.disabled = false
+      input.value = ''
+    })
+  }
+
   start() {
     const button = this.element.querySelector(`#${this.buttonValue}`)
     if (!button) return
+    this.element.setAttribute('data-uploading-busy', '')
 
     if (this.showPlaceholders()) {
       button.setAttribute('aria-disabled', 'true')
@@ -77,7 +133,7 @@ export default class extends Controller {
     // Direct uploads submit twice (once to upload, once to send the form)
     if (this.placeholders) return true
     if (!this.hasPlaceholderTarget) return false
-    const uploader = this.element.closest('.receipts-gallery > *')
+    const uploader = this.uploader
     const files = [
       ...(this.element.querySelector('input[type=file]')?.files ?? []),
     ]
@@ -86,6 +142,7 @@ export default class extends Controller {
     this.placeholders = files.map(file => {
       const card =
         this.placeholderTarget.content.firstElementChild.cloneNode(true)
+      card.dataset.uploadingPlaceholder = ''
       const name = card.querySelector('[data-field=name]')
       name.textContent = file.name
       name.title = file.name

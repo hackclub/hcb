@@ -254,8 +254,27 @@ RSpec.describe ReceiptsController do
            }, format: :turbo_stream)
 
       expect(response).to be_successful
-      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='flash-container']")
-      expect(stream.inner_html).to include("There was an error uploading your receipt")
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      expect(fragment.at_css("turbo-stream[target='flash-container']").inner_html).to include("There was an error uploading your receipt")
+      # A re-rendered form would carry the blank upload_method and fail again
+      expect(fragment.at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")).to be_nil
+    end
+
+    it "#create re-renders an expense's receipts after a failed upload, so its button isn't left on Uploading..." do
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+      expense = create(:reimbursement_expense)
+
+      post(:create, params: {
+             receiptable_type: "Reimbursement::Expense",
+             receiptable_id: expense.id,
+             upload_method: "expense_report",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(response).to be_successful
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      expect(fragment.at_css("turbo-stream[target='receipts_for_#{expense.id}']")["action"]).to eq("replace")
+      expect(fragment.at_css("turbo-stream[target='#{expense.id}_receipt_upload_form']")).to be_nil
     end
 
     it "#create links the flash to the HCB code page" do

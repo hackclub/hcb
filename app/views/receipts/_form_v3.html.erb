@@ -115,7 +115,7 @@
           <% end %>
 
           <div class="receipt-ticket__stub">
-            <% if defined?(enable_linking) %>
+            <% if local_assigns[:enable_linking] %>
               <%= link_to my_receipts_upload_path(current_user), class: "btn receipt-ticket__bin #{"disabled" if defined?(receiptable) && !ReceiptablePolicy.new(current_user, receiptable).link_modal?}", data: { modal: link_modal_id } do %>
                 <%= inline_icon "payment-docs", size: 24 %>
                 <span><span class="receipt-ticket__bin-prefix">Select from </span>Receipt Bin</span>
@@ -142,7 +142,7 @@
     <% end %>
   </div>
 
-  <% if defined?(enable_linking) && defined?(receiptable) %>
+  <% if local_assigns[:enable_linking] && defined?(receiptable) %>
     <%= modal "Select receipt", id: link_modal_id, size: :wide do %>
       <% if ReceiptablePolicy.new(current_user, receiptable).link_modal? %>
         <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, popover: local_assigns[:popover], streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]) do %>

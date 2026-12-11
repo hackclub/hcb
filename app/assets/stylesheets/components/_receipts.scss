@@ -316,9 +316,16 @@
   }
 }
 
-// No preview image: keep the buttons clear of the name
-.receipt.receipt--card:not(:has(.receipt__preview)) .receipt__heading {
-  padding-right: 2.75rem;
+// No preview image: keep the buttons clear of the name and size. A card shows
+// one or two (each is 32px, 0.375rem apart, 0.5rem from the card's edge).
+.receipt.receipt--card:not(:has(.receipt__preview)) {
+  &:has(.receipt__actions > :nth-child(1)) .receipt__heading {
+    padding-right: 2.75rem;
+  }
+
+  &:has(.receipt__actions > :nth-child(2)) .receipt__heading {
+    padding-right: 5.125rem;
+  }
 }
 
 // `.receipt.` so this beats `.card`'s padding regardless of stylesheet order
@@ -815,8 +822,10 @@ input:focus-visible + .receipt-ticket__main {
     }
   }
 
-  // No receipts yet: use the full row
-  &:not(:has(.receipt)) > .receipt-uploader {
+  // No receipts yet: use the full row. Only the gallery's own cards count, not
+  // the Receipt Bin receipts in the uploader's "Select receipt" dialog.
+  &:not(:has(> .receipts_list > .receipt, > .receipt--uploading))
+    > .receipt-uploader {
     grid-column: 1 / -1;
   }
 }
