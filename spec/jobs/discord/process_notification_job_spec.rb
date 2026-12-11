@@ -78,4 +78,14 @@ RSpec.describe Discord::ProcessNotificationJob do
       expect(buttons.map { |button| button[:label] }).to eq(["Attach receipt"])
     end
   end
+
+  it "doesn't post card status changes" do
+    card_activity = PublicActivity.with_tracking do
+      stripe_card.create_activity(key: "stripe_card.frozen", owner: create(:user), recipient: stripe_card.user, event_id: event.id)
+    end
+
+    described_class.perform_now(card_activity.id)
+
+    expect(sent_messages).to be_empty
+  end
 end
