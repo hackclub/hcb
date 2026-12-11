@@ -9,6 +9,8 @@
      <% if defined?(textual_content) %> data-textual-content="<%= j receipt.textual_content %>"<% end %>
      <% if defined?(style) %> style="<%= j style %>"<% end %>
      data-receipt-id="<%= receipt.id %>"
+     <%# Dragging anywhere on the card drags the whole card onto a transaction %>
+     <% unless defined?(selectable) %> draggable="true" data-controller="receipt-drag" data-receipt-drag-id-value="<%= receipt.id %>" data-action="dragstart->receipt-drag#start"<% end %>
      style="--receipt-size: <%= defined?(size) ? size : 256 %>px;<%= " cursor: pointer;" if defined?(selectable) %>"
      <%# In the picker the whole card is a toggle (receipt-select); the filename is what its search matches %>
      <% if defined?(selectable) %> data-receipt-select-target="receipt" data-receipt-filename="<%= receipt.file.blob.filename %>" role="button" tabindex="0" aria-pressed="false" data-action="click->receipt-select#select keydown.enter->receipt-select#select:prevent keydown.space->receipt-select#select:prevent"<% end %>>
