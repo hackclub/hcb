@@ -282,6 +282,8 @@
       object-fit: cover;
       // Merchant and totals are usually near the top of a receipt
       object-position: top;
+      // admin.css defines `.card` after `.p0`, so its padding would win
+      padding: 0;
       border-radius: 0;
       box-shadow: none;
       transition: opacity 0.125s ease-in-out;
@@ -649,6 +651,8 @@ input:focus-visible + .receipt-ticket__main {
 // Transaction receipts: equal-width cards, three per row (fewer on small
 // screens). A lone receipt takes one column instead of the whole row.
 .grid.receipts_list {
+  // admin.css has no `.grid` gap of its own
+  gap: 1rem;
   grid-template-columns: minmax(0, 1fr);
 
   @media (min-width: 32em) {

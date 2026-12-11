@@ -46,6 +46,6 @@
   <% end %>
 </article>
 
-<div class="mb4">
+<div class="grid receipts_list text-left mb4">
   <%= render partial: "receipts/receipt", collection: expense.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true, popover: @frame ? "HcbCode:#{ledger_item.hcb_code.hashid}" : nil } %>
 </div>
