@@ -1,6 +1,8 @@
 @import 'variables';
+@import 'fonts';
 
 $font-family:
+  'Phantom Sans',
   system-ui,
   -apple-system,
   BlinkMacSystemFont,
@@ -712,10 +714,7 @@ summary {
   bottom: 0;
   border-radius: var(--radius-md);
   font-weight: 600;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: $font-family;
   cursor: pointer;
   color: $muted;
   transition: background 0.15s;
@@ -746,27 +745,18 @@ summary {
     fill: #000;
     font-size: 13px;
     font-weight: 600;
-    font-family:
-      system-ui,
-      -apple-system,
-      sans-serif;
+    font-family: $font-family;
   }
   .root-text {
     fill: #fff;
     font-size: 13px;
     font-weight: 600;
-    font-family:
-      system-ui,
-      -apple-system,
-      sans-serif;
+    font-family: $font-family;
   }
   .node-meta {
     fill: #555;
     font-size: 11px;
-    font-family:
-      system-ui,
-      -apple-system,
-      sans-serif;
+    font-family: $font-family;
   }
   .edge {
     stroke: #aaa;
@@ -812,10 +802,7 @@ summary {
   .more-text {
     fill: #999;
     font-size: 15px;
-    font-family:
-      system-ui,
-      -apple-system,
-      sans-serif;
+    font-family: $font-family;
   }
   .more-node:hover .more-rect {
     fill: #f5f5f5;
