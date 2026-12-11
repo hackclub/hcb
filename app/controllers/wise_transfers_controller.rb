@@ -71,7 +71,10 @@ class WiseTransfersController < ApplicationController
       return redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: @wise_transfer.errors.full_messages.to_sentence }
     end
 
-    if @wise_transfer.usd_amount_cents_changed? && @wise_transfer.usd_amount_cents.present?
+    # Only re-check limits when the amount goes above what has already been
+    # approved, so edits that don't send more money don't add approval attempts.
+    approved_amount_cents = @wise_transfer.approval_attempts.approved.maximum(:attempted_amount_cents).to_i
+    if @wise_transfer.usd_amount_cents_changed? && @wise_transfer.usd_amount_cents.present? && @wise_transfer.usd_amount_cents > approved_amount_cents
       ensure_admin_may_approve!(@wise_transfer, amount_cents: @wise_transfer.usd_amount_cents)
     end
 
