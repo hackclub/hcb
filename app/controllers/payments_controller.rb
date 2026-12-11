@@ -73,7 +73,7 @@ class PaymentsController < ApplicationController
   def cancel
     authorize @payment
 
-    @payment.mark_canceled!
+    @payment.mark_canceled!(current_user)
 
     flash[:success] = "Payment canceled"
     redirect_back_or_to payment_path(@payment)

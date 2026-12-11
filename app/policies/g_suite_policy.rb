@@ -25,4 +25,8 @@ class GSuitePolicy < ApplicationPolicy
     user.admin?
   end
 
+  def bulk_upload_accounts?
+    user.admin? && record.verified? && !record.revocation&.revoked?
+  end
+
 end

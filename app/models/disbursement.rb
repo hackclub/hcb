@@ -15,7 +15,7 @@
 #  rejected_at                         :datetime
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
-#  transfer_type                       :string
+#  transfer_type                       :string           not null
 #  created_at                          :datetime         not null
 #  updated_at                          :datetime         not null
 #  destination_ledger_id               :bigint           not null
@@ -136,10 +136,8 @@ class Disbursement < ApplicationRecord
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
   has_many :repaid_ledger_items, through: :repayment
 
-  # What the transfer is for. Decides how each side is categorized. Nil only
-  # on transfers made before types existed.
-  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: { allow_nil: true }
-  validates :transfer_type, presence: true, on: :create
+  # What the transfer is for. Decides how each side is categorized.
+  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: true
 
   validates_presence_of :source_event_id,
                         :event_id,

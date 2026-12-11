@@ -1,8 +1,13 @@
 <% title "Intrafi Transactions" %>
 
-<%= form_with local: true, url: raw_intrafi_transactions_import_admin_index_path, method: :post, class: "mb-0" do |form| %>
-  <%= form.file_field :file, accept: ".csv", class: "mb-0" %>
-  <%= form.submit class: "btn btn-default mb-0", value: "Import" %>
+<%= form_with local: true, url: raw_intrafi_transactions_import_admin_index_path, method: :post, class: "card flex flex-wrap items-center gap-3 m0 overflow-visible" do |form| %>
+  <%# Same picker as comment attachments (file_upload_controller.js). %>
+  <div class="flex-1 min-w-0" data-controller="file-upload" data-file-upload-placeholder-value="Choose an Intrafi CSV">
+    <%= form.file_field :file, accept: ".csv,text/csv", required: true, data: { "file-upload-target" => "input" } %>
+    <button data-file-upload-target="preview" type="button"></button>
+    <div data-file-upload-target="clear"></div>
+  </div>
+  <%= form.submit "Import", class: "btn m0" %>
 <% end %>
 
 <% if @raw_imported_file.present? %>
