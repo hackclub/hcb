@@ -34,8 +34,9 @@ RSpec.describe EventMappingEngine::Map::Single::Stripe do
   end
 
   it "does not map a transaction that is already mapped" do
+    # Creating a Stripe transaction maps it straight away.
     ct = settle(create(:raw_stripe_transaction, stripe_authorization_id: "iauth_mapped", stripe_card:))
-    create(:canonical_event_mapping, canonical_transaction: ct, event: create(:event))
+    expect(ct.reload.canonical_event_mapping).to be_present
 
     expect { described_class.new(canonical_transaction: ct).run }.not_to change(CanonicalEventMapping, :count)
   end

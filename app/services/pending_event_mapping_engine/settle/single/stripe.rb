@@ -13,6 +13,7 @@ module PendingEventMappingEngine
           return if raw_pending_stripe_transaction.nil?
 
           cpt = raw_pending_stripe_transaction.canonical_pending_transaction
+          return if cpt.nil?
 
           CanonicalPendingTransactionService::Settle.new(
             canonical_transaction: @canonical_transaction,
