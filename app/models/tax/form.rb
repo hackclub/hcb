@@ -19,7 +19,6 @@
 #  failed_at                      :datetime
 #  form_type                      :string
 #  sent_at                        :datetime
-#  signing_url                    :string
 #  signing_url_ciphertext         :text
 #  source                         :string           default("taxbandits"), not null
 #  taxbandits_status              :string
@@ -41,6 +40,8 @@
 
 module Tax
   class Form < ApplicationRecord
+    self.ignored_columns += ["signing_url"]
+
     include AASM
     include Hashid::Rails
     include PublicIdentifiable
@@ -51,7 +52,7 @@ module Tax
     acts_as_paranoid
     has_paper_trail skip: [:signing_url, :migrated_signing_url]
 
-    has_encrypted :signing_url, migrating: true
+    has_encrypted :signing_url
 
     belongs_to :legal_entity
 
