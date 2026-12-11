@@ -199,9 +199,11 @@
       }
     }
 
-    // Dark mode's translucent `.pop.info` tint would let the paper show
-    // through, so keep it opaque
+    // Tinted like the delete button. Dark mode's translucent `.pop.info`
+    // tint would let the paper show through, so keep it opaque
     &.info {
+      background-color: mix(map-get($palette, info), $white, 10%);
+
       [data-dark='true'] & {
         background-color: mix(map-get($palette, info), #252429, 20%);
       }
