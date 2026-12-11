@@ -414,10 +414,10 @@
   resolved "https://registry.yarnpkg.com/@hackclub/icons/-/icons-0.2.1.tgz#2e8057bff430995b8f4390330d88ce9da5ac338b"
   integrity sha512-5IAnIwSCoMBPyBICr0RGLioC6T95QzN8lIYXeF0vZ4h1AM4V9QTBFI5bFCcw22m8fB7nXoEpJ0f0d1tpBzbrVQ==
 
-"@hcb.gg/wrapped@^2026.0.5":
-  version "2026.0.5"
-  resolved "https://registry.yarnpkg.com/@hcb.gg/wrapped/-/wrapped-2026.0.5.tgz#11696d4085d22e9574ca0d7fcac83aebc1786ce4"
-  integrity sha512-2k+GoLRTA0VoZgsn3PHzkGFX8DC1mznhvqQXrZiYGUJ2sDz5ow/ZFxNFMhLTXcq2aGtB2ZyQ4lVDHu5I0bogDg==
+"@hcb.gg/wrapped@^2026.0.8":
+  version "2026.0.8"
+  resolved "https://registry.yarnpkg.com/@hcb.gg/wrapped/-/wrapped-2026.0.8.tgz#3805ac4c811d2c4b13b2cafddacd22ec9e775395"
+  integrity sha512-dabRPEysQYut5FU4SukoNhgWLRJJhyh3FRx4Pftk4Twh0DLwyUDyRIOQgIk6J2TtY2eEY+L7oq5MH/xd9WF4Tg==
   dependencies:
     confetti-js "^0.0.18"
     fast-shuffle "^6.0.1"

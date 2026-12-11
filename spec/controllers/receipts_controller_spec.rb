@@ -170,6 +170,27 @@ RSpec.describe ReceiptsController do
 
   # Receipts are moving onto ledger items (#14106); the controller has to drive
   # the same HCB code specific streams and redirects from either receiptable.
+  describe "#link_modal" do
+    render_views
+
+    it "lists the user's Receipt Bin as selectable cards, searchable by filename" do
+      user = create(:user, :make_admin)
+      create_session(user, verified: true)
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      (receipt, ) = ::ReceiptService::Create.new(uploader: user, attachments: [fixture_file_upload("receipt.png", "image/png")], upload_method: "receipt_center").run!
+
+      get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }
+
+      expect(response).to be_successful
+      card = Nokogiri::HTML5.fragment(response.body).at_css("#modal_receipt_#{receipt.id} .receipt--selectable")
+      expect(card["data-receipt-filename"]).to eq("receipt.png")
+      expect(card["data-receipt-select-target"]).to eq("receipt")
+      expect(card.at_css(".receipt__name").text).to eq("receipt.png")
+      # Picking a receipt is all the picker does: no links out, no delete
+      expect(card.css("a, .receipt__actions")).to be_empty
+    end
+  end
+
   describe "with a Ledger::Item receiptable" do
     render_views
 
@@ -263,6 +284,98 @@ RSpec.describe ReceiptsController do
 
       stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='flash-container']")
       expect(stream.inner_html).to include("There was an error uploading your receipt")
+    end
+
+    it "#create re-renders a transaction's upload form after a failed upload, so it isn't left on Uploading..." do
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")
+      expect(stream.inner_html).to include("Upload failed. Try again.")
+    end
+
+    it "#create keeps drop-anywhere on a transaction page's re-rendered form" do
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page_drag_and_drop",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      form = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form'] template").inner_html
+      expect(form).to include("anywhere on this page")
+      expect(form).not_to include("my-inbox-dropzone")
+    end
+
+    it "#create shows the error, not a 500, when upload_method is missing" do
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      expect(fragment.at_css("turbo-stream[target='flash-container']").inner_html).to include("There was an error uploading your receipt")
+      # A re-rendered form would carry the blank upload_method and fail again
+      expect(fragment.at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")).to be_nil
+    end
+
+    it "#create re-renders an expense's receipts after a failed upload, so its button isn't left on Uploading..." do
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+      expense = create(:reimbursement_expense)
+
+      post(:create, params: {
+             receiptable_type: "Reimbursement::Expense",
+             receiptable_id: expense.id,
+             upload_method: "expense_report",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      expect(fragment.at_css("turbo-stream[target='receipts_for_#{expense.id}']")["action"]).to eq("replace")
+      expect(fragment.at_css("turbo-stream[target='#{expense.id}_receipt_upload_form']")).to be_nil
+    end
+
+    it "#create doesn't show an expense's receipts to someone who can't upload to it" do
+      expense = create(:reimbursement_expense)
+      create_session(create(:user), verified: true)
+
+      post(:create, params: {
+             receiptable_type: "Reimbursement::Expense",
+             receiptable_id: expense.id,
+             upload_method: "expense_report",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      expect(expense.receipts).to be_empty
+      expect(fragment.at_css("turbo-stream[target='receipts_for_#{expense.id}']")).to be_nil
+    end
+
+    it "#create doesn't re-render a transaction's form for someone who can't upload to it" do
+      create_session(create(:user), verified: true)
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      expect(ledger_item.receipts).to be_empty
+      # Not a 2xx, so the page's form resets itself instead of staying on "Uploading…"
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(fragment.at_css("turbo-stream[target='flash-container']")).to be_present
+      expect(fragment.at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")).to be_nil
     end
 
     it "#create links the flash to the HCB code page" do

@@ -36,7 +36,7 @@
     background-color: $smoke;
 
     &:hover,
-    &:focus {
+    &:focus-visible {
       background-color: darken($smoke, 6%);
     }
   }
@@ -68,7 +68,7 @@ html[data-dark='true'] {
       background-color: lighten($darkless, 10%);
 
       &:hover,
-      &:focus {
+      &:focus-visible {
         background-color: lighten($darkless, 15%);
       }
     }

@@ -111,7 +111,8 @@ export default class extends Controller {
     // A row that already has its receipt has no upload form left
     if (!this.hasFileInputTarget) return
 
-    // Text pastes and file-less drops must not touch the form (empty submit pops a validation bubble)
+    if (this.fileInputTarget.disabled) return
+
     if (!e.dataTransfer.files.length) return
 
     this.fileInputTarget.files = e.dataTransfer.files
