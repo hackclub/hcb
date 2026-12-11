@@ -23,6 +23,7 @@
 #  index_reimbursement_payout_holdings_on_increase_check_id         (increase_check_id)
 #  index_reimbursement_payout_holdings_on_paypal_transfer_id        (paypal_transfer_id)
 #  index_reimbursement_payout_holdings_on_reimbursement_reports_id  (reimbursement_reports_id)
+#  index_reimbursement_payout_holdings_on_updated_at                (updated_at)
 #  index_reimbursement_payout_holdings_on_wire_id                   (wire_id)
 #  index_reimbursement_payout_holdings_on_wise_transfer_id          (wise_transfer_id)
 #
@@ -84,6 +85,11 @@ module Reimbursement
 
       event :mark_sent do
         transitions from: :settled, to: :sent
+        after do
+          # Logged on the report, since this holding belongs to the reimbursement
+          # clearing organization rather than the report's.
+          report.create_activity(key: "reimbursement_report.reimbursed", owner: report.user, recipient: report.user, event_id: report.event&.id)
+        end
       end
 
       event :mark_failed do
@@ -123,7 +129,7 @@ module Reimbursement
       versions.where_object_changes_to(aasm_state: "failed").last&.id
     end
 
-    def reverse!
+    def reverse!(reversed_by: User.system_user)
       raise ArgumentError, "must be a reimbursed report" unless report.reimbursed?
       raise ArgumentError, "must be a failed payout holding" unless failed?
       raise ArgumentError, "ACH must have been rejected / failed" unless ach_transfer.nil? || ach_transfer.failed? || ach_transfer.rejected?
@@ -131,7 +137,9 @@ module Reimbursement
       raise ArgumentError, "a check must have been rejected / stopped" unless increase_check.nil? || increase_check.column_rejected? || increase_check.column_stopped?
       raise ArgumentError, "a wire must have been rejected / failed" unless wire.nil? || wire.rejected? || wire.failed?
       raise ArgumentError, "a Wise transfer must have been rejected / failed" unless wise_transfer.nil? || wise_transfer.rejected? || wise_transfer.failed?
-      raise ArgumentError, "must have settled expense payouts" unless expense_payouts.all? { |ep| ep.settled? }
+      # Expense payouts can be reversed in any non-reversed state: pending ones are just declined
+      # (no book transfer was sent), in transit / settled ones get a reverse book transfer.
+      raise ArgumentError, "expense payouts must not already be reversed" if expense_payouts.any?(&:reversed?)
 
       ActiveRecord::Base.transaction do
 
@@ -161,7 +169,7 @@ module Reimbursement
         expense_payout.reverse!
       end
 
-      report.mark_reversed!
+      report.mark_reversed!(reversed_by:)
     end
 
     private

@@ -13,3 +13,10 @@
 .tiptap p:last-child {
   margin-bottom: 0px;
 }
+
+// The editor and its toolbar read as one field, so the box takes the ring
+// while you're writing, like any other text field.
+.editor-field:has(.ProseMirror-focused) {
+  border-color: map-get($palette, info) !important;
+  @include focus-ring(inset);
+}
