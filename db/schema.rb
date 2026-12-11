@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -31,7 +31,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
     t.text "confirmation_number"
     t.datetime "created_at", precision: nil, null: false
     t.bigint "creator_id"
-    t.bigint "event_id"
+    t.bigint "event_id", null: false
     t.text "increase_id"
     t.date "invoiced_at"
     t.bigint "ledger_id", null: false
