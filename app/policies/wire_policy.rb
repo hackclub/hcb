@@ -9,6 +9,10 @@ class WirePolicy < ApplicationPolicy
     user&.auditor?
   end
 
+  def show_in_v4?
+    auditor_or_user?
+  end
+
   # Anyone holding the signed tracking link can also view it (see `WiresController#track`).
   def track?
     return false if user.nil?
