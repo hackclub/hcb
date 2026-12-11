@@ -120,6 +120,17 @@ RSpec.describe Admin::EventGroupsController, type: :controller do
     expect(page.css("#main h2").map { |h| h.text.squish }).to include("Statement of activity")
     expect(page.css("#main h1")).to be_empty
   end
+
+  it "picks the statement's dates with one date range picker" do
+    group = Event::Group.create!(name: "Scrapyard", user: admin)
+    get :statement_of_activity, params: { id: group.id, start: "2026-01-01", end: "2026-03-31" }
+
+    picker = page.at_css("#main form [data-controller='date-range-picker']")
+    expect(picker["data-date-range-picker-initial-start-value"]).to eq("2026-01-01")
+    expect(picker["data-date-range-picker-initial-end-value"]).to eq("2026-03-31")
+    expect(picker["data-date-range-picker-name-start-value"]).to eq("start")
+    expect(page.css("#main input[type=date]")).to be_empty
+  end
 end
 
 RSpec.describe DocumentsController, type: :controller do
