@@ -97,7 +97,6 @@
 
         <tbody>
           <% @transfers.each do |d| %>
-            <% transfer_popover_title = "Transfer of #{render_money(d.local_hcb_code.amount_cents_by_event(@event).abs)}" %>
             <tr class="<%= "clickable" if organizer_signed_in? %>">
               <td class="transaction__icon">
                 <% if d.is_a?(Check) || d.is_a?(IncreaseCheck) %>
@@ -176,6 +175,7 @@
                 <% end %>
 
                 <% if organizer_signed_in? %>
+                  <% transfer_popover_title = "Transfer of #{render_money(d.local_hcb_code.amount_cents_by_event(@event).abs)}" %>
                   <%= link_to "", ledger_item_path(d.ledger_item), class: "stretched-link", data: ledger_item_popover_data(d.ledger_item, title: transfer_popover_title) %>
                 <% end %>
               </td>
