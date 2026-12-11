@@ -19,6 +19,9 @@
       <% end %>
       <%= "from #{@event.name}" if @event && @use_user_nav %> for
     </span>
+    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && policy(wire).track? %>
+      <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
+    <% end %>
     <% if @report.reviewer.present? && @report.submitted? %>
       <span class="ml0 badge bg-<%= @report.status_color %>">Review requested from <%= @report.reviewer.initial_name %></span>
     <% else %>
@@ -161,7 +164,7 @@
     <%= MarkdownService.instance.render(@report.invite_message) %>
     <section class="card__banner card__banner--bottom card__darker pt2 pb2">
       <p class="muted mt0 mb0">
-        Message from <%= @report.event.name %>
+        Message from <%= @report.event&.name || @report.inviter&.name || "HCB" %>
       </p>
     </section>
   </article>
@@ -186,7 +189,7 @@
       </p>
       <% if @report.maximum_amount_cents %>
         <p>
-          <%= @event.name %> has restricted this report to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
+          <%= @event ? "#{@event.name} has restricted this report" : "This report has been restricted" %> to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
         </p>
       <% end %>
 

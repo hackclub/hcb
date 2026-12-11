@@ -43,7 +43,7 @@ class StaticPagesController < ApplicationController
     @invite_requests = @service.invite_requests
     @applications = @service.applications
 
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    if viewing_all_activities?
       @activities = PublicActivity::Activity.all.order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
       @activities = PublicActivity::Activity.for_user(current_user).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
