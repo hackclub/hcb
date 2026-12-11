@@ -66,9 +66,16 @@ class LegalEntity
         existing = @replacing&.details
         return attrs unless existing.is_a?(details_class)
 
+        restored = []
         attrs.each do |field, value|
-          attrs[field] = existing.public_send(field) if value.to_s.include?("•")
+          next unless value.to_s.include?("•")
+
+          attrs[field] = existing.public_send(field)
+          restored << field.to_sym
         end
+        # Lets the form keep these masked if the save fails: they are the stored
+        # values, not something the user just typed.
+        attrs[:restored_fields] = restored if details_class.method_defined?(:restored_fields=)
         attrs
       end
 

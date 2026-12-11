@@ -11,6 +11,7 @@
 #  address_line2       :text
 #  address_postal_code :text             not null
 #  address_state       :text             not null
+#  recipient_name      :string
 #  created_at          :datetime         not null
 #  updated_at          :datetime         not null
 #
@@ -24,6 +25,10 @@ class LegalEntity
       validates :address_postal_code, format: { with: /\A\d{5}(?:[-\s]\d{4})?\z/, message: "This isn't a valid ZIP code." }
       attribute :address_country, :text, default: "US"
 
+      # Overrides the legal entity's name on the check when present.
+      normalizes :recipient_name, with: ->(name) { name.squish.presence }
+      validates :recipient_name, length: { maximum: 250 }
+
       validate do
         combined_length = [address_line1, address_line2].filter(&:present?).sum(&:length)
 
@@ -33,7 +38,7 @@ class LegalEntity
       end
 
       def self.permitted_attributes
-        [:address_line1, :address_line2, :address_city, :address_state, :address_postal_code, :address_country]
+        [:address_line1, :address_line2, :address_city, :address_state, :address_postal_code, :address_country, :recipient_name]
       end
 
       def kind
@@ -83,7 +88,7 @@ class LegalEntity
           amount:,
           memo: memo&.slice(0...40),
           payment_for:,
-          recipient_name:,
+          recipient_name: self.recipient_name.presence || recipient_name, # the saved name wins over the caller's
           recipient_email:,
           user:,
           send_email_notification:,
