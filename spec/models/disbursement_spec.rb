@@ -289,6 +289,16 @@ RSpec.describe Disbursement, type: :model do
       expect(disbursement.errors[:amount]).to include("must match the selected transaction total. Review your selection and try again.")
     end
 
+    it "does not allow a fee on a repayment" do
+      disbursement = build(:disbursement, transfer_type: "repayment", should_charge_fee: true)
+      expect(disbursement).not_to be_valid
+      expect(disbursement.errors[:should_charge_fee]).to include("can't be charged on a repayment")
+
+      disbursement.transfer_type = "transfer"
+      disbursement.valid?
+      expect(disbursement.errors[:should_charge_fee]).to be_empty
+    end
+
     describe "events_are_different" do
       it "does not allow same source and destination event" do
         event = create(:event)
@@ -595,8 +605,8 @@ RSpec.describe Disbursement, type: :model do
         expect(disbursement.state).to eq(:info)
       end
 
-      it "returns :muted when reviewing" do
-        expect(disbursement.state).to eq(:muted)
+      it "returns :info when reviewing" do
+        expect(disbursement.state).to eq(:info)
       end
     end
 
@@ -967,6 +977,54 @@ RSpec.describe Disbursement, type: :model do
         expect(disbursement.state).to eq(:success)
         expect(disbursement.state_text).to eq("fulfilled")
       end
+    end
+  end
+
+  describe "ledgers" do
+    let(:event) { create(:event) }
+    let(:card_grant) do
+      add_balance_to_event(event)
+      create(:card_grant, event:)
+    end
+
+    it "writes both organizations' ledgers on a transfer between them" do
+      disbursement.reload
+
+      expect(disbursement.source_ledger).to eq(disbursement.source_event.ledger)
+      expect(disbursement.destination_ledger).to eq(disbursement.destination_event.ledger)
+    end
+
+    it "writes the card grant's ledger as the destination of a top-up" do
+      topup = create(:disbursement, source_event: event, event:, destination_subledger: card_grant.subledger).reload
+
+      expect(topup.source_ledger).to eq(event.ledger)
+      expect(topup.destination_ledger).to eq(card_grant.ledger)
+    end
+
+    it "writes the card grant's ledger as the source of a withdrawal" do
+      withdrawal = create(:disbursement, source_event: event, event:, source_subledger: card_grant.subledger).reload
+
+      expect(withdrawal.source_ledger).to eq(card_grant.ledger)
+      expect(withdrawal.destination_ledger).to eq(event.ledger)
+    end
+
+    it "is invalid for a subledger without a card grant" do
+      subledger = event.subledgers.create!
+      transfer = build(:disbursement, source_event: event, event:, destination_subledger: subledger)
+
+      expect(transfer).not_to be_valid
+      expect(transfer.errors[:destination_ledger]).to include("must exist")
+    end
+
+    it "rewrites the destination ledger when the destination event changes" do
+      source_ledger = disbursement.source_ledger
+      new_destination = create(:event)
+
+      disbursement.update!(event: new_destination)
+      disbursement.reload
+
+      expect(disbursement.destination_ledger).to eq(new_destination.ledger)
+      expect(disbursement.source_ledger).to eq(source_ledger)
     end
   end
 end

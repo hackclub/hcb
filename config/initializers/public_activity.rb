@@ -18,7 +18,7 @@ class PublicActivity::Activity
     preload(
       :recipient,
       owner: { profile_picture_attachment: :blob },
-      trackable: [:event, :commentable, { canonical_pending_transaction: :local_hcb_code }]
+      trackable: [:event, :ledger_item, { commentable: :ledger_item }, { canonical_pending_transaction: { ledger_item: [:linked_object, { primary_ledger: :event }] } }]
     )
   }
 
@@ -72,8 +72,10 @@ class PublicActivity::Activity
         end
       end
 
-      User.admin.each do |user|
-        streams << [user, "activities"]
+      # Every auditor-role user can switch the feed to "everyone", so each of
+      # them needs the firehose stream, not only admins.
+      User.auditor.each do |user|
+        streams << [user, "admin_activities"]
       end
 
       streams.uniq.each do |stream|

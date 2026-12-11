@@ -1,4 +1,4 @@
-<%# locals: (form:, user:, payout_method:, editing: nil, embedded: false, title: "How would you like to be reimbursed?", required: false, initial_wire_country: (payout_method.recipient_country.to_s if payout_method.is_a?(LegalEntity::PayoutMethod::Wire)).to_s, initial_wise_currency: payout_method.try(:currency).to_s, initial_wise_account_type: payout_method.try(:account_type).to_s, initial_type: payout_method ? payout_method.class.name : "") %>
+<%# locals: (form:, user:, payout_method:, editing: nil, embedded: false, title: "How would you like to be reimbursed?", attempted: nil, required: false, initial_wire_country: (payout_method.recipient_country.to_s if payout_method.is_a?(LegalEntity::PayoutMethod::Wire)).to_s, initial_wise_currency: payout_method.try(:currency).to_s, initial_wise_account_type: payout_method.try(:account_type).to_s, initial_type: payout_method ? payout_method.class.name : "") %>
 <%# herb:slots client %>
 <%# herb:state (selected_payout_method_type: initial_type, selected_recipient_country: initial_wire_country, selected_currency: initial_wise_currency, selected_account_type: initial_wise_account_type) %>
 <% pm_is = ->(klass) { payout_method.instance_of?(klass) } %>
@@ -20,7 +20,7 @@
 
 <div class="field" hidden="<%= selected_payout_method_type.blank? %>">
   <%= form.label :payout_method_name, "Nickname (optional)" %>
-  <%= form.text_field :payout_method_name, value: editing&.name, placeholder: "e.g. My Chase Bank Account", maxlength: 100 %>
+  <%= form.text_field :payout_method_name, value: (editing || attempted)&.name, placeholder: "e.g. My Chase Bank Account", maxlength: 100 %>
   <span class="muted">Give this method a name to tell it apart from your others.</span>
 </div>
 

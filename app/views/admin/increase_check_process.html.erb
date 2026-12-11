@@ -29,6 +29,12 @@
           <td style="text-align: right;">Sent To:</td>
           <td><%= @check.recipient_name %></td>
         </tr>
+        <% if @check.recipient_company.present? %>
+          <tr>
+            <td style="text-align: right;">Company:</td>
+            <td><%= @check.recipient_company %></td>
+          </tr>
+        <% end %>
         <tr>
           <td style="text-align: right;">Addressed To:</td>
           <td><%= @check.address %></td>
@@ -92,6 +98,8 @@
 
   <div>
     <h3>Process</h3>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @check %>
 
     <% if @check.pending? %>
       <fieldset class="p-4">

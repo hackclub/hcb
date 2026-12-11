@@ -373,48 +373,6 @@ module EventsHelper
     end
   end
 
-  def humanize_audit_log_value(field, value)
-
-    if field == "point_of_contact_id"
-      return User.find(value).email
-    end
-
-    if field == "maximum_amount_cents"
-      return render_money(value.to_s)
-    end
-
-    if field == "event_id"
-      return Event.find(value).name
-    end
-
-    if field == "reviewer_id"
-      return User.find(value).name
-    end
-
-    return "Yes" if value == true
-    return "No" if value == false
-
-    if field.ends_with?("_at")
-      begin
-        return local_time(value)
-      rescue
-        return value
-      end
-    end
-
-    return value
-  end
-
-  def render_audit_log_field(field)
-    field.delete_suffix("_cents").humanize
-  end
-
-  def render_audit_log_value(field, value, color:)
-    return tag.span "unset", class: "muted" if value.nil? || value.try(:empty?)
-
-    return tag.span humanize_audit_log_value(field, value), class: color
-  end
-
   def show_org_switcher?
     signed_in? && current_user.events.not_hidden.count > 1
   end
@@ -458,6 +416,10 @@ module EventsHelper
         validate_amount_range(opt[:key_base], params)
       end
     end
+  end
+
+  def hq_without_reader_access?(event)
+    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, event, :reader)
   end
 
   def auto_discover_feed(event)

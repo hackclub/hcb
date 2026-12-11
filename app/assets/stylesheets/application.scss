@@ -84,7 +84,7 @@ a {
   transition: color 0.125s ease-in-out;
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: map-get($palette, slate);
   }
 }
@@ -133,15 +133,13 @@ table {
 
 tr,
 .visual-table-row {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.0625);
-  border-bottom-width: 0.5px;
+  border-bottom: 0.5px solid var(--table-border);
 
   a {
     color: map-get($palette, slate);
   }
 
   thead & {
-    border-bottom: 2px solid rgba(0, 0, 0, 0.05);
     background-color: rgba(0, 0, 0, 0.01);
   }
 }
@@ -281,10 +279,6 @@ svg {
 
 action {
   cursor: pointer;
-
-  &:focus {
-    outline: 1;
-  }
 }
 
 details {
@@ -373,6 +367,7 @@ summary {
 @import 'components/sweetalert';
 @import 'components/dual_range_slider';
 @import 'components/integrations';
+@import 'components/wire_tracking';
 
 .turbo-progress-bar {
   height: 0.25rem;
@@ -581,7 +576,9 @@ summary {
 
 @layer base {
   pre,
-  code {
+  code,
+  kbd,
+  samp {
     @apply font-mono;
   }
 }
@@ -777,6 +774,7 @@ summary {
   .arrow-head {
     fill: #aaa;
   }
+  // An outline would box the whole link; the node itself takes the ring.
   a {
     outline: none;
     &:hover .node-rect {
@@ -786,12 +784,13 @@ summary {
     &:hover .root-rect {
       fill: #d42f47;
     }
-    &:focus .node-rect {
+    &:focus-visible .node-rect {
       fill: #f0f0f0;
-      stroke: #ec3750;
     }
-    &:focus .root-rect {
-      stroke: #ff8896;
+    &:focus-visible .node-rect,
+    &:focus-visible .root-rect {
+      stroke: var(--focus-ring-color);
+      stroke-width: var(--focus-ring-width);
     }
     &:active .node-rect {
       fill: #e0e0e0;
@@ -864,12 +863,8 @@ summary {
       &:hover .root-rect {
         fill: #d42f47;
       }
-      &:focus .node-rect {
+      &:focus-visible .node-rect {
         fill: #3a3a40;
-        stroke: #ec3750;
-      }
-      &:focus .root-rect {
-        stroke: #ff8896;
       }
       &:active .node-rect {
         fill: #1a1a1f;
