@@ -8,6 +8,12 @@ class StripeCard
       cards = StripeCard.where.not(stripe_status: %w[canceled deleted]).where.not(stripe_id: nil).where.missing(:card_grant)
 
       cards.where("(stripe_exp_year, stripe_exp_month) < (?, ?)", today.year, today.month).find_each do |card|
+        # Deliberately left frozen. Canceling a card ends its freeze
+        # (StripeCard#effective_frozen_by ignores canceled cards), which would
+        # let the cardholder order an unfrozen replacement through
+        # StripeCardPolicy#replace_expired?. The card can't be used once it's
+        # expired anyway, so the freeze is kept. This also means a frozen card
+        # never gets the expired email.
         next if card.frozen?
 
         card.cancel!(cancellation_reason: :expired)
