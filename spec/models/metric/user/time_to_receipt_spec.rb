@@ -65,4 +65,40 @@ RSpec.describe Metric::User::TimeToReceipt do
 
     expect(described_class.new(subject: user).calculate).to eq(1.hour.to_i)
   end
+
+  it "rounds to a whole integer of seconds and stores it as a JSON number" do
+    first = hcb_code
+    attach_receipt_to(first.ledger_item, user:, created_at: created_at + 10.seconds)
+    belongs_to!(first, user)
+
+    second = hcb_code
+    attach_receipt_to(second.ledger_item, user:, created_at: created_at + 11.seconds)
+    belongs_to!(second, user)
+
+    third = hcb_code
+    attach_receipt_to(third.ledger_item, user:, created_at: created_at + 11.seconds)
+    belongs_to!(third, user)
+
+    metric = described_class.from(user).reload
+    expect(metric.metric).to eq(11)
+    expect(metric.metric).to be_an(Integer)
+  end
+
+  it "rounds negative averages to a whole integer when receipts were uploaded before the transaction" do
+    first = hcb_code
+    attach_receipt_to(first.ledger_item, user:, created_at: created_at - 10.seconds)
+    belongs_to!(first, user)
+
+    second = hcb_code
+    attach_receipt_to(second.ledger_item, user:, created_at: created_at - 11.seconds)
+    belongs_to!(second, user)
+
+    third = hcb_code
+    attach_receipt_to(third.ledger_item, user:, created_at: created_at - 11.seconds)
+    belongs_to!(third, user)
+
+    metric = described_class.from(user).reload
+    expect(metric.metric).to eq(-11)
+    expect(metric.metric).to be_an(Integer)
+  end
 end
