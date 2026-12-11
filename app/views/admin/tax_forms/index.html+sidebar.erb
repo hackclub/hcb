@@ -5,7 +5,7 @@
     <%= render "events/filters/search", form: %>
     <%= form.select :state, Tax::Form.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
     <%= form.select :form_type, Tax::Form.form_types.keys, { include_blank: "All form types", selected: @form_type } %>
-    <%= render "admin/filters/actions", form:, collection: @tax_forms %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

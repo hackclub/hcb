@@ -21,36 +21,58 @@
   text-decoration: none;
 }
 
-// Visually hidden until focused, so keyboard users can jump past the chrome.
+// Every focusable thing gets the same ring when focused from the keyboard.
+// Components only change where it sits (see the `focus-ring` mixin), never
+// its colour or weight, and never remove it without drawing it elsewhere.
+:focus-visible {
+  @include focus-ring;
+}
+
+// The ring's colour, width and offset at rest (invisible, as there's no outline
+// style), so components with `transition: all` don't animate the ring in from
+// black and 0px when focus arrives. Zero specificity: any component rule wins.
+:where(*) {
+  outline-color: var(--focus-ring-color);
+  outline-width: var(--focus-ring-width);
+  outline-offset: var(--focus-ring-offset);
+}
+
+// "Skip to content": the first thing Tab reaches on pages with a sidebar.
+// Off-screen until focused, then it drops in at the top left, over the
+// sidebar, so keyboard users can jump straight past the navigation.
 .skip-to-main {
-  position: absolute;
-  left: -999px;
-  top: auto;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  z-index: -999;
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 10000;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-lg);
+  font-weight: 600;
+  text-decoration: none;
+  color: $black;
+  background-color: $white;
+  box-shadow: var(--shadow-menu);
+  transform: translateY(calc(-100% - 1rem));
 
-  &:focus,
-  &:active {
+  &:focus {
+    transform: none;
     color: $black;
-    background-color: $white;
-    left: auto;
-    top: auto;
-    width: 30%;
-    height: auto;
-    margin: 10px 35%;
-    padding: 5px;
-    border-radius: var(--radius-2xl);
-    text-align: center;
-    z-index: 999;
   }
 
-  html[data-dark='true'] &:focus,
-  html[data-dark='true'] &:active {
+  html[data-dark='true'] & {
     color: $smoke;
-    background-color: $dark;
+    background-color: $darkless;
   }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+// Where the skip link lands. It takes focus so the next Tab continues from the
+// page content, but it's not a control, so it doesn't draw the ring.
+.skip-target:focus {
+  outline: none;
 }
 
 .medium {
@@ -171,7 +193,7 @@ $shades: (
     color: if($name == muted, var(--muted-text), $value);
   }
   a.#{'' + $name}:hover,
-  a.#{'' + $name}:focus {
+  a.#{'' + $name}:focus-visible {
     color: if($name == muted, var(--muted-text-hover), darken($value, 10%));
   }
 

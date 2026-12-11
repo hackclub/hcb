@@ -6,7 +6,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :include_archived, label: "Include archived", checked: @include_archived %>
-    <%= render "admin/filters/actions", form:, collection: @applications %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
