@@ -713,6 +713,16 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(expense.category.slug).to eq("food-fun")
     end
 
+    it "leaves a manual category, and its mapping, alone" do
+      TransactionCategoryService.new(model: expense).set!(slug: "venue", assignment_strategy: "manual")
+
+      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
+
+      expect(expense.reload.category_mapping).to be_manual
+      expect(expense.category.slug).to eq("venue")
+      expect(categories(disbursement)).to eq(["venue", "venue"])
+    end
+
     it "leaves an uncategorized expense, and the transfer, uncategorized" do
       uncategorized = create(:canonical_transaction, event: destination_event, amount_cents: -100_00)
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [uncategorized.ledger_item.id])
@@ -731,6 +741,16 @@ RSpec.describe DisbursementService::Create, "transfer types" do
 
       expect(expense.reload.category.slug).to eq("food-fun")
       expect(expense.category_mapping).to be_automatic
+    end
+
+    it "leaves an expense already under the old Repayment category alone when the repayment is rejected" do
+      TransactionCategoryService.new(model: expense).set!(slug: Repayment::CATEGORY_SLUG, assignment_strategy: "manual")
+      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
+
+      disbursement.mark_rejected!(create(:user, :make_admin))
+
+      expect(expense.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
+      expect(expense.category_mapping).to be_manual
     end
   end
 end

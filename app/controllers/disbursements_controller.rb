@@ -305,6 +305,7 @@ class DisbursementsController < ApplicationController
     end
 
     if Repayment.repaying_transfers.exists?(@disbursement.id) && updates.present?
+      # A repayment's two sides share one category, so either side's param sets both.
       slug = updates.values.first&.slug
       ledger_item = @disbursement.incoming_disbursement&.ledger_item || @disbursement.outgoing_disbursement&.ledger_item
       if ledger_item

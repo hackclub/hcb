@@ -169,27 +169,15 @@ class Repayment < ApplicationRecord
     disbursement&.destination_event || repaying_ledger_item&.primary_ledger&.event
   end
 
-  # A transfer's incoming side is categorized when it's created, so only a
-  # repaying ledger item has transactions to categorize here.
-  def repaying_transactions = transactions_of(repaying_ledger_item)
-
   # The transfer whose incoming side was marked as the repayment, if any.
   def repaying_transfer
     repaying_ledger_item.linked_object.disbursement if repaying_ledger_item&.linked_object_type == "Disbursement::Incoming"
   end
 
-  # The sending organization's side of that transfer, which takes on the
-  # expense's category (see Allocation).
-  def sender_transactions = transactions_of(repaying_transfer&.outgoing_disbursement&.ledger_item)
-
+  # The repaying side, and anything already linked to either side, takes the
+  # repaid expenses' category: none if they have none or differ (see Chain).
   def apply_categories!
-    slug = repaid_category_slug
-    (repaying_transactions + sender_transactions).each do |transaction|
-      TransactionCategoryService.new(model: transaction).set!(slug:, assignment_strategy: "manual")
-    end
-
-    category = TransactionCategory.find_or_create_by!(slug:) if slug
-    repaying_transfer&.update_columns(source_transaction_category_id: category&.id, destination_transaction_category_id: category&.id)
+    Chain.new(allocations.first.repaid_ledger_item).set_category!(slug: repaid_category_slug)
   end
 
   def repaid_category_slug
@@ -204,15 +192,6 @@ class Repayment < ApplicationRecord
   end
 
   private
-
-  def transactions_of(ledger_item)
-    return [] if ledger_item.nil?
-
-    [
-      *ledger_item.canonical_transactions.includes(category_mapping: :category),
-      *ledger_item.canonical_pending_transactions.includes(category_mapping: :category)
-    ]
-  end
 
   def funded_by_a_disbursement_or_a_ledger_item
     errors.add(:base, "must be funded by either a transfer or a transaction") unless disbursement.present? ^ repaying_ledger_item.present?

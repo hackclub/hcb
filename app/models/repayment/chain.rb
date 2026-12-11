@@ -14,7 +14,7 @@ class Repayment
     # Sets the category on the transaction and, if its ledger item is in a
     # chain, on every transaction in the chain.
     def self.set_category!(transaction, slug:, assignment_strategy: "manual")
-      chain = new(transaction.ledger_item) if transaction.ledger_item
+      chain = transaction.ledger_item && new(transaction.ledger_item)
       if chain&.linked?
         chain.set_category!(slug:, assignment_strategy:)
       else
@@ -86,6 +86,9 @@ class Repayment
     def set_category!(slug:, assignment_strategy: "manual")
       ActiveRecord::Base.transaction do
         transactions.each do |transaction|
+          # Already on the category, e.g. the expense a new repayment takes it from: its mapping stays as is.
+          next if transaction.category&.slug == slug.presence
+
           TransactionCategoryService.new(model: transaction).set!(slug:, assignment_strategy:)
         end
 

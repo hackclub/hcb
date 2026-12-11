@@ -87,6 +87,8 @@ class Repayment
     # Repayments no longer change the repaid transactions' categories, so this
     # only does anything for ones made while they did.
     def revert_categories!
+      return if previous_categories.blank?
+
       repaid_transactions.each do |t|
         mapping = t.category_mapping
         next unless mapping&.category&.slug == Repayment::CATEGORY_SLUG
