@@ -391,6 +391,36 @@
   filter: none;
 }
 
+// A file dragged over a restricted drop zone (file-drop adds `.dropzone` to the
+// form): tint the whole sheet, torn edge included, and outline it in the
+// primary colour, instead of the generic marching border, which draws a
+// square box behind the rounded paper
+.dropzone.my-inbox-dropzone > div:has(> .receipt-ticket) {
+  animation: none;
+  background-image: none;
+}
+
+.dropzone .receipt-ticket {
+  --paper: #{mix(map-get($palette, primary), $white, 6%)};
+  --paper-edge: #{map-get($palette, primary)};
+
+  [data-dark='true'] & {
+    --paper: #{mix(map-get($palette, primary), #252429, 12%)};
+    --paper-edge: #{map-get($palette, primary)};
+  }
+
+  .receipt-ticket__icon {
+    color: $white;
+    background-color: map-get($palette, primary);
+    transform: scale(1.08);
+  }
+
+  // The file isn't over these; keep them from reacting to the drag
+  .receipt-ticket__stub {
+    pointer-events: none;
+  }
+}
+
 .receipt-ticket__main {
   display: flex;
   flex: 1;
