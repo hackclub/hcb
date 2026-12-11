@@ -87,11 +87,11 @@
                               required: true,
                               disabled: !can_upload,
                               class: "sr-only",
-                              accept: "image/*,image/heic,.pdf",
+                              accept: "image/*,image/heic,.pdf#{",.csv" if auditor_signed_in?}",
                               direct_upload: true,
                               data: {
                                 "file-drop-target" => "fileInput",
-                                "action"           => "change->file-drop#checkSize change->form#submit"
+                                "action"           => "change->file-drop#checkType change->file-drop#checkSize change->form#submit"
                               } %>
           <%# No `capture` attribute, so phones offer the camera, photo library and files %>
           <%= form.label file_field_id,
