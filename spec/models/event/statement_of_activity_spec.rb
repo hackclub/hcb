@@ -541,13 +541,14 @@ RSpec.describe Event::StatementOfActivity do
         user = create(:user)
         create(:organizer_position, user:, event: event_a, role: :manager)
         create(:organizer_position, user:, event: event_b, role: :member)
-        # The sender's side takes the expense's category, the recipient's becomes a repayment.
+        # Both sides take the expense's category, so the three net to one expense under it.
         RepaymentService::Mark.new(ledger_item: incoming.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: user).run
 
         instance = described_class.new(group, start_date_param: "1970-01-01")
         result = instance.transactions_by_category
 
-        expect(result[supplies]).to eq([outgoing])
+        expect(result[supplies]).to contain_exactly(expense, outgoing, incoming)
+        expect(instance.category_totals["project-supplies"]).to eq(-10_00)
         expect(result).not_to have_key(described_class::INTRA_ORG_TRANSFER)
         expect(instance.total_revenue).to eq(0)
         expect(instance.total_expense).to eq(-10_00)

@@ -77,7 +77,11 @@ module DisbursementService
             end
           end
           disbursement.save!
-          disbursement.repayment&.allocations&.each(&:apply_categories!)
+          # An admin's override replaces the repaid expenses' category across
+          # their chains, so they stay on one category with the transfer.
+          if disbursement.repayment && repayment_category_override.present?
+            @repaid_ledger_items.each { |item| Repayment::Chain.new(item).set_category!(slug: repayment_category_override) }
+          end
 
           # 1. Create the raw pending transactions
           rpodt = ::PendingTransactionEngine::RawPendingOutgoingDisbursementTransactionService::Disbursement::ImportSingle.new(disbursement:).run
@@ -163,6 +167,12 @@ module DisbursementService
       raise UserError, "Choose the transactions you're repaying." if @transfer_type == "repayment" && @repaid_ledger_items.empty?
       raise UserError, "Only repayments can repay transactions." if @transfer_type != "repayment" && @repaid_ledger_items.any?
 
+      if @transfer_type == "repayment"
+        overrides = [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank
+        raise UserError, "A repayment's two sides share one category." if overrides.uniq.size > 1
+        raise UserError, "#{source_event.name} can't repay transactions it's already part of repaying." if Repayment.circular?(source_event, @repaid_ledger_items)
+      end
+
       if @transfer_type == "payment"
         # Admins can pick any category, or set each side with the overrides.
         categorized = if requested_by&.admin?
@@ -179,26 +189,37 @@ module DisbursementService
     # An explicit slug (from admins, or HCB-created transfers like card grants)
     # wins over the one implied by the transfer type.
     def source_transaction_category_slug
+      return repayment_category_slug if @transfer_type == "repayment"
       return @source_transaction_category_slug if @source_transaction_category_slug.present?
 
       case @transfer_type
       when "transfer" then "internal-transfer"
       when "payment" then @payment_category_slug
-      # A transfer has one category, so only inherit a shared expense category.
-      when "repayment"
-        slugs = @repaid_ledger_items.map { |item| Repayment::Allocation.new(repaid_ledger_item: item).repaid_category&.slug }.uniq
-        slugs.first if slugs.size == 1
       end
     end
 
     def destination_transaction_category_slug
+      return repayment_category_slug if @transfer_type == "repayment"
       return @destination_transaction_category_slug if @destination_transaction_category_slug.present?
 
       case @transfer_type
       when "transfer" then "internal-transfer"
-      when "repayment" then Repayment::CATEGORY_SLUG
       when "payment" then @payment_category_slug
       end
+    end
+
+    # Both sides of a repayment take the repaid transactions' category, or none
+    # if they have none or differ (a transfer has one category), unless an
+    # admin overrode it.
+    def repayment_category_slug
+      return repayment_category_override if repayment_category_override.present?
+
+      slugs = @repaid_ledger_items.map { |item| Repayment::Allocation.new(repaid_ledger_item: item).repaid_category&.slug }.uniq
+      slugs.first if slugs.size == 1
+    end
+
+    def repayment_category_override
+      [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank.first
     end
 
     def source_transaction_category

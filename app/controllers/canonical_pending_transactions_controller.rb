@@ -34,9 +34,7 @@ class CanonicalPendingTransactionsController < ApplicationController
 
     slug = params.dig(:canonical_pending_transaction, :category_slug)
 
-    TransactionCategoryService
-      .new(model: @canonical_pending_transaction)
-      .set!(slug:, assignment_strategy: "manual")
+    Repayment::Chain.set_category!(@canonical_pending_transaction, slug:)
 
     message = "Transaction category was successfully updated."
 

@@ -20,10 +20,13 @@
     <%= hidden_field_tag("context", "admin") %>
   <% end %>
 
+  <%# Repayment is hidden, but stays an option on transactions still under it, so the form shows it %>
+  <% definitions = TransactionCategory::Definition.selectable.values %>
+  <% definitions << model.category.definition if model.category&.slug == Repayment::CATEGORY_SLUG %>
   <%= select_tag(
         f.field_name(:category_slug),
         options_for_select(
-          TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] },
+          definitions.map { |d| [d.label, d.slug] },
           model.category&.slug,
         ),
         include_blank: "None",

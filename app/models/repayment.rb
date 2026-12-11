@@ -32,8 +32,9 @@
 #  repayments_disbursement_or_repaying_ledger_item  (num_nonnulls(disbursement_id, repaying_ledger_item_id) = 1)
 #
 class Repayment < ApplicationRecord
-  # Both sides on the recipient's ledger reduce expenses instead of counting
-  # the incoming repayment as revenue.
+  # Repayments used to be categorized as this. Now a repayment takes the
+  # category of what it repays (see Repayment::Chain), so it's hidden from
+  # category pickers until the transactions still under it are migrated.
   CATEGORY_SLUG = "repayment"
 
   # Besides bank deposits with no linked object, the money in that could be
@@ -64,6 +65,7 @@ class Repayment < ApplicationRecord
   # only checked when the repayment is made.
   validate :repaying_transaction_is_money_in_on_the_same_ledger, on: :create, if: :repaying_ledger_item
   validate :allocations_match_repaying_amount, on: :create, if: :repaying_ledger_item
+  validate :not_circular, on: :create
 
   def self.received_ledger_items
     live = not_failed
@@ -111,12 +113,29 @@ class Repayment < ApplicationRecord
          .not_likely_account_verification_related
   end
 
+  # Transfers that repaid something, either sent as a repayment or marked as
+  # one afterwards (through their incoming side).
+  def self.repaying_transfers
+    live = not_failed
+    marked = Ledger::Item.where(linked_object_type: "Disbursement::Incoming", id: live.select(:repaying_ledger_item_id)).select(:linked_object_id)
+    Disbursement.where(id: live.select(:disbursement_id)).or(Disbursement.where(id: marked))
+  end
+
   # An outgoing transfer is linked through its incoming side, the money in on
-  # the recipient's ledger. Nil until the transfer has been sent.
+  # the recipient's ledger. Nil until the transfer has been sent. An outgoing
+  # repayment transfer is an expense of the sender's that can be repaid in
+  # turn, so it's linked itself.
   def self.markable_item(ledger_item)
     return ledger_item unless ledger_item.linked_object_type == "Disbursement::Outgoing"
+    return ledger_item if repaying_transfers.exists?(ledger_item.linked_object_id)
 
     ledger_item.linked_object.disbursement.incoming_disbursement.ledger_item
+  end
+
+  def self.circular?(sender_event, repaid_ledger_items)
+    return false if sender_event.nil?
+
+    repaid_ledger_items.any? { |item| Chain.upstream_events(item).include?(sender_event) }
   end
 
   # Money in that hasn't already been marked as repaying something.
@@ -150,33 +169,29 @@ class Repayment < ApplicationRecord
     disbursement&.destination_event || repaying_ledger_item&.primary_ledger&.event
   end
 
-  # A transfer's incoming side is categorized when it's created, so only a
-  # repaying ledger item has transactions to categorize here.
-  def repaying_transactions = transactions_of(repaying_ledger_item)
-
   # The transfer whose incoming side was marked as the repayment, if any.
   def repaying_transfer
     repaying_ledger_item.linked_object.disbursement if repaying_ledger_item&.linked_object_type == "Disbursement::Incoming"
   end
 
-  # The sending organization's side of that transfer, which takes on the
-  # expense's category (see Allocation).
-  def sender_transactions = transactions_of(repaying_transfer&.outgoing_disbursement&.ledger_item)
+  # The repaying side, and anything already linked to either side, takes the
+  # repaid expenses' category: none if they have none or differ (see Chain).
+  def apply_categories!
+    Chain.new(allocations.first.repaid_ledger_item).set_category!(slug: repaid_category_slug)
+  end
 
+  def repaid_category_slug
+    slugs = allocations.map { |allocation| allocation.repaid_category&.slug }.uniq
+    slugs.first if slugs.size == 1
+  end
+
+  # Only for repayments made while they were categorized as Repayment, which
+  # changed the repaid expenses' categories.
   def revert_categories!
     allocations.each(&:revert_categories!)
   end
 
   private
-
-  def transactions_of(ledger_item)
-    return [] if ledger_item.nil?
-
-    [
-      *ledger_item.canonical_transactions.includes(category_mapping: :category),
-      *ledger_item.canonical_pending_transactions.includes(category_mapping: :category)
-    ]
-  end
 
   def funded_by_a_disbursement_or_a_ledger_item
     errors.add(:base, "must be funded by either a transfer or a transaction") unless disbursement.present? ^ repaying_ledger_item.present?
@@ -194,6 +209,13 @@ class Repayment < ApplicationRecord
     unless allocations.sum { |allocation| allocation.amount_cents.to_i } == repaying_ledger_item.amount_cents
       errors.add(:allocations, "must add up to the amount of the repaying transaction")
     end
+  end
+
+  def not_circular
+    transfer = disbursement || repaying_transfer
+    return unless Repayment.circular?(transfer&.source_event, allocations.map(&:repaid_ledger_item).compact)
+
+    errors.add(:base, "#{transfer.source_event.name} can't repay transactions it's already part of repaying")
   end
 
   # The disbursement checks that the allocations add up to its amount.

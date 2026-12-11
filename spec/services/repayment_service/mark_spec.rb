@@ -32,11 +32,11 @@ RSpec.describe RepaymentService::Mark do
     expect(repayment.repaying_ledger_item).to eq(income.ledger_item)
   end
 
-  it "categorizes both sides as a repayment" do
+  it "gives the income the expense's category, leaving the expense's alone" do
     mark(income, expense)
 
-    expect(expense.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
-    expect(income.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
+    expect(expense.reload.category.slug).to eq("food-fun")
+    expect(income.reload.category.slug).to eq("food-fun")
   end
 
   it "won't match two expenses" do
@@ -71,13 +71,13 @@ RSpec.describe RepaymentService::Mark do
 
     before { outgoing }
 
-    it "gives the sender's side the expense's category" do
+    it "gives both sides of the transfer the expense's category" do
       create(:organizer_position, user:, event: sender, role: :manager)
       create(:organizer_position, user:, event:, role: :member)
 
       mark(income, expense)
 
-      expect(income.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
+      expect(income.reload.category.slug).to eq("food-fun")
       expect(outgoing.reload.category.slug).to eq("food-fun")
     end
 
@@ -128,7 +128,7 @@ RSpec.describe RepaymentService::Mark do
     end
 
     # A payment sent in place of a repayment should be fixable like a plain transfer (#15894).
-    it "marks a deposited payment like a transfer, giving the sender's side the expense's category" do
+    it "marks a deposited payment like a transfer, giving both sides the expense's category" do
       create(:organizer_position, user:, event: sender, role: :manager)
       create(:organizer_position, user:, event:, role: :member)
       transfer.update_columns(transfer_type: "payment")
@@ -137,7 +137,7 @@ RSpec.describe RepaymentService::Mark do
 
       mark(income, expense)
 
-      expect(income.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
+      expect(income.reload.category.slug).to eq("food-fun")
       expect(outgoing.reload.category.slug).to eq("food-fun")
     end
 
