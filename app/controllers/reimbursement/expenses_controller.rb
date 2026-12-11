@@ -2,7 +2,9 @@
 
 module Reimbursement
   class ExpensesController < ApplicationController
-    before_action :set_expense, except: [:create]
+    include ComboboxSearchable
+
+    before_action :set_expense, except: [:create, :move_event_search]
 
     def create
       @report = Reimbursement::Report.find(params[:report_id])
@@ -31,6 +33,25 @@ module Reimbursement
 
     def edit
       authorize @expense
+    end
+
+    # Backs the "Create a new report" organization picker on each expense's
+    # "Move expense" form: the organizations the user can start a report in.
+    def move_event_search
+      skip_authorization # only lists the user's own organizations
+
+      q = params[:q].to_s.strip.presence
+      events = current_user.events.not_hidden.filter_demo_mode(false).reorder(:name, :id)
+      if q
+        pattern = "%#{Event.sanitize_sql_like(q)}%"
+        events = events.where("events.name ILIKE :pattern OR events.slug ILIKE :pattern", pattern:)
+      end
+
+      options = combobox_page(events.select(:id, :name, :slug)).map do |event|
+        { value: event.id, label: helpers.combobox_display(event), badge: helpers.combobox_badge(event) }
+      end
+
+      render json: options
     end
 
     def update
