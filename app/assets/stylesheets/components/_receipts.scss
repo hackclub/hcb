@@ -79,87 +79,6 @@
   opacity: 0;
 }
 
-.receipt--pairing,
-.receipt--selected {
-  margin: -10px;
-  padding: 10px;
-  border-radius: 8px;
-  box-sizing: content-box;
-  margin-bottom: -2px;
-
-  background-color: rgba(map-get($palette, ai), 0.2);
-
-  &,
-  &:not(.receipt--pairing) {
-    /* for additional specificity; jank, but better than !important */
-    margin-bottom: -2px;
-  }
-
-  > footer {
-    border-top: none !important;
-  }
-
-  &.receipt--selected {
-    background-color: rgba(#2790e7, 0.4);
-  }
-
-  .receipt__icon--star,
-  .receipt__icon--check {
-    position: absolute;
-    bottom: 10px;
-    right: 10px;
-    box-sizing: content-box;
-    color: #fff;
-    opacity: 1;
-    padding: 8px;
-    line-height: 26px;
-    font-weight: 600;
-    border-radius: 50%;
-    z-index: 1002;
-    font-size: 20px;
-    width: 24px;
-    height: 24px;
-    text-align: center;
-    display: none;
-  }
-
-  &.receipt--pairing.receipt--selected .receipt__icon--star {
-    transform: translateX(calc(0px - 100% - 8px));
-  }
-
-  &.receipt--selected .receipt__icon--check {
-    opacity: 1;
-  }
-
-  .receipt__icon--check {
-    background: #2790e7;
-    display: block;
-    transition: all 0.2s ease-in-out;
-    opacity: 0;
-  }
-
-  &.receipt--pairing .receipt__icon--star {
-    background: map-get($palette, ai);
-    display: block;
-    transform: translateX(0px);
-    transition: all 0.2s ease-in-out;
-  }
-
-  span > img {
-    position: relative;
-    z-index: 1001;
-  }
-
-  span:has(> img) {
-    position: relative;
-    z-index: 1000;
-  }
-}
-
-.receipt--selected.receipt--pairing {
-  // box-shadow: inset 0 0 0 2px rgba($red, 0.8);
-}
-
 .receipt__search {
   position: relative;
 
@@ -171,11 +90,6 @@
     right: 14px;
     transform: translateY(-50%);
   }
-}
-
-.receipt__icon--star,
-.receipt__icon--check {
-  display: none;
 }
 
 .receipt__preview {
@@ -762,6 +676,118 @@ input:focus-visible + .receipt-ticket__main {
   .receipt.receipt--card {
     max-width: none;
     margin: 0 0 var(--tooth);
+  }
+}
+
+// Receipt picker ("Select from Receipt Bin"): the Receipt Bin's cards, each
+// one a toggle (see receipt_select_controller.js)
+.grid.receipt-picker-list {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+  // Room for the selected card's ring and torn edge inside the scrolling modal
+  padding: 2px 2px 0.5rem;
+}
+
+.receipt.receipt--card.receipt--selectable {
+  --ring: #{map-get($palette, info)};
+
+  max-width: none;
+  margin: 0 0 var(--tooth);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.15s ease-out;
+
+  .receipt__preview {
+    height: 140px;
+  }
+
+  // The tick sits where the picker's eye lands: the preview's top-right corner
+  .receipt__check {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    color: transparent;
+    background-color: rgba(255, 255, 255, 0.85);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(0, 0, 0, 0.25),
+      0 1px 3px rgba(0, 0, 0, 0.2);
+    transition:
+      background-color 0.15s ease-out,
+      box-shadow 0.15s ease-out,
+      transform 0.15s ease-out;
+  }
+
+  .receipt__suggested {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem 0.125rem 0.375rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: $white;
+    background-color: map-get($palette, ai);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  }
+
+  // Without a preview, both badges sit in a strip above the details
+  &:not(:has(.receipt__preview)) {
+    padding-top: 2.5rem;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+
+    .receipt__check {
+      box-shadow:
+        inset 0 0 0 1.5px var(--ring),
+        0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+    --paper-edge: var(--ring);
+    filter: drop-shadow(0 0 1px var(--ring)) drop-shadow(0 0 1px var(--ring));
+  }
+
+  &.receipt--selected {
+    --paper: #{mix(map-get($palette, info), $white, 8%)};
+    --paper-edge: var(--ring);
+    // Twice, so the outline reads as a ring that follows the torn edge too
+    filter: drop-shadow(0 0 1px var(--ring)) drop-shadow(0 0 1px var(--ring))
+      drop-shadow(0 4px 10px rgba(map-get($palette, info), 0.25));
+
+    [data-dark='true'] & {
+      --paper: #{mix(map-get($palette, info), #252429, 16%)};
+    }
+
+    .receipt__check {
+      color: $white;
+      background-color: var(--ring);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transform: scale(1.05);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
   }
 }
 

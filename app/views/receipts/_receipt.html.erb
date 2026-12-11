@@ -5,33 +5,27 @@
 
 <%# When a `style` local is given, browsers keep that first `style` attribute and drop the second. %>
 <div id="receipt_<%= receipt.id %>"
-     class="receipt flex flex-col relative mb1 <%= "receipt--pairing" if defined?(pairing) && pairing %> <%= "card receipt--card" unless defined?(selectable) || defined?(hide_info) %>"
+     class="receipt flex flex-col relative mb1 <%= "receipt--pairing" if defined?(pairing) && pairing %> <%= "card receipt--card" unless defined?(hide_info) %> <%= "receipt--selectable" if defined?(selectable) %>"
      <% if defined?(textual_content) %> data-textual-content="<%= j receipt.textual_content %>"<% end %>
      <% if defined?(style) %> style="<%= j style %>"<% end %>
      data-receipt-id="<%= receipt.id %>"
      style="--receipt-size: <%= defined?(size) ? size : 256 %>px;<%= " cursor: pointer;" if defined?(selectable) %>"
-     <% if defined?(selectable) %> data-receipt-select-target="receipt" data-action="click->receipt-select#select"<% end %>>
-
-<% if !defined?(hide_info) && defined?(selectable) %>
-  <span class="mb1 flex items-center">
-    <span>
-      <strong style="overflow-wrap: anywhere;"><%= receipt.file.blob.filename %></strong>
-    </span>
-  </span>
-<% end %>
+     <%# In the picker the whole card is a toggle (receipt-select); the filename is what its search matches %>
+     <% if defined?(selectable) %> data-receipt-select-target="receipt" data-receipt-filename="<%= receipt.file.blob.filename %>" role="button" tabindex="0" aria-pressed="false" data-action="click->receipt-select#select keydown.enter->receipt-select#select:prevent keydown.space->receipt-select#select:prevent"<% end %>>
 
   <% if defined?(selectable) %>
-    <span>
-      <div class="receipt__icon"></div>
-      <span style="display: inline-grid; border-radius: 0.5rem;">
-        <div class="receipt__icon--star tooltipped tooltipped--n" aria-label="Suggested receipt">
-          <%= inline_icon "rep", size: "36", style: "margin: -5px;" %>
-        </div>
-        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: {
-              "receipt-id" => receipt.id
-            } if receipt.preview %>
+    <% if receipt.preview %>
+      <span class="receipt__preview">
+        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: { "receipt-id" => receipt.id } %>
       </span>
-    </span>
+    <% end %>
+    <% if defined?(pairing) && pairing %>
+      <span class="receipt__suggested">
+        <%= inline_icon "rep", size: 16 %>
+        Suggested
+      </span>
+    <% end %>
+    <span class="receipt__check" aria-hidden="true"><%= inline_icon "check-thin", size: 22 %></span>
   <% else %>
     <%# Opens the full receipt in a modal, over the popover too %>
     <% if receipt.preview %>
@@ -58,28 +52,24 @@
     <% timestamp_prefix = added_by_you ? "You added #{"and matched with AI " if receipt.suggested_pairings.accepted.any?}" : "Added " %>
     <% timestamp_suffix = added_by_you || receipt.user.nil? ? "" : " by #{receipt.user.first_name}" %>
 
-    <% if defined?(selectable) %>
-      <footer class="flex items-center flex-row mt1" style="border-top: none;">
-        <%= relative_timestamp receipt.created_at, prefix: timestamp_prefix, suffix: timestamp_suffix, class: "h5" %>
-      </footer>
-    <% else %>
-      <footer class="receipt__info">
-        <div class="receipt__heading">
-          <% filename = receipt.file.blob.filename.to_s %>
-          <%# middle-truncate shortens the name to one line, keeping its end and extension ("belltow…in-2.png") %>
-          <% name_data = { controller: "middle-truncate", middle_truncate_text_value: filename } %>
-          <% if defined?(link_to_file) %>
-            <%= link_to filename, file_path, target: "_blank", class: "receipt__name", title: filename, aria: { label: filename }, data: name_data %>
-          <% else %>
-            <%= tag.span filename, class: "receipt__name", title: filename, data: name_data %>
-          <% end %>
-          <span class="receipt__size"><%= number_to_human_size receipt.file.blob.byte_size %></span>
-        </div>
-        <span class="receipt__meta">
-          <%= relative_timestamp receipt.created_at, prefix: timestamp_prefix, suffix: timestamp_suffix %>
-        </span>
-      </footer>
+    <footer class="receipt__info">
+      <div class="receipt__heading">
+        <% filename = receipt.file.blob.filename.to_s %>
+        <%# middle-truncate shortens the name to one line, keeping its end and extension ("belltow…in-2.png") %>
+        <% name_data = { controller: "middle-truncate", middle_truncate_text_value: filename } %>
+        <% if defined?(link_to_file) %>
+          <%= link_to filename, file_path, target: "_blank", class: "receipt__name", title: filename, aria: { label: filename }, data: name_data %>
+        <% else %>
+          <%= tag.span filename, class: "receipt__name", title: filename, data: name_data %>
+        <% end %>
+        <span class="receipt__size"><%= number_to_human_size receipt.file.blob.byte_size %></span>
+      </div>
+      <span class="receipt__meta">
+        <%= relative_timestamp receipt.created_at, prefix: timestamp_prefix, suffix: timestamp_suffix %>
+      </span>
+    </footer>
 
+    <% unless defined?(selectable) %>
       <%# Pinned to the card's top-right corner %>
       <div class="receipt__actions">
         <% if defined?(show_reimbursements_button) && receipt.receiptable_id == nil && current_user&.events&.any? %>

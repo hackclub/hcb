@@ -124,6 +124,27 @@ RSpec.describe ReceiptsController do
 
   # Receipts are moving onto ledger items (#14106); the controller has to drive
   # the same HCB code specific streams and redirects from either receiptable.
+  describe "#link_modal" do
+    render_views
+
+    it "lists the user's Receipt Bin as selectable cards, searchable by filename" do
+      user = create(:user, :make_admin)
+      create_session(user, verified: true)
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      (receipt, ) = ::ReceiptService::Create.new(uploader: user, attachments: [fixture_file_upload("receipt.png", "image/png")], upload_method: "receipt_center").run!
+
+      get :link_modal, params: { receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }
+
+      expect(response).to be_successful
+      card = Nokogiri::HTML5.fragment(response.body).at_css("#modal_receipt_#{receipt.id} .receipt--selectable")
+      expect(card["data-receipt-filename"]).to eq("receipt.png")
+      expect(card["data-receipt-select-target"]).to eq("receipt")
+      expect(card.at_css(".receipt__name").text).to eq("receipt.png")
+      # Picking a receipt is all the picker does: no links out, no delete
+      expect(card.css("a, .receipt__actions")).to be_empty
+    end
+  end
+
   describe "with a Ledger::Item receiptable" do
     render_views
 
