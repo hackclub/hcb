@@ -30,7 +30,7 @@
 #  updated_at                :datetime         not null
 #  column_id                 :text
 #  creator_id                :bigint
-#  event_id                  :bigint
+#  event_id                  :bigint           not null
 #  increase_id               :text
 #  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
