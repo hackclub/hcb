@@ -765,6 +765,22 @@ input:focus-visible + .receipt-ticket__main {
   }
 }
 
+// Receipt Bin: as many equal-width cards per row as fit, packed from the left,
+// so a couple of receipts don't end up stranded in wide columns
+.grid.receipt-bin-list {
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+
+  // Clear of the heading below; nothing to clear when the bin is empty
+  &:has(.receipt) {
+    margin-bottom: 2rem;
+  }
+
+  .receipt.receipt--card {
+    max-width: none;
+    margin: 0 0 var(--tooth);
+  }
+}
+
 // Transaction page: receipt cards and the upload form share one grid, so the
 // form becomes an "add" tile right after the last receipt. `display: contents`
 // lets the cards (including ones streamed in after an upload) join the grid.
