@@ -47,13 +47,20 @@ class OrganizerPosition
       end
 
       def transactions
-        card_ids = organizer_position.stripe_cards.on_main_ledger.select(:id)
-        charges = CardCharge.where(stripe_card_id: card_ids)
+        period = { "$gte": created_at.change(usec: 0), "$lte": ended_at || Time.current }
 
-        Ledger::Item.where(linked_object_type: CardCharge.polymorphic_name, linked_object_id: charges.select(:id))
-                    .where.not(status: [:declined, :released], ct_count: 0)
-                    # Use the authorization date so settlement cannot move a charge between controls.
-                    .where("COALESCE(pending_at, datetime) BETWEEN ? AND ?", created_at.change(usec: 0), ended_at || Time.current)
+        # Grant cards spend from their card grant's ledger, so scoping to the
+        # event's ledger leaves only the member's main-ledger cards.
+        Ledger::Query.new({
+                            "$and": [
+                              { linked_object_type: "CardCharge" },
+                              # Use the authorization date so settlement cannot move a charge between controls.
+                              { "$or": [{ pending_at: period }, { pending_at: nil, datetime: period }] },
+                            ]
+                          }).execute(ledgers: [organizer_position.event.ledger])
+                     # Ledger::Query cannot narrow to a card or count transactions, so these chain onto it.
+                     .where(linked_object_id: CardCharge.where(stripe_card: organizer_position.stripe_cards).select(:id))
+                     .where.not(status: [:declined, :released], ct_count: 0)
       end
 
       def deactivate

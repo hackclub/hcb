@@ -10,11 +10,12 @@ RSpec.describe OrganizerPosition::Spending::Control do
   let(:cardholder) { create(:stripe_cardholder, user: position.user) }
   let(:card) { create(:stripe_card, :with_stripe_id, event: position.event, stripe_cardholder: cardholder) }
 
-  def card_item(amount_cents, datetime:, card: self.card, **attributes)
+  def card_item(amount_cents, datetime:, card: self.card, ledger: card.event.ledger, **attributes)
     charge = CardCharge.create!(stripe_card: card)
     item = create(:ledger_item, linked_object: charge)
+    Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: ledger.primary?)
     # Seed materialized ledger state independently of the Stripe import pipeline.
-    item.update_columns(amount_cents:, datetime:, **attributes)
+    item.update_columns(amount_cents:, datetime:, cpt_count: 1, **attributes)
     item
   end
 
@@ -30,7 +31,7 @@ RSpec.describe OrganizerPosition::Spending::Control do
     card_item(-12_00, datetime: start, card: create(:stripe_card, :with_stripe_id, event: position.event))
     card_item(-13_00, datetime: start, card: create(:stripe_card, :with_stripe_id, stripe_cardholder: cardholder))
     grant_card = create(:stripe_card, :with_stripe_id, event: position.event, stripe_cardholder: cardholder, subledger: create(:subledger, event: position.event))
-    card_item(-14_00, datetime: start, card: grant_card)
+    card_item(-14_00, datetime: start, card: grant_card, ledger: create(:ledger))
 
     expect(control.transactions).to contain_exactly(pending, captured, refund)
     expect(control.total_spent_cents).to eq(25_25)

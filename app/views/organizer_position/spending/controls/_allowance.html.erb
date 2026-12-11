@@ -1,0 +1,27 @@
+<%# locals: (allowance:) %>
+<%# Matches the columns of ledger/_item, which renders the control's transactions in the same table. %>
+
+<% positive = allowance.amount_cents.positive? %>
+
+<tr class="transaction transaction--<%= positive ? "positive" : "negative" %>">
+  <td class="transaction__icon">
+    <%= inline_icon(positive ? "plus" : "minus", size: 32) %>
+  </td>
+  <td class="hidden sm:table-cell"><%= time_tag(allowance.created_at, allowance.created_at.strftime("%b %e, %Y")) %></td>
+  <td class="transaction__memo transaction__memo--fluid">
+    <div class="flex-wrap sm:flex-nowrap">
+      <div class="contents sm:block flex-auto min-w-0">
+        <div class="w-full min-w-0 overflow-hidden text-ellipsis"><%= allowance.memo %></div>
+        <%= render layout: "ledger/items/mobile_subtitle", locals: { datetime: allowance.created_at, author: allowance.authorized_by } do %><% end %>
+      </div>
+    </div>
+  </td>
+  <td class="nowrap">
+    <span class="flex items-center justify-end"><%= allowance.amount.format %></span>
+  </td>
+  <td class="hidden sm:table-cell pr-4">
+    <div class="flex items-center justify-center tooltipped tooltipped--w" aria-label="<%= allowance.authorized_by.name %>">
+      <%= avatar_for allowance.authorized_by, class: "align-middle author", cached: true %>
+    </div>
+  </td>
+</tr>
