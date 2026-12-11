@@ -152,10 +152,12 @@
           <% if report.retryable? && !payout_method.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
             <% admin_tool("overflow-visible") do %>
               <% if policy(report).retry? %>
-                <%= link_to reimbursement_report_retry_path(report), class: "btn bg-success whitespace-nowrap", data: { turbo_method: :post, turbo_confirm: "This will retry the failed payout using the stored payout method." } do %>
-                  <%= inline_icon "send" %>
-                  Retry payout
-                <% end %>
+                <div class="tooltipped tooltipped--n" aria-label="Retries the payout with the current payout method set below. It does not update if the default has changed.">
+                  <%= link_to reimbursement_report_retry_path(report), class: "btn bg-success whitespace-nowrap", data: { turbo_method: :post, turbo_confirm: "This will retry the failed payout using the stored payout method." } do %>
+                    <%= inline_icon "send" %>
+                    Retry payout
+                  <% end %>
+                </div>
               <% else %>
                 <div class="tooltipped tooltipped--n" aria-label="Only admins can retry payouts.">
                   <div class="btn bg-success disabled whitespace-nowrap">

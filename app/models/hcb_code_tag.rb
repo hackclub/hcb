@@ -12,6 +12,7 @@
 # Indexes
 #
 #  index_hcb_codes_tags_on_hcb_code_id_and_tag_id  (hcb_code_id,tag_id) UNIQUE
+#  index_hcb_codes_tags_on_updated_at              (updated_at)
 #
 class HcbCodeTag < ApplicationRecord
   self.table_name = "hcb_codes_tags"

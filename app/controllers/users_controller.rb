@@ -37,7 +37,7 @@ class UsersController < ApplicationController
     :generate_backup_codes, :activate_backup_codes, :disable_backup_codes,
     :edit_admin, :audit_log, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
     :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
-    :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts,
+    :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts, :admin_details_payments,
     :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions,
     :suppress_card_locking, :clear_card_locking_suppression, :reset_billing_address
   ]
@@ -340,6 +340,15 @@ class UsersController < ApplicationController
                   .order(datetime: :desc)
                   .preload(:linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
                   .page(params[:page] || 1).per(safe_per(10))
+  end
+
+  def admin_details_payments
+    authorize @user
+
+    @payments = @user.payments_received
+                     .order(created_at: :desc)
+                     .includes(:event)
+                     .page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_reimbursement_reports
