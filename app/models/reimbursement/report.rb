@@ -439,6 +439,10 @@ module Reimbursement
       Money.from_cents(0)
     end
 
+    def exceeds_event_balance?
+      currency == "USD" && event.present? && !::Shared::AmpleBalance.ample_balance?(amount_cents, event)
+    end
+
     def wise_transfer_may_exceed_balance?
       return false if event.nil?
 
