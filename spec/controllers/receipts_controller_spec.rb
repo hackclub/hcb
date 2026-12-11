@@ -277,6 +277,22 @@ RSpec.describe ReceiptsController do
       expect(fragment.at_css("turbo-stream[target='#{expense.id}_receipt_upload_form']")).to be_nil
     end
 
+    it "#create doesn't show an expense's receipts to someone who can't upload to it" do
+      expense = create(:reimbursement_expense)
+      create_session(create(:user), verified: true)
+
+      post(:create, params: {
+             receiptable_type: "Reimbursement::Expense",
+             receiptable_id: expense.id,
+             upload_method: "expense_report",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      expect(expense.receipts).to be_empty
+      expect(fragment.at_css("turbo-stream[target='receipts_for_#{expense.id}']")).to be_nil
+    end
+
     it "#create links the flash to the HCB code page" do
       post(:create, params: {
              receiptable_type: "Ledger::Item",

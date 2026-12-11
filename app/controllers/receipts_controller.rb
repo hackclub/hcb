@@ -110,6 +110,7 @@ class ReceiptsController < ApplicationController
     rescue Pundit::NotAuthorizedError
       raise unless @hcb_code && HcbCode.find_signed(params[:s], purpose: :receipt_upload) == @hcb_code
     end
+    authorized = true
 
     return unless params[file_param].present?
 
@@ -160,8 +161,9 @@ class ReceiptsController < ApplicationController
       streams.append(turbo_stream.replace("flash-container", partial: "application/flash"))
       # Re-render the form too, or it stays stuck on "Uploading..."
       if @receiptable.is_a?(Reimbursement::Expense)
-        # An expense's form is part of its receipts frame, not `form_v3`
-        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable }))
+        # An expense's form is part of its receipts frame, not `form_v3`. The
+        # frame shows the expense's receipts, so only to someone allowed to upload.
+        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable })) if authorized
       elsif replace_upload_form? && params[:upload_method].present?
         # Without an upload_method, the request didn't come from this form, and
         # a re-rendered one would send the blank value back and fail again
