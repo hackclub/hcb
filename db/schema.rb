@@ -449,7 +449,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_074501) do
     t.bigint "transaction_source_id"
     t.string "transaction_source_type"
     t.datetime "updated_at", null: false
-    t.index ["created_at"], name: "index_canonical_transactions_on_created_at"
     t.index ["date"], name: "index_canonical_transactions_on_date"
     t.index ["hcb_code"], name: "index_canonical_transactions_on_hcb_code"
     t.index ["ledger_item_id"], name: "index_canonical_transactions_on_ledger_item_id"
@@ -1497,7 +1496,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_074501) do
     t.bigint "tag_id", null: false
     t.datetime "updated_at"
     t.index ["hcb_code_id", "tag_id"], name: "index_hcb_codes_tags_on_hcb_code_id_and_tag_id", unique: true
-    t.index ["tag_id", "hcb_code_id"], name: "index_hcb_codes_tags_on_tag_id_and_hcb_code_id"
     t.index ["updated_at"], name: "index_hcb_codes_tags_on_updated_at"
   end
 

@@ -19,7 +19,6 @@
 #
 # Indexes
 #
-#  index_canonical_transactions_on_created_at          (created_at)
 #  index_canonical_transactions_on_date                (date)
 #  index_canonical_transactions_on_hcb_code            (hcb_code)
 #  index_canonical_transactions_on_ledger_item_id      (ledger_item_id)
