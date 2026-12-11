@@ -48,7 +48,12 @@ module Api
                            .joins(:incoming_disbursements)
                            .where("disbursements.source_event_id = ? AND disbursements.aasm_state IN ('pending', 'in_transit', 'deposited')", EventMappingEngine::EventIds::HACKATHON_GRANT_FUND)
                            .any?,
-          premium: current_user.events.any? { |e| e.users.where(teenager: true).active.size >= 10 }
+          premium: OrganizerPosition.joins(:user)
+                                    .where(event_id: current_user.events.select(:id))
+                                    .merge(User.where(teenager: true).active)
+                                    .group(:event_id)
+                                    .having("COUNT(users.id) >= 10")
+                                    .exists?
         }
 
 

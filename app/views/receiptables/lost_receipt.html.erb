@@ -79,13 +79,15 @@
       <%= form.label :confirmed, LostReceipt::Statement::CONFIRMATION %>
     </div>
     <div>
+      <%# Only a signed-in user's own name is put in the page; the emailed link is checked on the server. %>
+      <% signer_names = LostReceipt::Statement.accepted_signer_names(current_user) %>
+      <% expected_name = signer_names.first %>
       <div class="sm:flex items-center gap-3">
         <%= form.label :signer_name, "Type your name to sign:", class: "bold shrink-0" %>
         <%# Not prefilled or autofilled: typing the name is the signature. %>
-        <%# Only a signed-in user's own name is put in the page; the emailed link is checked on the server. %>
-        <%= form.text_field :signer_name, required: true, autocomplete: "off", placeholder: current_user&.full_name, class: "!max-w-full flex-1", aria: { describedby: "signature-error" }, data: { lost_receipt_target: "signature", name: current_user&.full_name } %>
+        <%= form.text_field :signer_name, required: true, autocomplete: "off", placeholder: expected_name, class: "!max-w-full flex-1", aria: { describedby: "signature-error" }, data: { lost_receipt_target: "signature", names: (signer_names.to_json if signer_names.any?) } %>
       </div>
-      <p id="signature-error" class="primary text-sm mt-1 mb-0" role="alert" data-lost-receipt-target="signatureError" hidden>The name on your HCB account is <strong><%= current_user&.full_name %></strong>.</p>
+      <p id="signature-error" class="primary text-sm mt-1 mb-0" role="alert" data-lost-receipt-target="signatureError" hidden>The name on your HCB account is <strong><%= expected_name %></strong>.</p>
     </div>
   </div>
 

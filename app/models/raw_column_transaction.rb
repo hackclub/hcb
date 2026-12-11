@@ -15,6 +15,10 @@
 #  updated_at         :datetime         not null
 #  column_report_id   :string
 #
+# Indexes
+#
+#  index_raw_column_txs_on_report_and_index  (column_report_id,transaction_index)
+#
 class RawColumnTransaction < ApplicationRecord
   has_one :canonical_transaction, as: :transaction_source
 
