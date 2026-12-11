@@ -5,7 +5,11 @@ require "rails_helper"
 RSpec.describe GovernanceService::Admin::Transfer::Approval do
   let(:limit) { create(:governance_admin_transfer_limit, amount_cents: 1_000_00) }
   let(:admin) { limit.user }
-  let(:transfer) { create(:wire) }
+  let(:transfer) do
+    stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+      .to_return_json(status: 200, body: { country_code: "DE" })
+    create(:wire)
+  end
 
   def approve(amount_cents)
     described_class.new(transfer:, amount_cents:, user: admin).ensure_may_approve!
