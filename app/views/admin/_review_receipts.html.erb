@@ -13,6 +13,8 @@
       <p class="warning bold m0">⚠️ We suspect one or more of these receipts has been used before.</p>
     <% end %>
 
-    <div><%= render partial: "receipts/receipt", collection: receipts, as: :receipt, locals: { link_to_file: true } %></div>
+    <div class="grid receipts_list text-left">
+      <%= render partial: "receipts/receipt", collection: receipts, as: :receipt, locals: { link_to_file: true } %>
+    </div>
   </section>
 <% end %>

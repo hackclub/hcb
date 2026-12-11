@@ -35,6 +35,7 @@ module Users
         @user = User.find_by(email: params[:user_email])
       end
       @user ||= current_user
+      spending_by_merchant = Metric::User::SpendingByMerchant.from(@user)
 
       @data = {
         individual: {
@@ -44,14 +45,15 @@ module Users
           profilePicture: profile_picture_for(@user, 256),
           totalMoneySpent: Metric::User::TotalSpent.from(@user).metric,
           spendingByDate: Metric::User::SpendingByDate.from(@user).metric,
-          ranking: Metric::Hcb::SpendingByUser.metric.keys.index(@user.id).to_f / Metric::Hcb::SpendingByUser.metric.keys.size, # this still needs to be done, we have spending by user
+          ranking: spending_ranking,
           averageReceiptUploadTime: Metric::User::TimeToReceipt.from(@user).metric, # in seconds
           lostReceiptCount: Metric::User::LostReceiptCount.from(@user).metric,
           platinumCard: Metric::User::PlatinumCard.from(@user).metric,
           words: Metric::User::Words.from(@user).metric.first(20).to_h.keys, # needs a format change to an array (rn it's a has)
           spendingByLocation: Metric::User::SpendingByLocation.from(@user).metric, # needs a format change on the React-side, should match spendingByCat format
           spendingByCategory: Metric::User::SpendingByCategory.from(@user).metric,
-          spendingByMerchant: Metric::User::SpendingByMerchant.from(@user).metric,
+          spendingByMerchant: spending_by_merchant.metric,
+          topMerchant: spending_by_merchant.top_merchant, # { name:, icon: (an SVG, or nil) }
           cardGrantCount: Metric::User::CardGrantCount.from(@user).metric,
           cardGrantAmount: Metric::User::CardGrantAmount.from(@user).metric,
           reimbursementCount: Metric::User::ReimbursementCount.from(@user).metric,
@@ -96,6 +98,17 @@ module Users
           spendingByDate: Metric::Hcb::SpendingByDate.metric,
         },
       }
+    end
+
+    # The share of spenders who spent more than the user: 0 for the top
+    # spender. Someone who didn't spend isn't ranked, so they come last rather
+    # than (as `nil.to_f` would make them) first.
+    def spending_ranking
+      ranked = Metric::Hcb::SpendingByUser.metric.keys
+      index = ranked.index(@user.id)
+      return 1.0 if index.nil? || ranked.empty?
+
+      index.to_f / ranked.size
     end
 
   end
