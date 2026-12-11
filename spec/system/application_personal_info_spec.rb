@@ -56,4 +56,47 @@ RSpec.describe "Application personal info page", type: :system do
     fill_in "event_application_cosigner_email", with: "parent@hackclub.com"
     expect(page.evaluate_script("document.querySelector('#{cosigner_field}').validity.valid")).to be(true)
   end
+
+  describe "country picker" do
+    let(:user) { create(:user, birthday: 25.years.ago.to_date) }
+    let(:country_input) { find("#event_application_address_country") }
+
+    def pick_country(query)
+      country_input.fill_in(with: query)
+      expect(page).to have_css("[role=option]")
+      country_input.send_keys(:enter)
+    end
+
+    def validation_message
+      page.evaluate_script("document.querySelector('#event_application_address_country').validationMessage")
+    end
+
+    it "finds a country by its common nickname and autosaves the pick" do
+      application = create(:event_application, user:)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(create(:user_session, user:))
+      stub_intl_tel_input
+      visit personal_info_application_path(application)
+
+      country_input.fill_in(with: "uk")
+      expect(first("[role=option]")).to have_text("United Kingdom")
+      # Let the autosave typing set off go out first, so it's the pick that has to save.
+      sleep 1
+      country_input.send_keys(:enter)
+
+      expect(country_input.value).to eq("United Kingdom")
+      Timeout.timeout(5) { sleep 0.1 until application.reload.address_country == "GB" }
+    end
+
+    it "warns about, then clears the warning for, an unsupported country" do
+      visit_personal_info_as(user)
+
+      pick_country("India")
+      expect(page).to have_text("HCB is not supported in India")
+      expect(validation_message).to be_present
+
+      pick_country("Canada")
+      expect(page).to have_no_text("HCB is not supported in")
+      expect(validation_message).to be_blank
+    end
+  end
 end
