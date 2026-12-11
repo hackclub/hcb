@@ -6,7 +6,7 @@
 
 <%# Also served into the modal on the card designs list (admin/_form_modal_link). %>
 <%= turbo_frame_tag "stripe_card_personalization_design_new" do %>
-<%= form_with(model: false, local: true, url: stripe_card_personalization_design_create_admin_index_path, class: "fields flex flex-col gap-4 max-w-[46rem]", data: { turbo: "false" }) do |form| %>
+<%= form_with(model: false, local: true, url: stripe_card_personalization_design_create_admin_index_path, class: "fields flex flex-col gap-4", data: { turbo: "false" }) do |form| %>
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <h3 class="eyebrow m-0">Card design</h3>
 
