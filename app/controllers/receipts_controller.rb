@@ -159,11 +159,14 @@ class ReceiptsController < ApplicationController
     if @receiptable
       flash.now[:error] = flash_message
       streams.append(turbo_stream.replace("flash-container", partial: "application/flash"))
-      # Re-render the form too, or it stays stuck on "Uploading..."
-      if @receiptable.is_a?(Reimbursement::Expense)
-        # An expense's form is part of its receipts frame, not `form_v3`. The
-        # frame shows the expense's receipts, so only to someone allowed to upload.
-        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable })) if authorized
+      # Re-render the form too, or it stays stuck on "Uploading...". Only for
+      # someone allowed to upload: both say things about the receiptable (its
+      # receipts, whether one is missing) that a refused request shouldn't learn.
+      if !authorized
+        # Just the flash
+      elsif @receiptable.is_a?(Reimbursement::Expense)
+        # An expense's form is part of its receipts frame, not `form_v3`
+        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable }))
       elsif replace_upload_form? && params[:upload_method].present?
         # Without an upload_method, the request didn't come from this form, and
         # a re-rendered one would send the blank value back and fail again
