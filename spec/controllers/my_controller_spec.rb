@@ -595,5 +595,71 @@ RSpec.describe MyController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(settings_payouts_path(legal_entity_id: legal_entity.id))
     end
+
+    describe "failed payments callout" do
+      let(:user) { sign_in_verified }
+      let(:personal) { user.personal_legal_entity }
+      let(:business) { create(:legal_entity, :business, name: "Acme LLC").tap { |le| create(:legal_entity_user, user:, legal_entity: le) } }
+      let(:other_business) { create(:legal_entity, :business, name: "Globex Inc").tap { |le| create(:legal_entity_user, user:, legal_entity: le) } }
+
+      def fail_payment_for(legal_entity)
+        payment = create(:payment, :sent, payee: create(:payee, legal_entity:))
+        create(:payment_attempt, payment:, aasm_state: "failed")
+        payment
+      end
+
+      it "is not shown when no payments have failed" do
+        user
+
+        get :pay
+
+        expect(response.body).not_to include("failed to send")
+      end
+
+      it "prompts to update the payout method for the current legal entity" do
+        fail_payment_for(personal)
+
+        get :pay
+
+        expect(response.body).to include("A payment failed to send")
+        expect(response.body).to include(settings_payouts_path(legal_entity_id: personal.id))
+        expect(response.body).not_to include("also failed to send")
+      end
+
+      it "links to the affected legal entity when viewing an unaffected one" do
+        fail_payment_for(business)
+
+        get :pay
+
+        expect(response.body).to include("A payment to")
+        expect(response.body).to include("Switch to Acme LLC")
+        expect(response.body).to include(my_pay_path(legal_entity_id: business.id))
+        expect(response.body).not_to include("Update payout method")
+      end
+
+      it "links to other affected legal entities alongside the current one" do
+        fail_payment_for(personal)
+        fail_payment_for(business)
+        fail_payment_for(other_business)
+
+        get :pay
+
+        expect(response.body).to include("A payment failed to send")
+        expect(response.body).to include("also failed to send")
+        expect(response.body).to include(my_pay_path(legal_entity_id: business.id))
+        expect(response.body).to include(my_pay_path(legal_entity_id: other_business.id))
+      end
+
+      it "lists each affected legal entity when the current one is unaffected" do
+        fail_payment_for(business)
+        fail_payment_for(other_business)
+
+        get :pay
+
+        expect(response.body).to include("Switch to each to update its payout method")
+        expect(response.body).to include(my_pay_path(legal_entity_id: business.id))
+        expect(response.body).to include(my_pay_path(legal_entity_id: other_business.id))
+      end
+    end
   end
 end

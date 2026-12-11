@@ -61,6 +61,17 @@ class Payment < ApplicationRecord
   scope :paid_in_year, ->(year) { paid.where(sent_at: Time.zone.local(year).all_year) }
   scope :pending_or_under_review, -> { where(aasm_state: ["pending_legal_entity", "under_review"]) }
 
+  scope :awaiting_retry, -> {
+    latest_attempt_state = Payment::Attempt
+                           .where(Payment::Attempt.arel_table[:payment_id].eq(arel_table[:id]))
+                           .order(created_at: :desc)
+                           .limit(1)
+                           .select(:aasm_state)
+
+    where(aasm_state: ["pending_legal_entity", "sent"])
+      .where(Arel::Nodes::Grouping.new(latest_attempt_state.arel).eq("failed"))
+  }
+
   ACCEPTANCE_REMINDER_DAYS = [1, 2, 7, 14, 30, 60, 80, 85, 89].freeze
 
   aasm timestamps: true do
@@ -84,8 +95,9 @@ class Payment < ApplicationRecord
 
     event :mark_sent do
       transitions from: :under_review, to: :sent
-      after do
-        PaymentMailer.with(payment: self).sent.deliver_later
+      # AASM passes event kwargs to callbacks as a positional hash.
+      after do |options = {}|
+        PaymentMailer.with(payment: self).sent.deliver_later unless options[:notify] == false
       end
     end
 
