@@ -92,6 +92,24 @@ RSpec.describe Ledger, type: :model do
         end
       end
 
+      context "with a legal_entity owner" do
+        it "is valid" do
+          legal_entity = build_stubbed(:legal_entity)
+          ledger = Ledger.new(primary: true, legal_entity_id: legal_entity.id)
+          expect(ledger).to be_valid
+        end
+      end
+
+      context "with both event and legal_entity owners" do
+        it "is not valid" do
+          event = create(:event)
+          legal_entity = build_stubbed(:legal_entity)
+          ledger = Ledger.new(primary: true, event: event, legal_entity_id: legal_entity.id)
+          expect(ledger).not_to be_valid
+          expect(ledger.errors[:base]).to include("Primary ledger cannot have more than one owner")
+        end
+      end
+
       context "with both event and card_grant owners" do
         it "is not valid" do
           event = create(:event)
@@ -106,7 +124,7 @@ RSpec.describe Ledger, type: :model do
         it "is not valid" do
           ledger = Ledger.new(primary: true)
           expect(ledger).not_to be_valid
-          expect(ledger.errors[:base]).to include("Primary ledger must have an owner (event or card grant)")
+          expect(ledger.errors[:base]).to include("Primary ledger must have an owner (event, card grant, or legal entity)")
         end
       end
     end
@@ -132,6 +150,15 @@ RSpec.describe Ledger, type: :model do
         it "is not valid" do
           card_grant = build_stubbed(:card_grant)
           ledger = Ledger.new(primary: false, card_grant_id: card_grant.id)
+          expect(ledger).not_to be_valid
+          expect(ledger.errors[:base]).to include("Non-primary ledger cannot have an owner")
+        end
+      end
+
+      context "with a legal_entity owner" do
+        it "is not valid" do
+          legal_entity = build_stubbed(:legal_entity)
+          ledger = Ledger.new(primary: false, legal_entity_id: legal_entity.id)
           expect(ledger).not_to be_valid
           expect(ledger.errors[:base]).to include("Non-primary ledger cannot have an owner")
         end
@@ -187,6 +214,45 @@ RSpec.describe Ledger, type: :model do
         expect(card_grant.ledger).to be_present
         expect(card_grant.ledger.primary?).to be true
         expect(card_grant.ledger.persisted?).to be true
+      end
+    end
+
+    context "legal entity ledger" do
+      it "allows primary with legal_entity owner" do
+        legal_entity = create(:legal_entity)
+        # LegalEntity automatically creates a ledger, so just verify it exists
+        expect(legal_entity.ledger).to be_present
+        expect(legal_entity.ledger.primary?).to be true
+        expect(legal_entity.ledger.persisted?).to be true
+      end
+
+      it "enforces cannot have both event and legal_entity owners at database level" do
+        event = create(:event)
+        legal_entity = create(:legal_entity)
+        legal_entity.ledger.destroy!
+
+        expect {
+          ledger = Ledger.new(primary: true, event: event, legal_entity: legal_entity)
+          ledger.save(validate: false)
+        }.to raise_error(ActiveRecord::StatementInvalid)
+      end
+
+      it "enforces cannot have legal_entity owner on a non-primary ledger at database level" do
+        legal_entity = create(:legal_entity)
+
+        expect {
+          ledger = Ledger.new(primary: false, legal_entity: legal_entity)
+          ledger.save(validate: false)
+        }.to raise_error(ActiveRecord::StatementInvalid)
+      end
+
+      it "enforces one primary ledger per legal entity at database level" do
+        legal_entity = create(:legal_entity)
+
+        expect {
+          ledger = Ledger.new(primary: true, legal_entity: legal_entity)
+          ledger.save(validate: false)
+        }.to raise_error(ActiveRecord::RecordNotUnique)
       end
     end
 

@@ -45,6 +45,9 @@ class LegalEntity < ApplicationRecord
   has_many :payments, through: :payees
   has_many :payroll_positions, through: :payees
 
+  has_one :ledger, -> { where(primary: true) }, inverse_of: :legal_entity
+  after_create :create_ledger
+
   has_many :payout_methods, class_name: "LegalEntity::PayoutMethod"
   # At most one default per entity is enforced by a partial unique index.
   has_one :default_payout_method, -> { where(default: true) }, class_name: "LegalEntity::PayoutMethod", inverse_of: :legal_entity

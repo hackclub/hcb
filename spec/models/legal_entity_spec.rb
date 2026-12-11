@@ -18,6 +18,14 @@ RSpec.describe LegalEntity, type: :model do
     )
   end
 
+  describe "#ledger" do
+    it "creates a primary ledger when the legal entity is created" do
+      expect(legal_entity.ledger).to be_persisted
+      expect(legal_entity.ledger).to be_primary
+      expect(legal_entity.ledger.legal_entity).to eq(legal_entity)
+    end
+  end
+
   describe "#payout_methods" do
     it "returns the entity's payout methods" do
       ach = legal_entity.payout_methods.create!(details: build_ach)
