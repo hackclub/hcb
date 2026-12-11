@@ -112,7 +112,7 @@ module Tax
       Tax::FormMailer.with(form: self).verification_failed.deliver_later if legal_entity.requires_tax_verification?
     end
 
-    after_update if: -> { tin_hash_previously_changed?(from: nil) } do
+    after_update if: -> { tin_hash_previously_changed?(from: nil) || entity_type_previously_changed?(from: nil) } do
       adopt_tin_hash_on_legal_entity!
     end
 
@@ -162,11 +162,11 @@ module Tax
     end
 
     # Gives the legal entity this form's TIN identity, if it has none yet. Runs
-    # when a form's tin_hash is first set; Tax1099ImportService, which creates
-    # its forms with a tin_hash already set, calls it once TaxBandits has
-    # accepted the form, so a TIN TaxBandits rejects never reaches the entity.
+    # when a form's tin_hash or entity_type is first set; Tax1099ImportService,
+    # which creates its forms with both already set, calls it once TaxBandits
+    # has accepted the form, so a TIN TaxBandits rejects never reaches the entity.
     def adopt_tin_hash_on_legal_entity!
-      return if tin_hash.nil?
+      return if tin_hash.nil? && entity_type.nil?
 
       # Locked: a legal entity's TIN can never change once set, and two forms
       # completing concurrently would otherwise both see a nil hash and race.
@@ -174,11 +174,17 @@ module Tax
       # A form whose entity type disagrees with the legal entity's is a filing
       # mistake (e.g. a W-8BEN-E against a personal LE); it must not claim the
       # entity's TIN identity. Left un-adopted, entity_type_mismatched_tax_form
-      # flags it and the payee is prompted to discard it.
+      # flags it and the payee is prompted to discard it. An entity that has no
+      # type of its own yet (an imported recipient, whose old transfer record
+      # said nothing about it) learns it here from the form instead, whether or
+      # not the form carries a TIN (a W-8 may not).
       legal_entity.with_lock do
-        if legal_entity.tin_hash.nil? && entity_type == legal_entity.entity_type
-          legal_entity.update!(tin_hash:)
-        end
+        next unless legal_entity.entity_type.in?([nil, entity_type])
+
+        adopted = {}
+        adopted[:entity_type] = entity_type if legal_entity.entity_type.nil? && entity_type.present?
+        adopted[:tin_hash] = tin_hash if legal_entity.tin_hash.nil? && tin_hash.present?
+        legal_entity.update!(adopted) if adopted.any?
       end
     end
 
