@@ -179,7 +179,8 @@ module ApplicationHelper
   end
 
   def relative_timestamp(time, **options)
-    content_tag :span, "#{options[:prefix]}#{time_ago_in_words time} ago#{options[:suffix]}", options.merge(title: time)
+    relative = time > 1.minute.ago ? "just now" : "#{time_ago_in_words time} ago"
+    content_tag :span, "#{options[:prefix]}#{relative}#{options[:suffix]}", options.merge(title: time)
   end
 
   def inline_icon(filename, **options)

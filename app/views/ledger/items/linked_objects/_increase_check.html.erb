@@ -74,6 +74,13 @@
       <%= increase_check.recipient_name %>
     </p>
 
+    <% if increase_check.recipient_company.present? %>
+      <p>
+        <strong>Company</strong>
+        <%= increase_check.recipient_company %>
+      </p>
+    <% end %>
+
     <p>
       <strong>Addressed to</strong>
       <%= increase_check.address %>

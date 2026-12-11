@@ -43,3 +43,10 @@ h3.heading {
   margin-top: 0.5rem;
   opacity: 0.8;
 }
+
+// Labels a section of a page, e.g. "Receipts" or "Comments" on a transaction
+.section-title {
+  margin: 2rem 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
