@@ -50,7 +50,7 @@ RSpec.describe Payroll::PositionsController do
 
       post :create, params: position_params
 
-      position = event.payroll_positions.last
+      position = event.payroll_positions.strict_loading(false).last
       expect(response).to redirect_to(contract_payroll_position_path(position))
       expect(position.contracts.sole).to be_sent
     end

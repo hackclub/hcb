@@ -30,7 +30,7 @@ RSpec.describe PayeesController do
           }
         end.to change(Payee, :count).by(1).and change(LegalEntity, :count).by(1)
 
-        payee = event.payees.last
+        payee = event.payees.strict_loading(false).last
         expect(payee.display_name).to eq("Orpheus")
         expect(payee.legal_entity).to be_present
         expect(payee.legal_entity.managing_event).to eq(event)

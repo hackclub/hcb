@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Pasting an image into a comment", type: :system do
   let(:user) { create(:user, phone_number: "+18556254225") }
   let(:event) { create(:event, :with_positive_balance) }
-  let(:hcb_code) { event.canonical_transactions.sole.local_hcb_code }
+  let(:hcb_code) { event.canonical_transactions.strict_loading(false).sole.local_hcb_code }
 
   # A 1x1 PNG
   let(:png_base64) { "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }
