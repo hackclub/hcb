@@ -13,7 +13,7 @@
 }
 
 .comments .comment--container {
-  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   p:last-child {
     margin-bottom: 0;
   }
@@ -59,7 +59,7 @@
   margin-top: 24px;
   list-style: none;
   position: absolute;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   border: 1px solid map-get($palette, smoke);
 }
 
