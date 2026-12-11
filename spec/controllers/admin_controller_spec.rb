@@ -399,6 +399,25 @@ RSpec.describe AdminController do
           post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id }
         }.not_to have_enqueued_mail(AdminMailer, :remapped_transaction)
       end
+
+      it "emails accounting when the page showed the warning, even if the month has since rolled over" do
+        canonical_transaction = create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction))
+        set_event(canonical_transaction, original_event)
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id, stale_remap_confirmed: "1" }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+
+      it "doesn't email accounting when the ledger mapping fails" do
+        canonical_transaction = settled_three_months_ago
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+        allow(Ledger::Mapping).to receive(:map_primary!).and_raise(StandardError, "boom")
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id }
+        }.not_to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
     end
   end
 

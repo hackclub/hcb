@@ -92,6 +92,7 @@
           <%= form_with model: false, local: true, url: set_event_path(@canonical_transaction), method: :post do |form| %>
             <%# `id` is set because the "Map to NoEvent" form below also has an `event_id` field. %>
             <%= combobox_tag :event_id, event_search_admin_index_path, id: "set_event_id", placeholder: "Select event", class: "!max-w-full !min-w-72", selected: @canonical_transaction.event %>
+            <%= hidden_field_tag :stale_remap_confirmed, "1" if @stale_remap %>
             <%= form.submit "Set", data: remap_confirm_data.merge("turbo-confirm": @stale_remap ? @remap_confirm_msg : @mapping_confirm_msg) %>
             <%= remap_warning_icon %>
           <% end %>

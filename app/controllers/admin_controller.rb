@@ -63,9 +63,9 @@ class AdminController < Admin::BaseController
     # If this transaction was first mapped in a previous month, mapping it again now annoys Sierra's
     # accounting system. If it has never been mapped, ops mapping it now is its first mapping and is
     # always fine.
-    first_mapping_time = first_mapped_at(@canonical_transaction)
+    first_mapping_time = stale_first_mapping_time(@canonical_transaction)
 
-    if stale_remap?(first_mapping_time)
+    if first_mapping_time
       first_mapped_month = first_mapping_time.strftime("%B %Y")
       verb = @canonical_transaction.canonical_event_mapping.present? ? "remap" : "map"
 
@@ -1338,9 +1338,10 @@ class AdminController < Admin::BaseController
   def set_event
     canonical_transaction = CanonicalTransaction.find(params[:id])
 
-    # The warning shown on the transaction page; if it was there, tell accounting it went ahead.
-    first_mapping_time = first_mapped_at(canonical_transaction)
-    stale_remap = stale_remap?(first_mapping_time)
+    # The same check that shows the warning on the transaction page. If the page showed the warning
+    # (`stale_remap_confirmed`) but the month has rolled over since, still tell accounting.
+    first_mapping_time = stale_first_mapping_time(canonical_transaction)
+    first_mapping_time ||= first_mapped_at(canonical_transaction) if params[:stale_remap_confirmed] == "1"
     previous_event = canonical_transaction.event
 
     @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
@@ -1349,15 +1350,16 @@ class AdminController < Admin::BaseController
       ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
 
       Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
-    end
 
-    if stale_remap
-      AdminMailer.with(
-        canonical_transaction: @canonical_transaction,
-        user: current_user,
-        previous_event:,
-        first_mapped_at: first_mapping_time
-      ).remapped_transaction.deliver_later
+      # Only once the mapping has gone through, so accounting isn't told about a remap that failed.
+      if first_mapping_time
+        AdminMailer.with(
+          canonical_transaction: @canonical_transaction,
+          user: current_user,
+          previous_event:,
+          first_mapped_at: first_mapping_time
+        ).remapped_transaction.deliver_later
+      end
     end
 
     redirect_to transaction_admin_path(@canonical_transaction)
@@ -1720,9 +1722,11 @@ class AdminController < Admin::BaseController
     [first_mapped_event_at, canonical_transaction.canonical_event_mapping&.created_at].compact.min
   end
 
-  # Remapping a transaction first mapped in a previous month disrupts accounting.
-  def stale_remap?(first_mapping_time)
-    first_mapping_time.present? && first_mapping_time < Time.current.beginning_of_month
+  # Remapping a transaction first mapped in a previous month disrupts accounting. Returns when it was
+  # first mapped if so, otherwise nil.
+  def stale_first_mapping_time(canonical_transaction)
+    first_mapping_time = first_mapped_at(canonical_transaction)
+    first_mapping_time if first_mapping_time.present? && first_mapping_time < Time.current.beginning_of_month
   end
 
   def cache_event_metric(metric_name, &block)
