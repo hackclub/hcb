@@ -3,9 +3,8 @@
 <%= form_with local: true, class: "card filter-form", url: invoices_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
-    <%= render layout: "admin/filters/field", locals: { label: "Stripe invoice number" } do %>
-      <%= form.text_field :number, value: params[:number], placeholder: "Stripe Invoice Number" %>
-    <% end %>
+    <%# Unlabelled like its neighbours, so the row's controls line up. %>
+    <%= form.text_field :number, value: params[:number], placeholder: "Stripe invoice number", aria: { label: "Stripe invoice number" } %>
     <%= render "admin/filters/event", event: @event %>
   </div>
   <div class="flex flex-wrap items-center gap-2">
@@ -15,7 +14,7 @@
     <%= render "admin/filters/toggle", form:, name: :missing_fee_reimbursement, label: "Missing fee reimbursement", checked: @missing_fee_reimbursement %>
     <%= render "admin/filters/toggle", form:, name: :past_due, label: "Past due", checked: @past_due %>
     <%= render "admin/filters/toggle", form:, name: :voided, label: "Voided", checked: @voided %>
-    <%= render "admin/filters/actions", form:, collection: @invoices %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

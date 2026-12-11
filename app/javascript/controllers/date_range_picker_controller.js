@@ -625,7 +625,7 @@ export default class extends Controller {
       const button = document.createElement('button')
       button.type = 'button'
       button.setAttribute('aria-label', day.toDateString())
-      button.className = `border-0 relative ${backgroundClasses} ${textClasses} disabled:line-through disabled:opacity-40 disabled:cursor-not-allowed h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white`
+      button.className = `border-0 relative ${backgroundClasses} ${textClasses} disabled:line-through disabled:opacity-40 disabled:cursor-not-allowed h-7 select-none text-sm transition-shadow hover:shadow-sm`
       button.__day = this.#clampDay(day)
       // One tab stop for the grid (see #setTabStop)
       button.tabIndex = -1

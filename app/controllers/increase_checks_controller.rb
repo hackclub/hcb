@@ -50,7 +50,7 @@ class IncreaseChecksController < ApplicationController
     ensure_admin_may_approve!(@check, amount_cents: @check.amount)
     ensure_legal_entity_payable!(@check, classification: params[:classification])
 
-    @check.send_check!
+    @check.send_check!(approved_by: current_user)
 
     redirect_back_or_to increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
 
@@ -65,7 +65,7 @@ class IncreaseChecksController < ApplicationController
 
     @check.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    @check.mark_rejected!
+    @check.mark_rejected!(current_user)
 
     redirect_back_or_to increase_check_process_admin_path(@check), flash: { success: "Check has been canceled." }
   end
@@ -86,6 +86,7 @@ class IncreaseChecksController < ApplicationController
       :amount,
       :payment_for,
       :recipient_name,
+      :recipient_company,
       :address_line1,
       :address_line2,
       :address_city,

@@ -2,34 +2,34 @@
 
 module BreakdownEngine
   class Heatmap
+    WEEKS = 53
+
     def initialize(event)
       @event = event
     end
 
+    # Net money movement per day over the last 53 weeks, Sunday to Saturday,
+    # ending with the current week: one ledger query, summed by day.
     def run
-      heatmap = {}
+      first_day = Date.current.beginning_of_week(:sunday) - (WEEKS - 1).weeks
+      days = first_day...(first_day + WEEKS.weeks)
 
-      start = 1.year.ago - (1.year.ago.to_date.wday % 7).day
+      items = Ledger::Query.new({
+                                  "$and": [
+                                    { datetime: { "$gte": days.first } },
+                                    { datetime: { "$lt": days.end } },
+                                    SetLedgerFilters::VISIBLE
+                                  ]
+                                }).execute(ledgers: [@event.ledger]).unscope(:order)
 
-      range = start.to_date...6.days.from_now.to_date
+      totals = items.group(Arel.sql("DATE(ledger_items.datetime)")).pluck(Arel.sql("DATE(ledger_items.datetime)"), Arel.sql("SUM(ledger_items.amount_cents)"), Arel.sql("COUNT(*)"))
 
-      range.each do |date|
-        heatmap[date.to_s] = 0
-      end
-
-      settled_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run
-      pending_transactions = PendingTransactionEngine::PendingTransaction::All.new(event_id: @event.id).run
-
-      all_transactions = settled_transactions.concat(pending_transactions)
-      transactions_in_range = all_transactions.select { |transaction| heatmap.key?(transaction.date.to_s) }
-
-      transactions_in_range.each do |transaction|
-        heatmap[transaction.date.to_s] += transaction.amount_cents
-      end
+      heatmap = days.to_h { |date| [date.to_s, 0] }
+      totals.each { |date, amount_cents, _| heatmap[date.to_s] = amount_cents }
 
       {
         heatmap:,
-        transactions_count: transactions_in_range.size,
+        transactions_count: totals.sum { |_, _, count| count },
         maximum_positive_change: heatmap.values.max || 0,
         maximum_negative_change: heatmap.values.min || 0
       }

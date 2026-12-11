@@ -11,7 +11,7 @@
     <%= render "admin/filters/toggle", form:, name: :verification_error, label: "Verification error", checked: @verification_error %>
     <%= render "admin/filters/toggle", form:, name: :revocation_present, label: "Has revocation", checked: @revocation_present %>
     <%= render "admin/filters/toggle", form:, name: :pending_deletion, label: "Revoked, ready for deletion", checked: @pending_deletion %>
-    <%= render "admin/filters/actions", form:, collection: @g_suites %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

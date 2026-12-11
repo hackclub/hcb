@@ -30,6 +30,8 @@ class DocumentsController < ApplicationController
     # all events
     @document = Document.new(event: @event.presence)
     authorize @document
+
+    render :admin_new, layout: "admin" if @document.common?
   end
 
   def create
@@ -41,7 +43,11 @@ class DocumentsController < ApplicationController
       flash[:success] = "Document successfully added"
       redirect_to @document
     else
-      render :new, status: :unprocessable_content
+      if @document.common?
+        render :admin_new, layout: "admin", status: :unprocessable_content
+      else
+        render :new, status: :unprocessable_content
+      end
     end
   end
 

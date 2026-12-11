@@ -84,18 +84,19 @@
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <h3 class="eyebrow m-0">Receipts</h3>
 
-    <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
+    <%# One grid, as on the transaction page: the receipt cards, then the upload form as a tile %>
+    <div class="receipts-gallery">
+      <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
 
-    <% if @hcb_code.ledger_item %>
-      <div class="max-w-xs">
+      <% if @hcb_code.ledger_item %>
         <%= render partial: "receipts/form_v3", locals: {
               receiptable: @hcb_code.ledger_item,
               upload_method: "attach_receipt_page",
               turbo: false,
               redirect_url: ledger_admin_index_path
             } %>
-      </div>
-    <% end %>
+      <% end %>
+    </div>
   </section>
 <% end %>
 

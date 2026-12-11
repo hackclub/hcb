@@ -91,6 +91,35 @@
   }
 }
 
+// The admin layout shares the app's look, so a thin bar along the top of every
+// admin page keeps it clear you're in admin mode. Orange, like `.admin-tools`.
+.admin-app::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: map-get($palette, warning);
+  // Above the sidebar, the expand button and sticky table footers.
+  z-index: 50;
+  pointer-events: none;
+}
+
+// Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
+.admin-app :not(pre) > code {
+  background: $snow-dark;
+  border: 1px solid map-get($palette, smoke);
+  border-radius: var(--radius-sm, 4px);
+  padding: 0.1em 0.4em;
+  font-size: 0.875em;
+}
+
+html[data-dark='true'] .admin-app :not(pre) > code {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
 // The admin layout can collapse its sidebar on desktop (admin_sidebar_controller).
 // Below 1024px the sidebar is the usual drawer, so none of this applies there.
 // Doubled up with `.admin-app` to beat `.pop`'s display on the expand button.
