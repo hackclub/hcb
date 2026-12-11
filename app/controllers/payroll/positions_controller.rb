@@ -6,6 +6,7 @@ module Payroll
 
     CONTRACT_RELEVANT_ATTRIBUTES = %w[title rate_cents rate_unit start_date end_date description combine_contract_attachment].freeze
 
+    skip_before_action :signed_in_user, only: :onboarding
     before_action :set_event, only: [:new, :create]
     before_action :set_position, only: [:show, :edit, :update, :contract, :terminate]
 
@@ -25,10 +26,22 @@ module Payroll
 
     def onboarding
       @position = Payroll::Position.find_by_hashid!(params[:id])
+
+      # The onboarding emails add the invited address as `email`, so pass it
+      # on to fill in the sign-in form.
+      unless signed_in?
+        skip_authorization
+        return redirect_to auth_users_path(return_to: request.original_url, require_reload: true, email: params[:email])
+      end
+
       authorize @position
 
       @contractor_party = @position.contract&.party(:contractor)
       @contractor_party.sync_with_docuseal
+    rescue Pundit::NotAuthorizedError
+      @invited_email = User.new(email: @position.payee.email).redacted_email
+      @return_to = root_path
+      render "users/logout", layout: "login", status: :forbidden
     end
 
     def new
