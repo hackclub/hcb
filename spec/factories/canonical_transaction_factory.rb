@@ -13,6 +13,12 @@ FactoryBot.define do
 
     after(:create) do |ct, context|
       if context.category_slug.present?
+        # Creating a Stripe transaction can already categorize it (it's settled
+        # and mapped straight away). The category the spec asked for wins.
+        TransactionCategoryMapping.where(categorizable: ct).destroy_all
+        ct.association(:category_mapping).reset
+        ct.association(:category).reset
+
         TransactionCategoryService.new(model: ct).set!(slug: context.category_slug)
       end
 

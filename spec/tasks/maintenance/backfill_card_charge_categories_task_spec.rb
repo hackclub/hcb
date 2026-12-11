@@ -14,15 +14,22 @@ RSpec.describe Maintenance::BackfillCardChargeCategoriesTask do
     create(:canonical_transaction, transaction_source: raw_stripe_transaction, **attrs)
   end
 
+  # Creating a Stripe transaction settles and maps it straight away, which
+  # also categorizes it. This puts one back the way the backfill finds them.
+  def uncategorized(canonical_transaction)
+    TransactionCategoryMapping.where(categorizable: canonical_transaction).destroy_all
+    canonical_transaction.reload
+  end
+
   def stripe_transaction(*traits)
     create(:raw_stripe_transaction, *traits, stripe_authorization_id: "iauth_backfill", stripe_card:)
   end
 
   it "collects uncategorized transactions on card charges" do
     categorized_capture = settle(stripe_transaction, category_slug: "rent")
-    late_capture = settle(stripe_transaction)
+    late_capture = uncategorized(settle(stripe_transaction))
     categorized_refund = settle(stripe_transaction(:refund), category_slug: "rent")
-    uncategorized_refund = settle(stripe_transaction(:refund))
+    uncategorized_refund = uncategorized(settle(stripe_transaction(:refund)))
     not_a_card_charge = create(:canonical_transaction)
 
     expect(late_capture.ledger_item.linked_object).to be_a(CardCharge)
@@ -32,7 +39,7 @@ RSpec.describe Maintenance::BackfillCardChargeCategoriesTask do
 
   it "gives a refund the category of the charge it reverses" do
     settle(stripe_transaction, category_slug: "food-fun")
-    refund = settle(stripe_transaction(:refund))
+    refund = uncategorized(settle(stripe_transaction(:refund)))
 
     described_class.process(refund)
 
@@ -41,7 +48,7 @@ RSpec.describe Maintenance::BackfillCardChargeCategoriesTask do
 
   it "gives a late capture the category of the charge's first capture" do
     settle(stripe_transaction, category_slug: "food-fun")
-    late_capture = settle(stripe_transaction)
+    late_capture = uncategorized(settle(stripe_transaction))
 
     described_class.process(late_capture)
 

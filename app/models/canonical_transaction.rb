@@ -125,7 +125,19 @@ class CanonicalTransaction < ApplicationRecord
                             end
   end
 
-  after_create_commit :assign_ledger_item, unless: -> { ledger_item.present? }
+  # These steps share one callback on purpose. assign_ledger_item and settling
+  # both save this record again, and once a record is saved from inside an
+  # after_commit callback, Rails no longer treats the commit as a create and
+  # silently skips every after_create_commit callback that comes later.
+  after_create_commit do
+    assign_ledger_item unless ledger_item.present?
+    write_system_event
+
+    if likely_stripe_card_transaction?
+      PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run
+      EventMappingEngine::Map::Single::Stripe.new(canonical_transaction: self).run
+    end
+  end
 
   after_commit if: -> { ledger_item.present? } do
     ledger_item.map!
@@ -137,13 +149,6 @@ class CanonicalTransaction < ApplicationRecord
   end
 
   after_create :write_hcb_code
-  after_create_commit :write_system_event
-  after_create_commit do
-    if likely_stripe_card_transaction?
-      PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run
-      EventMappingEngine::Map::Single::Stripe.new(canonical_transaction: self).run
-    end
-  end
 
   # The moment this transaction actually settled, which for Stripe and Column
   # transactions is earlier than when we ingested it.
