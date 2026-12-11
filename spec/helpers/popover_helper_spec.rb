@@ -45,6 +45,7 @@ RSpec.describe PopoverHelper, type: :helper do
 
       expect(data[:popover_title]).to eq("ACH transfer #7 · $123.45")
       expect(data[:popover_subtitle]).to eq("ExpensiCon 2023 (Non-Transparent Event)")
+      expect(data[:popover_subtitle_url]).to eq(event_path(event))
     end
 
     it "returns nothing for a record with no process screen" do
@@ -78,6 +79,7 @@ RSpec.describe PopoverHelper, type: :helper do
 
       expect(data[:popover_title]).to eq("Donation of $5.00")
       expect(data[:popover_subtitle]).to eq("ExpensiCon 2023")
+      expect(data[:popover_subtitle_url]).to eq(event_path(event))
     end
 
     it "titles a transfer from its own columns" do
@@ -105,6 +107,7 @@ RSpec.describe PopoverHelper, type: :helper do
 
       expect(data[:popover_title]).to eq("Payment information for Orpheus")
       expect(data).not_to have_key(:popover_subtitle)
+      expect(data).not_to have_key(:popover_subtitle_url)
     end
   end
 

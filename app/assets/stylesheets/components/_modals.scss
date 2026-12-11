@@ -233,6 +233,16 @@
   &:empty {
     display: none;
   }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
 }
 
 .modal__close {
