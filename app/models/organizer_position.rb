@@ -94,23 +94,23 @@ class OrganizerPosition < ApplicationRecord
   end
 
   def self.role_at_least?(user, event, role)
-    return false unless event.present? && role.present?
-    return true if user&.admin?
+    return false if user.nil? || event.nil? || role.blank?
+    return true if user.admin?
 
-    if role.to_s == "reader"
-      return event.ancestor_organizer_positions.reader_access.where(user:).exists?
-    end
-
-    if role.to_s == "member"
+    case role.to_s
+    when "reader"
+      event.ancestor_organizer_positions.reader_access.where(user:).exists?
+    when "member"
       # Only check direct organizer positions, unless the user is a manager of an ancestor
-      return event.organizer_positions.member_access.where(user:).exists? || event.ancestor_organizer_positions.manager_access.where(user:).exists?
-    end
+      return true if event.organizer_positions.member_access.where(user:).exists?
+      return false if event.has_attribute?(:parent_id) && event.parent_id.nil?
 
-    if role.to_s == "manager"
-      return event.ancestor_organizer_positions.manager_access.where(user:).exists?
+      event.ancestor_organizer_positions.manager_access.where(user:).exists?
+    when "manager"
+      event.ancestor_organizer_positions.manager_access.where(user:).exists?
+    else
+      false
     end
-
-    false
   end
 
   private

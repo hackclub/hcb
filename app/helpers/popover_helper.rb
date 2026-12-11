@@ -22,13 +22,13 @@ module PopoverHelper
 
   private :popover_data
 
-  def hcb_code_popover_data(hcb_code, event: nil, **popover_path_params)
+  def hcb_code_popover_data(hcb_code, event: nil, title: nil, **popover_path_params)
     popover_data(
-      title: hcb_code.pretty_title(show_event_name: false, show_amount: true, event: event),
+      title: title || hcb_code.pretty_title(show_event_name: false, show_amount: true, event: event),
       src: hcb_code.popover_path(**popover_path_params),
       frame_id: hcb_code.public_id,
       state_url: hcb_code_path(hcb_code),
-      external_link: url_for(hcb_code)
+      external_link: hcb_code_path(hcb_code)
     )
   end
 
@@ -38,13 +38,16 @@ module PopoverHelper
     # Everyone else gets the HCB code popover instead — otherwise the injected
     # frame id (lit_…) wouldn't match the HCB page's frame (txn_…) and the
     # popover would render empty.
+    resolved_title = title || item.pretty_title
+
     if policy(item).show?
+      path = ledger_item_path(item)
       popover_data(
-        title: title || item.pretty_title,
+        title: resolved_title,
         src: item.popover_path,
         frame_id: item.public_id,
-        state_url: ledger_item_path(item),
-        external_link: ledger_item_path(item),
+        state_url: path,
+        external_link: path,
         state_title:
       )
     else
@@ -53,7 +56,15 @@ module PopoverHelper
       # fall back to links for items that don't have an HCB code
       return { turbo: false } unless hcb_code
 
-      hcb_code_popover_data(hcb_code).merge({ popover_title: title, popover_state_title: state_title }.compact)
+      path = hcb_code_path(hcb_code)
+      popover_data(
+        title: resolved_title,
+        src: hcb_code.popover_path,
+        frame_id: hcb_code.public_id,
+        state_url: path,
+        external_link: path,
+        state_title:
+      )
     end
   end
 
