@@ -18,6 +18,12 @@
       <span class="receipt__preview">
         <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: { "receipt-id" => receipt.id } %>
       </span>
+    <% else %>
+      <%# No image to show (a CSV, say): a file-type tile keeps the card's shape %>
+      <span class="receipt__preview receipt__preview--empty" aria-hidden="true">
+        <%= inline_icon "docs", size: 32 %>
+        <span><%= receipt.file.blob.filename.extension.presence&.upcase || "File" %></span>
+      </span>
     <% end %>
     <% if defined?(pairing) && pairing %>
       <span class="receipt__suggested">
@@ -34,6 +40,11 @@
               "receipt-id" => receipt.id,
               "modal"      => modal_id
             } %>
+      </span>
+    <% elsif !defined?(hide_info) %>
+      <span class="receipt__preview receipt__preview--empty" aria-hidden="true">
+        <%= inline_icon "docs", size: 32 %>
+        <span><%= receipt.file.blob.filename.extension.presence&.upcase || "File" %></span>
       </span>
     <% end %>
     <% if defined?(delete_on_hover) && delete_on_hover && policy(receipt).destroy? %>
