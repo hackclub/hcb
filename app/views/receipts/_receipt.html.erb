@@ -65,10 +65,13 @@
     <% else %>
       <footer class="receipt__info">
         <div class="receipt__heading">
+          <% filename = receipt.file.blob.filename.to_s %>
+          <%# middle-truncate shortens the name to one line, keeping its end and extension ("belltow…in-2.png") %>
+          <% name_data = { controller: "middle-truncate", middle_truncate_text_value: filename } %>
           <% if defined?(link_to_file) %>
-            <%= link_to receipt.file.blob.filename, file_path, target: "_blank", class: "receipt__name" %>
+            <%= link_to filename, file_path, target: "_blank", class: "receipt__name", title: filename, aria: { label: filename }, data: name_data %>
           <% else %>
-            <span class="receipt__name"><%= receipt.file.blob.filename %></span>
+            <%= tag.span filename, class: "receipt__name", title: filename, data: name_data %>
           <% end %>
           <span class="receipt__size"><%= number_to_human_size receipt.file.blob.byte_size %></span>
         </div>
