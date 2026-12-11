@@ -161,6 +161,29 @@ RSpec.describe IncreaseChecksController do
       expect(check.send_email_notification).to eq(false)
     end
 
+    it "saves the company with the recipient and fills it in when the recipient is picked again" do
+      user = create(:user)
+      event = create(:event, :with_positive_balance)
+      create(:organizer_position, user:, event:)
+
+      create_session(user, verified: true)
+
+      post(:create, params: { event_id: event.friendly_id, increase_check: increase_check_params.merge(recipient_company: "  Hack Club  ") })
+      first_check = event.increase_checks.sole
+      expect(first_check.recipient_company).to eq("Hack Club")
+
+      # A picked recipient's fieldset is disabled, so its details are not submitted.
+      post(:create, params: {
+             event_id: event.friendly_id,
+             increase_check: increase_check_params.except(:recipient_company, :address_line1, :address_line2, :address_city, :address_state, :address_zip)
+                                                  .merge(payment_recipient_id: first_check.payment_recipient.hashid)
+           })
+
+      second_check = event.increase_checks.where.not(id: first_check.id).sole
+      expect(second_check.recipient_company).to eq("Hack Club")
+      expect(second_check.address_line1).to eq("15 Falls Rd.")
+    end
+
     it "requires sudo mode for transactions over $500" do
       user = create(:user)
       Flipper.enable(:sudo_mode_2015_07_21, user)
