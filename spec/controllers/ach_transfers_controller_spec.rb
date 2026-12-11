@@ -340,6 +340,8 @@ describe AchTransfersController do
   end
 
   describe "update" do
+    render_views
+
     let(:event) { create(:event) }
     let(:ach_transfer) do
       create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
@@ -359,6 +361,7 @@ describe AchTransfersController do
 
     it "syncs the edited details to the saved payment recipient" do
       create_session(create(:user, :make_admin), verified: true)
+      expect(ach_transfer.payment_recipient).to be_present
 
       patch :update, params: params
 
@@ -373,6 +376,8 @@ describe AchTransfersController do
       patch :update, params: { id: ach_transfer.id, ach_transfer: { routing_number: "123" } }
 
       expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Update ACH transfer")
+      expect(response.body).to include("must be 9 digits")
       expect(ach_transfer.reload.routing_number).not_to eq("123")
     end
 
