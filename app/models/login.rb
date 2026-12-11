@@ -19,7 +19,6 @@
 # Indexes
 #
 #  index_logins_on_referral_link_id        (referral_link_id)
-#  index_logins_on_user_id                 (user_id)
 #  index_logins_on_user_id_and_created_at  (user_id,created_at)
 #  index_logins_on_user_session_id         (user_session_id)
 #
