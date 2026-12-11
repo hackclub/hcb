@@ -110,11 +110,11 @@ class EventsController < ApplicationController
   def balance_transactions
     authorize @event
 
-    pending_transactions = _show_pending_transactions
-    canonical_transactions = TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).run
-    all_transactions = [*pending_transactions, *canonical_transactions]
-
-    @recent_transactions = all_transactions.first(6)
+    # The newest rows of the organization's ledger, unfiltered: the same
+    # visibility rule as the ledger page, pending items first.
+    @recent_transactions = Ledger::Query.new(SetLedgerFilters::VISIBLE)
+                                        .execute(ledgers: [@event.ledger])
+                                        .limit(6)
 
     render partial: "events/home/balance_transactions", locals: { heatmap: @heatmap, event: @event }
   end
@@ -122,7 +122,7 @@ class EventsController < ApplicationController
   def team_stats
     authorize @event
 
-    @organizers = @event.organizer_positions.joins(:user).order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+    @organizers = @event.organizer_positions.joins(:user).includes(user: { profile_picture_attachment: :blob }).order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
 
     render partial: "events/home/team_stats", locals: { merchants: @merchants, categories: @categories, event: @event }
   end
@@ -265,8 +265,9 @@ class EventsController < ApplicationController
 
     max = [365, (Date.today - @event.created_at.to_date).to_i + 5].min
 
-    balance_by_date = Rails.cache.fetch("balance_by_date_#{@event.id}", expires_in: 5.minutes) do
-      ::TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).running_balance_by_date
+    balance_by_date = Rails.cache.fetch("ledger_balance_by_date_#{@event.id}", expires_in: 5.minutes) do
+      # The chart starts at zero, so a balance that dipped below it is drawn at zero
+      @event.ledger.balance_by_date.transform_values { |cents| [cents, 0].max }
     end
 
     balance_by_date[0.days.ago.to_date] = @event.balance_v2_cents
@@ -341,7 +342,7 @@ class EventsController < ApplicationController
     end
 
     @invites = @event.organizer_position_invites.pending.includes(:sender)
-    @invite_requests = @event.organizer_position_invite_requests.pending
+    @invite_requests = @event.organizer_position_invite_requests.pending.includes(requester: { profile_picture_attachment: :blob })
     @invite_links = @event.organizer_position_invite_links.active
   end
 
@@ -474,7 +475,7 @@ class EventsController < ApplicationController
     else
       @all_announcements = Announcement.published.where(event: @event).order(published_at: :desc, created_at: :desc)
     end
-    @announcements = @all_announcements.page(params[:page]).per(10)
+    @announcements = @all_announcements.includes(author: { profile_picture_attachment: :blob }).page(params[:page]).per(10)
 
     @monthly_announcement = Announcement.monthly_for(Date.today).where(event: @event).first
   end
@@ -955,9 +956,9 @@ class EventsController < ApplicationController
   def reimbursements
     authorize @event
     @total = @event.reimbursement_reports.to_calculate_total.where(currency: "USD").includes(:payout_holding).sum(&:amount_cents)
-    @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(&:amount_cents)
+    @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(:amount_cents)
     @total += Money.from_cents(@event.reimbursement_reports.pending.where.not(currency: "USD").sum(&:cached_wise_transfer_quote_amount)).cents
-    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(&:amount_cents)
+    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(:amount_cents)
     @pending = @total - @reimbursed
 
     @format_reports_with_currency = @event.reimbursement_reports.where.not(currency: "USD").exists?
@@ -971,7 +972,7 @@ class EventsController < ApplicationController
     @reports = @reports.search(params[:q]) if params[:q].present?
     @reports = @reports.where("reimbursement_reports.created_at <= ?", params[:created_before]) if params[:created_before].present?
     @reports = @reports.where("reimbursement_reports.created_at >= ?", params[:created_after]) if params[:created_after].present?
-    @reports = @reports.order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
+    @reports = @reports.includes(:event, :payout_holding, user: { profile_picture_attachment: :blob }).order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
 
     @filter_options = [
       { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },
