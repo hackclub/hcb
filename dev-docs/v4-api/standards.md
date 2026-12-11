@@ -479,6 +479,14 @@ An app that only needs admin powers over a single resource can request a limited
 
 These behave exactly like `admin:read` / `admin:write`, but only within the comment endpoints — they grant nothing elsewhere in the API. As with the blanket scopes, `admin:comments:write` does not imply `admin:comments:read`, so posting an admin-only comment needs both. They are checked independently of the `restricted` scope, so a restricted token still needs `comments:read` / `comments:write` for the endpoint itself. The blanket `admin:read` / `admin:write` scopes continue to work on those endpoints too.
 
+### Blazer Scope
+
+| Scope               | Description |
+|---------------------|-------------|
+| `admin:blazer:read` | View a saved Blazer query's name, SQL and variables via `GET /api/v4/blazer/queries/:id`, and run it via `POST /api/v4/blazer/queries/:id/run` (pass query variables as a `variables` object of strings or numbers). Requires an auditor (or higher) user. |
+
+`admin:blazer:read` grants nothing else in the API. Unlike the other limited admin scopes, the blanket `admin:read` scope does **not** grant Blazer access: running saved SQL against the whole database is a bigger capability, so a token must request `admin:blazer:read` explicitly. Query IDs are the same integer IDs used in Blazer UI URLs, since Blazer queries aren't `PublicIdentifiable`.
+
 ### Implementation Notes
 
 - Always check for the admin scope explicitly. Do not fall back to checking if the authenticated user is an admin.
