@@ -30,7 +30,7 @@
 #
 # Check Constraints
 #
-#  ledgers_owner_rules_v2  ((("primary" IS TRUE) AND (num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1)) OR (("primary" IS FALSE) AND (num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0)))
+#  ledgers_owner_rules_v2  ("primary" IS TRUE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1 OR "primary" IS FALSE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0)
 #
 class Ledger < ApplicationRecord
   self.table_name = "ledgers"

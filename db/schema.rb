@@ -1727,7 +1727,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120200) do
     t.index ["id", "primary"], name: "index_ledgers_on_id_and_primary", unique: true
     t.index ["legal_entity_id"], name: "index_ledgers_on_legal_entity_id"
     t.index ["legal_entity_id"], name: "index_ledgers_unique_legal_entity", unique: true, where: "(legal_entity_id IS NOT NULL)"
-    t.check_constraint "((\"primary\" IS TRUE) AND (num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1)) OR ((\"primary\" IS FALSE) AND (num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0))", name: "ledgers_owner_rules_v2"
+    t.check_constraint "\"primary\" IS TRUE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1 OR \"primary\" IS FALSE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0", name: "ledgers_owner_rules_v2"
   end
 
   create_table "legal_entities", force: :cascade do |t|
