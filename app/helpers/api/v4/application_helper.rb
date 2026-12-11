@@ -116,6 +116,19 @@ module Api
                    end
       end
 
+      # Whether the viewer can see a transaction on the other side of a
+      # repayment, so its id can be shown. Anything on a ledger the viewer can
+      # see is visible (see Ledger::ItemPolicy#show?), so that's checked once
+      # per ledger; the rest still gets the full check.
+      def repayment_item_visible?(item)
+        return false if item.hcb_code.nil?
+
+        ledger = item.primary_ledger
+        @visible_ledgers ||= {}
+        ledger_visible = ledger && @visible_ledgers.fetch(ledger.id) { @visible_ledgers[ledger.id] = policy(ledger).show? }
+        ledger_visible || policy(item).show?
+      end
+
       # Transactions this one paid back. A transfer marked as a repayment after
       # the fact shows what it repays on both of its sides.
       def repaid_ledger_items(ledger_item)
