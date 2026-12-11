@@ -81,6 +81,11 @@
 
   .swal-button {
     @extend .btn;
+
+    // SweetAlert's own halo, on any focus; buttons here take the shared ring
+    &:focus {
+      box-shadow: var(--shadow-border);
+    }
   }
 
   .swal-button--confirm:not(.swal-button--danger) {
