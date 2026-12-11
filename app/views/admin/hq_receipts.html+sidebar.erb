@@ -51,7 +51,9 @@
 </div>
 
 <div class="table-footer">
-  <%= page_entries_info @users, entry_name: "users" %>
+  <div class="flex-grow">
+    <%= page_entries_info @users, entry_name: "users" %>
+  </div>
   <%= paginate @users %>
 </div>
 
