@@ -297,7 +297,9 @@
     .receipt__actions {
       opacity: 0;
       transform: scale(0.9);
-      transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+      transition:
+        opacity 0.15s ease-out,
+        transform 0.15s ease-out;
     }
 
     &:hover,
