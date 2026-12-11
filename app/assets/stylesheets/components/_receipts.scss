@@ -67,14 +67,9 @@
     right: 0;
     height: calc(var(--tooth) + 1px);
     background-color: var(--paper);
-    // Each tile's wedge opens upward from its bottom centre, so the paper
-    // ends in a row of points
-    $teeth: conic-gradient(
-        from -45deg at bottom,
-        transparent,
-        #000 1deg 89deg,
-        transparent 90deg
-      )
+    // Each tile is one tooth pointing down from its centre, with its tip and
+    // the notches either side rounded off, so the paper ends in a soft zigzag
+    $teeth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 8' preserveAspectRatio='none'%3E%3Cpath d='M0 0H16V1Q15 1 14.3 1.9L9.2 7Q8 8.2 6.8 7L1.7 1.9Q1 1 0 1Z'/%3E%3C/svg%3E")
       50% 0 / calc(2 * var(--tooth)) 100% repeat-x;
     -webkit-mask: $teeth;
     mask: $teeth;
