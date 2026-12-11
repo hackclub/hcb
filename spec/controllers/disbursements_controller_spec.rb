@@ -648,7 +648,7 @@ RSpec.describe DisbursementsController do
       get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
 
       expect(listed_hashids).to be_empty
-      expect(response.body).to include("No transactions to repay")
+      expect(response.body).to include("Nothing left to repay")
     end
 
     it "searches by memo" do
@@ -741,7 +741,7 @@ RSpec.describe DisbursementsController do
         expect(page.at_css("input[name='disbursement[repaid_ledger_item_ids][]']")["value"]).to eq(expense.ledger_item.hashid)
         expect(page.at_css("#disbursement_repayment_amount")["value"]).to eq("100.00")
         expect(page.at_css("#disbursement_repayment_name")["value"]).to eq("Repaying 1 transaction")
-        expect(page.at_css("[data-transfer-type-target='repaidCount']").text).to eq("1 transaction")
+        expect(page.at_css("[data-transfer-type-target='repaidAmount']").text).to eq("$100.00")
       end
 
       it "keeps a name that was passed in" do

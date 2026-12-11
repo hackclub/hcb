@@ -74,34 +74,64 @@
       <p class="muted m-0">Choose what kind of transfer this is first.</p>
     </fieldset>
 
-    <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="repayment" hidden>
-      <div class="field m-0">
-        <label for="repayment_picker_trigger">Which of their transactions are you repaying?</label>
-        <div data-transfer-type-target="repaidInputs">
-          <% repaid_ledger_items.each do |item| %>
-            <%= hidden_field_tag "disbursement[repaid_ledger_item_ids][]", item.hashid, id: nil %>
-          <% end %>
-        </div>
-        <%# Set from the picked transactions: a repayment covers each in full. %>
-        <%= form.hidden_field :name, id: "disbursement_repayment_name", value: (disbursement.name if disbursement.transfer_type_repayment?), data: { transfer_type_target: "repaymentName" } %>
-        <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", repaid_ledger_items.sum { |item| -item.amount_cents } / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
-        <div class="flex items-center gap-3" data-transfer-type-target="repaidCard">
-          <div class="flex-1 min-w-0">
-            <p class="muted m-0" data-transfer-type-target="pickHint" <% if disbursement.destination_event %> hidden<% end %>>Choose who you're sending to first.</p>
-            <p class="muted m-0" data-transfer-type-target="repaidEmpty" <% if repaid_ledger_items.any? || disbursement.destination_event.nil? %> hidden<% end %>>No transactions chosen yet.</p>
-            <div data-transfer-type-target="repaidSummary" <% if repaid_ledger_items.empty? %> hidden<% end %>>
-              <strong class="block" data-transfer-type-target="repaidCount"><%= pluralize(repaid_ledger_items.size, "transaction") %></strong>
-            </div>
-          </div>
-          <strong class="shrink-0" data-transfer-type-target="repaidAmount" <% if repaid_ledger_items.empty? %> hidden<% end %>><%= render_money(repaid_ledger_items.sum { |item| -item.amount_cents }) %></strong>
-          <button type="button" id="repayment_picker_trigger" class="btn btn-small shrink-0" data-modal="repayment_picker" data-transfer-type-target="pickButton" <% unless disbursement.destination_event %> disabled<% end %>>
-            <span data-transfer-type-target="chooseLabel" <% if repaid_ledger_items.any? %> hidden<% end %>>Choose</span>
-            <span data-transfer-type-target="changeLabel" <% if repaid_ledger_items.empty? %> hidden<% end %>>Change</span>
-          </button>
-        </div>
-        <p class="muted text-sm mt-2 mb-0">Each transaction is repaid by its own transfer, so the transfer has the category of what it repays.</p>
-        <p class="text-sm text-red mt-1 mb-0" role="alert" data-transfer-type-target="repaidError" hidden>Choose the transactions you're repaying.</p>
+    <fieldset class="card mb-4 p-0 overflow-hidden" data-transfer-type-target="panel" data-type="repayment" hidden>
+      <legend class="sr-only">Expenses you're repaying</legend>
+      <div data-transfer-type-target="repaidInputs">
+        <% repaid_ledger_items.each do |item| %>
+          <%= hidden_field_tag "disbursement[repaid_ledger_item_ids][]", item.hashid, id: nil %>
+        <% end %>
       </div>
+      <%# Set from the picked transactions: a repayment covers each in full. %>
+      <%= form.hidden_field :name, id: "disbursement_repayment_name", value: (disbursement.name if disbursement.transfer_type_repayment?), data: { transfer_type_target: "repaymentName" } %>
+      <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", repaid_ledger_items.sum { |item| -item.amount_cents } / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
+
+      <div data-transfer-type-target="repaidCard">
+        <%# Nothing picked: the whole card is the way in. %>
+        <button type="button"
+                class="group w-full flex items-center gap-4 p-4 sm:p-5 text-left bg-transparent border-0 cursor-pointer transition-colors hover:bg-blue/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                data-modal="repayment_picker"
+                data-transfer-type-target="pickButton"
+                <% if repaid_ledger_items.any? %> hidden<% end %>
+                <% unless disbursement.destination_event %> disabled<% end %>>
+          <span class="flex items-center justify-center shrink-0 w-10 h-10 rounded-full bg-blue/10 text-blue transition-colors group-disabled:bg-smoke/60 group-disabled:text-muted dark:group-disabled:bg-white/10">
+            <%= inline_icon "plus", size: 24, class: "m-0" %>
+          </span>
+          <span class="flex-1 min-w-0 flex flex-col gap-0.5">
+            <strong class="text-base leading-tight group-disabled:text-muted">Choose expenses to repay</strong>
+            <span class="muted text-sm" data-transfer-type-target="pickHint"><%= disbursement.destination_event ? "From #{disbursement.destination_event.name}" : "Pick who you're sending to first" %></span>
+          </span>
+          <%= inline_icon "view-forward", size: 24, class: "m-0 shrink-0 text-muted group-disabled:opacity-0" %>
+        </button>
+
+        <div data-transfer-type-target="repaidFilled" <% if repaid_ledger_items.empty? %> hidden<% end %>>
+          <ul class="list-none m-0 px-4 sm:px-5 py-1 divide-y divide-solid divide-x-0 divide-smoke/70 dark:divide-white/10" aria-label="Expenses you're repaying" data-transfer-type-target="repaidList"></ul>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 sm:px-5 py-3 bg-snow dark:bg-darkless border-0 border-t border-solid border-smoke/70 dark:border-white/10">
+            <button type="button" class="btn btn-small" data-modal="repayment_picker">
+              <%= inline_icon "plus", size: 20 %>
+              Add or change
+            </button>
+            <span class="flex-1"></span>
+            <span class="text-right">
+              <span class="muted text-sm" data-transfer-type-target="repaidSplit"></span>
+              <strong class="text-lg tabular-nums ml-2" data-transfer-type-target="repaidAmount"><%= render_money(repaid_ledger_items.sum { |item| -item.amount_cents }) %></strong>
+            </span>
+          </div>
+        </div>
+      </div>
+      <p class="text-sm text-red m-0 px-4 sm:px-5 pb-4" role="alert" data-transfer-type-target="repaidError" hidden>Choose at least one expense to repay.</p>
+
+      <template data-transfer-type-target="repaidTemplate">
+        <li class="flex items-center gap-3 py-3">
+          <span class="flex-1 min-w-0">
+            <span class="block font-medium truncate" data-memo></span>
+            <span class="block muted text-sm" data-date></span>
+          </span>
+          <span class="shrink-0 font-medium tabular-nums" data-amount></span>
+          <button type="button" class="inline-flex items-center justify-center shrink-0 w-8 h-8 -mr-1.5 p-0 rounded-full bg-transparent border-0 text-muted cursor-pointer transition-colors hover:bg-red/10 hover:text-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue" data-action="transfer-type#removeRepaid">
+            <%= inline_icon "view-close-small", size: 24, class: "m-0" %>
+          </button>
+        </li>
+      </template>
     </fieldset>
 
     <fieldset class="card mb-4" data-transfer-type-target="panel" data-type="transfer" hidden>

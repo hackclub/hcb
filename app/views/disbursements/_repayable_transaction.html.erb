@@ -3,9 +3,11 @@
 <% date = item.datetime.strftime("%b %e, %Y") %>
 <% amount = item.amount.abs.format %>
 
-<tr class="transaction transaction--<%= item.sign %> cursor-pointer hover:bg-blue/5" data-action="click->transaction-selection#toggleRow">
-  <td>
+<li class="py-px">
+  <%# The whole row is the checkbox's label, so it toggles from anywhere on it. %>
+  <label class="group flex items-center gap-3 px-3 py-2.5 m-0 rounded-lg cursor-pointer select-none transition-colors hover:bg-black/[.03] dark:hover:bg-white/5 has-[:checked]:bg-blue/[.08] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue">
     <input type="checkbox"
+           class="sr-only"
            aria-label="Repay <%= item.memo %>, <%= amount %> on <%= date %>"
            data-transaction-selection-target="checkbox"
            data-action="change->transaction-selection#toggle"
@@ -13,22 +15,13 @@
            data-transaction-selection-memo-param="<%= item.memo %>"
            data-transaction-selection-date-param="<%= date %>"
            data-transaction-selection-amount-param="<%= format("%.2f", -item.amount_cents / 100.0) %>">
-  </td>
-  <td class="transaction__icon">
-    <div class="tooltipped tooltipped--e" aria-label="<%= item.humanized_type %>">
-      <%= render "ledger/items/icon", ledger_item: item %>
-    </div>
-  </td>
-  <td><%= date %></td>
-  <td class="transaction__memo transaction__memo--fluid min-w-[12rem]<%= " transaction__memo--pending" if item.pending? %>">
-    <div>
-      <div class="flex items-center gap-[1ch] min-w-0">
-        <%= render "ledger/items/status", ledger_item: item %>
-        <div class="flex-auto min-w-0 overflow-hidden text-ellipsis" title="<%= item.memo %>">
-          <%= render "ledger/items/memo/memo_text", item: %>
-        </div>
-      </div>
-    </div>
-  </td>
-  <td class="nowrap text-right"><%= item.amount.format %></td>
-</tr>
+    <span class="flex items-center justify-center shrink-0 w-5 h-5 rounded-md border-2 border-solid border-muted/40 dark:border-white/20 text-transparent transition-colors group-hover:border-muted group-has-[:checked]:bg-blue group-has-[:checked]:border-blue group-has-[:checked]:text-white" aria-hidden="true">
+      <%= inline_icon "check", size: 18, class: "m-0" %>
+    </span>
+    <span class="flex-1 min-w-0">
+      <span class="block font-medium truncate" title="<%= item.memo %>"><%= item.memo %></span>
+      <span class="block muted text-sm truncate"><%= date %> · <%= item.humanized_type %><% if item.pending? %> · Pending<% end %></span>
+    </span>
+    <span class="shrink-0 font-medium tabular-nums"><%= amount %></span>
+  </label>
+</li>

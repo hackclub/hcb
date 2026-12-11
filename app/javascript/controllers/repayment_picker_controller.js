@@ -6,7 +6,7 @@ import { closeModal } from '../modal'
 // transfer-type controller listens for on the document: the modal is rendered
 // outside the form, since it has a form of its own.
 export default class extends Controller {
-  static targets = ['form', 'destination', 'frame']
+  static targets = ['form', 'destination', 'frame', 'filters', 'filterToggle']
 
   // A new recipient means a new set of transactions, so the filters for the old
   // one no longer apply.
@@ -24,8 +24,19 @@ export default class extends Controller {
     }
   }
 
+  // The transfer form removed a transaction, so its checkbox here unchecks.
+  setSelection(transactions) {
+    this.dispatch('set', { detail: transactions })
+  }
+
   selectionChanged({ detail }) {
     this.dispatch('select', { detail })
+  }
+
+  toggleFilters() {
+    const open = this.filtersTarget.hidden
+    this.filtersTarget.hidden = !open
+    this.filterToggleTarget.setAttribute('aria-expanded', open)
   }
 
   done() {

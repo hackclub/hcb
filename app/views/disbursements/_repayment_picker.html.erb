@@ -1,42 +1,50 @@
 <%# locals: (destination_event:, selected_transactions: []) %>
 
 <%# Rendered outside the transfer form, since the modal has a form of its own. %>
-<%= modal "Which transactions are you repaying?", id: "repayment_picker", size: :wide, data: { controller: "repayment-picker transaction-selection", transaction_selection_transactions_value: selected_transactions, action: "transaction-selection:change->repayment-picker#selectionChanged repayment-picker:reset->transaction-selection#clear" } do %>
-  <p class="muted mt-0">Pick the expenses you're paying back. Each selected expense will be repaid in full. You can only repay an expense once.</p>
-
-  <%= form_with url: repayable_transactions_disbursements_path, method: :get, class: "flex flex-col gap-2 mb-4", data: { turbo_frame: "repayable_transactions", controller: "form", repayment_picker_target: "form" } do |form| %>
+<%= modal "What are you repaying?", id: "repayment_picker", size: :wide, data: { controller: "repayment-picker transaction-selection", transaction_selection_transactions_value: selected_transactions, action: "transaction-selection:change->repayment-picker#selectionChanged repayment-picker:reset->transaction-selection#clear repayment-picker:set->transaction-selection#set" } do %>
+  <%= form_with url: repayable_transactions_disbursements_path, method: :get, class: "mb-3", data: { turbo_frame: "repayable_transactions", controller: "form", repayment_picker_target: "form" } do |form| %>
     <%= form.hidden_field :destination_event_id, value: destination_event&.public_id, data: { repayment_picker_target: "destination" } %>
 
-    <div class="input input-group max-w-none h-[36px]">
-      <%= inline_icon "search" %>
-      <%= form.search_field :q, placeholder: "Search by memo or amount", autocomplete: "off", class: "bg-transparent", aria: { label: "Search transactions" }, data: { action: "input->form#submitDebounced" } %>
+    <div class="flex items-center gap-2">
+      <div class="input input-group max-w-none h-[40px] flex-1">
+        <%= inline_icon "search" %>
+        <%= form.search_field :q, placeholder: "Search by memo or amount", autocomplete: "off", class: "bg-transparent", aria: { label: "Search expenses" }, data: { action: "input->form#submitDebounced" } %>
+      </div>
+      <button type="button" class="pop shrink-0 w-10 h-10 aria-expanded:bg-blue/10 aria-expanded:text-blue" title="Filter by date or category" aria-label="Filter by date or category" aria-expanded="false" aria-controls="repayment_picker_filters" data-repayment-picker-target="filterToggle" data-action="repayment-picker#toggleFilters">
+        <%= inline_icon "filter", size: 24 %>
+      </button>
     </div>
 
-    <div class="flex flex-wrap gap-2">
-      <div class="flex items-center gap-2 flex-1 min-w-[12rem]">
-        <%= form.label :start, "From", class: "muted text-sm shrink-0" %>
-        <%= form.date_field :start, class: "!max-w-full flex-1", data: { action: "change->form#submit" } %>
-      </div>
-      <div class="flex items-center gap-2 flex-1 min-w-[12rem]">
-        <%= form.label :end, "To", class: "muted text-sm shrink-0" %>
-        <%= form.date_field :end, class: "!max-w-full flex-1", data: { action: "change->form#submit" } %>
-      </div>
-      <%= form.select :category,
-                      TransactionCategory.order(slug: :asc).map { |category| [category.definition.label, category.slug] },
-                      { include_blank: "All categories" },
-                      class: "!max-w-full flex-1 min-w-[12rem]",
-                      aria: { label: "Category" },
-                      data: { action: "change->form#submit" } %>
+    <div id="repayment_picker_filters" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2" data-repayment-picker-target="filters" hidden>
+      <label class="m-0 flex flex-col gap-1">
+        <span class="muted text-xs font-medium">From</span>
+        <%= form.date_field :start, class: "!max-w-full w-full", data: { action: "change->form#submit" } %>
+      </label>
+      <label class="m-0 flex flex-col gap-1">
+        <span class="muted text-xs font-medium">To</span>
+        <%= form.date_field :end, class: "!max-w-full w-full", data: { action: "change->form#submit" } %>
+      </label>
+      <label class="m-0 flex flex-col gap-1 col-span-2 sm:col-span-1">
+        <span class="muted text-xs font-medium">Category</span>
+        <%= form.select :category,
+                        TransactionCategory.order(slug: :asc).map { |category| [category.definition.label, category.slug] },
+                        { include_blank: "All categories" },
+                        class: "!max-w-full w-full",
+                        data: { action: "change->form#submit" } %>
+      </label>
     </div>
   <% end %>
-
-  <%= render "disbursements/selection" %>
 
   <%= turbo_frame_tag "repayable_transactions", src: (repayable_transactions_disbursements_path(destination_event_id: destination_event.public_id) if destination_event), loading: :lazy, data: { repayment_picker_target: "frame" } do %>
     <%= render "application/loading_container", klass: "py-8" %>
   <% end %>
 
-  <div class="flex justify-end mt-4">
+  <footer class="flex items-center gap-3">
+    <p class="flex-1 m-0 min-w-0" aria-live="polite">
+      <strong class="tabular-nums" data-transaction-selection-target="total"></strong>
+      <span class="muted text-sm block sm:inline sm:ml-1" data-transaction-selection-target="summary"></span>
+    </p>
+    <button type="button" class="btn btn-small bg-transparent !text-muted !shadow-none hover:!text-black dark:hover:!text-white" data-action="transaction-selection#clear" data-transaction-selection-target="clear">Clear</button>
     <button type="button" class="btn btn-small bg-blue" data-action="repayment-picker#done">Done</button>
-  </div>
+  </footer>
 <% end %>

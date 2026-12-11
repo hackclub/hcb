@@ -18,12 +18,11 @@ export default class extends Controller {
     'repaidCard',
     'pickHint',
     'pickButton',
-    'repaidEmpty',
-    'repaidSummary',
-    'repaidCount',
+    'repaidFilled',
+    'repaidList',
+    'repaidTemplate',
+    'repaidSplit',
     'repaidAmount',
-    'chooseLabel',
-    'changeLabel',
     'repaidError',
     'fee',
   ]
@@ -89,16 +88,46 @@ export default class extends Controller {
     )
     this.repaymentAmountTarget.value = selected ? (cents / 100).toFixed(2) : ''
 
-    this.repaidEmptyTarget.hidden = selected || this.pickButtonTarget.disabled
-    this.repaidSummaryTarget.hidden = !selected
-    this.repaidAmountTarget.hidden = !selected
-    this.chooseLabelTarget.hidden = selected
-    this.changeLabelTarget.hidden = !selected
-    this.repaidCountTarget.textContent = `${transactions.length} transaction${transactions.length === 1 ? '' : 's'}`
+    this.pickButtonTarget.hidden = selected
+    this.repaidFilledTarget.hidden = !selected
     this.repaidAmountTarget.textContent = USDollar.format(cents / 100)
+    // Each expense is repaid by its own transfer, so it takes that category.
+    this.repaidSplitTarget.textContent =
+      transactions.length > 1 ? `Sent as ${transactions.length} transfers` : ''
+    this.repaidListTarget.replaceChildren(
+      ...transactions.map(transaction => {
+        const row = this.repaidTemplateTarget.content.cloneNode(true)
+        row.querySelector('[data-memo]').textContent = transaction.memo
+        row.querySelector('[data-memo]').title = transaction.memo
+        row.querySelector('[data-date]').textContent = transaction.date
+        row.querySelector('[data-amount]').textContent = USDollar.format(
+          transaction.amount
+        )
+        const remove = row.querySelector('button')
+        remove.dataset.id = transaction.id
+        remove.setAttribute('aria-label', `Remove ${transaction.memo}`)
+        remove.title = 'Remove'
+        return row
+      })
+    )
     if (selected) this.repaidErrorTarget.hidden = true
 
     this.fillName(transactions)
+  }
+
+  removeRepaid({ currentTarget }) {
+    const { id } = currentTarget.dataset
+    const index = this.transactionsValue.findIndex(t => t.id === id)
+    const transactions = this.transactionsValue.filter(t => t.id !== id)
+    this.setRepaid(transactions)
+    if (this.hasRepaymentPickerOutlet)
+      this.repaymentPickerOutlet.setSelection(transactions)
+
+    // Keep focus in the list, or on the way back in once it's empty.
+    const buttons = this.repaidListTarget.querySelectorAll('button')
+    ;(
+      buttons[Math.min(index, buttons.length - 1)] || this.pickButtonTarget
+    ).focus()
   }
 
   // Names the transfer after what it repays, unless a name was passed in.
@@ -123,7 +152,9 @@ export default class extends Controller {
     // A new destination means a new set of transactions to pick from, and
     // there's nothing to pick from until one is chosen.
     this.pickButtonTarget.disabled = !option
-    this.pickHintTarget.hidden = !!option
+    this.pickHintTarget.textContent = option
+      ? `From ${option.label}`
+      : "Pick who you're sending to first"
     this.setRepaid([])
     if (this.hasRepaymentPickerOutlet)
       this.repaymentPickerOutlet.setDestination(option?.value)
