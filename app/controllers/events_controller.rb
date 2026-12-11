@@ -114,7 +114,7 @@ class EventsController < ApplicationController
     # visibility rule as the ledger page, pending items first.
     @recent_transactions = Ledger::Query.new(SetLedgerFilters::VISIBLE)
                                         .execute(ledgers: [@event.ledger])
-                                        .limit(6)
+                                        .limit(4)
 
     render partial: "events/home/balance_transactions", locals: { heatmap: @heatmap, event: @event }
   end
