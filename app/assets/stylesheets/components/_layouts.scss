@@ -91,19 +91,34 @@
   }
 }
 
-// The admin layout shares the app's look, so a thin bar along the top of every
-// admin page keeps it clear you're in admin mode. Orange, like `.admin-tools`.
-.admin-app::before {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: map-get($palette, warning);
-  // Above the sidebar, the expand button and sticky table footers.
-  z-index: 50;
-  pointer-events: none;
+// The admin layout shares the app's look, so its sidebar gets a yellow edge
+// and a gold "HCB Admin" badge in its header to show you're in admin mode.
+.admin-app .sidebar {
+  border-color: rgba($yellow, 0.5) !important;
+
+  [data-dark='true'] & {
+    border-color: rgba($yellow, 0.35) !important;
+  }
+}
+
+// "HCB Admin" sits in a soft gold capsule beside the logo.
+.admin-app__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05em 0.45em;
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, #fef6d8, #fdecb3);
+  box-shadow: inset 0 0 0 1px rgba(#b7791f, 0.22);
+  color: #a3620a;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+
+  [data-dark='true'] & {
+    background: rgba(#f5b942, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(#f5b942, 0.28);
+    color: #f8cf6e;
+  }
 }
 
 // Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
