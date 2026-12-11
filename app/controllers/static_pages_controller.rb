@@ -54,15 +54,6 @@ class StaticPagesController < ApplicationController
     @hcb_expansion = Rails.cache.read("hcb_acronym_expansions")&.sample || "Hack Club Buckaroos"
   end
 
-  def admin_tools
-    unless auditor_signed_in?
-      redirect_to(root_path, flash: { error: "You are not authorized to visit this page." })
-      return
-    end
-
-    @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
-  end
-
   def mobile
     if request.user_agent&.match("iPhone")
       redirect_to "https://apps.apple.com/us/app/hcb-by-hack-club/id6465424810", allow_other_host: true
