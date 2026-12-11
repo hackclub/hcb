@@ -77,15 +77,14 @@ class Comment < ApplicationRecord
   end
 
   def reactions_by_emoji
-    reactions.joins(:reactor)
-             .select("comment_reactions.reactor_id, comment_reactions.emoji, users.*")
+    reactions.includes(:reactor)
              .order(created_at: :asc)
              .group_by(&:emoji)
   end
 
-  def reacted_by(emoji)
+  def reacted_by(emoji, grouped_reactions = reactions_by_emoji)
     max_users = 5
-    user_names = reactions_by_emoji[emoji]&.map(&:reactor)&.map(&:name) || []
+    user_names = grouped_reactions[emoji]&.map { |reaction| reaction.reactor.name } || []
     user_names.count > max_users ? "#{user_names.first(max_users).join(", ")} +#{user_names.count - max_users} more" : user_names.to_sentence
   end
 
