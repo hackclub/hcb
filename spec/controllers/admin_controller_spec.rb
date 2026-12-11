@@ -380,6 +380,26 @@ RSpec.describe AdminController do
 
       expect(response.body).not_to include("REMAP #{canonical_transaction.id}")
     end
+
+    describe "#set_event" do
+      it "emails accounting when remapping a transaction first mapped in a previous month" do
+        canonical_transaction = settled_three_months_ago
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+
+      it "doesn't email accounting when the transaction was first mapped this month" do
+        canonical_transaction = create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction))
+        set_event(canonical_transaction, original_event)
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id }
+        }.not_to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+    end
   end
 
   describe "#wire_process" do

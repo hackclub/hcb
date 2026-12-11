@@ -167,7 +167,7 @@ class AdminMailer < ApplicationMailer
     [
       User.find_by_public_id("usr_JptgR1"), # Sierra
       User.find_by_public_id("usr_MVtap3")  # Lucy
-    ].compact.map(&:email_address_with_name)
+    ].compact.map(&:email_address_with_name).presence || operations_team
   end
 
 end

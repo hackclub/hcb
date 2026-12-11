@@ -77,7 +77,12 @@ Turbo.config.forms.confirm = (message, formElement, submitter) => {
       submitter?.getAttribute('data-turbo-confirm-after-message') ||
       formElement?.getAttribute('data-turbo-confirm-after-message')
 
-    return showTypeToConfirm(message, phrase, { afterMessage })
+    return showTypeToConfirm(message, phrase, { afterMessage }).then(
+      confirmed => {
+        if (!confirmed) reenableFormElements(formElement)
+        return confirmed
+      }
+    )
   }
 
   return showConfirm(message, { dangerMode }).then(confirmed => {

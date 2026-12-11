@@ -65,7 +65,7 @@ class AdminController < Admin::BaseController
     # always fine.
     first_mapping_time = first_mapped_at(@canonical_transaction)
 
-    if first_mapping_time.present? && first_mapping_time < Time.current.beginning_of_month
+    if stale_remap?(first_mapping_time)
       first_mapped_month = first_mapping_time.strftime("%B %Y")
       verb = @canonical_transaction.canonical_event_mapping.present? ? "remap" : "map"
 
@@ -1340,7 +1340,7 @@ class AdminController < Admin::BaseController
 
     # The warning shown on the transaction page; if it was there, tell accounting it went ahead.
     first_mapping_time = first_mapped_at(canonical_transaction)
-    stale_remap = first_mapping_time.present? && first_mapping_time < Time.current.beginning_of_month
+    stale_remap = stale_remap?(first_mapping_time)
     previous_event = canonical_transaction.event
 
     @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
@@ -1711,11 +1711,18 @@ class AdminController < Admin::BaseController
 
   # When this transaction was first mapped, whether by ops or automatically.
   def first_mapped_at(canonical_transaction)
+    # `@>` lets Postgres use the GIN index on `properties`.
     first_mapped_event_at = Ahoy::Event
-                            .where("name = ? and (properties->'canonical_transaction'->>'id')::int = ?", ::SystemEventService::Write::SettledTransactionMapped::NAME, canonical_transaction.id)
+                            .where(name: ::SystemEventService::Write::SettledTransactionMapped::NAME)
+                            .where("properties @> ?", { canonical_transaction: { id: canonical_transaction.id } }.to_json)
                             .minimum(:time)
 
     [first_mapped_event_at, canonical_transaction.canonical_event_mapping&.created_at].compact.min
+  end
+
+  # Remapping a transaction first mapped in a previous month disrupts accounting.
+  def stale_remap?(first_mapping_time)
+    first_mapping_time.present? && first_mapping_time < Time.current.beginning_of_month
   end
 
   def cache_event_metric(metric_name, &block)
