@@ -1,10 +1,11 @@
 <%# locals: (stripe_card:) %>
 
-<% if stripe_card.canceled? %>
+<%# A card canceled because it expired gets the expiration callout instead, while it can still be replaced %>
+<% if stripe_card.canceled? && !policy(stripe_card).replace_expired? %>
   <div class="card border b--info mb-3">
     <div class="flex items-center info">
       <%= inline_icon "info", size: 32, class: "mr1" %>
-      <p class="bold mt0 mb0">This card has been canceled.</p>
+      <p class="bold mt0 mb0"><%= stripe_card.canceled_for_expiration? ? "This card expired and has been canceled." : "This card has been canceled." %></p>
     </div>
     <% if stripe_card.replacement %>
       <p class="mt1 mb0">

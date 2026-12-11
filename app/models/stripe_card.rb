@@ -6,14 +6,17 @@
 #
 #  id                                    :bigint           not null, primary key
 #  canceled_at                           :datetime
+#  cancellation_reason                   :string
 #  card_type                             :integer          default(0), not null
 #  cash_withdrawal_enabled               :boolean          default(FALSE)
+#  expiration_reminder_sent_at           :datetime
 #  initially_activated                   :boolean          default(FALSE), not null
 #  is_platinum_april_fools_2023          :boolean
 #  last4                                 :text
 #  lost_in_shipping                      :boolean          default(FALSE)
 #  name                                  :string
 #  purchased_at                          :datetime
+#  replacement_reason                    :string
 #  spending_limit_amount                 :integer
 #  spending_limit_interval               :integer
 #  stripe_brand                          :text
@@ -92,7 +95,8 @@ class StripeCard < ApplicationRecord
   belongs_to :replacement_for, class_name: "StripeCard", optional: true
   belongs_to :personalization_design, foreign_key: "stripe_card_personalization_design_id", class_name: "StripeCard::PersonalizationDesign", optional: true
   validates_presence_of :stripe_card_personalization_design_id, unless: -> { self.virtual? }, on: :create
-  has_one :replacement, class_name: "StripeCard", foreign_key: :replacement_for_id
+  has_many :replacements, class_name: "StripeCard", foreign_key: :replacement_for_id, inverse_of: :replacement_for
+  has_one :replacement, -> { order(created_at: :desc) }, class_name: "StripeCard", foreign_key: :replacement_for_id
   alias_method :cardholder, :stripe_cardholder
   has_one :user, through: :stripe_cardholder
   has_many :stripe_authorizations
@@ -107,6 +111,12 @@ class StripeCard < ApplicationRecord
 
   enum :card_type, { virtual: 0, physical: 1 }
   enum :spending_limit_interval, { daily: 0, weekly: 1, monthly: 2, yearly: 3, per_authorization: 4, all_time: 5 }
+  # https://docs.stripe.com/issuing/cards/replacements
+  enum :replacement_reason, { expired: "expired", damaged: "damaged", lost: "lost", stolen: "stolen", fulfillment_error: "fulfillment_error" }, prefix: :replaced_for, validate: { allow_nil: true }
+  # Stripe's reasons (https://docs.stripe.com/api/issuing/cards/object#issuing_card_object-cancellation_reason),
+  # plus `expired` for cards StripeCard::ExpirationJob cancels
+  enum :cancellation_reason, { expired: "expired", lost: "lost", stolen: "stolen", design_rejected: "design_rejected" }, prefix: :canceled_as, validate: { allow_nil: true }
+  STRIPE_CANCELLATION_REASONS = %w[lost stolen design_rejected].freeze
 
   delegate :stripe_name, to: :stripe_cardholder
 
@@ -129,6 +139,7 @@ class StripeCard < ApplicationRecord
                         :stripe_status,
                         if: -> { self.stripe_id.present? }
 
+  validates :replacement_reason, presence: true, if: :replacement_for_id?, on: :create
   validate :only_physical_cards_can_be_lost_in_shipping
   validate :only_physical_cards_can_have_personalization_design
   validate :personalization_design_must_be_of_the_same_event
@@ -253,18 +264,75 @@ class StripeCard < ApplicationRecord
     card_grant.update(one_time_use: false) if card_grant&.one_time_use
   end
 
-  def cancel!(canceled_by: nil, log_activity: true)
+  def cancel!(canceled_by: nil, cancellation_reason: nil, log_activity: true)
     was_canceled = canceled?
+    cancellation_reason = cancellation_reason&.to_s
+    stripe_reason = cancellation_reason if STRIPE_CANCELLATION_REASONS.include?(cancellation_reason)
 
-    StripeService::Issuing::Card.update(self.stripe_id, status: :canceled)
+    StripeService::Issuing::Card.update(self.stripe_id, { status: :canceled, cancellation_reason: stripe_reason }.compact)
     @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
+    self.cancellation_reason = cancellation_reason if cancellation_reason
     save!
     # Cancelling the grant cancels this card again, which logs nothing
     # because it's already cancelled. Log only once the grant is cancelled,
     # so a failed grant cancel leaves no "cancelled" activity behind.
     card_grant.cancel!(canceled_by || User.system_user) if card_grant&.active?
     record_activity("cancelled", owner: canceled_by) if log_activity && !was_canceled && canceled?
+  end
+
+  # Activates a card once it's arrived. A replacement takes over from the card it
+  # replaces, canceling it, and keeps any freeze on it, so activating a
+  # replacement can't undo a freeze put on the card it replaces.
+  def activate!(frozen_by: nil, activated_by: nil)
+    # Read before the card this replaces is canceled, which ends its freeze
+    frozen_by ||= effective_frozen_by
+    predecessor = replacement_for
+
+    if predecessor && !predecessor.canceled?
+      # Stripe cancels the card a replacement replaces once the replacement is
+      # active, as a virtual replacement is from the start
+      predecessor.refresh_from_stripe! if active?
+
+      unless predecessor.canceled?
+        begin
+          predecessor.cancel!(canceled_by: activated_by)
+        rescue Stripe::InvalidRequestError
+          predecessor.refresh_from_stripe!
+        end
+      end
+    end
+
+    update!(initially_activated: true)
+
+    if frozen_by.nil?
+      # Turning a card on for the first time isn't an unfreeze
+      defrost!(log_activity: false) unless active?
+    elsif frozen?
+      update!(last_frozen_by: frozen_by)
+    else
+      freeze!(frozen_by:)
+    end
+  end
+
+  # Who froze this card, if it's frozen or will be once it's activated. A
+  # replacement that hasn't been activated yet takes on the freeze of the card
+  # it replaces (see #activate!), so that freeze applies to it too. A card frozen
+  # without a record of who froze it (like from the Stripe dashboard) counts as
+  # frozen by the system user, so the freeze isn't dropped.
+  def effective_frozen_by
+    return last_frozen_by || User.system_user if frozen?
+    return if initially_activated? || canceled?
+    # Frozen before it was activated, or ordered to replace a frozen card
+    return last_frozen_by if last_frozen_by.present?
+
+    replacement_for.effective_frozen_by if replacement_for && !replacement_for.canceled?
+  end
+
+  def refresh_from_stripe!
+    @stripe_obj = nil
+    sync_from_stripe!
+    save!
   end
 
   def frozen?
@@ -380,7 +448,12 @@ class StripeCard < ApplicationRecord
 
     if stripe_obj[:replacement_for]
       self.replacement_for = StripeCard.find_by(stripe_id: stripe_obj[:replacement_for])
+      # Skip values Stripe adds later, which would fail validation and drop the whole sync
+      self.replacement_reason = stripe_obj[:replacement_reason] if self.class.replacement_reasons.key?(stripe_obj[:replacement_reason])
     end
+
+    # Stripe only knows some reasons, so this keeps ones recorded here (like `expired`)
+    self.cancellation_reason = stripe_obj[:cancellation_reason] if self.class.cancellation_reasons.key?(stripe_obj[:cancellation_reason])
 
     self
   end
@@ -425,8 +498,53 @@ class StripeCard < ApplicationRecord
     end
   end
 
+  def expires_on
+    return if stripe_exp_year.blank? || stripe_exp_month.blank?
+
+    Date.new(stripe_exp_year, stripe_exp_month, 1).end_of_month
+  end
+
   def expired?
-    Time.now.utc > Time.new(stripe_exp_year, stripe_exp_month).end_of_month
+    expires_on.present? && Date.current > expires_on
+  end
+
+  def canceled_for_expiration?
+    canceled? && canceled_as_expired? && !replacements.where(replacement_reason: %w[lost stolen]).exists?
+  end
+
+  def live_replacement?
+    replacement.present? && !replacement.canceled?
+  end
+
+  def expiration_replacement_window
+    return if expires_on.nil?
+
+    (expires_on - 3.months)..(expires_on + 6.months)
+  end
+
+  def replaceable_for_expiration?
+    return false unless expiration_replacement_window&.cover?(Date.current)
+    return false unless initially_activated?
+    return false if card_grant.present?
+    return false if canceled? && !canceled_for_expiration?
+    # Once replaced, this card's number lives on in the replacement, which may
+    # since have been reported lost or stolen. A replacement that was canceled
+    # before it was ever activated (like one lost in shipping) doesn't count,
+    # unless it was ordered because this card was lost or stolen.
+    return false if replacements.where.not(stripe_status: "canceled")
+                                .or(replacements.where(initially_activated: true))
+                                .or(replacements.where(replacement_reason: %w[lost stolen]))
+                                .exists?
+
+    true
+  end
+
+  def replacement_shipping_address_source
+    if !stripe_cardholder.default_billing_address?
+      stripe_cardholder
+    elsif address_line1.present? && address_country == "US"
+      self
+    end
   end
 
   def ephemeral_key(nonce:, stripe_version: "2020-03-02")
