@@ -417,6 +417,10 @@ module Reimbursement
       payout_method&.details.is_a?(LegalEntity::PayoutMethod::Wire) && minimum_wire_amount_cents.present? && amount_cents < minimum_wire_amount_cents
     end
 
+    # Wire payout methods are always in USD and a report can't be approved in
+    # a different currency than its payout method (#mismatched_currency?), so
+    # amount_to_reimburse_cents is USD here. Keyed to the $500 minimum on
+    # purpose, like Wire#below_minimum?.
     def small_wire_fee_chargeable?
       payout_method&.details.is_a?(LegalEntity::PayoutMethod::Wire) &&
         amount_to_reimburse_cents < Wire::MINIMUM_AMOUNT_CENTS &&

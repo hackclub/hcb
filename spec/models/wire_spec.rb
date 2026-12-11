@@ -108,8 +108,10 @@ RSpec.describe Wire, type: :model do
         expect(wire.small_wire_fee_event).to eq(event)
       end
 
-      it "is the report's organization for a reimbursement wire" do
-        expect(reimbursement_wire(report_event:).small_wire_fee_event).to eq(report_event)
+      # The report flow decides on a reimbursement wire's fee, so the wire
+      # flow mustn't charge it again.
+      it "is nil for a reimbursement wire" do
+        expect(reimbursement_wire(report_event:).small_wire_fee_event).to be_nil
       end
 
       it "is nil for a clearinghouse wire with no payout holding" do
@@ -117,25 +119,21 @@ RSpec.describe Wire, type: :model do
 
         expect(wire.small_wire_fee_event).to be_nil
       end
-
-      it "is nil when the report has no organization" do
-        expect(reimbursement_wire(report_event: nil).small_wire_fee_event).to be_nil
-      end
     end
 
     describe "#fee_chargeable?" do
-      it "checks the fee waiver on the report's organization, not the clearinghouse" do
-        wire = reimbursement_wire(report_event:)
-        allow_any_instance_of(Event).to receive(:wire_fee_waived?) { |event| event.id == report_event.id }
-
-        expect(wire.fee_chargeable?).to be(false)
-      end
-
-      it "is true for a reimbursement wire under the minimum whose report's organization isn't waived" do
-        wire = reimbursement_wire(report_event:)
-        allow_any_instance_of(Event).to receive(:wire_fee_waived?) { |event| event.id == clearinghouse.id }
+      it "is true for a normal wire under the minimum whose organization isn't waived" do
+        wire = create(:wire, :pending, event: create(:event, :with_positive_balance), amount_cents: 100_00, user: admin)
+        allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(false)
 
         expect(wire.fee_chargeable?).to be(true)
+      end
+
+      it "is false for a reimbursement wire under the minimum" do
+        wire = reimbursement_wire(report_event:)
+        allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(false)
+
+        expect(wire.fee_chargeable?).to be(false)
       end
 
       it "is false when there's no organization to charge" do

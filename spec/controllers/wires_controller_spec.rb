@@ -257,27 +257,38 @@ RSpec.describe WiresController do
         allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(false)
       end
 
-      it "charges the fee to the report's organization and links the report" do
+      # Its fee was decided when the report was approved
+      it "refuses to charge the fee again" do
         wire = create(:wire, :pending, event: clearinghouse, amount_cents: 100_00, user: admin)
         report = create(:reimbursement_report, event: report_event)
         Reimbursement::PayoutHolding.create!(report:, amount_cents: 100_00, aasm_state: :sent, wire:)
-        allow_any_instance_of(Wire).to receive(:send_wire!)
+        expect_any_instance_of(Wire).not_to receive(:send_wire!)
 
         post(:send_wire, params: { id: wire.id, fee_decision: "charge" })
 
-        expect(flash[:success]).to eq("Thanks for approving that wire.")
-        disbursement = Disbursement.sole
-        expect(disbursement.source_event).to eq(report_event)
-        expect(disbursement.comments.sole.content).to include(reimbursement_report_url(report))
+        expect(flash[:error]).to eq("This wire wasn't sent: its fee is decided when the reimbursement report is approved. Reload the page and try again.")
+        expect(Disbursement.count).to eq(0)
       end
 
-      it "refuses to send a clearinghouse wire with no organization to charge" do
+      it "sends without asking about the fee" do
+        wire = create(:wire, :pending, event: clearinghouse, amount_cents: 100_00, user: admin)
+        report = create(:reimbursement_report, event: report_event)
+        Reimbursement::PayoutHolding.create!(report:, amount_cents: 100_00, aasm_state: :sent, wire:)
+        expect_any_instance_of(Wire).to receive(:send_wire!).with(small_wire_fee_charged: false)
+
+        post(:send_wire, params: { id: wire.id })
+
+        expect(flash[:success]).to eq("Thanks for approving that wire.")
+        expect(Disbursement.count).to eq(0)
+      end
+
+      it "refuses to charge the fee on a clearinghouse wire without a payout holding" do
         wire = create(:wire, :pending, event: clearinghouse, amount_cents: 100_00, user: admin)
         expect_any_instance_of(Wire).not_to receive(:send_wire!)
 
         post(:send_wire, params: { id: wire.id, fee_decision: "charge" })
 
-        expect(flash[:error]).to eq("This wire wasn't sent: it has no organization to charge the fee to. Reload the page and try again.")
+        expect(flash[:error]).to eq("This wire wasn't sent: its fee is decided when the reimbursement report is approved. Reload the page and try again.")
         expect(Disbursement.count).to eq(0)
         expect(wire.reload).to be_pending
       end

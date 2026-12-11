@@ -66,6 +66,9 @@ class Payment
 
       event :mark_sent do
         transitions from: :under_review, to: :sent
+        # `small_wire_fee_charged` comes from Wire#mark_approved, which passes
+        # on what ops chose when sending the wire. Other callers pass nothing,
+        # so it's false and no wire fee is recorded.
         after do |small_wire_fee_charged = false|
           payment.mark_sent!
 

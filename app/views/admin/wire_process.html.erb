@@ -185,10 +185,10 @@
                 Make an exception and don't charge the fee
               </label>
             </fieldset>
-          <% elsif @wire.below_minimum? && fee_event.nil? %>
-            <p class="muted mt-0 mb-2">This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %>, but it has no organization to charge the fee to.</p>
+          <% elsif @wire.below_minimum? && @wire.reimbursement? %>
+            <p class="muted mt-0 mb-2">This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %>. Its fee is decided when the reimbursement report is approved, not here.</p>
           <% elsif @wire.below_minimum? %>
-            <p class="muted mt-0 mb-2">This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %>, but the fee is waived: <%= fee_event.name %> has raised over $50,000 in the past year.</p>
+            <p class="muted mt-0 mb-2">This wire is under <%= render_money Wire::MINIMUM_AMOUNT_CENTS %>, but the fee is waived: <%= fee_event.name %> has raised over <%= render_money_short Event::WIRE_FEE_WAIVER_RAISED_CENTS %> in the past year.</p>
           <% end %>
           <% if @wire.payment.present? %>
             <%= render partial: "payments/classification_input", locals: { form:, classification: @wire.payment.classification } %>

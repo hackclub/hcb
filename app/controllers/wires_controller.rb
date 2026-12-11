@@ -85,7 +85,9 @@ class WiresController < ApplicationController
 
     fee_event = @wire.small_wire_fee_event
     fee_chargeable = @wire.fee_chargeable?
-    raise ArgumentError, unchargeable_fee_message(fee_event) if params[:fee_decision] == "charge" && !fee_chargeable
+    if params[:fee_decision] == "charge" && !fee_chargeable
+      return redirect_to wire_process_admin_path(@wire), flash: { error: unchargeable_fee_message(fee_event) }
+    end
     if fee_chargeable && !params[:fee_decision].in?(%w[charge waive])
       return redirect_to wire_process_admin_path(@wire), flash: { error: "Choose whether to charge #{fee_event.name} the #{helpers.render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS} fee for this wire." }
     end
@@ -128,8 +130,8 @@ class WiresController < ApplicationController
   private
 
   def unchargeable_fee_message(fee_event)
-    reason = if fee_event.nil?
-               "it has no organization to charge the fee to"
+    reason = if @wire.reimbursement?
+               "its fee is decided when the reimbursement report is approved"
              elsif !@wire.below_minimum?
                "it's at least #{helpers.render_money Wire::MINIMUM_AMOUNT_CENTS}, so there's no fee"
              else
@@ -140,8 +142,7 @@ class WiresController < ApplicationController
   end
 
   def charge_small_wire_fee!(fee_event)
-    wire_link = @wire.reimbursement_payout_holding.present? ? reimbursement_report_url(@wire.reimbursement_payout_holding.report) : ledger_item_url(@wire.ledger_item)
-    WireService::ChargeSmallWireFee.new(event: fee_event, link: wire_link, requested_by: current_user).run
+    WireService::ChargeSmallWireFee.new(event: fee_event, link: ledger_item_url(@wire.ledger_item), requested_by: current_user).run
   end
 
   def wire_params

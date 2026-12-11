@@ -130,6 +130,9 @@ class Wire < ApplicationRecord
     state :failed
 
     event :mark_approved do
+      # `small_wire_fee_charged` is passed by #send_wire! and passed on to
+      # Payment::Attempt#mark_sent!, which records the fee. It's false when
+      # mark_approved is called without it.
       after do |small_wire_fee_charged = false|
         WireMailer.with(wire: self).notify_recipient.deliver_later if self.send_email_notification
         payment_attempt.mark_sent!(small_wire_fee_charged) if payment_attempt.present?
@@ -209,18 +212,27 @@ class Wire < ApplicationRecord
     MoneyService.convert_to_usd(amount_cents, currency)
   end
 
+  # Keyed to the $500 minimum, not Event#minimum_wire_amount_cents, on
+  # purpose. Hack Club's own projects are exempt from the minimum but are still
+  # charged the fee (see Event#wire_fee_waived?), so being exempt from the
+  # minimum doesn't skip the fee.
   def below_minimum?
     usd_amount_cents < MINIMUM_AMOUNT_CENTS
   end
 
-  # The organization a small wire's fee should come from. Reimbursement wires
-  # are sent from Reimbursement Clearinghouse, so their fee comes from the
-  # report's organization instead. Never returns the clearinghouse.
-  def small_wire_fee_event
-    fee_event = reimbursement_payout_holding.present? ? reimbursement_payout_holding.report.event : event
-    return nil if fee_event.nil? || fee_event.id == EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING
+  def reimbursement?
+    reimbursement_payout_holding.present? || event_id == EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING
+  end
 
-    fee_event
+  # The organization to charge a small wire's fee to when sending it. Nil for
+  # reimbursement wires: ops decides on their fee when approving the report
+  # (Reimbursement::ReportsController#admin_approve), and
+  # Reimbursement::PayoutHoldingService::Nightly sends them without asking
+  # again. Charging here too would charge the organization twice.
+  def small_wire_fee_event
+    return nil if reimbursement?
+
+    event
   end
 
   def fee_chargeable?
