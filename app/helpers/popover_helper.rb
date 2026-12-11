@@ -5,12 +5,13 @@ module PopoverHelper
   #
   # Usage in views:
   #   link_to "Label", href, data: popover_data(title: "...", src: "/path", ...)
-  def popover_data(title:, src:, frame_id:, state_url:, external_link: nil, state_title: nil, size: nil, subtitle: nil)
+  def popover_data(title:, src:, frame_id:, state_url:, external_link: nil, state_title: nil, size: nil, subtitle: nil, subtitle_url: nil)
     {
       turbo_frame: "_top",
       modal: "shared_popover",
       popover_title: title,
       popover_subtitle: subtitle,
+      popover_subtitle_url: subtitle_url,
       popover_src: src,
       popover_frame_id: frame_id,
       popover_state_url: state_url,
@@ -145,6 +146,7 @@ module PopoverHelper
     popover_data(
       title: "#{screen[:label]} ##{transfer.id} · #{admin_process_amount(transfer)}",
       subtitle: admin_popover_subtitle(transfer),
+      subtitle_url: admin_popover_subtitle_url(transfer),
       src: path,
       frame_id: admin_process_frame_id(transfer),
       state_url: path,
@@ -222,7 +224,10 @@ module PopoverHelper
 
     return data if data.empty?
 
-    data.merge(popover_subtitle: admin_popover_subtitle(record)).compact
+    data.merge(
+      popover_subtitle: admin_popover_subtitle(record),
+      popover_subtitle_url: admin_popover_subtitle_url(record)
+    ).compact
   end
 
   # The record's HcbCode if one exists, without `local_hcb_code`'s
@@ -251,5 +256,14 @@ module PopoverHelper
     return if event&.name.blank?
 
     event.name
+  end
+
+  # Links the subtitle to the organization, opened in a new tab so the table
+  # and popover stay put.
+  def admin_popover_subtitle_url(record)
+    event = record.try(:event)
+    return if event&.name.blank?
+
+    event_path(event)
   end
 end
