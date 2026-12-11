@@ -7,6 +7,7 @@
 #   bin/parallel-rspec                      # whole suite
 #   bin/parallel-rspec spec/models spec/x_spec.rb
 #   PARALLEL_WORKERS=6 bin/parallel-rspec   # default: number of CPU cores
+#   COVERAGE=1 bin/parallel-rspec           # collect SimpleCov coverage (off by default, ~15% slower)
 #
 # Files are balanced across workers using runtimes recorded by previous runs
 # (tmp/parallel_rspec/runtimes.json), falling back to file size.
@@ -18,6 +19,9 @@ require "shellwords"
 
 ROOT = File.expand_path("..", __dir__)
 Dir.chdir(ROOT)
+
+# Workers inherit this; it stops `require "simplecov"` from loading .simplecov and starting coverage.
+ENV["SIMPLECOV_NO_DEFAULTS"] = "1" unless ENV["COVERAGE"]
 
 PG = "-h 127.0.0.1 -U postgres"
 TMP = File.join(ROOT, "tmp/parallel_rspec")
