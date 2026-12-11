@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_012236) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -42,6 +42,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_012236) do
     t.string "recipient_name"
     t.string "recipient_tel"
     t.datetime "rejected_at", precision: nil
+    t.text "reversal_column_id"
     t.string "routing_number_bidx"
     t.text "routing_number_ciphertext"
     t.boolean "same_day", default: false, null: false
@@ -57,6 +58,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_012236) do
     t.index ["ledger_id"], name: "index_ach_transfers_on_ledger_id"
     t.index ["payment_recipient_id"], name: "index_ach_transfers_on_payment_recipient_id"
     t.index ["processor_id"], name: "index_ach_transfers_on_processor_id"
+    t.index ["reversal_column_id"], name: "index_ach_transfers_on_reversal_column_id", unique: true
     t.index ["routing_number_bidx"], name: "index_ach_transfers_on_routing_number_bidx"
     t.index ["updated_at"], name: "index_ach_transfers_on_updated_at"
   end
@@ -742,7 +744,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_012236) do
     t.bigint "source_ledger_id", null: false
     t.bigint "source_subledger_id"
     t.bigint "source_transaction_category_id"
-    t.string "transfer_type"
+    t.string "transfer_type", null: false
     t.datetime "updated_at", precision: nil, null: false
     t.index ["destination_ledger_id"], name: "index_disbursements_on_destination_ledger_id"
     t.index ["destination_subledger_id"], name: "index_disbursements_on_destination_subledger_id"
@@ -1535,6 +1537,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_012236) do
     t.string "memo"
     t.string "payment_for"
     t.bigint "payment_recipient_id"
+    t.string "recipient_company"
     t.string "recipient_email"
     t.string "recipient_name"
     t.boolean "send_email_notification", default: false
