@@ -632,7 +632,7 @@ $grant-hairline: rgba(200, 200, 200, 0.35);
   gap: 0.5rem 1rem;
   margin: 1rem -1rem -1rem;
   padding: 0.5rem 1rem;
-  border-radius: 0 0 0.5rem 0.5rem;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: rgba(140, 150, 165, 0.1);
   @include grant-hairline(top);
 
