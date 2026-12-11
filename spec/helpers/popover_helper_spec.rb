@@ -19,6 +19,8 @@ RSpec.describe PopoverHelper, type: :helper do
       [IncreaseCheck, "Check", "increase_check_process_7", "increase_check_process", usd],
       [Disbursement, "Disbursement", "disbursement_process_7", "disbursement_process", usd],
       [Invoice, "Invoice", "invoice_process_7", "invoice_process", { item_amount: 12_345 }],
+      [CanonicalTransaction, "Transaction", "canonical_transaction_process_7", "transaction", { amount_cents: 12_345 }],
+      [GSuite, "Google Workspace", "g_suite_process_7", "google_workspace_process", { domain: "example.com" }],
     ].each do |klass, label, frame_id, route_segment, attrs|
       it "points the popover at #{klass.name}'s process screen" do
         data = helper.admin_process_popover_data(klass.new(id: 7, **attrs))
@@ -43,10 +45,17 @@ RSpec.describe PopoverHelper, type: :helper do
 
       expect(data[:popover_title]).to eq("ACH transfer #7 · $123.45")
       expect(data[:popover_subtitle]).to eq("ExpensiCon 2023 (Non-Transparent Event)")
+      expect(data[:popover_subtitle_url]).to eq(event_path(event))
     end
 
     it "returns nothing for a record with no process screen" do
       expect(helper.admin_process_popover_data(Event.new(id: 1))).to eq({})
+    end
+
+    it "titles a Google Workspace by its domain, since it has no amount" do
+      data = helper.admin_process_popover_data(GSuite.new(id: 7, domain: "example.com"))
+
+      expect(data[:popover_title]).to eq("Google Workspace #7 · example.com")
     end
 
     it "returns nothing when the viewer isn't an admin" do
@@ -70,6 +79,7 @@ RSpec.describe PopoverHelper, type: :helper do
 
       expect(data[:popover_title]).to eq("Donation of $5.00")
       expect(data[:popover_subtitle]).to eq("ExpensiCon 2023")
+      expect(data[:popover_subtitle_url]).to eq(event_path(event))
     end
 
     it "titles a transfer from its own columns" do
@@ -97,6 +107,7 @@ RSpec.describe PopoverHelper, type: :helper do
 
       expect(data[:popover_title]).to eq("Payment information for Orpheus")
       expect(data).not_to have_key(:popover_subtitle)
+      expect(data).not_to have_key(:popover_subtitle_url)
     end
   end
 

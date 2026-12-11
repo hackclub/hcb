@@ -22,6 +22,8 @@ RSpec.describe AdminController, type: :controller do
       case kind
       when :ach_transfer then create(:ach_transfer, event:)
       when :disbursement then create(:disbursement)
+      when :canonical_transaction then create(:canonical_transaction, transaction_source: create(:raw_csv_transaction))
+      when :g_suite then create(:g_suite)
       when :wire then Wire.new(**common_attrs, **address_attrs, currency: "USD", bic_code: "HIBKUS44", account_number: "111111111", memo: "Venue")
       when :paypal_transfer then PaypalTransfer.new(**common_attrs, memo: "Venue")
       when :increase_check then IncreaseCheck.new(event:, user:, amount: 5_500, recipient_name: "Orpheus", recipient_email: "payee@example.com", memo: "Venue", payment_for: "Venue deposit", address_line1: "24 New Hampshire", address_city: "Irvine", address_state: "CA", address_zip: "92602")
@@ -53,6 +55,8 @@ RSpec.describe AdminController, type: :controller do
     wise_transfer_process: :wise_transfer,
     paypal_transfer_process: :paypal_transfer,
     increase_check_process: :increase_check,
+    transaction: :canonical_transaction,
+    google_workspace_process: :g_suite,
   }.each do |action, kind|
     context "##{action}" do
       it "renders standalone, with the layout" do
@@ -114,6 +118,23 @@ RSpec.describe AdminController, type: :controller do
 
     expect(response.body).to include(%(data-modal="shared_popover"))
     expect(response.body).to include(%(data-popover-frame-id="ach_transfer_process_#{transfer.id}"))
+  end
+
+  it "opens a disbursement in the popover from its row's view icon once it's past review" do
+    disbursement = build_transfer(:disbursement)
+    disbursement.update_columns(aasm_state: "pending")
+
+    get :disbursements
+
+    expect(response.body).to include(%(data-popover-frame-id="disbursement_process_#{disbursement.id}"))
+  end
+
+  it "opens a Google Workspace in the popover from the table" do
+    g_suite = build_transfer(:g_suite)
+
+    get :google_workspaces
+
+    expect(response.body).to include(%(data-popover-frame-id="g_suite_process_#{g_suite.id}"))
   end
 
   # Reviewing from a table's popover posts with the table as the referrer, so
