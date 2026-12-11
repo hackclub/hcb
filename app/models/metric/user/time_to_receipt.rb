@@ -34,13 +34,16 @@ class Metric
         # settled time if it never had a pending stage). Only count the user's
         # own transactions (the ledger item's author): uploading a receipt for
         # a teammate's months-old charge says nothing about how quickly they
-        # keep up with their own.
+        # keep up with their own. Round to an integer so the metric stores as
+        # a JSON number instead of a decimal string that overflows
+        # @hcb.gg/wrapped's formatDuration.
         Receipt.joins("JOIN ledger_items li ON li.id = receipts.receiptable_id")
                .where("EXTRACT(YEAR FROM receipts.created_at) = ?", Metric.year)
                .where(receiptable_type: "Ledger::Item")
                .where(user_id: user.id)
                .where("li.author_id = ?", user.id)
                .average("EXTRACT(EPOCH FROM (receipts.created_at - COALESCE(li.pending_at, li.settled_at)))")
+               &.round
       end
 
     end
