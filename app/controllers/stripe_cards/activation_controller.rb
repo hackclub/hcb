@@ -38,7 +38,7 @@ module StripeCards
         redirect_to @card and return
       end
 
-      @card.activate!
+      @card.activate!(activated_by: current_user)
 
       flash[:success] = @card.frozen? ? "Card activated! It's frozen, like the card it replaces." : "Card activated!"
       redirect_to @card

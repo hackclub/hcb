@@ -6,13 +6,14 @@ module Api
       include SetEvent
 
       def index
+        preloads = [:last_frozen_by, { personalization_design: { logo_attachment: :blob }, user: { profile_picture_attachment: :blob }, event: [:parent, :plan, { logo_attachment: :blob, background_image_attachment: :blob }] }]
         if params[:event_id].present?
           set_api_event
           authorize @event, :card_overview_in_v4?
-          @stripe_cards = @event.stripe_cards.includes(:user, :event).order(created_at: :desc)
+          @stripe_cards = @event.stripe_cards.includes(preloads).order(created_at: :desc)
         else
           skip_authorization
-          @stripe_cards = current_user.stripe_cards.includes(:user, :event).order(created_at: :desc)
+          @stripe_cards = current_user.stripe_cards.includes(preloads).order(created_at: :desc)
         end
       end
 
@@ -94,7 +95,7 @@ module Api
         end
 
         begin
-          @stripe_card.cancel!
+          @stripe_card.cancel!(canceled_by: current_user)
           render json: { success: "Card cancelled successfully" }
         rescue => e
           render json: { error: "Failed to cancel card", message: e.message }, status: :internal_server_error
@@ -136,7 +137,7 @@ module Api
           return render json: { error: "Card is already active." }, status: :unprocessable_content
         end
 
-        @stripe_card.defrost!
+        @stripe_card.defrost!(defrosted_by: current_user)
         return render json: { success: "Card defrosted!" }
       end
 
@@ -156,7 +157,7 @@ module Api
           return render json: { error: "Card is canceled." }, status: :unprocessable_content
         end
 
-        @stripe_card.activate!
+        @stripe_card.activate!(activated_by: current_user)
 
         render json: { success: "Card activated!" }
       end
