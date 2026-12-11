@@ -167,6 +167,98 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(user.reload.default_payout_method.details).to be_a(LegalEntity::PayoutMethod::WiseTransfer)
     end
 
+    def failed_payout_holding_for(report, **transfer)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled, **transfer).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+    end
+
+    it "refuses to switch to Wise while a payout that failed on another rail is outstanding" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      old_pm = seed_default(LegalEntity::PayoutMethod::Wire.new(account_number: "GB29NWBK60161331926819", bic_code: "NWBKGB2L", recipient_country: 1))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed, name: "Train tickets")
+      stub_request(:get, /api\.column\.com\/institutions/) # the wire factory's recipient bank is German
+        .to_return(status: 200, body: { country_code: "DE" }.to_json, headers: { "Content-Type" => "application/json" })
+      payout_holding = failed_payout_holding_for(report, wire: create(:wire, event: create(:event, :with_positive_balance)))
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs
+      )
+
+      expect(service.run).to be(false)
+      expect(service.error_messages.sole).to eq(
+        "The failed international wire payout for \"Train tickets\" can't be sent again as a Wise transfer. " \
+        "Choose an ACH, check or wire method to send it again, or contact HCB to cancel the report."
+      )
+      expect(user.reload.default_payout_method).to eq(old_pm)
+      expect(report.reload.legal_entity_payout_method).to eq(old_pm)
+      expect(payout_holding.reload).to be_failed
+    end
+
+    it "still re-points a failed Wise payout to updated Wise details" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      old_pm = seed_default(LegalEntity::PayoutMethod::WiseTransfer.new(valid_wise_attrs))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed, currency: "CAD")
+      wise_transfer = WiseTransfer.create!(
+        event: create(:event), user:, amount_cents: 10_00, currency: "CAD", recipient_country: "CA",
+        address_postal_code: "M5V2T6", recipient_name: "Fiona Hackworth", recipient_email: "fiona@example.com",
+        payment_for: "Reimbursement", quoted_usd_amount_cents: 7_50 # skips generate_quote!, which needs a live exchange rate
+      )
+      payout_holding = failed_payout_holding_for(report, wise_transfer:)
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs.merge(address_line1: "2 Main St"),
+        replacing: old_pm
+      )
+
+      expect(service.run).to be(true)
+      expect(report.reload.legal_entity_payout_method).to eq(user.reload.default_payout_method)
+      expect(payout_holding.reload).to be_settled
+    end
+
+    it "lets a non-default Wise method be edited alongside a failed non-Wise payout, since that payout stays where it is" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      default_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      wise_pm = user.personal_legal_entity.payout_methods.create!(default: false, details: LegalEntity::PayoutMethod::WiseTransfer.new(valid_wise_attrs))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
+      payout_holding = failed_payout_holding_for(report)
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs.merge(address_line1: "2 Main St"),
+        make_default: false,
+        replacing: wise_pm
+      )
+
+      expect(service.run).to be(true)
+      expect(report.reload.legal_entity_payout_method).to eq(default_pm)
+      expect(payout_holding.reload).to be_failed
+    end
+
+    it "lets a non-default Wise method be added alongside a failed non-Wise payout, since nothing is re-pointed to it" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      old_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
+      payout_holding = failed_payout_holding_for(report)
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs,
+        make_default: false
+      )
+
+      expect(service.run).to be(true)
+      expect(report.reload.legal_entity_payout_method).to eq(old_pm)
+      expect(payout_holding.reload).to be_failed
+    end
+
     it "re-points reports with a failed payout to the corrected method" do
       seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
       report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
