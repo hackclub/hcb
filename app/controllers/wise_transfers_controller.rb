@@ -73,15 +73,30 @@ class WiseTransfersController < ApplicationController
 
     # Only re-check limits when the amount goes above what has already been
     # approved, so edits that don't send more money don't add approval attempts.
+    # This compares against approvals by any admin: an edit that stays within
+    # what someone already approved isn't checked against the editor's limit.
+    # `approved` doesn't include `redundantly_approved` attempts.
     approved_amount_cents = @wise_transfer.approval_attempts.approved.maximum(:attempted_amount_cents).to_i
-    if @wise_transfer.usd_amount_cents_changed? && @wise_transfer.usd_amount_cents.present? && @wise_transfer.usd_amount_cents > approved_amount_cents
-      ensure_admin_may_approve!(@wise_transfer, amount_cents: @wise_transfer.usd_amount_cents)
+    needs_approval = @wise_transfer.usd_amount_cents_changed? && @wise_transfer.usd_amount_cents.present? && @wise_transfer.usd_amount_cents > approved_amount_cents
+
+    # Check and save in one transaction, so a save that fails doesn't leave the
+    # approved attempt using up the admin's limit while the amount is unchanged.
+    denial_message = nil
+    ActiveRecord::Base.transaction do
+      ensure_admin_may_approve!(@wise_transfer, amount_cents: @wise_transfer.usd_amount_cents) if needs_approval
+      @wise_transfer.save!
+    rescue Governance::Admin::Transfer::ApprovalAttempt::DeniedError => e
+      # Rescued inside the transaction so the denied attempt is still saved and
+      # shows in the approval history. The edit itself isn't saved.
+      denial_message = e.message
     end
 
-    @wise_transfer.save!
-
-    redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Edited the Wise transfer." }
-  rescue Governance::Admin::Transfer::Limit::MissingApprovalLimitError => e
+    if denial_message
+      redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: denial_message }
+    else
+      redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Edited the Wise transfer." }
+    end
+  rescue Governance::Admin::Transfer::Limit::MissingApprovalLimitError, ActiveRecord::RecordInvalid => e
     redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.message }
   end
 

@@ -44,6 +44,10 @@ module Governance
         # A transfer may have several approved attempts by the same user if its
         # amount was increased after approval. Each records the full amount
         # approved at that time, so only count the largest one per transfer.
+        # Only attempts inside the window count. If a transfer was first
+        # approved before the window and increased inside it, the full
+        # increased amount counts here, even though `Decision` only checked
+        # the increase against the limit.
         monetize def used_amount_cents
           approval_attempts.approved
                            .where(created_at: self.class.current_window)

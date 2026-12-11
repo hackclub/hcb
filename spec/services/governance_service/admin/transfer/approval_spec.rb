@@ -43,4 +43,15 @@ RSpec.describe GovernanceService::Admin::Transfer::Approval do
     expect(attempts.last).to be_denied
     expect(limit.reload.used_amount_cents).to eq(400_00)
   end
+
+  it "counts the full amount as used when the earlier approval is outside the window" do
+    travel_to(2.days.ago) { approve(400_00) }
+
+    # Only the $500 increase is checked against the limit...
+    approve(900_00)
+
+    # ...but only the newer attempt is in the window, so all of it counts.
+    expect(attempts.map(&:result)).to eq(%w[approved approved])
+    expect(limit.reload.used_amount_cents).to eq(900_00)
+  end
 end
