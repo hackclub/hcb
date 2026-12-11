@@ -33,6 +33,8 @@ export default class extends Controller {
       this.gallery
         ?.querySelectorAll(':scope > [data-uploading-placeholder]')
         .forEach(el => el.remove())
+      // Active Storage's own mid-upload flag; left on, it cancels every submit
+      this.element.removeAttribute('data-direct-uploads-processing')
       this.reset()
     }
   }

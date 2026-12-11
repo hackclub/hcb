@@ -186,7 +186,7 @@ class ReceiptsController < ApplicationController
     end
   ensure
     respond_to do |format|
-      format.turbo_stream { render turbo_stream: streams }
+      format.turbo_stream { render turbo_stream: streams, status: (flash_type == :error ? :unprocessable_content : :ok) }
       format.html         {
         flash[flash_type] = flash_message if flash_message && flash_type
         if (safe_redirect = url_from(params[:redirect_url]))

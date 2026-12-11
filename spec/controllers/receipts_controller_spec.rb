@@ -253,7 +253,7 @@ RSpec.describe ReceiptsController do
              file: [fixture_file_upload("receipt.png", "image/png")]
            }, format: :turbo_stream)
 
-      expect(response).to be_successful
+      expect(response).to have_http_status(:unprocessable_content)
       fragment = Nokogiri::HTML5.fragment(response.body)
       expect(fragment.at_css("turbo-stream[target='flash-container']").inner_html).to include("There was an error uploading your receipt")
       # A re-rendered form would carry the blank upload_method and fail again
@@ -271,7 +271,7 @@ RSpec.describe ReceiptsController do
              file: [fixture_file_upload("receipt.png", "image/png")]
            }, format: :turbo_stream)
 
-      expect(response).to be_successful
+      expect(response).to have_http_status(:unprocessable_content)
       fragment = Nokogiri::HTML5.fragment(response.body)
       expect(fragment.at_css("turbo-stream[target='receipts_for_#{expense.id}']")["action"]).to eq("replace")
       expect(fragment.at_css("turbo-stream[target='#{expense.id}_receipt_upload_form']")).to be_nil
@@ -305,6 +305,8 @@ RSpec.describe ReceiptsController do
 
       fragment = Nokogiri::HTML5.fragment(response.body)
       expect(ledger_item.receipts).to be_empty
+      # Not a 2xx, so the page's form resets itself instead of staying on "Uploading…"
+      expect(response).to have_http_status(:unprocessable_content)
       expect(fragment.at_css("turbo-stream[target='flash-container']")).to be_present
       expect(fragment.at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")).to be_nil
     end
