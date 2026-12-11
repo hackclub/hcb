@@ -122,4 +122,13 @@ RSpec.describe Admin::Nav do
       end
     end
   end
+
+  describe "#pinnable_items" do
+    it "gives every sidebar link its own pin id" do
+      pin_ids = described_class.new(page_title: "").pinnable_items.map(&:pin_id)
+
+      expect(pin_ids).to include("card-ledger", "card-feature-flags", "card-receipts")
+      expect(pin_ids).to eq(pin_ids.uniq)
+    end
+  end
 end

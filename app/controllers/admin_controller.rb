@@ -36,11 +36,12 @@ class AdminController < Admin::BaseController
     @activities = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(8)
   end
 
-  # The admin tool cards pinned on the admin tools page, in the order they were
-  # pinned. Pins live in the browser's localStorage, so the page asks for them.
+  # The sidebar links and admin tools pinned to the homepage, in the order
+  # they were pinned. Pins live in the browser's localStorage, so the page asks
+  # for them by id.
   def pinned_cards
-    cards = helpers.admin_tool_sections.flat_map { |section| section[:cards] }.index_by { |card| card[:id] }
-    @cards = Array(params[:ids]).filter_map { |id| cards[id] }
+    cards = helpers.admin_pinnable_cards
+    @cards = Array(params[:ids]).uniq.filter_map { |id| cards[id] }
 
     render :pinned_cards, layout: false
   end
@@ -99,6 +100,8 @@ class AdminController < Admin::BaseController
                            elsif @canonical_transaction.amount_cents.abs >= 5_000_00 # $5k
                              "Are you really really sure you want to map this transaction? 🤔 it seems like a big one :)"
                            end
+
+    render(layout: !turbo_frame_request?)
   end
 
   def events
@@ -1319,6 +1322,8 @@ class AdminController < Admin::BaseController
 
   def google_workspace_process
     @g_suite = GSuite.find(params[:id])
+
+    render(layout: !turbo_frame_request?)
   end
 
   def google_workspace_approve

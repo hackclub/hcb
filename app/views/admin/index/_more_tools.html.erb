@@ -1,0 +1,22 @@
+<%# Admin tools that aren't in the sidebar. %>
+<section>
+  <% admin_extra_tool_sections.each do |section| %>
+    <% if section[:collapsed] %>
+      <details class="mt-4">
+        <summary class="muted"><%= section[:title] %></summary>
+        <ul class="grid text-left w-100 mt-2 mb-0">
+          <% section[:cards].each do |card| %>
+            <%= admin_tool_card(card) %>
+          <% end %>
+        </ul>
+      </details>
+    <% else %>
+      <h2 class="mt-0 mb-2"><%= section[:title] %></h2>
+      <ul class="grid text-left w-100 my-0">
+        <% section[:cards].each do |card| %>
+          <%= admin_tool_card(card) %>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+</section>
