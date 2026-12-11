@@ -13,9 +13,11 @@ export default class extends Controller {
     const button = this.element.querySelector(`#${this.buttonValue}`)
     if (!button) return
 
-    button
-      .querySelectorAll('span')
-      .forEach(el => (el.textContent = this.textValue))
+    // A button with several text parts marks the one to replace
+    const labels = button.querySelectorAll('[data-uploading-label]')
+    ;(labels.length ? labels : button.querySelectorAll('span')).forEach(
+      el => (el.textContent = this.textValue)
+    )
     if (this.hasIconValue) {
       button
         .querySelectorAll('b')
