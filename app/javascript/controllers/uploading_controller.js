@@ -3,8 +3,10 @@ import { Controller } from '@hotwired/stimulus'
 // Marks the upload button busy for the life of the request, so it can't be
 // fired twice while the file is on its way up.
 //
-// In a receipts gallery, with a `placeholder` template, it instead adds a
-// placeholder card per file (named, sized, "Uploading…") ahead of the form.
+// With a `placeholder` template, it instead adds a placeholder card per file
+// (named, sized, "Uploading…"): ahead of the form in a receipts gallery, or at
+// the top of the `list` element (by id) when the form sits apart from its
+// receipts, as in the Receipt Bin.
 // The response replaces the form, which disconnects this controller and
 // removes the placeholders. If the upload or request fails without that, it
 // resets itself so the user can try again.
@@ -16,6 +18,7 @@ export default class extends Controller {
   static targets = ['placeholder']
   static values = {
     button: String,
+    list: String,
     text: { type: String, default: 'Uploading...' },
     icon: String,
   }
@@ -30,7 +33,8 @@ export default class extends Controller {
 
     // Left over from a cached snapshot of a page that was mid-upload
     if (this.element.hasAttribute('data-uploading-busy')) {
-      this.gallery
+      const home = this.list ?? this.gallery
+      home
         ?.querySelectorAll(':scope > [data-uploading-placeholder]')
         .forEach(el => el.remove())
       // Active Storage's own mid-upload flag; left on, it cancels every submit
@@ -52,6 +56,10 @@ export default class extends Controller {
 
   get gallery() {
     return this.uploader?.parentElement
+  }
+
+  get list() {
+    return this.hasListValue ? document.getElementById(this.listValue) : null
   }
 
   get busy() {
@@ -135,11 +143,12 @@ export default class extends Controller {
     // Direct uploads submit twice (once to upload, once to send the form)
     if (this.placeholders) return true
     if (!this.hasPlaceholderTarget) return false
+    const list = this.list
     const uploader = this.uploader
     const files = [
       ...(this.element.querySelector('input[type=file]')?.files ?? []),
     ]
-    if (!uploader || !files.length) return false
+    if ((!list && !uploader) || !files.length) return false
 
     this.placeholders = files.map(file => {
       const card =
@@ -150,7 +159,9 @@ export default class extends Controller {
       name.title = file.name
       name.dataset.middleTruncateTextValue = file.name
       card.querySelector('[data-field=size]').textContent = humanSize(file.size)
-      uploader.before(card)
+      // Each goes on top, the order the response adds the real cards in
+      if (list) list.prepend(card)
+      else uploader.before(card)
       return card
     })
     return true

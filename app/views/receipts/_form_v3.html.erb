@@ -7,6 +7,8 @@
           turbo: defined?(turbo) ? turbo : "false",
           controller: "file-drop form uploading",
           "uploading-button-value" => "upload-receipt-button",
+          # The Receipt Bin's list, where its upload placeholders go; a transaction's go in its gallery
+          "uploading-list-value" => ("receipts_list" unless defined?(receiptable)),
           action: "
             submit->uploading#start
             dragover#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#dragover
@@ -39,7 +41,7 @@
             </p>
           <% end %>
         <% end %>
-        <%# In a receipts gallery, uploading adds one of these per file, until the response replaces the form %>
+        <%# In a receipts gallery or the Receipt Bin, uploading adds one of these per file, until the response replaces the form %>
         <template data-uploading-target="placeholder">
           <div class="receipt receipt--card receipt--uploading card flex flex-col relative" aria-busy="true">
             <span class="receipt__preview receipt__skeleton" aria-hidden="true"></span>
@@ -76,7 +78,7 @@
           <%# A valid signed secret lets anyone upload (see ReceiptsController#create), even a signed-in user the policy would refuse %>
           <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) ||
                           (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
-          <% status = ("success" if local_assigns[:success]) || ("error" if local_assigns[:error]) %>
+          <% status = ("error" if local_assigns[:error]) %>
 
           <%# Right before the label so its focus ring can show on the label (`input:focus-visible + label`) %>
           <%= form.file_field file_field_id,
@@ -95,15 +97,14 @@
           <%= form.label file_field_id,
                          class: ["receipt-ticket__main", ("receipt-ticket__main--#{status}" if status), ("receipt-ticket__main--disabled" unless can_upload)].compact.join(" "),
                          id: "upload-receipt-button",
-                         data: (status ? { controller: "reset-after", reset_after_text_value: "Add a receipt", reset_after_status_class: "receipt-ticket__main--success receipt-ticket__main--error" } : {}) do %>
+                         data: (status ? { controller: "reset-after", reset_after_text_value: "Add a receipt", reset_after_status_class: "receipt-ticket__main--error" } : {}) do %>
             <span class="receipt-ticket__icon" aria-hidden="true">
               <%= inline_icon "plus", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--add" %>
-              <%= inline_icon "checkmark", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--done" %>
               <%# The app's usual spinner, shown while uploading %>
               <%= inline_icon "loading", size: 32, class: "receipt-ticket__spinner" %>
             </span>
             <span class="receipt-ticket__text">
-              <%= tag.strong local_assigns[:success] || local_assigns[:error] || "Add a receipt", class: "receipt-ticket__title", data: { uploading_label: true, reset_after_target: ("label" if status) } %>
+              <%= tag.strong local_assigns[:error] || "Add a receipt", class: "receipt-ticket__title", data: { uploading_label: true, reset_after_target: ("label" if status) } %>
               <span class="receipt-ticket__hint">
                 <span class="receipt-ticket__hint--pointer">Click, or drop a file <%= local_assigns[:restricted_dropzone] ? "here" : "anywhere on this page" %><%= ". You can paste one too" if defined?(global_paste) && global_paste %></span>
                 <span class="receipt-ticket__hint--touch">Tap to take a photo or choose a file</span>

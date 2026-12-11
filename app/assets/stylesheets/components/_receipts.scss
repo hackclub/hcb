@@ -439,30 +439,6 @@ input:focus-visible + .receipt-ticket__main {
     color 0.15s ease-out;
 }
 
-.receipt-ticket__glyph--done {
-  display: none;
-}
-
-.receipt-ticket__main--success {
-  .receipt-ticket__icon {
-    color: $white;
-    background-color: map-get($palette, success);
-    transform: none !important;
-  }
-
-  .receipt-ticket__glyph--add {
-    display: none;
-  }
-
-  .receipt-ticket__glyph--done {
-    display: block;
-  }
-
-  .receipt-ticket__title {
-    color: map-get($palette, success);
-  }
-}
-
 .receipt-ticket__main--error {
   .receipt-ticket__icon {
     color: $white;
@@ -872,8 +848,27 @@ input:focus-visible + .receipt-ticket__main {
   }
 }
 
-// Placeholder cards while files upload (see uploading_controller.js). They sit
-// in the gallery grid beside the real cards, outside the receipts list.
+// A full-width add-a-receipt sheet has a plain rounded bottom edge; the torn
+// one is for when it's a tile among the receipt cards. Full width means the
+// Receipt Bin's form, always, and a transaction's until it has a receipt.
+.receipts-gallery:not(:has(> .receipts_list > .receipt, > .receipt--uploading))
+  > .receipt-uploader,
+.receipt-bin-uploader {
+  .receipt-ticket {
+    margin-bottom: 0;
+    border-radius: var(--radius-xl);
+    // Rounds the bottom corners of the halves, whichever way they're laid out
+    overflow: hidden;
+
+    &::after {
+      display: none;
+    }
+  }
+}
+
+// Placeholder cards while files upload (see uploading_controller.js). On a
+// transaction page they sit in the gallery grid beside the real cards, outside
+// the receipts list; in the Receipt Bin they lead its list, styled by it.
 .receipts-gallery > .receipt--uploading {
   max-width: none;
   margin: 0 0 var(--tooth);

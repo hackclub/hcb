@@ -137,10 +137,8 @@ class ReceiptsController < ApplicationController
     streams += generate_streams
 
     if replace_upload_form?
-      # A transaction's new receipt shows up as its own card, so its form just
-      # resets; the Receipt Bin's form confirms the upload itself
-      success = "#{"Receipt".pluralize(params[file_param].length)} added!" unless @receiptable
-      streams.append(upload_form_stream(success:))
+      # The new receipt shows up as its own card, so the form just resets
+      streams.append(upload_form_stream)
     end
 
     flash_type = :success
@@ -249,7 +247,7 @@ class ReceiptsController < ApplicationController
     !(@receiptable && %w[receipts_page receipts_page_drag_and_drop].include?(params[:upload_method]))
   end
 
-  # The upload form, re-rendered after an upload with its result (`success:` or `error:`)
+  # The upload form, re-rendered after an upload: reset, or with an `error:`
   def upload_form_stream(**status)
     upload_method = params[:upload_method].to_s.delete_suffix("_drag_and_drop")
     config = {
