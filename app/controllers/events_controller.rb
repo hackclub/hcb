@@ -168,7 +168,7 @@ class EventsController < ApplicationController
 
   def stats
     authorize @event
-    @ledger = @event.ledger
+    @ledger = @event.ledger.preload_summary_totals!
   end
 
   def transactions

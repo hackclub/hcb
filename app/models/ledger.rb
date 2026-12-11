@@ -48,7 +48,32 @@ class Ledger < ApplicationRecord
   has_many :canonical_transactions, through: :items
   has_many :canonical_pending_transactions, through: :items
 
+  # Computes balance, incoming, and outgoing sums in a single scan of ledger_items.
+  # Callers rendering all three stats together (e.g. EventsController#stats) call
+  # this once up front; standalone callers continue to query live data.
+  def preload_summary_totals!
+    balance, incoming, outgoing = query_items.unscope(:order).pick(
+      Arel.sql("COALESCE(SUM(ledger_items.amount_cents), 0)"),
+      Arel.sql("COALESCE(SUM(ledger_items.amount_cents) FILTER (WHERE ledger_items.amount_cents > 0), 0)"),
+      Arel.sql("COALESCE(SUM(ledger_items.amount_cents) FILTER (WHERE ledger_items.amount_cents < 0), 0)")
+    )
+    @preloaded_summary_totals = {
+      balance: balance.to_i,
+      incoming: incoming.to_i,
+      outgoing: outgoing.to_i
+    }
+    self
+  end
+
+  def reload(*)
+    @preloaded_summary_totals = nil
+    @total_fees_owed_cents_decimal = nil
+    super
+  end
+
   monetize def balance_cents(start_date: nil, end_date: nil)
+    return @preloaded_summary_totals[:balance] if start_date.nil? && end_date.nil? && @preloaded_summary_totals
+
     query_items(start_date:, end_date:).sum(:amount_cents)
   end
 
@@ -69,7 +94,14 @@ class Ledger < ApplicationRecord
   # Repayments pay an expense back, so they come off expenses rather than
   # counting as revenue, the same way Event::StatementOfActivity does it.
   monetize def revenue_cents(start_date: nil, end_date: nil)
-    query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
+    incoming =
+      if start_date.nil? && end_date.nil? && @preloaded_summary_totals
+        @preloaded_summary_totals[:incoming]
+      else
+        query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents)
+      end
+
+    incoming - repayments_received_cents(start_date:, end_date:)
   end
 
   # Money in that paid an expense back (see Repayment.received_ledger_items).
@@ -86,7 +118,11 @@ class Ledger < ApplicationRecord
   # back, which keeps revenue - expenses == available balance. A negative fee
   # balance is a fee credit, not an expense, hence the floor at zero.
   # Repayments received come off expenses, mirroring revenue_cents.
-  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
+  monetize def expenses_cents
+    outgoing = @preloaded_summary_totals ? @preloaded_summary_totals[:outgoing] : query_items(amount: { "$lt": 0 }).sum(:amount_cents)
+
+    outgoing.abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
+  end
 
   # A negative fee balance is a fee credit. Credits are not spendable, so
   # they never add to the available balance.
@@ -109,14 +145,20 @@ class Ledger < ApplicationRecord
 
         feed_fronted_balance = sum_fronted_amount(feed_fronted_pts)
 
-        (event.fees.sum(:amount_cents_as_decimal) - total_fee_payments_cents + (feed_fronted_balance * BigDecimal(event.revenue_fee))).ceil
+        (total_fees_owed_cents_decimal - total_fee_payments_cents + (feed_fronted_balance * BigDecimal(event.revenue_fee))).ceil
       end
   end
 
   def fee_balance_cents
     return 0 if event.nil?
 
-    event.fees.sum(:amount_cents_as_decimal).ceil - total_fee_payments_cents
+    total_fees_owed_cents_decimal.ceil - total_fee_payments_cents
+  end
+
+  def total_fees_owed_cents_decimal
+    return 0 if event.nil?
+
+    @total_fees_owed_cents_decimal ||= event.fees.sum(:amount_cents_as_decimal)
   end
 
   def total_fee_payments_cents
@@ -133,6 +175,8 @@ class Ledger < ApplicationRecord
 
   def sum_fronted_amount(pts)
     pt_sum_by_ledger_item = pts.group(:ledger_item_id).sum(:amount_cents)
+    return 0 if pt_sum_by_ledger_item.empty?
+
     ledger_items = pt_sum_by_ledger_item.keys
 
     ct_sum_by_ledger_item = canonical_transactions.where(ledger_item_id: ledger_items)

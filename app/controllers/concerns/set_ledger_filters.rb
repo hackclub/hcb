@@ -85,7 +85,19 @@ module SetLedgerFilters
       reject_disabled_filters
       return if performed?
 
-      if params[:tag]
+      @ledger = @event.ledger
+      @ledgers = if @use_card_grant_ledgers
+                   Ledger.where(card_grant: @event.card_grants)
+                 else
+                   [@ledger]
+                 end
+
+      if @ledger_filters_disabled
+        @users = User.none
+        return
+      end
+
+      if params[:tag].present?
         @tag = Tag.find_by(event_id: @event.id, label: params[:tag])
       end
 
@@ -97,14 +109,7 @@ module SetLedgerFilters
       @missing_receipts = params[:missing_receipts].present?
       @merchant = params[:merchant].presence
       @direction = params[:direction].presence
-      @category = TransactionCategory.find_by(slug: params[:category])
-
-      @ledger = @event.ledger
-      @ledgers = if @use_card_grant_ledgers
-                   Ledger.where(card_grant: @event.card_grants)
-                 else
-                   [@ledger]
-                 end
+      @category = TransactionCategory.find_by(slug: params[:category]) if params[:category].present?
 
       author_ids = Ledger::Item
                    .where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id))
@@ -116,12 +121,16 @@ module SetLedgerFilters
                    .with_attached_profile_picture
                    .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
 
-      @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
+      @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user].present?
 
       if @merchant
-        merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
-
-        @merchant_name = merchant.present? ? merchant[:name] : "Merchant #{@merchant}"
+        event_card_charge_ids = Ledger::Item
+                                .where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id), linked_object_type: "CardCharge")
+                                .select(:linked_object_id)
+        @merchant_name =
+          YellowPages::Merchant.lookup(network_id: @merchant).name.presence ||
+          CardCharge.where(merchant_network_id: @merchant, id: event_card_charge_ids).first&.merchant_data&.dig("name").presence ||
+          "Merchant #{@merchant}"
       end
     end
 
