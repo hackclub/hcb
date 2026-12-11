@@ -20,6 +20,7 @@ module Governance
           authorize @limit
 
           @history = @limit.versions
+                           .preload(:item)
                            .reorder(created_at: :desc)
                            .page(params[:page])
                            .per(params[:per] || 25)

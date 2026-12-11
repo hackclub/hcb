@@ -7,10 +7,10 @@ module Api
         if params[:transaction_id].present?
           @hcb_code = HcbCode.find_by_public_id!(params[:transaction_id])
           authorize @hcb_code, :show?
-          @receipts = @hcb_code.receipts.includes(:user)
+          @receipts = @hcb_code.receipts.with_attached_file.includes(user: { profile_picture_attachment: :blob })
         else
           skip_authorization
-          @receipts = Receipt.in_receipt_bin.includes(:user).where(user: current_user)
+          @receipts = Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: current_user)
         end
       end
 
@@ -34,7 +34,9 @@ module Api
         @receipt = Receipt.find_by_public_id(params[:id]) || Receipt.find_by_hashid!(params[:id]) # TODO: remove hash ID after mobile app update
         authorize @receipt
 
+        in_bin = @receipt.receiptable.nil?
         @receipt.destroy!
+        ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if in_bin
         render json: { message: "Receipt successfully deleted" }, status: :ok
       end
 

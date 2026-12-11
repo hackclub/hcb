@@ -124,6 +124,12 @@ module SessionsHelper
     signed_in? && current_user&.admin?
   end
 
+  # Auditors and admins can flip the activity feed between their own
+  # activities and everyone's via MyController#toggle_admin_activities.
+  def viewing_all_activities?
+    auditor_signed_in? && cookies[:admin_activities] == "everyone"
+  end
+
   def superadmin_signed_in?
     signed_in? &&
       current_user&.superadmin? &&
@@ -140,7 +146,7 @@ module SessionsHelper
       raise ArgumentError, "invalid role #{inner_as}" unless required_role_num.present?
 
       valid_position = inner_event.ancestor_organizer_positions.find do |op|
-        next false unless op.user == current_user
+        next false unless op.user_id == current_user.id
 
         role_num = OrganizerPosition.roles[op.role]
         next false unless role_num.present?

@@ -94,6 +94,12 @@
       <% end %>
     <% end %>
 
+    <% admin_tool "p-3" do %>
+      <%= turbo_frame_tag :admin_details_payments, src: admin_details_payments_user_path(@user), loading: :lazy do %>
+        <p>Loading payments sent to user</p>
+      <% end %>
+    <% end %>
+
     <% if @permissions_overview.event_graph.present? %>
       <% admin_tool "p-3" do %>
         <details>

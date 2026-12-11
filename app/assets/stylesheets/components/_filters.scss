@@ -116,17 +116,21 @@
   height: 100%;
   position: relative;
   text-decoration: none;
-  outline-color: map-get($palette, info);
   transition:
     color 0.125s ease-in-out,
     background-color 0.125s ease-in-out,
     box-shadow 0.125s ease-in-out;
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: map-get($palette, slate);
     background-color: map-get($palette, white);
     box-shadow: var(--shadow-border-md);
+  }
+
+  // The bar scrolls sideways and clips anything outside it.
+  &:focus-visible {
+    @include focus-ring(inset);
   }
 
   &[aria-current='page'],
@@ -138,15 +142,10 @@
     font-weight: 600;
 
     &:hover,
-    &:focus {
+    &:focus-visible {
       box-shadow: var(--shadow-border-md);
     }
   }
-}
-
-// Items sit flush against the bar's edge, so match its outer radius
-.filterbar__item {
-  border-radius: var(--radius-xl);
 }
 
 // The filterbar clips overflow so it can scroll horizontally, which would cut
@@ -154,6 +153,5 @@
 // the outline inside the bar and above the selected tab for admin-only tabs.
 .filterbar > .admin-tools::before {
   inset: 2px;
-  border-radius: var(--radius-md);
   z-index: 2;
 }

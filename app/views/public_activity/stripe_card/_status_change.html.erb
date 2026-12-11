@@ -1,0 +1,9 @@
+<%# locals: (activity:, current_user:, verb:) %>
+<%# Shared by the frozen, defrosted and cancelled activities, which differ only in their verb. %>
+
+<% if activity.trackable.present? %>
+  <% by_hcb = activity.owner_id == User::SYSTEM_USER_ID %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card: activity.trackable, hide_owner: by_hcb } do %>
+    <%= by_hcb ? "HCB #{verb}" : verb %> <%= render "public_activity/stripe_card/card", activity:, current_user: %>
+  <% end %>
+<% end %>

@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_user_seen_at_histories_on_user_id  (user_id)
+#  index_user_seen_at_histories_on_updated_at  (updated_at)
+#  index_user_seen_at_histories_on_user_id     (user_id)
 #
 # Foreign Keys
 #

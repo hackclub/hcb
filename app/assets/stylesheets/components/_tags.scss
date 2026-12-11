@@ -48,8 +48,8 @@
   transform: scale(1) translate(-50%, -50%);
 }
 
-.tags__radio input[type='radio']:focus + .radio__control {
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1);
+.tags__radio input[type='radio']:focus-visible + .radio__control {
+  @include focus-ring;
 }
 
 .tags:has(> div) {
