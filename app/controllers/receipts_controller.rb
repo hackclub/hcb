@@ -234,15 +234,17 @@ class ReceiptsController < ApplicationController
 
   # The receipts page reloads its own form; everywhere else, create re-renders it
   def replace_upload_form?
-    !(@receiptable && [:receipts_page, "receipts_page_drag_and_drop"].include?(params[:upload_method]))
+    !(@receiptable && %w[receipts_page receipts_page_drag_and_drop].include?(params[:upload_method]))
   end
 
   # The upload form, re-rendered after an upload with its result (`success:` or `error:`)
   def upload_form_stream(**status)
+    # `.to_s`: this also runs from create's rescue, where upload_method may be the missing param
+    upload_method = params[:upload_method].to_s.delete_suffix("_drag_and_drop")
     config = {
-      upload_method: params[:upload_method].sub("_drag_and_drop", ""),
-      restricted_dropzone: params[:upload_method] != :transaction_page,
-      include_spacing: params[:upload_method] != :receipt_center,
+      upload_method:,
+      restricted_dropzone: upload_method != "transaction_page",
+      include_spacing: upload_method != "receipt_center",
       global_paste: !@receiptable,
       turbo: true,
       **status

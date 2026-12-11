@@ -6,7 +6,8 @@ import { Controller } from '@hotwired/stimulus'
 // In a receipts gallery, with a `placeholder` template, it instead adds a
 // placeholder card per file (named, sized, "Uploading…") ahead of the form.
 // The response replaces the form, which disconnects this controller and
-// removes the placeholders.
+// removes the placeholders. If the upload or request fails without that, it
+// resets itself so the user can try again.
 export default class extends Controller {
   static targets = ['placeholder']
   static values = {
@@ -15,8 +16,35 @@ export default class extends Controller {
     icon: String,
   }
 
+  connect() {
+    this.reset = this.reset.bind(this)
+    this.submitEnd = this.submitEnd.bind(this)
+    this.element.addEventListener('direct-upload:error', this.reset)
+    this.element.addEventListener('turbo:submit-end', this.submitEnd)
+  }
+
   disconnect() {
+    this.element.removeEventListener('direct-upload:error', this.reset)
+    this.element.removeEventListener('turbo:submit-end', this.submitEnd)
     this.placeholders?.forEach(el => el.remove())
+  }
+
+  // A successful response replaces the form; anything else leaves it busy
+  submitEnd(event) {
+    if (!event.detail?.success) this.reset()
+  }
+
+  reset() {
+    this.placeholders?.forEach(el => el.remove())
+    this.placeholders = null
+
+    const button = this.element.querySelector(`#${this.buttonValue}`)
+    if (!button) return
+    button.removeAttribute('aria-disabled')
+    button.removeAttribute('disabled')
+    button.classList.remove('is-busy')
+    this.originalText?.forEach(([el, text]) => (el.textContent = text))
+    this.originalText = null
   }
 
   start() {
@@ -31,14 +59,17 @@ export default class extends Controller {
 
     // A button with several text parts marks the one to replace
     const labels = button.querySelectorAll('[data-uploading-label]')
-    ;(labels.length ? labels : button.querySelectorAll('span')).forEach(
-      el => (el.textContent = this.textValue)
-    )
-    if (this.hasIconValue) {
-      button
-        .querySelectorAll('b')
-        .forEach(el => (el.textContent = this.iconValue))
-    }
+    const replaced = [
+      ...(labels.length ? labels : button.querySelectorAll('span')),
+    ]
+    const icons = this.hasIconValue ? [...button.querySelectorAll('b')] : []
+    // Direct uploads submit twice; keep the text from before the first
+    this.originalText ??= [...replaced, ...icons].map(el => [
+      el,
+      el.textContent,
+    ])
+    replaced.forEach(el => (el.textContent = this.textValue))
+    icons.forEach(el => (el.textContent = this.iconValue))
     button.setAttribute('disabled', 'disabled')
   }
 

@@ -2,20 +2,20 @@
 <%# `instance` is only unique within one response; scope by receiptable so a popover (separate request) can't open another transaction's picker %>
 <% link_modal_id = ["link_receipt", (dom_id(receiptable) if defined?(receiptable)), ("popover" if local_assigns[:popover].present?), instance].compact.join("_") %>
 <div id="<%= defined?(receiptable) ? "#{receiptable.id}_" : "" %>receipt_upload_form" class="receipt-uploader">
-  <div class="<%= "mb3" if defined?(include_spacing) %>" style="position: relative;">
-    <%= form_with model: false, url: receipts_path, method: :post, remote: true, class: "flex flex-col justify-center#{" my-inbox-dropzone" if defined?(restricted_dropzone)}", data: {
+  <div class="<%= "mb3" if local_assigns[:include_spacing] %>" style="position: relative;">
+    <%= form_with model: false, url: receipts_path, method: :post, remote: true, class: "flex flex-col justify-center#{" my-inbox-dropzone" if local_assigns[:restricted_dropzone]}", data: {
           turbo: defined?(turbo) ? turbo : "false",
           controller: "file-drop form uploading",
           "uploading-button-value" => "upload-receipt-button",
           action: "
             submit->uploading#start
-            dragover#{"@window" unless defined?(restricted_dropzone)}->file-drop#dragover
-            drop#{"@window" unless defined?(restricted_dropzone)}->file-drop#drop
-            dragenter#{"@window" unless defined?(restricted_dropzone)}->file-drop#dragenter
-            dragleave#{"@window" unless defined?(restricted_dropzone)}->file-drop#dragleave
+            dragover#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#dragover
+            drop#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#drop
+            dragenter#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#dragenter
+            dragleave#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#dragleave
           ",
-          "file-drop-target" => ("dropzone" if defined?(restricted_dropzone)),
-          "file-drop-title-value" => defined?(restricted_dropzone) ? "Drop to add to Receipt Bin." : "Drop to instantly add a receipt.",
+          "file-drop-target" => ("dropzone" if local_assigns[:restricted_dropzone]),
+          "file-drop-title-value" => local_assigns[:restricted_dropzone] ? "Drop to add to Receipt Bin." : "Drop to instantly add a receipt.",
           "file-drop-global-paste-value" => defined?(global_paste) && global_paste ? "true" : "false",
           "file-drop-max-bytes-value" => Receipt::MAX_FILE_SIZE
         }.compact do |form| %>
@@ -73,7 +73,9 @@
           <%= form.hidden_field :s, value: local_assigns[:secret] %>
 
           <% file_field_id = @ledger_instance.present? ? "file_#{@ledger_instance}" : "file" %>
-          <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) %>
+          <%# A valid signed secret lets anyone upload (see ReceiptsController#create), even a signed-in user the policy would refuse %>
+          <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) ||
+                          (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
           <% status = ("success" if local_assigns[:success]) || ("error" if local_assigns[:error]) %>
 
           <%# Right before the label so its focus ring can show on the label (`input:focus-visible + label`) %>
@@ -103,7 +105,7 @@
             <span class="receipt-ticket__text">
               <%= tag.strong local_assigns[:success] || local_assigns[:error] || "Add a receipt", class: "receipt-ticket__title", data: { uploading_label: true, reset_after_target: ("label" if status) } %>
               <span class="receipt-ticket__hint">
-                <span class="receipt-ticket__hint--pointer">Click, or drop a file <%= defined?(restricted_dropzone) ? "here" : "anywhere on this page" %><%= ". You can paste one too" if defined?(global_paste) && global_paste %></span>
+                <span class="receipt-ticket__hint--pointer">Click, or drop a file <%= local_assigns[:restricted_dropzone] ? "here" : "anywhere on this page" %><%= ". You can paste one too" if defined?(global_paste) && global_paste %></span>
                 <span class="receipt-ticket__hint--touch">Tap to take a photo or choose a file</span>
               </span>
               <span class="receipt-ticket__limits">Images or PDFs, up to <%= number_to_human_size Receipt::MAX_FILE_SIZE %></span>

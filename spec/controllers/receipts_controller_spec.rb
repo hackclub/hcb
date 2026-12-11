@@ -233,6 +233,31 @@ RSpec.describe ReceiptsController do
       expect(stream.inner_html).to include("Upload failed. Try again.")
     end
 
+    it "#create keeps drop-anywhere on a transaction page's re-rendered form" do
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page_drag_and_drop",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      form = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form'] template").inner_html
+      expect(form).to include("anywhere on this page")
+      expect(form).not_to include("my-inbox-dropzone")
+    end
+
+    it "#create shows the error, not a 500, when upload_method is missing" do
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(response).to be_successful
+      stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='flash-container']")
+      expect(stream.inner_html).to include("There was an error uploading your receipt")
+    end
+
     it "#create links the flash to the HCB code page" do
       post(:create, params: {
              receiptable_type: "Ledger::Item",
