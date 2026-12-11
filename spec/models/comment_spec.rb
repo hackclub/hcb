@@ -29,6 +29,10 @@ RSpec.describe Comment, type: :model, versioning: true do
       expect(comment.shared?).to be true
     end
 
+    it "returns true when commentable is a Payment" do
+      expect(described_class.new(commentable_type: "Payment").shared?).to be true
+    end
+
     it "returns false when commentable is an HcbCode" do
       hcb_code = create(:hcb_code)
       comment = create(:comment, commentable: hcb_code)
