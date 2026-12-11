@@ -578,6 +578,92 @@ select,
   padding-right: 1.75rem !important;
 }
 
+// Dropdown <select>s open and close with the same fade and slide as our menus.
+// Only customizable select (appearance: base-select) lets the picker be styled
+// and animated, so browsers without it keep their native, unanimated picker, as
+// do touch devices, whose native pickers are better than an in-page one.
+// List boxes (multiple, or a size) have no picker and are left alone.
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    select:not([multiple], [size]) {
+      appearance: base-select;
+
+      // The chevron is the background image above.
+      &::picker-icon {
+        display: none;
+      }
+
+      &::picker(select) {
+        appearance: base-select;
+        border: 0;
+        border-radius: var(--radius-xl);
+        box-shadow: var(--shadow-menu);
+        background-color: map-get($palette, white);
+        color: map-get($palette, black);
+        margin-block: 5px;
+        padding: 0.5rem;
+        font-size: 0.875rem;
+        opacity: 0;
+        translate: 0 0.5rem;
+      }
+
+      &:open::picker(select) {
+        opacity: 1;
+        translate: 0 0;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        &::picker(select) {
+          transition:
+            opacity 0.15s ease,
+            translate 0.15s ease,
+            display 0.15s allow-discrete,
+            overlay 0.15s allow-discrete;
+        }
+
+        @starting-style {
+          &:open::picker(select) {
+            opacity: 0;
+            translate: 0 0.5rem;
+          }
+        }
+      }
+
+      [data-dark='true'] &::picker(select) {
+        background-color: $darkless;
+        color: map-get($palette, white);
+        box-shadow:
+          -2px -4px 8px rgba(0, 0, 0, 0.125),
+          4px 8px 16px rgba(0, 0, 0, 0.25);
+      }
+
+      option {
+        padding: 0.5rem;
+        border-radius: var(--radius-lg);
+        font-weight: 500;
+        background-color: transparent;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+          outline: 0;
+          background-color: map-get($palette, selection);
+
+          [data-dark='true'] & {
+            background-color: rgba(255, 255, 255, 0.1);
+          }
+        }
+
+        &:disabled {
+          cursor: default;
+          opacity: 0.5;
+          background-color: transparent;
+        }
+      }
+    }
+  }
+}
+
 // rails date(time) inputs
 select[name$='i)]'] {
   width: 4.5rem;
