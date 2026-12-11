@@ -16,7 +16,13 @@ module PendingTransactionEngine
                 fronted: rpit.amount_cents.positive?,
                 fee_waived: true
               }
-              ct = ::CanonicalPendingTransaction.create!(attrs)
+              cpt = ::CanonicalPendingTransaction.create!(attrs)
+
+              # Matches the category the settled transaction gets in
+              # EventMappingEngine::Map::HcbCodes::Short.
+              TransactionCategoryService
+                .new(model: cpt)
+                .set!(slug: "fiscal-sponsorship-fees", assignment_strategy: "automatic")
             end
 
           end

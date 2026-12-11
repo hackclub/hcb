@@ -107,6 +107,7 @@ class AdminController < Admin::BaseController
     respond_to do |format|
       format.html do
         @events = @events.page(@page).per(@per)
+        @active_teenager_counts = OrganizerPosition.joins(:user).where(event_id: @events.map(&:id)).merge(User.active_teenager).group(:event_id).count
       end
       format.csv { render csv: @events }
     end
@@ -433,7 +434,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
 
-    @canonical_transactions = relation.includes(:local_hcb_code).page(@page).per(@per).order(date: :desc)
+    @canonical_transactions = relation.preload(:local_hcb_code, :transaction_source, canonical_event_mapping: [:event, :user]).page(@page).per(@per).order(date: :desc)
   end
 
   def ledger_items
@@ -818,7 +819,7 @@ class AdminController < Admin::BaseController
     end
 
     @count = relation.count
-    @checks = relation.page(@page).per(@per).order(
+    @checks = relation.includes(:event).page(@page).per(@per).order(
       Arel.sql("aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -833,7 +834,7 @@ class AdminController < Admin::BaseController
     relation = IncreaseCheck.all
     relation = relation.where.missing(:reimbursement_payout_holding) if @exclude_reimbursements
 
-    @checks = relation.page(@page).per(@per).order(
+    @checks = relation.includes(:event).page(@page).per(@per).order(
       Arel.sql("increase_checks.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -904,7 +905,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wires = @wires.page(@page).per(@per).order(
+    @wires = @wires.includes(:event).page(@page).per(@per).order(
       Arel.sql("wires.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -945,7 +946,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wise_transfers = @wise_transfers.page(@page).per(@per).order(
+    @wise_transfers = @wise_transfers.includes(:event).page(@page).per(@per).order(
       Arel.sql("wise_transfers.aasm_state = 'pending' DESC"),
       Arel.sql("wise_transfers.aasm_state = 'approved' DESC"),
       "created_at desc"
@@ -1224,7 +1225,7 @@ class AdminController < Admin::BaseController
 
 
     @count = relation.count
-    @invoices = relation.page(@page).per(@per).order(created_at: :desc)
+    @invoices = relation.includes(:event, :sponsor).page(@page).per(@per).order(created_at: :desc)
 
   end
 
