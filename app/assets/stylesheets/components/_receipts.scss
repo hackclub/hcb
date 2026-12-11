@@ -1,5 +1,9 @@
 // The surface shared by receipt cards and the add-a-receipt form: the same
-// white sheet, hairline border and soft shadow as `.card`
+// white sheet, hairline border and soft shadow as `.card`.
+//
+// `.card` draws its border as an inset shadow, but the preview image and the
+// form's opaque halves would paint over that, so the border (and the focus or
+// drop ring) is an overlay on top of the content instead
 @mixin receipt-surface {
   --paper: #{$white};
   --surface-ring: transparent;
@@ -7,12 +11,22 @@
   position: relative;
   background-color: var(--paper);
   border-radius: var(--radius-lg);
-  box-shadow:
-    0 0 0 2px var(--surface-ring),
-    var(--shadow-border-sm);
+  box-shadow: var(--shadow-sm);
 
   [data-dark='true'] & {
     --paper: #252429; // $darkless, as on .card
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 2px var(--surface-ring),
+      var(--shadow-border);
+    pointer-events: none;
   }
 }
 
@@ -217,23 +231,6 @@
 .receipt.receipt--card {
   @include receipt-surface;
   padding: 0;
-  // Only the drop shadow here: the border and ring are drawn by ::before
-  box-shadow: var(--shadow-sm);
-
-  // The card's border is an inset shadow, which the preview image would
-  // cover; draw it on top instead, so it runs all the way round and matches
-  // the add-a-receipt card's (drawing it twice would make it darker)
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    box-shadow:
-      0 0 0 2px var(--surface-ring),
-      var(--shadow-border);
-    pointer-events: none;
-  }
   // Let the action buttons' tooltips escape the card
   overflow: visible;
 
@@ -314,6 +311,10 @@
 // Inside attach_receipt's banner card, the card is the edge
 .receipt-ticket--in-card {
   box-shadow: none;
+
+  &:not(.dropzone *)::before {
+    display: none;
+  }
 }
 
 // A file dragged over a restricted drop zone (file-drop adds `.dropzone` to the
