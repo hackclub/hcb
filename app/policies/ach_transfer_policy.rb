@@ -41,6 +41,14 @@ class AchTransferPolicy < ApplicationPolicy
     user&.admin?
   end
 
+  def edit?
+    user&.admin? && record.pending?
+  end
+
+  def update?
+    user&.admin? && record.pending?
+  end
+
   def reverse?
     user&.admin?
   end
