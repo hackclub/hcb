@@ -6,7 +6,7 @@
 
 <%# Also served into the modal on the raw transactions list (admin/_form_modal_link). %>
 <%= turbo_frame_tag "raw_transaction_new" do %>
-<%= form_with(model: false, local: true, url: raw_transaction_create_admin_index_path, class: "fields flex flex-col gap-4 max-w-[46rem]", data: { turbo_frame: "_top" }) do |form| %>
+<%= form_with(model: false, local: true, url: raw_transaction_create_admin_index_path, class: "fields flex flex-col gap-4", data: { turbo_frame: "_top" }) do |form| %>
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <h3 class="eyebrow m-0">Transaction</h3>
     <span class="block text-sm muted leading-snug -mt-2">
