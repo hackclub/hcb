@@ -42,11 +42,12 @@
     padding-right: 1.75rem;
   }
 
-  // The free-text search is the one control that absorbs the leftover space.
+  // The free-text search is the one control that absorbs the leftover space,
+  // all the way to the end of its row.
   .input-group {
     flex: 1 1 14rem;
     min-width: 11rem;
-    max-width: 28rem;
+    max-width: none;
 
     input {
       width: 100%;
