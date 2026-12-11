@@ -121,3 +121,40 @@ RSpec.describe Admin::EventGroupsController, type: :controller do
     expect(page.css("#main h1")).to be_empty
   end
 end
+
+RSpec.describe DocumentsController, type: :controller do
+  include SessionSupport
+  include AdminUiParityHelpers
+  render_views
+
+  let(:admin) { create(:user, :make_admin) }
+
+  before { create_session(admin, verified: true) }
+
+  it "keeps the new shared document page as it was without the flag" do
+    get :new
+
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css("main.admin-app")).to be_nil
+    expect(page.at_css("[data-controller~='file-upload']")).to be_nil
+  end
+
+  it "uploads shared documents with the file upload component inside the admin shell with the flag" do
+    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+    get :new
+
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css("main.admin-app")).to be_present
+    expect(page.at_css("[data-controller~='file-upload'] input[type=file][name='document[file]']")).to be_present
+    expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]", "document[event_id]")
+  end
+
+  it "keeps an organization's new document page out of the admin shell" do
+    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+    event = create(:event)
+    get :new, params: { event_id: event.slug }
+
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css("main.admin-app")).to be_nil
+  end
+end
