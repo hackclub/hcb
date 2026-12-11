@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 module ReceiptsHelper
+  # Receipt cards and the add-a-receipt card end in a zigzag edge, like paper
+  # torn off a till. Checked once per card; Flipper memoizes it per request.
+  def receipt_zigzag_edge?
+    Flipper.enabled?(:receipt_zigzag_edge_2026_12_11, current_user)
+  end
+
   # Buckets a charge (a Ledger::Item) that is missing a receipt by when its
   # receipt is due: a single :overdue bucket, then one bucket per calendar day,
   # then :pending for charges that haven't settled yet, then :none for charges
