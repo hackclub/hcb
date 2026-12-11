@@ -315,7 +315,7 @@ module Reimbursement
               approved_at: Time.now
             )
           end
-          @report.mark_reimbursement_approved!
+          @report.mark_reimbursement_approved!(approved_by: current_user)
 
           if small_wire_fee_chargeable && params[:charge_small_wire_fee] == "1"
             WireService::ChargeSmallWireFee.new(event: @report.event, link: reimbursement_report_url(@report), requested_by: current_user).run
@@ -389,7 +389,7 @@ module Reimbursement
       authorize @report
 
       begin
-        @report.expenses.pending.each do |expense|
+        @report.expenses.pending.includes(:tasks).find_each do |expense|
           expense.mark_approved!(current_user)
         end
         @report.mark_reimbursement_requested!
@@ -408,7 +408,7 @@ module Reimbursement
       authorize @report
 
       begin
-        @report.mark_rejected!
+        @report.mark_rejected!(rejected_by: current_user)
         flash[:success] = "Rejected & closed the report; no further changes can be made."
       rescue => e
         flash[:error] = e.message
@@ -454,7 +454,7 @@ module Reimbursement
         flash[:error] = "This report can't be reversed yet."
       else
         begin
-          @report.payout_holding.reverse!
+          @report.payout_holding.reverse!(reversed_by: current_user)
           flash[:success] = "Reversed the report."
         rescue => e
           flash[:error] = e.message

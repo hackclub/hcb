@@ -305,6 +305,20 @@ RSpec.describe "Transaction popovers", type: :system do
     expect(open_modals).to eq(["shared_popover"])
   end
 
+  it "cancels a suggested memo on Escape without saving or judging it" do
+    receipt = create_bin_receipt(user:, suggested_memo: "Donation from supporter")
+    receipt.update!(receiptable: hcb_code.ledger_item)
+    open_popover
+    within(popover) { find("[aria-label='Use AI to generate a memo']").click }
+    within(popover) { expect(page).to have_field("hcb_code[memo]", with: "Donation from supporter") }
+
+    find("#{popover} input[name='hcb_code[memo]']").send_keys(:escape)
+
+    expect(page).to have_no_css("#{popover} input[name='hcb_code[memo]']")
+    expect(hcb_code.reload.custom_memo).to be_nil
+    expect(match_events).to be_empty
+  end
+
   # Morphing drops `open`, which alone would leave it hidden but blocking the page
   it "reopens with fresh content after a morph refresh, as a reload would" do
     open_popover

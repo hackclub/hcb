@@ -54,6 +54,7 @@
 #  index_events_on_discord_guild_id     (discord_guild_id) UNIQUE
 #  index_events_on_parent_id            (parent_id)
 #  index_events_on_point_of_contact_id  (point_of_contact_id)
+#  index_events_on_updated_at           (updated_at)
 #
 # Foreign Keys
 #
@@ -152,7 +153,7 @@ class Event < ApplicationRecord
   # in order from self->parent->grandparent->...
   # We guarantee this order using SEARCH BREADTH FIRST https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-SEARCH
   def ancestor_ids
-    [id] + Event.connection.execute(<<-SQL).map { |row| row["id"] }
+    [id] + Event.connection.select_values(<<-SQL)
       WITH RECURSIVE parent_events AS (
         SELECT id, parent_id
         FROM events

@@ -125,7 +125,8 @@
   <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth">
     <%= render "users/settings_header", active: "general" unless @onboarding %>
     <section>
-      <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
+      <%# overflow-visible so the phone field's country dropdown isn't clipped by the card. %>
+      <%= form_with(model: @user, local: true, class: "card !overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
         <%= form_errors @user, "profile", "We couldn't update your" %>
         <% if current_season(override_preference: true) %>
           <div class="field field--checkbox">
