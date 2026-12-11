@@ -30,7 +30,7 @@
     <% if policy(@event.employees.build).new? %>
       <%= link_to "#", class: "btn bg-success", data: { modal: "invite" } do %>
         <%= inline_icon "plus" %>
-        Invite a contractor
+        Invite a Contractor
       <% end %>
     <% end %>
 
@@ -41,13 +41,13 @@
   <% if policy(@event.employees.build).new? %>
     <%= link_to "#", class: "btn bg-success", data: { modal: "invite" } do %>
       <%= inline_icon "plus" %>
-      Invite a contractor
+      Invite a Contractor
     <% end %>
   <% end %>
 </h1>
 
 <% unless @event.employee_payments.submitted.blank? %>
-  <h2 class="w-full text-left mt-8 pb-0 border-none">Invoices pending review</h2>
+  <h2 class="w-full text-left mt-8 pb-0 border-none">Invoices Pending Review</h2>
   <article class="table-container">
     <table>
       <thead>
@@ -84,7 +84,7 @@
     </table>
   </article>
 
-  <h2 class="w-full text-left mt-8 pb-0 border-none">All contractors</h2>
+  <h2 class="w-full text-left mt-8 pb-0 border-none">All Contractors</h2>
 <% end %>
 
 <div class="flex items-center gap-2 flex-col-reverse sm:flex-row mb-3">
@@ -130,7 +130,7 @@
     <%= form.text_field :email, class: "mt1", placeholder: "Enter this contractor's email", required: true %>
     <%= form.hidden_field :event_id, value: @event.id %>
     <div class="inline-block">
-      <%= form.submit "Send invitation", class: "mt2", disabled: @event&.demo_mode? %>
+      <%= form.submit "Send Invitation", class: "mt2", disabled: @event&.demo_mode? %>
     </div>
   <% end %>
 <% end %>

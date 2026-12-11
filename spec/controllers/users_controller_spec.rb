@@ -192,7 +192,7 @@ RSpec.describe UsersController do
       get(:edit_security, params: { id: user.id })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Two-factor authentication")
+      expect(response.body).to include("Two-Factor Authentication")
       expect(response.body).to include(user_disable_totp_path(user))
       expect(response.body).to include("YubiKey 5C")
       expect(response.body).to include(user_disable_backup_codes_path(user))
@@ -295,7 +295,7 @@ RSpec.describe UsersController do
 
       get(:edit_address, params: { id: user.id })
 
-      expect(response.body).to include("Reset to default address")
+      expect(response.body).to include("Reset to Default Address")
     end
 
     it "hides the reset button when the billing address already matches the default" do
@@ -305,7 +305,7 @@ RSpec.describe UsersController do
 
       get(:edit_address, params: { id: user.id })
 
-      expect(response.body).not_to include("Reset to default address")
+      expect(response.body).not_to include("Reset to Default Address")
     end
   end
 
@@ -622,7 +622,7 @@ RSpec.describe UsersController do
       get :admin_details_missing_receipts, params: { id: user.id }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Missing receipts")
+      expect(response.body).to include("Missing Receipts")
       expect(response.parsed_body.css("tr.transaction").size).to eq(1)
       expect(response.parsed_body.at_css("[id='#{ActionView::RecordIdentifier.dom_id(charge, :badges)}']")).to be_present
     end

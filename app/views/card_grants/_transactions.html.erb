@@ -1,6 +1,6 @@
 <%# locals: (is_public: false, ledger:, items:, heading: true) %>
 
 <% if heading %>
-  <h2 class="heading h2 leading-[1.5] mt2 ml0 pt1 pb1 pr2">Transactions on this card</h2>
+  <h2 class="heading h2 leading-[1.5] mt2 ml0 pt1 pb1 pr2">Transactions on This Card</h2>
 <% end %>
 <%= render "ledgers/ledger", ledger:, items:, show_author: false, receipt_upload_button: !is_public, blankslate_text: "No purchases yet" %>

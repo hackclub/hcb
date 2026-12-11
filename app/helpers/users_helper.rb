@@ -97,7 +97,7 @@ module UsersHelper
 
     unless signed_in?
       items << {
-        name: "Verify your email",
+        name: "Verify Your Email",
         path: verify_email_first_index_path,
         icon: "email-exclamation",
         tooltip: "Verify your email address",

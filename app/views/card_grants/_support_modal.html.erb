@@ -6,7 +6,7 @@
 <% setting = card_grant.setting %>
 
 <% if setting.support_message.present? %>
-  <%= modal "Get support for your card grant", id: "support_card_grant_#{card_grant.id}" do %>
+  <%= modal "Get Support for Your Card Grant", id: "support_card_grant_#{card_grant.id}" do %>
     <%= MarkdownService.instance.render(setting.support_message) %>
 
     <% if setting.support_url.present? %>
@@ -21,7 +21,7 @@
               Email <%= card_grant.event.name %>
             <% else %>
               <%= inline_icon "link" %>
-              Get support
+              Get Support
             <% end %>
           <% end %>
         </div>

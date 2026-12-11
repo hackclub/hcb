@@ -142,7 +142,7 @@
 
     <% if disbursement.scheduled? %>
       <% admin_tool "w-fit" do %>
-        <%= button_to "Cancel transfer", disbursement_cancel_path(disbursement), class: "btn bg-error" %>
+        <%= button_to "Cancel Transfer", disbursement_cancel_path(disbursement), class: "btn bg-error" %>
       <% end %>
     <% end %>
 

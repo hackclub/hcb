@@ -46,7 +46,7 @@
                   choose_legal_entity_payee_path(position.payee), class: "btn btn-small bg-info nowrap" %>
           <% when :contractor_signature %>
             <% if contractor_party.present? %>
-              <%= link_to "Sign contract", contract_party_path(contractor_party), class: "btn btn-small bg-info nowrap" %>
+              <%= link_to "Sign Contract", contract_party_path(contractor_party), class: "btn btn-small bg-info nowrap" %>
             <% else %>
               <span class="onboarding-flow__status onboarding-flow__status--waiting">Waiting</span>
             <% end %>

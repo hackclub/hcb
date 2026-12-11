@@ -42,16 +42,16 @@
   <%= render partial: "card_grants/transactions", locals: { ledger: @ledger, items: @items, heading: false } %>
 <% elsif organizer_signed_in? || own %>
   <% unless own && ended %>
-    <%= render "card_grants/section_heading", icon: steps ? "1" : "", title: own ? "What you can spend it on" : "Spending controls", own: own %>
+    <%= render "card_grants/section_heading", icon: steps ? "1" : "", title: own ? "What You Can Spend It On" : "Spending Controls", own: own %>
     <%= render partial: "card_grants/grant_details", locals: { card_grant: @card_grant, own: own } %>
   <% end %>
 
   <% if stripe_card.present? %>
-    <%= render "card_grants/section_heading", icon: steps ? "2" : "", title: own ? (ended ? "Your card" : "Pay with your card") : "Virtual card", own: own %>
+    <%= render "card_grants/section_heading", icon: steps ? "2" : "", title: own ? (ended ? "Your Card" : "Pay with Your Card") : "Virtual Card", own: own %>
     <%= render partial: "card_grants/card_details", locals: { card_grant: @card_grant } %>
   <% end %>
 
-  <%= render "card_grants/section_heading", icon: steps ? "3" : "", title: own ? "Upload a receipt for every purchase" : "Transactions", own: own, badge: ("Required" if own) %>
+  <%= render "card_grants/section_heading", icon: steps ? "3" : "", title: own ? "Upload a Receipt for Every Purchase" : "Transactions", own: own, badge: ("Required" if own) %>
   <%= render partial: "card_grants/transactions", locals: { ledger: @ledger, items: @items, heading: false } %>
 <% end %>
 

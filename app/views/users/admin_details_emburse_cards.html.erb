@@ -1,13 +1,13 @@
 <%= turbo_frame_tag :admin_details_emburse_cards do %>
   <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Emburse cards</h3>
+    <h3 class="mb2 mt1">Emburse Cards</h3>
     <% if @emburse_cards.present? %>
       <div class="overflow-x-auto">
         <table>
           <tr>
             <th>Last 4</th>
             <th>Status</th>
-            <th class="text-right">Expires on</th>
+            <th class="text-right">Expires On</th>
             <th><%# view link %></th>
           </tr>
           <% @emburse_cards.each do |card| %>

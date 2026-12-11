@@ -1,6 +1,6 @@
 <%# locals: (payee:, destination:, destination_id:) %>
 
-<%= modal "Change email", id: "payee_#{payee.hashid}_change_email" do %>
+<%= modal "Change Email", id: "payee_#{payee.hashid}_change_email" do %>
 
   <%= form_with model: payee, url: event_payee_path(payee.event, payee) do |form| %>
     <%= form.hidden_field :destination, value: destination %>

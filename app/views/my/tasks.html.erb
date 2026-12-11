@@ -23,7 +23,7 @@
 <% end %>
 
 <% if @tasks.complete.where("completed_at > ?", 24.hours.ago).any? %>
-  <h3>Recently completed</h3>
+  <h3>Recently Completed</h3>
 
   <% @tasks.complete.where("completed_at > ?", 24.hours.ago).order(completed_at: :desc).first(5).each do |task| %>
     <%= link_to task.url, class: "text-decoration-none", target: "_blank" do %>

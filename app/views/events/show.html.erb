@@ -39,23 +39,23 @@
     <div class="flex max-w-full overflow-auto whitespace-nowrap scrollbar-hidden mt-3">
       <%= link_to event_transfers_new_path(@event), class: "list-badge quick-action ml-0", data: { modal: "send_transfer" } do %>
         <%= inline_icon "payment-transfer", size: 20 %>
-        Transfer money
+        Transfer Money
       <% end %>
       <%= render "events/transfers/modal" %>
       <%= render "card_grants/create_modal" if @event.plan.card_grants_enabled? %>
 
       <%= link_to event_reimbursements_path(@event), class: "list-badge quick-action", data: { modal: "create_reimbursement" } do %>
         <%= inline_icon "attachment", size: 20 %>
-        Get reimbursed
+        Get Reimbursed
       <% end %>
       <%= render "reimbursement/reports/create_form", modal_id: "create_reimbursement" %>
 
       <% if policy(@event.check_deposits.build).create? %>
         <%= link_to event_check_deposits_path(@event), class: "list-badge quick-action", data: { modal: "deposit_check" }  do %>
           <%= inline_icon "cheque", size: 20 %>
-          Deposit a check
+          Deposit a Check
         <% end %>
-        <%= modal "Deposit a check", id: "deposit_check" do %>
+        <%= modal "Deposit a Check", id: "deposit_check" do %>
           <%= render "check_deposits/new", event: @event %>
         <% end %>
       <% end %>
@@ -63,7 +63,7 @@
       <% if policy(@event).account_number? %>
         <%= link_to account_number_event_path(@event), class: "list-badge quick-action", data: { modal: "account_number" } do %>
           <%= inline_icon "bank-account", size: 20 %>
-          Account numbers
+          Account Numbers
         <% end %>
         <%= render "events/account_number_modal" %>
       <% end %>
@@ -71,7 +71,7 @@
       <% if InvoicePolicy.new(current_user, @event).create? %>
         <%= link_to new_event_invoice_path(@event), class: "list-badge quick-action", data: { modal: "new_invoice" } do %>
           <%= inline_icon "briefcase", size: 20 %>
-          Send an invoice
+          Send an Invoice
         <% end %>
         <%= render "invoices/modal" %>
       <% end %>

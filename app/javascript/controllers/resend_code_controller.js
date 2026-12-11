@@ -49,7 +49,7 @@ export default class extends Controller {
       this.showButton()
       return
     }
-    this.showCountdown(`${this.message ?? 'Resend code'} (${this.remaining}s)`)
+    this.showCountdown(`${this.message ?? 'Resend Code'} (${this.remaining}s)`)
   }
 
   showCountdown(label) {

@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (selected_currency: initial_currency, selected_account_type: "") %>
 <% disabled = !policy(@event).create_transfer? %>
-<% title "Send a Wise transfer" %>
+<% title "Send a Wise Transfer" %>
 <% subtitle "From #{@event.name}" %>
 
 <% content_for :table_of_contents do %>
@@ -37,7 +37,7 @@
   <%= form_errors(@wise_transfer, "wise transfer", "We couldn't send this") %>
 
   <div data-scroll-seek-target="section">
-    <h3 class="mb-2">Recipient details</h3>
+    <h3 class="mb-2">Recipient Details</h3>
     <div class="card mb-4 relative">
       <div class="field">
         <%= form.label :recipient_name, "Legal name (use company name if applicable)" %>
@@ -55,7 +55,7 @@
   </div>
 
   <div data-scroll-seek-target="section">
-    <h3 class="mb-1">Payment details</h3>
+    <h3 class="mb-1">Payment Details</h3>
     <p class="muted mt-0 mb-2">Your payment recipient does not need a Wise account to receive funds. Transfers processed by Wise will be paid out via local bank transfer in the recipient's country.</p>
 
     <div class="card mb-4 relative">
@@ -97,6 +97,6 @@
   </div>
 
   <%= tag.button type: "submit", disabled:, class: "btn !bg-[#9FE870] !text-[#163300] w-full" do %>
-    <%= inline_icon "wise", size: 16, class: "inline-block" %> Send transfer with Wise
+    <%= inline_icon "wise", size: 16, class: "inline-block" %> Send Transfer with Wise
   <% end %>
 <% end %>

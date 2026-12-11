@@ -52,7 +52,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
       expect(response).to be_successful
       expect(response.body).to include(%(action="#{ach_start_approval_admin_path(ach_transfer)}"))
-      expect(response.body).not_to include("Cancel transfer")
+      expect(response.body).not_to include("Cancel Transfer")
     end
 
     it "renders a charge on a card grant for its grantee" do
@@ -160,7 +160,7 @@ RSpec.describe HcbCodesController, type: :controller do
         get :show, params: { id: expense.local_hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).to include("Repay this")
+        expect(response.body).to include("Repay This")
         expect(response.body).to include(%(href="#{ERB::Util.html_escape(repay_link)}"))
       end
 
@@ -173,7 +173,7 @@ RSpec.describe HcbCodesController, type: :controller do
         get :show, params: { id: expense.local_hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).not_to include("Repay this")
+        expect(response.body).not_to include("Repay This")
       end
 
       it "is hidden for income" do
@@ -182,7 +182,7 @@ RSpec.describe HcbCodesController, type: :controller do
         get :show, params: { id: income.local_hcb_code.hashid }
 
         expect(response).to be_successful
-        expect(response.body).not_to include("Repay this")
+        expect(response.body).not_to include("Repay This")
       end
     end
 

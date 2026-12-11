@@ -1,8 +1,8 @@
 <% page_md %>
 <%= render "events/nav", selected: :google_workspace %>
 
-<% title "Bulk create Google Workspace accounts" %>
-<h1>Bulk create Google Workspace accounts</h1>
+<% title "Bulk Create Google Workspace Accounts" %>
+<h1>Bulk Create Google Workspace Accounts</h1>
 
 <div class="card p3 mb3">
   <h3 class="mt0">CSV Template</h3>
@@ -45,7 +45,7 @@
 
   <%= link_to event_g_suite_accounts_bulk_upload_template_path(@event), class: "btn btn--primary" do %>
     <%= inline_icon "download" %>
-    Download CSV template
+    Download CSV Template
   <% end %>
 </div>
 
@@ -60,7 +60,7 @@
 
     <div class="flex items-center justify-between mt3">
       <%= link_to "Cancel", event_g_suite_overview_path(event_id: @event.slug), class: "btn" %>
-      <%= form.submit "Upload and create accounts", class: "btn bg-success", data: { turbo_confirm: "Create an account for every row in this CSV? Each account's password will be emailed to its backup email." } %>
+      <%= form.submit "Upload and Create Accounts", class: "btn bg-success", data: { turbo_confirm: "Create an account for every row in this CSV? Each account's password will be emailed to its backup email." } %>
     </div>
   <% end %>
 </div>

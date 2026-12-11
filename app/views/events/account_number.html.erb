@@ -1,4 +1,4 @@
-<% title "Account number for #{@event.name}" %>
+<% title "Account Number for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :account_number %>
 <%= render "events/account_number_modal" unless @event.demo_mode? %>
@@ -13,7 +13,7 @@
   <% unless @event.demo_mode? %>
     <a href="#" data-modal="account_number" class="btn">
       <%= inline_icon "bank-account" %>
-      Account details
+      Account Details
     </a>
   <% end %>
 </h1>

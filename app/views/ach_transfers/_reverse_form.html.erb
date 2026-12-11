@@ -22,5 +22,5 @@
     <%= form.text_field :description, maxlength: AchTransfer::PAYMENT_FOR_MAX_LENGTH, placeholder: "Shown to the recipient's bank" %>
   </div>
 
-  <%= form.submit "Reverse transfer", class: "btn bg-error", data: { turbo_confirm: "Pull #{render_money ach_transfer.amount} back from #{ach_transfer.recipient_name}? A transfer can only be reversed once.", turbo_confirm_danger: true } %>
+  <%= form.submit "Reverse Transfer", class: "btn bg-error", data: { turbo_confirm: "Pull #{render_money ach_transfer.amount} back from #{ach_transfer.recipient_name}? A transfer can only be reversed once.", turbo_confirm_danger: true } %>
 <% end %>

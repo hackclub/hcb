@@ -117,7 +117,7 @@ export default class extends Controller {
 
   update(_, { date, value }) {
     this.balanceTarget.textContent = this.renderBalance(value)
-    this.labelTarget.textContent = `Account balance on ${new Date(
+    this.labelTarget.textContent = `Account Balance on ${new Date(
       date
     ).toLocaleString('en-US', {
       month: 'short',
@@ -127,7 +127,7 @@ export default class extends Controller {
   }
 
   clear() {
-    this.labelTarget.textContent = 'Account balance'
+    this.labelTarget.textContent = 'Account Balance'
     this.balanceTarget.textContent = this.initial.balance
   }
 }

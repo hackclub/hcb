@@ -8,7 +8,7 @@
     <% if @employee.onboarded? %>
       <%= link_to "#", class: "btn bg-success", data: { modal: "create_employee_payment" } do %>
         <%= inline_icon "plus" %>
-        Submit invoice
+        Submit Invoice
       <% end %>
     <% end %>
     <% if policy(@employee).destroy? %>

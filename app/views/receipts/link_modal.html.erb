@@ -34,9 +34,9 @@
 
     <footer class="modal__action-row pt1 flex justify-end sticky bottom-0">
       <%= link_to my_inbox_path, target: "_blank", class: "btn btn--primary mr2" do %>
-        Manage receipts
+        Manage Receipts
       <% end %>
-      <%= form.submit "Add to transaction", class: "btn bg-success", style: "transition: 0.2s all;", data: {
+      <%= form.submit "Add to Transaction", class: "btn bg-success", style: "transition: 0.2s all;", data: {
             "receipt-select-target": "confirm",
             controller: "turbo-frame-modal",
             action: "turbo-frame-modal#close"

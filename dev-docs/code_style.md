@@ -58,16 +58,22 @@ It is advised to use this function over using a ternary with `present?` to impro
 ```
 
 ## Capitalization
-Most of the UI uses sentence case.
+Short labels that name a place or an action use **title case**. Anything that reads as a sentence uses **sentence case**.
 
-**GOOD:**
-```ruby
-"Get reimbursed"
-```
-**BAD:**
+**Title case:** page titles, headings, modal titles, buttons, nav and menu items, tabs, and table column headers.
+
 ```ruby
 "Get Reimbursed"
+"Send a Card Grant"
+"Two-Factor Authentication"
 ```
+
+**Sentence case:** body text, help text, form labels, placeholders, tooltips, badges, flash messages, empty states (`"No team members yet"`), loading text (`"Loading tags…"`), statements and questions (`"Your application has been reviewed"`, `"What type of card?"`), emails, and marketing copy.
+
+Title case rules:
+- Capitalize the first and last word, and every word in between except articles (a, an, the), coordinating conjunctions (and, but, or, nor, for, so, yet), and short prepositions (as, at, by, for, from, in, into, of, off, on, onto, per, to, via, with).
+- Capitalize each part of a hyphenated word: `"Sub-Organizations"`, `"Two-Factor"`.
+- Leave names and acronyms as they are: `"HCB"`, `"PayPal"`, `"TaxBandits"`.
 
 ## Tables
 If you have a column with an empty `<th>` tag, for example, a logo column, please put a comment inside of the `<th>` explaining what it is for.

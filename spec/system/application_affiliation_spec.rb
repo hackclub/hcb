@@ -62,7 +62,7 @@ RSpec.describe "Application affiliation form", type: :system do
 
     click_button "Cancel"
 
-    expect(page).to have_no_button("Save affiliation")
+    expect(page).to have_no_button("Save Affiliation")
     expect(continue_button["data-turbo-confirm"]).to be_nil
   end
 
@@ -70,7 +70,7 @@ RSpec.describe "Application affiliation form", type: :system do
     pick "Hack Club"
     fill_in "Venue name", with: "Pierson Library"
     fill_in "Size", with: "12"
-    click_button "Save affiliation"
+    click_button "Save Affiliation"
 
     expect(page).to have_text("Pierson Library")
     expect(application.affiliations.reload.map(&:name)).to eq(["hack_club"])
@@ -87,7 +87,7 @@ RSpec.describe "Application affiliation form", type: :system do
     select "Early Learning", from: "Level"
     fill_in "Team Number", with: "125-12345"
     fill_in "Size", with: "5"
-    click_button "Save affiliation"
+    click_button "Save Affiliation"
 
     expect(page).to have_text("Early Learning")
     affiliation = application.affiliations.reload.sole

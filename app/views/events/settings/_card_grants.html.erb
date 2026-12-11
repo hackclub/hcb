@@ -7,7 +7,7 @@
   <% if event.card_grant_setting.present? %>
 
     <%= form.fields_for :card_grant_setting, event.card_grant_setting do |card_grant_setting_fields| %>
-      <h3 class="mb1" id="transparency_mode_heading">Grant settings</h3>
+      <h3 class="mb1" id="transparency_mode_heading">Grant Settings</h3>
       <div class="card">
 
         <%= card_grant_setting_fields.hidden_field :id, value: event.card_grant_setting.id %>
@@ -69,7 +69,7 @@
           <div>
             <span style="font-weight: 700">
               <%= inline_icon "rep", class: "purple m-[-6px] pr-1 align-sub" %>
-              Block suspected fraud on pre-authorizations
+              Block Suspected Fraud on Pre-Authorizations
             </span>
             <p class="h5 muted m-0">
               When HCB suspects a fraudulent pre-authorization submission, automatically block the grant
@@ -117,14 +117,14 @@
         <%= form.submit "Update", disabled:, class: "mt-4" %>
       </div>
 
-      <h3 class="mb1" id="transparency_mode_heading">Spending restrictions</h3>
+      <h3 class="mb1" id="transparency_mode_heading">Spending Restrictions</h3>
       <div class="card mb-4">
         <div class="flex flex-col md:flex-row gap-4">
           <div class="w-full flex-grow">
 
             <h3 class="m-0 px-0 flex flex-row items-center gap-2 text-green">
               <%= inline_icon "checkmark", size: 24 %>
-              Allowed merchants
+              Allowed Merchants
             </h3>
             <p class="h5 muted mt-1 mb-3">
               When any of these rules are set, only merchants matching one or more of these criteria will be authorized.
@@ -156,7 +156,7 @@
           <div class="w-full flex-grow">
             <h3 class="m-0 px-0 flex flex-row items-center gap-2 text-primary">
               <%= inline_icon "private-outline", size: 24 %>
-              Blocked merchants
+              Blocked Merchants
             </h3>
             <p class="h5 muted mt-1 mb-3">
               When any of these rules are set, merchants that fall under one or more of these criteria will be declined.

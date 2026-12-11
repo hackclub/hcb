@@ -20,7 +20,7 @@
       <%= "from #{@event.name}" if @event && @use_user_nav %> for
     </span>
     <% if (wire = @report.payout_holding&.wire)&.column_id.present? && policy(wire).track? %>
-      <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
+      <%= link_to "Track Wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
     <% end %>
     <% if @report.reviewer.present? && @report.submitted? %>
       <span class="ml0 badge bg-<%= @report.status_color %>">Review requested from <%= @report.reviewer.initial_name %></span>
@@ -97,7 +97,7 @@
   <%= render "reimbursement/reports/edit_form" %>
 <% end %>
 
-<%= modal "Return report", id: "request_changes" do %>
+<%= modal "Return Report", id: "request_changes" do %>
   <p>
     Returning the report to <%= @report.user.first_name %> will allow them (as well as you and other team members) to make changes
     to the report. <span class="bold">If you have specific changes you'd like to see made, list them below:</span>
@@ -115,7 +115,7 @@
   <% end %>
 <% end %>
 
-<%= modal "Submit report", id: "submit" do %>
+<%= modal "Submit Report", id: "submit" do %>
   <%= form_with url: reimbursement_report_submit_path(report_id: @report.id), model: [@report, Comment.new] do |form| %>
     <%= form.hidden_field :commentable_type, value: @commentable.class %>
     <%= form.hidden_field :commentable_id, value: @report.id %>
@@ -136,13 +136,13 @@
 <% end %>
 
 <% if @report.submitted? %>
-  <%= modal "All expenses approved", id: "all_expenses_approved_modal" do %>
+  <%= modal "All Expenses Approved", id: "all_expenses_approved_modal" do %>
     <p>You just approved the last expense; do you want to reimburse the entire report?</p>
     <div class="flex gap-2">
       <%= link_to "Not now", "#", class: "btn bg-muted", data: { modal_close: true } %>
       <%= link_to reimbursement_report_approve_path(@report), class: "btn bg-info", data: { turbo_method: :post } do %>
         <%= inline_icon "payment-transfer" %>
-        Reimburse report
+        Reimburse Report
       <% end %>
     </div>
   <% end %>
@@ -215,7 +215,7 @@
 
 <% if @report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && @report.payout_holding && @report.payout_holding.wise_transfer.nil? %>
   <% admin_tool("mt-4") do %>
-    <h3 class="mt-0">Process Wise reimbursement</h3>
+    <h3 class="mt-0">Process Wise Reimbursement</h3>
 
     <div class="flex flex-row items-start justify-start gap-2 my-4">
       <span class="w-7 h-7 flex-shrink-0 rounded-full flex items-center justify-center text-xs font-bold border-2 border-solid border-smoke">3</span>
@@ -228,7 +228,7 @@
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <%= form_with(model: false, local: true, url: reimbursement_report_admin_send_wise_transfer_path(@report), method: :post) do |form| %>
-        <h4 class="mt-0">Process transfer</h4>
+        <h4 class="mt-0">Process Transfer</h4>
 
         <div class="field">
           <%= form.label :wise_id, "Wise ID / URL", class: "bold mb1" %>
@@ -248,7 +248,7 @@
                 }
               ) %>
         </div>
-        <%= form.submit "Mark transfer as sent" %>
+        <%= form.submit "Mark Transfer as Sent" %>
       <% end %>
       <div>
         <% locked_usd_amount = render_money @report.payout_holding.amount_cents %>
@@ -309,11 +309,11 @@
 
 <%= render partial: "reimbursement/reports/conversation" %>
 
-<%= modal "Add payout information", id: "edit_payout" do %>
+<%= modal "Add Payout Information", id: "edit_payout" do %>
   <%= render "users/payout_methods_list", user: @report.user, legal_entity: @report.user.personal_legal_entity %>
 <% end %>
 
-<%= modal "Wire transfer requirements", id: "wire_requirements" do %>
+<%= modal "Wire Transfer Requirements", id: "wire_requirements" do %>
   <%= render partial: "/wires/requirements", locals: { event: @report.event, class: "mb-0" } %>
 <% end %>
 

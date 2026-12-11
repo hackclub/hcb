@@ -89,7 +89,7 @@
             <%= link_to "#", class: "warning", data: { modal: "send_contract_#{organizer_position.organizer_position_invite.id}" } do %>
               <%= inline_icon("docs-negative", size: 24) %>
             <% end %>
-            <%= modal "Send a contract", id: "send_contract_#{organizer_position.organizer_position_invite.id}" do %>
+            <%= modal "Send a Contract", id: "send_contract_#{organizer_position.organizer_position_invite.id}" do %>
               <%= render "organizer_position_invites/contract_form", opi: organizer_position.organizer_position_invite %>
             <% end %>
           <% end %>

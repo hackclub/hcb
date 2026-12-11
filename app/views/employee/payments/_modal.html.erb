@@ -62,14 +62,14 @@
   <div class="flex-grow"></div>
   <% if payment.submitted? && policy(payment).review? %>
     <%= form_with(url: employee_payment_review_path(payment), method: :post, html: { class: "[&_input]:max-w-full [&_textarea]:!max-w-full" }) do |form| %>
-      <h4 class="mb1">Review payment</h4>
+      <h4 class="mb1">Review Payment</h4>
       <span class="muted block h5 mb1">And optionally include a note.</span>
       <%= form.text_area :review_message, placeholder: "Keep up the good work!", required: false, class: "mb1 mt1 h-36" %>
       <button class="btn bg-success w-100" name="approved" value="true">
-        Approve payment
+        Approve Payment
       </button>
       <button class="btn bg-error w-100 mt1" name="rejected" value="true">
-        Reject payment
+        Reject Payment
       </button>
     <% end %>
   <% end %>

@@ -9,7 +9,7 @@
   <% end %>
 
   <%# Modal for naming card %>
-  <%= modal "Name your card", id: "name_card" do %>
+  <%= modal "Name Your Card", id: "name_card" do %>
     <%= render "stripe_cards/name_form", stripe_card: StripeCard.new %>
   <% end %>
 <% end %>

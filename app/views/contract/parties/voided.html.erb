@@ -1,4 +1,4 @@
-<% title "Voided agreement" %>
+<% title "Voided Agreement" %>
 
 <h1>This agreement has been voided</h1>
 
@@ -15,5 +15,5 @@
     <%= render partial: "contracts/contract", collection: @contracts, as: :contract %>
   </div>
 <% elsif signed_in? %>
-  <%= link_to "Return to homepage", root_path, class: "btn mt-2" %>
+  <%= link_to "Return to Homepage", root_path, class: "btn mt-2" %>
 <% end %>

@@ -12,11 +12,11 @@
   <% unless @donation.refunded? %>
     <button class="btn bg-error" data-modal="refund_donation_<%= @donation.hashid %>">Issue refund</button>
   <% end %>
-  <%= link_to "View recurring donation", recurring_donation_path(@donation.recurring_donation.url_hash), class: "btn bg-success" if @donation.recurring? %>
+  <%= link_to "View Recurring Donation", recurring_donation_path(@donation.recurring_donation.url_hash), class: "btn bg-success" if @donation.recurring? %>
 <% end %>
 
 <% if admin_signed_in? %>
-  <%= modal "Issue refund", id: "refund_donation_#{@donation.hashid}" do %>
+  <%= modal "Issue Refund", id: "refund_donation_#{@donation.hashid}" do %>
     <%= form_with url: refund_donation_path(@donation) do |form| %>
       <div class="field">
         <%= form.label :amount, "Amount to refund" %>
@@ -29,12 +29,12 @@
                               autofocus: true,
                               data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad" } %>
       </div>
-      <%= form.submit "Refund donation", class: "bg-error" %>
+      <%= form.submit "Refund Donation", class: "bg-error" %>
     <% end %>
   <% end %>
 <% end %>
 
-<%= modal "Edit donor's details", id: "update_donation_#{@donation.hashid}" do %>
+<%= modal "Edit Donor's Details", id: "update_donation_#{@donation.hashid}" do %>
   <%= form_with model: @donation do |form| %>
     <div class="field mb2">
       <%= form.label :name, "Donor's name" %>
@@ -48,7 +48,7 @@
     <% if @donation.recurring? %>
       <p class="muted">This donation is part of a recurring donation. Updating the donor's details will update them for all past and future donations.</p>
     <% end %>
-    <%= form.submit "Edit donor" %>
+    <%= form.submit "Edit Donor" %>
   <% end %>
 <% end %>
 
@@ -187,7 +187,7 @@
 </article>
 
 <% if @donation.payment_method_type == 'card' %>
-  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(@donation, class: "h3 font-sans regular"), id: "payment_details_#{instance}" do %>
+  <%= modal "Payment Details" + content_tag(:span, "", class: "pl2") + donation_payment_method_mention(@donation, class: "h3 font-sans regular"), id: "payment_details_#{instance}" do %>
 
     <article class="details-horiz">
       <div class="details">

@@ -1,4 +1,4 @@
-<% title "My reimbursements" %>
+<% title "My Reimbursements" %>
 <% page_md %>
 <%= render "users/nav", selected: :reimbursements %>
 
@@ -12,25 +12,25 @@
       <% if @payout_method.present? %>
         <%= link_to settings_payouts_path, class: "!ml-0 btn bg-info" do %>
           <%= inline_icon "bank-account" %>
-          Payout settings
+          Payout Settings
         <% end %>
       <% else %>
         <%= link_to settings_payouts_path, class: "!ml-0 btn" do %>
           <%= inline_icon "bank-account" %>
-          Configure payouts
+          Configure Payouts
         <% end %>
       <% end %>
 
       <% if current_user.events.not_demo_mode.any? %>
         <%= link_to "#", class: "!ml-0 btn bg-success", data: { modal: "create_reimbursement_report" } do %>
           <%= inline_icon "plus" %>
-          Start report
+          Start Report
         <% end %>
       <% else %>
         <span class="tooltipped tooltipped--n tooltipped--xl inline-block" aria-label="You aren't a member of any HCB organization, so you'll need to be invited to start a reimbursement report.">
           <button class="!ml-0 btn bg-success" disabled>
             <%= inline_icon "plus" %>
-            Start report
+            Start Report
           </button>
         </span>
       <% end %>
@@ -84,20 +84,20 @@
   </div>
 
   <% if @sections[:assigned].exists? %>
-    <h3 class="mt3 mb1">Assigned to you for review</h3>
+    <h3 class="mt3 mb1">Assigned to You for Review</h3>
     <%= turbo_frame_tag :my_reimbursements_assigned, src: my_reimbursements_section_path(:assigned, q: params[:q].presence) do %>
       <p class="muted">Loading reports…</p>
     <% end %>
   <% end %>
 
   <% if @sections[:unassigned].exists? %>
-    <h3 class="mt3 mb1">Awaiting review</h3>
+    <h3 class="mt3 mb1">Awaiting Review</h3>
     <%= turbo_frame_tag :my_reimbursements_unassigned, src: my_reimbursements_section_path(:unassigned, q: params[:q].presence) do %>
       <p class="muted">Loading reports…</p>
     <% end %>
   <% end %>
 
-  <h3 class="mt3 mb1">Your reports</h3>
+  <h3 class="mt3 mb1">Your Reports</h3>
   <%= turbo_frame_tag :my_reimbursements_mine, src: my_reimbursements_section_path(:mine, q: params[:q].presence) do %>
     <p class="muted">Loading reports…</p>
   <% end %>
@@ -128,7 +128,7 @@
       ] do %>
       <%= link_to auth_users_path(return_to: my_reimbursements_path), class: "btn" do %>
         <%= inline_icon "email" %>
-        Verify your email first
+        Verify Your Email First
       <% end %>
   <% end %>
 <% end %>

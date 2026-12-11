@@ -6,11 +6,11 @@
   <div data-menu-target="content" class="menu__content menu__content--2 menu__content--compact">
     <p class="h6 muted m0 ml1 mb1">Card balance: <strong><%= card_grant.balance.format %></strong></p>
     <%= link_to card_grant do %>
-      <%= inline_icon "card", size: 20 %> View transactions
+      <%= inline_icon "card", size: 20 %> View Transactions
     <% end if card_grant.stripe_card.present? %>
     <% if card_grant.active? && card_grant.stripe_card&.active? && policy(card_grant.stripe_card).freeze? %>
       <%= link_to freeze_stripe_card_path(card_grant.stripe_card), data: { turbo_method: :post } do %>
-      <%= inline_icon "freeze", size: 20 %> Freeze card
+      <%= inline_icon "freeze", size: 20 %> Freeze Card
       <% end %>
     <% elsif card_grant.active? && card_grant.stripe_card&.frozen? && policy(card_grant.stripe_card).defrost? %>
       <%= link_to defrost_stripe_card_path(card_grant.stripe_card), data: { turbo_method: :post } do %>
@@ -18,7 +18,7 @@
       <% end %>
     <% end %>
     <%= button_to cancel_event_card_grant_path(id: card_grant.hashid, event_id: @event.slug), method: :post, class: "menu__action", form_class: "contents", data: { turbo: true, turbo_frame: "_top", turbo_confirm: "Are you sure? This will irreversibly transfer the remaining balance on this grant BACK to your account.", turbo_confirm_danger: true } do %>
-      <%= inline_icon "reply", size: 20 %> Cancel grant
+      <%= inline_icon "reply", size: 20 %> Cancel Grant
     <% end if card_grant.active? && policy(card_grant).cancel? %>
   </div>
 </div>

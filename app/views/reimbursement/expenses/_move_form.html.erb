@@ -24,7 +24,7 @@
     <% end %>
   </div>
   <div hidden="<%= selected_reimbursement_report_id.blank? && selected_event_id.blank? %>">
-    <%= form.submit "Update expense", class: "mt2" %>
+    <%= form.submit "Update Expense", class: "mt2" %>
   </div>
 <% end %>
 
@@ -35,7 +35,7 @@
         <%= form.label :report_reference, "Move to any draft report", for: "report_reference_#{expense.id}", class: "bold" %>
         <%= form.text_field :report_reference, value: "", id: "report_reference_#{expense.id}", required: true, placeholder: "https://hcb.hackclub.com/reimbursement/reports/… or report ID" %>
       </div>
-      <%= form.submit "Move expense" %>
+      <%= form.submit "Move Expense" %>
     <% end %>
   <% end %>
 <% end %>

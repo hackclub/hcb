@@ -29,7 +29,7 @@
 </h1>
 
 <% if @active_control %>
-  <%= modal "New allowance", id: "new" do %>
+  <%= modal "New Allowance", id: "new" do %>
     <%= render "organizer_position/spending/controls/allowances/form" %>
   <% end %>
 <% end %>
@@ -140,7 +140,7 @@
 </div>
 
 <% unless @inactive_control_count.zero? %>
-  <%= modal "Past spending controls", id: "past-controls", size: :huge do %>
+  <%= modal "Past Spending Controls", id: "past-controls", size: :huge do %>
     <% @organizer_position.spending_controls.filter { |c| !c.active }.sort_by(&:created_at).reverse.each_with_index do |c, i| %>
       <div class="card <%= "mt-8" unless i.zero? %>">
         <h4 class="m0 mb1">

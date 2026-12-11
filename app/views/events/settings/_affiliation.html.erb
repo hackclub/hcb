@@ -50,7 +50,7 @@
         class: "tooltipped tooltipped--w mr2 h-8 w-8", "aria-label": "Edit this affiliation",
         data: { modal: "edit_affiliation_#{affiliation.id}" },
         disabled: %>
-      <%= modal "Edit affiliation", id: "edit_affiliation_#{affiliation.id}", class: "max-w-md" do %>
+      <%= modal "Edit Affiliation", id: "edit_affiliation_#{affiliation.id}", class: "max-w-md" do %>
         <%= render "events/settings/affiliation_form", affiliation:, url: affiliation_path(affiliation.id), method: :patch, actions_disabled: disabled %>
       <% end %>
     </div>

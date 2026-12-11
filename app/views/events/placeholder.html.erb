@@ -27,7 +27,7 @@
       You are in <%= pluralize(@unavailable_events.size, "organization") %> that <%= @unavailable_events.one? ? "does" : "do" %> not have access to this page: <%= @unavailable_events.map { |e| link_to sanitize(e.name), e }.to_sentence.html_safe %><%# erb_lint:disable ErbSafety %>
     </p>
 
-    <%= link_to "Return to homepage", root_path, class: "btn" %>
+    <%= link_to "Return to Homepage", root_path, class: "btn" %>
   <% end %>
 <% elsif @available_events.empty? %>
   <p>You're currently not in any organizations.</p>
@@ -50,9 +50,9 @@
   <% else %>
     <div class="flex flex-col md:flex-row gap-5">
       <%= link_to apply_path, class: "btn bg-success" do %>
-        <%= inline_icon "plus-box" %> Apply to start a new organization
+        <%= inline_icon "plus-box" %> Apply to Start a New Organization
       <% end %>
-      <%= link_to "Return to homepage", root_path, class: "btn" %>
+      <%= link_to "Return to Homepage", root_path, class: "btn" %>
     </div>
   <% end %>
 

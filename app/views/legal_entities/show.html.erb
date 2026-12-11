@@ -1,4 +1,4 @@
-<% title "Payment information for #{@legal_entity.name}" %>
+<% title "Payment Information for #{@legal_entity.name}" %>
 
 <h1>Payment information for <%= @legal_entity.name %></h1>
 
@@ -55,7 +55,7 @@
       If you need to update your tax information, start a new tax form.
     </p>
 
-    <%= button_to "Start new tax form", tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "btn" %>
+    <%= button_to "Start New Tax Form", tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "btn" %>
   <% end %>
 <% else %>
   <% next_req = @legal_entity.pending_payable_requirements(requires_tax_form: @legal_entity.tax_form_required?).first %>
@@ -87,7 +87,7 @@
         tax information before you can receive payments from organizations on HCB.
       </p>
 
-      <%= link_to "Go to tax form", tax_form_path(@legal_entity.latest_tax_form), class: "btn" %>
+      <%= link_to "Go to Tax Form", tax_form_path(@legal_entity.latest_tax_form), class: "btn" %>
     <% else %>
       <p>
         Before <%= @legal_entity.person? ? "you" : (@legal_entity.name.presence || "Business") %>
@@ -96,7 +96,7 @@
         exceed IRS reporting requirements.
       </p>
 
-      <%= button_to "Start tax form", tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "btn" %>
+      <%= button_to "Start Tax Form", tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "btn" %>
     <% end %>
   <% when :form_not_mismatched %>
     <%= render "legal_entities/mismatched_tax_form", legal_entity: @legal_entity, mismatched:, show_tin: %>
@@ -111,7 +111,7 @@
         Resubmit your tax information, and make sure to double-check all information on the form before submitting.
       </p>
 
-      <%= button_to "Start tax form", tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "btn" %>
+      <%= button_to "Start Tax Form", tax_forms_path, params: { legal_entity_id: @legal_entity.hashid }, class: "btn" %>
     <% else %>
       <p>
         Your submission for <%= @legal_entity.person? ? "your" : "#{@legal_entity.name.presence || "Business"}'s" %>

@@ -1,8 +1,8 @@
-<% title "Track your wire from #{@wire.event.name}" %>
+<% title "Track Your Wire from #{@wire.event.name}" %>
 <% page_md %>
 <% no_transparency_header %>
 
-<h1 class="center border-none h1 mt0 mb0 pt3 pb1">Track your wire</h1>
+<h1 class="center border-none h1 mt0 mb0 pt3 pb1">Track Your Wire</h1>
 <p class="center mb3 mt1">
   <strong><%= Money.from_cents(@wire.amount_cents, @wire.currency).format %></strong>
   from <%= @wire.event.name %> to <%= @wire.recipient_name %>

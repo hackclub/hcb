@@ -1,4 +1,4 @@
-<% title "Your application for #{@application.name}" %>
+<% title "Your Application for #{@application.name}" %>
 
 <div class="w-full flex flex-grow flex-col items-center">
   <div class="md:max-w-[800px] w-full space-y-8 pb-5">
@@ -123,8 +123,8 @@
           Reject
         </button>
 
-        <%= modal "Reject application", id: "reject_application" do %>
-          <h3 class="text-lg">Choose a template</h3>
+        <%= modal "Reject Application", id: "reject_application" do %>
+          <h3 class="text-lg">Choose a Template</h3>
           <div class="flex flex-col gap-3">
             <% @application.rejection_messages.each do |key, value| %>
               <details>

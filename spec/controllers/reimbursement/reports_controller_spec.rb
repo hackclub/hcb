@@ -1047,7 +1047,7 @@ RSpec.describe Reimbursement::ReportsController do
           "reimbursement_report[reviewer_id]"
         )
         expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
-        expect(response.body).not_to include("Update report")
+        expect(response.body).not_to include("Update Report")
         selected = Nokogiri::HTML5(response.body).css("select[name='reimbursement_report[reviewer_id]'] option[selected]")
         expect(selected.map { |option| option["value"].to_i }).to eq([manager.id])
       end
@@ -1060,8 +1060,8 @@ RSpec.describe Reimbursement::ReportsController do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("View this report&#39;s properties.")
         expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
-        expect(response.body).not_to include("Update report")
-        expect(response.body).not_to include("Delete report")
+        expect(response.body).not_to include("Update Report")
+        expect(response.body).not_to include("Delete Report")
       end
     end
 

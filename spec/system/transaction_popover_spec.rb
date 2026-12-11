@@ -211,7 +211,7 @@ RSpec.describe "Transaction popovers", type: :system do
     it "closes the create tag modal along with the popover it was opened from" do
       open_popover
       within(popover) { click_on "+ Add tag" }
-      click_on "Create tag"
+      click_on "Create Tag"
       expect(page).to have_css("#create_tag[open]", style: { scale: "none" })
 
       go_back
@@ -224,7 +224,7 @@ RSpec.describe "Transaction popovers", type: :system do
       open_create_tag = lambda do
         find("tr", text: "TEST DONATION").hover
         find(".add-tag-badge").click
-        click_on "Create tag"
+        click_on "Create Tag"
         expect(page).to have_css("#create_tag[open]", style: { scale: "none" })
       end
       open_create_tag.call
@@ -238,7 +238,7 @@ RSpec.describe "Transaction popovers", type: :system do
     it "opens the create tag modal from its menu on top of the popover" do
       open_popover
       within(popover) { click_on "+ Add tag" }
-      click_on "Create tag"
+      click_on "Create Tag"
 
       expect(page).to have_css("#create_tag[open]")
       fill_in "Tag name", with: "Travel"

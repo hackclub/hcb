@@ -10,7 +10,7 @@
                   class: "breadcrumb" %>
     </div>
 
-    <h1 class="h2 mt0">Deletion request</h1>
+    <h1 class="h2 mt0">Deletion Request</h1>
 
     <div class="details">
       <p>
@@ -148,7 +148,7 @@
       <% end %>
 
       <% unless @opdr.assignee == current_user %>
-        <%= button_to "Assign myself", organizer_position_deletion_request_assign_path(@opdr), class: "btn" %>
+        <%= button_to "Assign Myself", organizer_position_deletion_request_assign_path(@opdr), class: "btn" %>
       <% end %>
 
       <% if @opdr.assignee.present? %>

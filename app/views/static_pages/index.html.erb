@@ -55,7 +55,7 @@
           <p class="my-0 text-md"><%= render_money grant.amount %><% if grant.purpose.present? %> for <strong><%= grant.purpose %></strong><% end %></p>
         </div>
         <div class="flex flex-col items-center gap-1">
-          <%= link_to "Activate my grant", grant, class: "btn" %>
+          <%= link_to "Activate My Grant", grant, class: "btn" %>
           <p class="my-0 text-sm italic text-muted">
             <% if grant.expiration_at.future? %>
               Spend by <%= format_date grant.expiration_at %>
@@ -70,7 +70,7 @@
 <% end %>
 
 <% if current_user.card_grants.activated.any? %>
-  <h2 class="user-home-section mb-2">Your grants</h2>
+  <h2 class="user-home-section mb-2">Your Grants</h2>
 
   <div class="mixed-grid grid--spacious">
     <% current_user.card_grants.includes(:stripe_card).activated.each do |grant| %>
@@ -83,7 +83,7 @@
 <% end %>
 
 <% if current_user.pending_payments_received.any? %>
-  <h2 class="user-home-section mb-2">Payments to you</h2>
+  <h2 class="user-home-section mb-2">Payments to You</h2>
 
   <ul class="grid grid--wide mt0 mb-12 pb-2">
     <% current_user.pending_payments_received.each do |payment| %>
@@ -100,7 +100,7 @@
 <% end %>
 
 <% if current_user.onboarding_contractor_positions.any? %>
-  <h2 class="user-home-section mb-2">Finish your contractor onboarding</h2>
+  <h2 class="user-home-section mb-2">Finish Your Contractor Onboarding</h2>
 
   <ul class="grid grid--wide mt0 mb-12 pb-2">
     <% current_user.onboarding_contractor_positions.each do |position| %>
@@ -197,7 +197,7 @@
 
     <% if @hidden_events.any? %>
       <details class="w-full text-left">
-        <summary><h4 class="inline-block pb-0 mb-2 border-none muted">Hidden organizations</h4></summary>
+        <summary><h4 class="inline-block pb-0 mb-2 border-none muted">Hidden Organizations</h4></summary>
         <ul class="grid grid--medium-narrow text-left mt-0">
           <%= render partial: "events/event_card", collection: @hidden_events, as: :event, locals: { active_card_counts: @active_card_counts } %>
         </ul>
@@ -211,7 +211,7 @@
         </span>
         <%= link_to apply_path, class: "btn bg-success mt2" do %>
           <%= inline_icon "plus" %>
-          New organization
+          New Organization
         <% end %>
       </div>
     <% end %>

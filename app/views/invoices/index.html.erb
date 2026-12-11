@@ -40,7 +40,7 @@
           class: "!ml-0 #{"sm:!ml-auto" unless policy(@event).export_invoices? || policy(@event).sponsors?} btn btn--icon bg-success",
           data: { modal: "new_invoice" } do %>
         <%= inline_icon "send" %>
-        Send an invoice
+        Send an Invoice
       <% end %>
       <%= render "invoices/modal" %>
     <% end %>
@@ -142,7 +142,7 @@
           class: "btn btn--icon bg-success",
           data: { modal: "new_invoice" } do %>
         <%= inline_icon "send" %>
-        Send an invoice
+        Send an Invoice
       <% end %>
     <% end %>
     <% if organizer_signed_in? %>

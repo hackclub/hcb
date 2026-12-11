@@ -30,7 +30,7 @@ RSpec.describe "Modals", type: :system do
 
   context "on a page" do
     before do
-      click_on "Start report"
+      click_on "Start Report"
       expect_open(modal)
     end
 
@@ -41,7 +41,7 @@ RSpec.describe "Modals", type: :system do
 
       expect_closed(modal)
       expect(page_overflow).to eq("visible")
-      expect(evaluate_script("document.activeElement.textContent")).to include("Start report")
+      expect(evaluate_script("document.activeElement.textContent")).to include("Start Report")
     end
 
     # Opened with show(), not showModal(), so the page behind is kept out by hand
@@ -100,7 +100,7 @@ RSpec.describe "Modals", type: :system do
       expect(transitions(modal)).to include("opacity", "scale")
       expect_closed(modal)
 
-      click_on "Start report"
+      click_on "Start Report"
       expect(transitions(modal)).to include("scale") # in, too
       expect(transitions(".modal-backdrop")).to include("opacity") # with its backdrop fading in
       expect_open(modal)
@@ -136,7 +136,7 @@ RSpec.describe "Modals", type: :system do
       press_escape
       expect_closed(modal)
 
-      click_on "Start report"
+      click_on "Start Report"
 
       expect(page).to have_field("Report name", with: "Chicago Trip Expenses")
     end

@@ -73,22 +73,22 @@
         <% unless expense.is_standard? %>
           <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense", value: 0 }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
             <%= inline_icon "payment-docs", size: 24 %>
-            Revert to a standard expense
+            Revert to a Standard Expense
           <% end %>
         <% end %>
         <% unless expense.type == "Reimbursement::Expense::Mileage" %>
           <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense::Mileage", value: 0, transaction_category_slug: "travel" }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
             <%= inline_icon "car", size: 24 %>
-            Mileage expense
+            Mileage Expense
           <% end %>
         <% end %>
         <%= link_to "#", data: { modal: "move_#{expense.id}", "expense-form-target": "move", "action": "menu#close" } do %>
           <%= inline_icon "inserter", size: 24 %>
-          Move this expense
+          Move This Expense
         <% end %>
         <%= link_to reimbursement_expense_path(expense.id), data: { turbo: true, "turbo-method": :delete, "action": "menu#close" } do %>
           <%= inline_icon "delete", size: 24 %>
-          Delete this expense
+          Delete This Expense
         <% end %>
       </div>
     </div>
@@ -101,7 +101,7 @@
 </article>
 <div class="lightbox" data-expense-form-target="lightbox"></div>
 </div>
-<%= modal "Move expense", id: "move_#{expense.id}" do %>
+<%= modal "Move Expense", id: "move_#{expense.id}" do %>
   <%= render "reimbursement/expenses/move_form", expense: %>
 <% end %>
 <% end %>

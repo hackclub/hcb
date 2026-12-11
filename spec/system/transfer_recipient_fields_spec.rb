@@ -39,13 +39,13 @@ RSpec.describe "Transfer recipient fields", type: :system do
 
       expect(page).to have_text("Use ACH for domestic US transfers")
       expect(page).to have_no_field("wire_bic_code")
-      expect(page).to have_button("Send wire", disabled: true)
+      expect(page).to have_button("Send Wire", disabled: true)
 
       select "India", from: "wire_recipient_country"
 
       expect(page).to have_no_text("Use ACH for domestic US transfers")
       expect(page).to have_field("wire_bic_code")
-      expect(page).to have_button("Send wire", disabled: false)
+      expect(page).to have_button("Send Wire", disabled: false)
     end
   end
 

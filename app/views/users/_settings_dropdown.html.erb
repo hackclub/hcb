@@ -16,7 +16,7 @@
                 use_my_path ? settings_notifications_path : notifications_user_path(effective_user),
                 selected: local_assigns[:selected] == :settings_notifications && local_assigns[:open] %>
   <% if effective_user&.stripe_cardholder.present? %>
-    <%= dock_item "Billing address",
+    <%= dock_item "Billing Address",
                   use_my_path ? settings_address_path : address_user_path(effective_user),
                   selected: local_assigns[:selected] == :settings_billing_address && local_assigns[:open] %>
   <% end %>
@@ -31,7 +31,7 @@
   <%= dock_item "Security",
                 use_my_path ? settings_security_path : security_user_path(effective_user),
                 selected: local_assigns[:selected] == :settings_security && local_assigns[:open] %>
-  <%= dock_item "Feature previews",
+  <%= dock_item "Feature Previews",
                 use_my_path ? settings_previews_path : previews_user_path(effective_user),
                 selected: local_assigns[:selected] == :settings_feature_previews && local_assigns[:open] %>
   <%= dock_item "Integrations",

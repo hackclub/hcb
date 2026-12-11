@@ -1,7 +1,7 @@
 <div class="flex flex-row items-center justify-start gap-4">
   <%= link_to wires_admin_index_path, class: "btn btn-small bg-muted" do %>
     <%= inline_icon "view-back" %>
-    Back to wires
+    Back to Wires
   <% end %>
 
   <%= link_to ledger_item_path(@wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
@@ -188,7 +188,7 @@
     <% else %>
       <p>This wire <%= @wire.failed? ? "" : "is " %><b><%= @wire.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wire.failed? ? @wire.return_reason.present? ? " with the following failure reason: #{@wire.return_reason}" : " for an unknown reason" : "" %>. This wire was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.</p>
       <% unless @wire.failed? %>
-        <%= button_to "Reject as failed", reject_wire_path(@wire) %>
+        <%= button_to "Reject as Failed", reject_wire_path(@wire) %>
       <% end %>
     <% end %>
   </div>

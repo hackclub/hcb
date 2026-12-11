@@ -73,10 +73,10 @@ RSpec.describe "Escape", type: :system do
     toggle = find("[aria-label='Open navigation']")
     toggle.click
     find(".user-menu-trigger", match: :first).click
-    expect(page).to have_link("Sign out")
+    expect(page).to have_link("Sign Out")
 
     press_escape
-    expect(page).to have_no_link("Sign out")
+    expect(page).to have_no_link("Sign Out")
     expect(toggle["aria-expanded"]).to eq("true")
 
     press_escape

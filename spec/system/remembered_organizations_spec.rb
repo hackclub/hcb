@@ -39,7 +39,7 @@ RSpec.describe "Remembered organizations", type: :system do
     within("#signed_out_organizer") do
       expect(page).to have_text("You’re signed out")
       expect(page).to have_text("You’re seeing #{event.name} the way the public does.")
-      return_to = Rack::Utils.parse_query(URI(find_link("Sign in")[:href]).query)["return_to"]
+      return_to = Rack::Utils.parse_query(URI(find_link("Sign In")[:href]).query)["return_to"]
       expect(URI(return_to).path).to eq(event_path(event))
     end
   end
@@ -86,7 +86,7 @@ RSpec.describe "Remembered organizations", type: :system do
     user_session.update!(expiration_at: 1.minute.ago)
     visit event_path(other_event)
 
-    expect(page).to have_link("Sign in")
+    expect(page).to have_link("Sign In")
     expect(page).to have_no_css(".user-menu-trigger--nudge")
     expect(page).to have_no_text("You’ve been signed out")
     expect(page).to have_no_css("#signed_out_organizer", visible: true)
@@ -98,12 +98,12 @@ RSpec.describe "Remembered organizations", type: :system do
     expect(page).to have_css("[data-controller~='remembered-organizations']")
 
     find(".user-menu-trigger").click
-    click_link "Sign out"
+    click_link "Sign Out"
     expect(page).to have_current_path(auth_users_path, ignore_query: true)
 
     visit event_path(event)
 
-    expect(page).to have_link("Sign in")
+    expect(page).to have_link("Sign In")
     expect(page).to have_no_css(".user-menu-trigger--nudge")
     expect(page).to have_no_css("#signed_out_organizer", visible: true)
     expect(remembered_organizations).to be_nil

@@ -14,7 +14,7 @@
 <% end %>
 
 <% if admin_signed_in? %>
-  <%= modal "Issue refund", id: "refund_invoice_#{@invoice.hashid}" do %>
+  <%= modal "Issue Refund", id: "refund_invoice_#{@invoice.hashid}" do %>
     <%= form_with url: refund_invoice_path(id: @invoice.id) do |form| %>
       <div class="field">
         <%= form.label :amount, "Amount to refund" %>
@@ -26,7 +26,7 @@
                               step: 0.01,
                               autofocus: true %>
       </div>
-      <%= form.submit "Refund invoice", class: "bg-error" %>
+      <%= form.submit "Refund Invoice", class: "bg-error" %>
     <% end %>
   <% end %>
 <% end %>
@@ -196,7 +196,7 @@
       class: "btn bg-accent ml-auto",
       target: "_blank" do %>
         <%= inline_icon "external" %>
-        View sent invoice
+        View Sent Invoice
     <% end %>
   </section>
 </article>
@@ -317,7 +317,7 @@
 <% end %>
 
 <% if @invoice.payment_method_type == 'card' %>
-  <%= modal "Payment details" + content_tag(:span, "", class: "pl2") + invoice_payment_method_mention(@invoice, class: "h3 font-sans slate dark:text-white regular"), id: "payment_details_#{@hcb_code.hashid}" do %>
+  <%= modal "Payment Details" + content_tag(:span, "", class: "pl2") + invoice_payment_method_mention(@invoice, class: "h3 font-sans slate dark:text-white regular"), id: "payment_details_#{@hcb_code.hashid}" do %>
 
     <article class="details-horiz">
       <div class="details">

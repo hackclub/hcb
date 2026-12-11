@@ -84,7 +84,7 @@
       </div>
 
       <%= link_to event_scoped_tags_path(event), hidden: true, data: { turbo_method: :post, scoped_tag_picker_target: "createLink" } do %>
-        <%= inline_icon "plus", size: 15 %> Create tag
+        <%= inline_icon "plus", size: 15 %> Create Tag
         "<span data-scoped-tag-picker-target="createName"></span>"
       <% end %>
     </div>
@@ -97,6 +97,6 @@
   </small>
 
   <div class="inline-block">
-    <%= form.submit "Create sub-organization", class: "mt1", disabled: event&.demo_mode? %>
+    <%= form.submit "Create Sub-Organization", class: "mt1", disabled: event&.demo_mode? %>
   </div>
 <% end %>

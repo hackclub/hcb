@@ -1,6 +1,6 @@
 <%# locals: () %>
 
-<%= modal "Set up a security key", id: "webauthn_register" do %>
+<%= modal "Set Up a Security Key", id: "webauthn_register" do %>
   <%= form_with url: user_webauthn_credentials_path(@user), data: {
         controller: "webauthn-register",
     action: "webauthn-register#submit",

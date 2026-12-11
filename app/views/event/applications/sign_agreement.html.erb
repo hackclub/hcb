@@ -18,7 +18,7 @@
         <% end %>
 
         <% if @application.contract.party(:cosigner)&.pending? %>
-          <button class="btn" data-modal="parent_agreement">Manage parent's agreement</button>
+          <button class="btn" data-modal="parent_agreement">Manage Parent's Agreement</button>
         <% end %>
       </div>
     <% end %>
@@ -28,7 +28,7 @@
 <%= render partial: "event/applications/status_footer", locals: { application: @application } %>
 
 <% if @application.contract&.party(:cosigner)&.present? %>
-  <%= modal "Manage parent's agreement", id: "parent_agreement" do %>
+  <%= modal "Manage Parent's Agreement", id: "parent_agreement" do %>
     <p>
       The fiscal sponsorship agreement has been sent to <span class="font-bold"><%= @application.cosigner_email %></span> for them to sign.
       You can change your parent or legal guardian's email here, or resend it to the same address.
@@ -43,7 +43,7 @@
       <% end %>
       <p class="h5 muted mt0 mb1">We'll need a parent or legal guardian to sign the fiscal sponsorship agreement. They're giving you permission to create an organization on HCB but will not have access or control.</p>
       <%= form.email_field :cosigner_email, required: true, placeholder: "orpheus@hackclub.com" %>
-      <%= form.submit "Resend parent's agreement", class: "btn mt-2" %>
+      <%= form.submit "Resend Parent's Agreement", class: "btn mt-2" %>
     <% end %>
   <% end %>
 <% end %>

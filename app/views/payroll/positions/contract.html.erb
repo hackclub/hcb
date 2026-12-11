@@ -1,4 +1,4 @@
-<% title "Sign contract" %>
+<% title "Sign Contract" %>
 <% subtitle "For #{@position.payee_display_name}" %>
 <% @back_url = event_contractors_path(event_id: @event.slug) %>
 
@@ -20,7 +20,7 @@
       </p>
 
       <%= form_with url: payroll_position_path(@position), method: :get do |form| %>
-        <%= form.submit "Invite contractor", class: "gap-2 btn w-full bg-blue", disabled: true, data: { "contract-target": "button" } %>
+        <%= form.submit "Invite Contractor", class: "gap-2 btn w-full bg-blue", disabled: true, data: { "contract-target": "button" } %>
       <% end %>
     </div>
   <% else %>
@@ -33,7 +33,7 @@
         class: "btn btn--ghost w-full mt-2",
         data: { "turbo-confirm": "Changing the details will void this contract and generate a new one to sign. Continue?" } do %>
     <%= inline_icon "edit" %>
-    Change details
+    Change Details
   <% end %>
 
 <% else %>
@@ -41,5 +41,5 @@
     <p class="my-0">HCB will sign, then we'll invite <%= @position.payee_display_name %> to sign and complete onboarding.</p>
   <% end %>
 
-  <%= link_to "Invite contractor", event_contractors_path(event_id: @event.slug), class: "gap-2 btn w-full bg-blue mt-2" %>
+  <%= link_to "Invite Contractor", event_contractors_path(event_id: @event.slug), class: "gap-2 btn w-full bg-blue mt-2" %>
 <% end %>

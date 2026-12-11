@@ -1,4 +1,4 @@
-<% title "Team overview" %>
+<% title "Team Overview" %>
 <% page_md %>
 <%= render "events/nav", selected: :team %>
 
@@ -82,7 +82,7 @@
     <table>
       <thead>
         <tr>
-          <th>Date invited</th>
+          <th>Date Invited</th>
           <th>Name</th>
           <th>Role</th>
           <th class="text-right">Contact</th>
@@ -123,7 +123,7 @@
   </h2>
   <ul class="grid grid--narrow text-left w-full mt-2">
     <% @invite_requests.each do |invite_request| %>
-      <%= modal "Approve invite request", id: "approve_invite_request_#{invite_request.hashid}" do %>
+      <%= modal "Approve Invite Request", id: "approve_invite_request_#{invite_request.hashid}" do %>
 
         <%= render "organizer_position_invite/requests/approval_form", invite_request: %>
       <% end %>
@@ -188,7 +188,7 @@
 <% end %>
 
 <% if policy(@event).can_invite_user? %>
-  <%= modal "Invite a team member", id: "invite_member" do %>
+  <%= modal "Invite a Team Member", id: "invite_member" do %>
     <%= render "organizer_position_invites/form", invite: OrganizerPositionInviteService::Create.new(event: @event).model %>
     <%= render "events/invite_links_section", event: @event, invite_links: @invite_links %>
   <% end %>

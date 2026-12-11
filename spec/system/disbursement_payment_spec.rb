@@ -19,7 +19,7 @@ RSpec.describe "Sending a payment to another organization", type: :system do
     fill_in "What is the payment for?", with: "Hackathon T-shirts"
     select "Project supplies", from: "Category"
     within("fieldset[data-type='payment']") { fill_in "Amount", with: "42" }
-    click_on "Send transfer"
+    click_on "Send Transfer"
 
     # Creating the disbursement and loading the page it redirects to can take over the 2s default on a busy CI runner.
     expect(page).to have_no_current_path(new_disbursement_path, ignore_query: true, wait: 10)

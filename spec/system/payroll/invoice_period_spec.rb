@@ -61,7 +61,7 @@ RSpec.describe "Contractor invoice period", type: :system do
     create(:organizer_position, user: manager, event:, role: :manager, first_time: false)
     sign_in(manager)
     visit payroll_position_path(position)
-    click_on "Upload invoice"
+    click_on "Upload Invoice"
     expect(page).to have_css("input[aria-label='Start date']", wait: 10)
   end
 
@@ -134,7 +134,7 @@ RSpec.describe "Contractor invoice period", type: :system do
 
     find("dialog[open] [data-modal-close]").click
     expect(page).to have_no_css("dialog[open]")
-    click_on "Upload invoice"
+    click_on "Upload Invoice"
 
     expect(page).to have_css("dialog[open]:not([data-closing])")
     expect(start_input.value).to eq(first.iso8601)

@@ -4,7 +4,7 @@
 <% @hide_flash = true %>
 
 <div class="container max-w-lg">
-  <h1 class="center border-none h1 mt0 mb0 pt3 pb1 link-reset primary">Attach a receipt</h1>
+  <h1 class="center border-none h1 mt0 mb0 pt3 pb1 link-reset primary">Attach a Receipt</h1>
   <p class="center mb3 mt1">
     <strong><%= render_money @hcb_code.amount_cents.abs %></strong> transaction for
     <span class="truncate break-none">"<%= @hcb_code.memo %>"</span>
@@ -32,11 +32,11 @@
   <div class="center">
     <%= link_to hcb_code_path(@hcb_code, redirect_to_sign_in: true), class: "btn bg-accent center m1" do %>
       <%= inline_icon "view" %>
-      See more details
+      See More Details
     <% end %>
     <%= link_to my_inbox_path, class: "btn bg-muted center m1" do %>
       <%= inline_icon "receipt" %>
-      All missing receipts
+      All Missing Receipts
     <% end %>
   </div>
 </div>

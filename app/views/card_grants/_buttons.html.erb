@@ -11,7 +11,7 @@
     <% end %>
     <%= link_to new_event_card_grant_path(@event), class: "w-full btn bg-success", data: { modal: "create_card_grant" }, disabled: !policy(@event.card_grants.build).create? do %>
       <%= inline_icon "card-add" %>
-      Send a grant
+      Send a Grant
     <% end %>
   </div>
 <% end %>

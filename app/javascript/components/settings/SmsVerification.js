@@ -237,7 +237,7 @@ const SmsVerification = ({ phoneNumber, turnstileSitekey = null }) => {
                     loading || awaitingTurnstile ? 'muted wait' : 'pointer'
                   }
                 >
-                  Resend code
+                  Resend Code
                 </a>{' '}
                 to {renderPhoneNumber(phoneNumber)}.
               </p>
