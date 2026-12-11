@@ -8,7 +8,7 @@ class MyController < ApplicationController
 
   def activities
     @before = params[:before] || Time.now
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    if viewing_all_activities?
       @activities = PublicActivity::Activity.all.before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
       @activities = PublicActivity::Activity.for_user(current_user).before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
@@ -211,9 +211,9 @@ class MyController < ApplicationController
   end
 
   def feed
-    @event_follows = current_user.event_follows
-    @all_announcements = Announcement.published.where(event: @event_follows.map(&:event)).order(published_at: :desc, created_at: :desc)
-    @announcements = @all_announcements.page(params[:page]).per(10)
+    @event_follows = current_user.event_follows.includes(event: { logo_attachment: :blob })
+    @all_announcements = Announcement.published.where(event_id: @event_follows.select(:event_id)).order(published_at: :desc, created_at: :desc)
+    @announcements = @all_announcements.includes(:event, author: { profile_picture_attachment: :blob }).page(params[:page]).per(10)
   end
 
   private

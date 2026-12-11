@@ -1,7 +1,7 @@
 <% title "Raw Transactions" %>
 
 <% content_for(:admin_actions) do %>
-  <%= link_to "New Raw Transaction", raw_transaction_new_admin_index_path, class: "btn bg-primary" %>
+  <%= render "admin/form_modal_link", label: "New Raw Transaction", title: "Add a raw transaction", src: raw_transaction_new_admin_index_path, frame_id: "raw_transaction_new", klass: "btn bg-primary" %>
 <% end %>
 
 <%= form_with local: true, class: "card filter-form", url: raw_transactions_admin_index_path, method: :get do |form| %>

@@ -42,11 +42,12 @@
     padding-right: 1.75rem;
   }
 
-  // The free-text search is the one control that absorbs the leftover space.
+  // The free-text search is the one control that absorbs the leftover space,
+  // all the way to the end of its row.
   .input-group {
     flex: 1 1 14rem;
     min-width: 11rem;
-    max-width: 28rem;
+    max-width: none;
 
     input {
       width: 100%;
@@ -120,17 +121,21 @@
   height: 100%;
   position: relative;
   text-decoration: none;
-  outline-color: map-get($palette, info);
   transition:
     color 0.125s ease-in-out,
     background-color 0.125s ease-in-out,
     box-shadow 0.125s ease-in-out;
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: map-get($palette, slate);
     background-color: map-get($palette, white);
     box-shadow: var(--shadow-border-md);
+  }
+
+  // The bar scrolls sideways and clips anything outside it.
+  &:focus-visible {
+    @include focus-ring(inset);
   }
 
   &[aria-current='page'],
@@ -142,7 +147,7 @@
     font-weight: 600;
 
     &:hover,
-    &:focus {
+    &:focus-visible {
       box-shadow: var(--shadow-border-md);
     }
   }
