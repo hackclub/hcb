@@ -51,12 +51,37 @@ module HashidQueryable
 end
 
 ActiveSupport.on_load(:active_record) do
+  Hashid::Rails::HASHIDS_INSTANCE_CACHE = Concurrent::Map.new unless defined?(Hashid::Rails::HASHIDS_INSTANCE_CACHE)
+
   Hashid::Rails::ClassMethods.module_eval do
     def hashid_configuration
       if is_a?(ActiveRecord::Relation) && klass.respond_to?(:hashid_configuration)
         klass.hashid_configuration
       else
         @hashid_configuration || hashid_config
+      end
+    end
+
+    private
+
+    # Hashids#initialize shuffles the alphabet on every call; the instance is
+    # immutable afterward, so cache it per configuration tuple across requests.
+    def hashids
+      args = hashid_configuration.to_args
+      Hashid::Rails::HASHIDS_INSTANCE_CACHE.compute_if_absent(args) { Hashids.new(*args) }
+    end
+  end
+
+  Hashid::Rails.module_eval do
+    def hashid
+      record_id = id
+      return nil if record_id.nil?
+
+      if defined?(@_memoized_hashid_id) && @_memoized_hashid_id == record_id
+        @_memoized_hashid
+      else
+        @_memoized_hashid_id = record_id
+        @_memoized_hashid = self.class.encode_id(record_id)
       end
     end
   end
