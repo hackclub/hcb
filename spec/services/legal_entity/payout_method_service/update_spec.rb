@@ -252,6 +252,53 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(new_pm.details.account_number).to eq("99999999")
     end
 
+    it "moves only the reports on the replaced method when it is not the default" do
+      default_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      other_pm = user.personal_legal_entity.payout_methods.create!(default: false, details: LegalEntity::PayoutMethod::AchTransfer.new(account_number: "99999999", routing_number: "021000021"))
+      on_other = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft, legal_entity_payout_method: other_pm)
+      on_default = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft)
+      failed_on_default = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
+      Reimbursement::PayoutHolding.insert_all([{
+                                                reimbursement_reports_id: failed_on_default.id, amount_cents: 100,
+                                                aasm_state: "failed", created_at: Time.current, updated_at: Time.current
+                                              }])
+
+      described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: { account_number: "88888888", routing_number: "021000021" },
+        make_default: false,
+        replacing: other_pm
+      ).run
+
+      replacement = user.personal_legal_entity.payout_methods.unarchived.where(default: false).sole
+      expect(on_other.reload.legal_entity_payout_method).to eq(replacement)
+      expect(on_default.reload.legal_entity_payout_method).to eq(default_pm)
+      expect(failed_on_default.reload.legal_entity_payout_method).to eq(default_pm)
+      expect(failed_on_default.payout_holding).to be_failed
+    end
+
+    it "moves failed and draft reports off other methods when the replacement is the default" do
+      default_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      other_pm = user.personal_legal_entity.payout_methods.create!(default: false, details: LegalEntity::PayoutMethod::AchTransfer.new(account_number: "99999999", routing_number: "021000021"))
+      failed_on_other = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed, legal_entity_payout_method: other_pm)
+      Reimbursement::PayoutHolding.insert_all([{
+                                                reimbursement_reports_id: failed_on_other.id, amount_cents: 100,
+                                                aasm_state: "failed", created_at: Time.current, updated_at: Time.current
+                                              }])
+
+      described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: { account_number: "88888888", routing_number: "021000021" },
+        make_default: true,
+        replacing: default_pm
+      ).run
+
+      expect(failed_on_other.reload.legal_entity_payout_method).to eq(user.reload.default_payout_method)
+      expect(failed_on_other.payout_holding).to be_settled
+    end
+
     it "keeps the new record as default when the replaced one was default" do
       old = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
 
