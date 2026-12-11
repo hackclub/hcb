@@ -199,6 +199,14 @@
       }
     }
 
+    // Dark mode's translucent `.pop.info` tint would let the paper show
+    // through, so keep it opaque
+    &.info {
+      [data-dark='true'] & {
+        background-color: mix(map-get($palette, info), #252429, 20%);
+      }
+    }
+
     &:hover,
     &:focus-visible {
       box-shadow:
