@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class CardChargeMailer < ApplicationMailer
+  include HcbCodeHelper # for attach_receipt_url
+
   # Reversals of smaller charges, such as the $0 authorizations merchants use
   # to verify a card, aren't worth an email.
   MINIMUM_AMOUNT_CENTS = 1_00
@@ -37,6 +39,25 @@ class CardChargeMailer < ApplicationMailer
     @amount = ApplicationController.helpers.render_money(amount_cents.abs)
 
     mail to: @user.email_address_with_name, subject: "Your charge at #{@merchant_name} was updated from #{@previous_amount} to #{@amount}"
+  end
+
+  def settled
+    @ledger_item = params[:ledger_item]
+    @user = @ledger_item.author
+
+    return unless @user.email_charge_notifications_enabled?
+
+    @cpt = @ledger_item.canonical_pending_transactions.stripe.first
+    @ct = @ledger_item.canonical_transactions.order(:id).last
+    return if @cpt.nil? || @ct.nil?
+
+    # compare against the hold rather than the items previous amount
+    return if @ledger_item.amount_cents >= 0 || @ledger_item.amount_cents == @cpt.amount_cents
+
+    @upload_url = attach_receipt_url(@cpt.local_hcb_code)
+    reply_to = HcbCode.find_or_create_by(hcb_code: @cpt.hcb_code).receipt_upload_email
+
+    mail to: @user.email_address_with_name, reply_to:, subject: "#{@cpt.smart_memo} settled at #{ApplicationController.helpers.render_money(@ct.amount)}."
   end
 
 end

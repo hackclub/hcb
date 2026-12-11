@@ -679,12 +679,12 @@ RSpec.describe Ledger::Item, type: :model do
       ct
     end
 
-    it "sends notify_settled once when a card charge settles at a different amount than its hold" do
+    it "sends the settled email once when a card charge settles at a different amount than its hold" do
       cpt = approved_stripe_authorization
 
       expect {
         capture_and_settle(cpt, amount_cents: -50_00)
-      }.to have_enqueued_mail(CanonicalPendingTransactionMailer, :notify_settled).with(params: a_hash_including(canonical_pending_transaction_id: cpt.id), args: []).once
+      }.to have_enqueued_mail(CardChargeMailer, :settled).with(params: a_hash_including(ledger_item: cpt.ledger_item), args: []).once
 
       expect(cpt.ledger_item.reload).to have_attributes(status: "settled", amount_cents: -50_00)
     end
@@ -692,9 +692,11 @@ RSpec.describe Ledger::Item, type: :model do
     it "does not email when a card charge settles at its hold's amount" do
       cpt = approved_stripe_authorization
 
+      # The settled email is still enqueued; the mailer skips it once it sees
+      # the charge settled at its hold's amount.
       expect {
-        capture_and_settle(cpt, amount_cents: -45_00)
-      }.not_to have_enqueued_mail
+        perform_enqueued_jobs(only: MailDeliveryJob) { capture_and_settle(cpt, amount_cents: -45_00) }
+      }.not_to(change { ActionMailer::Base.deliveries.count })
 
       expect(cpt.ledger_item.reload).to have_attributes(status: "settled", amount_cents: -45_00)
     end
