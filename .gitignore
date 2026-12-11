@@ -72,3 +72,4 @@ yarn-debug.log*
 !.claude/skills/loops-api/
 !.claude/skills/loops-email-sending-best-practices/
 !.claude/skills/tiptap/
+!.claude/skills/run-hcb/
