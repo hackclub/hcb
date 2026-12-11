@@ -15,7 +15,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
   </div>
-  <%= render "admin/filters/events", form:, collection: @events, export_count: @events.total_count %>
+  <%= render "admin/filters/events", form:, export_count: @events.total_count %>
 <% end %>
 
 <details class="card mt-2 group">

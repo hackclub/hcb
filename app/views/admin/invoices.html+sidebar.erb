@@ -15,7 +15,7 @@
     <%= render "admin/filters/toggle", form:, name: :missing_fee_reimbursement, label: "Missing fee reimbursement", checked: @missing_fee_reimbursement %>
     <%= render "admin/filters/toggle", form:, name: :past_due, label: "Past due", checked: @past_due %>
     <%= render "admin/filters/toggle", form:, name: :voided, label: "Voided", checked: @voided %>
-    <%= render "admin/filters/actions", form:, collection: @invoices %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
