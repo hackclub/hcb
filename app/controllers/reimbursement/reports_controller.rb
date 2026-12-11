@@ -4,8 +4,10 @@ module Reimbursement
   class ReportsController < ApplicationController
     include SetEvent
     include Admin::TransferApprovable
+    include ComboboxSearchable
 
     before_action :set_report_user_and_event, except: [:create, :quick_expense, :start, :finished]
+    skip_before_action :set_report_user_and_event, only: :teammate_search
     before_action :set_event, only: [:start, :finished]
     skip_before_action :signed_in_user, only: [:show, :start, :create, :finished]
     skip_after_action :verify_authorized, only: [:start, :finished]
@@ -193,6 +195,27 @@ module Reimbursement
         flash.now[:error] = @report.errors.full_messages.to_sentence
         render :edit, status: :unprocessable_content
       end
+    end
+
+    # Backs the "Teammate" picker on the "Start a report" form: who on the
+    # organization a report can be started for, besides yourself.
+    def teammate_search
+      event = Event.friendly.find(params[:event_id])
+      authorize event, :reimbursements?
+
+      q = params[:q].to_s.strip.presence
+      users = event.users.excluding(current_user).reorder(:full_name, :id)
+      if q
+        pattern = "%#{User.sanitize_sql_like(q)}%"
+        users = users.where("users.full_name ILIKE :pattern OR users.email ILIKE :pattern", pattern:)
+      end
+
+      # A nameless user is already labelled by their email.
+      options = combobox_page(users.select(:id, :full_name, :email)).map do |user|
+        { value: user.email, label: helpers.combobox_display(user), sublabel: (user.email if user.full_name.present?) }
+      end
+
+      render json: options
     end
 
     # The following routes handle state changes for the reports.

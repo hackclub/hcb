@@ -48,7 +48,13 @@
       <div id="external_contributor_wrapper">
         <div class="field">
           <%= form.label :user_email, "Teammate", class: "hidden bold" %>
-          <%= form.collection_select :user_email, @event.users.excluding(current_user), :email, :name %>
+          <%# Starts on the first teammate, as the <select> this replaced did, since the email it fills in is required. %>
+          <% first_teammate = @event.users.excluding(current_user).reorder(:full_name, :id).first %>
+          <%= combobox_tag form.field_name(:user_email), teammate_search_reimbursement_reports_path(event_id: @event.id),
+                           id: form.field_id(:user_email),
+                           placeholder: "Search teammates…",
+                           selected: ({ value: first_teammate.email, label: combobox_display(first_teammate) } if first_teammate),
+                           class: "!max-w-full" %>
         </div>
         <div class="field">
           <%= form.label :email, "Contributor’s email", class: "hidden bold" %>
