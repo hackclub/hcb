@@ -94,6 +94,30 @@ RSpec.describe "Saved payment recipient picker", type: :system do
       expect(page).to have_no_field(disabled: true, with: "DEUTDEFF")
       expect(selected_recipient_id("wire")).to eq("")
     end
+
+    def submitted_country = find("input[name='wire[recipient_country]']", visible: :all).value
+
+    it "prefills the country picker when editing a saved recipient's details" do
+      pick(recipient, name_field: "wire_recipient_name")
+      find("button[aria-label='Edit payment details']").click
+
+      expect(page).to have_field("wire_recipient_country", with: "Germany")
+      expect(submitted_country).to eq("DE")
+    end
+
+    it "resets the country picker once a picked recipient's name is edited" do
+      country = find("#wire_recipient_country")
+      country.fill_in(with: "India")
+      expect(page).to have_css("[role=option].combobox__option--navigated", text: "India")
+      country.send_keys(:enter)
+      expect(submitted_country).to eq("IN")
+
+      pick(recipient, name_field: "wire_recipient_name")
+      find_field("wire_recipient_name").send_keys("s")
+
+      expect(page).to have_field("wire_recipient_country", with: "")
+      expect(submitted_country).to eq("")
+    end
   end
 
   describe "check form" do
