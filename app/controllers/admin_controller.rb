@@ -36,6 +36,15 @@ class AdminController < Admin::BaseController
     @activities = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(8)
   end
 
+  # The admin tool cards pinned on the admin tools page, in the order they were
+  # pinned. Pins live in the browser's localStorage, so the page asks for them.
+  def pinned_cards
+    cards = helpers.admin_tool_sections.flat_map { |section| section[:cards] }.index_by { |card| card[:id] }
+    @cards = Array(params[:ids]).filter_map { |id| cards[id] }
+
+    render :pinned_cards, layout: false
+  end
+
   def nav
     @nav = Admin::Nav.new(page_title: params[:title])
 

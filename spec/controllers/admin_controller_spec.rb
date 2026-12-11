@@ -26,6 +26,21 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#pinned_cards" do
+    render_views
+
+    it "renders only the requested cards, in the order they were pinned, skipping unknown ids" do
+      create_session(create(:user, :make_auditor), verified: true)
+      expect(CanonicalTransaction).not_to receive(:not_stripe_top_up) # the Ledger card's badge wasn't asked for
+
+      get :pinned_cards, params: { ids: %w[card-users card-gone card-flipper] }
+
+      expect(response).to have_http_status(:ok)
+      ids = Nokogiri::HTML(response.body).css("turbo-frame#admin_pinned_cards ul > div").map { |card| card[:id] }
+      expect(ids).to eq(%w[card-users card-flipper])
+    end
+  end
+
   describe "#disbursement_process" do
     render_views
 

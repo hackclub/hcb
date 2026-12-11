@@ -1,0 +1,7 @@
+<%= turbo_frame_tag :admin_pinned_cards, target: "_top" do %>
+  <ul class="grid text-left w-100 my-0" data-admin-tools-pinned-cards-target="pinnedGrid">
+    <% @cards.each do |card| %>
+      <%= admin_tool_card(card) %>
+    <% end %>
+  </ul>
+<% end %>
