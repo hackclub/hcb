@@ -35,4 +35,24 @@ RSpec.describe ColumnService do
       described_class.get("/bank-accounts/bacc_123/account-numbers", limit: 1)
     end
   end
+
+  describe ".post error reporting" do
+    it "keeps bank account details out of AppSignal custom data" do
+      stub_request(:post, "https://api.column.com/transfers/ach")
+        .to_return(status: 400, body: { counterparty: { account_number: "123456789" } }.to_json, headers: { "Content-Type" => "application/json" })
+      allow(Appsignal).to receive(:add_tags)
+      allow(Appsignal).to receive(:add_custom_data)
+
+      expect {
+        described_class.post("/transfers/ach", idempotency_key: "key", amount: 100, account_number_id: "acno_1",
+                                               counterparty: { account_number: "123456789", routing_number: "021000021" })
+      }.to raise_error(Faraday::BadRequestError)
+
+      expect(Appsignal).to have_received(:add_custom_data) do |data|
+        expect(data[:column][:params]).to include(amount: 100, account_number_id: "acno_1",
+                                                  counterparty: { account_number: "[FILTERED]", routing_number: "[FILTERED]" })
+        expect(data[:column][:response_body]).to eq("counterparty" => { "account_number" => "[FILTERED]" })
+      end
+    end
+  end
 end
