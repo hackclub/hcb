@@ -118,7 +118,7 @@
           <% end %>
         </td>
         <td class="text-right">
-          <%= event.users.active_teenager.count %>
+          <%= @active_teenager_counts[event.id] || 0 %>
         </td>
         <td>
           <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
