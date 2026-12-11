@@ -91,17 +91,33 @@
   }
 }
 
-// The admin layout shares the app's look, so its sidebar gets a faint orange
-// wash and edge (orange, like `.admin-tools`) to show you're in admin mode.
-// The wash is a background-image so it sits over the sidebar's own translucent
-// background-color in every mode and breakpoint.
+// The admin layout shares the app's look, so its sidebar gets a yellow edge
+// and a gold "HCB Admin" badge in its header to show you're in admin mode.
 .admin-app .sidebar {
-  background-image: linear-gradient(rgba($orange, 0.07), rgba($orange, 0.07));
-  border-color: rgba($orange, 0.35) !important;
+  border-color: rgba($yellow, 0.5) !important;
 
   [data-dark='true'] & {
-    background-image: linear-gradient(rgba($orange, 0.06), rgba($orange, 0.06));
-    border-color: rgba($orange, 0.25) !important;
+    border-color: rgba($yellow, 0.35) !important;
+  }
+}
+
+// "HCB Admin" sits in a soft gold capsule beside the logo.
+.admin-app__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05em 0.45em;
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, #fef6d8, #fdecb3);
+  box-shadow: inset 0 0 0 1px rgba(#b7791f, 0.22);
+  color: #a3620a;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+
+  [data-dark='true'] & {
+    background: rgba(#f5b942, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(#f5b942, 0.28);
+    color: #f8cf6e;
   }
 }
 
