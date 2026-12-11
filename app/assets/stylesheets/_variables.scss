@@ -92,4 +92,22 @@ $palette: (
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 18px;
+
+  // One focus ring everywhere: a solid info-blue outline. Use the
+  // `focus-ring` mixin instead of restating it.
+  --focus-ring-color: #{$blue};
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+// Draws the focus ring. Pass `inset` for text fields (the ring replaces their
+// border) and for rows, filter bar items and menu items that run to the edge
+// of a container that would clip a ring drawn outside them.
+@mixin focus-ring($placement: outside) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  @if $placement == inset {
+    outline-offset: calc(var(--focus-ring-width) * -1);
+  } @else {
+    outline-offset: var(--focus-ring-offset);
+  }
 }

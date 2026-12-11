@@ -17,13 +17,14 @@ object_shape(json, user, created_at: false) do
   expand_pii(override_if: user == current_user) do
     json.birthday user.birthday
     if expand?(:shipping_address)
+      physical_card = user&.stripe_cards&.physical&.last
       json.shipping_address do
-        json.address_line1 user&.stripe_cards&.physical&.last&.stripe_shipping_address_line1
-        json.address_line2 user&.stripe_cards&.physical&.last&.stripe_shipping_address_line2
-        json.city user&.stripe_cards&.physical&.last&.stripe_shipping_address_city
-        json.state user&.stripe_cards&.physical&.last&.stripe_shipping_address_state
-        json.country user&.stripe_cards&.physical&.last&.stripe_shipping_address_country
-        json.postal_code user&.stripe_cards&.physical&.last&.stripe_shipping_address_postal_code
+        json.address_line1 physical_card&.stripe_shipping_address_line1
+        json.address_line2 physical_card&.stripe_shipping_address_line2
+        json.city physical_card&.stripe_shipping_address_city
+        json.state physical_card&.stripe_shipping_address_state
+        json.country physical_card&.stripe_shipping_address_country
+        json.postal_code physical_card&.stripe_shipping_address_postal_code
       end
     end
     if expand?(:billing_address)
