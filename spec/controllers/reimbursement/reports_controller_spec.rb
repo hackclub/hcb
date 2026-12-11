@@ -255,6 +255,19 @@ RSpec.describe Reimbursement::ReportsController do
         expect(response.body).not_to include("backed by a card grant")
       end
     end
+
+    context "when the report has no event" do
+      it "renders with the user nav" do
+        user = create(:user)
+        report = create(:reimbursement_report, user:, event: nil)
+
+        create_session(user, verified: true)
+
+        get(:edit, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
   end
 
   describe "#update" do
@@ -725,6 +738,18 @@ RSpec.describe Reimbursement::ReportsController do
       post(:submit, params: { report_id: report.id, reviewer_id: "" })
 
       expect(response).to redirect_to(reimbursement_report_path(report))
+    end
+
+    it "does not raise for an eventless draft report" do
+      user = create(:user)
+      report = create(:reimbursement_report, user:, event: nil)
+
+      create_session(user, verified: true)
+
+      post(:submit, params: { report_id: report.id })
+
+      expect(response).to redirect_to(reimbursement_report_path(report))
+      expect(report.reload).to be_draft
     end
   end
 
