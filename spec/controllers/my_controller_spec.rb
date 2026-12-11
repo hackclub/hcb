@@ -239,6 +239,19 @@ RSpec.describe MyController do
       expect(sections.values.flatten).not_to include(assigned_to_someone_else)
     end
 
+    it "starts the new report form's organization picker on the user's first organization" do
+      user = sign_in_verified
+      create(:organizer_position, user:, event: create(:event, name: "Zulu Club"))
+      alpha = create(:event, name: "Alpha Club")
+      create(:organizer_position, user:, event: alpha)
+
+      get :reimbursements
+
+      picker = response.parsed_body.at_css(".combobox:has(#reimbursement_report_event_id_new)")
+      expect(picker["data-combobox-selected-value"]).to eq(alpha.id.to_s)
+      expect(response.parsed_body.at_css("label[for='reimbursement_report_event_id_new']")).to be_present
+    end
+
     it "shows unassigned reports from the organizations the manager reviews for" do
       user = sign_in_verified
       reviewing_event = create(:event)
