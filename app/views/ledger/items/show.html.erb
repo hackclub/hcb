@@ -86,10 +86,6 @@
 
   <%= render partial: "ledger/items/linked_object", locals: { ledger_item: @item } %>
 
-  <div class="flex justify-end align-middle flex-wrap hcb_code_actions" style="gap: 12px">
-    <%= render partial: "ledger/items/pin_button", locals: { ledger_item: @item } %>
-  </div>
-
   <% if @item.accepts_receipts? %>
     <%# Emailing, the signed upload link and the SMS are all keyed to the HCB code, so an item nothing has mapped to yet has none of them %>
     <% if @item.hcb_code.present? %>
