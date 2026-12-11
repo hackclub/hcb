@@ -159,4 +159,45 @@ RSpec.describe UsersHelper, type: :helper do
       expect(helper.show_wrapped_nudge?(nil)).to be(false)
     end
   end
+
+  describe "activity contact details" do
+    let(:user) { create(:user, full_name: "Jane Doe") }
+    let(:admin) { create(:user, :make_admin) }
+    let(:own_activity) { PublicActivity::Activity.new(owner: user, recipient: user) }
+    let(:admin_activity) { PublicActivity::Activity.new(owner: admin, recipient: user) }
+
+    describe "#activity_email" do
+      it "shows the full address to the user the activity is about" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: user)).to eq("jane@example.com")
+      end
+
+      it "shows only the domain to anyone else" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: admin)).to eq("…@example.com")
+      end
+
+      it "shows only the domain when there's no viewer, e.g. in a broadcast without a user" do
+        expect(helper.activity_email("jane@example.com", activity: own_activity, viewer: nil)).to eq("…@example.com")
+      end
+    end
+
+    describe "#masked_phone_number" do
+      it "shows only the last four digits" do
+        expect(helper.masked_phone_number("1234")).to eq("••• 1234")
+      end
+    end
+
+    describe "#activity_recipient_possessive" do
+      it "is 'your' for the user the activity is about" do
+        expect(helper.activity_recipient_possessive(admin_activity, viewer: user)).to eq("your")
+      end
+
+      it "is 'their' when the user did it themself" do
+        expect(helper.activity_recipient_possessive(own_activity, viewer: admin)).to eq("their")
+      end
+
+      it "names the user when someone else did it to them" do
+        expect(helper.activity_recipient_possessive(admin_activity, viewer: admin)).to eq("Jane Doe's")
+      end
+    end
+  end
 end

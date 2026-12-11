@@ -1,0 +1,16 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% possessive = activity_recipient_possessive(activity, viewer: current_user) %>
+<% number = masked_phone_number(activity.parameters["last_four"]) %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url: activity_recipient_security_path(activity, viewer: current_user) } do %>
+  <% case activity.parameters["change"] %>
+  <% when "added" %>
+    added <%= number %> as <%= possessive %> phone number
+  <% when "removed" %>
+    removed <%= possessive %> phone number
+  <% else %>
+    changed <%= possessive %> phone number to <%= number %>
+  <% end %>
+<% end %>

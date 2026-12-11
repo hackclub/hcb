@@ -401,6 +401,31 @@ module UsersHelper
     "#{prefix} #{total > 1 ? plural_suffix : singular_suffix}"
   end
 
+  # Contact details in activity feeds. Activities are broadcast to every admin,
+  # so only the user they're about sees their own emails in full.
+  def activity_email(email, activity:, viewer:)
+    return email if viewer.present? && viewer == activity.recipient
+
+    "…@#{email.to_s.split("@").last}"
+  end
+
+  def masked_phone_number(last_four)
+    "••• #{last_four}"
+  end
+
+  # "your" for the user the activity is about, "their" when they did it
+  # themself, and "Jane Doe's" when someone else (an admin) did it to them.
+  def activity_recipient_possessive(activity, viewer:)
+    return "your" if viewer.present? && viewer == activity.recipient
+    return "their" if activity.owner == activity.recipient
+
+    "#{activity.recipient&.name || "a user"}'s"
+  end
+
+  def activity_recipient_security_path(activity, viewer:)
+    viewer == activity.recipient ? settings_security_path : security_user_path(activity.recipient)
+  end
+
   private
 
   def get_user_color(id)
@@ -408,4 +433,5 @@ module UsersHelper
     colors = ["ec3750", "ff8c37", "f1c40f", "33d6a6", "5bc0de", "338eda"]
     colors[id.to_i % colors.length] || colors.last
   end
+
 end
