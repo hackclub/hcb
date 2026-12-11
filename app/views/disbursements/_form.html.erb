@@ -146,7 +146,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, input_html: { id: "disbursement_payment_file" } %>
+      <%= render "events/transfers/attach_receipt", form:, event: source_event, disabled:, required: false, hint: "Optional", input_html: { id: "disbursement_payment_file" } %>
     </fieldset>
   </div>
 

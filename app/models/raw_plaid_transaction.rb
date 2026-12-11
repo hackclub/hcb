@@ -16,6 +16,10 @@
 #  plaid_item_id          :text
 #  plaid_transaction_id   :text
 #
+# Indexes
+#
+#  index_raw_plaid_transactions_on_plaid_transaction_id  (plaid_transaction_id)
+#
 class RawPlaidTransaction < ApplicationRecord
   has_many :hashed_transactions
   has_one :canonical_transaction, as: :transaction_source
