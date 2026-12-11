@@ -6,9 +6,11 @@ const mode =
 
 module.exports = {
   mode,
-  devtool: 'source-map',
+  devtool:
+    mode === 'development' ? 'eval-cheap-module-source-map' : 'source-map',
   entry: {
     bundle: './app/javascript/application.js',
+    wrapped: './app/javascript/wrapped.js',
   },
   output: {
     filename: '[name].js',
@@ -23,6 +25,7 @@ module.exports = {
         use: {
           loader: 'babel-loader',
           options: {
+            cacheDirectory: true,
             envName: mode,
             presets: ['@babel/preset-react'],
             env: {

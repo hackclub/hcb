@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus'
-import { debounce } from 'lodash/function'
+import debounce from 'lodash/debounce'
 import csrf from '../common/csrf'
 
 export default class extends Controller {

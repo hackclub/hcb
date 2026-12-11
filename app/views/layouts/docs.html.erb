@@ -5,12 +5,14 @@
     <%= render "layouts/head" %>
   </head>
   <body <%= yield(:body_attributes) if content_for?(:body_attributes) %> class="bg-snow embedded <%= content_for :page_class %> <%= "season-#{current_season}" if current_season %>">
-    <%= react_component "tour/TourOverlay",
-                        tour: @tour&.name,
-                        id: @tour&.id,
-                        step: @tour&.step || 0,
-                        options: @tour&.tourable&.try(:tourable_options) || {},
-                        back_to_tour: @back_to_tour %>
+    <% if @tour || @back_to_tour %>
+      <%= react_component "tour/TourOverlay",
+                          tour: @tour&.name,
+                          id: @tour&.id,
+                          step: @tour&.step || 0,
+                          options: @tour&.tourable&.try(:tourable_options) || {},
+                          back_to_tour: @back_to_tour %>
+    <% end %>
 
     <%= render "application/impersonation_banner" %>
     <% if @event&.is_public && !organizer_signed_in? && !@no_app_shell && !@no_transparency_header && !@use_user_nav %>

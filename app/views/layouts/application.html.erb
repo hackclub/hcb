@@ -6,12 +6,14 @@
   </head>
   <body <%= yield(:body_attributes) if content_for?(:body_attributes) %> class="bg-snow embedded <%= content_for :page_class %> <%= "season-#{current_season}" if current_season %>">
     <div id="tooltip-container"></div>
-    <%= react_component "tour/TourOverlay",
-                        tour: @tour&.name,
-                        id: @tour&.id,
-                        step: @tour&.step || 0,
-                        options: @tour&.tourable&.try(:tourable_options) || {},
-                        back_to_tour: @back_to_tour %>
+    <% if @tour || @back_to_tour %>
+      <%= react_component "tour/TourOverlay",
+                          tour: @tour&.name,
+                          id: @tour&.id,
+                          step: @tour&.step || 0,
+                          options: @tour&.tourable&.try(:tourable_options) || {},
+                          back_to_tour: @back_to_tour %>
+    <% end %>
 
     <%= render "layouts/seasonal" %>
 

@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus'
-import { debounce } from 'lodash/function'
+import debounce from 'lodash/debounce'
 
 export default class extends Controller {
   static values = { url: String }
