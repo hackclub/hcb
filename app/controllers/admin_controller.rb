@@ -95,6 +95,8 @@ class AdminController < Admin::BaseController
                            elsif @canonical_transaction.amount_cents.abs >= 5_000_00 # $5k
                              "Are you really really sure you want to map this transaction? 🤔 it seems like a big one :)"
                            end
+
+    render_process_screen
   end
 
   def events
@@ -1316,6 +1318,8 @@ class AdminController < Admin::BaseController
 
   def google_workspace_process
     @g_suite = GSuite.find(params[:id])
+
+    render_process_screen
   end
 
   def google_workspace_approve
