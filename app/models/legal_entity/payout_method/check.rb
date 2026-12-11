@@ -25,6 +25,10 @@ class LegalEntity
       validates :address_postal_code, format: { with: /\A\d{5}(?:[-\s]\d{4})?\z/, message: "This isn't a valid ZIP code." }
       attribute :address_country, :text, default: "US"
 
+      # Overrides the legal entity's name on the check when present.
+      normalizes :recipient_name, with: ->(name) { name.squish.presence }
+      validates :recipient_name, length: { maximum: 250 }
+
       validate do
         combined_length = [address_line1, address_line2].filter(&:present?).sum(&:length)
 
@@ -84,7 +88,7 @@ class LegalEntity
           amount:,
           memo: memo&.slice(0...40),
           payment_for:,
-          recipient_name: self.recipient_name.presence || recipient_name,
+          recipient_name: self.recipient_name.presence || recipient_name, # the saved name wins over the caller's
           recipient_email:,
           user:,
           send_email_notification:,

@@ -442,6 +442,29 @@ RSpec.describe UsersController do
       expect(default.details.routing_number).to eq("021000021")
     end
 
+    it "saves a recipient name on the payout method, stripping whitespace" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      patch(
+        :update,
+        params: {
+          id: user.id,
+          user: {
+            payout_method_type: "LegalEntity::PayoutMethod::AchTransfer",
+            payout_method_attributes: {
+              account_number: "12345678",
+              routing_number: "021000021",
+              recipient_name: "  Jane's Business LLC "
+            }
+          }
+        }
+      )
+
+      expect(response).to have_http_status(:found)
+      expect(user.reload.default_payout_method.details.recipient_name).to eq("Jane's Business LLC")
+    end
+
     it "does not allow saving an unsupported payout method" do
       reason = "Checks are paused in tests."
       stub_const(

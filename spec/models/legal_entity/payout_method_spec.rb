@@ -182,6 +182,20 @@ RSpec.describe LegalEntity::PayoutMethod, type: :model do
 
         expect(ach.payment_for.length).to eq(255)
       end
+
+      it "uses the passed-in recipient name when none is saved" do
+        ach = details.create_transfer(event, **attrs)
+
+        expect(ach.recipient_name).to eq("Jane Doe")
+      end
+
+      it "prefers the saved recipient name" do
+        details.recipient_name = "Jane's Business LLC"
+
+        ach = details.create_transfer(event, **attrs)
+
+        expect(ach.recipient_name).to eq("Jane's Business LLC")
+      end
     end
 
     context "Check" do
@@ -195,6 +209,28 @@ RSpec.describe LegalEntity::PayoutMethod, type: :model do
         expect(check.amount).to eq(10_000) # USD passthrough
         expect(check.user).to eq(user)
         expect(check.recipient_name).to eq("Jane Doe")
+      end
+
+      it "prefers the saved recipient name" do
+        details.recipient_name = "Jane's Business LLC"
+
+        check = details.create_transfer(event, **attrs)
+
+        expect(check.recipient_name).to eq("Jane's Business LLC")
+      end
+
+      it "treats a whitespace-only recipient name as unset" do
+        details.recipient_name = "   "
+
+        expect(details.recipient_name).to be_nil
+        expect(details.create_transfer(event, **attrs).recipient_name).to eq("Jane Doe")
+      end
+
+      it "rejects a recipient name longer than a check allows" do
+        details.recipient_name = "a" * 251
+
+        expect(details).not_to be_valid
+        expect(details.errors[:recipient_name]).to be_present
       end
     end
 

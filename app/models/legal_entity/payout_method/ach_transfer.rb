@@ -19,6 +19,10 @@ class LegalEntity
       validates :routing_number, format: { with: /\A\d{9}\z/, message: "must be 9 digits" }
       validates :account_number, format: { with: /\A\d+\z/, message: "must be only numbers" }
 
+      # Overrides the legal entity's name on the transfer when present.
+      normalizes :recipient_name, with: ->(name) { name.squish.presence }
+      validates :recipient_name, length: { maximum: 250 }
+
       def self.permitted_attributes
         [:account_number, :routing_number, :recipient_name]
       end
@@ -74,7 +78,7 @@ class LegalEntity
           # `::AchTransfer` is the top-level model; an unqualified reference
           # would resolve to this class.
           payment_for: ::AchTransfer.truncate_payment_for(payment_for),
-          recipient_name: self.recipient_name.presence || recipient_name,
+          recipient_name: self.recipient_name.presence || recipient_name, # the saved name wins over the caller's
           recipient_email:,
           company_entry_description:,
           send_email_notification:,
