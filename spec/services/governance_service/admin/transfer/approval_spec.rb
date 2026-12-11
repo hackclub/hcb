@@ -8,7 +8,7 @@ RSpec.describe GovernanceService::Admin::Transfer::Approval do
   let(:transfer) do
     stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
       .to_return_json(status: 200, body: { country_code: "DE" })
-    create(:wire)
+    create(:wire, event: create(:event, :with_positive_balance))
   end
 
   def approve(amount_cents)
