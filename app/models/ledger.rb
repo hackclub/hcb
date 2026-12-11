@@ -149,6 +149,60 @@ class Ledger < ApplicationRecord
     end
   end
 
+  # Batch versions of the balances above, for many ledgers in a fixed number of
+  # queries, keyed by ledger id. Keep them in sync with the instance methods.
+  # Event ledgers need their event's plan loaded (for revenue_fee).
+
+  def self.balance_cents_by_id(ledgers)
+    Ledger::Mapping.joins(:ledger_item)
+                   .where(ledger: ledgers)
+                   .where.not(ledger_items: { ct_count: 0, cpt_count: 0 })
+                   .group(:ledger_id)
+                   .sum("ledger_items.amount_cents")
+  end
+
+  def self.fronted_fee_balance_cents_by_id(ledgers)
+    ledgers = ledgers.select(&:event_id)
+    ids = ledgers.map(&:id)
+
+    fees = Fee.where(event_id: ledgers.map(&:event_id)).group(:event_id).sum(:amount_cents_as_decimal)
+    paid = by_ledger(CanonicalTransaction.joins(:fee).where(fees: { reason: "HACK CLUB FEE" }), ids).sum(:amount_cents)
+    in_transit = by_ledger(CanonicalPendingTransaction.bank_fee.unsettled, ids).sum(:amount_cents)
+    fronted = sum_fronted_amount_by_id(by_ledger(CanonicalPendingTransaction.incoming.fronted.not_waived.not_declined, ids), ids)
+
+    ledgers.to_h do |ledger|
+      total_fee_payments_cents = -(paid.fetch(ledger.id, 0) + in_transit.fetch(ledger.id, 0))
+      feed_fronted_balance = fronted.fetch(ledger.id, 0)
+
+      [ledger.id, (fees.fetch(ledger.event_id, 0) - total_fee_payments_cents + (feed_fronted_balance * BigDecimal(ledger.event.revenue_fee))).ceil]
+    end
+  end
+
+  def self.available_balance_cents_by_id(ledgers)
+    balances = balance_cents_by_id(ledgers)
+    fronted_fee_balances = fronted_fee_balance_cents_by_id(ledgers)
+
+    ledgers.to_h { |ledger| [ledger.id, balances.fetch(ledger.id, 0) - [fronted_fee_balances.fetch(ledger.id, 0), 0].max] }
+  end
+
+  def self.sum_fronted_amount_by_id(pts, ids)
+    pt_sums = pts.group(:ledger_item_id).sum(:amount_cents)
+    ct_sums = by_ledger(CanonicalTransaction.where(ledger_item_id: pt_sums.keys.map(&:last)), ids).group(:ledger_item_id).sum(:amount_cents)
+
+    pt_sums.each_with_object(Hash.new(0)) do |((ledger_id, ledger_item_id), pt_sum), sums|
+      sums[ledger_id] += [pt_sum - ct_sums.fetch([ledger_id, ledger_item_id], 0), 0].max
+    end
+  end
+
+  # Canonical (pending) transactions on the given ledgers, grouped by ledger.
+  def self.by_ledger(transactions, ids)
+    transactions.joins(ledger_item: :ledger_mappings)
+                .where(ledger_mappings: { ledger_id: ids })
+                .group("ledger_mappings.ledger_id")
+  end
+
+  private_class_method :sum_fronted_amount_by_id, :by_ledger
+
   private
 
   # Every total goes through Ledger::Query so they all count the same set of

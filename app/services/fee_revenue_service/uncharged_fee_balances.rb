@@ -7,8 +7,11 @@ module FeeRevenueService
   # amount the next weekly charge will collect.
   class UnchargedFeeBalances
     def run
-      Event.includes(:ledger, :plan).where(id: candidate_event_ids).filter_map do |event|
-        balance = event.ledger.fronted_fee_balance_cents
+      events = Event.includes(:ledger, :plan).where(id: candidate_event_ids)
+      balances = Ledger.fronted_fee_balance_cents_by_id(events.map(&:ledger))
+
+      events.filter_map do |event|
+        balance = balances[event.ledger.id]
         { event:, balance: } unless balance.zero?
       end.sort_by { |item| -item[:balance] }
     end

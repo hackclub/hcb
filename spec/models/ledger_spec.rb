@@ -590,4 +590,44 @@ RSpec.describe Ledger, type: :model do
       expect(event.ledger.fee_balance_cents).to eq(-800)
     end
   end
+
+  describe "batch balances" do
+    let(:event) { create(:event) }
+    let(:event_with_fee_credit) { create(:event) }
+    let(:empty_event) { create(:event) }
+    let(:ledgers) { Event.includes(:ledger, :plan).where(id: [event, event_with_fee_credit, empty_event]).map(&:ledger) }
+
+    before do
+      # Accrued fees, a paid fee, an in-transit bank fee, and partially settled fronted income
+      income = create(:canonical_transaction, event:, amount_cents: 1_000_00)
+      create(:fee, event:, canonical_event_mapping: income.canonical_event_mapping, amount_cents_as_decimal: BigDecimal("7000.4"))
+
+      paid_fee = create(:canonical_transaction, event:, amount_cents: -20_00)
+      create(:fee, event:, canonical_event_mapping: paid_fee.canonical_event_mapping, amount_cents_as_decimal: 0, reason: "HACK CLUB FEE")
+
+      bank_fee = create(:canonical_pending_transaction, amount_cents: -10_00, raw_pending_bank_fee_transaction: create(:raw_pending_bank_fee_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: bank_fee, event:)
+
+      fronted = create(:canonical_pending_transaction, amount_cents: 400_00, fronted: true)
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: fronted, event:)
+      create(:canonical_transaction, event:, hcb_code: fronted.hcb_code, amount_cents: 150_00)
+
+      # A fee credit, which must not add to the available balance
+      create(:canonical_transaction, event: event_with_fee_credit, amount_cents: 250_00)
+      credit = create(:canonical_transaction, event: event_with_fee_credit, amount_cents: -50_00)
+      create(:fee, event: event_with_fee_credit, canonical_event_mapping: credit.canonical_event_mapping, amount_cents_as_decimal: 0, reason: "HACK CLUB FEE")
+    end
+
+    it "matches the single-ledger balances" do
+      balances = described_class.balance_cents_by_id(ledgers)
+      fronted_fee_balances = described_class.fronted_fee_balance_cents_by_id(ledgers)
+      available_balances = described_class.available_balance_cents_by_id(ledgers)
+
+      ledgers.each do |ledger|
+        expect(balances.fetch(ledger.id, 0)).to eq(ledger.balance_cents)
+        expect(fronted_fee_balances[ledger.id]).to eq(ledger.fronted_fee_balance_cents)
+        expect(available_balances[ledger.id]).to eq(ledger.available_balance_cents)
+      end
+    end
+  end
 end

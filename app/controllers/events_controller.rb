@@ -1495,7 +1495,9 @@ class EventsController < ApplicationController
   # Each event's available balance on its primary ledger, keyed by event id.
   # Reading the ids back through Event drops soft-deleted ones.
   def sub_organization_ledger_balances(event_ids)
-    Event.where(id: event_ids.uniq).includes(:ledger, :plan).to_h { |event| [event.id, event.ledger.available_balance_cents] }
+    events = Event.where(id: event_ids.uniq).includes(:ledger, :plan)
+    balances = Ledger.available_balance_cents_by_id(events.map(&:ledger))
+    events.to_h { |event| [event.id, balances[event.ledger.id]] }
   end
 
   # Every id beneath `id` in `children` (a parent id => child ids map).
