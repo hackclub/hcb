@@ -1,0 +1,173 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs RSpec locally across several processes, each with its own database,
+# Redis database and storage root (the same isolation bin/abq-rspec uses in CI).
+#
+#   bin/parallel-rspec                      # whole suite
+#   bin/parallel-rspec spec/models spec/x_spec.rb
+#   PARALLEL_WORKERS=6 bin/parallel-rspec   # default: number of CPU cores
+#
+# Files are balanced across workers using runtimes recorded by previous runs
+# (tmp/parallel_rspec/runtimes.json), falling back to file size.
+
+require "etc"
+require "json"
+require "fileutils"
+require "shellwords"
+
+ROOT = File.expand_path("..", __dir__)
+Dir.chdir(ROOT)
+
+PG = "-h 127.0.0.1 -U postgres"
+TMP = File.join(ROOT, "tmp/parallel_rspec")
+RUNTIMES_FILE = File.join(TMP, "runtimes.json")
+FileUtils.mkdir_p(TMP)
+
+def sh!(cmd)
+  system(cmd) || abort("Command failed: #{cmd}")
+end
+
+def psql(db, sql)
+  `psql #{PG} -d #{db} -Atc #{sql.shellescape} 2>/dev/null`.strip
+end
+
+# --- collect spec files --------------------------------------------------------
+args = ARGV.empty? ? ["spec"] : ARGV
+files = args.flat_map do |arg|
+  path = arg.sub(/:[\d:]+\z/, "")
+  File.directory?(path) ? Dir.glob(File.join(path, "**/*_spec.rb")) : [arg]
+end.uniq.sort
+abort "No spec files found for: #{args.join(" ")}" if files.empty?
+
+max_workers = [(ENV["PARALLEL_WORKERS"] || Etc.nprocessors).to_i, 15].min # Redis has 16 DBs
+workers = [max_workers, files.size].min
+
+# --- make sure the template DB and worker DBs are on the current schema --------
+schema_version = File.read("db/schema.rb")[/define\(version: ([\d_]+)\)/, 1].delete("_")
+db_version = ->(db) { psql(db, "select max(version) from schema_migrations") }
+
+if db_version.call("bank_test") != schema_version
+  puts "Preparing bank_test (schema changed)..."
+  sh! "RAILS_ENV=test bin/rails db:test:prepare"
+end
+
+(1..workers).each do |i|
+  db = "bank_test_par#{i}"
+  next if db_version.call(db) == schema_version
+
+  puts "Refreshing #{db} from bank_test..."
+  sh! "dropdb #{PG} --if-exists #{db}"
+  sh! "createdb #{PG} -T bank_test #{db}"
+end
+
+# --- split files across workers (longest-processing-time-first) ----------------
+runtimes = File.exist?(RUNTIMES_FILE) ? JSON.parse(File.read(RUNTIMES_FILE)) : {}
+known = runtimes.values
+fallback_per_byte = known.empty? ? 0.0005 : known.sum / runtimes.keys.sum { |f| File.exist?(f) ? File.size(f) : 1 }.clamp(1, nil)
+weight = ->(f) do
+  key = f.sub(/:[\d:]+\z/, "").delete_prefix("./")
+  runtimes[key] || (File.exist?(key) ? File.size(key) * fallback_per_byte * (key.include?("spec/system/") ? 3 : 1) : 1)
+end
+
+groups = Array.new(workers) { { files: [], load: 0.0 } }
+files.sort_by { |f| -weight.call(f) }.each do |f|
+  g = groups.min_by { |grp| grp[:load] }
+  g[:files] << f
+  g[:load] += weight.call(f)
+end
+
+# --- run ---------------------------------------------------------------------
+puts "Running #{files.size} spec file(s) across #{workers} worker(s). Logs: tmp/parallel_rspec/worker*.log"
+started = Time.now
+
+pids = groups.each_with_index.map do |g, idx|
+  i = idx + 1
+  env = {
+    "RAILS_ENV" => "test",
+    "DATABASE_URL" => "postgres://postgres@127.0.0.1:5432/bank_test_par#{i}",
+    "REDIS_URL" => "redis://localhost:6379/#{i}",
+    "TEST_ENV_NUMBER" => "par#{i}",
+  }
+  json = File.join(TMP, "worker#{i}.json")
+  FileUtils.rm_f(json)
+  cmd = ["bundle", "exec", "rspec", "--tag", "~skip",
+         "--format", "progress", "--format", "json", "--out", json, *g[:files]]
+  spawn(env, *cmd, out: File.join(TMP, "worker#{i}.log"), err: %i[child out])
+end
+
+pids.each { |pid| Process.wait(pid) }
+elapsed = Time.now - started
+
+# --- report ------------------------------------------------------------------
+examples = []
+crashed = []
+groups.each_index do |idx|
+  json = File.join(TMP, "worker#{idx + 1}.json")
+  data = File.exist?(json) && File.size(json).positive? ? JSON.parse(File.read(json)) : nil
+  if data
+    examples.concat(data["examples"])
+    crashed << idx + 1 if data.dig("summary", "errors_outside_of_examples_count").to_i.positive?
+  else
+    crashed << idx + 1
+  end
+end
+
+# Update runtimes for balancing next time (only for files that actually ran).
+examples.group_by { |e| e["file_path"].delete_prefix("./") }.each do |file, exs|
+  runtimes[file] = exs.sum { |e| e["run_time"].to_f }.round(3)
+end
+File.write(RUNTIMES_FILE, JSON.pretty_generate(runtimes.sort.to_h))
+
+failed = examples.select { |e| e["status"] == "failed" }
+pending = examples.count { |e| e["status"] == "pending" }
+
+# Retry failures once in a single process, like CI (`captain --retries 1`):
+# system specs can time out when every core is busy running other workers.
+flaky = []
+if !failed.empty? && failed.size <= 50 && ENV["PARALLEL_RETRY"] != "0"
+  ids = failed.map { |e| e["id"] }
+  puts "Retrying #{ids.size} failed example(s) serially..."
+  json = File.join(TMP, "retry.json")
+  FileUtils.rm_f(json)
+  env = {
+    "RAILS_ENV" => "test",
+    "DATABASE_URL" => "postgres://postgres@127.0.0.1:5432/bank_test_par1",
+    "REDIS_URL" => "redis://localhost:6379/1",
+    "TEST_ENV_NUMBER" => "par1",
+  }
+  system(env, "bundle", "exec", "rspec", "--format", "json", "--out", json, *ids,
+         out: File.join(TMP, "retry.log"), err: %i[child out])
+  if File.exist?(json) && File.size(json).positive?
+    passed_ids = JSON.parse(File.read(json))["examples"].select { |e| e["status"] == "passed" }.map { |e| e["id"] }
+    flaky, failed = failed.partition { |e| passed_ids.include?(e["id"]) }
+  end
+end
+
+puts
+failed.each_with_index do |e, n|
+  ex = e["exception"] || {}
+  puts "#{n + 1}) #{e["full_description"]}"
+  puts "   #{ex["class"]}: #{ex["message"].to_s.strip.gsub("\n", "\n   ")}"
+  puts "   # #{e["file_path"]}:#{e["line_number"]}"
+  puts
+end
+
+crashed.each do |i|
+  puts "Worker #{i} errored outside of examples (load error / crash). Tail of tmp/parallel_rspec/worker#{i}.log:"
+  puts File.readlines(File.join(TMP, "worker#{i}.log")).last(30).join.gsub(/^/, "   ")
+  puts
+end
+
+puts format("Finished in %.1fs with %d workers", elapsed, workers)
+puts "#{examples.size} examples, #{failed.size} failures, #{pending} pending"
+unless flaky.empty?
+  puts "\n#{flaky.size} flaky (failed in parallel, passed on serial retry):"
+  flaky.each { |e| puts "  #{e["file_path"]}:#{e["line_number"]} #{e["full_description"]}" }
+end
+unless failed.empty?
+  puts "\nRerun failures:"
+  puts "bundle exec rspec #{failed.map { |e| "#{e["file_path"]}:#{e["line_number"]}" }.uniq.join(" ")}"
+end
+
+exit(crashed.empty? && failed.empty? ? 0 : 1)
