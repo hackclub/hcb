@@ -4,7 +4,9 @@
   <%= link_to "All raw transactions", raw_transactions_admin_index_path, class: "btn" %>
 <% end %>
 
-<%= form_with(model: false, local: true, url: raw_transaction_create_admin_index_path, class: "fields flex flex-col gap-4 max-w-[46rem]") do |form| %>
+<%# Also served into the modal on the raw transactions list (admin/_form_modal_link). %>
+<%= turbo_frame_tag "raw_transaction_new" do %>
+<%= form_with(model: false, local: true, url: raw_transaction_create_admin_index_path, class: "fields flex flex-col gap-4 max-w-[46rem]", data: { turbo_frame: "_top" }) do |form| %>
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <h3 class="eyebrow m-0">Transaction</h3>
     <span class="block text-sm muted leading-snug -mt-2">
@@ -42,6 +44,7 @@
 
   <div class="flex flex-wrap items-center gap-3">
     <%= button_tag "Add raw transaction", name: nil, class: "btn bg-success" %>
-    <%= link_to "Cancel", raw_transactions_admin_index_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
+    <%= link_to "Cancel", raw_transactions_admin_index_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: (turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" }) %>
   </div>
+<% end %>
 <% end %>
