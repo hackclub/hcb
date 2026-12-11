@@ -358,6 +358,50 @@ RSpec.describe EventsController do
     end
   end
 
+  describe "#balance_transactions" do
+    render_views
+
+    let(:admin) { create(:user, :make_admin) }
+    let(:event) { create(:event) }
+
+    before { create_session(admin, verified: true) }
+
+    # Bare ledger items have no transactions behind them, and Ledger::Query
+    # drops those; ct_count marks them as having moved money. The refresh! a
+    # mapping triggers recomputes datetime, so it's set afterwards, while
+    # custom_memo survives it (see "#ledger").
+    def map_item(ledger, memo:, datetime: Time.current)
+      item = create(:ledger_item, custom_memo: memo)
+      Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
+      item.update_columns(ct_count: 1, datetime:)
+      item
+    end
+
+    it "lists the organization's ledger items, linked to their popover" do
+      item = map_item(event.ledger, memo: "Stickers from StickerMule")
+      map_item(create(:event).ledger, memo: "Another organization's item")
+
+      get(:balance_transactions, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Stickers from StickerMule")
+      expect(response.body).not_to include("Another organization's item")
+
+      row = Nokogiri::HTML5(response.body).at_css("a.homepage-transaction")
+      expect(row["href"]).to eq(ledger_item_path(item))
+      expect(row["data-popover-frame-id"]).to eq(item.public_id)
+    end
+
+    it "shows only the six newest items" do
+      7.times { |i| map_item(event.ledger, memo: "Item #{i}", datetime: i.days.ago) }
+
+      get(:balance_transactions, params: { event_id: event.slug })
+
+      memos = Nokogiri::HTML5(response.body).css("a.homepage-transaction span.truncate").map(&:text)
+      expect(memos).to eq((0..5).map { |i| "Item #{i}" })
+    end
+  end
+
   describe "#transactions" do
     let(:admin) { create(:user, :make_admin) }
     let(:event) { create(:event) }
@@ -1932,7 +1976,7 @@ RSpec.describe EventsController do
       get(:money_flow_chart, params: { event_id: event.slug })
 
       expect(response.body).not_to include("It's quiet here...")
-      expect(figures).to include("$0.00", "$100.00", "−$100.00")
+      expect(figures).to eq(["Net cashflow", "$0.00", "Money in", "$100.00", "Money out", "$100.00"])
     end
 
     it "treats year 0 as all time instead of erroring" do
@@ -1947,7 +1991,7 @@ RSpec.describe EventsController do
 
       get(:money_flow_chart, params: { event_id: event.slug })
 
-      expect(figures).to include("$12.55", "$15.30", "−$2.75")
+      expect(figures).to eq(["Net cashflow", "$12.55", "Money in", "$15.30", "Money out", "$2.75"])
     end
   end
 

@@ -62,7 +62,7 @@ module Api
             ]
 }
           ]
-        ).execute(ledgers: [org.ledger], preloads: [:canonical_transactions, :canonical_pending_transactions, :receipts])
+        ).execute(ledgers: [org.ledger], preloads: [:canonical_transactions, :canonical_pending_transactions])
       end
 
       def transactions
