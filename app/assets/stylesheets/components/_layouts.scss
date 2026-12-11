@@ -91,6 +91,21 @@
   }
 }
 
+// The admin layout shares the app's look, so a thin bar along the top of every
+// admin page keeps it clear you're in admin mode. Orange, like `.admin-tools`.
+.admin-app::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: map-get($palette, warning);
+  // Above the sidebar, the expand button and sticky table footers.
+  z-index: 50;
+  pointer-events: none;
+}
+
 // The admin layout can collapse its sidebar on desktop (admin_sidebar_controller).
 // Below 1024px the sidebar is the usual drawer, so none of this applies there.
 // Doubled up with `.admin-app` to beat `.pop`'s display on the expand button.
