@@ -2,7 +2,7 @@
 
 <h2 class="flex">
   <span class="flex-grow">Common Designs</span>
-  <%= link_to "New Design", stripe_card_personalization_design_new_admin_index_path, class: "btn" %>
+  <%= render "admin/form_modal_link", label: "New Design", title: "Create a card design", src: stripe_card_personalization_design_new_admin_index_path, frame_id: "stripe_card_personalization_design_new" %>
 </h2>
 
 <article class="mixed-grid grid--spacious mt2">
@@ -23,7 +23,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting Stripe approval", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :unlisted, label: "Unlisted designs", checked: @unlisted %>
-    <%= render "admin/filters/actions", form:, collection: @designs %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

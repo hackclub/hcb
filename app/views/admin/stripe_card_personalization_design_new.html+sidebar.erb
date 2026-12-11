@@ -4,13 +4,15 @@
   <%= link_to "All card designs", stripe_card_personalization_designs_admin_index_path, class: "btn" %>
 <% end %>
 
-<%= form_with(model: false, local: true, url: stripe_card_personalization_design_create_admin_index_path, class: "fields flex flex-col gap-4 max-w-[46rem]", data: { turbo: "false" }) do |form| %>
+<%# Also served into the modal on the card designs list (admin/_form_modal_link). %>
+<%= turbo_frame_tag "stripe_card_personalization_design_new" do %>
+<%= form_with(model: false, local: true, url: stripe_card_personalization_design_create_admin_index_path, class: "fields flex flex-col gap-4", data: { turbo: "false" }) do |form| %>
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <h3 class="eyebrow m-0">Card design</h3>
 
     <div class="field">
       <%= form.label :name %>
-      <%= form.text_field :name, placeholder: "HCB Sapphire Platinum X Preferred 0% Cashback Rewards Card", value: params[:name], required: true, autofocus: true %>
+      <%= form.text_field :name, placeholder: "HCB Sapphire Platinum X Preferred 0% Cashback Rewards Card", value: params[:name], required: true, autofocus: !turbo_frame_request? %>
     </div>
 
     <div class="field">
@@ -33,9 +35,10 @@
 
   <div class="flex flex-wrap items-center gap-3">
     <%= button_tag "Create design", name: nil, class: "btn bg-success" %>
-    <%= link_to "Cancel", stripe_card_personalization_designs_admin_index_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
+    <%= link_to "Cancel", stripe_card_personalization_designs_admin_index_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: (turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" }) %>
     <span class="block text-sm muted leading-snug">
       New designs start out private. You can make one public from the designs list.
     </span>
   </div>
+<% end %>
 <% end %>

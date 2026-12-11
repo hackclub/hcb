@@ -9,7 +9,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
-    <%= render "admin/filters/actions", form:, collection: @wise_transfers %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

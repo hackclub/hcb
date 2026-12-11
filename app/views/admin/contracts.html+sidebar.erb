@@ -6,7 +6,7 @@
     <%= form.select :type, Contract.subclasses.map { |subclass| [subclass.name.demodulize.underscore.humanize, subclass.name] }, { include_blank: "All contract types", selected: @type } %>
     <%= form.select :status, Contract.aasm.states_for_select, { include_blank: "All statuses", selected: @status } %>
     <%= form.select :service, Contract.external_services.keys.map { |name| [name.humanize, name] }, { include_blank: "All services", selected: @service } %>
-    <%= render "admin/filters/actions", form:, collection: @contracts %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

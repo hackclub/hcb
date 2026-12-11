@@ -4,7 +4,7 @@
   <%= link_to "Create manually", event_new_admin_index_path, class: "btn" %>
 <% end %>
 
-<%= form_with(model: false, local: true, url: event_create_from_airtable_admin_index_path, class: "fields flex flex-col gap-4 max-w-[46rem]") do |form| %>
+<%= form_with(model: false, local: true, url: event_create_from_airtable_admin_index_path, class: "fields flex flex-col gap-4") do |form| %>
   <section class="card flex flex-col gap-3.5 overflow-visible">
     <div class="field">
       <%= form.label :airtable_record_id, "Airtable record ID" %>
