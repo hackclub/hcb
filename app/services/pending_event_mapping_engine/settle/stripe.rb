@@ -4,7 +4,20 @@ module PendingEventMappingEngine
   module Settle
     class Stripe
       def run
-        unsettled.find_each(batch_size: 100) do |cpt|
+        settle(unsettled)
+
+        # A merchant can capture after the authorization expired or was
+        # reversed. By then Decline::Stripe has already declined the pending
+        # transaction (e.g. an expired authorization's amount drops to 0), so
+        # `unsettled` no longer includes it. Settle these too:
+        # CanonicalPendingSettledMapping removes the decline mapping.
+        settle(declined_but_captured)
+      end
+
+      private
+
+      def settle(cpts)
+        cpts.find_each(batch_size: 100) do |cpt|
           stripe_authorization_id = cpt.raw_pending_stripe_transaction.stripe_transaction_id
 
           raw_stripe_transactions = RawStripeTransaction.where(stripe_authorization_id:)
@@ -26,10 +39,17 @@ module PendingEventMappingEngine
         end
       end
 
-      private
-
       def unsettled
         CanonicalPendingTransaction.unsettled.stripe
+      end
+
+      def declined_but_captured
+        CanonicalPendingTransaction.stripe.declined
+                                   .where.missing(:canonical_pending_settled_mappings)
+                                   .joins(:raw_pending_stripe_transaction)
+                                   .where(raw_pending_stripe_transactions: {
+                                            stripe_transaction_id: RawStripeTransaction.where.not(stripe_authorization_id: nil).select(:stripe_authorization_id)
+                                          })
       end
 
     end
