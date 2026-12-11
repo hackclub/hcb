@@ -3684,3 +3684,95 @@ $mk-term-green: #62d196;
     }
   }
 }
+
+// ---------------------------------------------------------------- HCB landing page (marketing#home)
+.mk-home__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  &--center {
+    justify-content: center;
+    margin-top: 28px;
+  }
+}
+
+.mk-home__fineprint {
+  margin-top: 16px;
+  font-size: 0.9rem;
+  color: $muted;
+}
+
+.mk-home__directory {
+  margin-top: 32px;
+  text-align: center;
+
+  a {
+    color: rgba($snow, 0.85);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      color: $snow;
+    }
+  }
+}
+
+.mk-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+
+  @media (min-width: 620px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (min-width: 1000px) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.mk-feature {
+  padding: 26px 24px;
+  border-radius: var(--radius-xl);
+  background: $white;
+  box-shadow: var(--shadow-border-sm);
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-border-md);
+  }
+
+  &__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-lg);
+    background: rgba($red, 0.1);
+    color: $red;
+
+    svg {
+      fill: currentColor;
+    }
+  }
+
+  h3 {
+    font-size: 1.15rem;
+    color: $mk-ink;
+    margin-bottom: 6px;
+  }
+
+  p {
+    margin: 0;
+    color: $slate;
+    line-height: 1.55;
+  }
+}
