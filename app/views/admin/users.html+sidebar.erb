@@ -31,7 +31,7 @@
   </thead>
   <tbody>
     <% @users.each do |user| %>
-      <tr style="<%= "background: #ff8c38;" if user.auditor? %>">
+      <tr class="<%= "shade-orange" if user.auditor? %>">
         <td>
           <%= "🔒" if user.locked? %>
           <%= user.id %>

@@ -1,185 +1,169 @@
-<h1>Process Google Workspace #<%= @g_suite.id %></h1>
-<p>
-  <small>
-    Current Status:
-    <% if @g_suite.revocation.present? %>
-      <% if @g_suite.revocation.pending? %>
-        Pending Revocation (scheduled for <%= format_datetime @g_suite.revocation.scheduled_at %>)
-      <% else %>
-        Revoked at <%= format_datetime @g_suite.revocation.scheduled_at %>
+<% title "Google Workspace ##{@g_suite.id}" %>
+
+<% g_suite = @g_suite %>
+<% revocation = g_suite.revocation %>
+<% status_text, status_badge = if revocation.present? && revocation.pending?
+                                 ["Pending revocation", "bg-pending"]
+                               elsif revocation.present?
+                                 ["Revoked", "bg-error"]
+                               elsif g_suite.verified?
+                                 [g_suite.aasm.human_state, "bg-success"]
+                               else
+                                 [g_suite.aasm.human_state, "bg-muted"]
+                               end %>
+
+<div class="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+  <span class="text-[1.75rem] font-bold leading-[1.1]"><%= g_suite.domain %></span>
+  <span class="badge <%= status_badge %> ml-0"><%= status_text %></span>
+  <% if revocation.present? %>
+    <span class="text-sm muted">
+      <%= revocation.pending? ? "Scheduled for" : "Revoked at" %> <%= format_datetime revocation.scheduled_at %>
+    </span>
+  <% end %>
+  <span class="flex-grow"></span>
+  <%= link_to "See what the user sees", event_g_suite_overview_path(event_id: g_suite.event.slug), class: "btn btn-small bg-muted flex-shrink-0" %>
+</div>
+
+<div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+  <div class="flex flex-col gap-4 min-w-0">
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Google Workspace</h3>
+
+      <div class="details m0">
+        <%= render "admin/review_fact", label: "Organization", value: link_to(g_suite.event.name, g_suite.event) %>
+        <%= render "admin/review_fact", label: "Created at", value: format_datetime(g_suite.created_at) %>
+        <%= render "admin/review_fact", label: "Domain", value: g_suite.domain, copy: g_suite.domain %>
+        <%= render "admin/review_fact", label: "Verification key", value: g_suite.verification_key, copy: g_suite.verification_key %>
+        <%= render "admin/review_fact", label: "OU ID", value: g_suite.remote_org_unit_id %>
+        <%= render "admin/review_fact", label: "OU path", value: g_suite.remote_org_unit_path %>
+        <%= render "admin/review_fact", label: "DKIM key", value: tag.span(g_suite.dkim_key, class: "font-mono text-sm break-all") %>
+        <%= render "admin/review_fact", label: "Max accounts", value: g_suite.max_accounts %>
+        <%= render "admin/review_fact", label: "DNS check", value: link_to(g_suite.domain, g_suite.dns_check_url, target: :_blank) %>
+      </div>
+    </section>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">DKIM key</h3>
+
+      <p class="m0 text-sm muted"><a href="https://support.google.com/a/answer/174124?hl=en" target="_blank">What is DKIM?</a></p>
+      <ol class="m0 pl-5 text-sm leading-relaxed">
+        <li>Visit the <a href="https://admin.google.com/ac/apps/gmail/authenticateemail" target="_blank">DKIM authentication page</a> on Google Admin.</li>
+        <li>Select <code><%= g_suite.domain %></code> in the domain dropdown.</li>
+        <li>Click "Generate new record". Use default settings.</li>
+        <li>Copy and paste the <strong>TXT record value</strong> into the box below and hit the button!</li>
+        <li>The DKIM key will now show up in the organization's <%= link_to "Google Workspace setup instructions", event_g_suite_overview_path(event_id: g_suite.event.slug) %>.</li>
+        <li>Once the organizer has added the DKIM key to the domain's DNS, go back to the Google Admin page above, select the domain, and click "Start Authentication".</li>
+      </ol>
+
+      <%= form_with(model: false, local: true, url: google_workspace_update_admin_path(g_suite), method: :post, class: "flex flex-wrap items-center gap-2 m0") do |dkim_key_form| %>
+        <%= dkim_key_form.text_field :dkim_key, value: g_suite.dkim_key, class: "flex-1 !max-w-full min-w-0", aria: { label: "DKIM key" } %>
+        <%= dkim_key_form.submit "Update DKIM key", class: "btn m0" %>
       <% end %>
-    <% else %>
-      <%= @g_suite.aasm_state %>
-    <% end %>
-  </small>
-</p>
+    </section>
+  </div>
 
-<h3>Google Workspace Details</h3>
-<div class="table-container">
-<table class="table--autosize">
-  <tbody>
-    <tr>
-      <td style="text-align: right;">Event:</td>
-      <td><%= @g_suite.event.name %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">Created at:</td>
-      <td><%= format_datetime @g_suite.created_at %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">Domain:</td>
-      <td><%= @g_suite.domain %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">Verification Key:</td>
-      <td><%= @g_suite.verification_key %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">OU ID:</td>
-      <td><%= @g_suite.remote_org_unit_id %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">OU Path:</td>
-      <td><%= @g_suite.remote_org_unit_path %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">DKIM Key:</td>
-      <td style="width: 90%"><%= @g_suite.dkim_key %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">Max Accounts:</td>
-      <td><%= @g_suite.max_accounts %></td>
-    </tr>
-    <tr>
-      <td style="text-align: right;">DNS Check:</td>
-      <td> <%= link_to @g_suite.domain, @g_suite.dns_check_url, target: :_blank %></td>
-    </tr>
-  </tbody>
-</table>
+  <div class="flex flex-col gap-4 min-w-0">
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Next step</h3>
+
+      <% if g_suite.creating? %>
+        <span class="block text-sm muted leading-snug">
+          Is this a valid, reasonable domain name? Check out the URL to see if it seems like they own the domain.
+          Approving generates a verification key for this domain and emails the organizer to let them know they can start setting up their DNS records.
+        </span>
+        <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(g_suite), method: :post, class: "m0") do |form| %>
+          <%= form.submit "Approve", class: "btn bg-success w-full m0" %>
+        <% end %>
+      <% elsif g_suite.configuring? %>
+        <p class="m0 text-sm muted">Nothing to do at the moment. The user now needs to configure their MX records.</p>
+      <% elsif g_suite.verifying? %>
+        <span class="block text-sm muted leading-snug">
+          HCB tries to verify the domain's TXT record automatically once an hour. The record should read:
+        </span>
+        <code class="text-sm break-all">google-site-verification=<%= g_suite.verification_key %></code>
+        <span class="block text-sm muted leading-snug">
+          If it doesn't match or is missing, ask the organization's owner to set it up with their DNS provider (<%= link_to "DNS check", g_suite.dns_check_url, target: "_blank" %>).
+        </span>
+        <%= form_with(model: false, local: true, url: google_workspace_verify_admin_path(g_suite), method: :post, class: "m0") do |form| %>
+          <%= form.submit "Verify domain", class: "btn w-full m0" %>
+        <% end %>
+        <span class="block text-sm muted leading-snug">Still stuck on verifying after a few days? Try updating the verification key.</span>
+        <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(g_suite), method: :post, class: "m0") do |form| %>
+          <%= form.submit "Update verification key", class: "btn bg-muted w-full m0" %>
+        <% end %>
+      <% elsif g_suite.verification_error? %>
+        <span class="block text-sm muted leading-snug">
+          Nothing to do at the moment. The user needs to fix missing or misspelled DNS records. To verify, they need:
+        </span>
+        <ul class="m0 pl-5 text-sm leading-relaxed">
+          <li>SPF record containing <code>v=spf1</code> and <code>include:_spf.google.com</code></li>
+          <li>At least 1 MX record (<code>ASPMX.L.GOOGLE.COM</code>)</li>
+          <li>TXT domain ownership verification record (<code>google-site-verification=<%= g_suite.verification_key %></code>)</li>
+        </ul>
+      <% elsif g_suite.verified? %>
+        <span class="block text-sm muted leading-snug">
+          Nothing more to do. This was set up, configured, and verified successfully.
+          If the user is having issues with email delivery or would like to set up DKIM, use the DKIM key instructions.
+        </span>
+      <% end %>
+    </section>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Max accounts</h3>
+
+      <%= form_with(model: false, local: true, url: google_workspace_update_admin_path(g_suite), method: :post, class: "flex items-center gap-2 m0") do |max_accounts_form| %>
+        <%= max_accounts_form.number_field :max_accounts, value: g_suite.max_accounts, min: 1, step: 1, class: "flex-1 min-w-0", aria: { label: "Max allowed accounts" } %>
+        <%= max_accounts_form.submit "Update", class: "btn m0" %>
+      <% end %>
+    </section>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Revocation immunity</h3>
+
+      <span class="block text-sm muted leading-snug">
+        This Google Workspace is<%= g_suite.immune_to_revocation? ? nil : " not" %> immune to revocation.<%= !g_suite.immune_to_revocation? && revocation.present? ? " Turning this on will immediately cancel the current revocation for this Google Workspace." : nil %>
+      </span>
+      <%= form_with(model: false, local: true, url: google_workspace_toggle_revocation_immunity_admin_path(g_suite), method: :post, class: "m0") do |form| %>
+        <%= form.submit (g_suite.immune_to_revocation? ? "Remove immunity" : "Make immune"), class: "btn bg-muted w-full m0" %>
+      <% end %>
+    </section>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Revocation</h3>
+
+      <% if revocation.present? && revocation.revoked? %>
+        <span class="block text-sm muted leading-snug">
+          This Google Workspace has been revoked and is ready for deletion. The users have already been notified.
+          Deleting destroys the Google Workspace record and <strong>permanently</strong> deletes the domain from Google Workspace along with all associated accounts and groups.
+        </span>
+        <%= link_to "Delete", g_suite_path(g_suite, event_id: g_suite.event.slug), data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "btn btn--destroy w-full" %>
+        <span class="block text-sm muted leading-snug">
+          If you need to cancel the revocation, this emails the organization's users to let them know.
+          If it was opened for inactivity or invalid DNS records, a new revocation opens automatically within a day unless the issues are fixed.
+        </span>
+        <%= link_to "Cancel revocation", g_suite_revocation_path(g_suite), data: { turbo_method: :delete, turbo_confirm: "Are you sure?" }, class: "btn btn--destroy w-full" %>
+      <% elsif revocation.present? && revocation.pending? %>
+        <span class="block text-sm muted leading-snug">
+          Canceling the pending revocation emails the organization's users to let them know.
+          If it was opened for inactivity or invalid DNS records, a new revocation opens automatically within a day unless the issues are fixed.
+        </span>
+        <%= link_to "Cancel revocation", g_suite_revocation_path(g_suite), data: { turbo_method: :delete, turbo_confirm: "Are you sure?" }, class: "btn btn--destroy w-full" %>
+        <span class="block text-sm muted leading-snug">
+          With a revocation pending, this <strong>should NOT be deleted yet</strong>. Deleting destroys the record and <strong>permanently</strong> deletes the domain from Google Workspace along with all associated accounts and groups.
+        </span>
+        <%= link_to "Delete", g_suite_path(g_suite, event_id: g_suite.event.slug), data: { turbo_method: :delete, turbo_confirm: "THIS MOST LIKELY ISN'T THE RIGHT BUTTON. Are you sure you want to delete this Google Workspace with a pending revocation?", turbo_confirm_danger: true }, class: "btn btn--destroy w-full" %>
+      <% elsif g_suite.immune_to_revocation? %>
+        <p class="m0 text-sm muted">This Google Workspace is immune to revocation. Remove its immunity before opening a revocation.</p>
+      <% else %>
+        <span class="block text-sm muted leading-snug">
+          This emails the organization's users about the upcoming revocation. They'll have 2 weeks to wrap up before access is revoked.
+        </span>
+        <%= form_with(model: [g_suite, GSuite::Revocation.new], url: g_suite_revocations_path(g_suite), method: :post, local: true, class: "flex flex-col gap-2 m0") do |form| %>
+          <%= form.label :other_reason, "This Google Workspace is being revoked because…", class: "text-sm" %>
+          <%= form.text_field :other_reason, placeholder: "you have broken the Google Workspace terms of service", class: "!max-w-full w-full" %>
+          <%= form.submit "Begin revocation", data: { turbo_confirm: "Are you sure?" }, class: "btn btn--destroy w-full m0" %>
+        <% end %>
+      <% end %>
+    </section>
+  </div>
 </div>
-<br>
-<hr>
-<h3>Instructions</h3>
-<p>Context: <%= link_to "see what the user sees", event_g_suite_overview_path(event_id: @g_suite.event.slug) %>.</p>
-
-<% if @g_suite.creating? %>
-  <p>Is this a valid/reasonable domain name? If so, let's approve it!<br>Check out the URL to see if it seems like they own the domain.<br>This will generate a verification key for this domain and
-  email the organizer to let them know they can start setting up their domain's DNS records.</p>
-  <% if false %>
-    <%# these are the manual instructions %>
-    <ol>
-      <li>Visit <%= link_to "Google Webmaster Central", @g_suite.verification_url %></li>
-      <li>Choose 'Other' from the drop down menu</li>
-      <li>Copy/Paste the TXT record into the form below</li>
-      <li>Click 'Verify' on Google Webmaster Central</li>
-      <li>Click 'Submit' below</li>
-    </ol>
-  <% end %>
-  <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(@g_suite), method: :post) do |form| %>
-    <%= form.submit "Approve", class: "btn bg-success" %>
-  <% end %>
-<% end %>
-
-<% if @g_suite.configuring? %>
-  <p>Nothing to do at the moment. The user now needs to configure their MX records. </p>
-<% end %>
-
-<% if @g_suite.verifying? %>
-  <p>HCB is now trying to automatically verify if the user has configured their domain correctly with the TXT record. This happens once every hour.</p>
-  <p>If you would like to manually attempt to verify this domain:</p>
-  <%= form_with(model: false, local: true, url: google_workspace_verify_admin_path(@g_suite), method: :post) do |form| %>
-    <%= form.submit "Verify domain", class: "btn btn-default" %>
-  <% end %>
-  <p>You can additionally verify that the TXT record they have matches the verification key we have on file:</p>
-  <p><code>google-site-verification=<%= @g_suite.verification_key %></code></p>
-  <p><%= link_to "DNS Check", @g_suite.dns_check_url, target: "_blank" %></p>
-  <p>If it does not match or is missing, make sure to notify the event owner and have them set it up on their DNS provider.</p>
-  <p>Has it still been stuck on verifying after a few days? Try updating the verification key.</p>
-  <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(@g_suite), method: :post) do |form| %>
-    <%= form.submit "Update verification key", class: "btn bg-success" %>
-  <% end %>
-  <% if false %>
-    <%# these are the manual instructions %>
-    <ol>
-      <li>Visit <%= link_to "Google Webmaster Central", @g_suite.verification_url %></li>
-      <li>Choose 'Other' from the drop down menu</li>
-      <li>Copy/Paste the TXT record into the form below</li>
-      <li>Click 'Verify' on Google Webmaster Central</li>
-      <li>Click 'Submit' below</li>
-    </ol>
-  <% end %>
-<% end %>
-
-<% if @g_suite.verification_error? %>
-  <p>Nothing to do at the moment. The user now needs to check for missing/misspelled DNS records. They need the following to successfully verify their domain:</p>
-  <ul>
-    <li>SPF record containing <code>v=spf1</code> and <code>include:_spf.google.com</code></li>
-    <li>At least 1 MX record (<code>ASPMX.L.GOOGLE.COM</code>)</li>
-    <li>TXT domain ownership verification record (<code>google-site-verification=<%= @g_suite.verification_key %></code>)</li>
-  </ul>
-<% end %>
-
-<% if @g_suite.verified? %>
-  <p>Nothing more to do. This was set up, configured, and verified successfully.<br>
-  However, if the user is having issues with email delivery or would like to set up DKIM, please see the DKIM key instructions below.</p>
-<% end %>
-
-<hr>
-<h3>DKIM Key</h3>
-<div>
-  <small><a href="https://support.google.com/a/answer/174124?hl=en">What is DKIM?</a></small>
-  <p>Instructions:</p>
-  <ul>
-    <li>Visit the <a href="https://admin.google.com/ac/apps/gmail/authenticateemail">DKIM authentication page</a> on Google Admin.</li>
-    <li>Select <code><%= @g_suite.domain %></code> in the domain dropdown</li>
-    <li>Click "Generate new record". Use default settings</li>
-    <li>Copy and paste the <strong>TXT record value</strong> into the box below and hit the button!</li>
-    <li>The DKIM key will now show up in the event's <%= link_to "Google Workspace setup instructions", event_g_suite_overview_path(event_id: @g_suite.event.slug) %></li>
-    <li>Once the DKIM key has been added to the domain's DNS by the organizer, go back to the Google Admin page above, select the domain, and click "Start Authentication"</li>
-  </ul>
-</div>
-<%= form_with(model: false, local: true, url: google_workspace_update_admin_path(@g_suite), method: :post) do |dkim_key_form| %>
-  <%= dkim_key_form.label :dkim_key do %>
-    <%= dkim_key_form.text_field :dkim_key, value: @g_suite.dkim_key %>
-  <% end %>
-  <%= dkim_key_form.submit "Update DKIM key", class: "btn bg-success" %>
-<% end %>
-<br>
-<%= form_with(model: false, local: true, url: google_workspace_update_admin_path(@g_suite), method: :post) do |max_accounts_form| %>
-  <%= max_accounts_form.label :max_accounts, "Max allowed accounts" %>
-  <%= max_accounts_form.number_field :max_accounts, value: @g_suite.max_accounts, min: 1, step: 1 %>
-  <%= max_accounts_form.submit "Update", class: "btn bg-success" %>
-<% end %>
-<hr>
-<h3>Google Workspace Revocation Immunity</h3>
-<p>This Google Workspace is<%= @g_suite.immune_to_revocation? ? nil : " not" %> immune to revocation.<%= !@g_suite.immune_to_revocation? && @g_suite.revocation.present? ? " Turning this on will immediately cancel the current revocation for this Google Workspace." : nil %> </p>
-<%= form_with(model: false, local: true, url: google_workspace_toggle_revocation_immunity_admin_path(@g_suite), method: :post) do |form| %>
-  <%= form.submit "Toggle", class: "btn btn-default" %>
-<% end %>
-<hr>
-<% if @g_suite.revocation.present? && @g_suite.revocation.revoked? %>
-  <h3>Delete</h3>
-  <p>This Google Workspace has been revoked and is ready for deletion. The users have already been notified of the revocation. The following button will destroy the Google Workspace record and <b>permanently</b> delete the domain from GW along with all associated accounts and groups.</p>
-  <%= link_to "Delete", g_suite_path(@g_suite, event_id: @g_suite.event.slug), data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "btn btn--destroy" %>
-  <h3>Cancel Revocation</h3>
-  <p>This Google Workspace has <b>already been revoked</b>. If, for some reason, you need to cancel the revocation, the below button will do so and send an email notifying the users on the organization of the same. Note: If the revocation was initiated for inactivity or invalid DNS records, a new revocation will be automatically opened within the next day if the issues are not fixed.</p>
-  <%= link_to "Cancel Revocation", g_suite_revocation_path(@g_suite), data: { turbo_method: :delete, turbo_confirm: "Are you sure?" }, class: "btn btn--destroy" %>
-<% elsif @g_suite.revocation.present? && @g_suite.revocation.pending? %>
-  <h3>Cancel Revocation</h3>
-  <p>This Google Workspace has a <b>pending revocation</b>. If you need to cancel the revocation, the below button will do so and send an email notifying the users on the organization of the same. Note: If the revocation was initiated for inactivity or invalid DNS records, a new revocation will be automatically opened in the next day if the issues are not fixed.</p>
-  <%= link_to "Cancel Revocation", g_suite_revocation_path(@g_suite), data: { turbo_method: :delete, turbo_confirm: "Are you sure?" }, class: "btn btn--destroy" %>
-  <h3>Delete</h3>
-  <p>This Google Workspace has a <b>pending revocation</b> and <b>should NOT be deleted yet</b>. If, for some reason, you need to delete this record immediately, the following button will destroy the Google Workspace record and <b>permanently</b> delete the domain from GW along with all associated accounts and groups.</p>
-  <%= link_to "Delete", g_suite_path(@g_suite, event_id: @g_suite.event.slug), data: { turbo_method: :delete, turbo_confirm: "THIS MOST LIKELY ISN'T THE RIGHT BUTTON. Are you sure you want to delete this Google Workspace with a pending revocation?", turbo_confirm_danger: true }, class: "btn btn--destroy" %>
-<% elsif @g_suite.immune_to_revocation? %>
-  <h3>This Google Workspace is immune to revocation</h3>
-  <p>Toggle their immunity above before opening a revocation.</p>
-<% else %>
-  <h3>Begin Revocation</h3>
-  <p>This will begin the revocation of the organization's Google Workspace access and send an email to the users on the organization notifying them of the upcoming revocation. The users will have 2 weeks to wrap up their activities before access is revoked.</p>
-  <%= form_with(model: [@g_suite, GSuite::Revocation.new], url: g_suite_revocations_path(@g_suite), method: :post, local: true) do |form| %>
-    <%= form.label :other_reason, "This Google Workspace is being revoked because..." %><br><br>
-    <%= form.text_field :other_reason, placeholder: "you have broken the Google Workspace terms of service", style: "width: 50%; min-width:200px" %><br><br>
-    <%= form.submit "Begin Revocation", data: { turbo_confirm: "Are you sure?" }, class: "btn btn--destroy" %>
-  <% end %>
-<% end %>
