@@ -30,6 +30,72 @@
   }
 }
 
+// Behind the :receipt_zigzag_edge_2026_12_11 flag: the card ends in a zigzag
+// edge, like paper torn off a till, with the same paper, hairline edge and
+// soft shadow as the flat card. The edge is drawn with drop-shadows so it
+// follows the teeth; a focus or drop ring (--surface-ring) does the same.
+// Leave var(--tooth) of space below.
+@mixin zigzag-edge {
+  --tooth: 8px;
+  // Reads as the same weight as `--shadow-border` once blurred
+  --edge: rgba(0, 0, 0, 0.25);
+
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  margin-bottom: var(--tooth);
+  box-shadow: none;
+  filter: drop-shadow(0 0 0.5px var(--edge))
+    drop-shadow(0 0 1px var(--surface-ring))
+    drop-shadow(0 0 1px var(--surface-ring))
+    drop-shadow(0 2px 2px rgba(0, 0, 0, 0.04));
+
+  [data-dark='true'] & {
+    --edge: rgba(255, 255, 255, 0.5);
+  }
+
+  // The drop-shadows draw the edge, so not the flat card's border
+  &::before {
+    display: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    // Overlaps the paper by a pixel so no seam shows
+    top: calc(100% - 1px);
+    left: 0;
+    right: 0;
+    height: calc(var(--tooth) + 1px);
+    background-color: var(--paper);
+    // Each tile is one tooth pointing down from its centre, with its tip and
+    // the notches either side rounded off, so the paper ends in a soft zigzag
+    $teeth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 8' preserveAspectRatio='none'%3E%3Cpath d='M0 0H16V1Q15 1 14.3 1.9L9.2 7Q8 8.2 6.8 7L1.7 1.9Q1 1 0 1Z'/%3E%3C/svg%3E")
+      50% 0 / calc(2 * var(--tooth)) 100% repeat-x;
+    -webkit-mask: $teeth;
+    mask: $teeth;
+    pointer-events: none;
+  }
+}
+
+// Back to the flat card, for a zigzag add-a-receipt card that spans the row
+@mixin flat-edge {
+  --tooth: 0px;
+
+  border-radius: var(--radius-lg);
+  margin-bottom: 0;
+  box-shadow: var(--shadow-sm);
+  filter: none;
+  overflow: hidden;
+
+  &::before {
+    display: block;
+  }
+
+  &::after {
+    display: none;
+  }
+}
+
 .receipt {
   // The fallback covers receipts given a `style` local (reimbursement
   // expenses), whose markup then drops the attribute that sets the size
@@ -234,6 +300,10 @@
   // Let the action buttons' tooltips escape the card
   overflow: visible;
 
+  &.receipt--zigzag {
+    @include zigzag-edge;
+  }
+
   .receipt__preview {
     display: block;
     height: 180px;
@@ -308,9 +378,25 @@
   overflow: hidden;
 }
 
+.receipt-ticket--zigzag {
+  @include zigzag-edge;
+  // Let the teeth hang below
+  overflow: visible;
+
+  // The sheet no longer clips its halves, so round the top one itself
+  .receipt-ticket__main {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
 // Inside attach_receipt's banner card, the card is the edge
 .receipt-ticket--in-card {
   box-shadow: none;
+
+  &.receipt-ticket--zigzag {
+    @include flat-edge;
+    box-shadow: none;
+  }
 
   &:not(.dropzone *)::before {
     display: none;
@@ -589,6 +675,11 @@ input:focus-visible + .receipt-ticket__main {
     flex-direction: row;
   }
 
+  // A card this wide isn't a tile among the receipts, so no torn edge
+  .receipt-ticket--zigzag:not(.receipt-ticket--in-card) {
+    @include flat-edge;
+  }
+
   .receipt-ticket__main {
     flex-direction: row;
     justify-content: flex-start;
@@ -629,7 +720,7 @@ input:focus-visible + .receipt-ticket__main {
 
   .receipt.receipt--card {
     max-width: none;
-    margin: 0;
+    margin: 0 0 var(--tooth, 0px);
   }
 }
 
@@ -668,7 +759,7 @@ input:focus-visible + .receipt-ticket__main {
   --ring: #{map-get($palette, info)};
 
   max-width: none;
-  margin: 0;
+  margin: 0 0 var(--tooth, 0px);
   cursor: pointer;
   user-select: none;
   transition: transform 0.15s ease-out;
@@ -770,7 +861,7 @@ input:focus-visible + .receipt-ticket__main {
 
   .receipt.receipt--card {
     max-width: none;
-    margin: 0;
+    margin: 0 0 var(--tooth, 0px);
   }
 
   // Each card sits in an <li> that is itself a `.grid`: give it one column
@@ -846,12 +937,21 @@ input:focus-visible + .receipt-ticket__main {
   }
 }
 
+// The add-a-receipt card spanning the row (a transaction with no receipts yet,
+// or the Receipt Bin's) isn't a tile among the receipts, so no torn edge
+.receipts-gallery:not(:has(> .receipts_list > .receipt, > .receipt--uploading))
+  > .receipt-uploader
+  .receipt-ticket--zigzag:not(.receipt-ticket--in-card),
+.receipt-bin-uploader .receipt-ticket--zigzag:not(.receipt-ticket--in-card) {
+  @include flat-edge;
+}
+
 // Placeholder cards while files upload (see uploading_controller.js). On a
 // transaction page they sit in the gallery grid beside the real cards, outside
 // the receipts list; in the Receipt Bin they lead its list, styled by it.
 .receipts-gallery > .receipt--uploading {
   max-width: none;
-  margin: 0;
+  margin: 0 0 var(--tooth, 0px);
 }
 
 .receipt.receipt--card .receipt__skeleton {
