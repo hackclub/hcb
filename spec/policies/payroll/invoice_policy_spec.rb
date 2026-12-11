@@ -51,5 +51,52 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       expect(policy.approve?).to eq(false)
       expect(policy.reject?).to eq(false)
     end
+
+    it "is denied for the person the payee was invited as, even before they join its legal entity" do
+      organizer.update!(email: payee.email)
+
+      policy = described_class.new(organizer, invoice)
+      expect(policy.approve?).to eq(false)
+      expect(policy.reject?).to eq(false)
+      expect(policy.on_behalf?).to eq(false)
+    end
+  end
+
+  describe "#show?" do
+    def role_on_event(role)
+      create(:user).tap { |user| create(:organizer_position, user:, event:, role:) }
+    end
+
+    it "is allowed for anyone who can see the contractor's page" do
+      [organizer, role_on_event(:reader), role_on_event(:member), create(:user, access_level: :auditor), create(:user, access_level: :admin)].each do |user|
+        expect(described_class.new(user, invoice).show?).to eq(true), "expected #{user.access_level} user to see the invoice"
+      end
+    end
+
+    it "is denied for outsiders, signed-out visitors, and contractors outside the organization" do
+      contractor = create(:user)
+      create(:legal_entity_user, legal_entity:, user: contractor)
+
+      [create(:user), nil, contractor].each do |user|
+        expect(described_class.new(user, invoice).show?).to eq(false)
+      end
+    end
+  end
+
+  describe "#cancel?" do
+    it "is allowed for the contractor, even after the position ends" do
+      create(:legal_entity_user, legal_entity:, user: contractor = create(:user))
+      position.update_column(:aasm_state, "terminated")
+
+      expect(described_class.new(contractor, invoice).cancel?).to eq(true)
+    end
+
+    it "is denied for an organizer who can review the position" do
+      expect(described_class.new(organizer, invoice).cancel?).to eq(false)
+    end
+
+    it "is denied for a user with no relation to the position" do
+      expect(described_class.new(create(:user), invoice).cancel?).to eq(false)
+    end
   end
 end

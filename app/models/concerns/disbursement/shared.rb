@@ -112,8 +112,6 @@ class Disbursement
           :info
         elsif errored?
           :error
-        elsif reviewing?
-          :muted
         else
           :info
         end

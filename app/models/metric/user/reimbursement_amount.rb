@@ -28,8 +28,16 @@ class Metric
     class ReimbursementAmount < Metric
       include Subject
 
+      # In US dollars: what left the organization for each report paid this
+      # year. A report's own amount is in the currency its expenses were
+      # submitted in (rupiah, pesos, euros...), so adding those up as dollars
+      # showed someone reimbursed $800 in rupiah as $13.9 million. Reimbursing
+      # a report converts it at its conversion rate into a payout holding, so
+      # sum those instead. For dollar reports the two are the same.
       def calculate
-        user.reimbursement_reports.reimbursed.sum(&:amount_cents)
+        reports = user.reimbursement_reports.reimbursed.where("EXTRACT(YEAR FROM reimbursed_at) = ?", Metric.year)
+
+        ::Reimbursement::PayoutHolding.where(report: reports).sum(:amount_cents)
       end
 
     end

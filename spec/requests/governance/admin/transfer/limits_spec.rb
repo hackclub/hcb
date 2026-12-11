@@ -35,4 +35,17 @@ RSpec.describe "POST /users/:id/update_admin_transfer_limit", type: :request do
 
     expect(limit.reload.amount_cents).to eq(1_000_00)
   end
+
+  describe "GET /users/:id/admin_transfer_limit_history" do
+    it "shows who set each limit as a user mention", versioning: true do
+      sign_in_with(create(:user_session, user: superadmin, expiration_at: 1.hour.from_now))
+      post "/users/#{admin.id}/update_admin_transfer_limit", params: { limit_amount: "5000" }
+
+      get "/users/#{admin.id}/admin_transfer_limit_history"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("$5,000.00")
+      expect(Capybara.string(response.body)).to have_css(".mention", text: superadmin.initial_name)
+    end
+  end
 end

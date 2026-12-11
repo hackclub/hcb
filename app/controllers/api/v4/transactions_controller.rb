@@ -126,7 +126,16 @@ module Api
 
       def index_from_ledger
         limit = pagination_limit
-        items = ledger_query.execute(ledgers: [@event.ledger]).where.associated(:hcb_code)
+        items = ledger_query.execute(
+          ledgers: [@event.ledger],
+          preloads: [{
+            hcb_code: [
+              :event, :tags,
+              { canonical_transactions: :canonical_event_mapping },
+              { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
+            ]
+          }]
+        ).where.associated(:hcb_code)
         @total_count = items.unscope(:order).count
 
         if params[:after].present?
@@ -140,11 +149,7 @@ module Api
           )
         end
 
-        page = items.preload(hcb_code: [
-                               :event, :tags,
-                               { canonical_transactions: :canonical_event_mapping },
-                               { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
-                             ]).limit(limit + 1).to_a
+        page = items.limit(limit + 1).to_a
         @has_more = page.size > limit
         @transactions = page.first(limit)
       end
@@ -191,13 +196,7 @@ module Api
 
         query << { category: { "$eq": f[:category] } } if f[:category].present?
         query << { merchant: { "$eq": f[:merchant] } } if f[:merchant].present?
-        if SetLedgerFilters::TYPE_PREDICATES.key?(params[:type])
-          query << { linked_object_type: SetLedgerFilters::TYPE_PREDICATES[params[:type]] }
-        elsif params[:type] == "refund"
-          # Ledger has no refund flag; approximate as an incoming card charge.
-          query << { linked_object_type: { "$eq": "CardCharge" } }
-          query << { amount_cents: { "$gt": 0 } }
-        end
+        query << { linked_object_type: SetLedgerFilters::TYPE_PREDICATES[params[:type]] } if SetLedgerFilters::TYPE_PREDICATES.key?(params[:type])
 
         query << SetLedgerFilters::VISIBLE
         Ledger::Query.new({ "$and": query })

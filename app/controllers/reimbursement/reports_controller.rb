@@ -309,7 +309,7 @@ module Reimbursement
               approved_at: Time.now
             )
           end
-          @report.mark_reimbursement_approved!
+          @report.mark_reimbursement_approved!(approved_by: current_user)
         end
         flash[:success] = "Reimbursement has been approved; the team & report creator will be notified."
       rescue => e
@@ -377,7 +377,7 @@ module Reimbursement
       authorize @report
 
       begin
-        @report.expenses.pending.each do |expense|
+        @report.expenses.pending.includes(:tasks).find_each do |expense|
           expense.mark_approved!(current_user)
         end
         @report.mark_reimbursement_requested!
@@ -396,10 +396,39 @@ module Reimbursement
       authorize @report
 
       begin
-        @report.mark_rejected!
+        @report.mark_rejected!(rejected_by: current_user)
         flash[:success] = "Rejected & closed the report; no further changes can be made."
       rescue => e
         flash[:error] = e.message
+      end
+
+      redirect_to @report
+    end
+
+    def retry
+      authorize @report
+      return unless enforce_sudo_mode
+
+      payout_holding = @report.payout_holding
+      if payout_holding.nil?
+        flash[:error] = "Retry is only available for failed payouts."
+        return redirect_to @report
+      end
+
+      # The holding's state is checked under its lock: a double-click, a
+      # reversal, or the user resaving their payout settings (which also
+      # settles failed holdings) can transition it between the check and
+      # `mark_settled!`, and a stale check would raise AASM::InvalidTransition.
+      error = payout_holding.with_lock do
+        message = payout_retry_error(payout_holding)
+        payout_holding.mark_settled! if message.nil?
+        message
+      end
+
+      if error
+        flash[:error] = error
+      else
+        flash[:success] = "Retried the payout; it will be sent again on the next nightly payout run."
       end
 
       redirect_to @report
@@ -413,7 +442,7 @@ module Reimbursement
         flash[:error] = "This report can't be reversed yet."
       else
         begin
-          @report.payout_holding.reverse!
+          @report.payout_holding.reverse!(reversed_by: current_user)
           flash[:success] = "Reversed the report."
         rescue => e
           flash[:error] = e.message
@@ -470,6 +499,21 @@ module Reimbursement
     end
 
     private
+
+    # Returns why the payout can't be retried, or nil when it can. The
+    # non-Wise reasons mirror Reimbursement::Report#retryable?; the Wise
+    # exclusion is deliberately kept out of `retryable?` (see the note there).
+    def payout_retry_error(payout_holding)
+      payout_method = @report.payout_method
+
+      return "Retry is only available for failed payouts." unless payout_holding.failed?
+      return "Retry is unavailable because there is no payout method on file." if payout_method.blank?
+      return "Retry is unavailable because the payout method is unsupported; the payout information must be updated." if payout_method.unsupported?
+      return "Retry is unavailable because the payout method was removed; the payout information must be updated." if payout_method.archived?
+      return "Wise payouts can't be retried from here yet; use the \"Process transfer\" form to send the Wise transfer instead." if payout_method.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer)
+
+      nil
+    end
 
     def set_report_user_and_event
       @report = Reimbursement::Report.find(params[:report_id] || params[:id])

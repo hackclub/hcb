@@ -28,17 +28,18 @@ RSpec.describe ReceiptsController do
 
     it "doesn't send the re-rendered no/lost link back to the upload endpoint" do
       create_session(create(:user, :make_admin), verified: true)
-      hcb_code = create(:canonical_pending_transaction).local_hcb_code
+      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
 
       post(:create, params: {
              receiptable_type: "Ledger::Item",
-             receiptable_id: hcb_code.ledger_item.id,
+             receiptable_id: ledger_item.id,
              upload_method: "transaction_page",
              file: [fixture_file_upload("receipt.png", "image/png")]
            }, format: :turbo_stream)
 
       expect(response.body).to include("No/lost receipt?")
-      expect(response.body).not_to include("return_to")
+      link = Nokogiri::HTML5.fragment(response.body).at_css('a[href*="lost_receipt"]')
+      expect(link["href"]).to eq(receiptable_lost_receipt_path(receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id))
     end
 
     it "streams the new receipt count into the item's ledger row" do
@@ -56,6 +57,68 @@ RSpec.describe ReceiptsController do
       stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='badges_ledger_item_#{ledger_item.id}']")
       expect(stream["action"]).to eq("replace")
       expect(stream.inner_html).to include('aria-label="1 receipt"')
+    end
+
+    it "renders a dropped receipt in the popover opened from an organization ledger" do
+      create_session(create(:user, :make_admin), verified: true)
+      event = create(:event)
+      charge = create(:raw_pending_stripe_transaction, amount_cents: -1000)
+      hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000, raw_pending_stripe_transaction: charge).local_hcb_code
+      ledger_item = hcb_code.ledger_item
+      request.headers["Referer"] = event_transactions_url(event, popover: hcb_code_path(hcb_code))
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_popover_drag_and_drop",
+             popover: "HcbCode:#{hcb_code.hashid}",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      fragment = Nokogiri::HTML5.fragment(response.body)
+      list_id = ActionView::RecordIdentifier.dom_id(hcb_code, :popover_receipts_list)
+      list_stream = fragment.at_css("turbo-stream[action='replace'][target='#{list_id}']")
+      expect(list_stream&.at_css("ul##{list_id} [data-receipt-id='#{ledger_item.reload.receipts.sole.id}']")&.text).to include("receipt.png")
+      banner_id = ActionView::RecordIdentifier.dom_id(hcb_code, :popover_stripe_card_receipts)
+      expect(fragment.at_css("turbo-stream[action='replace'][target='#{banner_id}'] p##{banner_id}")&.text&.squish).to eq("1 receipt added")
+      expect(fragment.css("turbo-stream[target*='receipts_list']").size).to eq(1)
+      expect(fragment.at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form'] input[name='popover']")&.[]("value")).to eq("HcbCode:#{hcb_code.hashid}")
+    end
+
+    it "renders a dropped receipt in a Stripe refund's popover" do
+      create_session(create(:user, :make_admin), verified: true)
+      hcb_code = create(:canonical_pending_transaction).local_hcb_code
+      ledger_item = hcb_code.ledger_item
+      allow_any_instance_of(HcbCode).to receive(:stripe_refund?).and_return(true)
+      request.headers["Referer"] = hcb_code_url(create(:canonical_pending_transaction).local_hcb_code)
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_popover_drag_and_drop",
+             popover: "HcbCode:#{hcb_code.hashid}",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      list_id = ActionView::RecordIdentifier.dom_id(hcb_code, :popover_receipts_list)
+      list_stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[action='replace'][target='#{list_id}']")
+      expect(list_stream&.at_css("ul##{list_id} [data-receipt-id='#{ledger_item.reload.receipts.sole.id}']")).to be_present
+    end
+
+    it "keeps receipt bin linking on the popover form of a ledger item with no HCB code" do
+      create_session(create(:user, :make_admin), verified: true)
+      ledger_item = create(:ledger_item)
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_popover_drag_and_drop",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      form_stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")
+      expect(form_stream&.at_css("a[data-modal^='link_receipt_#{ActionView::RecordIdentifier.dom_id(ledger_item)}']")).to be_present
+      expect(form_stream&.at_css("input[name='popover']")&.[]("value")).to be_blank
     end
   end
 

@@ -15,7 +15,7 @@
 #  rejected_at                         :datetime
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
-#  transfer_type                       :string
+#  transfer_type                       :string           not null
 #  created_at                          :datetime         not null
 #  updated_at                          :datetime         not null
 #  destination_ledger_id               :bigint           not null
@@ -41,6 +41,7 @@
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
 #  index_disbursements_on_source_subledger_id                  (source_subledger_id)
 #  index_disbursements_on_source_transaction_category_id       (source_transaction_category_id)
+#  index_disbursements_on_updated_at                           (updated_at)
 #
 # Foreign Keys
 #

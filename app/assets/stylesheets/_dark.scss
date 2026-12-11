@@ -14,6 +14,7 @@ html[data-dark='true'] {
     --bg-color: var(--dark);
     --muted-text: #{map-get($palette, muted)};
     --muted-text-hover: #{darken(map-get($palette, muted), 10%)};
+    --table-border: rgba(255, 255, 255, 0.125);
     --shadow-border: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
     --shadow-sm: 0 2px 2px rgba(0, 0, 0, 0.04);
     --shadow-border-sm: var(--shadow-border), var(--shadow-sm);
@@ -135,7 +136,7 @@ html[data-dark='true'] {
     .input,
     select,
     textarea {
-      background: $dark;
+      background-color: $dark;
       border-color: $dark;
     }
   }
@@ -194,7 +195,7 @@ html[data-dark='true'] {
     .input,
     select,
     textarea {
-      background: $dark;
+      background-color: $dark;
       border-color: $dark;
       &:focus-within {
         border-color: map-get($palette, info);
@@ -341,12 +342,12 @@ html[data-dark='true'] {
     }
   }
   .filterbar__item:hover,
-  .filterbar__item:focus {
-    outline: none;
+  .filterbar__item:focus-visible {
     background-color: $darkless;
     color: map-get($palette, muted);
   }
 
+  .filterbar__item[aria-current='page'],
   .filterbar__item[aria-selected='true'] {
     background-color: $darkless;
     color: map-get($palette, smoke);

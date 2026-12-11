@@ -1,6 +1,6 @@
 <% report = @commentable %>
 
-<%= @comment.user.name %> <%= @comment.action_text %> on <i><%= report.name %></i> in <i><%= report.event.name %></i>:
+<%= @comment.user.name %> <%= @comment.action_text %> on <i><%= report.name %></i><% if report.event %> in <i><%= report.event.name %></i><% end %>:
 
 <blockquote><%= MarkdownService.instance.render(@comment.content, record: @comment, location: :email) %></blockquote>
 
