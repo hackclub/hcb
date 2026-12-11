@@ -37,8 +37,11 @@ class CommentsController < ApplicationController
   end
 
   def update
-    @comment.assign_attributes(comment_params)
     authorize @comment
+
+    @comment.assign_attributes(comment_update_params)
+
+    authorize @comment, :set_admin_only? if @comment.admin_only_changed?
 
     if @comment.save
       flash[:success] = "Comment successfully updated"
@@ -92,10 +95,15 @@ class CommentsController < ApplicationController
     params.require(:comment).permit(:content, :file, :admin_only)
   end
 
+  # Attachments can't be changed once a comment is posted (same as the v4 API)
+  def comment_update_params
+    params.require(:comment).permit(:content, :admin_only)
+  end
+
   COMMENTABLE_TYPE_MAP = [AchTransfer, Disbursement, EmburseCardRequest, EmburseTransaction,
                           EmburseTransfer, Event, GSuite, HcbCode, Api::Models::CardCharge,
                           OrganizerPositionDeletionRequest, User, Reimbursement::Report, CardGrant,
-                          Ledger::Item, Payment].index_by(&:to_s).freeze
+                          Ledger::Item, Payment, Payroll::Invoice].index_by(&:to_s).freeze
 
   # Given a route "/transactions/25/comments", this method sets @commentable to
   # Transaction with ID 25

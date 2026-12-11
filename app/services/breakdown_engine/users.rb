@@ -2,36 +2,31 @@
 
 module BreakdownEngine
   class Users
-    def initialize(event, show_all: false, start_date: nil, end_date: Time.now)
+    def initialize(event, start_date: nil, end_date: Time.now)
       @event = event
-      @show_all = show_all
       @start_date = start_date
       @end_date = end_date
     end
 
+    # Card spending by each of the organization's team members: a card
+    # charge's author is the user who holds the card.
     def run
-      users = @event.organizer_positions.includes(:user)
-                    .each_with_object([]) do |position, array|
-        amount = @event.canonical_transactions
-                       .stripe_transaction
-                       .joins("JOIN stripe_cardholders ON raw_stripe_transactions.stripe_transaction->>'cardholder' = stripe_cardholders.stripe_id")
-                       .where({
-                         stripe_cardholders: {
-                           user_id: position.user.id
-                         },
-                         raw_stripe_transactions: @start_date.present? || @end_date.present? ? { created_at: @start_date..@end_date } : nil
-                       }.compact)
-                       .sum(:amount_cents).to_f / 100 * -1
+      positions = @event.organizer_positions.includes(:user).index_by(&:user_id)
 
-        next unless !@show_all && amount > 0
+      amounts = BreakdownEngine.card_charge_items(@event, start_date: @start_date, end_date: @end_date)
+                               .where(author_id: positions.keys)
+                               .group(:author_id)
+                               .sum("ledger_items.amount_cents")
 
-        array << { name: position.user.initial_name, truncated: position.user.initial_name, value: amount, position: }
+      users = amounts.filter_map do |user_id, amount_cents|
+        amount = -amount_cents.to_f / 100
+        next unless amount > 0
+
+        position = positions[user_id]
+        { name: position.user.initial_name, truncated: position.user.initial_name, value: amount, position: }
       end
 
-      # Sort by amount in descending order
       users.sort_by! { |user| -user[:value] }
-
-      # Limit to top 11 users
       users.first(11)
     end
 

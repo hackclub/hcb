@@ -68,7 +68,7 @@
       <th>Raised (Last Year)</th>
       <th>Country</th>
       <th>Status</th>
-      <th>Active teenagers</th>
+      <th class="text-right">Active teenagers</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -120,8 +120,8 @@
             <% end %>
           <% end %>
         </td>
-        <td>
-          <%= event.users.active_teenager.count %>
+        <td class="text-right">
+          <%= @active_teenager_counts[event.id] || 0 %>
         </td>
         <td>
           <%= link_to "Process", event_process_admin_path(event) if event.pending? || event.unapproved? %>

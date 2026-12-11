@@ -17,6 +17,7 @@
 #  session_token_ciphertext :text
 #  signed_out_at            :datetime
 #  timezone                 :string
+#  user_agent               :text
 #  verified                 :boolean          default(FALSE), not null
 #  created_at               :datetime         not null
 #  updated_at               :datetime         not null
@@ -26,10 +27,11 @@
 #
 # Indexes
 #
-#  index_user_sessions_on_impersonated_by_id      (impersonated_by_id)
-#  index_user_sessions_on_session_token_bidx      (session_token_bidx)
-#  index_user_sessions_on_user_id                 (user_id)
-#  index_user_sessions_on_webauthn_credential_id  (webauthn_credential_id)
+#  index_user_sessions_on_impersonated_by_id             (impersonated_by_id)
+#  index_user_sessions_on_last_seen_at_non_impersonated  (last_seen_at) WHERE ((last_seen_at IS NOT NULL) AND (impersonated_by_id IS NULL))
+#  index_user_sessions_on_session_token_bidx             (session_token_bidx)
+#  index_user_sessions_on_user_id                        (user_id)
+#  index_user_sessions_on_webauthn_credential_id         (webauthn_credential_id)
 #
 # Foreign Keys
 #
@@ -38,7 +40,7 @@
 #
 class User
   class Session < ApplicationRecord
-    has_paper_trail skip: [:session_token, :ip, :longitude, :latitude] # session_token ciphertext columns will still be tracked
+    has_paper_trail skip: [:session_token, :ip, :longitude, :latitude, :user_agent] # session_token ciphertext columns will still be tracked
     has_encrypted :session_token
     blind_index :session_token
 
@@ -133,6 +135,7 @@ class User
         ip: nil,
         latitude: nil,
         longitude: nil,
+        user_agent: nil,
       )
     end
 

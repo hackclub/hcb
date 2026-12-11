@@ -45,6 +45,7 @@
 #  index_users_on_discord_id  (discord_id) UNIQUE
 #  index_users_on_email       (email) UNIQUE
 #  index_users_on_slug        (slug) UNIQUE
+#  index_users_on_updated_at  (updated_at)
 #
 class User < ApplicationRecord
   has_paper_trail skip: [:birthday] # ciphertext columns will still be tracked
@@ -74,6 +75,8 @@ class User < ApplicationRecord
 
   friendly_id :slug_candidates, use: :slugged
   scope :admin, -> { where(access_level: [:admin, :superadmin]) }
+  # Everyone User#auditor? is true for, pretend_is_not_admin aside.
+  scope :auditor, -> { where(access_level: [:auditor, :admin, :superadmin]) }
 
   enum :receipt_report_option, {
     none: 0,
@@ -827,7 +830,14 @@ class User < ApplicationRecord
   end
 
   def second_factor_present_for_2fa
-    if use_two_factor_authentication? && !phone_number_verified? && !totp.present? && webauthn_credentials.none?
+    return unless use_two_factor_authentication?
+    return if totp.present? || webauthn_credentials.any?
+
+    # on_phone_number_update marks a changed phone number as unverified after
+    # validation, so a changed number can't count as the second factor.
+    if persisted? && phone_number_changed? && phone_number_verified_was
+      errors.add(:phone_number, "can't be changed while it's your only second authentication factor. Add another factor or disable two-factor authentication first.")
+    elsif !phone_number_verified?
       errors.add(:use_two_factor_authentication, "can not be enabled without a second authentication factor")
     end
   end

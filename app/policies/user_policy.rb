@@ -69,6 +69,10 @@ class UserPolicy < ApplicationPolicy
     user.auditor? || (record == user && user.admin_override_pretend?)
   end
 
+  def audit_log?
+    user.auditor?
+  end
+
   def admin_details?
     user.auditor?
   end
@@ -106,6 +110,10 @@ class UserPolicy < ApplicationPolicy
   end
 
   def admin_details_missing_receipts?
+    admin_details?
+  end
+
+  def admin_details_payments?
     admin_details?
   end
 
@@ -166,6 +174,10 @@ class UserPolicy < ApplicationPolicy
   end
 
   def suppress_card_locking?
+    user.admin?
+  end
+
+  def clear_card_locking_suppression?
     user.admin?
   end
 

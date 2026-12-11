@@ -43,7 +43,7 @@ class StaticPagesController < ApplicationController
     @invite_requests = @service.invite_requests
     @applications = @service.applications
 
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    if viewing_all_activities?
       @activities = PublicActivity::Activity.all.order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
       @activities = PublicActivity::Activity.for_user(current_user).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
@@ -74,12 +74,6 @@ class StaticPagesController < ApplicationController
   end
 
   def branding
-    @logos = [
-      { name: "Original Light", criteria: "For white or light colored backgrounds.", background: "smoke" },
-      { name: "Original Dark", criteria: "For black or dark colored backgrounds.", background: "black" },
-      { name: "Outlined Black", criteria: "For white or light colored backgrounds.", background: "snow" },
-      { name: "Outlined White", criteria: "For black or dark colored backgrounds.", background: "black" }
-    ]
     @icons = [
       { name: "Icon Original", criteria: "The original HCB logo.", background: "smoke" },
       { name: "Icon Dark", criteria: "HCB logo in dark mode.", background: "black" }
