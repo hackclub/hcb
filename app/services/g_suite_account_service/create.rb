@@ -3,9 +3,10 @@
 module GSuiteAccountService
   class Create
     def initialize(g_suite:, current_user:,
-                   backup_email:, address:, first_name:, last_name:)
+                   backup_email:, address:, first_name:, last_name:, remote_org_unit: nil)
       @g_suite = g_suite
       @current_user = current_user
+      @remote_org_unit = remote_org_unit
 
       @backup_email = backup_email
       @address = address
