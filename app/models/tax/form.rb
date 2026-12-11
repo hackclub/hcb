@@ -50,7 +50,7 @@ module Tax
 
     set_public_id_prefix :tfm
     acts_as_paranoid
-    has_paper_trail skip: [:signing_url, :migrated_signing_url]
+    has_paper_trail skip: [:signing_url]
 
     has_encrypted :signing_url
 
