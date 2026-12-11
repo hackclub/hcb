@@ -86,6 +86,12 @@ class RawColumnTransaction < ApplicationRecord
     column_transaction["transaction_id"]
   end
 
+  def ach_company_id
+    return unless transaction_id&.start_with?("acht")
+
+    Rails.cache.fetch([self, "ach_company_id"], skip_nil: true) { remote_object&.dig("company_id") }
+  end
+
   # Column's transfer object for this transaction. This is a live API call, so
   # it is memoized per instance; callers should read it once rather than per
   # field. Failed lookups return nil.
