@@ -75,12 +75,11 @@
       <table>
         <thead>
           <tr>
-            <th>Status</th>
-            <th>Name</th>
-            <th>Period</th>
-            <% if show_details %><th>Rate</th><% end %>
-            <th>Purpose</th>
-            <% if show_details %><th class="text-right">Total paid</th><% end %>
+            <% @table_columns.each do |column| %>
+              <th class="<%= "text-right" if column[:right] %>">
+                <%= render "events/sort_table_header", sort: column[:key], display: column[:display], right: column[:right] %>
+              </th>
+            <% end %>
           </tr>
         </thead>
 

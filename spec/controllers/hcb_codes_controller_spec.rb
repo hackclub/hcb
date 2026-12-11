@@ -6,6 +6,21 @@ RSpec.describe HcbCodesController, type: :controller do
   include SessionSupport
   render_views
 
+  describe "GET #attach_receipt" do
+    it "links to the lost receipt form on the signed upload page" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+
+      secret = hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day)
+      get :attach_receipt, params: { id: hcb_code.hashid, s: secret }
+
+      expect(response).to be_successful
+      link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
+      expect(link["href"]).to include("s=#{secret}")
+    end
+  end
+
   describe "GET #show" do
     let(:event) {
       event = create(:event)
@@ -207,6 +222,54 @@ RSpec.describe HcbCodesController, type: :controller do
     end
   end
 
+  describe "Reverse transfer button" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+
+    before { create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
+
+    it "is shown to an admin on a deposited transfer" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include(%(action="#{reverse_ach_transfer_path(ach_transfer)}"))
+      expect(response.body).to include("Duplicate of another transfer")
+    end
+
+    it "is hidden from an auditor" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+    end
+
+    it "is hidden while the transfer is in transit" do
+      ach_transfer.update!(aasm_state: :in_transit)
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+    end
+
+    it "links to the reversal once one was sent" do
+      ach_transfer.update!(reversal_column_id: "acht_reversal")
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+      expect(response.body).to include("https://dashboard.column.com/app/transfers/edit/ach/acht_reversal")
+      expect(response.body).to include("reversal sent to Column")
+    end
+  end
+
   describe "Process button" do
     let(:event) { create(:event, :with_positive_balance) }
     let(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :manager) } }
@@ -268,6 +331,37 @@ RSpec.describe HcbCodesController, type: :controller do
       let(:process_path) { paypal_transfer_process_admin_path(transfer) }
 
       it_behaves_like "a Process button for staff"
+    end
+  end
+
+  describe "wire tracking link" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:member) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :reader) } }
+    let(:wire) do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      create(:wire, :approved, event:, user: member, column_id: "iwire_123")
+    end
+
+    it "lets organizers copy a link that opens the tracking page" do
+      create_session(member, verified: true)
+
+      get :show, params: { id: wire.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include("Tracking link")
+      link = Nokogiri::HTML(response.body).at_css("[data-clipboard-text-value*='/track?s=']")["data-clipboard-text-value"]
+      expect(Wire.find_signed(Rack::Utils.parse_query(URI(link).query)["s"], purpose: :tracking)).to eq(wire)
+    end
+
+    it "is hidden until the wire is sent" do
+      wire.update!(aasm_state: "pending", column_id: nil)
+      create_session(member, verified: true)
+
+      get :show, params: { id: wire.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include("Tracking link")
     end
   end
 

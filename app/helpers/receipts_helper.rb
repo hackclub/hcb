@@ -50,4 +50,15 @@ module ReceiptsHelper
     end
   end
 
+
+  # Banner text for a transaction marked no/lost. While its lost receipt
+  # statement's PDF is still being generated, says so and checks back for it.
+  def no_or_lost_receipt_label(receiptable)
+    # Just marked and the PDF isn't on the transaction yet. By the end of the window the job has attached it or given up and cleared the mark.
+    generating = receiptable.try(:marked_no_or_lost_receipt_at)&.after?(LostReceipt::Statement::PDF_GENERATION_WINDOW.ago) && !receiptable.receipts.lost_receipt_statement.exists?
+    return "Marked no/lost receipt" unless generating
+
+    tag.span("Generating lost receipt statement...", data: { controller: "reload" })
+  end
+
 end

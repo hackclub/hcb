@@ -16,7 +16,7 @@
       <% if policy(event).update? %>
         <%# This is intentionally outside of the menu component because Stimulus destroys components from the DOM when menus are closed %>
         <%= form.file_field :background_image, id: "event_background_image", class: "!hidden" %>
-        <div data-controller="menu" class="z-[1] event_settings__banner--edit rounded-md">
+        <div data-controller="menu" class="z-[1] event_settings__banner--edit">
           <button
             type="button"
             data-action="menu#toggle"
@@ -49,7 +49,7 @@
         <% if policy(event).update? %>
           <%# This is intentionally outside of the menu component because Stimulus destroys components from the DOM when menus are closed %>
           <%= form.file_field :logo, disabled:, id: "event_logo", class: "!hidden" %>
-          <div data-controller="menu" class="event_settings__logo--edit z-[1] rounded-md">
+          <div data-controller="menu" class="event_settings__logo--edit z-[1]">
             <button
               type="button"
               data-action="menu#toggle"
@@ -94,22 +94,20 @@
           <%= form.text_area :description, placeholder: "A short description of your organization’s goals.", disabled: %>
         </div>
       </div>
-      <div class="md:flex items-end">
-        <div class="float-left flex gap-3 items-start flex-1 max-w-xl mr-auto">
-          <%= inline_icon "info", size: 24, class: "muted" %>
-          <p class="h5 muted m0">
-            Your logo is displayed on the
-            <%= link_to "donation page",
-              event.donation_page_available? ? start_donation_donations_path(event) : { tab: "donations" },
-              target: event.donation_page_available? ? "_blank" : nil %>
-            and your
-            <%= link_to "public reimbursement page",
-              event.public_reimbursement_page_available? ? reimbursement_start_reimbursement_report_path(event) : { tab: "reimbursements" },
-              target: event.public_reimbursement_page_available? ? "_blank" : nil %>. Organization banners are visible on the homepage only.
-          </p>
-        </div>
-        <%= form.submit "Update", disabled:, class: "md:ml-3 mt-2 md:mt-0" %>
+      <div class="flex gap-3 items-start max-w-xl">
+        <%= inline_icon "info", size: 24, class: "muted" %>
+        <p class="h5 muted m0">
+          Your logo is displayed on the
+          <%= link_to "donation page",
+            event.donation_page_available? ? start_donation_donations_path(event) : { tab: "donations" },
+            target: event.donation_page_available? ? "_blank" : nil %>
+          and your
+          <%= link_to "public reimbursement page",
+            event.public_reimbursement_page_available? ? reimbursement_start_reimbursement_report_path(event) : { tab: "reimbursements" },
+            target: event.public_reimbursement_page_available? ? "_blank" : nil %>. Organization banners are visible on the homepage only.
+        </p>
       </div>
+      <%= form.submit "Update", disabled:, class: "mt-4" %>
     </div>
   </div>
 

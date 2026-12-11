@@ -141,7 +141,7 @@
     </div>
 
     <%= render "events/transfers/notify_recipient", form:, disabled: disabled %>
-    <%= render "events/transfers/attach_receipt", form:, disabled: disabled %>
+    <%= render "events/transfers/attach_receipt", form:, event: ach_transfer.event, disabled: %>
   </div>
   </div>
 

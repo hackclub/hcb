@@ -4,7 +4,6 @@ class StripeCardMailer < ApplicationMailer
   before_action :set_shared_variables
 
   def physical_card_ordered
-    @has_multiple_events = @user.events.size > 1
     @eta = @card.shipping_eta
 
     mail to: @recipient,

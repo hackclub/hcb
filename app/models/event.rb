@@ -54,6 +54,7 @@
 #  index_events_on_discord_guild_id     (discord_guild_id) UNIQUE
 #  index_events_on_parent_id            (parent_id)
 #  index_events_on_point_of_contact_id  (point_of_contact_id)
+#  index_events_on_updated_at           (updated_at)
 #
 # Foreign Keys
 #
@@ -152,7 +153,7 @@ class Event < ApplicationRecord
   # in order from self->parent->grandparent->...
   # We guarantee this order using SEARCH BREADTH FIRST https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-SEARCH
   def ancestor_ids
-    [id] + Event.connection.execute(<<-SQL).map { |row| row["id"] }
+    [id] + Event.connection.select_values(<<-SQL)
       WITH RECURSIVE parent_events AS (
         SELECT id, parent_id
         FROM events
@@ -498,7 +499,9 @@ class Event < ApplicationRecord
   has_many :fees
   has_many :bank_fees
 
-  has_many :tags, -> { includes(:hcb_codes) }
+  # Organizers order their tags by hand on the settings page (sort_index);
+  # tags that have never been dragged sort last, in creation order.
+  has_many :tags, -> { order(:sort_index, :id) }
   has_and_belongs_to_many :event_tags
 
   has_many :event_scoped_tags_events, class_name: "Event::ScopedTagsEvent", dependent: :destroy

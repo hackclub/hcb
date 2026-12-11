@@ -1,3 +1,5 @@
+<% title @item.pretty_title %>
+
 <% if @item.primary_ledger&.event.present? %>
   <% @event = @item.primary_ledger.event %>
   <%= render "events/nav" %>
@@ -107,7 +109,7 @@
       <% end %>
     <% end %>
 
-    <%= render "receipts/list_v2", receipts: @item.receipts, popover: (@frame && @item.hcb_code.present? ? "HcbCode:#{@item.hcb_code.hashid}" : nil), transaction_show_receipt_button: true, transaction_show_author_img: true %>
+    <%= render "receipts/list_v2", receipts: @item.receipts, list_id: (dom_id(@item.hcb_code || @item, :popover_receipts_list) if @frame), popover: (@frame && @item.hcb_code.present? ? "HcbCode:#{@item.hcb_code.hashid}" : nil), transaction_show_receipt_button: true, transaction_show_author_img: true %>
     <%= begin receipt_upload_form_config = {
           receiptable: @item,
           enable_linking: true,
@@ -116,7 +118,6 @@
           turbo: true
         }
               receipt_upload_form_config[:restricted_dropzone] = true if @frame
-              receipt_upload_form_config[:inline_linking] = true if @frame
               receipt_upload_form_config[:upload_method] = "transaction_popover" if @frame
               receipt_upload_form_config[:popover] = "HcbCode:#{@item.hcb_code.hashid}" if @frame && @item.hcb_code.present?
               render partial: "receipts/form_v3", locals: receipt_upload_form_config
