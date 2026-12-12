@@ -1,10 +1,13 @@
 <% title "Contractors" %>
 
 <%= form_with local: true, class: "card filter-form", url: admin_payroll_positions_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= form.select :state, Payroll::Position.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
     <%= render "admin/filters/actions", form: %>
+  </div>
+  <div class="filter-form__filters">
+    <%= form.select :state, Payroll::Position.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
+    <%= render "admin/filters/clear" %>
   </div>
 <% end %>
 

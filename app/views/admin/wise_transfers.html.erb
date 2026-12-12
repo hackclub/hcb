@@ -1,15 +1,18 @@
 <% title "Wise Transfers" %>
 
 <%= form_with local: true, class: "card filter-form", url: wise_transfers_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+  <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
     <%= form.collection_select(:status, WiseTransfer.aasm.states, :name, :human_name, { include_blank: "All statuses", selected: @status }) %>
     <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/clear" %>
   </div>
 <% end %>
 

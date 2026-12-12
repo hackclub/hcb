@@ -1,13 +1,16 @@
 <% title "Pending Ledger" %>
 
 <%= form_with local: true, class: "card filter-form", url: pending_ledger_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+  <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :unsettled, label: "Unsettled", checked: @unsettled %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/clear" %>
   </div>
 <% end %>
 

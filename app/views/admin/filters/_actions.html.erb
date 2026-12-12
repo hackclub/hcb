@@ -1,33 +1,46 @@
 <%#
-  The right-hand end of an admin filter bar: Clear, Export, and the submit
-  button. Pagination lives in the table's sticky `.table-footer`, not here. A filter bar is a GET form with the
-  "card filter-form" classes holding rows of controls, ending in this:
+  The submit button and Export for an admin filter bar. Right after the search
+  field, the submit button joins onto it as one control. Clear lives at the end
+  of the bar's last row (admin/filters/clear). Pagination lives in the table's
+  sticky `.table-footer`, not here.
 
-    render "admin/filters/actions", form:, export_count: @count
+  A filter bar is a GET form with the "card filter-form" classes. Put the
+  free-text search and this partial in a `filter-form__search` row, and every
+  other control in a `filter-form__filters` row below it (see
+  components/_admin_filters.scss):
 
-  The other controls live alongside this partial in admin/filters/ (field,
-  select, toggle, date_range, event, user). For page-specific buttons before
-  Search, render this as a layout and pass them in the block:
+    <div class="filter-form__search">
+      render "events/filters/search", form:
+      render "admin/filters/actions", form:, export_count: @count
+    </div>
+    <div class="filter-form__filters"> ...fields, selects... </div>
+    <div class="filter-form__filters filter-form__chips">
+      ...toggles...
+      render "admin/filters/clear"
+    </div>
+
+  Without a free-text search, end the `filter-form__filters` row with this
+  instead. The other controls live alongside this partial in admin/filters/
+  (field, select, toggle, date_range, event, user). For page-specific buttons
+  before Search, render this as a layout and pass them in the block:
 
     render layout: "admin/filters/actions", locals: { form: } do ... end
 %>
 <%# locals: (form:, label: "Search", export_count: nil, export_params: nil) %>
 <%# Searching keeps the page size picked from the footer's per-page menu. %>
 <%= hidden_field_tag :per, params[:per], id: nil if params[:per].present? %>
-<div class="flex flex-wrap items-center gap-2 ml-auto">
-  <% if request.query_parameters.except("page").any? %>
-    <%= link_to "Clear", request.path, class: "font-medium text-sm text-muted no-underline hover:text-blue focus:text-blue" %>
-  <% end %>
+<%= form.submit label, class: "btn bg-info filter-form__submit" %>
 
-  <% unless export_count.nil? %>
-    <% export_query = (export_params&.to_h || request.query_parameters).except("format", "page").to_query %>
-    <%= link_to "#{url_for(format: :csv, only_path: true)}?#{export_query}", class: "btn #{"disabled" if export_count.zero?}" do %>
-      <%= inline_icon "download", size: 20 %>
-      Export <%= pluralize export_count, "record" %>
+<% if !export_count.nil? || block_given? %>
+  <div class="filter-form__actions">
+    <% unless export_count.nil? %>
+      <% export_query = (export_params&.to_h || request.query_parameters).except("format", "page").to_query %>
+      <%= link_to "#{url_for(format: :csv, only_path: true)}?#{export_query}", class: "btn #{"disabled" if export_count.zero?}" do %>
+        <%= inline_icon "download", size: 20 %>
+        Export <%= pluralize export_count, "record" %>
+      <% end %>
     <% end %>
-  <% end %>
 
-  <%= yield %>
-
-  <%= form.submit label, class: "btn bg-info" %>
-</div>
+    <%= yield %>
+  </div>
+<% end %>

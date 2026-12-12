@@ -1,11 +1,14 @@
 <% title "Emails" %>
 
 <%= form_with local: true, class: "card filter-form", url: emails_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+  <div class="filter-form__filters">
     <%= form.text_field :to, value: params[:to], placeholder: "Email address (to)" %>
     <%= form.text_field :user_id, value: params[:user_id], placeholder: "User ID" %>
-    <%= render "admin/filters/actions", form: %>
+    <%= render "admin/filters/clear" %>
   </div>
 <% end %>
 

@@ -1,0 +1,7 @@
+<%# Ends an admin filter bar's last row; see admin/filters/actions. %>
+<% if request.query_parameters.except("page").any? %>
+  <%= link_to request.path, class: "filter-form__clear" do %>
+    <%= inline_icon "view-close", size: 16 %>
+    Clear filters
+  <% end %>
+<% end %>

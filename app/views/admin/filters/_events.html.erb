@@ -1,5 +1,6 @@
-<%# Organization filters, shared by the Organizations and Balances tables. Reads the filter values the controller sets (@transparent, @pending, ...). %>
-<%# locals: (form:, actions: true, export_count: nil) %>
+<%# Organization filters, shared by the Organizations and Balances tables. Reads the filter values the controller sets (@transparent, @pending, ...).
+    Render it as a layout: the block adds page-specific cells to the end of the grid. %>
+<%# locals: (form:) %>
 <div class="filter-form__grid">
   <%= render "admin/filters/select", form:, name: :transparent, label: "Transparent",
         choices: [["Both", "both"], ["Not transparent", "not_transparent"], ["Transparent", "transparent"]],
@@ -56,19 +57,16 @@
   <%= render "admin/filters/select", form:, name: :sort_by, label: "Sort by",
         choices: [["Balance ascending", "balance_asc"], ["Balance descending", "balance_desc"], ["Date descending", "date_desc"]],
         options: { selected: @sort_by } %>
+
+  <%= yield %>
 </div>
 
-<div class="flex flex-wrap items-center gap-2">
-  <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-1.5 px-2 rounded-md shadow-border bg-[rgba(200,200,200,0.08)]">
-    <span class="eyebrow m-0 pl-0.5 opacity-55">State</span>
-    <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: @pending %>
-    <%= render "admin/filters/toggle", form:, name: :unapproved, label: "Unapproved", checked: @unapproved %>
-    <%= render "admin/filters/toggle", form:, name: :approved, label: "Approved", checked: @approved %>
-    <%= render "admin/filters/toggle", form:, name: :rejected, label: "Rejected", checked: @rejected %>
-    <%= render "admin/filters/toggle", form:, name: :engaged, label: "Engaged only", checked: @engaged %>
-  </div>
-
-  <% if actions %>
-    <%= render "admin/filters/actions", form:, export_count: %>
-  <% end %>
+<div class="filter-form__filters filter-form__chips">
+  <span class="filter-form__label">State</span>
+  <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: @pending %>
+  <%= render "admin/filters/toggle", form:, name: :unapproved, label: "Unapproved", checked: @unapproved %>
+  <%= render "admin/filters/toggle", form:, name: :approved, label: "Approved", checked: @approved %>
+  <%= render "admin/filters/toggle", form:, name: :rejected, label: "Rejected", checked: @rejected %>
+  <%= render "admin/filters/toggle", form:, name: :engaged, label: "Engaged only", checked: @engaged %>
+  <%= render "admin/filters/clear" %>
 </div>
