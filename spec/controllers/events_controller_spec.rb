@@ -673,15 +673,18 @@ RSpec.describe EventsController do
     end
 
     it "saves where the donation page header image sits" do
-      patch(:update, params: { id: event.slug, event: { donation_header_image_focal_x: "12.5", donation_header_image_focal_y: "80", donation_header_image_zoom: "2.25" } })
+      patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "12.5", donation_header_image_focal_y: "80", donation_header_image_zoom: "2.25" } })
 
+      expect(response).to have_http_status(:no_content)
       expect(event.reload).to have_attributes(donation_header_image_focal_x: 12.5, donation_header_image_focal_y: 80.0, donation_header_image_zoom: 2.25)
+      expect(flash[:success]).to be_nil
     end
 
     it "refuses a header image position outside the image" do
-      patch(:update, params: { id: event.slug, event: { donation_header_image_focal_x: "101", donation_header_image_zoom: "0.5" } })
+      patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "101", donation_header_image_zoom: "0.5" } })
 
       expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to be_present
       expect(event.reload).to have_attributes(donation_header_image_focal_x: 50.0, donation_header_image_zoom: 1.0)
     end
   end
