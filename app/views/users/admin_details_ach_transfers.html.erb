@@ -16,7 +16,7 @@
             <td><%= render_money ach.amount %></td>
             <td><%= ach.payment_for %></td>
             <td class="text-right"><%= ach.scheduled_on %></td>
-            <td><%= link_to "View", ledger_item_path(ach.ledger_item), data: { turbo_frame: "_top" } %></td>
+            <td><%= pop_icon_to "external", ledger_item_path(ach.ledger_item), "aria-label": "View", data: { turbo_frame: "_top" } %></td>
           </tr>
         <% end %>
       </table>
