@@ -1,0 +1,97 @@
+<% title "Check ##{@check.id}" %>
+
+<% check = @check %>
+<% hcb_code = check.local_hcb_code %>
+<% state, state_badge = if check.pending?
+                          ["Pending review", "bg-pending"]
+                        elsif check.rejected?
+                          ["Rejected", "bg-error"]
+                        else
+                          [check.aasm.current_state.to_s.humanize, "bg-muted"]
+                        end %>
+
+<%= turbo_frame_tag(admin_process_frame_id(check)) do %>
+  <div class="fields flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:col-span-full">
+      <span class="text-[1.75rem] font-bold leading-[1.1] tabular-nums"><%= render_money check.amount %></span>
+      <span class="badge <%= state_badge %> ml-0"><%= state %></span>
+      <% if check.event.balance_available_v2_cents.negative? %>
+        <span class="badge bg-error ml-0">⚠️ Negative org balance</span>
+      <% end %>
+      <% if check.event.financially_frozen? %>
+        <span class="badge bg-error ml-0">❄️ Financially frozen</span>
+      <% end %>
+      <span class="flex-grow"></span>
+      <% transaction_popover = admin_popover_data_for(check) %>
+      <%= link_to ledger_item_path(check.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
+        <%= inline_icon "payment-transfer" %>
+        Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+      <% end %>
+    </div>
+
+    <div class="flex flex-col gap-4 min-w-0">
+      <section class="card flex flex-col gap-3.5 overflow-visible">
+        <h3 class="eyebrow m-0">Check</h3>
+
+        <div class="details m0">
+          <% organization = safe_join([link_to(check.event.name, check.event, target: "_top"), tag.span("balance #{render_money check.event.balance_available_v2_cents}", class: "muted")], " · ") %>
+          <%= render "admin/review_fact", label: "Organization", value: organization %>
+          <%= render "admin/review_fact", label: "Payee", value: check.recipient_name, copy: check.recipient_name %>
+          <% if check.recipient_company.present? %>
+            <%= render "admin/review_fact", label: "Company", value: check.recipient_company, copy: check.recipient_company %>
+          <% end %>
+          <%= render "admin/review_fact", label: "Address", value: check.address, copy: check.address %>
+          <%= render "admin/review_fact", label: "Payment for", value: check.payment_for %>
+          <% if check.payment.present? %>
+            <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: check }) %>
+          <% end %>
+          <%= render "admin/review_fact", label: "Memo", value: check.memo %>
+          <%= render "admin/review_fact", label: "Requested", value: format_datetime(check.created_at) %>
+
+          <% if check.employee_payment.present? %>
+            <%= render "admin/review_fact", label: "Employee", value: check.employee_payment.employee.user.name %>
+            <%= render "admin/review_fact", label: "Employee org", value: check.employee_payment.employee.event.name %>
+          <% end %>
+        </div>
+      </section>
+
+      <div class="card overflow-visible">
+        <%= render "governance/admin/transfer/approval_attempts/history", transfer: check %>
+      </div>
+
+      <%= render "admin/review_receipts", hcb_code: %>
+    </div>
+
+    <div class="flex flex-col gap-4 min-w-0">
+      <% if check.pending? %>
+        <section class="card flex flex-col gap-3.5 overflow-visible">
+          <h3 class="eyebrow m-0">Approve</h3>
+
+          <div class="field">
+            <label class="bold">Transaction category</label>
+            <%= render partial: "hcb_codes/transaction_category_form", locals: { model: hcb_code.ct || hcb_code.pt, admin_context: true } %>
+          </div>
+
+          <%= form_with(model: false, local: true, url: approve_increase_check_path(check), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
+            <% if check.payment.present? %>
+              <%= render partial: "payments/classification_input", locals: { form:, classification: check.payment.classification } %>
+            <% end %>
+
+            <div>
+              <%= button_tag "💸 Approve and send", name: nil, class: "btn bg-success",
+                    data: { turbo_confirm: "Are you sure you want to send this check?" } %>
+            </div>
+          <% end %>
+        </section>
+
+        <%= render "admin/review_reject", url: reject_increase_check_path(check), noun: "check" %>
+      <% else %>
+        <section class="card flex flex-col gap-3.5 overflow-visible">
+          <p class="m0">
+            This check has been <strong><%= check.aasm.current_state.to_s.humanize(capitalize: false) %></strong> by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %> — there's nothing to process.
+          </p>
+        </section>
+      <% end %>
+    </div>
+  </div>
+<% end %>

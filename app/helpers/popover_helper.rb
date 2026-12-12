@@ -5,12 +5,13 @@ module PopoverHelper
   #
   # Usage in views:
   #   link_to "Label", href, data: popover_data(title: "...", src: "/path", ...)
-  def popover_data(title:, src:, frame_id:, state_url:, external_link: nil, state_title: nil, size: nil, subtitle: nil)
+  def popover_data(title:, src:, frame_id:, state_url:, external_link: nil, state_title: nil, size: nil, subtitle: nil, subtitle_url: nil)
     {
       turbo_frame: "_top",
       modal: "shared_popover",
       popover_title: title,
       popover_subtitle: subtitle,
+      popover_subtitle_url: subtitle_url,
       popover_src: src,
       popover_frame_id: frame_id,
       popover_state_url: state_url,
@@ -116,6 +117,68 @@ module PopoverHelper
     )
   end
 
+  # The admin "Process" screens. Each one renders itself as a bare turbo frame
+  # when requested inside the popover (see `render(layout: !turbo_frame_request?)`),
+  # and still works as a full page — which is what the popover's pop-out link
+  # goes to.
+  # Each transfer type an admin can review in a popover: what to call it, and
+  # the route helper for its process screen. Add a type here to give its table
+  # rows a Process popover.
+  ADMIN_PROCESS_SCREENS = {
+    "AchTransfer"    => { label: "ACH transfer", path: :ach_start_approval_admin_path },
+    "Wire"           => { label: "Wire", path: :wire_process_admin_path },
+    "WiseTransfer"   => { label: "Wise transfer", path: :wise_transfer_process_admin_path },
+    "PaypalTransfer" => { label: "PayPal transfer", path: :paypal_transfer_process_admin_path },
+    "IncreaseCheck"  => { label: "Check", path: :increase_check_process_admin_path },
+    "Disbursement"   => { label: "Disbursement", path: :disbursement_process_admin_path },
+    "Invoice"        => { label: "Invoice", path: :invoice_process_admin_path },
+  }.freeze
+  private_constant :ADMIN_PROCESS_SCREENS
+
+  def admin_process_popover_data(transfer)
+    return {} unless admin_popovers_enabled?
+
+    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+    return {} if screen.nil?
+
+    path = admin_process_path(transfer)
+
+    popover_data(
+      title: "#{screen[:label]} ##{transfer.id} · #{admin_process_amount(transfer)}",
+      subtitle: admin_popover_subtitle(transfer),
+      subtitle_url: admin_popover_subtitle_url(transfer),
+      src: path,
+      frame_id: admin_process_frame_id(transfer),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  # Wires and Wise transfers carry their own currency; everything else is USD.
+  # Mirrors how the index tables format these amounts.
+  def admin_process_amount(record)
+    case record
+    when ::Wire, ::WiseTransfer
+      Money.from_cents(record.amount_cents, record.currency).format
+    when ::Invoice
+      render_money(record.item_amount)
+    else
+      render_money(record.amount)
+    end
+  end
+
+  # Also used by the process views themselves, so the frame they render always
+  # matches the one the popover creates for it.
+  def admin_process_frame_id(transfer)
+    "#{transfer.class.name.underscore}_process_#{transfer.id}"
+  end
+
+  def admin_process_path(transfer)
+    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+    public_send(screen[:path], transfer) if screen
+  end
+
   def legal_entity_popover_data(legal_entity)
     popover_data(
       title: "Payment information for #{legal_entity.name.presence || legal_entity.display_name}",
@@ -161,7 +224,10 @@ module PopoverHelper
 
     return data if data.empty?
 
-    data.merge(popover_subtitle: admin_popover_subtitle(record)).compact
+    data.merge(
+      popover_subtitle: admin_popover_subtitle(record),
+      popover_subtitle_url: admin_popover_subtitle_url(record)
+    ).compact
   end
 
   # The record's HcbCode if one exists, without `local_hcb_code`'s
@@ -190,5 +256,14 @@ module PopoverHelper
     return if event&.name.blank?
 
     event.name
+  end
+
+  # Links the subtitle to the organization, opened in a new tab so the table
+  # and popover stay put.
+  def admin_popover_subtitle_url(record)
+    event = record.try(:event)
+    return if event&.name.blank?
+
+    event_path(event)
   end
 end
