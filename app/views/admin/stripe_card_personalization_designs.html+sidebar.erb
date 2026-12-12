@@ -1,0 +1,88 @@
+<% title "Card Designs" %>
+
+<h2 class="flex">
+  <span class="flex-grow">Common Designs</span>
+  <%= link_to "New Design", stripe_card_personalization_design_new_admin_index_path, class: "btn" %>
+</h2>
+
+<article class="mixed-grid grid--spacious mt2">
+  <% @common_designs.each do |design| %>
+    <%= turbo_frame_tag design, src: stripe_cards_personalization_design_path(design) do %>
+      Loading...
+    <% end %>
+  <% end %>
+</article>
+
+<h2>All Designs</h2>
+
+<%= form_with local: true, class: "card filter-form", url: stripe_card_personalization_designs_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "events/filters/search", form: %>
+    <%= render "admin/filters/event", event: @event %>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting Stripe approval", checked: @pending %>
+    <%= render "admin/filters/toggle", form:, name: :unlisted, label: "Unlisted designs", checked: @unlisted %>
+    <%= render "admin/filters/actions", form:, collection: @designs %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Organization</th>
+      <th>Name</th>
+      <th class="text-right">Stripe Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @designs.each do |design| %>
+      <tr class="<%= "shade-yellow" if design.under_review? %>">
+        <td><%= design.id %></td>
+        <td><%= design.created_at.strftime("%Y-%m-%d") %></td>
+        <td>
+          <% if design.event.present? %>
+            <%= link_to event_path(design.event) do %>
+              <%= design.event.name.upcase %>
+            <% end %>
+          <% elsif design.common? %>
+            Common
+          <% else %>
+            <%= inline_icon "private", size: 20, style: "vertical-align: text-bottom;" %>
+            Unlisted
+          <% end %>
+        </td>
+        <td>
+          <%= design.name_without_id %>
+        </td>
+        <td class="text-right"><%= design.stripe_status&.titleize || "Unknown" %></td>
+        <td>
+          <%= link_to "Preview", stripe_cards_personalization_design_path(design), target: :_blank %>
+          |
+          <% unless design.event&.present? %>
+            <% if design.common? %>
+              <%= link_to "Make Unlisted", make_unlisted_stripe_cards_personalization_design_path(design), data: { turbo_confirm: "Are you sure you want to make this design (#{design.name}) unlisted? It will hide it from the card creation menu for all users.", turbo_method: :post } %>
+            <% else %>
+              <%= link_to "Make Public", make_common_stripe_cards_personalization_design_path(design), data: { turbo_confirm: "Are you sure you want to make this design (#{design.name}) public? It will show it in the card creation menu for all users.", turbo_method: :post } %>
+            <% end %>
+            |
+          <% end %>
+          <%= link_to "View on Stripe", design.stripe_dashboard_url, target: "_blank" %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @designs, entry_name: "event design" %>
+  </div>
+  <%= paginate @designs %>
+</div>
+
+</div>
