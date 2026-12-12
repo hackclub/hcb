@@ -16,8 +16,26 @@ RSpec.describe "Modals", type: :system do
   def expect_open(selector) = expect(page).to have_css("#{selector}[open]", style: { opacity: "1" })
   # Not just faded out, but closed
   def expect_closed(selector) = expect(page).to have_no_css("#{selector}[open]", visible: :all)
-  # What it's animating right now, as CSS transitions
-  def transitions(selector) = evaluate_script("document.querySelector(arguments[0]).getAnimations().map(a => a.transitionProperty)", selector)
+  # Records the transitions the modal and its backdrop start from here on, as they
+  # start: closing takes 0.15s, quicker than CI reliably gets a look at it mid-way.
+  def record_transitions = execute_script(<<~JS, modal)
+    const modal = arguments[0]
+    if (!window.transitionsRun) {
+      document.addEventListener("transitionrun", ({ target, propertyName }) => {
+        const dialog = document.querySelector(modal)
+        if (target !== dialog && !target.matches(".modal-backdrop")) return
+
+        window.transitionsRun.push({
+          on: target === dialog ? "modal" : "backdrop",
+          property: propertyName,
+          closing: dialog.open && "closing" in dialog.dataset,
+        })
+      }, true)
+    }
+    window.transitionsRun = []
+  JS
+  # What the modal or backdrop animated since recording, while closing but still open or not
+  def transitions_run(on, closing:) = evaluate_script("window.transitionsRun.filter(t => t.on === arguments[0] && t.closing === arguments[1]).map(t => t.property)", on, closing)
   # The open SweetAlert's own button. Unscoped, "OK" also matches the user menu
   # whenever the user's initials are OK, from its avatar's alt text.
   def click_alert_button(text) = within(".swal-overlay--show-modal") { click_on text }
@@ -95,20 +113,22 @@ RSpec.describe "Modals", type: :system do
 
     # Closing a <dialog> takes it off screen at once, which Safari and Firefox can't animate
     it "animates out while still open before closing, from the close button and Escape" do
+      record_transitions
       within(modal) { find(".modal__close").click }
-      expect(page).to have_css("#{modal}[open][data-closing]")
-      expect(transitions(modal)).to include("opacity", "scale")
       expect_closed(modal)
+      expect(transitions_run("modal", closing: true)).to include("opacity", "scale")
 
+      record_transitions
       click_on "Start report"
-      expect(transitions(modal)).to include("scale") # in, too
-      expect(transitions(".modal-backdrop")).to include("opacity") # with its backdrop fading in
       expect_open(modal)
+      expect(transitions_run("modal", closing: false)).to include("scale") # in, too
+      expect(transitions_run("backdrop", closing: false)).to include("opacity") # with its backdrop fading in
+
+      record_transitions
       press_escape
-      expect(page).to have_css("#{modal}[open][data-closing]")
-      expect(transitions(modal)).to include("opacity", "scale")
-      expect(transitions(".modal-backdrop")).to include("opacity")
       expect_closed(modal)
+      expect(transitions_run("modal", closing: true)).to include("opacity", "scale")
+      expect(transitions_run("backdrop", closing: true)).to include("opacity")
       expect(page).to have_no_css(".modal-backdrop", visible: :all)
     end
 
