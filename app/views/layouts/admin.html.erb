@@ -53,10 +53,6 @@
           id="sidebar"
           data-sidebar-target="sidebar"
           data-admin-sidebar-target="sidebar">
-          <div class="admin-app__mode-bar">
-            <span>Admin mode</span>
-            <%= link_to "Exit admin →", root_path, data: { turbo: false } %>
-          </div>
           <div class="sidebar--scroll-container" data-controller="admin-nav-search" data-admin-nav-search-autofocus-value="<%= current_page?(admin_index_path) %>" data-action="keydown@window->admin-nav-search#focusShortcut">
             <div class="flex items-center gap-3 mb-2 pt-4">
               <%= render "application/logo" %>
