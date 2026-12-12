@@ -25,6 +25,12 @@ class PayeePolicy < ApplicationPolicy
     record.legal_entity.nil? && (user.admin? || user.email == record.email)
   end
 
+  # Only the recipient themselves: linking decides whose TIN this payee's
+  # payments are reported under.
+  def link_tax_legal_entity?
+    record.managed? && !record.legal_entity.linked_tax_legal_entity? && user.email == record.email
+  end
+
   private
 
   def manager?

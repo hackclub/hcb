@@ -118,8 +118,11 @@ class Payee < ApplicationRecord
     existing
   end
 
+  # A managed entity's email stays editable so the organizer can fix a typo,
+  # until the payee links it to their own entity: from then on its payments are
+  # reported under that entity's TIN, so it must not be redirected to someone else.
   def email_frozen?
-    legal_entity.present? && !legal_entity.managed?
+    legal_entity.present? && (!legal_entity.managed? || legal_entity.linked_tax_legal_entity?)
   end
 
   private

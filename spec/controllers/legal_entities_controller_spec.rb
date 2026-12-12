@@ -109,6 +109,51 @@ RSpec.describe LegalEntitiesController do
       expect(payee.reload).to be_archived
     end
 
+    context "with a managed legal entity linked to it" do
+      let(:event) { create(:event) }
+      let(:managed) { create(:legal_entity, :business, managing_event: event, name: "Acme (entered by org)") }
+      let!(:managed_payee) { create(:payee, event:, legal_entity: managed, email: user.email, display_name: "Acme") }
+      let!(:managed_payout_method) do
+        managed.payout_methods.create!(
+          details: LegalEntity::PayoutMethod::AchTransfer.create!(account_number: "87654321", routing_number: "021000021"),
+          default: true
+        )
+      end
+
+      before do
+        managed.link_tax_legal_entity!(legal_entity)
+      end
+
+      it "replaces it with a managed entity linked to the new entity" do
+        pending_payment = create(:payment, payee: managed_payee, aasm_state: :pending_legal_entity)
+        # The new entity already has the completed form and the payout method,
+        # so the moved payment can go out straight away.
+        expect_any_instance_of(Payment).to receive(:create_payment_attempt!)
+
+        post :replace, params: { id: legal_entity.hashid, new_tax_form_id: new_form.hashid }
+
+        new_le = new_form.reload.legal_entity
+        new_managed = new_le.linked_managed_legal_entities.sole
+
+        expect(managed.reload).to be_archived
+        expect(managed_payee.reload).to be_archived
+        expect(new_managed.managing_event).to eq(event)
+        expect(new_managed.tin_hash).to eq("def")
+        expect(new_managed.name).to eq("Acme (entered by org)")
+        expect(managed_payout_method.reload.legal_entity).to eq(new_managed)
+        expect(pending_payment.reload.payee.legal_entity).to eq(new_managed)
+        expect(new_managed.payees.sole).to have_attributes(email: user.email, display_name: "Acme", archived_at: nil)
+      end
+
+      it "gives it a new payee even when nothing was pending" do
+        post :replace, params: { id: legal_entity.hashid, new_tax_form_id: new_form.hashid }
+
+        new_managed = new_form.reload.legal_entity.linked_managed_legal_entities.sole
+
+        expect(new_managed.payees.sole).to have_attributes(email: user.email, archived_at: nil)
+      end
+    end
+
     it "refuses a tax form for a different kind of entity" do
       personal_form = create(:tax_form, :completed, legal_entity:, tin_hash: "ghi", entity_type: :person)
 
@@ -117,6 +162,29 @@ RSpec.describe LegalEntitiesController do
       expect(legal_entity.reload).not_to be_archived
       expect(flash[:error]).to be_present
       expect(response).to redirect_to(legal_entity_path(legal_entity))
+    end
+  end
+
+  describe "POST #create for a managed payee" do
+    let(:event) { create(:event) }
+    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+    let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
+
+    before do
+      allow(PaymentMailer).to receive(:with).and_return(double.as_null_object)
+      create(:payment, payee:)
+    end
+
+    it "creates the business and links the managed entity to it" do
+      post :create, params: { name: "Acme Inc.", entity_type: "corporation", payee_id: payee.id }
+
+      business = LegalEntity.find_by!(name: "Acme Inc.")
+
+      expect(business.users).to contain_exactly(user)
+      expect(managed.reload.tax_legal_entity).to eq(business)
+      expect(managed.entity_type).to eq("corporation")
+      expect(payee.reload.legal_entity).to eq(managed)
+      expect(response).to redirect_to(legal_entity_path(managed))
     end
   end
 end

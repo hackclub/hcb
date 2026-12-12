@@ -1,0 +1,14 @@
+<%# locals: (payee:) %>
+<%# Organizers pick recipients by the name they gave them; this makes clear when
+    the payment is legally to a business (e.g. "Acme Inc.") rather than that person. %>
+<% business = payee_business_entity(payee) %>
+<% if business %>
+  <p class="text-sm m-0 mt-1 flex items-center gap-1">
+    <%= inline_icon "briefcase", size: 18, class: "shrink-0" %>
+    <span>
+      Paid to <strong><%= business.name.presence || "a business" %></strong>,
+      <%= business.corporation? ? "a corporation" : "an unincorporated business" %>,
+      not <%= payee.display_name %> personally
+    </span>
+  </p>
+<% end %>

@@ -957,6 +957,7 @@ Rails.application.routes.draw do
     member do
       get "choose_legal_entity"
       post "set_legal_entity"
+      post "link_tax_legal_entity"
     end
   end
 

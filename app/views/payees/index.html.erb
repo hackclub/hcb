@@ -38,9 +38,11 @@
           <%= avatar_for_email payee.email, size: 40, class: "rounded-full w-10 h-10 shrink-0" %>
           <div class="flex-1 min-w-0">
             <p class="font-medium truncate"><%= payee.display_name %></p>
-            <% legal_name = payee.legal_entity&.name.presence %>
+            <%# A business recipient's legal name is spelled out by payees/paid_as. %>
+            <% legal_name = payee.legal_entity&.name.presence unless payee_business_entity(payee) %>
             <% legal_name = nil if legal_name == payee.display_name %>
             <p class="text-sm muted truncate"><%= "#{legal_name} • " if legal_name %><%= payee.email %></p>
+            <%= render "payees/paid_as", payee: %>
           </div>
           <% if payee.managed? %>
             <span class="badge bg-muted shrink-0 relative z-[1] tooltipped tooltipped--w" aria-label="<%= payee.legal_entity.managing_event.name %> entered this recipient's payout information on their behalf">Managed</span>

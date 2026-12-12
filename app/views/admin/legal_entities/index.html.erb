@@ -48,6 +48,9 @@
         <td>
           <% if legal_entity.managed? %>
             Managed by <%= link_to legal_entity.managing_event.name, legal_entity.managing_event %>
+            <% if legal_entity.linked_tax_legal_entity? %>
+              <br><span class="muted">Tax info from <%= link_to legal_entity.tax_legal_entity.name || legal_entity.tax_legal_entity.display_name, legal_entity_path(legal_entity.tax_legal_entity) %></span>
+            <% end %>
           <% else %>
             <%= legal_entity.users.map(&:email).to_sentence.presence || "—" %>
           <% end %>

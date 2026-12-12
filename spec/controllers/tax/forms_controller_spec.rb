@@ -45,6 +45,48 @@ RSpec.describe Tax::FormsController do
         post :create, params: { legal_entity_id: legal_entity.hashid }
       }.to change { legal_entity.tax_forms.count }.by(1)
     end
+
+    context "for a managed legal entity" do
+      let(:user) { create(:user) }
+      let(:event) { create(:event) }
+      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
+
+      before do
+        create_session(user, verified: true)
+        allow(PaymentMailer).to receive(:with).and_return(double.as_null_object)
+        create(:payment, payee:)
+      end
+
+      it "sends the payee to choose who's being paid instead of starting a form" do
+        expect {
+          post :create, params: { legal_entity_id: managed.hashid }
+        }.not_to change(Tax::Form, :count)
+
+        expect(response).to redirect_to(choose_legal_entity_payee_path(payee))
+      end
+
+      it "sends a linked payee to the entity they linked" do
+        managed.link_tax_legal_entity!(user.personal_legal_entity)
+
+        expect {
+          post :create, params: { legal_entity_id: managed.hashid }
+        }.not_to change(Tax::Form, :count)
+
+        expect(response).to redirect_to(legal_entity_path(user.personal_legal_entity))
+      end
+
+      it "returns the payee to the managed entity once the form it was waiting on is done" do
+        managed.link_tax_legal_entity!(user.personal_legal_entity)
+        form = create(:tax_form, :completed, legal_entity: user.personal_legal_entity, external_service: :manual)
+        allow_any_instance_of(LegalEntity).to receive(:refresh_pending_contractors_payments!)
+        user.personal_legal_entity.update!(electronic_consent: true)
+
+        get :completed, params: { id: form.hashid }
+
+        expect(response).to redirect_to(legal_entity_path(managed))
+      end
+    end
   end
 
   describe "electronic consent" do

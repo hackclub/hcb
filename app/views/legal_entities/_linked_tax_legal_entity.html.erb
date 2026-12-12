@@ -1,0 +1,10 @@
+<%# locals: (legal_entity:) %>
+<% if legal_entity.linked_tax_legal_entity? %>
+  <% tax_le = legal_entity.tax_legal_entity %>
+  <p>
+    <%= legal_entity.managing_event.name %> pays
+    <%= tax_le.person? ? "you personally" : tax_le.name %>,
+    so these payments use the tax information of
+    <%= link_to tax_le.person? ? "your personal legal entity" : tax_le.name, legal_entity_path(tax_le) %>.
+  </p>
+<% end %>

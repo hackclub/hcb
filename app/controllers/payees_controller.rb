@@ -4,13 +4,13 @@ class PayeesController < ApplicationController
   include SetEvent
 
   before_action :set_event, only: [:index, :create, :update, :archive, :check_email]
-  before_action :set_payee, only: [:choose_legal_entity, :set_legal_entity]
+  before_action :set_payee, only: [:choose_legal_entity, :set_legal_entity, :link_tax_legal_entity]
 
   class InvalidManualPayeeEntityType < StandardError; end
 
   def index
     authorize @event, policy_class: PayeePolicy
-    all = @event.payees.not_archived.includes(:payments, legal_entity: :managing_event)
+    all = @event.payees.not_archived.includes(:payments, legal_entity: [:managing_event, :tax_legal_entity])
     payees = params[:q].present? ? all.search(params[:q]) : all
     @payees = payees.order(created_at: :desc).page(params[:page]).per(5)
 
@@ -104,6 +104,16 @@ class PayeesController < ApplicationController
   def choose_legal_entity
     authorize @payee
 
+    if @payee.legal_entity&.needs_tax_legal_entity?
+      user = User.find_by(email: @payee.email)
+      @legal_entities = user&.legal_entities&.not_archived || []
+      @payments = @payee.payments.pending_or_under_review.order(created_at: :desc)
+      @payroll_positions = @payee.payroll_positions.onboarding.order(created_at: :desc)
+
+      render :choose_tax_legal_entity
+      return
+    end
+
     if @payee.legal_entity.present?
       redirect_to legal_entity_path(@payee.legal_entity)
       return
@@ -111,6 +121,38 @@ class PayeesController < ApplicationController
 
     user = User.find_by(email: @payee.email)
     @legal_entities = user&.legal_entities || []
+  end
+
+  # For a payee whose payout details an event entered (a managed legal entity):
+  # the payee picks which of their own legal entities the payments are for, and
+  # the managed entity takes its tax information from that entity from then on.
+  def link_tax_legal_entity
+    authorize @payee
+
+    managed_le = @payee.legal_entity
+
+    unless managed_le.needs_tax_legal_entity?
+      redirect_to legal_entity_path(managed_le)
+      return
+    end
+
+    le = LegalEntity.find(params[:legal_entity_id])
+    authorize le, :link_as_tax_legal_entity?
+
+    if le.tin_banned?
+      flash[:error] = "This legal entity is banned."
+      redirect_to choose_legal_entity_payee_path(@payee)
+      return
+    end
+
+    managed_le.link_tax_legal_entity!(le)
+
+    flash[:success] = "Payments from #{@payee.event.name} will now go to #{le.person? ? "you" : le.name}"
+
+    redirect_to legal_entity_path(managed_le)
+  rescue ActiveRecord::RecordInvalid => e
+    flash[:error] = e.record.errors.full_messages.to_sentence
+    redirect_to choose_legal_entity_payee_path(@payee)
   end
 
   def set_legal_entity

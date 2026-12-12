@@ -12,10 +12,10 @@ module Tax
       if @form.completed?
         flash[:success] = "This form has been completed"
 
-        if pending_payroll_position.present? && @form.legal_entity.payable?
+        if pending_payroll_position.present? && pending_payroll_position.payee.legal_entity.payable?
           redirect_to onboarding_payroll_position_path(pending_payroll_position)
         else
-          redirect_to legal_entity_path(@form.legal_entity)
+          redirect_to legal_entity_path(legal_entity_after_form)
           return
         end
       end
@@ -24,6 +24,17 @@ module Tax
     def create
       @legal_entity = LegalEntity.find_by_hashid!(params[:legal_entity_id])
       authorize @legal_entity, policy_class: Tax::FormPolicy
+
+      # A managed entity's tax information comes from the payee's own legal
+      # entity (see PayeesController#link_tax_legal_entity), so they file there.
+      if @legal_entity.managed?
+        if @legal_entity.linked_tax_legal_entity?
+          redirect_to legal_entity_path(@legal_entity.tax_legal_entity)
+        else
+          redirect_to choose_legal_entity_payee_path(@legal_entity.payees.first)
+        end
+        return
+      end
 
       if @legal_entity.mismatched_tax_form.present? || @legal_entity.entity_type_mismatched_tax_form.present?
         flash[:error] = "Pick an option before starting a new tax form"
@@ -96,11 +107,22 @@ module Tax
     private
 
     def redirect_to_next_step
-      if pending_payroll_position.present? && @form.legal_entity.payable?
+      if pending_payroll_position.present? && pending_payroll_position.payee.legal_entity.payable?
         redirect_to onboarding_payroll_position_path(pending_payroll_position)
       else
-        redirect_to legal_entity_path(@form.legal_entity)
+        redirect_to legal_entity_path(legal_entity_after_form)
       end
+    end
+
+    # The entity the form was filed for, unless it was only filed for the
+    # payments of a managed entity linked to it: that entity's page is the one
+    # that shows those payments' status (and its payout details are the event's,
+    # so the form's own entity would wrongly ask for a payout method).
+    def legal_entity_after_form
+      le = @form.legal_entity
+      return le if le.own_tax_form_required?
+
+      le.linked_managed_legal_entities.not_archived.find(&:own_tax_form_required?) || le
     end
 
     def set_form
@@ -108,8 +130,14 @@ module Tax
       @legal_entity = @form.legal_entity
     end
 
+    # Includes the positions of managed entities that take their tax information
+    # from this form's entity: this form was what they were waiting on.
     def pending_payroll_position
-      @pending_payroll_position ||= @form.legal_entity.payroll_positions.onboarding.last
+      @pending_payroll_position ||= Payroll::Position.onboarding
+                                                     .joins(:payee)
+                                                     .where(payees: { legal_entity_id: [@form.legal_entity.id, *@form.legal_entity.linked_managed_legal_entities.not_archived.ids] })
+                                                     .order(:created_at)
+                                                     .last
     end
 
   end

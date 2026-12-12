@@ -198,4 +198,76 @@ RSpec.describe PayeesController do
     end
   end
 
+
+  describe "linking a managed payee to the recipient's legal entity" do
+    let(:user) { create(:user) }
+    let(:event) { create(:event) }
+    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+    let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email, display_name: "Orpheus") }
+
+    before do
+      allow(PaymentMailer).to receive(:with).and_return(double.as_null_object)
+      create(:payment, payee:, purpose: "Stickers for the hackathon")
+      create_session(user, verified: true)
+    end
+
+    describe "GET #choose_legal_entity" do
+      render_views
+
+      it "asks who's being paid, naming the payments it applies to" do
+        get :choose_legal_entity, params: { id: payee.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Stickers for the hackathon")
+        expect(response.body).to include(event.name)
+        expect(response.body).to include(link_tax_legal_entity_payee_path(payee))
+      end
+
+      it "goes to the managed entity once it's linked" do
+        managed.link_tax_legal_entity!(user.personal_legal_entity)
+
+        get :choose_legal_entity, params: { id: payee.hashid }
+
+        expect(response).to redirect_to(legal_entity_path(managed))
+      end
+    end
+
+    describe "POST #link_tax_legal_entity" do
+      it "links the managed entity to the chosen entity" do
+        business = create(:legal_entity, :business, name: "Acme", users: [user])
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+        expect(managed.reload.tax_legal_entity).to eq(business)
+        expect(managed.entity_type).to eq("business")
+        expect(payee.reload.legal_entity).to eq(managed)
+        expect(response).to redirect_to(legal_entity_path(managed))
+      end
+
+      it "refuses an entity that isn't the recipient's" do
+        stranger_le = create(:user).personal_legal_entity
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: stranger_le.id }
+
+        expect(managed.reload.tax_legal_entity).to be_nil
+      end
+
+      it "refuses anyone but the recipient" do
+        create_session(create(:user), verified: true)
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+
+        expect(managed.reload.tax_legal_entity).to be_nil
+      end
+
+      it "can't relink once linked" do
+        managed.link_tax_legal_entity!(user.personal_legal_entity)
+        business = create(:legal_entity, :business, name: "Acme", users: [user])
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+        expect(managed.reload.tax_legal_entity).to eq(user.personal_legal_entity)
+      end
+    end
+  end
 end

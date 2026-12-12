@@ -1,0 +1,102 @@
+<% title "Who is #{@payee.event.name} paying?" %>
+<% event_name = @payee.event.name %>
+
+<h1>Who is <%= event_name %> paying?</h1>
+
+<p>
+  <%= event_name %> is paying you as <strong><%= @payee.display_name %></strong>
+  (<%= @payee.email %>), and entered the payout details for
+  <%= @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments" %> on your behalf:
+</p>
+
+<div class="card p-0 mb-4">
+  <% @payments.each do |payment| %>
+    <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" unless payment == @payments.first %>">
+      <div class="min-w-0">
+        <p class="font-medium m-0 truncate"><%= payment.purpose %></p>
+        <p class="text-sm muted m-0">Payment from <%= event_name %> &middot; <%= format_date payment.created_at %></p>
+      </div>
+      <span class="font-medium shrink-0"><%= render_money payment.amount %></span>
+    </div>
+  <% end %>
+  <% @payroll_positions.each do |position| %>
+    <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" if @payments.any? || position != @payroll_positions.first %>">
+      <div class="min-w-0">
+        <p class="font-medium m-0 truncate"><%= position.title %></p>
+        <p class="text-sm muted m-0">Contract with <%= event_name %> &middot; <%= format_date position.start_date %> to <%= format_date position.end_date %></p>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<p>
+  Choose who <%= @payments.size + @payroll_positions.size == 1 ? "it's" : "they're" %> for.
+  If <%= event_name %> is paying you personally, choose yourself. If they're paying a
+  business on whose behalf you're being paid, choose or add that business.
+</p>
+
+<%= render "application/callout", type: "info", title: "This can't be changed later", class: "mb-4" do %>
+  We'll use the tax information of the legal entity you choose to report
+  <%= @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments" %>,
+  and any future payments <%= event_name %> sends to <%= @payee.display_name %>.
+  If you choose a business, <%= event_name %> will see its name.
+  Payout details stay the ones <%= event_name %> entered.
+<% end %>
+
+<% if @legal_entities.empty? %>
+  <% admin_tool "px-2 py-1" do %>
+    <p>The user being paid doesn't have any legal entities yet - they must log in first!</p>
+  <% end %>
+<% else %>
+  <div class="grid grid-cols-3 gap-5">
+    <% @legal_entities.each do |le| %>
+      <div class="card">
+        <p class="text-lg font-bold my-0"><%= le.person? ? "Yourself" : le.name %></p>
+        <p class="text-muted my-0"><%= le.person? ? le.name : le.entity_type.humanize %></p>
+
+        <div class="tooltipped" aria-label="<%= le.tin_banned? ? "This legal entity is banned" : nil %>">
+          <%= button_to le.person? ? "It's for me" : "It's for #{le.name}", link_tax_legal_entity_payee_path(@payee),
+            class: "btn mt-5 w-full",
+            params: { legal_entity_id: le.id },
+            disabled: le.tin_banned?,
+            form: { data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under #{le.person? ? "your" : "#{le.name}'s"} tax information. This can't be changed later." } } %>
+        </div>
+      </div>
+    <% end %>
+
+    <%= link_to "Add a business legal entity",
+            "#",
+            class: "btn h-full flex flex-col justify-center",
+            data: { modal: "create_le" } %>
+  </div>
+
+  <%= modal "Add a business legal entity", id: "create_le" do %>
+
+    <p>
+      Enter the name of the business that <%= event_name %> is paying.
+      <%= @payments.size + @payroll_positions.size == 1 ? "This payment" : "These payments" %>
+      will be reported under its tax information, and you can't change this later.
+    </p>
+
+    <%= form_with url: legal_entities_path, method: :post do |form| %>
+      <%= form.hidden_field :payee_id, value: @payee.id %>
+
+      <div class="field">
+        <%= form.label :name, "Name" %>
+        <%= form.text_field :name, required: true %>
+      </div>
+
+      <div class="field">
+        <%= form.label :entity_type, "Recipient type" %>
+        <%= form.select :entity_type,
+            options_for_select([
+                                 ["An unincorporated business", "business"],
+                                 ["A corporation", "corporation"]
+                               ]),
+            required: true %>
+      </div>
+
+      <%= form.submit "Add and choose" %>
+    <% end %>
+  <% end %>
+<% end %>

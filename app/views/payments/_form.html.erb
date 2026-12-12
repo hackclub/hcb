@@ -24,6 +24,7 @@
             <div>
               <p class="font-bold text-lg m-0"><%= payee.display_name %></p>
               <p class="muted text-sm m-0"><%= payee.email %></p>
+              <%= render "payees/paid_as", payee: %>
             </div>
           </div>
         </div>

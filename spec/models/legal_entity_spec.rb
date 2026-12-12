@@ -226,4 +226,170 @@ RSpec.describe LegalEntity, type: :model do
       expect(entity.errors[:tin_hash]).to include("cannot change once set")
     end
   end
+
+  describe "linking a managed legal entity to a tax legal entity" do
+    let(:user) { create(:user) }
+    let(:target) { user.personal_legal_entity }
+    let(:event) { create(:event) }
+    let(:managed) { create(:legal_entity, :business, managing_event: event, name: "Orpheus") }
+    let!(:payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
+
+    it "takes the linked entity's type and TIN" do
+      target.update!(tin_hash: "abc")
+
+      managed.link_tax_legal_entity!(target)
+
+      expect(managed.reload.tax_legal_entity).to eq(target)
+      expect(managed.entity_type).to eq("person")
+      expect(managed.tin_hash).to eq("abc")
+      expect(managed.tax_entity).to eq(target)
+    end
+
+    it "can't be linked from an unmanaged entity" do
+      other = create(:legal_entity, :person)
+
+      other.tax_legal_entity = target
+      expect(other).not_to be_valid
+      expect(other.errors[:tax_legal_entity]).to include("can only be linked from a managed legal entity")
+    end
+
+    it "can't link to a managed entity" do
+      other_managed = create(:legal_entity, :business, managing_event: event)
+
+      expect { managed.link_tax_legal_entity!(other_managed) }.to raise_error(ActiveRecord::RecordInvalid, /can't be a managed legal entity/)
+    end
+
+    it "can't link to an archived entity" do
+      business = create(:legal_entity, :business, name: "Acme", users: [user], archived_at: Time.current)
+
+      expect { managed.link_tax_legal_entity!(business) }.to raise_error(ActiveRecord::RecordInvalid, /can't be archived/)
+    end
+
+    it "can't link to an entity the recipient doesn't belong to" do
+      stranger = create(:user).personal_legal_entity
+
+      expect { managed.link_tax_legal_entity!(stranger) }.to raise_error(ActiveRecord::RecordInvalid, /must belong to the recipient/)
+    end
+
+    it "can't link to an entity with a different TIN" do
+      managed.update!(tin_hash: "abc")
+      target.update!(tin_hash: "def")
+
+      expect { managed.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /different TIN/)
+    end
+
+    it "can't link when it has its own completed tax form" do
+      create(:tax_form, :completed, legal_entity: managed)
+
+      expect { managed.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /own completed tax form/)
+    end
+
+    it "can't change once set" do
+      managed.link_tax_legal_entity!(target)
+      managed.tax_legal_entity = create(:user).personal_legal_entity
+      expect(managed).not_to be_valid
+      expect(managed.errors[:tax_legal_entity]).to include("cannot change once set")
+    end
+
+    it "is enforced by the database to be managed" do
+      other = create(:legal_entity, :person)
+
+      expect { other.update_column(:tax_legal_entity_id, target.id) }.to raise_error(ActiveRecord::StatementInvalid, /legal_entities_tax_legal_entity_only_when_managed/)
+    end
+
+    it "keeps the linked entity's type from changing out from under it" do
+      managed.link_tax_legal_entity!(target)
+
+      target.entity_type = :business
+      expect(target).not_to be_valid
+      expect(target.errors[:entity_type]).to include("must match the managed legal entities linked to this one")
+    end
+
+    it "uses the linked entity's tax forms for payability" do
+      managed.link_tax_legal_entity!(target)
+      create(:payment, payee:)
+
+      expect(managed.reload.pending_payable_requirements).to include(:form_present)
+
+      create(:tax_form, :completed, legal_entity: target, tin_hash: "abc", tin_verified: true)
+      managed.reload
+
+      expect(managed.latest_completed_tax_form).to be_present
+      expect(managed.pending_payable_requirements).to be_empty
+    end
+
+    it "ignores its own forms once linked" do
+      create(:tax_form, :sent, legal_entity: managed)
+      managed.link_tax_legal_entity!(target)
+
+      expect(managed.reload.latest_completed_tax_form).to be_nil
+    end
+
+    it "picks up the linked entity's TIN once it has one" do
+      managed.link_tax_legal_entity!(target)
+      expect(managed.reload.tin_hash).to be_nil
+
+      target.update!(tin_hash: "abc")
+
+      expect(managed.reload.tin_hash).to eq("abc")
+    end
+
+    it "makes the linked entity's tax form required while the managed entity is waiting on it" do
+      managed.link_tax_legal_entity!(target)
+      expect(target.tax_form_required?).to be(false)
+
+      create(:payment, payee:)
+
+      expect(target.tax_form_required?).to be(true)
+    end
+
+    it "counts the managed entity's payments toward the linked entity's TIN before it has one" do
+      managed.link_tax_legal_entity!(target)
+      payment = create(:payment, payee:)
+
+      expect(target.tax_identification_number.payments).to include(payment)
+    end
+
+    it "is archived along with the linked entity" do
+      managed.link_tax_legal_entity!(target)
+
+      target.archive!
+
+      expect(managed.reload).to be_archived
+    end
+
+    it "freezes the payee's email" do
+      expect(payee.email_frozen?).to be(false)
+
+      managed.link_tax_legal_entity!(target)
+
+      expect(payee.reload.email_frozen?).to be(true)
+    end
+
+    describe "#needs_tax_legal_entity?" do
+      it "is true for an unlinked managed entity with a payment waiting on a tax form" do
+        create(:payment, payee:)
+
+        expect(managed.needs_tax_legal_entity?).to be(true)
+      end
+
+      it "is false when nothing needs a tax form" do
+        expect(managed.needs_tax_legal_entity?).to be(false)
+      end
+
+      it "is false once linked" do
+        create(:payment, payee:)
+        managed.link_tax_legal_entity!(target)
+
+        expect(managed.reload.needs_tax_legal_entity?).to be(false)
+      end
+
+      it "is false when the managed entity has its own completed form" do
+        create(:payment, payee:)
+        create(:tax_form, :completed, legal_entity: managed)
+
+        expect(managed.needs_tax_legal_entity?).to be(false)
+      end
+    end
+  end
 end

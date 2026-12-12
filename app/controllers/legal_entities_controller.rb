@@ -24,6 +24,9 @@ class LegalEntitiesController < ApplicationController
     new_le = nil
 
     ActiveRecord::Base.transaction do
+      # Archiving the entity archives these too, so collect them first.
+      linked_managed_les = @legal_entity.linked_managed_legal_entities.not_archived.to_a
+
       @legal_entity.archive!
 
       new_le = LegalEntity.create!(
@@ -46,16 +49,26 @@ class LegalEntitiesController < ApplicationController
 
       migrate_pending_payee_assocs(from_le: @legal_entity, to_le: new_le, archive_remaining_payees: true, include_payroll_positions: true)
 
-      # If there were pending payments on the old managed LE, a new payee will already be created
-      # If not, we need to create a new one anyways and archive the old one
-      if new_le.managed? && new_le.payees.none?
-        old_payee = @legal_entity.payees.first
-        new_le.payees.create!(
-          event: old_payee.event,
-          display_name: old_payee.display_name,
-          email: old_payee.email,
+      carry_over_managed_payee!(from_le: @legal_entity, to_le: new_le) if new_le.managed?
+
+      # The managed entities that took their tax information from the old entity
+      # can't keep using it (it's archived, and so are they now), and they can't
+      # switch entities either, as their TIN is fixed. Each is replaced with a new
+      # managed entity linked to the new one, the same way a managed entity of
+      # its own is replaced above.
+      linked_managed_les.each do |old_managed_le|
+        new_managed_le = LegalEntity.create!(
+          name: old_managed_le.name,
+          entity_type: new_le.entity_type,
+          tin_hash: new_le.tin_hash,
+          managing_event: old_managed_le.managing_event,
+          tax_legal_entity: new_le
         )
-        old_payee.archive!
+
+        old_managed_le.payout_methods.each { |payout_method| payout_method.update!(legal_entity: new_managed_le) }
+
+        migrate_pending_payee_assocs(from_le: old_managed_le, to_le: new_managed_le, archive_remaining_payees: true, include_payroll_positions: true)
+        carry_over_managed_payee!(from_le: old_managed_le, to_le: new_managed_le)
       end
     end
 
@@ -100,11 +113,37 @@ class LegalEntitiesController < ApplicationController
 
     authorize le
 
+    payee = Payee.find(params[:payee_id]) if params[:payee_id].present?
+
+    # A managed payee (payout details entered by an event) keeps its managed
+    # legal entity; the new entity becomes the one it takes tax information from.
+    if payee&.managed?
+      authorize payee, :link_tax_legal_entity?
+
+      unless payee.legal_entity.needs_tax_legal_entity?
+        redirect_to legal_entity_path(payee.legal_entity)
+        return
+      end
+
+      begin
+        ActiveRecord::Base.transaction do
+          le.save!
+          payee.legal_entity.link_tax_legal_entity!(le)
+        end
+      rescue ActiveRecord::RecordInvalid => e
+        flash[:error] = e.record.errors.full_messages.to_sentence
+        redirect_to choose_legal_entity_payee_path(payee)
+        return
+      end
+
+      flash[:success] = "Payments from #{payee.event.name} will now go to #{le.name}"
+      redirect_to legal_entity_path(payee.legal_entity)
+      return
+    end
+
     le.save!
 
-    if params[:payee_id].present?
-      payee = Payee.find(params[:payee_id])
-
+    if payee.present?
       authorize payee, :set_legal_entity?
 
       payee.update!(legal_entity: le)
@@ -130,6 +169,21 @@ class LegalEntitiesController < ApplicationController
     flash[:error] = "That tax form isn't finished processing yet. Try again in a few minutes."
     redirect_to legal_entity_path(redirect_to)
     true
+  end
+
+  # A managed entity always has a payee. If there were pending payments on the
+  # old managed LE, migrate_pending_payee_assocs already created one; if not, we
+  # need to create a new one anyways and archive the old one.
+  def carry_over_managed_payee!(from_le:, to_le:)
+    return if to_le.payees.exists?
+
+    old_payee = from_le.payees.first
+    to_le.payees.create!(
+      event: old_payee.event,
+      display_name: old_payee.display_name,
+      email: old_payee.email,
+    )
+    old_payee.archive! unless old_payee.archived?
   end
 
   # Payments that already went out stay on the old legal entity: they were paid
