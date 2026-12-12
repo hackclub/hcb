@@ -11,7 +11,8 @@ export default class extends Controller {
   }
 
   connect() {
-    this.saved = this.unsavedValue ? null : this.snapshot(this.formData())
+    this.saved = this.unsavedValue ? null : this.snapshot(this.entries())
+    this.retryDelay = 5000
     this.failed = this.unsavedValue
     this.submitting = false
     this.hasSaved = false
@@ -44,7 +45,7 @@ export default class extends Controller {
       return
     }
 
-    this.setStatus('Unsaved changes')
+    if (!this.failed) this.setStatus('Unsaved changes')
     this.timer = setTimeout(() => this.save(), this.waitValue)
   }
 
@@ -67,26 +68,45 @@ export default class extends Controller {
       return
     }
 
-    const data = this.formData()
-    const snapshot = this.snapshot(data)
+    const entries = this.entries()
+    const snapshot = this.snapshot(entries)
     if (snapshot === this.saved) return
 
-    data.append('autosave', 'true')
+    const body = new FormData()
+    for (const [name, value] of entries) body.append(name, value)
+    body.append('autosave', 'true')
 
     const request = fetch(this.element.action, {
       method: 'PATCH',
-      body: data,
+      body,
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       keepalive,
     })
-    if (keepalive) return
+
+    if (keepalive) {
+      const previous = this.saved
+      this.saved = snapshot
+      request
+        .then(response => {
+          if (response.status !== 204) throw response
+        })
+        .catch(async error => {
+          if (this.saved !== snapshot) return
+
+          this.saved = previous
+          this.failed = true
+          this.setStatus(await this.errorMessage(error), { error: true })
+        })
+      return
+    }
 
     this.hasSaved = true
     this.setStatus('Saving…')
     this.request = request
     try {
       const response = await request
+      this.retryDelay = 5000
 
       if (response.status === 204) {
         this.saved = snapshot
@@ -100,7 +120,8 @@ export default class extends Controller {
       this.setStatus("Couldn't save. Check your connection; retrying soon.", {
         error: true,
       })
-      this.timer = setTimeout(() => this.save(), 5000)
+      this.timer = setTimeout(() => this.save(), this.retryDelay)
+      this.retryDelay = Math.min(this.retryDelay * 2, 60000)
     } finally {
       this.request = null
     }
@@ -116,7 +137,7 @@ export default class extends Controller {
   }
 
   async errorMessage(response) {
-    if (response.status === 422) {
+    if (response instanceof Response && response.status === 422) {
       const body = await response.json().catch(() => null)
       if (body?.errors?.length)
         return `Couldn't save: ${body.errors.join(', ')}.`
@@ -128,7 +149,9 @@ export default class extends Controller {
   beforeUnload(event) {
     if (!this.pending) return
 
+    const failed = this.failed
     this.save({ keepalive: true })
+    if (!failed) return
 
     event.preventDefault()
     event.returnValue = ''
@@ -174,18 +197,18 @@ export default class extends Controller {
   }
 
   get dirty() {
-    return this.snapshot(this.formData()) !== this.saved
+    return this.snapshot(this.entries()) !== this.saved
   }
 
-  formData() {
-    return new FormData(this.element)
-  }
-
-  snapshot(data) {
-    const entries = [...data.entries()].filter(
-      ([name, value]) =>
-        name !== 'authenticity_token' && typeof value === 'string'
+  entries() {
+    return [...new FormData(this.element).entries()].filter(
+      ([, value]) => typeof value === 'string'
     )
-    return new URLSearchParams(entries).toString()
+  }
+
+  snapshot(entries) {
+    return new URLSearchParams(
+      entries.filter(([name]) => name !== 'authenticity_token')
+    ).toString()
   }
 }
