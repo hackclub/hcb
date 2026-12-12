@@ -2,6 +2,8 @@
 module.exports = {
   content: [
     './app/views/**/*.html.erb',
+    // Request variants, e.g. the admin redesign's foo.html+sidebar.erb.
+    './app/views/**/*.html+*.erb',
     './app/helpers/**/*.rb',
     './app/assets/stylesheets/**/*.css',
     './app/javascript/**/*.js',

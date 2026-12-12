@@ -35,4 +35,33 @@ RSpec.describe CanonicalTransactionsController do
 
     expect(ct.reload.category).to be_nil
   end
+
+  describe "the admin flash turbo stream" do
+    render_views
+
+    let(:admin) { create(:user, :make_admin) }
+    let(:ct) { create(:canonical_transaction) }
+
+    before { create_session(admin, verified: true) }
+
+    def set_category_from_admin
+      post(:set_category, params: { id: ct.id, context: "admin", canonical_transaction: { category_slug: "rent" } }, format: :turbo_stream)
+    end
+
+    it "renders the old admin flash without the sidebar flag" do
+      set_category_from_admin
+
+      expect(response.body).to include("flash--content")
+      expect(response.body).not_to include("flash--toast")
+    end
+
+    it "renders the redesign's flash with the sidebar flag" do
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
+      set_category_from_admin
+
+      expect(response.body).to include("flash--toast")
+      expect(response.body).not_to include("flash--content")
+    end
+  end
 end
