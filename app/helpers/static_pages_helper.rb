@@ -92,7 +92,7 @@ module StaticPagesHelper
       safe_join([
         content_tag(:span, card[:name], class: "dock__item-label flex-grow"),
         admin_pin_icon(card[:id], size: 20, class: "dock__pin shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"),
-        canbadge
+        badge
       ].compact)
     end
   end
