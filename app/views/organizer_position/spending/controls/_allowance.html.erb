@@ -1,5 +1,6 @@
 <%# locals: (allowance:) %>
 <%# Matches the columns of ledger/_item, which renders the control's transactions in the same table. %>
+<%# authorized_by is a required association behind a NOT NULL foreign key, so it is never nil here. %>
 
 <% positive = allowance.amount_cents.positive? %>
 
@@ -7,7 +8,7 @@
   <td class="transaction__icon">
     <%= inline_icon(positive ? "plus" : "minus", size: 32) %>
   </td>
-  <td class="hidden sm:table-cell"><%= time_tag(allowance.created_at, allowance.created_at.strftime("%b %e, %Y")) %></td>
+  <td class="hidden sm:table-cell"><%= format_date allowance.created_at %></td>
   <td class="transaction__memo transaction__memo--fluid">
     <div class="flex-wrap sm:flex-nowrap">
       <div class="contents sm:block flex-auto min-w-0">

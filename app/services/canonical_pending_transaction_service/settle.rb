@@ -10,6 +10,8 @@ module CanonicalPendingTransactionService
     def run!
       stripe_capture = @canonical_transaction.amount_cents.negative? && @canonical_pending_transaction.raw_pending_stripe_transaction.present?
       # Only the first capture of an outstanding authorization replaces its hold.
+      # Read before the mapping below exists: `unsettled?` memoizes a true answer,
+      # so it must not be consulted after this transaction settles the hold.
       held_cents = stripe_capture && @canonical_pending_transaction.unsettled? ? @canonical_pending_transaction.amount_cents : 0
 
       ActiveRecord::Base.transaction do

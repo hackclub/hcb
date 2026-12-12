@@ -60,6 +60,9 @@ class OrganizerPosition
                           }).execute(ledgers: [organizer_position.event.ledger])
                      # Ledger::Query cannot narrow to a card or count transactions, so these chain onto it.
                      .where(linked_object_id: CardCharge.where(stripe_card: organizer_position.stripe_cards).select(:id))
+                     # NOT (declined or released AND no transaction): drops only holds that
+                     # never settled. Pending holds stay in, and so does a declined or
+                     # released item that a transaction did land on, since that money moved.
                      .where.not(status: [:declined, :released], ct_count: 0)
       end
 

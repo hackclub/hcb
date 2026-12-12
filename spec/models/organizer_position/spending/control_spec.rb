@@ -38,6 +38,24 @@ RSpec.describe OrganizerPosition::Spending::Control do
     expect(control.balance_cents).to eq(24_75)
   end
 
+  it "keeps a declined or released item that a transaction landed on" do
+    declined = card_item(-6_00, datetime: finish, status: "declined", ct_count: 1)
+    released = card_item(-4_00, datetime: finish, status: "released", ct_count: 1)
+    card_item(0, datetime: finish, status: "declined")
+
+    expect(control.transactions).to contain_exactly(declined, released)
+    expect(control.total_spent_cents).to eq(10_00)
+  end
+
+  it "counts everything up to now for an active control" do
+    control = position.spending_controls.create!(created_at: start)
+    recent = card_item(-7_00, datetime: Time.current)
+    card_item(-8_00, datetime: start - 1.second)
+
+    expect(control.ended_at).to be_nil
+    expect(control.transactions).to contain_exactly(recent)
+  end
+
   it "only warns about a drop across $25 when the charge belongs to the control" do
     control.allowances.create!(amount_cents: 50_00, authorized_by: position.user)
     in_period = card_item(-25_00, datetime: finish)
@@ -50,5 +68,15 @@ RSpec.describe OrganizerPosition::Spending::Control do
     expect do
       SpendingControlService.check_low_balance(control, ledger_item_id: in_period.id, balance_change_cents: -1_00)
     end.to have_enqueued_mail(OrganizerPosition::Spending::ControlsMailer, :low_balance_warning)
+  end
+
+  it "reports a charge with no ledger item instead of silently skipping the warning" do
+    control.allowances.create!(amount_cents: 50_00, authorized_by: position.user)
+
+    expect do
+      expect do
+        SpendingControlService.check_low_balance(control, ledger_item_id: nil, balance_change_cents: -26_00)
+      end.to raise_error(ActiveSupport::ErrorReporter::UnexpectedError, /no ledger item/)
+    end.not_to have_enqueued_mail(OrganizerPosition::Spending::ControlsMailer, :low_balance_warning)
   end
 end

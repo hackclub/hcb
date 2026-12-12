@@ -2,7 +2,16 @@
 
 module SpendingControlService
   def self.check_low_balance(spending_control, ledger_item_id:, balance_change_cents:)
-    return unless balance_change_cents.negative? && spending_control.transactions.exists?(ledger_item_id)
+    return unless balance_change_cents.negative?
+
+    # The charge's ledger item is assigned in an after-commit hook that swallows
+    # errors, so without this a missing id would skip the warning without a trace.
+    if ledger_item_id.nil?
+      Rails.error.unexpected("Spending control #{spending_control.id} skipped its low balance check: the charge has no ledger item")
+      return
+    end
+
+    return unless spending_control.transactions.exists?(ledger_item_id)
 
     balance = spending_control.balance_cents
     previous_balance = balance - balance_change_cents
