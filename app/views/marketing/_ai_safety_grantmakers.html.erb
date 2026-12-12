@@ -1,4 +1,4 @@
-<%# locals: (team_path:, packet_path:) %>
+<%# locals: (team_path:, packet_path:, featured_funders:) %>
 <section id="oversight">
   <h2>Grant oversight</h2>
   <ol class="ais-timeline">
@@ -16,6 +16,7 @@
     </li>
   </ol>
   <p class="ais-crosslink">Receiving a grant? <a href="<%= team_path %>">See the research team guide <span aria-hidden="true">→</span></a></p>
+  <%= render "marketing/ai_safety_funders", logos: featured_funders %>
 </section>
 
 <section id="programs">

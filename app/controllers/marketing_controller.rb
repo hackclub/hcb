@@ -187,7 +187,7 @@ class MarketingController < ApplicationController
   def ai_safety_markdown
     html = render_to_string(:ai_safety, layout: false, formats: [:html], locals: { markdown: true })
     page = Nokogiri::HTML5.fragment(html)
-    page.css("script, style, nav, form, img, svg, .ais-ledger, .mk-ais-calculator, .mk-ais__reply, .ais-button, .mk-funders, .ais-funders-title").each(&:remove)
+    page.css("script, style, nav, form, img, svg, .ais-ledger, .mk-ais-calculator, .mk-ais__reply, .ais-button, .ais-funders").each(&:remove)
     url = @canonical_url
 
     page.css("summary").each { |node| node.name = "h3" }

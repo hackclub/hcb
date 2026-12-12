@@ -526,6 +526,16 @@ module MarketingHelper
     ]
   end
 
+  # Lead with AI safety funders. Keep the rest with the foundation's credentials.
+  def ai_safety_funder_groups
+    logos = funder_logos.index_by { |logo| logo[:name] }
+    featured = [
+      "Future of Life Institute", "Founders Pledge", "Ford Foundation",
+      "Alfred P. Sloan Foundation", "Omidyar Network", "SoftBank"
+    ]
+    [logos.slice(*featured).values, logos.except(*featured).values]
+  end
+
   # Q&A for /for/ai-safety. Plain text only: the same strings feed the FAQPage JSON-LD.
   def ai_safety_faqs(stats:)
     organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"

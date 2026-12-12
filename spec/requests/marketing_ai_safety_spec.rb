@@ -116,12 +116,20 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(page.at_css("meta[property='og:image:alt']")["content"]).to eq("Fiscal sponsorship for AI safety teams on HCB")
     end
 
-    it "defers the funder logos in the foundation section" do
-      get ai_safety_path
+    it "features six funders after the research hero or grant oversight, and shows every logo once" do
+      {
+        ai_safety_path             => ".ais-hero + .ais-funder-strip",
+        ai_safety_grantmakers_path => "#oversight"
+      }.each do |path, placement|
+        get path
 
-      logos = page.css("#foundation .mk-funders img")
-      expect(logos.map { |img| img["alt"] }).to include("Future of Life Institute", "Founders Pledge")
-      expect(logos.map { |img| img["loading"] }).to all(eq("lazy"))
+        featured = page.css("#{placement} .ais-funders img").map { |img| img["alt"] }
+        expect(featured.size).to eq(6)
+        expect(featured.first(2)).to eq(["Future of Life Institute", "Founders Pledge"])
+        expect(page.at_css("#{placement} figcaption").text).to eq("Teams on HCB have received grants from")
+        other = page.css("#foundation .ais-funders img").map { |img| img["alt"] }
+        expect(featured + other).to match_array(MarketingController.helpers.funder_logos.pluck(:name))
+      end
     end
 
     it "presets the audience radio from an allowlisted param only" do

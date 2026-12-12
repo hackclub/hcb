@@ -2,6 +2,7 @@
 <% markdown = local_assigns.fetch(:markdown, false) %>
 <% grantmaker = @audience == "funder" %>
 <% questions = ai_safety_faqs(stats: @stats) %>
+<% featured_funders, other_funders = ai_safety_funder_groups %>
 <% team_path = ai_safety_path(ref: @ref) %>
 <% grantmaker_path = ai_safety_grantmakers_path(ref: @ref) %>
 <% packet_path = ai_safety_grantmakers_path(request: "diligence", ref: @ref, anchor: "talk-to-us") %>
@@ -123,6 +124,14 @@
     </div>
   </header>
 
+  <% unless grantmaker %>
+    <div class="ais-funder-strip">
+      <div class="ais-wrap">
+        <%= render "marketing/ai_safety_funders", logos: featured_funders %>
+      </div>
+    </div>
+  <% end %>
+
   <div class="ais-wrap ais-guide">
     <nav aria-label="On this page" class="ais-index" data-controller="guide-index" data-action="scroll@window->guide-index#update resize@window->guide-index#update">
       <% if grantmaker %>
@@ -140,7 +149,7 @@
 
     <div class="ais-content">
       <%= render("marketing/ai_safety_research", grantmaker_path:) unless grantmaker %>
-      <%= render("marketing/ai_safety_grantmakers", team_path:, packet_path:) if grantmaker || markdown %>
+      <%= render("marketing/ai_safety_grantmakers", team_path:, packet_path:, featured_funders:) if grantmaker || markdown %>
 
       <details class="ais-ledger">
         <summary>See an example research ledger</summary>
@@ -168,12 +177,7 @@
         <% unless @stats[:organizations] == "0" || @stats[:moved] == "$0" %>
           <p><strong><%= @stats[:moved] %></strong> moved on HCB across <strong><%= @stats[:organizations] %></strong> organizations.</p>
         <% end %>
-        <h3 class="ais-funders-title">Teams on HCB have received grants from</h3>
-        <ul class="mk-funders">
-          <% funder_logos.sort_by.with_index { |logo, i| [["Future of Life Institute", "Founders Pledge"].include?(logo[:name]) ? 0 : 1, i] }.each do |logo| %>
-            <li><%= image_tag logo[:src], alt: logo[:name], class: logo[:class], loading: "lazy", decoding: "async" %></li>
-          <% end %>
-        </ul>
+        <%= render "marketing/ai_safety_funders", logos: other_funders, caption: "Other funders of teams on HCB" %>
       </section>
 
       <section id="questions">

@@ -625,17 +625,39 @@
     margin-bottom: 24px;
   }
 }
-.mk-ais .ais-funders-title {
-  margin: 32px 0 24px;
+.ais-funder-strip {
+  border-bottom: 1px solid var(--edge);
+  padding-block: 32px;
+  text-align: center;
 }
-.mk-ais .mk-funders {
-  gap: 24px 0;
-  img {
-    opacity: 0.72;
+.ais-funders {
+  container-type: inline-size;
+  margin: 0;
+  figcaption {
+    margin-bottom: 20px;
+    color: var(--copy);
+    font-size: var(--small);
+    font-weight: 500;
   }
-  li {
-    flex-basis: 25%;
+  .mk-funders {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 20px 28px;
+    li {
+      padding: 0;
+    }
+    li img {
+      opacity: 0.72;
+      filter: brightness(0);
+    }
+    @container (max-width: 699px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 20px;
+    }
   }
+}
+.ais-content .ais-funders {
+  margin-top: 40px;
 }
 .ais-funder-fees .ais-budget {
   max-width: 480px;
@@ -822,9 +844,6 @@
   .ais-rows article {
     grid-template-columns: 1fr;
     gap: 4px;
-  }
-  .mk-ais .mk-funders li {
-    flex-basis: 50%;
   }
   .mk-ais-talk__form .marketing-form {
     grid-template-columns: 100%;
