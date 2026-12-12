@@ -259,12 +259,13 @@ $admin-row-shades: (
       animation-timeline: --admin-table-x;
     }
 
-    // Buttons and icon links sit in a tidy row.
+    // Buttons and icon links sit in a tidy row. `~`, not `+`: a modal rendered
+    // between two links would otherwise drop the gap.
     > tbody
       > tr
       > td:last-child
       > :is(.btn, .pop, a, form, button)
-      + :is(.btn, .pop, a, form, button) {
+      ~ :is(.btn, .pop, a, form, button) {
       margin-left: 0.25rem;
     }
 
