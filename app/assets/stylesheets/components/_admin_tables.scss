@@ -32,6 +32,19 @@ $admin-row-shades: (
     box-shadow: 0 1px 2px rgba(31, 45, 61, 0.04);
   }
 
+  // The pagination bar still sticks to the bottom of the viewport, but spans
+  // the card edge to edge, so the pinned actions column can't peek out beside
+  // or below it.
+  .table-container .table-footer {
+    margin: 0;
+    bottom: 0;
+    z-index: 2;
+    border-radius: 0 0 var(--radius-xl, 12px) var(--radius-xl, 12px);
+    box-shadow:
+      0 -1px 0 var(--table-border),
+      0 -8px 16px -8px var(--admin-table-edge-shadow);
+  }
+
   .table-scroll {
     // Drives the sticky actions column's edge shadow (see below).
     scroll-timeline: --admin-table-x inline;
