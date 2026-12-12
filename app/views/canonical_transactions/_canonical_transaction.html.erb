@@ -67,7 +67,7 @@
       <% end %>
       <%= label %>
     <% else %>
-      <%= (ct.date.is_a?(String) ? Date.parse(ct.date) : ct.date).strftime("%b %e, %Y") %>
+      <%= format_date(ct.date.is_a?(String) ? Date.parse(ct.date) : ct.date) %>
     <% end %>
   </td>
 
