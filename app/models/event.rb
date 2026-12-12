@@ -541,9 +541,12 @@ class Event < ApplicationRecord
   validates :donation_header_image, content_type: [:png, :jpeg]
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
 
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_ZOOM = 1.0
   DONATION_HEADER_IMAGE_MAX_ZOOM = 4
   validates :donation_header_image_focal_x, :donation_header_image_focal_y, numericality: { in: 0..100 }
-  validates :donation_header_image_zoom, numericality: { in: 1..DONATION_HEADER_IMAGE_MAX_ZOOM }
+  validates :donation_header_image_zoom, numericality: { in: DONATION_HEADER_IMAGE_DEFAULT_ZOOM..DONATION_HEADER_IMAGE_MAX_ZOOM }
   before_save :reset_donation_header_image_crop, if: -> { attachment_changes["donation_header_image"].present? }
 
   has_one_attached :background_image
@@ -1114,11 +1117,9 @@ class Event < ApplicationRecord
   private
 
   def reset_donation_header_image_crop
-    return if donation_header_image_focal_x_changed? || donation_header_image_focal_y_changed? || donation_header_image_zoom_changed?
-
-    self.donation_header_image_focal_x = 50
-    self.donation_header_image_focal_y = 50
-    self.donation_header_image_zoom = 1
+    self.donation_header_image_focal_x = DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X unless donation_header_image_focal_x_changed?
+    self.donation_header_image_focal_y = DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y unless donation_header_image_focal_y_changed?
+    self.donation_header_image_zoom = DONATION_HEADER_IMAGE_DEFAULT_ZOOM unless donation_header_image_zoom_changed?
   end
 
   def point_of_contact_is_admin
