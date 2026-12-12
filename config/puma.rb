@@ -51,7 +51,7 @@ plugin :appsignal
 
 # Send an AppSignal heartbeat check-in every 30 seconds for as long as this
 # Puma process is alive, so that AppSignal can alert when an app server (or
-# Puma on it) goes down. The identifier includes the hostname, so each server
+# Puma on it) goes down. The identifier is the hostname, so each server
 # needs a matching heartbeat check-in set up in AppSignal.
 #
 # The heartbeat thread is started here, rather than in an initializer, so that
@@ -62,7 +62,7 @@ plugin :appsignal
 after_booted do
   if defined?(Appsignal) && Appsignal.active?
     require "socket"
-    Appsignal::CheckIn.heartbeat("app-server-#{Socket.gethostname}", continuous: true)
+    Appsignal::CheckIn.heartbeat(Socket.gethostname, continuous: true)
   end
 end
 
