@@ -61,6 +61,18 @@ RSpec.describe Admin::Nav do
         expect(instance.task_sum).to eq(33)
       end
 
+      it "leaves totals, which aren't tasks, out of the sum" do
+        instance = described_class.new(
+          name: "Dinosaurs",
+          items: [
+            Admin::Nav::Item.new(name: "Orpheus", path: "/", count: ->{ 11 }),
+            Admin::Nav::Item.new(name: "Barney", path: "/", total: ->{ 400 })
+          ]
+        )
+
+        expect(instance.task_sum).to eq(11)
+      end
+
       it "returns zero when no items have task counts" do
         instance = described_class.new(
           name: "Dinosaurs",
@@ -111,6 +123,19 @@ RSpec.describe Admin::Nav do
 
       expect(counted).not_to include("Wire Lookup")
       expect(counted).to include("ACH Transfers", "Wires", "Checks")
+    end
+
+    it "keeps the counts the old admin tools cards showed" do
+      items = described_class.new(page_title: nil).sections.flat_map(&:items).index_by(&:name)
+
+      expect(items.values_at("OPDRs", "HCB Fees", "Bank Accounts")).to all(be_task_count)
+      expect(items.values_at("Pending Ledger", "Raw Transactions", "Recurring Donations", "Organizations", "Emails", "Contracts", "Account Numbers")).to all(be_total)
+    end
+
+    it "highlights OPDRs on a deletion request" do
+      nav = described_class.new(page_title: "Deletion request")
+
+      expect(nav.sections.flat_map(&:items).find(&:active?)&.name).to eq("OPDRs")
     end
 
     it "highlights leaderboards by their full page title" do

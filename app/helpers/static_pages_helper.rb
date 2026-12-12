@@ -50,7 +50,15 @@ module StaticPagesHelper
   # sidebar's links, then the tools that aren't in the sidebar.
   def admin_pinnable_cards(nav = Admin::Nav.new(page_title: nil))
     sidebar = nav.pinnable_items.map do |item|
-      { id: item.pin_id, name: item.name, path: item.path, badge: (-> { item.count } if item.task_count?) }
+      badge = if item.task_count?
+                { badge: -> { item.count } }
+              elsif item.total?
+                { badge: -> { item.total }, subtle_badge: true }
+              else
+                {}
+              end
+
+      { id: item.pin_id, name: item.name, path: item.path, **badge }
     end
 
     (sidebar + admin_extra_tool_sections.flat_map { |section| section[:cards] }).index_by { |card| card[:id] }
