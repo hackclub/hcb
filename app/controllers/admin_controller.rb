@@ -36,6 +36,16 @@ class AdminController < Admin::BaseController
     @activities = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(8)
   end
 
+  # The sidebar links and admin tools pinned to the homepage, in the order
+  # they were pinned. Pins live in the browser's localStorage, so the page asks
+  # for them by id.
+  def pinned_cards
+    cards = helpers.admin_pinnable_cards
+    @cards = Array(params[:ids]).uniq.filter_map { |id| cards[id] }
+
+    render :pinned_cards, layout: false
+  end
+
   def nav
     @nav = Admin::Nav.new(page_title: params[:title])
 

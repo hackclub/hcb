@@ -58,7 +58,16 @@ export default class extends Controller {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (!window.matchMedia(DESKTOP).matches) return
     const target = event.target
-    if (target.closest?.('input, textarea, select, [contenteditable]')) return
+    // The sidebar's search is focused on load, so let ` through from it
+    // while it's empty.
+    const emptySearch =
+      target.matches?.('[data-admin-nav-search-target~="input"]') &&
+      !target.value
+    if (
+      !emptySearch &&
+      target.closest?.('input, textarea, select, [contenteditable]')
+    )
+      return
     if (target.isContentEditable) return
     // Leave open modals and popovers alone
     if (document.querySelector('dialog[open]')) return

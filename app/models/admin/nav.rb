@@ -40,12 +40,14 @@ module Admin
     end
 
     class Item
-      attr_reader(:name, :path)
+      attr_reader(:name, :path, :icon)
 
-      def initialize(name:, path:, count: nil, active: false)
+      def initialize(name:, path:, count: nil, total: nil, active: false, icon: nil)
         @name = name
         @path = path
+        @icon = icon
         @count_lambda = count
+        @total_lambda = total
         @active = active
       end
 
@@ -53,8 +55,25 @@ module Admin
         @count ||= @count_lambda&.call
       end
 
+      # A size for reference (how many organizations there are), not work
+      # waiting on an admin, so it stays out of the section's task sum.
+      def total
+        @total ||= @total_lambda&.call
+      end
+
+      # Whether this item shows a total (doesn't run the count query).
+      def total?
+        !@total_lambda.nil?
+      end
+
       def active?
         @active
+      end
+
+      # Which item a pin stored in the browser refers to. Matches the ids the
+      # old admin tools cards used, so pins made there carry over.
+      def pin_id
+        "card-#{name.parameterize}"
       end
 
       # Whether this item shows a task count (doesn't run the count query).
@@ -100,6 +119,24 @@ module Admin
     end
 
     memo_wise(:sections)
+
+    # The links under "Resources", rendered by the layout rather than the lazy
+    # nav frame since they have no counts.
+    def resources
+      [
+        make_item(name: "Feature Flags", path: flipper_path, icon: "flag"),
+        make_item(name: "Receipts", path: my_inbox_path, icon: "receipt")
+      ]
+    end
+
+    memo_wise(:resources)
+
+    # Every sidebar link that can be pinned to the admin homepage.
+    def pinnable_items
+      sections.flat_map(&:items) + resources
+    end
+
+    memo_wise(:pinnable_items)
 
     def active_section
       sections.find(&:active?)
@@ -194,7 +231,8 @@ module Admin
           ),
           make_item(
             name: "Pending Ledger",
-            path: pending_ledger_admin_index_path
+            path: pending_ledger_admin_index_path,
+            total: ->{ CanonicalPendingTransaction.unsettled.count }
           ),
           make_item(
             name: "Ledger Items",
@@ -203,7 +241,8 @@ module Admin
           ),
           make_item(
             name: "Raw Transactions",
-            path: raw_transactions_admin_index_path
+            path: raw_transactions_admin_index_path,
+            total: ->{ RawCsvTransaction.unhashed.count }
           ),
           make_item(
             name: "Intrafi Transactions",
@@ -237,7 +276,8 @@ module Admin
           ),
           make_item(
             name: "Recurring Donations",
-            path: recurring_donations_admin_index_path
+            path: recurring_donations_admin_index_path,
+            total: ->{ RecurringDonation.active.count }
           ),
           make_item(
             name: "Invoices",
@@ -268,7 +308,8 @@ module Admin
           ),
           make_item(
             name: "Organizations",
-            path: events_admin_index_path
+            path: events_admin_index_path,
+            total: ->{ Event.approved.count }
           ),
           make_item(
             name: "Event Groups",
@@ -281,7 +322,8 @@ module Admin
           make_item(
             name: "OPDRs",
             match_title: ["OPDRs", "Deletion request"],
-            path: organizer_position_deletion_requests_path
+            path: organizer_position_deletion_requests_path,
+            count: ->{ OrganizerPositionDeletionRequest.under_review.count }
           ),
           make_item(
             name: "Google Workspaces",
@@ -290,7 +332,8 @@ module Admin
           ),
           make_item(
             name: "Account Numbers",
-            path: account_numbers_admin_index_path
+            path: account_numbers_admin_index_path,
+            total: ->{ Column::AccountNumber.count }
           )
         ]
       )
@@ -351,7 +394,8 @@ module Admin
           ),
           make_item(
             name: "Contracts",
-            path: contracts_admin_index_path
+            path: contracts_admin_index_path,
+            total: ->{ Contract.count }
           )
         ]
       )
@@ -364,11 +408,13 @@ module Admin
         items: [
           make_item(
             name: "Bank Accounts",
-            path: bank_accounts_admin_index_path
+            path: bank_accounts_admin_index_path,
+            count: ->{ BankAccount.failing.count }
           ),
           make_item(
             name: "HCB Fees",
-            path: bank_fees_admin_index_path
+            path: bank_fees_admin_index_path,
+            count: ->{ BankFee.in_transit_or_pending.count }
           ),
           make_item(
             name: "Fee Revenues",
@@ -393,7 +439,8 @@ module Admin
           ),
           make_item(
             name: "Emails",
-            path: emails_admin_index_path
+            path: emails_admin_index_path,
+            total: ->{ Ahoy::Message.count }
           ),
           make_item(
             name: "Referral Programs",

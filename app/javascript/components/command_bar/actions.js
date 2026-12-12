@@ -351,6 +351,15 @@ export const adminActions = (adminUrls, isPretending) => {
       icon: <Icon glyph="bolt" size={16} />,
       priority: Priority.HIGH,
     },
+    {
+      id: 'admin-home',
+      section: 'Admin Tools',
+      priority: Priority.HIGH,
+      name: 'Admin home',
+      keywords: 'admin tools dashboard',
+      icon: <Icon glyph="admin" size={16} />,
+      perform: navigate('/admin'),
+    },
     // spending
     {
       id: 'admin-ach-transfers',

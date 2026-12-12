@@ -3,18 +3,27 @@
   <p class="muted my-0">Here's what's happening across HCB.</p>
 </section>
 
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-  <%= render "admin/index/sparkline_card",
-        title: "Raised",
-        value: render_money(@raised_total),
-        series: @raised_series,
-        color: "success" %>
+<div class="space-y-4"
+     data-controller="admin-pins"
+     data-admin-pins-src-value="<%= pinned_cards_admin_index_path %>"
+     data-admin-pins-rendered-value="<%= admin_pinned_ids.join(",") %>">
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <%= render "admin/index/sparkline_card",
+          title: "Raised",
+          value: render_money(@raised_total),
+          series: @raised_series,
+          trend: "up" %>
 
-  <%= render "admin/index/sparkline_card",
-        title: "Spent",
-        value: render_money(@spent_total),
-        series: @spent_series,
-        color: "primary" %>
+    <%= render "admin/index/sparkline_card",
+          title: "Spent",
+          value: render_money(@spent_total),
+          series: @spent_series,
+          trend: "down" %>
+  </div>
+
+  <%= render "admin/index/pinned_cards" %>
+
+  <%= render "admin/index/recent_activity", activities: @activities %>
+
+  <%= render "admin/index/more_tools" %>
 </div>
-
-<%= render "admin/index/recent_activity", activities: @activities %>
