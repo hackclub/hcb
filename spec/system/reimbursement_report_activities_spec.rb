@@ -69,7 +69,8 @@ RSpec.describe "Reimbursement report activities", type: :system do
     sign_in(manager)
     visit reimbursement_report_path(report)
     click_on "Reject & close report"
-    expect(page).to have_text("Rejected & closed the report")
+    # The report's own state, not the flash, which another request can sweep first
+    expect(page).to have_link("Re-open report for review")
 
     visit edit_event_path(event, tab: "audit_log")
     expect(page).to have_text("You rejected Riley Reimburse's report Tape on Hack The Seas")

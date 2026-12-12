@@ -88,7 +88,8 @@ class ReimbursementMailer < ApplicationMailer
 
   def expenses_approved
     @report = params[:report]
-    @expenses = params[:expenses]
+    # In the report's order, not the order their approvals were found in
+    @expenses = params[:expenses].sort_by(&:expense_number)
 
     mail subject: "[Reimbursements] Expenses approved for #{@report.name}", to: @report.user.email_address_with_name
   end
