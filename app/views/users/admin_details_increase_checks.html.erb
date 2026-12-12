@@ -18,7 +18,7 @@
             <td><%= render_money check.amount %></td>
             <td><%= check.aasm_state %></td>
             <td class="text-right"><%= check.approved_at %></td>
-            <td><%= link_to "View", ledger_item_path(check.ledger_item), data: { turbo_frame: "_top" } %></td>
+            <td><%= pop_icon_to "external", ledger_item_path(check.ledger_item), "aria-label": "View", data: { turbo_frame: "_top" } %></td>
           </tr>
         <% end %>
       </table>

@@ -219,7 +219,7 @@
                 <td class="wrap"><%= cpt.memo %></td>
                 <td class="text-right"><%= cpt.amount %></td>
                 <td><%= link_to cpt.event.name, cpt.event %></td>
-                <td><%= link_to "View", cpt.linked_object %></td>
+                <td><%= pop_icon_to "external", cpt.linked_object, "aria-label": "View" %></td>
               </tr>
             <% end %>
           </tbody>
