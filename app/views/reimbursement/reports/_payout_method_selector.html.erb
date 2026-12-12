@@ -4,7 +4,7 @@
 <% methods = legal_entity ? legal_entity.payout_methods.unarchived.includes(:details).order(created_at: :asc) : [] %>
 <% current = report.legal_entity_payout_method %>
 
-<div class="card mt-4 flex items-center justify-between" style="gap: 1rem;">
+<div class="card mt-4 flex flex-col sm:flex-row sm:items-center justify-between" style="gap: 1rem;">
   <div style="min-width: 0;">
     <h3 class="mt-0 mb-1">Payout method</h3>
     <p class="muted mt-0 mb-0" style="font-size: 13px;">
@@ -14,7 +14,7 @@
   </div>
 
   <div data-controller="menu" data-menu-placement-value="bottom-end" class="flex-shrink-0">
-    <button type="button" class="btn bg-snow flex items-center text-left" style="gap: 8px;width:16rem"
+    <button type="button" class="btn bg-snow flex items-center text-left w-full sm:w-64" style="gap: 8px;"
             data-menu-target="toggle"
             data-action="menu#toggle">
       <span class="flex-1 truncate"><%= current ? (current.name.presence || current.short_label) : "Choose…" %></span>

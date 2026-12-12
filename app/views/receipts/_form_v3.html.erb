@@ -58,7 +58,7 @@
           </div>
         </template>
 
-        <%# A tear-off ticket: the top is one big upload target, the stub below the perforation holds the other ways in %>
+        <%# The top is one big upload target; the footer below the divider holds the other ways in %>
         <div class="receipt-ticket<%= " receipt-ticket--in-card" if has_banner %>">
 
           <% if local_assigns[:redirect_url] %>
@@ -87,11 +87,11 @@
                               required: true,
                               disabled: !can_upload,
                               class: "sr-only",
-                              accept: "image/*,image/heic,.pdf",
+                              accept: "image/*,image/heic,.pdf#{",.csv" if auditor_signed_in?}",
                               direct_upload: true,
                               data: {
                                 "file-drop-target" => "fileInput",
-                                "action"           => "change->file-drop#checkSize change->form#submit"
+                                "action"           => "change->file-drop#checkType change->file-drop#checkSize change->form#submit"
                               } %>
           <%# No `capture` attribute, so phones offer the camera, photo library and files %>
           <%= form.label file_field_id,
