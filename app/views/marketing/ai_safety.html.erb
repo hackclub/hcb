@@ -1,14 +1,19 @@
 <%# The original Markdown export includes both guides. %>
 <% markdown = local_assigns.fetch(:markdown, false) %>
 <% grantmaker = @audience == "funder" %>
-<% questions = ai_safety_faqs(stats: @stats) %>
+<% questions = ai_safety_faqs(stats: @stats, audience: @audience) %>
 <% featured_funders, other_funders = ai_safety_funder_groups %>
 <% team_path = ai_safety_path(ref: @ref) %>
 <% grantmaker_path = ai_safety_grantmakers_path(ref: @ref) %>
 <% packet_path = ai_safety_grantmakers_path(request: "diligence", ref: @ref, anchor: "talk-to-us") %>
+<% diligence_docs = ["IRS determination letter", "Form W-9", "Recent Form 990s", "Audited financial statements", "Sample sponsorship agreement"] %>
 
 <% title = grantmaker ? "Funding AI safety research through a 501(c)(3)" : "Fiscal sponsorship for AI safety teams" %>
 <% content_for :title, title %>
+<% content_for :theme_color do %>
+  <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
+<% end %>
 <% content_for :nav_brand do %>
   <div class="marketing-nav__brand">
     <a href="<%= root_path %>" class="marketing-nav__logo"><%= inline_icon "bank-icon", size: 28 %>HCB</a>
@@ -23,9 +28,9 @@
 
 <% content_for :head do %>
   <% description = if grantmaker
-                     "Fund AI safety projects through The Hack Foundation. Review grant oversight, restricted accounts, reporting, and due-diligence documents for grantmakers."
+                     "Fund AI safety research through The Hack Foundation, a 501(c)(3) public charity. Request our due-diligence packet and review how we oversee grants."
                    else
-                     "Fiscal sponsorship for AI safety research under Hack Club’s 501(c)(3). Set up in days with US payroll, UK hiring, global payouts, and live books. $0 setup, 7% of incoming grants."
+                     "Model A fiscal sponsorship for AI safety research under The Hack Foundation’s 501(c)(3). Set up in days with US payroll, UK hiring, global payouts, and live books. $0 setup, 7% of incoming grants."
                    end %>
   <% share_title = grantmaker ? "HCB for AI safety grantmakers" : "HCB for AI Safety" %>
   <% image_name = grantmaker ? "ai-safety-grantmakers-og.png" : "ai-safety-og.png" %>
@@ -84,18 +89,18 @@
   </script>
 <% end %>
 
-<div class="mk-ais">
+<div class="mk-ais"<% if grantmaker %> data-controller="diligence-modal" data-diligence-modal-open-value="<%= flash[:ai_safety_modal_error].present? %>"<% end %>>
   <header class="ais-hero">
     <div class="ais-wrap ais-grid">
       <div class="mk-ais__head">
         <% if grantmaker %>
           <h1>Fund AI safety research through a 501(c)(3).</h1>
-          <p>Grant to The Hack Foundation, an audited public charity. We vet each project, review and sign grant agreements, and give you a live view of spending.</p>
-          <a class="ais-button plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>">Get due-diligence documents <span aria-hidden="true">→</span></a>
+          <p>The Hack Foundation reviews each project, signs the grant agreement, and gives you a live view of spending.</p>
+          <a class="ais-button plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger">Request due-diligence packet</a>
         <% else %>
           <h1>Accept an AI safety grant without forming a nonprofit.</h1>
-          <p>If your grant is committed or in final review, Hack Club can be your 501(c)(3) fiscal sponsor in days. We work with independent researchers and labs.</p>
-          <a href="#talk-to-us" class="ais-button plausible-event-name=AIS+Hero+CTA">Discuss your grant <span aria-hidden="true">→</span></a>
+          <p>Have a grant committed or in final review? Your research project can join The Hack Foundation as a sponsored program in days.</p>
+          <a href="#talk-to-us" class="ais-button plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
         <% end %>
         <p class="mk-ais__reply">
           <span aria-hidden="true">
@@ -103,23 +108,30 @@
               <img src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
             <% end %>
           </span>
-          <span><a href="mailto:aisafety@hackclub.com" class="plausible-event-name=AIS+Hero+Email">aisafety@hackclub.com</a><br>We reply within one business day.</span>
+          <span><a href="mailto:aisafety@hackclub.com" class="plausible-event-name=AIS+Hero+Email">aisafety@hackclub.com</a><br>Melanie, Paul, or Gary will reply within one business day.</span>
         </p>
       </div>
-      <div class="ais-paper">
-        <% if grantmaker %>
-          <div class="ais-packet">
-            <h2>Due diligence</h2>
-            <p>The Hack Foundation · <span class="whitespace-nowrap">EIN 81-2908499</span></p>
-            <ul>
-              <% ["IRS determination letter", "Form W-9", "Recent Form 990s", "Audited financial statements", "Sample sponsorship agreement"].each do |document| %>
-                <li><%= inline_icon "docs", size: 24 %><%= document %></li>
-              <% end %>
-            </ul>
-          </div>
-        <% else %>
-          <%= render "marketing/ai_safety_budget" %>
-        <% end %>
+      <div class="ais-stage">
+        <div class="ais-paper"<% if grantmaker %> id="due-diligence"<% end %>>
+          <% if grantmaker %>
+            <div class="ais-packet">
+              <h2>Due-diligence packet</h2>
+              <p>The Hack Foundation · <span class="whitespace-nowrap">EIN 81-2908499</span></p>
+              <ul>
+                <% diligence_docs.each do |document| %>
+                  <li>
+                    <a href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger" aria-label="Request due-diligence packet (includes <%= document %>)">
+                      <%= inline_icon "docs", size: 24 %>
+                      <span><%= document %></span>
+                    </a>
+                  </li>
+                <% end %>
+              </ul>
+            </div>
+          <% else %>
+            <%= render "marketing/ai_safety_budget", grantmaker: false, markdown: %>
+          <% end %>
+        </div>
       </div>
     </div>
   </header>
@@ -150,53 +162,66 @@
     <div class="ais-content">
       <%= render("marketing/ai_safety_research", grantmaker_path:) unless grantmaker %>
       <%= render("marketing/ai_safety_grantmakers", team_path:, packet_path:, featured_funders:) if grantmaker || markdown %>
+      <% if markdown && !grantmaker %>
+        <section id="due-diligence">
+          <h2>Due-diligence packet</h2>
+          <p>The Hack Foundation, EIN 81-2908499. Request our due-diligence packet at <%= ai_safety_grantmakers_url(host: Rails.application.routes.default_url_options[:host], protocol: "https") %> (full grantmaker guide in Markdown: <%= ai_safety_grantmakers_url(format: :md, host: Rails.application.routes.default_url_options[:host], protocol: "https") %>) for:</p>
+          <ul>
+            <% diligence_docs.each do |document| %>
+              <li><%= document %></li>
+            <% end %>
+          </ul>
+        </section>
+      <% end %>
 
-      <details class="ais-ledger">
-        <summary>See an example research ledger</summary>
-        <figure class="mk-ais-shot">
-          <a href="/brand/ai-safety-hero-ledger.png" target="_blank" rel="noopener">
-            <%= image_tag "/brand/ai-safety-hero-ledger.png",
-                  class: "mk-window__shot", width: 2624, height: 1640, loading: "lazy",
-                  alt: "Example HCB ledger showing a $500,000 grant, GPU compute, payroll, receipts, and running balances" %>
-            View full-size ledger <%= inline_icon "external-arrow", size: 18 %>
-          </a>
-        </figure>
-      </details>
+      <%= render "marketing/ai_safety_ledger", grantmaker: %>
 
       <% if grantmaker %>
         <section class="ais-funder-fees" id="grant-budget">
           <h2>Grant budget</h2>
-          <%= render "marketing/ai_safety_budget" %>
+          <%= render "marketing/ai_safety_budget", grantmaker: true %>
         </section>
       <% end %>
 
       <section id="foundation">
         <h2>The foundation</h2>
-        <p>HCB is a program of The Hack Foundation, also known as Hack Club. We’ve operated as a 501(c)(3) public charity since <%= @stats[:founded] %>. US donors can deduct eligible gifts.</p>
-        <p><a href="https://projects.propublica.org/nonprofits/organizations/812908499">Public filings for EIN 81-2908499 <span aria-hidden="true">↗</span></a></p>
+        <p>HCB is a program of The Hack Foundation, also known as Hack Club, a 501(c)(3) public charity. HCB has sponsored organizations since <%= @stats[:founded] %>, including AI safety research, policy, and event teams since 2023. US donors can deduct eligible gifts.</p>
+        <ul class="ais-links">
+          <li><a href="https://projects.propublica.org/nonprofits/organizations/812908499">Public filings for EIN 81-2908499 <%= inline_icon "external-arrow", size: 16 %></a></li>
+          <li><a href="https://hcb.hackclub.com/hq">Hack Club HQ public ledger <%= inline_icon "external-arrow", size: 16 %></a></li>
+          <li><a href="https://github.com/hackclub/hcb">Open-source platform on GitHub <%= inline_icon "external-arrow", size: 16 %></a></li>
+        </ul>
         <% unless @stats[:organizations] == "0" || @stats[:moved] == "$0" %>
           <p><strong><%= @stats[:moved] %></strong> moved on HCB across <strong><%= @stats[:organizations] %></strong> organizations.</p>
         <% end %>
+        <p>Want to talk to a peer before deciding? Ask us to introduce you to a funded AI safety team lead on HCB.</p>
         <%= render "marketing/ai_safety_funders", logos: other_funders, caption: "Other funders of teams on HCB" %>
       </section>
 
       <section id="questions">
         <h2>Questions</h2>
         <% questions.group_by { |faq| faq[:topic] }.each do |topic, entries| %>
-          <details class="ais-topic">
-            <summary><%= topic %></summary>
+          <div class="ais-faq-group">
+            <h3 class="ais-faq-group__title"><%= topic %></h3>
             <% entries.each do |faq| %>
-              <h3 id="<%= faq[:id] %>"><%= faq[:q] %></h3>
-              <p class="mk-faq__a"><%= faq[:a] %></p>
+              <details class="ais-faq" id="<%= faq[:id] %>">
+                <summary><%= faq[:q] %></summary>
+                <p class="mk-faq__a"><%= faq[:a] %></p>
+              </details>
             <% end %>
-          </details>
+          </div>
         <% end %>
       </section>
 
       <section id="talk-to-us">
         <% if flash[:ai_safety_inquiry] == "received" %>
-          <h2 id="talk-to-us-title">Message received</h2>
-          <p role="status">We sent a confirmation to your inbox. Melanie, Paul, or Gary will reply within one business day.<% unless grantmaker %> Reply to our confirmation email to attach a grant letter.<% end %></p>
+          <% if flash[:ai_safety_inquiry_request] == "diligence" %>
+            <h2 id="talk-to-us-title">Due-diligence request received</h2>
+            <p role="status">We received your due-diligence request and sent a confirmation to your inbox. Melanie, Paul, or Gary will send the packet within one business day.</p>
+          <% else %>
+            <h2 id="talk-to-us-title">Message received</h2>
+            <p role="status">We sent a confirmation to your inbox. Melanie, Paul, or Gary will reply within one business day.<% unless grantmaker %> Reply to our confirmation email to attach a grant letter.<% end %></p>
+          <% end %>
         <% else %>
           <h2 id="talk-to-us-title">Talk to our team</h2>
           <% if grantmaker %>
@@ -217,10 +242,11 @@
             <% if flash[:error].present? %>
               <p id="ai-safety-form-error" role="alert"><%= flash[:error] %></p>
             <% end %>
-            <%= render "marketing/ai_safety_inquiry_form" %>
+            <%= render "marketing/ai_safety_inquiry_form", grantmaker: %>
           </div>
         <% end %>
       </section>
     </div>
   </div>
+  <%= render "marketing/ai_safety_diligence_modal" if grantmaker %>
 </div>

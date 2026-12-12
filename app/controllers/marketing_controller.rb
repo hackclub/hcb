@@ -19,7 +19,14 @@ class MarketingController < ApplicationController
 
   rescue_from ActionController::InvalidAuthenticityToken do
     flash[:error] = "Your session expired. Please send your message again."
-    redirect_to(action_name == "funder_inquiry" ? funders_path(anchor: "talk-to-us") : ai_safety_path(anchor: "talk-to-us"))
+    if action_name == "funder_inquiry"
+      redirect_to funders_path(anchor: "talk-to-us")
+    else
+      inquiry = params[:ai_safety_inquiry]
+      source = inquiry.is_a?(ActionController::Parameters) ? inquiry[:source] : nil
+      audience = inquiry.is_a?(ActionController::Parameters) ? inquiry[:audience] : nil
+      redirect_to ai_safety_contact_path(audience, source:)
+    end
   end
 
   after_action :allow_indexing, only: [:funders, :funders_faq, :ai_safety, :ai_safety_grantmakers]
@@ -97,10 +104,10 @@ class MarketingController < ApplicationController
     redirect_to funders_path(anchor: "talk-to-us")
   end
 
-  # Messages a link on /for/ai-safety can prefill, by key. Only these, so a link can't
-  # put arbitrary text in someone's form.
+  # Messages a link or modal on /for/ai-safety can prefill, by key. Only these, so a
+  # link can't put arbitrary text in someone's form.
   AI_SAFETY_MESSAGES = {
-    "diligence" => "Please send your due-diligence packet: IRS determination letter, W-9, recent Form 990s, audited financial statements, and a sample fiscal sponsorship agreement."
+    "diligence" => "Please send your due-diligence packet, including the IRS determination letter, W-9, recent Form 990s, audited financial statements, and a sample fiscal sponsorship agreement."
   }.freeze
 
   def ai_safety
@@ -126,20 +133,44 @@ class MarketingController < ApplicationController
     inquiry = {} unless inquiry.is_a?(ActionController::Parameters) # a crafted scalar would raise
     name = inquiry[:name].to_s.gsub(/[[:cntrl:]]/, " ").squish.first(100)
     email = inquiry[:email].to_s.strip.first(254)
-    message = inquiry[:message].to_s.gsub(/[^\P{Cc}\n\t]/, "").strip.first(5_000)
+    raw_message = inquiry[:message].to_s.gsub(/[^\P{Cc}\n\t]/, "").strip
+    request_type = AI_SAFETY_MESSAGES.key?(inquiry[:request]) ? inquiry[:request] : nil
+    request_type ||= AI_SAFETY_MESSAGES.find { |_, text| raw_message.start_with?(text) }&.first
+    prefill = AI_SAFETY_MESSAGES[request_type]
+    message = if prefill && !raw_message.start_with?(prefill)
+                [prefill, raw_message.presence].compact.join("\n\n").first(5_000)
+              else
+                raw_message.first(5_000)
+              end
     audience = MarketingInquiry::AUDIENCES.key?(inquiry[:audience]) ? inquiry[:audience] : nil
+    source = %w[research grantmakers].include?(inquiry[:source]) ? inquiry[:source] : nil
+    from_modal = inquiry[:from_modal] == "1"
     ref = sanitized_ref(inquiry[:ref])
 
     unless email.match?(URI::MailTo::EMAIL_REGEXP)
+      if from_modal
+        flash[:ai_safety_modal_error] = "Please enter a valid email address."
+        flash[:ai_safety_modal_form] = {
+          "name"    => truncate_for_cookie(name, max_json_bytes: 200),
+          "email"   => truncate_for_cookie(email, max_json_bytes: 300),
+          "message" => truncate_for_cookie(raw_message, max_json_bytes: 1_000),
+          "ref"     => ref
+        }
+        return redirect_to ai_safety_grantmakers_path(ref:, anchor: "due-diligence")
+      end
+
       flash[:error] = "Please enter a valid email address."
       flash[:ai_safety_error_field] = "email"
-      # Carry the values back so the form isn't cleared. The message is capped so the
-      # 4 KB session cookie can't overflow.
+      # Carry the values back so the form isn't cleared. Cap serialized JSON byte size
+      # (not raw bytes) so JSON-escaped characters like '&' can't overflow the 4 KB cookie.
       flash[:ai_safety_form] = {
-        "name" => name, "email" => email, "audience" => audience,
-        "message" => message.byteslice(0, 1_000).scrub(""), "ref" => ref
+        "name"     => truncate_for_cookie(name, max_json_bytes: 200),
+        "email"    => truncate_for_cookie(email, max_json_bytes: 300),
+        "audience" => audience,
+        "message"  => truncate_for_cookie(message, max_json_bytes: 1_000),
+        "ref"      => ref
       }
-      return redirect_to ai_safety_contact_path(audience, ref:)
+      return redirect_to ai_safety_contact_path(audience, source:, ref:)
     end
 
     # Never lose the lead: a failed save is logged and the emails still go out.
@@ -151,20 +182,22 @@ class MarketingController < ApplicationController
     end
     Rails.logger.warn("[ai_safety_inquiry] not saved: #{record.errors.full_messages.to_sentence}") if record && !record.persisted?
 
-    mail = AiSafetyInquiryMailer.with(name:, email:, audience:, message:, ref:)
+    source_page = source || (audience == "funder" ? "grantmakers" : "research")
+    mail = AiSafetyInquiryMailer.with(name:, email:, audience:, message:, ref:, source_page:, request_type:)
     mail.confirmation.deliver_later
     mail.notify_team.deliver_later
 
-    Rails.logger.info("[ai_safety_inquiry] id=#{record&.id || "none"} audience=#{audience} ref=#{ref}")
+    Rails.logger.info("[ai_safety_inquiry] id=#{record&.id || "none"} audience=#{audience} source=#{source_page} request=#{request_type} ref=#{ref}")
 
     flash[:ai_safety_inquiry] = "received"
-    redirect_to ai_safety_contact_path(audience)
+    flash[:ai_safety_inquiry_request] = request_type if request_type
+    redirect_to ai_safety_contact_path(audience, source:)
   end
 
   private
 
-  def ai_safety_contact_path(audience, ref: nil)
-    return ai_safety_grantmakers_path(ref:, anchor: "talk-to-us") if audience == "funder"
+  def ai_safety_contact_path(audience, source: nil, ref: nil)
+    return ai_safety_grantmakers_path(ref:, anchor: "talk-to-us") if source == "grantmakers" || (source.nil? && audience == "funder")
 
     ai_safety_path(ref:, anchor: "talk-to-us")
   end
@@ -183,15 +216,18 @@ class MarketingController < ApplicationController
   end
 
   # The page's own HTML as Markdown, so the two never drift. Drops navigation, the
-  # calls to action, funder logos, and the form, which mean nothing outside the page.
+  # calls to action, funder logos, and forms, which mean nothing outside the page.
   def ai_safety_markdown
     html = render_to_string(:ai_safety, layout: false, formats: [:html], locals: { markdown: true })
     page = Nokogiri::HTML5.fragment(html)
-    page.css("script, style, nav, form, img, svg, .ais-ledger, .mk-ais-calculator, .mk-ais__reply, .ais-button, .ais-funders").each(&:remove)
+    page.css(
+      "script, style, nav, form, dialog, img, svg, .ais-ledger, .mk-ais-calculator, .mk-ais__reply, " \
+      ".ais-button, .ais-funders, .ais-crosslink"
+    ).each(&:remove)
     url = @canonical_url
 
+    page.css(".ais-faq > summary").each { |node| node.name = "h4" }
     page.css("summary").each { |node| node.name = "h3" }
-    page.css(".ais-topic h3[id]").each { |node| node.name = "h4" }
     # ReverseMarkdown glues these together, so give them plain structure first.
     # ReverseMarkdown prefixes <details> with "#".
     page.css("details").each { |node| node.name = "div" }
@@ -247,6 +283,22 @@ class MarketingController < ApplicationController
     unit = 10**(Math.log10(count).floor - 1)
     floored = (count / unit) * unit
     "#{ActiveSupport::NumberHelper.number_to_delimited(floored)}+"
+  end
+
+  def truncate_for_cookie(text, max_json_bytes:)
+    return text if text.to_json.bytesize <= max_json_bytes
+
+    low = 0
+    high = text.length
+    while low < high
+      mid = (low + high + 1) / 2
+      if text[0, mid].to_json.bytesize <= max_json_bytes
+        low = mid
+      else
+        high = mid - 1
+      end
+    end
+    text[0, low]
   end
 
   def allow_indexing

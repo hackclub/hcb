@@ -1,0 +1,87 @@
+<%# locals: (grantmaker: false) %>
+<%# Matches public/brand/ai-safety-hero-ledger.png cent-for-cent using integer cents. %>
+<% chronological = [
+     { date: "Oct 27", description: "Grant · Alignment Research Fund", icon: "bank-account", cents: 50_000_000 },
+     { date: "Oct 30", description: "Fiscal sponsorship fee (7%)", icon: "bank-icon", cents: -3_500_000 },
+     { date: "Nov 2", description: "GITHUB ENTERPRISE", icon: "card", cents: -42_000 },
+     { date: "Nov 4", description: "Reimbursement · NeurIPS Safety Travel", icon: "reimbursement", cents: -192_000 },
+     { date: "Nov 6", description: "ACH to Berkeley Workshop Venue", icon: "transfers-horizontal", cents: -480_000 },
+     { date: "Nov 10", description: "AWS · BEDROCK + EC2", icon: "card", cents: -788_000 },
+     { date: "Nov 12", description: "RUNPOD GPU COMPUTE", icon: "card", cents: -465_000 },
+     { date: "Nov 14", description: "OPENAI API", icon: "card", cents: -218_000 },
+     { date: "Nov 18", description: "UK EOR Payroll · London Team", icon: "wise", cents: -1_480_000 },
+     { date: "Nov 20", description: "US Payroll · Biweekly (Gusto)", icon: "transfers-horizontal", cents: -2_850_000 },
+     { date: "Nov 21", description: "ANTHROPIC API", icon: "card", cents: -324_000 },
+     { date: "Nov 24", description: "LAMBDA LABS · H100 CLUSTER", icon: "card", cents: -1_240_000 }
+   ] %>
+<% running = 0 %>
+<% rows = chronological.map { |entry| running += entry[:cents]; entry.merge(balance_cents: running) }.reverse %>
+<% revenue_cents = chronological.sum { |entry| entry[:cents].positive? ? entry[:cents] : 0 } %>
+<% expense_cents = chronological.sum { |entry| entry[:cents].negative? ? -entry[:cents] : 0 } %>
+<% fmt = ->(cents, signed: false) do
+     sign = cents.negative? ? "-" : (signed && cents.positive? ? "+" : "")
+     "#{sign}$#{ActiveSupport::NumberHelper.number_to_delimited(format("%.2f", cents.abs / 100.0))}"
+   end %>
+
+<figure class="ais-ledger" aria-label="Example HCB ledger for Meridian Eval Lab">
+  <div class="ais-ledger__frame">
+    <div class="ais-ledger__header">
+      <div>
+        <p class="ais-ledger__org">Meridian Eval Lab</p>
+        <p class="ais-ledger__sub">
+          <% if grantmaker %>
+            Grantmakers can request read-only access to live transactions and receipts.
+          <% else %>
+            Transactions, receipts, and running balances update in real time.
+          <% end %>
+        </p>
+      </div>
+      <dl class="ais-ledger__totals">
+        <div>
+          <dt>Balance</dt>
+          <dd><%= fmt.call(running) %></dd>
+        </div>
+        <div>
+          <dt>Revenue</dt>
+          <dd><%= fmt.call(revenue_cents) %></dd>
+        </div>
+        <div>
+          <dt>Expenses</dt>
+          <dd><%= fmt.call(expense_cents) %></dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="ais-ledger__table-wrap">
+      <table class="ais-ledger__table">
+        <thead>
+          <tr>
+            <th scope="col" class="ais-ledger__date">Date</th>
+            <th scope="col">Description</th>
+            <th scope="col" class="ais-ledger__num">Amount</th>
+            <th scope="col" class="ais-ledger__num ais-ledger__bal">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.each do |row| %>
+            <tr class="<%= "ais-ledger__credit" if row[:cents].positive? %>">
+              <td class="ais-ledger__date"><%= row[:date] %></td>
+              <td class="ais-ledger__desc">
+                <div class="ais-ledger__cell">
+                  <span class="ais-ledger__icon" aria-hidden="true"><%= inline_icon row[:icon], size: 16 %></span>
+                  <span><%= row[:description] %></span>
+                </div>
+              </td>
+              <td class="ais-ledger__num ais-ledger__amount"><%= fmt.call(row[:cents], signed: true) %></td>
+              <td class="ais-ledger__num ais-ledger__bal"><%= fmt.call(row[:balance_cents]) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <figcaption class="ais-ledger__caption">
+    <span>Example transactions for Meridian Eval Lab.</span>
+    <a href="/brand/ai-safety-hero-ledger.png" target="_blank" rel="noopener">View full ledger <%= inline_icon "external-arrow", size: 16 %></a>
+  </figcaption>
+</figure>

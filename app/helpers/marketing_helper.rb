@@ -526,18 +526,26 @@ module MarketingHelper
     ]
   end
 
-  # Lead with AI safety funders. Keep the rest with the foundation's credentials.
+  # Lead with AI safety and major philanthropic funders. Keep the rest with the foundation's credentials.
   def ai_safety_funder_groups
     logos = funder_logos.index_by { |logo| logo[:name] }
     featured = [
       "Future of Life Institute", "Founders Pledge", "Ford Foundation",
-      "Alfred P. Sloan Foundation", "Omidyar Network", "SoftBank"
+      "Alfred P. Sloan Foundation", "Omidyar Network", "William & Flora Hewlett Foundation"
     ]
     [logos.slice(*featured).values, logos.except(*featured).values]
   end
 
-  # Q&A for /for/ai-safety. Plain text only: the same strings feed the FAQPage JSON-LD.
-  def ai_safety_faqs(stats:)
+  # Shared fee-details copy used by the grant calculator and both AI safety FAQs.
+  def ai_safety_extra_fees_copy
+    "Setup, legal review, monthly service, and cards cost $0. Salaries, benefits, employer payroll taxes, international transfers, and UK employer-of-record payroll come from the project balance at provider cost. Outgoing wires have a $500 minimum (waived above $50,000 raised in a rolling 12-month period); approved exceptions below $500 may incur a $25 fee."
+  end
+
+  # Q&A for /for/ai-safety (research teams) and /for/ai-safety/grantmakers.
+  # Plain text only: the same strings feed the FAQPage JSON-LD.
+  def ai_safety_faqs(stats:, audience: "team")
+    return ai_safety_grantmaker_faqs(stats:) if audience == "funder"
+
     organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"
 
     [
@@ -545,19 +553,19 @@ module MarketingHelper
         topic: "Getting started",
         id: "need-a-501c3",
         q: "Do we need a 501(c)(3) to receive an AI safety grant?",
-        a: "No. Your project runs under The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant to us directly and US donors can deduct gifts without your team incorporating."
+        a: "No. Under Model A fiscal sponsorship, your project runs as a program of The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant to us directly and US donors can deduct gifts without your team incorporating."
       },
       {
         topic: "Getting started",
         id: "funder-needs-sponsor",
         q: "Our funder requires a fiscal sponsor. Can you help?",
-        a: "Yes. Share your grant letter or draft terms. Once your project passes review and we sign an agreement, we open your account and send your funder our IRS letter, W-9, and Form 990."
+        a: "Yes. Share your grant letter or draft terms. Once your project passes review and we sign a Model A sponsorship agreement, we open your account and send your funder our IRS letter, W-9, and Form 990."
       },
       {
         topic: "Getting started",
         id: "how-fast",
         q: "How fast can we get set up?",
-        a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. When funds arrive depends on your funder's schedule."
+        a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. When funds arrive depends on your funder's schedule; US and UK payroll onboarding takes additional time."
       },
       {
         topic: "Getting started",
@@ -569,55 +577,61 @@ module MarketingHelper
         topic: "Getting started",
         id: "individuals",
         q: "Can an individual researcher get fiscal sponsorship?",
-        a: "Yes, if the work qualifies as a charitable project Hack Club can adopt. Funds stay in your project's restricted account while you are paid as Hack Club staff or a contractor."
+        a: "Yes, if the work qualifies as a charitable project The Hack Foundation can adopt. Funds stay in your project's restricted account while you are paid as Hack Club staff or a contractor."
       },
       {
-        topic: "Research, policy, and publishing",
-        id: "research-agenda",
-        q: "Does Hack Club set our research agenda?",
-        a: "No. Your team chooses the questions, methods, and publications. As legal sponsor, The Hack Foundation retains legal oversight of spending so funds follow your mission and grant terms."
+        topic: "Getting started",
+        id: "teenagers",
+        q: "Does HCB sponsor research teams led by adults?",
+        a: "Yes. Hack Club built HCB for teen hackathons in 2018. Today the open-source platform supports #{organizations} led by adults and students, including AI safety research, policy, and event teams since 2023. Ask us to connect you with a current team lead."
       },
       {
-        topic: "Research, policy, and publishing",
-        id: "publish-and-ip",
-        q: "Can we publish our research and open-source our code?",
-        a: "Yes. Your team chooses what to publish and open-source, subject to your grant terms. If your grant has specific IP or licensing requirements, share the draft agreement and we will review it with you."
-      },
-      {
-        topic: "Research, policy, and publishing",
-        id: "policy-work",
-        q: "Can our team do AI governance or policy work?",
-        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grants, so check with us first. Supporting or opposing candidates is never allowed."
-      },
-      {
-        topic: "Research, policy, and publishing",
-        id: "own-nonprofit",
-        q: "Can we spin out into our own nonprofit later?",
-        a: "Yes, and we will help. Once your new organization has 501(c)(3) status, The Hack Foundation can transfer your remaining balance, subject to our approval and funder terms."
-      },
-      {
-        topic: "Hiring, contracts, and fees",
+        topic: "Hiring, payroll, and costs",
         id: "pay-outside-us",
         q: "Can we hire or pay researchers outside the US?",
-        a: "Yes. UK staff can be hired through our employer-of-record partner with local payroll, tax, and pension. Contractors and fellows elsewhere are paid in local currency, screened against US OFAC sanctions lists."
+        a: "Yes. US staff are hired on W-2 payroll with benefits, and UK staff can be hired through our employer-of-record partner with local payroll, tax, and pension. Elsewhere we pay contractors and fellows in local currency, screened against US OFAC sanctions lists; full employment outside the US and UK and visa sponsorship are not offered yet."
       },
       {
-        topic: "Hiring, contracts, and fees",
+        topic: "Hiring, payroll, and costs",
+        id: "cost",
+        q: "How much does fiscal sponsorship cost?",
+        a: "7% of incoming grants and donations, taken once as each arrives, with no minimum or annual fee. #{ai_safety_extra_fees_copy} On a $500,000 grant, $465,000 goes to your project."
+      },
+      {
+        topic: "Hiring, payroll, and costs",
         id: "contracts",
         q: "Will you sign NDAs and vendor contracts?",
         a: "Yes. Send us grant agreements, NDAs, data-access agreements, and contractor or vendor contracts. The Hack Foundation reviews and signs as the legal party."
       },
       {
-        topic: "Hiring, contracts, and fees",
+        topic: "Hiring, payroll, and costs",
         id: "grant-agreement",
         q: "Will you sign our funder's grant agreement?",
         a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces restrictions, and handles reporting. Your funder can also get read-only access to your live books."
       },
       {
-        topic: "Hiring, contracts, and fees",
-        id: "cost",
-        q: "How much does fiscal sponsorship cost?",
-        a: "7% of incoming grants and donations, taken as each arrives. Setup, legal review, monthly, and card fees are $0. International transfers and EOR payroll are at provider cost, and wires under $500 cost $25. On a $500,000 grant, $465,000 goes to your work."
+        topic: "Research, policy, and spin-out",
+        id: "research-agenda",
+        q: "Does Hack Club set our research agenda?",
+        a: "No. Your team chooses the questions, methods, and publications. As legal sponsor, The Hack Foundation retains legal oversight of spending so funds follow your mission and grant terms."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "publish-and-ip",
+        q: "Can we publish our research and open-source our code?",
+        a: "Yes. Your team chooses what to publish and open-source, subject to your grant terms. If your grant has specific IP or licensing requirements, share the draft agreement and we will review it with you."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "policy-work",
+        q: "Can our team do AI governance or policy work?",
+        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grants, so check with us first. Supporting or opposing candidates is never allowed."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "own-nonprofit",
+        q: "Can we spin out into our own nonprofit later?",
+        a: "Yes, and we will help. Once your new organization has 501(c)(3) status, The Hack Foundation can transfer your remaining balance, subject to our approval and funder terms."
       },
       {
         topic: "Privacy and financial oversight",
@@ -630,12 +644,86 @@ module MarketingHelper
         id: "private",
         q: "Can we keep our finances private?",
         a: "Yes. Making your ledger public is optional. We can set your books to private at setup, or you can switch them at any time while keeping read access for your team and approved funders."
+      }
+    ]
+  end
+
+  # Grantmaker-voiced Q&A for /for/ai-safety/grantmakers. Plain text only for JSON-LD.
+  def ai_safety_grantmaker_faqs(stats:)
+    organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"
+
+    [
+      {
+        topic: "Model A and tax status",
+        id: "model-a",
+        q: "Is HCB Model A or Model C fiscal sponsorship?",
+        a: "Model A. The Hack Foundation (EIN 81-2908499) signs as the 501(c)(3) public charity grantee. Each sponsored project operates as a program of the foundation, and we retain legal control over grant funds and enforce the grant agreement."
       },
       {
-        topic: "Privacy and financial oversight",
+        topic: "Model A and tax status",
+        id: "grant-agreement",
+        q: "Will you sign our grant agreement and handle reporting?",
+        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces grant restrictions, and takes legal responsibility for reporting. We provide live read-only access to transactions, receipts, and CSV or JSON exports, while the project lead prepares narrative updates."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "funding-rails",
+        q: "How can we send grant funds, including from DAFs or outside the US?",
+        a: "Via wire, ACH, check, donor-advised fund, or appreciated stock. We accept grants from US foundations, DAFs, and international funders, though we cannot issue UK Gift Aid receipts."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "individuals",
+        q: "Can we fund an individual researcher without a 501(c)(3)?",
+        a: "Yes, if the work qualifies as a charitable project The Hack Foundation can adopt. Grants go to the project's restricted account under our oversight, and the researcher is paid as staff or a contractor."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "exposure",
+        q: "What protects our grant from other projects on HCB?",
+        a: "Restricted fund accounting, upfront vetting, and ongoing oversight. Each grant is restricted to its project on separate books, held at Column N.A. and The Business Bank with FDIC insurance through IntraFi, and audited independently every year. Hack Club screens global payouts against OFAC lists, requires receipts, and can pause off-mission spending."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "unspent-funds",
+        q: "What happens to unspent funds if a project winds down or pivots?",
+        a: "They remain dedicated to charitable purposes. Subject to your grant agreement, The Hack Foundation can return unspent restricted funds or reallocate them to another charitable project with your approval, and never reverts funds to a private individual."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "policy-work",
+        q: "Can a funded project do AI governance or policy work?",
+        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grant agreements, so we review policy scopes upfront. Supporting or opposing candidates is never allowed."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "private",
+        q: "Can a grantee keep finances private from the public while sharing them with us?",
+        a: "Yes. Public transparency is optional. Projects can keep their ledger private while granting your team read-only access to live transactions and receipts."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "regranting-fees",
+        q: "How do fees work for regranting programs and single grants?",
+        a: "7% of incoming grants and donations, taken once as funds enter HCB, with no minimum or annual fee. #{ai_safety_extra_fees_copy} For multi-project fellowships or regranting programs, talk to our team about program structure."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "how-fast",
+        q: "How quickly can a grantee get set up?",
+        a: "Within days. We reply within one business day, review the project for charitable eligibility, and sign sponsorship and grant terms. Spending starts once grant funds arrive; US and UK payroll onboarding takes additional time."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "own-nonprofit",
+        q: "What if a grantee later spins out into its own 501(c)(3)?",
+        a: "Once the new organization receives IRS 501(c)(3) status, The Hack Foundation can transfer the remaining restricted balance, subject to our approval and your grant agreement."
+      },
+      {
+        topic: "Programs, fees, and track record",
         id: "teenagers",
-        q: "Does HCB sponsor research teams led by adults?",
-        a: "Yes. Hack Club built HCB for teen hackathons in 2018. Today the open-source platform supports #{organizations} led by adults and students, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
+        q: "Does Hack Club sponsor adult-led AI safety labs?",
+        a: "Yes. Hack Club built HCB for teen hackathons in 2018, and today the open-source platform supports #{organizations} led by adults and students, including AI safety research, policy, and event teams since 2023. Every project runs under the same audited 501(c)(3)."
       }
     ]
   end

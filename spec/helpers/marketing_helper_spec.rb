@@ -66,7 +66,7 @@ RSpec.describe MarketingHelper, type: :helper do
   describe "#ai_safety_faqs" do
     # The answers feed the JSON-LD as well as the page, so they stay plain text, and each one
     # opens with a direct answer that answer engines can quote.
-    it "groups all 16 plain-text answers by topic in the same order as the structured data" do
+    it "groups all 16 research-team plain-text answers by topic in the same order as the structured data" do
       faqs = helper.ai_safety_faqs(stats: { organizations: "8,200+" })
 
       expect(faqs.map { |f| f[:id] }).to match_array(%w[
@@ -80,6 +80,20 @@ RSpec.describe MarketingHelper, type: :helper do
         expect(text).not_to match(/[<>]/), "#{faq[:id]} has HTML"
         expect(text).not_to include("\u2014", "!")
         expect(faq[:a]).to match(/\A(Yes|No|Not|Usually|Within|\d)/), "#{faq[:id]} doesn't open with a direct answer"
+      end
+      expect(faqs.find { |f| f[:id] == "teenagers" }[:a]).to include("8,200+")
+    end
+
+    it "returns grantmaker-voiced plain-text answers when audience is funder" do
+      faqs = helper.ai_safety_faqs(stats: { organizations: "8,200+" }, audience: "funder")
+
+      expect(faqs.map { |f| f[:id] }).to include("model-a", "unspent-funds", "regranting-fees", "funding-rails")
+      expect(faqs.group_by { |f| f[:topic] }.values.flatten).to eq(faqs)
+      faqs.each do |faq|
+        expect(faq[:topic]).to be_present
+        text = faq[:q] + faq[:a]
+        expect(text).not_to match(/[<>]/), "#{faq[:id]} has HTML"
+        expect(text).not_to include("\u2014", "!")
       end
       expect(faqs.find { |f| f[:id] == "teenagers" }[:a]).to include("8,200+")
     end
