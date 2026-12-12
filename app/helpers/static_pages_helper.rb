@@ -97,8 +97,8 @@ module StaticPagesHelper
     end
   end
 
-  # A tile in the admin homepage's Pinned section: the link's icon, its name,
-  # and its count, badged like the sidebar's. The pin shows on hover to unpin.
+  # A row in the admin homepage's Pinned card: the link's icon, its name, and
+  # its count, badged like the sidebar's. The pin replaces the badge on hover, to unpin.
   def admin_pinned_tile(card)
     count = card[:badge].respond_to?(:call) ? card[:badge].call : card[:badge]
     badge = if !count.nil?
@@ -109,21 +109,22 @@ module StaticPagesHelper
               end
             end
 
-    # The pin floats over the tile's top-right corner rather than taking a slot
-    # in the row, so the badge sits flush with the tile's edge when it's hidden.
-    content_tag(:div, id: "pinned-#{card[:id]}", class: "group relative") do
-      safe_join([
-        link_to(card[:path], class: "card card--hover link-reset flex items-center gap-3 !py-3 !px-3 h-full") do
-          safe_join([
-            content_tag(:span, inline_icon(card[:icon] || "link", size: 28, style: "padding: 0"),
-                        class: "flex items-center justify-center shrink-0 w-10 h-10 rounded-lg bg-gray-100 dark:bg-neutral-700 text-muted"),
-            content_tag(:span, card[:name], class: "flex-1 min-w-0 truncate font-medium"),
-            badge
-          ].compact)
-        end,
-        content_tag(:span, admin_pin_icon(card[:id], size: 32, class: "cursor-pointer rounded-full bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 shadow-sm", style: "padding: 6px"),
-                    class: "absolute -top-2.5 -right-2.5 z-10 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100")
-      ])
+    content_tag(:div, id: "pinned-#{card[:id]}", class: "group") do
+      link_to card[:path], class: "link-reset flex items-center gap-3 p-2 rounded-lg transition-colors hover:bg-gray-100 dark:hover:bg-neutral-800 focus-visible:bg-gray-100 dark:focus-visible:bg-neutral-800" do
+        safe_join([
+          content_tag(:span, inline_icon(card[:icon] || "link", size: 28, style: "padding: 0"),
+                      class: "flex items-center justify-center shrink-0 w-10 h-10 rounded-lg bg-gray-100 dark:bg-neutral-700 text-muted"),
+          content_tag(:span, card[:name], class: "flex-1 min-w-0 truncate font-medium"),
+          # On hover the pin takes the badge's place, so it needs no space of its own.
+          content_tag(:span, class: "relative shrink-0 flex items-center justify-end min-w-5 h-6") do
+            safe_join([
+              (content_tag(:span, badge, class: "flex transition-opacity group-hover:opacity-0 group-focus-within:opacity-0") if badge),
+              content_tag(:span, admin_pin_icon(card[:id], size: 20),
+                          class: "absolute right-0 top-1/2 -translate-y-1/2 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100")
+            ].compact)
+          end
+        ].compact)
+      end
     end
   end
 
