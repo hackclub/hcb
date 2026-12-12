@@ -18,7 +18,7 @@
             Updated
           <% end %>
           <span class="text-sm muted">
-            <%= transaction.date.strftime("%b %e, %Y") %>
+            <%= format_date transaction.date %>
           </span>
         </div>
 
@@ -56,7 +56,7 @@
             Updated
           <% end %>
           <span class="text-sm muted">
-            <%= transaction.date.strftime("%b %e, %Y") %>
+            <%= format_date transaction.date %>
           </span>
         </div>
 
