@@ -3,7 +3,7 @@
 <% ct = @canonical_transaction %>
 <% mapped = ct.canonical_event_mapping.present? %>
 
-<%= turbo_frame_tag(admin_process_frame_id(ct)) do %>
+<%= turbo_frame_tag(admin_process_frame_id(ct), target: "_top") do %>
   <%# Keeps the page's spacing between sections inside the frame, so it reads the same in the popover. %>
   <div class="space-y-4">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2">

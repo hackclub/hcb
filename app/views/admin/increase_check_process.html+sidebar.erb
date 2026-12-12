@@ -10,7 +10,7 @@
                           [check.aasm.current_state.to_s.humanize, "bg-muted"]
                         end %>
 
-<%= turbo_frame_tag(admin_process_frame_id(check)) do %>
+<%= turbo_frame_tag(admin_process_frame_id(check), target: "_top") do %>
   <div class="fields flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:col-span-full">
       <span class="text-[1.75rem] font-bold leading-[1.1] tabular-nums"><%= render_money check.amount %></span>
