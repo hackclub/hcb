@@ -134,6 +134,65 @@ RSpec.describe AchTransfer, type: :model do
     end
   end
 
+  describe "#reverse!" do
+    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+
+    before do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      allow(ColumnService).to receive(:post).with("/transfers/ach/acht_original/reverse", anything).and_return({ "id" => "acht_reversal" })
+    end
+
+    it "sends the reversal to Column, keeps its id and records who asked" do
+      admin = create(:user, :make_admin)
+
+      PublicActivity.with_tracking do
+        ach_transfer.reverse!("duplicated_entry", processed_by: admin)
+      end
+
+      expect(ColumnService).to have_received(:post).with(
+        "/transfers/ach/acht_original/reverse",
+        { reason: "duplicated_entry", idempotency_key: "reverse_#{ach_transfer.id}" }
+      )
+      expect(ach_transfer.reload.reversal_column_id).to eq("acht_reversal")
+      expect(ach_transfer).to be_deposited
+      expect(ach_transfer).not_to be_may_reverse
+
+      activity = PublicActivity::Activity.find_by!(trackable: ach_transfer, key: "ach_transfer.reversed")
+      expect(activity.owner).to eq(admin)
+      expect(activity.parameters[:reason]).to eq("duplicated_entry")
+    end
+
+    it "passes an optional description, trimmed to what Column accepts" do
+      ach_transfer.reverse!("incorrect_amount", description: "a" * 300)
+
+      expect(ColumnService).to have_received(:post).with(
+        "/transfers/ach/acht_original/reverse",
+        hash_including(description: AchTransfer.truncate_payment_for("a" * 300))
+      )
+    end
+
+    it "only reverses a deposited transfer, once" do
+      ach_transfer.update!(aasm_state: :in_transit)
+      expect { ach_transfer.reverse!("incorrect_amount") }.to raise_error(ArgumentError, /deposited/)
+
+      ach_transfer.update!(aasm_state: :deposited, reversal_column_id: "acht_reversal")
+      expect { ach_transfer.reverse!("incorrect_amount") }.to raise_error(ArgumentError, /deposited/)
+
+      expect(ColumnService).not_to have_received(:post)
+    end
+
+    it "refuses a reason Column does not list" do
+      expect { ach_transfer.reverse!("felt_like_it") }.to raise_error(ArgumentError, /unknown reversal reason/)
+      expect(ColumnService).not_to have_received(:post)
+    end
+
+    it "has no reversals for realtime transfers" do
+      ach_transfer.update!(column_id: "rttr_1234")
+
+      expect(ach_transfer).not_to be_may_reverse
+    end
+  end
+
   describe "public activity" do
     it "attributes creation to the transfer creator when no controller is present" do
       creator = create(:user)
@@ -144,6 +203,28 @@ RSpec.describe AchTransfer, type: :model do
 
       activity = PublicActivity::Activity.find_by!(trackable: transfer, key: "ach_transfer.create")
       expect(activity.owner).to eq(creator)
+    end
+
+    describe "when the transfer is deposited" do
+      let(:transfer) { create(:ach_transfer, event:, creator: create(:user), aasm_state: :in_transit) }
+
+      it "logs a deposited activity with no owner on the organization's feed" do
+        PublicActivity.with_tracking { transfer.mark_deposited! }
+
+        activity = PublicActivity::Activity.find_by!(trackable: transfer, key: "ach_transfer.deposited")
+        expect(activity.owner).to be_nil
+        expect(activity.event_id).to eq(event.id)
+      end
+
+      it "logs only once when a resent transfer is deposited again" do
+        PublicActivity.with_tracking do
+          transfer.mark_deposited!
+          transfer.mark_in_transit!
+          transfer.mark_deposited!
+        end
+
+        expect(PublicActivity::Activity.where(trackable: transfer, key: "ach_transfer.deposited").count).to eq(1)
+      end
     end
   end
 

@@ -29,6 +29,7 @@
 #
 #  index_receipts_on_receiptable_type_and_receiptable_id  (receiptable_type,receiptable_id)
 #  index_receipts_on_textual_content_bidx                 (textual_content_bidx)
+#  index_receipts_on_updated_at                           (updated_at)
 #  index_receipts_on_user_id                              (user_id)
 #
 # Foreign Keys
@@ -84,6 +85,7 @@ class Receipt < ApplicationRecord
   end
 
   validates :file, attached: true, content_type: /(\Aimage\/.*\z|application\/pdf|text\/csv)/
+  validate :csv_uploaded_by_auditor, on: :create
   MAX_FILE_SIZE = 50.megabytes
   validates :file, size: { less_than_or_equal_to: MAX_FILE_SIZE }, if: -> { attachment_changes["file"].present? }
   validates :file, content_type: "application/pdf", if: :lost_receipt_statement?
@@ -238,10 +240,6 @@ class Receipt < ApplicationRecord
     end
   end
 
-  def has_textual_content?
-    !!(textual_content || extract_textual_content!)
-  end
-
   def extracted_incorrect_amount_cents?
     if receiptable.respond_to?(:amount_cents) && extracted_total_amount_cents
       return extracted_total_amount_cents.abs != receiptable.amount_cents.abs
@@ -292,6 +290,13 @@ class Receipt < ApplicationRecord
   end
 
   private
+
+  def csv_uploaded_by_auditor
+    return unless file.attached? && file.content_type == "text/csv"
+    return if duplicate? || user&.auditor?
+
+    errors.add(:file, "cannot be a CSV.")
+  end
 
   def previous_receiptable
     return unless saved_change_to_receiptable_id? || saved_change_to_receiptable_type?

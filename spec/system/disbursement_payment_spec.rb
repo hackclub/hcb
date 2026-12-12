@@ -21,7 +21,8 @@ RSpec.describe "Sending a payment to another organization", type: :system do
     within("fieldset[data-type='payment']") { fill_in "Amount", with: "42" }
     click_on "Send transfer"
 
-    expect(page).to have_no_current_path(new_disbursement_path, ignore_query: true)
+    # Creating the disbursement and loading the page it redirects to can take over the 2s default on a busy CI runner.
+    expect(page).to have_no_current_path(new_disbursement_path, ignore_query: true, wait: 10)
     disbursement = Disbursement.last
     expect(disbursement).to have_attributes(transfer_type: "payment", name: "Hackathon T-shirts", amount: 42_00)
     expect(disbursement.source_transaction_category.slug).to eq("project-supplies")

@@ -1,6 +1,6 @@
-<%# locals: (recipient: (@check.payment_recipient.to_safe_hash if @check.payment_recipient&.event&.== @check.event) || {}, initial_recipient_id: recipient[:id].to_s, initial_editing: @check.address_line1.present?, initial_address_line1: recipient[:address_line1].to_s, initial_address_line2: recipient[:address_line2].to_s, initial_address_city: recipient[:address_city].to_s, initial_address_state: recipient[:address_state].to_s, initial_address_zip: recipient[:address_zip].to_s) %>
+<%# locals: (recipient: (@check.payment_recipient.to_safe_hash if @check.payment_recipient&.event&.== @check.event) || {}, initial_recipient_id: recipient[:id].to_s, initial_editing: @check.address_line1.present?, initial_recipient_company: recipient[:recipient_company].to_s, initial_address_line1: recipient[:address_line1].to_s, initial_address_line2: recipient[:address_line2].to_s, initial_address_city: recipient[:address_city].to_s, initial_address_state: recipient[:address_state].to_s, initial_address_zip: recipient[:address_zip].to_s) %>
 <%# herb:slots client %>
-<%# herb:state (selected_payment_recipient_id: initial_recipient_id, selected_editing: initial_editing, selected_address_line1: initial_address_line1, selected_address_line2: initial_address_line2, selected_address_city: initial_address_city, selected_address_state: initial_address_state, selected_address_zip: initial_address_zip) %>
+<%# herb:state (selected_payment_recipient_id: initial_recipient_id, selected_editing: initial_editing, selected_recipient_company: initial_recipient_company, selected_address_line1: initial_address_line1, selected_address_line2: initial_address_line2, selected_address_city: initial_address_city, selected_address_state: initial_address_state, selected_address_zip: initial_address_zip) %>
 <% disabled = !policy(@event).create_transfer? %>
 <% title "Send a check" %>
 <% subtitle "From #{@event.name}" %>
@@ -59,7 +59,7 @@
                 controller: "payment-recipient",
                 payment_recipient_scope_value: "increase_check",
                 payment_recipient_recipient_value: recipient.to_json,
-                payment_recipient_shown_value: %w[address_line1 address_line2 address_city address_state address_zip].to_json,
+                payment_recipient_shown_value: %w[recipient_company address_line1 address_line2 address_city address_state address_zip].to_json,
               }) do |form| %>
   <%= form_errors(@check, "check", "We couldn't send this") %>
 
@@ -135,6 +135,16 @@
       <fieldset class="contents" data-payment-recipient-target="editable" hidden="<%= selected_payment_recipient_id.present? && !selected_editing %>" disabled="<%= selected_payment_recipient_id.present? && !selected_editing %>">
         <div class="flex flex-col gap-3">
           <div>
+            <%= form.label :recipient_company, "Company (optional)" %>
+            <span class="muted">Printed in the mailing address, below the recipient's name.</span>
+            <%= form.text_field :recipient_company,
+              placeholder: "Pied Piper",
+              maxlength: 40,
+              disabled: disabled,
+              class: "!max-w-full" %>
+          </div>
+
+          <div>
             <%= form.label :address_line1,
               "Street address (where we're mailing it to)" %>
             <div class="flex items-center gap-2">
@@ -198,6 +208,10 @@
           data-payment-recipient-focus-param="increase_check_address_line1">
           <%= inline_icon "pen", size: 18 %>
         </button>
+        <div>
+          <label>Company (optional)</label>
+          <input disabled class="!max-w-full !text-muted bg-transparent" type="text" value="<%= selected_recipient_company %>">
+        </div>
         <div>
           <label>Street address (where we're mailing it to)</label>
           <div class="flex items-center gap-2">
@@ -290,7 +304,7 @@
         </div>
       </div>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: @event, disabled: %>
     </div>
   </div>
 

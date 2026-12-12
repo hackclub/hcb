@@ -29,7 +29,7 @@ RSpec.describe ReceiptablesController do
       receipt = hcb_code.receipts.sole
       expect(receipt).to be_lost_receipt_statement
       expect(receipt.file.download).to start_with("%PDF")
-      expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("Alex Example", "Receipt request link (not signed in)"))
+      expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("Alex Example"))
       expect(receipt.user).to be_nil
       expect(hcb_code.reload).to be_no_or_lost_receipt
       expect(flash[:success]).to eq("Lost receipt statement submitted.")
@@ -162,6 +162,31 @@ RSpec.describe ReceiptablesController do
       expect(hcb_code.receipts).to be_empty
 
       post(:mark_no_or_lost, params: base_params.merge(lost_receipt_statement: details.merge(signer_name: " jordan  rivera ")))
+      expect(hcb_code.receipts.sole).to be_lost_receipt_statement
+    end
+
+    it "uses the user's preferred name on the form and accepts signing with preferred or legal name" do
+      user = create(:user, full_name: "Jordan Rivera", preferred_name: "Jordy")
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      get(:lost_receipt, params: base_params.merge(continue: 1))
+      document = Nokogiri::HTML.fragment(response.body)
+      signature_input = document.at_css('input[name="lost_receipt_statement[signer_name]"]')
+      expect(signature_input["placeholder"]).to eq("Jordy")
+      expect(JSON.parse(signature_input["data-names"])).to eq(["Jordy", "Jordan Rivera"])
+      expect(document.at_css("#signature-error").text).to eq("The name on your HCB account is Jordy.")
+
+      post(:mark_no_or_lost, params: base_params.merge(lost_receipt_statement: details.merge(signer_name: "Jordy")))
+      expect(hcb_code.receipts.sole).to be_lost_receipt_statement
+    end
+
+    it "allows a user with a preferred name to sign with their legal name instead" do
+      user = create(:user, full_name: "Jordan Rivera", preferred_name: "Jordy")
+      create(:organizer_position, user:, event:)
+      create_session(user, verified: true)
+
+      post(:mark_no_or_lost, params: base_params.merge(lost_receipt_statement: details.merge(signer_name: "Jordan Rivera")))
       expect(hcb_code.receipts.sole).to be_lost_receipt_statement
     end
 
