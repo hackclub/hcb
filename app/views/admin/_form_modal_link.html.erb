@@ -1,0 +1,16 @@
+<%# A link to an admin form page that opens the form in a modal instead. The
+    page at `src` wraps its form in a turbo frame with `frame_id`, which loads
+    lazily when the modal opens. The link keeps its href, so modifier clicks
+    (and the modal's external-link icon) still open the full page in a new tab. %>
+<%# locals: (label:, title:, src:, frame_id:, klass: "btn") %>
+<% modal_id = "#{frame_id}_modal" %>
+
+<%= link_to label, src, class: klass, data: { modal: modal_id } %>
+
+<%= modal title, id: modal_id, external_link: src do %>
+  <%= turbo_frame_tag(frame_id, src:, loading: :lazy) do %>
+    <div class="flex items-center justify-center py-8">
+      <img src="/icons/loading.svg" alt="Loading" class="dark:invert">
+    </div>
+  <% end %>
+<% end %>
