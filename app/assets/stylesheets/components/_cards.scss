@@ -39,7 +39,7 @@
     cursor: pointer;
   }
   :not(.draggable-source--is-dragging) > &.card--hover:hover,
-  &.card--hover:focus {
+  &.card--hover:focus-visible {
     transition-duration: 0s;
     filter: brightness(0.94);
 

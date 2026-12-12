@@ -1,10 +1,14 @@
 <%# locals: (type:, block: nil, header: "") %>
 
-<%= modal header, id: block ? dom_id(block, :edit) : "insert_#{type.underscore}_modal", class: "min-w-[50%]", open: block.present?,
-                  data: { controller: "announcement-modal", announcement_modal_tiptap_outlet: "#announcement-form", announcement_modal_block_id_value: block&.id } do %>
+<% modal_id = block ? dom_id(block, :edit) : "insert_#{type.underscore}_modal" %>
+
+<%# Errors clear on any edit, and on closing, so a fixed mistake isn't still flagged %>
+<% clear_errors = %w[input date-range-picker:change close].map { |event| "#{event}->announcement-modal#clearErrors" }.join(" ") %>
+<%= modal header, id: modal_id, class: "min-w-[50%]", open: block.present?,
+                  data: { controller: "announcement-modal", announcement_modal_tiptap_outlet: "#announcement-form", announcement_modal_block_id_value: block&.id, action: clear_errors } do %>
   <div class="flex flex-col gap-4">
-    <div class="error-card mb-0 hidden">
-      <p data-announcement-modal-target="errors"></p>
+    <div class="error-card mb-0 hidden" role="alert">
+      <p id="<%= modal_id %>_errors" data-announcement-modal-target="errors"></p>
     </div>
 
     <%= yield %>

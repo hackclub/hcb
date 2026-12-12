@@ -275,10 +275,6 @@ module Admin
         name: "Misc",
         items: [
           make_item(
-            name: "Blazer",
-            path: blazer_path
-          ),
-          make_item(
             name: "Flipper",
             path: flipper_path
           ),
