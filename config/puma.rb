@@ -49,6 +49,23 @@ preload_app! unless ENV.fetch("RAILS_ENV", "development") == "development"
 # Report stats to AppSignal
 plugin :appsignal
 
+# Send an AppSignal heartbeat check-in every 30 seconds for as long as this
+# Puma process is alive, so that AppSignal can alert when an app server (or
+# Puma on it) goes down. The identifier includes the hostname, so each server
+# needs a matching heartbeat check-in set up in AppSignal.
+#
+# The heartbeat thread is started here, rather than in an initializer, so that
+# only the web server sends it: a console, rake task or Sidekiq process on the
+# same host would otherwise keep the check-in alive while Puma is down. With
+# more than one worker this runs in Puma's master process, which lives for as
+# long as the server does.
+after_booted do
+  if defined?(Appsignal) && Appsignal.active?
+    require "socket"
+    Appsignal::CheckIn.heartbeat("app-server-#{Socket.gethostname}", continuous: true)
+  end
+end
+
 require_relative "../app/lib/credentials"
 
 Credentials.load if ENV["DOPPLER_TOKEN"]
