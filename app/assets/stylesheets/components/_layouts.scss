@@ -121,6 +121,15 @@
   }
 }
 
+// admin.scss let table cells wrap. application.scss keeps every cell on one
+// line, which pushes a wide table's last columns (amounts, statuses, the
+// Process button) off-screen behind a sideways scroll. Headers stay on one
+// line, and a cell can still opt out with `whitespace-nowrap` or `nowrap`.
+.admin-app__content td:not(.whitespace-nowrap, .nowrap) {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
 // Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
 .admin-app :not(pre) > code {
   background: $snow-dark;

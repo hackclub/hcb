@@ -12,6 +12,8 @@
     render layout: "admin/filters/actions", locals: { form: } do ... end
 %>
 <%# locals: (form:, label: "Search", export_count: nil, export_params: nil) %>
+<%# Searching keeps the page size picked from the footer's per-page menu. %>
+<%= hidden_field_tag :per, params[:per], id: nil if params[:per].present? %>
 <div class="flex flex-wrap items-center gap-2 ml-auto">
   <% if request.query_parameters.except("page").any? %>
     <%= link_to "Clear", request.path, class: "font-medium text-sm text-muted no-underline hover:text-blue focus:text-blue" %>
