@@ -1,0 +1,4 @@
+<%# Loaded into the admin popover (see PopoverHelper#legal_entity_popover_data). %>
+<%= turbo_frame_tag "legal_entity_#{@legal_entity.hashid}", target: "_top" do %>
+  <%= render "legal_entities/details" %>
+<% end %>

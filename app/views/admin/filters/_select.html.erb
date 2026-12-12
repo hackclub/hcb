@@ -1,0 +1,4 @@
+<%# locals: (form:, name:, label:, choices:, options: {}, html_options: {}) %>
+<%= render layout: "admin/filters/field", locals: { label: } do %>
+  <%= form.select name, choices, options, html_options %>
+<% end %>
