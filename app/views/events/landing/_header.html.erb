@@ -14,6 +14,10 @@
       data-header-image-crop-x-value="<%= focal_x %>"
       data-header-image-crop-y-value="<%= focal_y %>"
       data-header-image-crop-zoom-value="<%= zoom %>"
+      data-header-image-crop-default-x-value="<%= Event::DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X %>"
+      data-header-image-crop-default-y-value="<%= Event::DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y %>"
+      data-header-image-crop-default-zoom-value="<%= Event::DONATION_HEADER_IMAGE_DEFAULT_ZOOM %>"
+      data-header-image-crop-max-zoom-value="<%= Event::DONATION_HEADER_IMAGE_MAX_ZOOM %>"
       data-action="keydown.esc@window->header-image-crop#cancel"
     <% end %>>
     <% if can_edit_header %>

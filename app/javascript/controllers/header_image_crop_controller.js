@@ -1,5 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 
+const MIN_OVERFLOW_PX = 0.5
+
 export default class extends Controller {
   static targets = [
     'frame',
@@ -11,14 +13,22 @@ export default class extends Controller {
     'yField',
     'zoomField',
   ]
-  static values = { x: Number, y: Number, zoom: Number }
+  static values = {
+    x: Number,
+    y: Number,
+    zoom: Number,
+    defaultX: { type: Number, default: 50 },
+    defaultY: { type: Number, default: 50 },
+    defaultZoom: { type: Number, default: 1 },
+    maxZoom: { type: Number, default: 4 },
+  }
 
   initialize() {
     this.editing = false
   }
 
   disconnect() {
-    if (this.editing) this.stop()
+    if (this.editing) this.cancel()
   }
 
   start() {
@@ -30,6 +40,7 @@ export default class extends Controller {
 
     this.actionsTarget.hidden = true
     this.toolbarTarget.hidden = false
+    this.contentTarget.inert = true
     this.contentTarget.classList.add('pointer-events-none', 'opacity-50')
 
     const frame = this.frameTarget
@@ -49,6 +60,7 @@ export default class extends Controller {
 
     this.actionsTarget.hidden = false
     this.toolbarTarget.hidden = true
+    this.contentTarget.inert = false
     this.contentTarget.classList.remove('pointer-events-none', 'opacity-50')
 
     const frame = this.frameTarget
@@ -73,9 +85,9 @@ export default class extends Controller {
   }
 
   reset() {
-    this.xValue = 50
-    this.yValue = 50
-    this.zoomValue = 1
+    this.xValue = this.defaultXValue
+    this.yValue = this.defaultYValue
+    this.zoomValue = this.defaultZoomValue
   }
 
   zoom(event) {
@@ -102,12 +114,12 @@ export default class extends Controller {
     if (!start || event.pointerId !== start.pointerId) return
 
     const overflow = this.overflow()
-    if (overflow.x > 0) {
+    if (overflow.x > MIN_OVERFLOW_PX) {
       this.xValue = clamp(
         start.x - ((event.clientX - start.clientX) / overflow.x) * 100
       )
     }
-    if (overflow.y > 0) {
+    if (overflow.y > MIN_OVERFLOW_PX) {
       this.yValue = clamp(
         start.y - ((event.clientY - start.clientY) / overflow.y) * 100
       )
@@ -126,16 +138,18 @@ export default class extends Controller {
 
     const step = event.shiftKey ? 10 : 1
     const moves = {
-      ArrowLeft: ['xValue', step],
-      ArrowRight: ['xValue', -step],
-      ArrowUp: ['yValue', step],
-      ArrowDown: ['yValue', -step],
+      ArrowLeft: ['xValue', 'x', step],
+      ArrowRight: ['xValue', 'x', -step],
+      ArrowUp: ['yValue', 'y', step],
+      ArrowDown: ['yValue', 'y', -step],
     }
     const move = moves[event.key]
     if (move) {
       event.preventDefault()
-      const [axis, by] = move
-      this[axis] = clamp(this[axis] + by)
+      const [valueKey, axis, by] = move
+      if (this.overflow()[axis] > MIN_OVERFLOW_PX) {
+        this[valueKey] = clamp(this[valueKey] + by)
+      }
     } else if (event.key === 'Enter') {
       event.preventDefault()
       this.toolbarTarget.requestSubmit()
