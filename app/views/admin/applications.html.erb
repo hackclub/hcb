@@ -1,10 +1,10 @@
 <% title "Applications (HCB)" %>
 
 <%= form_with local: true, class: "card filter-form", url: applications_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters">
     <%= render "admin/filters/toggle", form:, name: :include_archived, label: "Include archived", checked: @include_archived %>
     <%= render "admin/filters/actions", form: %>
   </div>
