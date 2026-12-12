@@ -29,8 +29,8 @@
         <td><%= ba.failed_at %></td>
         <td class="text-right"><%= ba.failure_count %></td>
         <td>
-          <%= button_to ba.should_sync_v2? ? "Disable" : "Enable", ba, method: :patch, class: (ba.should_sync_v2? ? "btn btn--destroy" : "btn btn-default"), params: { bank_account: { should_sync_v2: !ba.should_sync_v2? } } %>
-          <%= link_to "Reauthenticate", bank_account_reauthenticate_path(ba) %>
+          <%= link_to "Reauthenticate", bank_account_reauthenticate_path(ba), class: "btn btn-small bg-muted" %>
+          <%= button_to ba.should_sync_v2? ? "Disable" : "Enable", ba, method: :patch, class: "btn btn-small #{ba.should_sync_v2? ? "bg-error" : "bg-success"}", params: { bank_account: { should_sync_v2: !ba.should_sync_v2? } } %>
         </td>
       </tr>
     <% end %>
