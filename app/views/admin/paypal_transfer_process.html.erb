@@ -66,9 +66,13 @@
   </tbody>
 </table>
 
-<%= render partial: "receipts/receipt", collection: @paypal_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+<div class="grid receipts_list text-left mt2 mb2">
+  <%= render partial: "receipts/receipt", collection: @paypal_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+</div>
 
 <hr>
+
+<%= render "governance/admin/transfer/approval_attempts/history", transfer: @paypal_transfer %>
 
 <p>This transfer's status is <b><%= @paypal_transfer.aasm.current_state.to_s.humanize(capitalize: false) %></b>.</p>
 

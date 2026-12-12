@@ -20,4 +20,17 @@ class GSuiteAccountMailer < ApplicationMailer
          subject: "Your HCB Google Workspace password was reset"
   end
 
+  def notify_creator_of_bulk_upload
+    @g_suite = params[:g_suite]
+    @results = params[:results].map(&:symbolize_keys)
+    @created = @results.select { |r| r[:status] == "created" }
+    @skipped = @results.select { |r| r[:status] == "skipped" }
+    @failed = @results.select { |r| r[:status] == "failed" }
+
+    subject = "Bulk Google Workspace upload for #{@g_suite.event.name}: #{@created.size} created"
+    subject += ", #{@failed.size} failed" if @failed.any?
+
+    mail to: params[:recipient].email_address_with_name, subject:
+  end
+
 end

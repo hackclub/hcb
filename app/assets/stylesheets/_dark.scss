@@ -342,12 +342,12 @@ html[data-dark='true'] {
     }
   }
   .filterbar__item:hover,
-  .filterbar__item:focus {
-    outline: none;
+  .filterbar__item:focus-visible {
     background-color: $darkless;
     color: map-get($palette, muted);
   }
 
+  .filterbar__item[aria-current='page'],
   .filterbar__item[aria-selected='true'] {
     background-color: $darkless;
     color: map-get($palette, smoke);

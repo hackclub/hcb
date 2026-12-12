@@ -1,29 +1,37 @@
 <% instance = local_assigns.__id__ %>
-<div id="<%= defined?(receiptable) ? "#{receiptable.id}_" : "" %>receipt_upload_form">
-  <div class="<%= "mb3" if defined?(include_spacing) %>" style="position: relative;" data-controller="panel-swap">
-    <%= form_with model: false, url: receipts_path, method: :post, remote: true, class: "flex flex-col justify-center#{" my-inbox-dropzone" if defined?(restricted_dropzone)}", data: {
+<%# `instance` is only unique within one response; scope by receiptable so a popover (separate request) can't open another transaction's picker %>
+<% link_modal_id = ["link_receipt", (dom_id(receiptable) if defined?(receiptable)), ("popover" if local_assigns[:popover].present?), instance].compact.join("_") %>
+<div id="<%= defined?(receiptable) ? "#{receiptable.id}_" : "" %>receipt_upload_form" class="receipt-uploader">
+  <div class="<%= "mb3" if local_assigns[:include_spacing] %>" style="position: relative;">
+    <%= form_with model: false, url: receipts_path, method: :post, remote: true, class: "flex flex-col justify-center#{" my-inbox-dropzone" if local_assigns[:restricted_dropzone]}", data: {
           turbo: defined?(turbo) ? turbo : "false",
           controller: "file-drop form uploading",
           "uploading-button-value" => "upload-receipt-button",
+          # The Receipt Bin's list, where its upload placeholders go; a transaction's go in its gallery
+          "uploading-list-value" => ("receipts_list" unless defined?(receiptable)),
           action: "
             submit->uploading#start
-            dragover#{"@window" unless defined?(restricted_dropzone)}->file-drop#dragover
-            drop#{"@window" unless defined?(restricted_dropzone)}->file-drop#drop
-            dragenter#{"@window" unless defined?(restricted_dropzone)}->file-drop#dragenter
-            dragleave#{"@window" unless defined?(restricted_dropzone)}->file-drop#dragleave
+            dragover#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#dragover
+            drop#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#drop
+            dragenter#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#dragenter
+            dragleave#{"@window" unless local_assigns[:restricted_dropzone]}->file-drop#dragleave
           ",
-          "file-drop-target" => ("dropzone" if defined?(restricted_dropzone)),
-          "file-drop-title-value" => defined?(restricted_dropzone) ? "Drop to add to Receipt Bin." : "Drop to instantly add a receipt.",
+          "file-drop-target" => ("dropzone" if local_assigns[:restricted_dropzone]),
+          "file-drop-title-value" => local_assigns[:restricted_dropzone] ? "Drop to add to Receipt Bin." : "Drop to instantly add a receipt.",
           "file-drop-global-paste-value" => defined?(global_paste) && global_paste ? "true" : "false",
           "file-drop-max-bytes-value" => Receipt::MAX_FILE_SIZE
         }.compact do |form| %>
 
-      <div class="card flex flex-col<%= " pt0" if defined?(show_banner) && defined?(receiptable) && (receiptable.receipts.any? || receiptable.no_or_lost_receipt?) %>" id="link_receipt_<%= instance %>_form" data-panel-swap-target="form">
+      <%# The banner is only rendered for a ledger item (hcb_codes/attach_receipt), whose cached count leaves out a lost receipt statement. %>
+      <% receipt_count = defined?(show_banner) && defined?(receiptable) ? receiptable.receipt_count : 0 %>
+      <% has_banner = defined?(show_banner) && defined?(receiptable) && (receipt_count > 0 || receiptable.no_or_lost_receipt?) %>
+      <%# Without a banner, the dashed drop zone is the card; wrapping it in another card doubles the border %>
+      <div class="flex flex-col<%= " card pt0" if has_banner %>">
         <% if defined?(show_banner) %>
-          <% if defined?(receiptable) && receiptable.receipts.any? %>
+          <% if defined?(receiptable) && receipt_count > 0 %>
             <p class="card__banner bg-success white bold flex items-center mt0 mb2">
               <%= inline_icon "checkmark", size: 24, class: "mr2" %>
-              <%= pluralize receiptable.receipts.count, "receipt" %>
+              <%= pluralize receipt_count, "receipt" %>
               added
             </p>
           <% elsif defined?(receiptable) && receiptable.no_or_lost_receipt? %>
@@ -33,7 +41,25 @@
             </p>
           <% end %>
         <% end %>
-        <div class="container container--md pt2">
+        <%# In a receipts gallery or the Receipt Bin, uploading adds one of these per file, until the response replaces the form %>
+        <template data-uploading-target="placeholder">
+          <div class="receipt receipt--card receipt--uploading card flex flex-col relative" aria-busy="true">
+            <span class="receipt__preview receipt__skeleton" aria-hidden="true"></span>
+            <footer class="receipt__info">
+              <div class="receipt__heading">
+                <span class="receipt__name" data-field="name" data-controller="middle-truncate"></span>
+                <span class="receipt__size" data-field="size"></span>
+              </div>
+              <span class="receipt__meta receipt__uploading">
+                <%= inline_icon "loading", size: 16 %>
+                Uploading…
+              </span>
+            </footer>
+          </div>
+        </template>
+
+        <%# The top is one big upload target; the footer below the divider holds the other ways in %>
+        <div class="receipt-ticket<%= " receipt-ticket--in-card" if has_banner %>">
 
           <% if local_assigns[:redirect_url] %>
             <%= form.hidden_field :redirect_url, value: local_assigns[:redirect_url] %>
@@ -41,85 +67,86 @@
           <%= (form.hidden_field :receiptable_type, value: receiptable.class) if defined?(receiptable) %>
           <%= (form.hidden_field :receiptable_id, value: receiptable.id) if defined?(receiptable) %>
           <%= form.hidden_field :popover, value: local_assigns[:popover] %>
-          <%= (form.hidden_field :show_link, value: true) if defined?(inline_linking) %>
+          <%= (form.hidden_field :show_link, value: true) if local_assigns[:popover].present? %>
           <%= form.hidden_field :upload_method, value: upload_method, data: { "file-drop-target" => "uploadMethod" } %>
           <%= form.hidden_field :show_receipt_button, value: local_assigns[:show_receipt_button] %>
           <%= form.hidden_field :show_author_img, value: local_assigns[:show_author_img] %>
           <%= form.hidden_field :ledger_instance, value: @ledger_instance %>
           <%= form.hidden_field :s, value: local_assigns[:secret] %>
 
-          <%= form.file_field @ledger_instance.present? ? "file_#{@ledger_instance}" : "file",
+          <% file_field_id = @ledger_instance.present? ? "file_#{@ledger_instance}" : "file" %>
+          <%# A valid signed secret lets anyone upload (see ReceiptsController#create), even a signed-in user the policy would refuse %>
+          <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) ||
+                          (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
+          <% status = ("error" if local_assigns[:error]) %>
+
+          <%# Right before the label so its focus ring can show on the label (`input:focus-visible + label`) %>
+          <%= form.file_field file_field_id,
                               multiple: true,
                               include_hidden: false,
                               required: true,
+                              disabled: !can_upload,
                               class: "sr-only",
-                              accept: "image/*,image/heic,.pdf",
+                              accept: "image/*,image/heic,.pdf#{",.csv" if auditor_signed_in?}",
                               direct_upload: true,
                               data: {
                                 "file-drop-target" => "fileInput",
-                                "action"           => "change->file-drop#checkSize change->form#submit"
+                                "action"           => "change->file-drop#checkType change->file-drop#checkSize change->form#submit"
                               } %>
-          <span class="flex items-center justify-center flex-row flex-wrap gap-2">
-            <% additional_classes = [].tap do |array|
-                 array << "bg-success" if local_assigns[:success]
-                 array << "bg-error" if local_assigns[:error]
-                 array << "disabled" if defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?
-               end.join(", ") %>
-            <%= form.label @ledger_instance.present? ? "file_#{@ledger_instance}" : "file", class: "btn #{additional_classes}", id: "upload-receipt-button", data: (local_assigns[:success] || local_assigns[:error] ? { controller: "reset-after", reset_after_text_value: "Upload receipt", reset_after_status_class: "bg-success bg-error" } : {}) do %>
-              <%= inline_icon "cloud-upload" %>
-              <% if local_assigns[:success] || local_assigns[:error] %>
-                <span id="upload-receipt-button-text" data-reset-after-target="label"><%= local_assigns[:success] || local_assigns[:error] %></span>
-              <% else %>
-                <span>Upload receipt</span>
+          <%# No `capture` attribute, so phones offer the camera, photo library and files %>
+          <%= form.label file_field_id,
+                         class: ["receipt-ticket__main", ("receipt-ticket__main--#{status}" if status), ("receipt-ticket__main--disabled" unless can_upload)].compact.join(" "),
+                         id: "upload-receipt-button",
+                         data: (status ? { controller: "reset-after", reset_after_text_value: "Add a receipt", reset_after_status_class: "receipt-ticket__main--error" } : {}) do %>
+            <span class="receipt-ticket__icon" aria-hidden="true">
+              <%= inline_icon "plus", size: 36, class: "receipt-ticket__glyph receipt-ticket__glyph--add" %>
+              <%# The app's usual spinner, shown while uploading %>
+              <%= inline_icon "loading", size: 32, class: "receipt-ticket__spinner" %>
+            </span>
+            <span class="receipt-ticket__text">
+              <%= tag.strong local_assigns[:error] || "Add a receipt", class: "receipt-ticket__title", data: { uploading_label: true, reset_after_target: ("label" if status) } %>
+              <span class="receipt-ticket__hint">
+                <span class="receipt-ticket__hint--pointer">Click, or drop a file <%= local_assigns[:restricted_dropzone] ? "here" : "anywhere on this page" %><%= ". You can paste one too" if defined?(global_paste) && global_paste %></span>
+                <span class="receipt-ticket__hint--touch">Tap to take a photo or choose a file</span>
+              </span>
+              <span class="receipt-ticket__limits">Images or PDFs, up to <%= number_to_human_size Receipt::MAX_FILE_SIZE %></span>
+              <%# Filled in by file-drop when a file is over the limit; replaces the limits line %>
+              <span class="receipt-ticket__error" role="alert" hidden data-file-drop-target="sizeError"></span>
+            </span>
+          <% end %>
+
+          <div class="receipt-ticket__stub">
+            <% if local_assigns[:enable_linking] %>
+              <%= link_to my_receipts_upload_path(current_user), class: "btn receipt-ticket__bin #{"disabled" if defined?(receiptable) && !ReceiptablePolicy.new(current_user, receiptable).link_modal?}", data: { modal: link_modal_id } do %>
+                <%= inline_icon "payment-docs", size: 24 %>
+                <span><span class="receipt-ticket__bin-prefix">Select from </span>Receipt Bin</span>
               <% end %>
             <% end %>
-            <% if defined?(enable_linking) %>
-              <%= link_to my_receipts_upload_path(current_user), class: "btn bg-primary #{"disabled" if defined?(receiptable) && !ReceiptablePolicy.new(current_user, receiptable).link_modal?}", data: defined?(inline_linking) ? { action: "panel-swap#showSelect" } : { modal: "link_receipt_#{instance}" } do %>
-                <%= inline_icon "payment-docs" %>
-                <span>Select from Receipt Bin</span>
+            <div class="receipt-ticket__links">
+              <a href="https://help.hcb.hackclub.com/en/collections/19657949-receipts-compliance" class="receipt-ticket__link" target="_blank">
+                <%= inline_icon "help", size: 16 %>
+                What counts as a receipt?
+              </a>
+              <% if defined?(receiptable) && receiptable.try(:has_attribute?, :marked_no_or_lost_receipt_at) && (receiptable&.missing_receipt? || (admin_signed_in? && !receiptable&.no_or_lost_receipt?)) %>
+                <% lost_receipt_path = receiptable_lost_receipt_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, s: local_assigns[:secret], return_to: (request.original_url if request.get? && !turbo_frame_request?)) %>
+                <%= link_to lost_receipt_path, class: "receipt-ticket__link", data: { turbo_frame: "_top" } do %>
+                  <%= inline_icon "forbidden", size: 16 %>
+                  No/lost receipt?
+                <% end %>
               <% end %>
-            <% end %>
-          </span>
+            </div>
+          </div>
 
-          <p class="center error break-words" role="alert" hidden data-file-drop-target="sizeError"></p>
-
-          <p class="center muted">Or drag & drop your receipt here (find more info for receipts on <a href="https://help.hcb.hackclub.com/en/collections/19657949-receipts-compliance" class="link">our help page</a>)</p>
         </div>
       </div>
 
     <% end %>
-
-    <% if defined?(enable_linking) && defined?(receiptable) && defined?(inline_linking) %>
-      <section class="card pt0 mt2" id="link_receipt_<%= instance %>_select" style="display: none;" data-panel-swap-target="select">
-        <header class="pb2" style="z-index: 1000;<% if local_assigns[:popover] %> padding-top: 1rem;<% end %>">
-          <%= pop_icon_to "view-close", nil, class: "modal__close muted m1", tabindex: 0, data: { action: "panel-swap#showForm" } %>
-          <h2 class="h1 mt0 mb0 pb0 border-none">Select receipt</h2>
-        </header>
-        <% if ReceiptablePolicy.new(current_user, receiptable).link_modal? %>
-          <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, popover: local_assigns[:popover], streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]) do %>
-            <strong>Loading...</strong>
-          <% end %>
-        <% end %>
-      </section>
-    <% end %>
-
-    <% if defined?(receiptable) && receiptable.try(:has_attribute?, :marked_no_or_lost_receipt_at) && (receiptable&.missing_receipt? || (admin_signed_in? && !receiptable&.no_or_lost_receipt?)) %>
-      <div class="flex muted justify-end items-center mt1">
-        <%= inline_icon "forbidden", size: 20 %>
-        <% lost_receipt_path = receiptable_lost_receipt_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, s: local_assigns[:secret], return_to: (request.original_url if request.get? && !turbo_frame_request?)) %>
-        <%= link_to lost_receipt_path, data: { turbo_frame: "_top" } do %>
-          <small class="mt0 mb0">
-            No/lost receipt?
-          </small>
-        <% end %>
-      </div>
-    <% end %>
   </div>
 
-  <% if defined?(enable_linking) && defined?(receiptable) && !defined?(inline_linking) %>
-    <%= modal "Select receipt", id: "link_receipt_#{instance}", size: :huge do %>
+  <% if local_assigns[:enable_linking] && defined?(receiptable) %>
+    <%= modal "Select receipt", id: link_modal_id, size: :wide do %>
       <% if ReceiptablePolicy.new(current_user, receiptable).link_modal? %>
-        <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]) do %>
+        <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, popover: local_assigns[:popover], streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]) do %>
           <strong>Loading...</strong>
         <% end %>
       <% end %>

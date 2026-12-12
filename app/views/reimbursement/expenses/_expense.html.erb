@@ -49,7 +49,7 @@
     <% else %>
       Approval removed by
     <% end %>
-    <%= user_mention expense.approved_by, avatar: { style: "vertical-align: sub;" }, disable_tooltip: true, default_name: "Unknown User" %>
+    <%= user_mention expense.approved_by, disable_tooltip: true, default_name: "Unknown User" %>
   <% end %>
   <% unless expense.report.reimbursed? || expense.is_fee? %>
     <button class="edit-or-save pop pointer tooltipped tooltipped--w" data-expense-form-target="button" aria-label="<%= "This expense is read-only. #{"Mark it as a draft to edit." unless expense.report.closed? || read_only}" %>">
@@ -77,7 +77,7 @@
           <% end %>
         <% end %>
         <% unless expense.type == "Reimbursement::Expense::Mileage" %>
-          <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense::Mileage", value: 0, category: "Mileage" }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
+          <%= link_to reimbursement_expense_path(expense.id, reimbursement_expense: { type: "Reimbursement::Expense::Mileage", value: 0, transaction_category_slug: "travel" }), data: { turbo: true, "turbo-method": :patch, "action": "menu#close" } do %>
             <%= inline_icon "car", size: 24 %>
             Mileage expense
           <% end %>

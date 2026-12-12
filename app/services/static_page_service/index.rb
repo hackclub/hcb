@@ -30,7 +30,7 @@ module StaticPageService
     end
 
     def invites
-      @current_user.organizer_position_invites.pending
+      @current_user.organizer_position_invites.pending.includes(:event)
     end
 
     def invite_requests

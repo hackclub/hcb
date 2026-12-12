@@ -113,6 +113,10 @@ class UserPolicy < ApplicationPolicy
     admin_details?
   end
 
+  def admin_details_payments?
+    admin_details?
+  end
+
   def admin_details_reimbursement_reports?
     admin_details?
   end
