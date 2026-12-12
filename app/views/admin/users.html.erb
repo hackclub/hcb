@@ -3,7 +3,7 @@
 <%= form_with local: true, class: "card filter-form", url: users_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form:, export_count: @count, export_params: @params %>
+    <%= render "admin/filters/export", export_count: @count, export_params: @params %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -12,7 +12,7 @@
   </div>
   <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :locked, label: "Locked", checked: @locked %>
-    <%= render "admin/filters/clear" %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

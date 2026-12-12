@@ -3,7 +3,6 @@
 <%= form_with local: true, class: "card filter-form", url: invoices_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form: %>
   </div>
   <div class="filter-form__filters">
     <%# Unlabelled like its neighbours, so the row's controls line up. %>
@@ -17,7 +16,7 @@
     <%= render "admin/filters/toggle", form:, name: :missing_fee_reimbursement, label: "Missing fee reimbursement", checked: @missing_fee_reimbursement %>
     <%= render "admin/filters/toggle", form:, name: :past_due, label: "Past due", checked: @past_due %>
     <%= render "admin/filters/toggle", form:, name: :voided, label: "Voided", checked: @voided %>
-    <%= render "admin/filters/clear" %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

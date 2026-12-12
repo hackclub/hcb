@@ -3,7 +3,6 @@
 <%= form_with local: true, class: "card filter-form", url: ach_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form: %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -12,7 +11,7 @@
   <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
-    <%= render "admin/filters/clear" %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

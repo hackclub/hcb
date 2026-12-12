@@ -8,7 +8,6 @@
   <div class="filter-form__filters">
     <%= form.collection_select(:unique_bank_identifier, @bank_identifiers, :to_s, :to_s, { include_blank: "All bank accounts", selected: @unique_bank_identifier }) %>
     <%= render "admin/filters/actions", form: %>
-    <%= render "admin/filters/clear" %>
   </div>
 <% end %>
 

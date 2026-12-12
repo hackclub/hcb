@@ -68,5 +68,5 @@
   <%= render "admin/filters/toggle", form:, name: :approved, label: "Approved", checked: @approved %>
   <%= render "admin/filters/toggle", form:, name: :rejected, label: "Rejected", checked: @rejected %>
   <%= render "admin/filters/toggle", form:, name: :engaged, label: "Engaged only", checked: @engaged %>
-  <%= render "admin/filters/clear" %>
+  <%= render "admin/filters/actions", form: %>
 </div>

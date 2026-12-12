@@ -3,11 +3,10 @@
 <%= form_with local: true, class: "card filter-form", url: admin_payroll_positions_path, method: :get do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form: %>
   </div>
   <div class="filter-form__filters">
     <%= form.select :state, Payroll::Position.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
-    <%= render "admin/filters/clear" %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

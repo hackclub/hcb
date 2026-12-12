@@ -3,7 +3,7 @@
 <%= form_with local: true, action: :balances, method: :get, class: "card filter-form", data: { "turbo": "false" } do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render layout: "admin/filters/actions", locals: { form: } do %>
+    <%= render layout: "admin/filters/export" do %>
       <%= button_tag("Export CSV", value: "csv", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
       <%= button_tag("Export JSON", value: "json", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
       <%= button_tag("Export CSV (breakdown)", value: "true", name: "monthly_breakdown", type: "submit", formaction: "/admin/balances.csv", disable_with: false, formtarget: "_blank", class: "btn") %>

@@ -91,13 +91,51 @@
   }
 }
 
-// The admin layout shares the app's look, so its sidebar gets a yellow edge
-// and a gold "HCB Admin" badge in its header to show you're in admin mode.
-.admin-app .sidebar {
-  border-color: rgba($yellow, 0.5) !important;
+// The admin sidebar keeps the app's normal edge; a slim hatched "Admin mode"
+// strip across its top marks it as staff-only, like tape on a restricted door.
+.admin-app__mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  flex-shrink: 0;
+  padding: 0.3rem 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a5a06;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(#f5b942, 0.22) 0 8px,
+    rgba(#f5b942, 0.1) 8px 16px
+  );
+  border-bottom: 1px solid rgba(#b7791f, 0.25);
+
+  a {
+    color: inherit;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    text-decoration: none;
+    opacity: 0.8;
+
+    &:hover,
+    &:focus-visible {
+      opacity: 1;
+      text-decoration: underline;
+    }
+  }
 
   [data-dark='true'] & {
-    border-color: rgba($yellow, 0.35) !important;
+    color: #f8cf6e;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(#f5b942, 0.14) 0 8px,
+      rgba(#f5b942, 0.05) 8px 16px
+    );
+    border-bottom-color: rgba(#f5b942, 0.2);
   }
 }
 

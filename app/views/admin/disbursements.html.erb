@@ -10,7 +10,6 @@
 <%= form_with local: true, class: "card filter-form", url: disbursements_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form: %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -20,7 +19,7 @@
     <%= render "admin/filters/toggle", form:, name: :reviewing, label: "Reviewing", checked: @reviewing %>
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Pending", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :processing, label: "Processing", checked: @processing %>
-    <%= render "admin/filters/clear" %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

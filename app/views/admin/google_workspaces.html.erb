@@ -3,7 +3,6 @@
 <%= form_with local: true, class: "card filter-form", url: google_workspaces_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form: %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -14,7 +13,7 @@
     <%= render "admin/filters/toggle", form:, name: :verification_error, label: "Verification error", checked: @verification_error %>
     <%= render "admin/filters/toggle", form:, name: :revocation_present, label: "Has revocation", checked: @revocation_present %>
     <%= render "admin/filters/toggle", form:, name: :pending_deletion, label: "Revoked, ready for deletion", checked: @pending_deletion %>
-    <%= render "admin/filters/clear" %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

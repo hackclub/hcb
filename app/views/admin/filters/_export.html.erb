@@ -1,0 +1,20 @@
+<%#
+  Export buttons for an admin filter bar, at the end of its search row: they
+  act on the results, so they sit apart from the Search button that applies
+  the filters (admin/filters/actions). For page-specific export buttons, render
+  this as a layout and pass them in the block:
+
+    render layout: "admin/filters/export" do ... end
+%>
+<%# locals: (export_count: nil, export_params: nil) %>
+<div class="filter-form__export">
+  <% unless export_count.nil? %>
+    <% export_query = (export_params&.to_h || request.query_parameters).except("format", "page").to_query %>
+    <%= link_to "#{url_for(format: :csv, only_path: true)}?#{export_query}", class: "btn #{"disabled" if export_count.zero?}" do %>
+      <%= inline_icon "download", size: 20 %>
+      Export <%= pluralize export_count, "record" %>
+    <% end %>
+  <% end %>
+
+  <%= yield %>
+</div>

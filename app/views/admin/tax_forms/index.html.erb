@@ -3,12 +3,11 @@
 <%= form_with local: true, class: "card filter-form", url: admin_tax_forms_path, method: :get do |form| %>
   <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/actions", form: %>
   </div>
   <div class="filter-form__filters">
     <%= form.select :state, Tax::Form.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
     <%= form.select :form_type, Tax::Form.form_types.keys, { include_blank: "All form types", selected: @form_type } %>
-    <%= render "admin/filters/clear" %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
