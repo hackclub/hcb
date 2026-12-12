@@ -3,48 +3,111 @@
 <% page_sm %>
 
 <%= content_for(:header) do %>
-  <% if policy(@event).update? %>
-    <div class="flex items-center m2 absolute z-10 top-0 left-0">
-      <%= form_with model: @event, class: "embedded-display-none", data: { "controller" => "form" } do |form| %>
-        <%= form.file_field :donation_header_image, required: true, class: "display-none", accept: "image/png,image/jpeg", data: { action: "change->form#submit" } %>
-        <%= form.label :donation_header_image do %>
-          <div
-            role="button"
-            class="muted pointer select-none tooltipped tooltipped--e line-height-0"
-            aria-label="<%= @has_header_image ? "Edit" : "Upload" %> header image">
-            <%= inline_icon "photo", size: home_action_size %>
-          </div>
+  <% can_edit_header = policy(@event).update? %>
+  <% focal_x = @event.donation_header_image_focal_x.round(2) %>
+  <% focal_y = @event.donation_header_image_focal_y.round(2) %>
+  <% zoom = @event.donation_header_image_zoom.round(3) %>
+  <% focal_point = "#{focal_x}% #{focal_y}%" %>
+  <div class="relative"
+    <% if can_edit_header && @has_header_image %>
+      data-controller="header-image-crop"
+      data-header-image-crop-x-value="<%= focal_x %>"
+      data-header-image-crop-y-value="<%= focal_y %>"
+      data-header-image-crop-zoom-value="<%= zoom %>"
+      data-action="keydown.esc@window->header-image-crop#cancel"
+    <% end %>>
+    <% if can_edit_header %>
+      <div class="flex items-center m2 absolute z-10 top-0 left-0" data-header-image-crop-target="actions">
+        <%= form_with model: @event, class: "embedded-display-none", data: { "controller" => "form" } do |form| %>
+          <%= form.file_field :donation_header_image, required: true, class: "display-none", accept: "image/png,image/jpeg", data: { action: "change->form#submit" } %>
+          <%= form.label :donation_header_image do %>
+            <div
+              role="button"
+              class="muted pointer select-none tooltipped tooltipped--e line-height-0"
+              aria-label="<%= @has_header_image ? "Edit" : "Upload" %> header image">
+              <%= inline_icon "photo", size: home_action_size %>
+            </div>
+          <% end %>
         <% end %>
-      <% end %>
-      <% if @has_header_image %>
-        <%= link_to event_remove_header_image_path(@event), data: { turbo_method: :post, turbo_confirm: "Are you sure you want to remove this image?", turbo_confirm_danger: true } do %>
-          <div
-            role="button"
-            class="muted pointer ml1 select-none tooltipped tooltipped--e line-height-0"
-            aria-label="Remove header image">
-            <%= inline_icon "view-close", size: home_action_size %>
-          </div>
+        <% if @has_header_image %>
+          <button
+            type="button"
+            class="embedded-display-none muted pointer ml1 select-none tooltipped tooltipped--e line-height-0 bg-transparent border-none p-0"
+            aria-label="Adjust header image"
+            data-action="header-image-crop#start">
+            <%= inline_icon "expand", size: home_action_size %>
+          </button>
+          <%= link_to event_remove_header_image_path(@event), data: { turbo_method: :post, turbo_confirm: "Are you sure you want to remove this image?", turbo_confirm_danger: true } do %>
+            <div
+              role="button"
+              class="muted pointer ml1 select-none tooltipped tooltipped--e line-height-0"
+              aria-label="Remove header image">
+              <%= inline_icon "view-close", size: home_action_size %>
+            </div>
+          <% end %>
         <% end %>
-      <% end %>
-    </div>
-  <% end %>
-
-  <div class="donations-header-image py-20"
-       <% if @has_header_image %> style="background: linear-gradient(rgba(23, 23, 29, 0.3), rgba(23, 23, 29, 0.9)),  url('<%= url_for @event.donation_header_image %>'); background-position: center; background-size: cover; background-repeat: no-repeat;"<% end %>>
-    <div class="container flex flex-col sm:flex-row items-center justify-center <%= "sm:justify-start px-5" if body.present? %>">
-      <div>
-        <h1 class="mt-0 mb0 border-none text-center <%= "sm:text-left" if body.present? %> <%= "smoke drop-shadow-lg" if @has_header_image %>">
-          <span class="h3 caps block <%= @has_header_image ? "muted" : "secondary" %>"><%= defined?(lead) ? lead : "Donate to" %></span>
-          <div class="flex justify-center items-center mt1">
-            <%= render "donations/logo" %>
-            <span class="ml2"><%= @event.name %></span>
-          </div>
-        </h1>
       </div>
-      <% if body.present? %>
-        <%= body %>
+    <% end %>
+
+    <div
+      class="donations-header-image py-20 relative overflow-hidden"
+      data-header-image-crop-target="frame"
+      data-action="pointerdown->header-image-crop#grab pointermove->header-image-crop#drag pointerup->header-image-crop#release pointercancel->header-image-crop#release keydown->header-image-crop#nudge">
+      <% if @has_header_image %>
+        <img
+          src="<%= url_for @event.donation_header_image %>"
+          alt=""
+          draggable="false"
+          class="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
+          style="object-position: <%= focal_point %>; transform-origin: <%= focal_point %>; transform: scale(<%= zoom %>);"
+          data-header-image-crop-target="image">
+        <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(rgba(23, 23, 29, 0.3), rgba(23, 23, 29, 0.9));"></div>
       <% end %>
+      <div class="container relative flex flex-col sm:flex-row items-center justify-center <%= "sm:justify-start px-5" if body.present? %>" data-header-image-crop-target="content">
+        <div>
+          <h1 class="mt-0 mb0 border-none text-center <%= "sm:text-left" if body.present? %> <%= "smoke drop-shadow-lg" if @has_header_image %>">
+            <span class="h3 caps block <%= @has_header_image ? "muted" : "secondary" %>"><%= defined?(lead) ? lead : "Donate to" %></span>
+            <div class="flex justify-center items-center mt1">
+              <%= render "donations/logo" %>
+              <span class="ml2"><%= @event.name %></span>
+            </div>
+          </h1>
+        </div>
+        <% if body.present? %>
+          <%= body %>
+        <% end %>
+      </div>
     </div>
+
+    <% if can_edit_header && @has_header_image %>
+      <%= form_with model: @event,
+                    html: { hidden: true },
+                    class: "embedded-display-none relative z-10 m-3 sm:absolute sm:bottom-0 sm:inset-x-0 sm:mx-auto sm:w-fit",
+                    data: { header_image_crop_target: "toolbar" } do |form| %>
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl bg-white/90 dark:bg-neutral-900/90 px-4 py-2 shadow-lg">
+          <%= form.hidden_field :donation_header_image_focal_x, data: { header_image_crop_target: "xField" } %>
+          <%= form.hidden_field :donation_header_image_focal_y, data: { header_image_crop_target: "yField" } %>
+          <span class="text-sm muted hidden sm:inline">Drag the image to move it</span>
+          <label class="flex items-center gap-1 text-sm">
+            <%= inline_icon "zoom-out", size: 20, class: "muted shrink-0" %>
+            <span class="sr-only">Zoom</span>
+            <%= form.range_field :donation_header_image_zoom,
+                  min: 1,
+                  max: Event::DONATION_HEADER_IMAGE_MAX_ZOOM,
+                  step: 0.01,
+                  value: zoom,
+                  class: "w-28 accent-primary",
+                  data: { header_image_crop_target: "zoomField", action: "input->header-image-crop#zoom" } %>
+            <%= inline_icon "zoom-in", size: 20, class: "muted shrink-0" %>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn btn-small bg-muted" data-action="header-image-crop#reset">Reset</button>
+            <button type="button" class="btn btn-small bg-muted" data-action="header-image-crop#cancel">Cancel</button>
+            <%= form.submit "Save", class: "btn btn-small", data: { turbo_submits_with: "Saving…" } %>
+          </div>
+        </div>
+      <% end %>
+    <% end %>
   </div>
 
   <% if @background.present? %>
@@ -57,6 +120,3 @@
     </style>
   <% end %>
 <% end %>
-
-<%= render "application/fullstory" %>
-<%= render "application/flash", klass: "mb1" %>

@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1182,6 +1182,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_120100) do
     t.text "description"
     t.string "discord_channel_id"
     t.string "discord_guild_id"
+    t.float "donation_header_image_focal_x", default: 50.0, null: false
+    t.float "donation_header_image_focal_y", default: 50.0, null: false
+    t.float "donation_header_image_zoom", default: 1.0, null: false
     t.boolean "donation_page_enabled", default: true
     t.text "donation_page_message"
     t.text "donation_reply_to_email"

@@ -12,6 +12,9 @@
 #  deleted_at                                   :datetime
 #  demo_mode                                    :boolean          default(FALSE), not null
 #  description                                  :text
+#  donation_header_image_focal_x                :float            default(50.0), not null
+#  donation_header_image_focal_y                :float            default(50.0), not null
+#  donation_header_image_zoom                   :float            default(1.0), not null
 #  donation_page_enabled                        :boolean          default(TRUE)
 #  donation_page_message                        :text
 #  donation_reply_to_email                      :text
@@ -85,7 +88,8 @@ class Event < ApplicationRecord
 
   validates_email_format_of :donation_reply_to_email, allow_nil: true, allow_blank: true
   normalizes :donation_reply_to_email, with: ->(donation_reply_to_email) { donation_reply_to_email.strip.downcase }
-  validates :donation_thank_you_message, length: { maximum: 500 }
+  MAX_DONATION_THANK_YOU_MESSAGE_LENGTH = 500
+  validates :donation_thank_you_message, length: { maximum: MAX_DONATION_THANK_YOU_MESSAGE_LENGTH }
   MAX_SHORT_NAME_LENGTH = 16
   validates :short_name, length: { maximum: MAX_SHORT_NAME_LENGTH }, allow_blank: true
 
@@ -536,6 +540,11 @@ class Event < ApplicationRecord
   has_one_attached :donation_header_image
   validates :donation_header_image, content_type: [:png, :jpeg]
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
+
+  DONATION_HEADER_IMAGE_MAX_ZOOM = 4
+  validates :donation_header_image_focal_x, :donation_header_image_focal_y, numericality: { in: 0..100 }
+  validates :donation_header_image_zoom, numericality: { in: 1..DONATION_HEADER_IMAGE_MAX_ZOOM }
+  before_save :reset_donation_header_image_crop, if: -> { attachment_changes["donation_header_image"].present? }
 
   has_one_attached :background_image
   validates :background_image, content_type: [:png, :jpeg, :gif]
@@ -1103,6 +1112,14 @@ class Event < ApplicationRecord
   end
 
   private
+
+  def reset_donation_header_image_crop
+    return if donation_header_image_focal_x_changed? || donation_header_image_focal_y_changed? || donation_header_image_zoom_changed?
+
+    self.donation_header_image_focal_x = 50
+    self.donation_header_image_focal_y = 50
+    self.donation_header_image_zoom = 1
+  end
 
   def point_of_contact_is_admin
     return unless point_of_contact_changed?
