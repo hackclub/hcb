@@ -23,6 +23,7 @@
 #  index_canonical_transactions_on_hcb_code            (hcb_code)
 #  index_canonical_transactions_on_ledger_item_id      (ledger_item_id)
 #  index_canonical_transactions_on_transaction_source  (transaction_source_type,transaction_source_id)
+#  index_canonical_transactions_on_updated_at          (updated_at)
 #
 # Foreign Keys
 #
@@ -53,7 +54,6 @@ class CanonicalTransaction < ApplicationRecord
   scope :incoming_disbursement_hcb_code, -> { where("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::INCOMING_DISBURSEMENT_CODE}%'") }
   scope :stripe_card_hcb_code, -> { where("hcb_code ilike 'HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::STRIPE_CARD_CODE}%'") }
   scope :with_custom_memo, -> { where.not(custom_memo: nil) }
-  scope :without_custom_memo, -> { where(custom_memo: nil) }
   scope :with_short_code, -> { where("memo ~ '.*HCB-\\w{5}.*'") }
 
   scope :revenue, -> { where("amount_cents > 0") }
@@ -64,7 +64,6 @@ class CanonicalTransaction < ApplicationRecord
   scope :emburse_transaction,  -> { joins("INNER JOIN raw_emburse_transactions  ON transaction_source_type = 'RawEmburseTransaction'  AND raw_emburse_transactions.id  = transaction_source_id") }
   scope :column_transaction,   -> { joins("INNER JOIN raw_column_transactions   ON transaction_source_type = 'RawColumnTransaction'   AND raw_column_transactions.id  =  transaction_source_id") }
 
-  scope :likely_hack_club_bank_issued_cards, -> { where("memo ilike 'Hack Club Bank Issued car%' or memo ilike 'HCKCLB Issued car%' or memo ilike 'STRIPE Issued car%'") }
   scope :likely_checks, -> { where("memo ilike '%Check TO ACCOUNT REDACTED'") }
   scope :increase_interest, -> { increase_transaction.where("raw_increase_transactions.increase_transaction->'source'->>'category' = 'interest_payment'") }
   scope :likely_column_interest, -> {
@@ -192,7 +191,8 @@ class CanonicalTransaction < ApplicationRecord
 
   def linked_object_v2
     if column_id = column_transaction_id
-      AchTransfer.find_by(column_id:) || Wire.find_by(column_id:) || CheckDeposit.find_by(column_id:) || IncreaseCheck.find_by(column_id:)
+      # A reversal is a separate transfer at Column, whose funds belong to the transfer it reverses
+      AchTransfer.find_by(column_id:) || AchTransfer.find_by(reversal_column_id: column_id) || Wire.find_by(column_id:) || CheckDeposit.find_by(column_id:) || IncreaseCheck.find_by(column_id:)
     else
       transaction_source&.try(:card_charge)
     end

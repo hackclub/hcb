@@ -113,6 +113,10 @@ class UserPolicy < ApplicationPolicy
     admin_details?
   end
 
+  def admin_details_payments?
+    admin_details?
+  end
+
   def admin_details_reimbursement_reports?
     admin_details?
   end
@@ -170,6 +174,10 @@ class UserPolicy < ApplicationPolicy
   end
 
   def suppress_card_locking?
+    user.admin?
+  end
+
+  def clear_card_locking_suppression?
     user.admin?
   end
 

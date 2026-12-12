@@ -1,9 +1,12 @@
-<%# locals: (form:, user:, payout_method:, editing: nil, embedded: false, title: "How would you like to be reimbursed?", required: false, initial_wire_country: (payout_method.recipient_country.to_s if payout_method.is_a?(LegalEntity::PayoutMethod::Wire)).to_s, initial_wise_currency: payout_method.try(:currency).to_s, initial_wise_account_type: payout_method.try(:account_type).to_s, initial_type: payout_method ? payout_method.class.name : "") %>
+<%# locals: (form:, user:, payout_method:, legal_entity: user.personal_legal_entity, make_default: true, editing: nil, embedded: false, title: "How would you like to be reimbursed?", attempted: nil, required: false, initial_wire_country: (payout_method.recipient_country.to_s if payout_method.is_a?(LegalEntity::PayoutMethod::Wire)).to_s, initial_wise_currency: payout_method.try(:currency).to_s, initial_wise_account_type: payout_method.try(:account_type).to_s, initial_type: payout_method ? payout_method.class.name : "") %>
 <%# herb:slots client %>
 <%# herb:state (selected_payout_method_type: initial_type, selected_recipient_country: initial_wire_country, selected_currency: initial_wise_currency, selected_account_type: initial_wise_account_type) %>
 <% pm_is = ->(klass) { payout_method.instance_of?(klass) } %>
 <% detail_for = ->(klass) { pm_is.call(klass) ? payout_method : klass.new } %>
 <% unless editing %>
+  <%# Only a method that becomes the default is applied to failed payouts, which is what rules Wise out. %>
+  <% wise_unavailable_reason = make_default && legal_entity && LegalEntity::PayoutMethodService::Update.wise_unavailable_reason(legal_entity) %>
+  <% wise_unavailable = wise_unavailable_reason ? { status_badge: "Unavailable", reason: wise_unavailable_reason } : LegalEntity::PayoutMethod.unsupported_details(LegalEntity::PayoutMethod::WiseTransfer) %>
   <fieldset>
     <legend class="heading h3 pb2 bold"><%= title %></legend>
     <div class="field field--options mb-4" style="max-width: none;">
@@ -11,7 +14,7 @@
 
       <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::Check, title: "Mailed check", description: "United States", icon: "email", checked: initial_type == LegalEntity::PayoutMethod::Check.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
 
-      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::WiseTransfer, title: "Wise transfer", description: "International", icon: "wise", checked: initial_type == LegalEntity::PayoutMethod::WiseTransfer.name, required:, state: { selected_payout_method_type: selected_payout_method_type } %>
+      <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::WiseTransfer, title: "Wise transfer", description: "International", icon: "wise", checked: initial_type == LegalEntity::PayoutMethod::WiseTransfer.name, required:, unavailable: wise_unavailable, state: { selected_payout_method_type: selected_payout_method_type } %>
 
       <%= render "users/payout_form/option", form:, model: LegalEntity::PayoutMethod::Wire, title: "Wire transfer", description: "International", icon: "web", checked: initial_type == LegalEntity::PayoutMethod::Wire.name, required:, badge: "$500 minimum", state: { selected_payout_method_type: selected_payout_method_type } %>
     </div>
@@ -20,7 +23,7 @@
 
 <div class="field" hidden="<%= selected_payout_method_type.blank? %>">
   <%= form.label :payout_method_name, "Nickname (optional)" %>
-  <%= form.text_field :payout_method_name, value: editing&.name, placeholder: "e.g. My Chase Bank Account", maxlength: 100 %>
+  <%= form.text_field :payout_method_name, value: (editing || attempted)&.name, placeholder: "e.g. My Chase Bank Account", maxlength: 100 %>
   <span class="muted">Give this method a name to tell it apart from your others.</span>
 </div>
 

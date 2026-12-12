@@ -163,6 +163,8 @@
   <div>
     <h3>Process</h3>
 
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wise_transfer %>
+
     <% if @wise_transfer.pending? %>
       <fieldset class="px-6 py-3">
         <legend class="py-0 px-2">Approve</legend>
@@ -306,7 +308,9 @@
   </div>
 </div>
 
-<%= render partial: "receipts/receipt", collection: @wise_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+<div class="grid receipts_list text-left mt2 mb2">
+  <%= render partial: "receipts/receipt", collection: @wise_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+</div>
 
 <div class="flex flex-col gap-4 border-box">
   <h3>Sending Wise transfers</h3>

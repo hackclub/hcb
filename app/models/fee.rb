@@ -18,6 +18,7 @@
 #
 #  index_fees_on_canonical_event_mapping_id  (canonical_event_mapping_id)
 #  index_fees_on_event_id                    (event_id)
+#  index_fees_on_updated_at                  (updated_at)
 #
 # Foreign Keys
 #
