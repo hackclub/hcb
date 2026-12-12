@@ -5,7 +5,8 @@
 </p>
 
 <p>
-  <%= link_to "Review your position", onboarding_payroll_position_url(@position) %> to sign your contractor agreement and complete your onboarding.
+  <%= link_to "Review your position", onboarding_payroll_position_url(@position, email: @payee.email) %> to sign your contractor agreement and complete your onboarding.
+  Sign in to HCB as <strong><%= @payee.email %></strong> to continue.
 </p>
 
 <p>

@@ -10,7 +10,8 @@
 </p>
 
 <p>
-  <%= link_to "Review your position", onboarding_payroll_position_url(@position) %> to complete any remaining steps.
+  <%= link_to "Review your position", onboarding_payroll_position_url(@position, email: @payee.email) %> to complete any remaining steps.
+  Sign in to HCB as <strong><%= @payee.email %></strong> to continue.
 </p>
 
 <p>
