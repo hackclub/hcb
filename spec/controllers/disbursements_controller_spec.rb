@@ -569,10 +569,11 @@ RSpec.describe DisbursementsController do
         )
       end
 
-      it "attaches an uploaded receipt to each transfer" do
+      it "attaches an uploaded receipt to both sides of each transfer" do
         repay(file: [fixture_file_upload("receipt.png", "image/png")])
 
-        receipts = Disbursement.last(4).map { |d| d.outgoing_disbursement.ledger_item.receipts.sole }
+        receipts = Disbursement.last(4).flat_map { |d| [d.outgoing_disbursement, d.incoming_disbursement].map { |side| side.ledger_item.receipts.sole } }
+        expect(receipts.size).to eq(8)
         expect(receipts.map { |receipt| receipt.file.byte_size }).to all(eq(File.size(file_fixture("receipt.png"))))
       end
 

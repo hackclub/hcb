@@ -244,13 +244,16 @@ class DisbursementsController < ApplicationController
     end
 
     if disbursement_params[:file]
-      disbursements.each do |disbursement|
+      ledger_items = disbursements.flat_map do |disbursement|
+        [disbursement.outgoing_disbursement.reload_ledger_item, disbursement.incoming_disbursement.reload_ledger_item].compact
+      end
+      ledger_items.each do |ledger_item|
         Array(disbursement_params[:file]).each(&:rewind) # each transfer reads the upload again
         ::ReceiptService::Create.new(
           uploader: current_user,
           attachments: disbursement_params[:file],
           upload_method: :transfer_create_page,
-          receiptable: disbursement.outgoing_disbursement.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
+          receiptable: ledger_item
         ).run!
       end
     end
