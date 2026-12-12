@@ -110,7 +110,7 @@ module StaticPagesHelper
             end
 
     content_tag(:div, id: "pinned-#{card[:id]}", class: "group") do
-      link_to card[:path], class: "link-reset flex items-center gap-3 p-2 rounded-lg transition-colors hover:bg-gray-100 dark:hover:bg-neutral-800 focus-visible:bg-gray-100 dark:focus-visible:bg-neutral-800" do
+      link_to card[:path], class: "link-reset flex items-center gap-3 p-2 rounded-lg transition-colors hover:text-inherit focus-visible:text-inherit hover:bg-black/5 dark:hover:bg-white/5 focus-visible:bg-black/5 dark:focus-visible:bg-white/5" do
         safe_join([
           content_tag(:span, inline_icon(card[:icon] || "link", size: 28, style: "padding: 0"),
                       class: "flex items-center justify-center shrink-0 w-10 h-10 rounded-lg bg-gray-100 dark:bg-neutral-700 text-muted"),
