@@ -25,7 +25,7 @@
                 <% end %>
               </td>
               <td class="text-right"><%= Date.parse("#{card.expiration_month}/#{card.expiration_year}").strftime("%m/%y") %></td>
-              <td><%= link_to "View", emburse_card_path(card), data: { turbo_frame: "_top" } %></td>
+              <td><%= pop_icon_to "external", emburse_card_path(card), "aria-label": "View", data: { turbo_frame: "_top" } %></td>
             </tr>
           <% end %>
         </table>

@@ -10,14 +10,14 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-24">ID</th>
       <th class="w-32">Date</th>
       <th>Event</th>
       <th>Recipient</th>
-      <th class="w-32">Amount</th>
+      <th class="w-32 text-right">Amount</th>
       <th>Status</th>
       <th class="w-24">Actions</th>
     </tr>
@@ -25,12 +25,12 @@
   <tbody>
     <% @paypal_transfers.each do |paypal_transfer| %>
       <tr class="<%= "shade-yellow" if paypal_transfer.pending? %>">
-        <td><%= paypal_transfer.id %></td>
+        <td class="muted"><%= paypal_transfer.id %></td>
         <td><%= paypal_transfer.created_at.strftime("%Y-%m-%d") %></td>
         <td><%= paypal_transfer.event.name %></td>
         <td><%= paypal_transfer.recipient_name %></td>
-        <td><%= render_money(paypal_transfer.amount) %></td>
-        <td><%= paypal_transfer.aasm.human_state %></td>
+        <td class="text-right"><%= render_money(paypal_transfer.amount) %></td>
+        <td><%= admin_status_badge(paypal_transfer.aasm_state) %></td>
         <td>
           <div class="flex items-center gap-2">
             <%= pop_icon_to "external", ledger_item_path(paypal_transfer.ledger_item), "aria-label": "View", data: admin_popover_data_for(paypal_transfer) %>

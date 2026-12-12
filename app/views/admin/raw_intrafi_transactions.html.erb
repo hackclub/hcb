@@ -36,10 +36,10 @@
   <tbody>
     <% @raw_intrafi_transactions.each do |rt| %>
       <tr class="<%= "shade-cyan" if rt.id.in?(@imported) %>">
-        <td><%= rt.id %></td>
+        <td class="muted"><%= rt.id %></td>
         <td><%= rt.date_posted %></td>
         <td><%= rt.created_at.to_date %></td>
-        <td><%= rt.memo %></td>
+        <td class="wrap"><%= rt.memo %></td>
         <td class="text-right"><%= render_money rt.amount_cents %></td>
       </tr>
     <% end %>

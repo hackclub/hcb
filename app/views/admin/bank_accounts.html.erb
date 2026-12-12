@@ -7,12 +7,12 @@
 <%= link_to "Link new bank account", new_bank_account_path, class: "btn btn-default mb2" %>
 
 <div class="table-container">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
       <th>Name</th>
-      <th>Balance</th>
+      <th class="text-right">Balance</th>
       <th>Syncing On</th>
       <th>Failed At</th>
       <th class="text-right">Failure Count</th>
@@ -22,14 +22,14 @@
   <tbody>
     <% @bank_accounts.each do |ba| %>
       <tr class="<%= ba.admin_status_color %>">
-        <td><%= ba.id %></td>
+        <td class="muted"><%= ba.id %></td>
         <td><%= ba.name %></td>
-        <td><%= render_money ba.balance %></td>
-        <td><%= ba.should_sync_v2 ? "✅" : "🚫" %></td>
+        <td class="text-right"><%= render_money ba.balance %></td>
+        <td><%= admin_status_badge(ba.should_sync_v2 ? "Yes" : "No", ba.should_sync_v2 ? "success" : "muted") %></td>
         <td><%= ba.failed_at %></td>
         <td class="text-right"><%= ba.failure_count %></td>
         <td>
-          <%= button_to ba.should_sync_v2? ? "Disable" : "Enable", ba, method: :patch, class: (ba.should_sync_v2? ? "btn btn--destroy" : "btn btn-default"), params: { bank_account: { should_sync_v2: !ba.should_sync_v2? } } %>
+          <%= button_to ba.should_sync_v2? ? "Disable" : "Enable", ba, method: :patch, class: "btn #{ba.should_sync_v2? ? "btn--destroy" : "btn-default"}", params: { bank_account: { should_sync_v2: !ba.should_sync_v2? } } %>
           <%= link_to "Reauthenticate", bank_account_reauthenticate_path(ba) %>
         </td>
       </tr>

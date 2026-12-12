@@ -9,24 +9,24 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-16">ID</th>
       <th class="w-40">Date</th>
-      <th>Actions</th>
       <th class="text-right">To Review</th>
+      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @ledger_audits.each do |ledger_audit| %>
       <tr>
-        <td><%= ledger_audit.id %></td>
+        <td class="muted"><%= ledger_audit.id %></td>
         <td><%= ledger_audit.start.beginning_of_week.strftime("Week of %b %e") %></td>
+        <td class="text-right"><%= ledger_audit.tasks.pending.count %></td>
         <td>
           <%= link_to "Review", admin_ledger_audit_path(ledger_audit) %>
         </td>
-        <td class="text-right"><%= ledger_audit.tasks.pending.count %></td>
       </tr>
     <% end %>
   </tbody>

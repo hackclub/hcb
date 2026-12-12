@@ -15,7 +15,7 @@
 <% end %>
 
 <div class="table-container">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>Name</th>
@@ -42,7 +42,7 @@
               <%= link_to(group.user.full_name || group.user.email, admin_user_path(group.user)) %>
             <% end %>
           </td>
-          <td class="whitespace-normal">
+          <td class="wrap">
             <% if group.memberships.empty? %>
               <span class="text-sm muted">
                 No organizations yet. Add some with the “Groups” action on the <%= link_to("organizations", events_admin_index_path) %> page.

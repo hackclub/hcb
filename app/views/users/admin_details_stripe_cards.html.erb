@@ -27,7 +27,7 @@
                 <% end %>
               </td>
               <td class="text-right <%= "primary bold" if card.expired? %>"><%= Date.parse("#{card.stripe_exp_month}/#{card.stripe_exp_year}").strftime("%m/%y") %></td>
-              <td><%= link_to "View", stripe_card_path(card), data: { turbo_frame: "_top" } %></td>
+              <td><%= pop_icon_to "external", stripe_card_path(card), "aria-label": "View", data: { turbo_frame: "_top" } %></td>
             </tr>
           <% end %>
         </table>

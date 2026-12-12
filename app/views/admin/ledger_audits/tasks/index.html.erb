@@ -5,14 +5,14 @@
 <div>
   <div class="table-container">
   <div class="table-scroll">
-  <table>
+  <table class="table--sticky-actions">
     <thead>
       <tr>
         <th class="w-40">Date</th>
         <th>Flagged By</th>
         <th>Event Point of Contact</th>
         <th>Memo</th>
-        <th>Amount</th>
+        <th class="text-right">Amount</th>
         <th class="text-right">Receipts</th>
         <th>Actions</th>
       </tr>
@@ -34,10 +34,10 @@
               <%= hcb_code.event.point_of_contact&.name %>
             </span>
           </td>
-          <td>
+          <td class="wrap">
             <%= link_to hcb_code.memo, "#", data: hcb_code_popover_data(hcb_code) %>
           </td>
-          <td>
+          <td class="text-right">
             <%= render_money hcb_code.amount_cents %>
           </td>
           <td class="text-right">
