@@ -271,6 +271,50 @@ $admin-row-shades: (
     > tbody > tr > td:last-child form {
       display: inline-block;
     }
+
+    // One compact control size for every row action, so a Process button, an
+    // Edit link and an icon line up. Plain text links read as quiet buttons.
+    // Modals rendered inside the cell keep their own styles.
+    > tbody > tr > td:last-child {
+      :is(.btn, a, button):not(.modal *) {
+        height: 1.875rem;
+        min-height: 1.875rem;
+        font-size: 0.8125rem;
+        vertical-align: middle;
+      }
+
+      .btn:not(.modal *) {
+        padding: 0 0.75rem;
+      }
+
+      a:not(.btn, .pop, .modal *) {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 0.75rem;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-border);
+        background-color: var(--admin-table-bg);
+        color: inherit;
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover {
+          background-image: linear-gradient(
+            var(--admin-row-hover),
+            var(--admin-row-hover)
+          );
+        }
+      }
+
+      .pop:not(.modal *) {
+        width: 1.875rem;
+
+        svg {
+          width: 1.375rem;
+          height: 1.375rem;
+        }
+      }
+    }
   }
 }
 

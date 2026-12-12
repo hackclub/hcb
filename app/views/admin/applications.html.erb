@@ -32,7 +32,7 @@
         <td><div class="flex items-center"><%= user_mention(application.user) %></div></td>
         <td><%= admin_status_badge(application.aasm_state) %></td>
         <td>
-          <div class="flex items-center justify-end gap-3">
+          <div class="flex items-center justify-end gap-1">
             <%= link_to "Airtable", airtable_application_path(application), target: "_blank" %>
             <%= pop_icon_to "external", submission_application_path(application), "aria-label": "View" %>
           </div>
