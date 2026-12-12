@@ -39,7 +39,10 @@ $admin-row-shades: (
     margin: 0;
     bottom: 0;
     z-index: 2;
-    border-radius: 0 0 var(--radius-xl, 12px) var(--radius-xl, 12px);
+    // Square: the card clips it (below), so its bottom corners round off only
+    // at the end of the table, and while stuck mid-table nothing shows through
+    // its corners.
+    border-radius: 0;
     box-shadow:
       0 -1px 0 var(--table-border),
       0 -8px 16px -8px var(--admin-table-edge-shadow);
@@ -64,6 +67,13 @@ $admin-row-shades: (
     nav .pop {
       width: 2.25rem;
     }
+  }
+
+  // `clip` rounds off the footer's corners with the card's without making the
+  // card a scroll container, which would stop the footer sticking. Menus in the
+  // footer render into <body>, so they aren't clipped.
+  .table-container:has(> .table-scroll) {
+    overflow: clip;
   }
 
   .table-scroll {
