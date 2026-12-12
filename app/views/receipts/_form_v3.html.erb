@@ -127,7 +127,8 @@
                 <%= inline_icon "help", size: 16 %>
                 What counts as a receipt?
               </a>
-              <% if defined?(receiptable) && receiptable.try(:has_attribute?, :marked_no_or_lost_receipt_at) && (receiptable&.missing_receipt? || (admin_signed_in? && !receiptable&.no_or_lost_receipt?)) %>
+              <%# Only while the transaction still needs a receipt: not once it has one, or if it never needed one %>
+              <% if defined?(receiptable) && receiptable.try(:has_attribute?, :marked_no_or_lost_receipt_at) && receiptable.missing_receipt? %>
                 <% lost_receipt_path = receiptable_lost_receipt_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, s: local_assigns[:secret], return_to: (request.original_url if request.get? && !turbo_frame_request?)) %>
                 <%= link_to lost_receipt_path, class: "receipt-ticket__link", data: { turbo_frame: "_top" } do %>
                   <%= inline_icon "forbidden", size: 16 %>

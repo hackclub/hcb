@@ -8,6 +8,13 @@ RSpec.describe ReceiptsController do
   describe "#create" do
     render_views
 
+    # A card charge on an organization whose plan requires receipts
+    def create_card_charge_item
+      transaction = create(:canonical_pending_transaction, amount_cents: -100, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: transaction, event: create(:event))
+      transaction.local_hcb_code.ledger_item.reload
+    end
+
     it "swaps the receipt buttons on the item's ledger row for \"Uploaded!\"" do
       create_session(create(:user, :make_admin), verified: true)
       hcb_code = create(:canonical_pending_transaction).local_hcb_code
@@ -28,7 +35,10 @@ RSpec.describe ReceiptsController do
 
     it "doesn't send the re-rendered no/lost link back to the upload endpoint" do
       create_session(create(:user, :make_admin), verified: true)
-      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      ledger_item = create_card_charge_item
+      expect(ledger_item).to be_missing_receipt
+      # A failed upload re-renders the form while the item still has no receipt
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
 
       post(:create, params: {
              receiptable_type: "Ledger::Item",
@@ -40,6 +50,41 @@ RSpec.describe ReceiptsController do
       expect(response.body).to include("No/lost receipt?")
       link = Nokogiri::HTML5.fragment(response.body).at_css('a[href*="lost_receipt"]')
       expect(link["href"]).to eq(receiptable_lost_receipt_path(receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id))
+    end
+
+    it "drops the no/lost link from the re-rendered form once the item has a receipt" do
+      create_session(create(:user, :make_admin), verified: true)
+      ledger_item = create_card_charge_item
+      expect(ledger_item).to be_missing_receipt
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(ledger_item.reload).not_to be_missing_receipt
+      expect(response.body).to include("_receipt_upload_form")
+      expect(response.body).not_to include("No/lost receipt?")
+    end
+
+    it "doesn't offer the no/lost link for a transaction that doesn't need a receipt" do
+      create_session(create(:user, :make_admin), verified: true)
+      # Incoming money never needs a receipt
+      ledger_item = create(:canonical_pending_transaction, amount_cents: 1000).local_hcb_code.ledger_item
+      expect(ledger_item).not_to be_missing_receipt
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(response.body).to include("_receipt_upload_form")
+      expect(response.body).not_to include("No/lost receipt?")
     end
 
     it "streams the new receipt count into the item's ledger row" do
