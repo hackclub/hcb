@@ -545,9 +545,22 @@ class Event < ApplicationRecord
   DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y = 50.0
   DONATION_HEADER_IMAGE_DEFAULT_ZOOM = 1.0
   DONATION_HEADER_IMAGE_MAX_ZOOM = 4
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS = {
+    donation_header_image_focal_x: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X,
+    donation_header_image_focal_y: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y,
+    donation_header_image_zoom: DONATION_HEADER_IMAGE_DEFAULT_ZOOM
+  }.freeze
   validates :donation_header_image_focal_x, :donation_header_image_focal_y, numericality: { in: 0..100 }
   validates :donation_header_image_zoom, numericality: { in: DONATION_HEADER_IMAGE_DEFAULT_ZOOM..DONATION_HEADER_IMAGE_MAX_ZOOM }
   before_save :reset_donation_header_image_crop, if: -> { attachment_changes["donation_header_image"].present? }
+  after_save :clear_assigned_donation_header_image_crop_attrs
+
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS.each_key do |attr|
+    define_method(:"#{attr}=") do |value|
+      (@assigned_donation_header_image_crop_attrs ||= Set.new) << attr
+      super(value)
+    end
+  end
 
   has_one_attached :background_image
   validates :background_image, content_type: [:png, :jpeg, :gif]
@@ -878,6 +891,7 @@ class Event < ApplicationRecord
 
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
 
@@ -1117,9 +1131,16 @@ class Event < ApplicationRecord
   private
 
   def reset_donation_header_image_crop
-    self.donation_header_image_focal_x = DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X unless donation_header_image_focal_x_changed?
-    self.donation_header_image_focal_y = DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y unless donation_header_image_focal_y_changed?
-    self.donation_header_image_zoom = DONATION_HEADER_IMAGE_DEFAULT_ZOOM unless donation_header_image_zoom_changed?
+    assigned = @assigned_donation_header_image_crop_attrs || Set.new
+    DONATION_HEADER_IMAGE_CROP_DEFAULTS.each do |attr, default|
+      next if assigned.include?(attr) || attribute_changed?(attr)
+
+      self[attr] = default
+    end
+  end
+
+  def clear_assigned_donation_header_image_crop_attrs
+    @assigned_donation_header_image_crop_attrs = nil
   end
 
   def point_of_contact_is_admin

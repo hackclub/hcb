@@ -1,6 +1,8 @@
 import { Controller } from '@hotwired/stimulus'
 import { Turbo } from '@hotwired/turbo-rails'
 
+import { addLayer, removeLayer } from '../layers'
+
 const MIN_OVERFLOW_PX = 0.5
 const ZOOM_BUTTON_STEP = 0.25
 
@@ -41,6 +43,7 @@ export default class extends Controller {
 
   disconnect() {
     if (this.editing) this.cancel()
+    removeLayer(this)
     this.revokePreviewUrl()
   }
 
@@ -87,6 +90,7 @@ export default class extends Controller {
 
   enterEditMode() {
     this.editing = true
+    addLayer(this, () => this.cancel())
     this.render()
 
     this.actionsTarget.hidden = true
@@ -115,6 +119,7 @@ export default class extends Controller {
   stop() {
     this.editing = false
     this.dragging = null
+    removeLayer(this)
     this.clearError()
 
     this.actionsTarget.hidden = false
@@ -186,6 +191,7 @@ export default class extends Controller {
           this.pendingFile = null
           if (this.hasFileInputTarget) this.fileInputTarget.value = ''
           this.editing = false
+          removeLayer(this)
           Turbo.visit(window.location.href, { action: 'replace' })
         } else {
           this.stop()

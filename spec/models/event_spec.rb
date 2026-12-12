@@ -578,6 +578,14 @@ RSpec.describe Event, type: :model do
       expect(event.reload).to have_attributes(donation_header_image_focal_x: 50, donation_header_image_focal_y: 25, donation_header_image_zoom: 1)
     end
 
+    it "keeps an explicitly submitted crop value even when it matches the previous banner's value" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 1.5)
+
+      event.update!(donation_header_image: header_image, donation_header_image_focal_x: 10, donation_header_image_zoom: 1.5)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 10, donation_header_image_focal_y: 50, donation_header_image_zoom: 1.5)
+    end
+
     it "keeps the position when something else changes" do
       event = create(:event, donation_header_image_focal_x: 10, donation_header_image_zoom: 3)
 

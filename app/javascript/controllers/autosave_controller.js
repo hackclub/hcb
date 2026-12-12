@@ -11,9 +11,12 @@ export default class extends Controller {
   }
 
   connect() {
-    this.saved = this.unsavedValue ? null : this.snapshot(this.entries())
+    const initialSnapshot = this.snapshot(this.entries())
+    this.saved = this.unsavedValue ? null : initialSnapshot
     this.retryDelay = 5000
     this.failed = this.unsavedValue
+    this.failedSnapshot = this.unsavedValue ? initialSnapshot : null
+    this.disconnected = false
     this.submitting = false
     this.hasSaved = false
     this.leaving = false
@@ -33,6 +36,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.disconnected = true
     window.removeEventListener('beforeunload', this.onBeforeUnload)
     document.removeEventListener('turbo:before-visit', this.onBeforeVisit)
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
@@ -45,10 +49,17 @@ export default class extends Controller {
     if (this.submitting) return
 
     clearTimeout(this.timer)
-    if (!this.dirty) {
+    const currentSnapshot = this.snapshot(this.entries())
+    if (currentSnapshot === this.saved) {
       this.failed = false
+      this.failedSnapshot = null
       if (!this.request) this.showIdle()
       return
+    }
+
+    if (this.failed && currentSnapshot !== this.failedSnapshot) {
+      this.failed = false
+      this.failedSnapshot = null
     }
 
     if (!this.failed) this.setStatus('Unsaved changes')
@@ -73,6 +84,8 @@ export default class extends Controller {
       return this.saveKeepalive({ force })
     }
 
+    if (this.disconnected || this.submitting) return
+
     if (this.savePromise) {
       this.saveAgain = true
       return this.savePromise
@@ -87,7 +100,7 @@ export default class extends Controller {
   async runSaveLoop() {
     do {
       this.saveAgain = false
-      if (this.submitting) return
+      if (this.disconnected || this.submitting) return
 
       const entries = this.entries()
       const snapshot = this.snapshot(entries)
@@ -107,16 +120,25 @@ export default class extends Controller {
         this.retryDelay = 5000
 
         if (response.status === 204) {
-          this.saved = snapshot
-          this.failed = false
-          this.clearErrors()
+          if (!this.disconnected) {
+            this.saved = snapshot
+            this.failed = false
+            this.failedSnapshot = null
+            this.clearErrors()
+          }
         } else {
           this.failed = true
-          this.setStatus(await this.errorMessage(response), { error: true })
+          this.failedSnapshot = snapshot
+          if (!this.disconnected) {
+            this.setStatus(await this.errorMessage(response), { error: true })
+          }
           return
         }
       } catch {
         this.failed = true
+        this.failedSnapshot = snapshot
+        if (this.disconnected || this.submitting) return
+
         this.setStatus("Couldn't save. Check your connection; retrying soon.", {
           error: true,
         })
@@ -127,9 +149,13 @@ export default class extends Controller {
         this.request = null
         this.inFlightSnapshot = null
       }
-    } while (!this.submitting && (this.saveAgain || this.dirty))
+    } while (
+      !this.disconnected &&
+      !this.submitting &&
+      (this.saveAgain || this.dirty)
+    )
 
-    if (!this.submitting && !this.failed) {
+    if (!this.disconnected && !this.submitting && !this.failed) {
       this.showIdle()
     }
   }
@@ -147,14 +173,18 @@ export default class extends Controller {
         if (response.status !== 204) throw response
 
         this.failed = false
-        this.clearErrors()
+        this.failedSnapshot = null
+        if (!this.disconnected) this.clearErrors()
       })
       .catch(async error => {
         if (this.saved !== snapshot) return
 
         this.saved = previous
         this.failed = true
-        this.setStatus(await this.errorMessage(error), { error: true })
+        this.failedSnapshot = snapshot
+        if (!this.disconnected) {
+          this.setStatus(await this.errorMessage(error), { error: true })
+        }
       })
   }
 
