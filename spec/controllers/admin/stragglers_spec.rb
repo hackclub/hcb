@@ -142,12 +142,12 @@ RSpec.describe DocumentsController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
-  it "uploads shared documents with the file upload component inside the admin shell" do
+  it "uploads shared documents with the drop zone form inside the admin shell" do
     get :new
 
     expect(response).to have_http_status(:ok)
     expect(page.at_css("main.admin-app")).to be_present
-    expect(page.at_css("[data-controller~='file-upload'] input[type=file][name='document[file]']")).to be_present
+    expect(page.at_css("[data-controller~='new-document'] input[type=file][name='document[file]']")).to be_present
     expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]", "document[event_id]")
   end
 
