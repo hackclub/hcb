@@ -1,15 +1,4 @@
-<% title "Tax1099 Import" %>
-
-<h1>Tax1099 → TaxBandits import</h1>
-
-<%# admin.css, unlike application.css, has no global [hidden] rule, so a utility
-    class like `block` or `flex` would otherwise override the hidden attribute
-    this page toggles. %>
-<style>
-  [data-controller="tax1099-import"] [hidden] {
-    display: none !important;
-  }
-</style>
+<% title "Tax1099 → TaxBandits import" %>
 
 <div
   data-controller="tax1099-import"
@@ -34,7 +23,7 @@
       <div data-file-upload-target="clear"></div>
     </div>
 
-    <p class="mt-2" style="color: var(--hcb-primary)" data-tax1099-import-target="csvError" hidden></p>
+    <p class="mt-2" style="color: var(--primary)" data-tax1099-import-target="csvError" hidden></p>
   </div>
 
   <div class="mb-3 flex items-center gap-2" data-tax1099-import-target="summary" hidden>
@@ -50,13 +39,11 @@
       these inputs are submitted or picked up as Stimulus targets. %>
   <template data-tax1099-import-target="rowTemplate">
     <div class="card mb-3" data-row>
-      <%# A div, not a <header>: admin.scss styles every bare header as the
-          full-bleed page banner. %>
       <div class="flex items-center gap-2 flex-wrap">
         <span class="badge bg-muted" data-row-number></span>
         <strong data-row-title></strong>
         <span class="badge bg-muted" data-status>Not imported</span>
-        <button type="button" class="ml-auto" data-action="click->tax1099-import#toggleRow" data-toggle>
+        <button type="button" class="btn ml-auto" data-action="click->tax1099-import#toggleRow" data-toggle>
           Review
         </button>
       </div>
@@ -156,10 +143,10 @@
         <p class="mt-2" data-message hidden></p>
 
         <div class="flex items-center gap-2 mt-3">
-          <button type="button" data-action="click->tax1099-import#import" data-import>
+          <button type="button" class="btn" data-action="click->tax1099-import#import" data-import>
             Import to TaxBandits
           </button>
-          <button type="button" class="bg-muted" data-action="click->tax1099-import#skip" data-skip>
+          <button type="button" class="btn bg-muted" data-action="click->tax1099-import#skip" data-skip>
             Skip this row
           </button>
         </div>

@@ -5,11 +5,7 @@ require "rails_helper"
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   # Creating an Invoice for real talks to Stripe, so stub the lookup.
   def stub_invoice(status: "open", **attrs)

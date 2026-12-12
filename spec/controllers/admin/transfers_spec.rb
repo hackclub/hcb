@@ -11,11 +11,7 @@ RSpec.describe AdminController, type: :controller do
   let(:event) { create(:event, :with_positive_balance) }
   let(:user) { create(:user) }
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   def common_attrs
     { event:, user:, amount_cents: 5_500, recipient_name: "Orpheus", recipient_email: "payee@example.com", payment_for: "Venue deposit" }

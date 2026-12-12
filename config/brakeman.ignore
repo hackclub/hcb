@@ -297,40 +297,6 @@
     {
       "warning_type": "Cross-Site Scripting",
       "warning_code": 4,
-      "fingerprint": "9b86435f32d34208ef6e6a8465f5374fe7fc9f978e36ef755363d14120b959f8",
-      "check_name": "LinkToHref",
-      "message": "Potentially unsafe model attribute in `link_to` href",
-      "file": "app/views/admin/google_workspace_process.html.erb",
-      "line": 93,
-      "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
-      "code": "link_to(\"DNS Check\", GSuite.find(params[:id]).dns_check_url, :target => \"_blank\")",
-      "render_path": [
-        {
-          "type": "controller",
-          "class": "AdminController",
-          "method": "google_workspace_process",
-          "line": 1171,
-          "file": "app/controllers/admin_controller.rb",
-          "rendered": {
-            "name": "admin/google_workspace_process",
-            "file": "app/views/admin/google_workspace_process.html.erb"
-          }
-        }
-      ],
-      "location": {
-        "type": "template",
-        "template": "admin/google_workspace_process"
-      },
-      "user_input": "GSuite.find(params[:id]).dns_check_url",
-      "confidence": "Weak",
-      "cwe_id": [
-        79
-      ],
-      "note": "Domain is validated to not have a javascript: url scheme & dns_check_url is injecting that domain in a https url."
-    },
-    {
-      "warning_type": "Cross-Site Scripting",
-      "warning_code": 4,
       "fingerprint": "f6e465cc77fa185d0d6cf2b23ce0e1bb2ea2e8857360fe89c41f0e6bca3d6d74",
       "check_name": "LinkToHref",
       "message": "Unsafe parameter value in `link_to` href",
@@ -383,40 +349,6 @@
         79
       ],
       "note": "Domain is validated to not have a javascript: url scheme & 'verification_url' is injecting that domain in a https url."
-    },
-    {
-      "warning_type": "Cross-Site Scripting",
-      "warning_code": 4,
-      "fingerprint": "a74cb8cbaf3547f667ba7a44a440c70a62ee5754c7b007e662bdd1ca4ce7e010",
-      "check_name": "LinkToHref",
-      "message": "Potentially unsafe model attribute in `link_to` href",
-      "file": "app/views/admin/invoice_process.html.erb",
-      "line": 37,
-      "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
-      "code": "link_to(\"URL\", Invoice.find(params[:id]).hosted_invoice_url, :target => :_blank)",
-      "render_path": [
-        {
-          "type": "controller",
-          "class": "AdminController",
-          "method": "invoice_process",
-          "line": 1099,
-          "file": "app/controllers/admin_controller.rb",
-          "rendered": {
-            "name": "admin/invoice_process",
-            "file": "app/views/admin/invoice_process.html.erb"
-          }
-        }
-      ],
-      "location": {
-        "type": "template",
-        "template": "admin/invoice_process"
-      },
-      "user_input": "Invoice.find(params[:id]).hosted_invoice_url",
-      "confidence": "Weak",
-      "cwe_id": [
-        79
-      ],
-      "note": "These urls are being set by stripe calls to point to the real stripe invoice urls."
     },
     {
       "warning_type": "Cross-Site Scripting",
@@ -519,40 +451,6 @@
     {
       "warning_type": "Cross-Site Scripting",
       "warning_code": 4,
-      "fingerprint": "bdc62cbde9149ebea74063a4d9163076b449ce86fc22403ddeb7da6622f2363a",
-      "check_name": "LinkToHref",
-      "message": "Potentially unsafe model attribute in `link_to` href",
-      "file": "app/views/admin/invoice_process.html.erb",
-      "line": 32,
-      "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
-      "code": "link_to(Invoice.find(params[:id]).stripe_invoice_id, Invoice.find(params[:id]).stripe_dashboard_url, :target => :_blank)",
-      "render_path": [
-        {
-          "type": "controller",
-          "class": "AdminController",
-          "method": "invoice_process",
-          "line": 1099,
-          "file": "app/controllers/admin_controller.rb",
-          "rendered": {
-            "name": "admin/invoice_process",
-            "file": "app/views/admin/invoice_process.html.erb"
-          }
-        }
-      ],
-      "location": {
-        "type": "template",
-        "template": "admin/invoice_process"
-      },
-      "user_input": "Invoice.find(params[:id]).stripe_dashboard_url",
-      "confidence": "Weak",
-      "cwe_id": [
-        79
-      ],
-      "note": "It generates a link to a stripe resource based on the model name and the id in 'has_stripe_dashboard_url.rb' which both should be safe."
-    },
-    {
-      "warning_type": "Cross-Site Scripting",
-      "warning_code": 4,
       "fingerprint": "d481458455ae77c564012369a37ac50d170afa950b5198b725be27503c08a432",
       "check_name": "LinkToHref",
       "message": "Potentially unsafe model attribute in `link_to` href",
@@ -583,40 +481,6 @@
         79
       ],
       "note": "Domain is validated to not have a javascript: url scheme & 'verification_url' is injecting that domain in a https url."
-    },
-    {
-      "warning_type": "Cross-Site Scripting",
-      "warning_code": 4,
-      "fingerprint": "dfba55e2b965a76eb73b782fe8eec7bb00457884aa38e4e4f02f1a2d62355faf",
-      "check_name": "LinkToHref",
-      "message": "Potentially unsafe model attribute in `link_to` href",
-      "file": "app/views/admin/google_workspace_process.html.erb",
-      "line": 54,
-      "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
-      "code": "link_to(GSuite.find(params[:id]).domain, GSuite.find(params[:id]).dns_check_url, :target => :_blank)",
-      "render_path": [
-        {
-          "type": "controller",
-          "class": "AdminController",
-          "method": "google_workspace_process",
-          "line": 1171,
-          "file": "app/controllers/admin_controller.rb",
-          "rendered": {
-            "name": "admin/google_workspace_process",
-            "file": "app/views/admin/google_workspace_process.html.erb"
-          }
-        }
-      ],
-      "location": {
-        "type": "template",
-        "template": "admin/google_workspace_process"
-      },
-      "user_input": "GSuite.find(params[:id]).dns_check_url",
-      "confidence": "Weak",
-      "cwe_id": [
-        79
-      ],
-      "note": "Domain is validated to not have a javascript: url scheme & dns_check_url is injecting that domain in a https url"
     },
     {
       "warning_type": "SQL Injection",

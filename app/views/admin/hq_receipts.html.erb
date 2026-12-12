@@ -1,11 +1,7 @@
-<% title "RECEIPTS FOR HQ EMPLOYEES" %>
+<% title "Receipts for HQ employees" %>
 
-<h1>RECEIPTS FOR HQ EMPLOYEES</h1>
-
-<%= paginate @users %>
-
-<%= page_entries_info @users, entry_name: "users" %>
-
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -25,10 +21,10 @@
           <% end %>
         </td>
         <td><%= user.email %></td>
-        <td style="width: 50rem;">
+        <td class="w-[50rem]">
           <% missing_receipts = user.card_charges_missing_receipt.preload(linked_object: :stripe_card).load %>
           <% if missing_receipts.any? %>
-            <details class="mb0" style="background: #ff8c3830;">
+            <details class="mb0 shade-orange">
               <summary>
                 <%= missing_receipts.size %>
                 <%= "Transaction".pluralize(missing_receipts.size) %> missing receipts
@@ -43,12 +39,20 @@
               </ul>
             </details>
           <% else %>
-            0 Transactions missing receipts
+            <span class="muted">0 transactions missing receipts</span>
           <% end %>
         </td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @users %>
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @users, entry_name: "users" %>
+  </div>
+  <%= paginate @users %>
+</div>
+
+</div>

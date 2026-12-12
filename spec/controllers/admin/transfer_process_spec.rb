@@ -15,11 +15,7 @@ RSpec.describe AdminController, type: :controller do
   let(:event) { create(:event, :with_positive_balance) }
   let(:user) { create(:user) }
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   def build_transfer(kind)
     record =
@@ -163,29 +159,6 @@ RSpec.describe AdminController, type: :controller do
       post :disbursement_approve, params: { id: disbursement.id }
 
       expect(response).to redirect_to(disbursement_process_admin_path(disbursement))
-    end
-
-    it "always goes to the review page without the sidebar flag" do
-      Flipper.disable(Admin::SidebarLayout::FLAG)
-      request.env["HTTP_REFERER"] = "http://test.host#{disbursements_admin_index_path}"
-
-      post :disbursement_approve, params: { id: disbursement.id }
-
-      expect(response).to redirect_to(disbursement_process_admin_path(disbursement))
-    end
-  end
-
-  describe "process screens without the sidebar flag" do
-    before { Flipper.disable(Admin::SidebarLayout::FLAG) }
-
-    it "keep the full admin layout, even for a frame request" do
-      disbursement = build_transfer(:disbursement)
-      request.headers["Turbo-Frame"] = "disbursement_process_#{disbursement.id}"
-
-      get :disbursement_process, params: { id: disbursement.id }
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("HCB Admin")
     end
   end
 end

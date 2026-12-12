@@ -1,22 +1,18 @@
 <% title "Raw Transactions" %>
 
-<%= form_with local: true, class: "card overflow-visible", url: raw_transactions_admin_index_path, method: :get do |form| %>
-  <%= form.collection_select(:unique_bank_identifier, HashedTransaction.distinct(:unique_bank_identifier).where("unique_bank_identifier is not null").order("unique_bank_identifier asc").pluck(:unique_bank_identifier), :to_s, :to_s, { include_blank: "Select Bank Account", selected: @unique_bank_identifier }, { width: 250, class: "mb-2", style: "max-width: 250px" }) %>
-  <%= form.submit "Search" %>
-  <%= link_to raw_transaction_new_admin_index_path do %>
-    <button class="btn bg-primary">
-      New Raw Transaction
-    </button>
-  <% end %>
+<% content_for(:admin_actions) do %>
+  <%= render "admin/form_modal_link", label: "New Raw Transaction", title: "Add a raw transaction", src: raw_transaction_new_admin_index_path, frame_id: "raw_transaction_new", klass: "btn bg-primary" %>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @raw_transactions, entry_name: "transactions" %>
+<%= form_with local: true, class: "card filter-form", url: raw_transactions_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= form.collection_select(:unique_bank_identifier, @bank_identifiers, :to_s, :to_s, { include_blank: "All bank accounts", selected: @unique_bank_identifier }) %>
+    <%= render "admin/filters/actions", form: %>
   </div>
-  <%= paginate @raw_transactions %>
-</div>
+<% end %>
 
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -30,7 +26,7 @@
   </thead>
   <tbody>
     <% @raw_transactions.each do |rt| %>
-      <tr class="<%= "admin-bg-pending" unless rt.hashed_transactions.exists? %>">
+      <tr class="<%= "shade-yellow" unless rt.hashed_transactions.exists? %>">
         <td><%= rt.id %></td>
         <td><%= rt.unique_bank_identifier %></td>
         <td><%= rt.date_posted %></td>
@@ -42,5 +38,12 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @raw_transactions %>
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @raw_transactions, entry_name: "transactions" %>
+  </div>
+  <%= paginate @raw_transactions %>
+</div>
+</div>

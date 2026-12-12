@@ -1,80 +1,69 @@
 <% title "Organizations" %>
 
-<%= form_with local: true, class: "card overflow-visible", url: events_admin_index_path, method: :get do |form| %>
-  <%= render "events/filters/search", form: %>
-  <div class="block mt-2">
-    <% export_button = capture do %>
-      <button class="mt-2 mr-1 btn bg-info">Search</button>
-      <%= link_to params.to_unsafe_h.merge(format: :csv) do %>
-        <button type="button" class="mt-2 btn bg-muted" <% if @events.total_count == 0 %> disabled<% end %>>Export <%= pluralize @events.total_count, "record" %></button>
-      <% end %>
-    <% end %>
-    <%= render partial: "admin/events_filter", locals: { form:, action_buttons: export_button } %>
-  </div>
+<% content_for(:admin_actions) do %>
+  <%= link_to event_new_admin_index_path, class: "btn" do %>
+    <%= inline_icon "plus" %>
+    New organization
+  <% end %>
+  <%= link_to event_new_from_airtable_admin_index_path, class: "btn" do %>
+    <%= inline_icon "plus" %>
+    New from Airtable
+  <% end %>
 <% end %>
 
-<details class="mt2">
-  <summary>Export all event balances</summary>
-  <%= form_with(url: request_balance_export_admin_index_path, method: :post) do |form| %>
-    <p class="bold mb0 mt0">
-      Up until...
-    </p>
-    <p>
-      <%= form.date_field :end_date, class: "border mb1", value: nil %>
-    </p>
-    <p>
-      <%= form.submit "Export balances (all events)" %>
-    </p>
-  <% end %>
-</details>
-
-<details class="mt2">
-  <summary>Export all event balances (canonical transactions only)</summary>
-  <%= form_with(url: request_canonical_transaction_balance_export_admin_index_path, method: :post) do |form| %>
-    <p class="mb0 mt0">
-      Balances are calculated from settled canonical transactions only; pending
-      and fronted transactions are excluded.
-    </p>
-    <p class="bold mb0 mt0">
-      Up until...
-    </p>
-    <p>
-      <%= form.date_field :end_date, class: "border mb1", value: nil %>
-    </p>
-    <p>
-      <%= form.submit "Export canonical transaction balances (all events)" %>
-    </p>
-  <% end %>
-</details>
-
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @events, entry_name: "organizations" %>.
-    <%= link_to "Create a new organization", event_new_admin_index_path %>.
-    <%= link_to "Create a new organization from Airtable", event_new_from_airtable_admin_index_path %>.
+<%= form_with local: true, class: "card filter-form", url: events_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "events/filters/search", form: %>
   </div>
-  <%= paginate @events %>
-</div>
+  <%= render "admin/filters/events", form:, export_count: @events.total_count %>
+<% end %>
 
+<details class="card mt-2 group">
+  <summary class="flex items-center gap-3 list-none [&::-webkit-details-marker]:hidden">
+    <%= inline_icon "download", size: 28, class: "muted shrink-0" %>
+    <div class="flex-1 min-w-0">
+      <div class="font-semibold">Export balances</div>
+      <div class="text-sm muted leading-snug">Email yourself every organization's balance as of a date.</div>
+    </div>
+    <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
+  </summary>
+
+  <%= form_with(url: request_balance_export_admin_index_path, method: :post, class: "fields mt-4 pt-4 border-0 border-t border-solid border-smoke dark:border-slate") do |form| %>
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="field mb-0">
+        <%= form.label :end_date, "As of" %>
+        <%= form.date_field :end_date, value: nil %>
+      </div>
+      <%= form.button "All transactions", name: nil, class: "btn bg-info" %>
+      <%= form.button "Settled canonical only", name: nil, class: "btn", formaction: request_canonical_transaction_balance_export_admin_index_path %>
+    </div>
+    <p class="text-sm muted leading-snug mt-3 mb-0">
+      Leave the date blank for today. <strong>Settled canonical only</strong> excludes pending and fronted transactions.
+    </p>
+  <% end %>
+</details>
+
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th class="w-16">ID</th>
       <th class="w-40">Date</th>
       <th>Name</th>
-      <th>Balance</th>
-      <th>Raised</th>
-      <th>Raised (YTD)</th>
-      <th>Raised (Last Year)</th>
+      <th>Actions</th>
+      <th class="text-right">Balance</th>
+      <th class="text-right">Raised</th>
+      <th class="text-right">Raised (YTD)</th>
+      <th class="text-right">Raised (Last Year)</th>
       <th>Country</th>
       <th>Status</th>
       <th class="text-right">Active teenagers</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @events.each do |event| %>
-      <tr class="<%= "admin-bg-pending" if event.pending? || event.unapproved? || event.demo_mode? %> <%= "admin-bg-orange" if event.omit_stats? %>">
+      <tr class="<%= "shade-yellow" if event.pending? || event.unapproved? || event.demo_mode? %> <%= "shade-orange" if event.omit_stats? %>">
         <td><%= event.id %></td>
         <% if event.activated_at? %>
           <td title="Demo org created on <%= event.created_at.strftime("%Y-%m-%d") %> (<%= distance_of_time_in_words(event.created_at, event.activated_at) %> earlier)">
@@ -91,23 +80,28 @@
           <% end %>
         </td>
         <td>
+          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
+          <%= render("admin/event_process_link", event:) %>
+          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
+        </td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :balance, src: event_balance_admin_path(event), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
-        <td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :raised, src: event_raised_admin_path(event), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
-        <td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :raised_ytd, src: event_raised_admin_path(event, period: "ytd"), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
-        <td>
+        <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :raised_last_year, src: event_raised_admin_path(event, period: "last_year"), loading: "lazy" do %>
-            <em>$ –</em>
+            <span class="muted">–</span>
           <% end %>
         </td>
         <td>
@@ -123,15 +117,16 @@
         <td class="text-right">
           <%= @active_teenager_counts[event.id] || 0 %>
         </td>
-        <td>
-          <%= link_to "Process", event_process_admin_path(event) if event.pending? || event.unapproved? %>
-          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
-          <%= link_to "Review", event_process_admin_path(event) unless event.pending? || event.unapproved? %>
-          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
-        </td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @events %>
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @events, entry_name: "organizations" %>.
+  </div>
+  <%= paginate @events %>
+</div>
+</div>

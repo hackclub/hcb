@@ -1,14 +1,14 @@
 <% title "Audits" %>
 
-<% if @ledger_audits.any? %>
-  <%= link_to "📅 This Week's Ledger Audit", admin_ledger_audit_path(@ledger_audits.first), class: "btn" %>
+<% content_for :admin_actions do %>
+  <% if @ledger_audits.any? %>
+    <%= link_to "📅 This Week's Ledger Audit", admin_ledger_audit_path(@ledger_audits.first), class: "btn" %>
+  <% end %>
+  <%= link_to "⚠️ Flagged Transactions", admin_ledger_audits_tasks_path, class: "btn bg-error" %>
 <% end %>
 
-<%= link_to "⚠️ Flagged Transactions", admin_ledger_audits_tasks_path, class: "btn bg-error #{"ml2" if @ledger_audits.first}" %>
-
-<br>
-<br>
-
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -31,5 +31,13 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @ledger_audits %>
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @ledger_audits, entry_name: "audits" %>
+  </div>
+  <%= paginate @ledger_audits %>
+</div>
+
+</div>

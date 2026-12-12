@@ -3,13 +3,9 @@
 class AdminController < Admin::BaseController
   include Admin::PaymentApprovable
   include Admin::TransferApprovable
-  include Admin::ReviewRedirect
   include ComboboxSearchable
 
   def index
-    # /admin used to redirect here; keep that for admins without the redesign.
-    return redirect_to events_admin_index_path unless admin_sidebar_layout?
-
     today = Date.current
     start_date = today - 29.days
     days = (start_date..today).to_a
@@ -41,8 +37,7 @@ class AdminController < Admin::BaseController
   end
 
   def nav
-    nav_class = admin_sidebar_layout? ? Admin::SidebarNav : Admin::Nav
-    @nav = nav_class.new(page_title: params[:title])
+    @nav = Admin::Nav.new(page_title: params[:title])
 
     render :nav, layout: false
   end
@@ -96,7 +91,7 @@ class AdminController < Admin::BaseController
                              "Are you really really sure you want to map this transaction? 🤔 it seems like a big one :)"
                            end
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def events
@@ -119,7 +114,7 @@ class AdminController < Admin::BaseController
   def event_process
     @event = Event.friendly.find(params[:id])
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def event_new
@@ -307,7 +302,7 @@ class AdminController < Admin::BaseController
     @page = params[:page] || 1
     @per = safe_per(100)
     @unique_bank_identifier = params[:unique_bank_identifier].presence
-    @bank_identifiers = known_bank_identifiers if admin_sidebar_layout?
+    @bank_identifiers = known_bank_identifiers
 
     relation = RawCsvTransaction
     relation = relation.where(unique_bank_identifier: @unique_bank_identifier) if @unique_bank_identifier
@@ -318,7 +313,7 @@ class AdminController < Admin::BaseController
   end
 
   def raw_transaction_new
-    @bank_identifiers = known_bank_identifiers if admin_sidebar_layout?
+    @bank_identifiers = known_bank_identifiers
   end
 
   def raw_transaction_create
@@ -331,9 +326,8 @@ class AdminController < Admin::BaseController
 
     redirect_to raw_transactions_admin_index_path, flash: { success: "Success" }
   rescue => e
-    # The redesign's form refills itself from these; the old one doesn't read them.
-    retry_params = admin_sidebar_layout? ? params.permit(:unique_bank_identifier, :date, :memo, :amount) : {}
-    redirect_to raw_transaction_new_admin_index_path(retry_params), flash: { error: e.message }
+    redirect_to raw_transaction_new_admin_index_path(params.permit(:unique_bank_identifier, :date, :memo, :amount)),
+                flash: { error: e.message }
   end
 
   def raw_intrafi_transactions
@@ -696,7 +690,7 @@ class AdminController < Admin::BaseController
   def ach_start_approval
     @ach_transfer = AchTransfer.find(params[:id])
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def ach_approve
@@ -706,7 +700,7 @@ class AdminController < Admin::BaseController
     ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
     ach_transfer.approve!(current_user)
 
-    redirect_after_review ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
+    redirect_back_or_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue Faraday::Error => e
     redirect_to ach_start_approval_admin_path(params[:id]), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }
   rescue => e
@@ -732,7 +726,7 @@ class AdminController < Admin::BaseController
     ach_transfer.mark_rejected!(current_user)
     ach_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_after_review ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
+    redirect_back_or_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue => e
     redirect_to ach_start_approval_admin_path(params[:id]), flash: { error: e.message }
   end
@@ -740,7 +734,7 @@ class AdminController < Admin::BaseController
   def disbursement_process
     @disbursement = Disbursement.find(params[:id])
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def disbursement_approve
@@ -750,7 +744,7 @@ class AdminController < Admin::BaseController
 
     disbursement.approve_by_admin(current_user)
 
-    redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_back_or_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Pundit::NotAuthorizedError
     raise
   rescue => e
@@ -766,7 +760,7 @@ class AdminController < Admin::BaseController
 
     disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_back_or_to disbursement_process_admin_path(disbursement), flash: { success: "Success" }
   rescue Pundit::NotAuthorizedError
     raise
   rescue => e
@@ -856,7 +850,7 @@ class AdminController < Admin::BaseController
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def paypal_transfers
@@ -881,7 +875,7 @@ class AdminController < Admin::BaseController
   def paypal_transfer_process
     @paypal_transfer = PaypalTransfer.find(params[:id])
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def wires
@@ -971,7 +965,7 @@ class AdminController < Admin::BaseController
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def wire_lookup
@@ -1000,7 +994,7 @@ class AdminController < Admin::BaseController
   def wise_transfer_process
     @wise_transfer = WiseTransfer.find(params[:id])
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def applications
@@ -1246,7 +1240,7 @@ class AdminController < Admin::BaseController
   def invoice_process
     @invoice = Invoice.find(params[:id])
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def invoice_mark_paid
@@ -1319,7 +1313,7 @@ class AdminController < Admin::BaseController
   def google_workspace_process
     @g_suite = GSuite.find(params[:id])
 
-    render_process_screen
+    render(layout: !turbo_frame_request?)
   end
 
   def google_workspace_approve
@@ -1735,10 +1729,9 @@ class AdminController < Admin::BaseController
 
   # Sends the admin back to the organizations table they reviewed from, filters
   # intact. ApplicationController has already reduced return_to to a same-host
-  # URL (or nil), so anything else falls back to the process page. Only the
-  # redesign sends return_to.
+  # URL (or nil), so anything else falls back to the process page.
   def event_process_return_path
-    (url_from(params[:return_to]) if admin_sidebar_layout?) || event_process_admin_path(@event)
+    url_from(params[:return_to]) || event_process_admin_path(@event)
   end
 
   def cache_event_metric(metric_name, &block)

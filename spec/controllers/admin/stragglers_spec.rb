@@ -2,9 +2,8 @@
 
 require "rails_helper"
 
-# Admin screens that were carried into the sidebar redesign without being
-# restyled. Their `+sidebar` templates must submit exactly what the originals
-# do, and title the page once, through the layout.
+# Admin screens that were carried into the sidebar redesign late. They title
+# the page once, through the layout, and keep posting to the same endpoints.
 #
 # See spec/support/admin_ui_parity_helpers.rb.
 RSpec.describe AdminController, type: :controller do
@@ -16,18 +15,11 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
-  def contracts_in_both_layouts
-    Flipper.disable(Admin::SidebarLayout::FLAG)
-    yield
-    expect(response).to have_http_status(:ok)
-    before = form_contracts
-
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+  def render_ok
     yield
     expect(response).to have_http_status(:ok)
     expect(page.at_css("main.admin-app")).to be_present
-
-    [before, form_contracts]
+    form_contracts.map { |method, action, _| [method, action] }
   end
 
   def expect_one_page_heading(text)
@@ -39,46 +31,58 @@ RSpec.describe AdminController, type: :controller do
   describe "#transaction" do
     let(:canonical_transaction) { create(:canonical_transaction, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction)) }
 
-    it "submits the same mapping forms in both layouts" do
-      before, after = contracts_in_both_layouts { get :transaction, params: { id: canonical_transaction.id } }
+    it "posts the mapping forms" do
+      forms = render_ok { get :transaction, params: { id: canonical_transaction.id } }
 
-      expect(after).to match_array(before)
+      expect(forms).to include(
+        ["post", set_event_path(canonical_transaction)],
+        ["post", set_wise_transfer_path(canonical_transaction)]
+      )
       expect_one_page_heading("Transaction #{canonical_transaction.id}")
     end
   end
 
   describe "#google_workspace_process" do
-    %w[creating configuring verifying verification_error verified].each do |state|
-      it "submits the same forms in both layouts while #{state}" do
+    {
+      "creating"           => [:google_workspace_approve_admin_path],
+      "configuring"        => [],
+      "verifying"          => [:google_workspace_verify_admin_path, :google_workspace_approve_admin_path],
+      "verification_error" => [],
+      "verified"           => [],
+    }.each do |state, state_actions|
+      it "renders the #{state} screen" do
         g_suite = create(:g_suite, aasm_state: state, verification_key: "abc123")
 
-        before, after = contracts_in_both_layouts { get :google_workspace_process, params: { id: g_suite.id } }
+        forms = render_ok { get :google_workspace_process, params: { id: g_suite.id } }
 
-        expect(after).to match_array(before)
+        expected = [
+          *state_actions.map { |helper| ["post", send(helper, g_suite)] },
+          ["post", google_workspace_update_admin_path(g_suite)],
+          ["post", google_workspace_toggle_revocation_immunity_admin_path(g_suite)],
+          ["post", g_suite_revocations_path(g_suite)],
+        ]
+        expect(forms).to include(*expected)
         expect_one_page_heading("Google Workspace ##{g_suite.id}")
       end
     end
 
-    it "offers the same revocation actions in both layouts while a revocation is pending" do
+    it "offers to cancel the revocation or delete while a revocation is pending" do
       g_suite = create(:g_suite, aasm_state: "verified")
-      GSuite::Revocation.new(g_suite:, reason: :other, other_reason: "testing", scheduled_at: 2.weeks.from_now).save!(validate: false)
+      revocation = GSuite::Revocation.new(g_suite:, reason: :other, other_reason: "testing", scheduled_at: 2.weeks.from_now)
+      revocation.save!(validate: false)
 
-      Flipper.disable(Admin::SidebarLayout::FLAG)
       get :google_workspace_process, params: { id: g_suite.id }
-      before = page.css("#main a[data-turbo-method=delete]").map { |a| a["href"] }.sort
+      deletes = page.css("#main a[data-turbo-method=delete]").map { |a| a["href"] }
 
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-      get :google_workspace_process, params: { id: g_suite.id }
-      after = page.css("#main a[data-turbo-method=delete]").map { |a| a["href"] }.sort
-
-      expect(after).to eq(before)
-      expect(after.size).to eq(2)
+      expect(deletes).to contain_exactly(
+        g_suite_revocation_path(g_suite),
+        g_suite_path(g_suite, event_id: g_suite.event.slug)
+      )
     end
   end
 
   describe "#hq_receipts" do
     it "titles the page once" do
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       get :hq_receipts
 
       expect(response).to have_http_status(:ok)
@@ -90,7 +94,6 @@ RSpec.describe AdminController, type: :controller do
   describe "#users" do
     it "shades auditors without inline styles" do
       create(:user, access_level: :auditor)
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       get :users
 
       expect(response).to have_http_status(:ok)
@@ -107,10 +110,7 @@ RSpec.describe Admin::EventGroupsController, type: :controller do
 
   let(:admin) { create(:user, :make_admin) }
 
-  before do
-    create_session(admin, verified: true)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-  end
+  before { create_session(admin, verified: true) }
 
   it "titles the statement of activity once" do
     group = Event::Group.create!(name: "Scrapyard", user: admin)
@@ -142,16 +142,7 @@ RSpec.describe DocumentsController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
-  it "keeps the new shared document page as it was without the flag" do
-    get :new
-
-    expect(response).to have_http_status(:ok)
-    expect(page.at_css("main.admin-app")).to be_nil
-    expect(page.at_css("[data-controller~='file-upload']")).to be_nil
-  end
-
-  it "uploads shared documents with the file upload component inside the admin shell with the flag" do
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+  it "uploads shared documents with the file upload component inside the admin shell" do
     get :new
 
     expect(response).to have_http_status(:ok)
@@ -161,7 +152,6 @@ RSpec.describe DocumentsController, type: :controller do
   end
 
   it "keeps an organization's new document page out of the admin shell" do
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     event = create(:event)
     get :new, params: { event_id: event.slug }
 

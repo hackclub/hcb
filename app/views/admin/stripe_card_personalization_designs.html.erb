@@ -1,9 +1,8 @@
 <% title "Card Designs" %>
-<%= stylesheet_link_tag "application", media: "all", "data-turbo-track": "reload" %>
 
 <h2 class="flex">
   <span class="flex-grow">Common Designs</span>
-  <%= link_to "New Design", stripe_card_personalization_design_new_admin_index_path, class: "btn" %>
+  <%= render "admin/form_modal_link", label: "New Design", title: "Create a card design", src: stripe_card_personalization_design_new_admin_index_path, frame_id: "stripe_card_personalization_design_new" %>
 </h2>
 
 <article class="mixed-grid grid--spacious mt2">
@@ -16,29 +15,20 @@
 
 <h2>All Designs</h2>
 
-<%= form_with local: true, class: "card overflow-visible", url: stripe_card_personalization_designs_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-col sm:flex-row items-center gap-2">
-    <%= form.text_field :q, value: params[:q], placeholder: "Search", class: "!max-w-full w-full" %>
-    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
+<%= form_with local: true, class: "card filter-form", url: stripe_card_personalization_designs_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "events/filters/search", form: %>
+    <%= render "admin/filters/event", event: @event %>
   </div>
-  <div class="flex items-center mt-2 gap-4 flex-wrap">
-    <%= form.label :pending, class: "mt2 mb2" do %>
-      <%= form.check_box :pending, checked: @pending %> Awaiting Stripe Approval
-    <% end %>
-    <%= form.label :unlisted, class: "mt2 mb2" do %>
-      <%= form.check_box :unlisted, checked: @unlisted %> Unlisted designs
-    <% end %>
-    <%= form.submit "Search", class: "ml-auto" %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting Stripe approval", checked: @pending %>
+    <%= render "admin/filters/toggle", form:, name: :unlisted, label: "Unlisted designs", checked: @unlisted %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @designs, entry_name: "event design" %>
-  </div>
-  <%= paginate @designs %>
-</div>
-
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -52,7 +42,7 @@
   </thead>
   <tbody>
     <% @designs.each do |design| %>
-      <tr class="<%= "admin-bg-pending" if design.under_review? %>">
+      <tr class="<%= "shade-yellow" if design.under_review? %>">
         <td><%= design.id %></td>
         <td><%= design.created_at.strftime("%Y-%m-%d") %></td>
         <td>
@@ -88,5 +78,13 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @designs %>
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @designs, entry_name: "event design" %>
+  </div>
+  <%= paginate @designs %>
+</div>
+
+</div>
