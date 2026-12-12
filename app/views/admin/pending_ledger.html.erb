@@ -19,9 +19,9 @@
       <th>ID</th>
       <th>Date</th>
       <th>Memo</th>
-      <th>Amount</th>
+      <th class="text-right">Amount</th>
       <th>HCB Code</th>
-      <th class="text-right">Event</th>
+      <th>Event</th>
       <th>Category</th>
       <th>Actions</th>
     </tr>
@@ -29,23 +29,23 @@
   <tbody>
     <% @canonical_pending_transactions.each do |cpt| %>
       <tr class="<%= "shade-yellow" if cpt.unsettled? %>">
-        <td><%= cpt.id %></td>
+        <td class="muted"><%= cpt.id %></td>
         <td>
           <%= cpt.date %>
           <% if cpt.pending_expired? %>
-            <span>⚠️ (Overdue)</span>
+            <%= admin_status_badge("Overdue", "error") %>
           <% end %>
         </td>
-        <td>
+        <td class="wrap">
           <% if cpt.event %>
             <%= link_to cpt.memo, cpt.local_hcb_code, data: admin_popover_data_for(cpt) %>
           <% else %>
             <%= cpt.memo %>
           <% end %>
         </td>
-        <td><%= cpt.amount %></td>
+        <td class="text-right"><%= cpt.amount %></td>
         <td><%= cpt.hcb_code %></td>
-        <td class="text-right"><%= cpt.event.try(:id) %></td>
+        <td><%= cpt.event.try(:id) %></td>
         <td>
           <%= render(
                 partial: "hcb_codes/transaction_category_form",

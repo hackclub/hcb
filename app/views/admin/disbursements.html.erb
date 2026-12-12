@@ -23,33 +23,31 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
       <th>Date</th>
       <th>Sender</th>
-      <th>Amount</th>
-      <th class="text-right">Status</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
       <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @disbursements.each do |disbursement| %>
       <tr class="<%= "shade-cyan" if disbursement.pending? %><%= "shade-yellow" if disbursement.reviewing? %>">
-        <td><%= disbursement.id %></td>
+        <td class="muted"><%= disbursement.id %></td>
         <td><%= disbursement.created_at.strftime("%Y-%m-%d") %></td>
         <td>
           <%= link_to disbursement_path(disbursement), data: admin_popover_data_for(disbursement) do %>
-            <%= disbursement.source_event.name.upcase %>: <%= disbursement.name %>
+            <%= disbursement.source_event.name %>: <%= disbursement.name %>
           <% end %>
         </td>
-        <td><%= render_money_amount(disbursement.amount) %></td>
-        <td class="text-right">
-          <%= disbursement.aasm.human_state %>
-          <% if disbursement.pending_expired? %>
-            <span>⚠️ (Overdue)</span>
-          <% end %>
+        <td class="text-right"><%= render_money_amount(disbursement.amount) %></td>
+        <td>
+          <%= admin_status_badge(disbursement.aasm_state) %>
+          <%= admin_status_badge("Overdue", "error") if disbursement.pending_expired? %>
         </td>
         <td>
           <% if disbursement.pending? %>

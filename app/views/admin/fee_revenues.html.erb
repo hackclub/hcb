@@ -11,14 +11,14 @@
       <thead>
         <tr>
           <th>Organization</th>
-          <th>Fee Balance</th>
+          <th class="text-right">Fee Balance</th>
         </tr>
       </thead>
       <tbody>
         <% @uncharged_fees_events.each do |item| %>
           <tr>
             <td><%= link_to item[:event].name, event_path(item[:event]) %></td>
-            <td><%= render_money item[:balance] %></td>
+            <td class="text-right"><%= render_money item[:balance] %></td>
           </tr>
         <% end %>
       </tbody>
@@ -39,20 +39,20 @@
       <th>Status</th>
       <th>Start Date</th>
       <th>End Date</th>
-      <th>Amount</th>
-      <th class="text-right">Ledger item</th>
+      <th class="text-right">Amount</th>
+      <th>Ledger item</th>
     </tr>
   </thead>
   <tbody>
     <% @fee_revenues.each do |fee_revenue| %>
       <tr>
-        <td><%= fee_revenue.id %></td>
+        <td class="muted"><%= fee_revenue.id %></td>
         <td><%= fee_revenue.created_at.strftime("%Y-%m-%d") %></td>
-        <td><%= fee_revenue.aasm_state %></td>
+        <td><%= admin_status_badge(fee_revenue.aasm_state) %></td>
         <td><%= fee_revenue.start&.strftime("%Y-%m-%d") %></td>
         <td><%= fee_revenue.end&.strftime("%Y-%m-%d") %></td>
-        <td><%= render_money_amount(fee_revenue.amount_cents) %></td>
-        <td class="text-right"><%= link_to fee_revenue.ledger_item.hashid, ledger_item_path(fee_revenue.ledger_item) %></td>
+        <td class="text-right"><%= render_money_amount(fee_revenue.amount_cents) %></td>
+        <td><%= link_to fee_revenue.ledger_item.hashid, ledger_item_path(fee_revenue.ledger_item) %></td>
       </tr>
     <% end %>
   </tbody>

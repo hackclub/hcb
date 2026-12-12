@@ -5,8 +5,8 @@
   <thead>
     <tr>
       <th>Event</th>
-      <th>Account balance</th>
-      <th>Card balance</th>
+      <th class="text-right">Account balance</th>
+      <th class="text-right">Card balance</th>
       <th class="text-right">Pending withdrawals</th>
     </tr>
   </thead>
@@ -15,14 +15,14 @@
     <% @negative_events.each do |event| %>
       <tr class="shade-yellow">
         <td class="underline"><%= link_to event.name, event %></td>
-        <td>
+        <td class="text-right">
           <% if event.balance < 0 %>
             <strong><%= render_money event.balance %></strong>
           <% else %>
             <%= render_money event.balance %>
           <% end %>
         </td>
-        <td>
+        <td class="text-right">
           <% if event.emburse_balance < 0 %>
             <strong><%= render_money event.emburse_balance %></strong>
           <% else %>

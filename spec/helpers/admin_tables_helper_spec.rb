@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe AdminTablesHelper, type: :helper do
+  describe "#admin_status_badge" do
+    it "humanizes a raw state and picks a colour from its wording" do
+      badge = helper.admin_status_badge("in_transit")
+
+      expect(badge).to include("In transit")
+      expect(badge).to include("bg-pending")
+    end
+
+    it "reads rejected, deposited and unknown states" do
+      expect(helper.admin_status_badge(:rejected)).to include("bg-error")
+      expect(helper.admin_status_badge("deposited")).to include("bg-success")
+      expect(helper.admin_status_badge("mystery")).to include("bg-muted")
+    end
+
+    it "doesn't mistake inactive or unverified for success" do
+      expect(helper.admin_status_badge("inactive")).to include("bg-muted")
+      expect(helper.admin_status_badge("unverified")).to include("bg-pending")
+    end
+
+    it "keeps human text as written and honours an explicit colour" do
+      badge = helper.admin_status_badge("Ready for Deletion", "warning")
+
+      expect(badge).to include("Ready for Deletion")
+      expect(badge).to include("bg-warning")
+    end
+
+    it "renders a dash for a blank state" do
+      expect(helper.admin_status_badge(nil)).to include("—")
+    end
+  end
+end

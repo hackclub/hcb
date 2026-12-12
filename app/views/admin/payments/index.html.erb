@@ -10,15 +10,15 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-32">Date</th>
       <th>Organization</th>
       <th>Recipient</th>
       <th>Purpose</th>
-      <th class="w-32">Amount</th>
-      <th class="text-right">Status</th>
+      <th class="w-32 text-right">Amount</th>
+      <th>Status</th>
       <th class="w-24">Actions</th>
     </tr>
   </thead>
@@ -31,9 +31,9 @@
           <%= payment.payee.display_name %>
           <div class="muted h5"><%= payment.payee.email %></div>
         </td>
-        <td><%= payment.purpose %></td>
-        <td><%= payment.amount.format %></td>
-        <td class="text-right"><span class="badge ml-0 bg-<%= payment.state_color %>"><%= payment.state_text %></span></td>
+        <td class="wrap"><%= payment.purpose %></td>
+        <td class="text-right"><%= payment.amount.format %></td>
+        <td><%= admin_status_badge(payment.state_text, payment.state_color) %></td>
         <td><%= link_to "View", payment_path(payment), data: admin_popover_data_for(payment) %></td>
       </tr>
     <% end %>

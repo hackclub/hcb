@@ -12,7 +12,7 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table class="min-w-0">
+<table class="min-w-0 table--sticky-actions">
   <thead>
     <tr>
       <th class="w-24">ID</th>
@@ -26,11 +26,11 @@
   <tbody>
     <% @applications.each do |application| %>
       <tr class="<%= "shade-yellow" if application.submitted? %> <%= "shade-cyan" if application.approved? %>">
-        <td><%= application.id %></td>
+        <td class="muted"><%= application.id %></td>
         <td><%= application.created_at.strftime("%Y-%m-%d") %></td>
         <td><%= application.name %></td>
         <td><div class="flex items-center"><%= user_mention(application.user) %></div></td>
-        <td><%= application.aasm.human_state %></td>
+        <td><%= admin_status_badge(application.aasm_state) %></td>
         <td>
           <div class="flex items-center justify-end gap-3">
             <%= link_to "Airtable", airtable_application_path(application), target: "_blank" %>

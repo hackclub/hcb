@@ -29,26 +29,26 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
       <th>Date</th>
       <th>Organization</th>
       <th>Name</th>
-      <th class="text-right">Stripe Status</th>
+      <th>Stripe Status</th>
       <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @designs.each do |design| %>
       <tr class="<%= "shade-yellow" if design.under_review? %>">
-        <td><%= design.id %></td>
+        <td class="muted"><%= design.id %></td>
         <td><%= design.created_at.strftime("%Y-%m-%d") %></td>
         <td>
           <% if design.event.present? %>
             <%= link_to event_path(design.event) do %>
-              <%= design.event.name.upcase %>
+              <%= design.event.name %>
             <% end %>
           <% elsif design.common? %>
             Common
@@ -60,7 +60,7 @@
         <td>
           <%= design.name_without_id %>
         </td>
-        <td class="text-right"><%= design.stripe_status&.titleize || "Unknown" %></td>
+        <td><%= admin_status_badge(design.stripe_status || "Unknown") %></td>
         <td>
           <%= link_to "Preview", stripe_cards_personalization_design_path(design), target: :_blank %>
           |

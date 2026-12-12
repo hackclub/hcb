@@ -45,13 +45,12 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-16">ID</th>
       <th class="w-40">Date</th>
       <th>Name</th>
-      <th>Actions</th>
       <th class="text-right">Balance</th>
       <th class="text-right">Raised</th>
       <th class="text-right">Raised (YTD)</th>
@@ -59,12 +58,13 @@
       <th>Country</th>
       <th>Status</th>
       <th class="text-right">Active teenagers</th>
+      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @events.each do |event| %>
       <tr class="<%= "shade-yellow" if event.pending? || event.unapproved? || event.demo_mode? %> <%= "shade-orange" if event.omit_stats? %>">
-        <td><%= event.id %></td>
+        <td class="muted"><%= event.id %></td>
         <% if event.activated_at? %>
           <td title="Demo org created on <%= event.created_at.strftime("%Y-%m-%d") %> (<%= distance_of_time_in_words(event.created_at, event.activated_at) %> earlier)">
             <div style="display: flex; align-items: center; gap: 5px">
@@ -76,13 +76,8 @@
         <% end %>
         <td>
           <%= link_to event_path(event) do %>
-            <%= event.name.upcase %>
+            <%= event.name %>
           <% end %>
-        </td>
-        <td>
-          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
-          <%= render("admin/event_process_link", event:) %>
-          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
         </td>
         <td class="w-[calc(15ch+1rem)] text-right">
           <%= turbo_frame_tag :balance, src: event_balance_admin_path(event), loading: "lazy" do %>
@@ -116,6 +111,11 @@
         </td>
         <td class="text-right">
           <%= @active_teenager_counts[event.id] || 0 %>
+        </td>
+        <td>
+          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
+          <%= render("admin/event_process_link", event:) %>
+          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
         </td>
       </tr>
     <% end %>

@@ -15,27 +15,27 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
       <th>Date</th>
       <th>Recipient</th>
       <th>Payment</th>
-      <th>Amount</th>
+      <th class="text-right">Amount</th>
       <th>Status</th>
-      <th class="text-right">Confirmation No.</th>
+      <th>Confirmation No.</th>
       <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @ach_transfers.each do |ach| %>
       <tr class="<%= "shade-yellow" if ach.pending? %> <%= "shade-cyan" if ach.in_transit? %>">
-        <td><%= ach.id %></td>
+        <td class="muted"><%= ach.id %></td>
         <td><%= ach.created_at.strftime("%Y-%m-%d") %></td>
         <td>
           <%= link_to ach_transfer_path(ach), data: admin_popover_data_for(ach) do %>
-            <%= ach.event.name.upcase %>: <%= ach.recipient_name.upcase %>
+            <%= ach.event.name %>: <%= ach.recipient_name %>
           <% end %>
         </td>
         <td>
@@ -45,14 +45,12 @@
             None
           <% end %>
         </td>
-        <td><%= render_money_amount(ach.amount) %></td>
+        <td class="text-right"><%= render_money_amount(ach.amount) %></td>
         <td>
-          <%= ach.aasm_state.upcase %>
-          <% if ach.pending_expired? %>
-            <span>⚠️ (Overdue)</span>
-          <% end %>
+          <%= admin_status_badge(ach.aasm_state) %>
+          <%= admin_status_badge("Overdue", "error") if ach.pending_expired? %>
         </td>
-        <td class="text-right"><%= ach.confirmation_number %></td>
+        <td><%= ach.confirmation_number %></td>
         <td>
           <%= link_to "Process", ach_start_approval_admin_path(ach), class: "btn btn-small", data: admin_process_popover_data(ach) if ach.pending? %>
           <%= pop_icon_to "external", ach_start_approval_admin_path(ach), "aria-label": "View", data: admin_process_popover_data(ach) unless ach.pending? %>

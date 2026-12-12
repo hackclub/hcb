@@ -9,12 +9,12 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>Name</th>
       <th>Event</th>
-      <th class="text-right">Status</th>
+      <th>Status</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -23,7 +23,7 @@
       <tr class="<%= "shade-yellow" if employee.onboarding? %>">
         <td><%= link_to employee.user.name, edit_user_path(employee.user) %> (<%= employee.user.email %>)</td>
         <td><%= link_to employee.event.name, employee.event %></td>
-        <td class="text-right"><%= employee.aasm_state.humanize %></td>
+        <td><%= admin_status_badge(employee.aasm_state) %></td>
         <td>
           <%= link_to "View payments", employee, data: admin_popover_data_for(employee) %> <br>
           <%= employee.user.w9s.any? ? ugc_link_to("View latest W9", employee.user.w9s.order(signed_at: :asc).last.url) : "No W9 in HCB" %> <br>

@@ -53,7 +53,7 @@
                 <tr>
                   <th>Link</th>
                   <th>URL</th>
-                  <th class="w-32">Attributions</th>
+                  <th class="w-32 text-right">Attributions</th>
                 </tr>
               </thead>
               <tbody>
@@ -63,8 +63,8 @@
                       <%= link.name %>
                       <div class="muted h5">Created by <%= link.creator.name %></div>
                     </td>
-                    <td><%= link_to referral_link_url(link.slug), referral_link_url(link.slug) %></td>
-                    <td><%= pluralize(link.attributions.count, "attribution") %></td>
+                    <td class="wrap"><%= link_to referral_link_url(link.slug), referral_link_url(link.slug) %></td>
+                    <td class="text-right"><%= pluralize(link.attributions.count, "attribution") %></td>
                   </tr>
                 <% end %>
               </tbody>

@@ -141,7 +141,7 @@
             <tr>
               <th class="w-16">ID</th>
               <th>Statement descriptor</th>
-              <th>Amount</th>
+              <th class="text-right">Amount</th>
               <th>Organization</th>
               <th>Stripe</th>
             </tr>
@@ -149,9 +149,9 @@
           <tbody>
             <% @potential_donation_payouts.each do |pdp| %>
               <tr>
-                <td><%= pdp.id %></td>
-                <td><%= pdp.statement_descriptor %></td>
-                <td><%= render_money pdp.amount %></td>
+                <td class="muted"><%= pdp.id %></td>
+                <td class="wrap"><%= pdp.statement_descriptor %></td>
+                <td class="text-right"><%= render_money pdp.amount %></td>
                 <td><%= link_to pdp.event.admin_formatted_name, pdp.event %></td>
                 <td><%= link_to "stripe #{pdp.stripe_payout_id}", "https://dashboard.stripe.com/payouts/#{pdp.stripe_payout_id}" %></td>
               </tr>
@@ -174,16 +174,16 @@
             <tr>
               <th class="w-16">ID</th>
               <th>Statement descriptor</th>
-              <th>Amount</th>
+              <th class="text-right">Amount</th>
               <th>Organization</th>
             </tr>
           </thead>
           <tbody>
             <% @potential_invoice_payouts.each do |pdp| %>
               <tr>
-                <td><%= pdp.id %></td>
-                <td><%= pdp.statement_descriptor %></td>
-                <td><%= render_money pdp.amount %></td>
+                <td class="muted"><%= pdp.id %></td>
+                <td class="wrap"><%= pdp.statement_descriptor %></td>
+                <td class="text-right"><%= render_money pdp.amount %></td>
                 <td><%= link_to pdp.event.admin_formatted_name, pdp.event %></td>
               </tr>
             <% end %>
@@ -200,13 +200,13 @@
 
         <div class="table-container">
         <div class="table-scroll">
-        <table>
+        <table class="table--sticky-actions">
           <thead>
             <tr>
               <th class="w-16">ID</th>
               <th>Date</th>
               <th>Memo</th>
-              <th>Amount</th>
+              <th class="text-right">Amount</th>
               <th>Organization</th>
               <th>Linked object</th>
             </tr>
@@ -214,10 +214,10 @@
           <tbody>
             <% @canonical_pending_transactions.each do |cpt| %>
               <tr>
-                <td><%= cpt.id %></td>
+                <td class="muted"><%= cpt.id %></td>
                 <td><%= cpt.date %></td>
-                <td><%= cpt.memo %></td>
-                <td><%= cpt.amount %></td>
+                <td class="wrap"><%= cpt.memo %></td>
+                <td class="text-right"><%= cpt.amount %></td>
                 <td><%= link_to cpt.event.name, cpt.event %></td>
                 <td><%= link_to "View", cpt.linked_object %></td>
               </tr>

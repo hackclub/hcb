@@ -1,0 +1,280 @@
+// Tables in the admin layout (layouts/admin.html.erb). Everything here is
+// scoped to `.admin-app`, so tables elsewhere in HCB are untouched.
+//
+// - A table sits on a card (`.table-container`) with a tinted header row.
+// - Cells stay on one line; long text opts into wrapping with `td.wrap`.
+// - `table.table--sticky-actions` pins the last column (row actions) to the
+//   right edge, so a wide table never hides its Process/View buttons behind a
+//   sideways scroll. A shadow shows while columns are scrolled under it.
+// - `admin_status_badge` (AdminTablesHelper) renders status cells as pills.
+
+$admin-row-shades: (
+  red: $red,
+  orange: $orange,
+  yellow: $yellow,
+  green: $green,
+  cyan: $cyan,
+  neutral: $muted,
+);
+
+.admin-app {
+  --admin-table-bg: #{$white};
+  --admin-table-head-bg: #{$snow};
+  --admin-table-head-text: #{$muted-text};
+  --admin-row-hover: rgba(132, 146, 166, 0.08);
+  --admin-row-tint: transparent;
+  --admin-table-edge-shadow: rgba(31, 45, 61, 0.08);
+
+  .table-container {
+    background-color: var(--admin-table-bg);
+    border: 1px solid var(--table-border);
+    border-radius: var(--radius-xl, 12px);
+    box-shadow: 0 1px 2px rgba(31, 45, 61, 0.04);
+  }
+
+  .table-scroll {
+    // Drives the sticky actions column's edge shadow (see below).
+    scroll-timeline: --admin-table-x inline;
+  }
+
+  table {
+    font-size: 0.875rem;
+  }
+
+  thead tr {
+    background-color: var(--admin-table-head-bg);
+    border-bottom: 1px solid var(--table-border);
+  }
+
+  // The header row's corners follow the card's.
+  .table-container thead tr:first-child {
+    > th:first-child {
+      border-top-left-radius: inherit;
+    }
+
+    > th:last-child {
+      border-top-right-radius: inherit;
+    }
+  }
+
+  th {
+    color: var(--admin-table-head-text);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: 0.625rem 0.75rem;
+    vertical-align: middle;
+  }
+
+  td {
+    padding: 0.625rem 0.75rem;
+    line-height: 1.4;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 1rem;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: 1rem;
+  }
+
+  // Long free text (memos, user agents, descriptions) wraps instead of
+  // stretching the table.
+  td.wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 14rem;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--table-border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  // Links in cells read as text with a quiet underline until hovered.
+  td a:not(.btn, .pop, .badge, .menu__action) {
+    color: inherit;
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+    text-underline-offset: 3px;
+    transition: text-decoration-color 0.15s;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  // IDs and other secondary columns.
+  td.muted,
+  td .muted {
+    color: var(--admin-table-head-text);
+  }
+
+  // Status pills. Set here so they read the same in both themes (the dark
+  // theme otherwise greys out every `.badge`'s text).
+  .badge.admin-status {
+    white-space: nowrap;
+    font-weight: 600;
+
+    &.bg-pending {
+      background-color: rgba($yellow, 0.18);
+      color: #946200;
+    }
+
+    &.bg-success {
+      background-color: rgba($green, 0.16);
+      color: $green-dark;
+    }
+
+    &.bg-error {
+      background-color: rgba($red, 0.12);
+      color: #c81e3a;
+    }
+
+    &.bg-muted {
+      background-color: rgba($muted, 0.14);
+      color: $slate;
+    }
+  }
+
+  // Row hover, replacing `.tables--row-hover`'s grey wash.
+  .tables--row-hover tbody tr:hover > td {
+    background-color: var(--admin-row-hover);
+  }
+
+  // Status-shaded rows (`shade-*`) get a lighter wash, so a page of pending
+  // items doesn't turn the whole table yellow. The status pill carries the state.
+  @each $name, $color in $admin-row-shades {
+    tbody tr.shade-#{'' + $name} {
+      --admin-row-tint: #{rgba($color, 0.07)};
+      background-color: var(--admin-row-tint);
+    }
+  }
+
+  // Pinned actions column.
+  .table--sticky-actions {
+    > thead > tr > th:last-child,
+    > tbody > tr > td:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 1;
+      width: 1%;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    > thead > tr > th:last-child {
+      background-color: var(--admin-table-head-bg);
+    }
+
+    // Opaque, so scrolled cells don't show through, but carrying the row's
+    // shade and hover.
+    > tbody > tr > td:last-child {
+      background-color: var(--admin-table-bg);
+      background-image: linear-gradient(
+        var(--admin-row-tint),
+        var(--admin-row-tint)
+      );
+    }
+
+    > tbody > tr:hover > td:last-child {
+      background-image:
+        linear-gradient(var(--admin-row-hover), var(--admin-row-hover)),
+        linear-gradient(var(--admin-row-tint), var(--admin-row-tint));
+    }
+
+    // Edge shadow, visible only while there's more table to the right.
+    // Browsers without scroll-driven animations skip it.
+    > thead > tr > th:last-child::before,
+    > tbody > tr > td:last-child::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -1rem;
+      width: 1rem;
+      pointer-events: none;
+      background: linear-gradient(
+        to left,
+        var(--admin-table-edge-shadow),
+        transparent
+      );
+      border-right: 1px solid var(--table-border);
+      opacity: 0;
+      animation: admin-table-edge linear both;
+      animation-timeline: --admin-table-x;
+    }
+
+    // Buttons and icon links sit in a tidy row.
+    > tbody
+      > tr
+      > td:last-child
+      > :is(.btn, .pop, a, form, button)
+      + :is(.btn, .pop, a, form, button) {
+      margin-left: 0.25rem;
+    }
+
+    > tbody > tr > td:last-child form {
+      display: inline-block;
+    }
+  }
+}
+
+@keyframes admin-table-edge {
+  0%,
+  98% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+html[data-dark='true'] .admin-app {
+  --admin-table-bg: #{$darkless};
+  --admin-table-head-bg: #2b2a30;
+  --admin-table-head-text: #{$muted};
+  --admin-row-hover: rgba(255, 255, 255, 0.04);
+  --admin-table-edge-shadow: rgba(0, 0, 0, 0.35);
+
+  .table-container {
+    box-shadow: none;
+  }
+
+  .badge.admin-status {
+    &.bg-pending {
+      color: #f5d061;
+    }
+
+    &.bg-success {
+      color: $green;
+    }
+
+    &.bg-error {
+      background-color: rgba($red, 0.18);
+      color: #ff8095;
+    }
+
+    &.bg-muted {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #b5bfcc;
+    }
+  }
+
+  @each $name, $color in $admin-row-shades {
+    tbody tr.shade-#{'' + $name} {
+      --admin-row-tint: #{rgba($color, 0.08)};
+    }
+  }
+}
