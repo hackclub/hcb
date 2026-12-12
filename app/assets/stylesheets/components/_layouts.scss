@@ -91,34 +91,50 @@
   }
 }
 
-// The admin layout shares the app's look, so its sidebar gets a yellow edge
-// and a gold "HCB Admin" badge in its header to show you're in admin mode.
+// The admin sidebar wears faint amber hazard stripes along its top that fade
+// into the normal sidebar background, marking it as staff-only.
 .admin-app .sidebar {
-  border-color: rgba($yellow, 0.5) !important;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 9rem;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(#d97706, 0.07) 0 10px,
+      transparent 10px 20px
+    );
+    mask-image: linear-gradient(to bottom, #000, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
 
-  [data-dark='true'] & {
-    border-color: rgba($yellow, 0.35) !important;
+    [data-dark='true'] & {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(#f5b942, 0.12) 0 10px,
+        transparent 10px 20px
+      );
+    }
+  }
+
+  // Keep the sidebar's content painted above the stripes.
+  .sidebar--scroll-container {
+    position: relative;
+  }
+
+  // Give the page search a solid fill so the stripes don't show through it.
+  #admin_nav_search {
+    background-color: #fff;
+
+    [data-dark='true'] & {
+      background-color: #252429;
+    }
   }
 }
 
-// "HCB Admin" sits in a soft gold capsule beside the logo.
 .admin-app__badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.05em 0.45em;
-  border-radius: 0.5rem;
-  background: linear-gradient(180deg, #fef6d8, #fdecb3);
-  box-shadow: inset 0 0 0 1px rgba(#b7791f, 0.22);
-  color: #a3620a;
-  font-size: 1rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.5;
-
-  [data-dark='true'] & {
-    background: rgba(#f5b942, 0.14);
-    box-shadow: inset 0 0 0 1px rgba(#f5b942, 0.28);
-    color: #f8cf6e;
-  }
 }
 
 // Admin table styles live in components/_admin_tables.scss.
