@@ -1,0 +1,6 @@
+<%# locals: (cards:) %>
+<div class="admin-pinned-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-1 p-2 pt-1">
+  <% cards.each do |card| %>
+    <%= admin_pinned_tile(card) %>
+  <% end %>
+</div>
