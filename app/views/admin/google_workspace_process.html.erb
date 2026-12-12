@@ -12,7 +12,7 @@
                                  [g_suite.aasm.human_state, "bg-muted"]
                                end %>
 
-<%= turbo_frame_tag(admin_process_frame_id(g_suite)) do %>
+<%= turbo_frame_tag(admin_process_frame_id(g_suite), target: "_top") do %>
   <%# Keeps the page's spacing between sections inside the frame, so it reads the same in the popover. %>
   <div class="space-y-4">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2">
@@ -41,7 +41,7 @@
             <%= render "admin/review_fact", label: "OU path", value: g_suite.remote_org_unit_path %>
             <%= render "admin/review_fact", label: "DKIM key", value: tag.span(g_suite.dkim_key, class: "font-mono text-sm break-all") %>
             <%= render "admin/review_fact", label: "Max accounts", value: g_suite.max_accounts %>
-            <%= render "admin/review_fact", label: "DNS check", value: link_to(g_suite.domain, g_suite.dns_check_url, target: :_blank) %>
+            <%= render "admin/review_fact", label: "DNS check", value: link_to(g_suite.domain, external_url(g_suite.dns_check_url), target: :_blank) %>
           </div>
         </section>
 
@@ -85,7 +85,7 @@
             </span>
             <code class="text-sm break-all">google-site-verification=<%= g_suite.verification_key %></code>
             <span class="block text-sm muted leading-snug">
-              If it doesn't match or is missing, ask the organization's owner to set it up with their DNS provider (<%= link_to "DNS check", g_suite.dns_check_url, target: "_blank" %>).
+              If it doesn't match or is missing, ask the organization's owner to set it up with their DNS provider (<%= link_to "DNS check", external_url(g_suite.dns_check_url), target: "_blank" %>).
             </span>
             <%= form_with(model: false, local: true, url: google_workspace_verify_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do |form| %>
               <%= form.submit "Verify domain", class: "btn w-full m0" %>
