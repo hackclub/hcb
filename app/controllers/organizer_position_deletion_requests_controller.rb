@@ -4,6 +4,8 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   include SetEvent
   before_action :set_opdr, only: [:show, :close, :open, :assign, :unassign]
 
+  layout "admin", only: [:index, :show]
+
   def index
     authorize OrganizerPositionDeletionRequest
     @opdrs = OrganizerPositionDeletionRequest

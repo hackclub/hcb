@@ -1,40 +1,45 @@
 <% title "OPDRs" %>
-<h1>OPDRs</h1>
 
-<% if @opdrs.any? %>
-  <small class="muted mb2 inline-block"><%= page_entries_info @opdrs, entry_name: "deletion requests" %></small>
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+      <th>Event</th>
+      <th>Submitted by</th>
+      <th>Target organizer</th>
+      <th>Assignee</th>
+      <th class="text-right">Status</th>
+      <th><%# process or view button %></th>
+    </tr>
+  </thead>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Event</th>
-        <th>Submitted by</th>
-        <th>Target organizer</th>
-        <th>Assignee</th>
-        <th class="text-right">Status</th>
-        <th><%# process or view button %></th>
+  <tbody>
+    <% @opdrs.each do |opdr| %>
+      <tr class="<%= "shade-yellow" if opdr.under_review? %>">
+        <td><%= link_to opdr.event.name, event_path(opdr.event) %></td>
+        <td><%= user_mention opdr.submitted_by %></td>
+        <td><%= user_mention opdr.organizer_position.user %></td>
+        <td><%= opdr.assignee.present? ? user_mention(opdr.assignee) : "None" %></td>
+        <td class="text-right">
+          <%= status_badge opdr.status_badge_type %>
+          <%= opdr.status.to_s.humanize %>
+        </td>
+        <td><%= link_to (opdr.under_review? || opdr.assigned? ? "Process" : "View"), opdr, class: "btn btn-small" %></td>
       </tr>
-    </thead>
+    <% end %>
+  </tbody>
+</table>
 
-    <tbody>
-      <% @opdrs.each do |opdr| %>
-        <tr class="<%= "shade-yellow" if opdr.under_review? %>">
-          <td><%= link_to opdr.event.name, event_path(opdr.event) %></td>
-          <td><%= user_mention opdr.submitted_by %></td>
-          <td><%= user_mention opdr.organizer_position.user %></td>
-          <td><%= opdr.assignee.present? ? user_mention(opdr.assignee) : "None" %></td>
-          <td class="text-right">
-            <%= status_badge opdr.status_badge_type %>
-            <%= opdr.status.to_s.humanize %>
-          </td>
-          <td><%= link_to (opdr.under_review? || opdr.assigned? ? "Process" : "View"), opdr, class: "btn" %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-
-  <%= paginate @opdrs %>
-<% else %>
-  <h3>Everything is well in the land of HCB</h3>
-  <p>There are no account deletion requests.</p>
+<% if @opdrs.empty? %>
+  <%= blankslate "No deletion requests" %>
 <% end %>
+</div>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @opdrs, entry_name: "deletion requests" %>
+  </div>
+  <%= paginate @opdrs %>
+</div>
+</div>

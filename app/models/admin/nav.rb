@@ -121,12 +121,12 @@ module Admin
 
     # `match_title` lets an item carry a short sidebar label while still
     # highlighting for a longer page title (e.g. "New Teenagers" under
-    # Leaderboards vs. "New Teenagers Leaderboard").
+    # Leaderboards vs. "New Teenagers Leaderboard"), or for several pages.
     def make_item(name:, match_title: name, **properties)
       Item.new(
         name:,
         **properties,
-        active: normalize_string(match_title) == normalized_page_title
+        active: Array(match_title).any? { |title| normalize_string(title) == normalized_page_title }
       )
     end
 
@@ -280,6 +280,7 @@ module Admin
           ),
           make_item(
             name: "OPDRs",
+            match_title: ["OPDRs", "Deletion request"],
             path: organizer_position_deletion_requests_path
           ),
           make_item(
