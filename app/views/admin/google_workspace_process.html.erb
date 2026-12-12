@@ -12,7 +12,7 @@
                                  [g_suite.aasm.human_state, "bg-muted"]
                                end %>
 
-<%= turbo_frame_tag(admin_process_frame_id(g_suite)) do %>
+<%= turbo_frame_tag(admin_process_frame_id(g_suite), target: "_top") do %>
   <%# Keeps the page's spacing between sections inside the frame, so it reads the same in the popover. %>
   <div class="space-y-4">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2">

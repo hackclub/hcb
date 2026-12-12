@@ -53,8 +53,8 @@
                      .memberships
                      .sort_by { |membership| membership.event.name }
                      .each do |membership| %>
-                  <span class="inline-flex items-center gap-0.5 h-7 pl-3 pr-1 rounded-full text-[0.8125rem] font-medium bg-[rgba(200,200,200,0.12)] [box-shadow:var(--shadow-border)]">
-                    <%= link_to(membership.event.name, event_path(membership.event), class: "text-inherit no-underline hover:underline") %>
+                  <span class="inline-flex items-center gap-0.5 min-h-7 max-w-full pl-3 pr-1 rounded-2xl text-[0.8125rem] font-medium bg-[rgba(200,200,200,0.12)] [box-shadow:var(--shadow-border)]">
+                    <%= link_to(membership.event.name, event_path(membership.event), class: "text-inherit no-underline hover:underline whitespace-normal break-words min-w-0") %>
                     <%= button_to(
                           admin_event_group_event_group_membership_path(group, membership),
                           method: :delete,

@@ -25,6 +25,20 @@ RSpec.describe AdminController, type: :controller do
       expect(response).to have_http_status(:ok)
     end
   end
+
+  # A search without a date range submits both dates blank, as does every
+  # bookmarked search from the old form.
+  %i[hcb_codes ach checks wires wise_transfers disbursements].each do |action|
+    it "renders ##{action} with blank dates" do
+      get action, params: { start_date: "", end_date: "" }
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "renders ##{action} with an unparseable date" do
+      get action, params: { start_date: "nope", end_date: "2026-01-01" }
+      expect(response).to have_http_status(:ok)
+    end
+  end
 end
 
 [
