@@ -12,7 +12,7 @@
       <span class="inline-flex w-100 mt1 items-center muted">
         <%= user_mention document.user %>
         <span class="column text-right">
-          <%= document.updated_at.strftime("%b %d, %Y") %>
+          <%= format_date document.updated_at %>
         </span>
       </span>
     <% end %>
