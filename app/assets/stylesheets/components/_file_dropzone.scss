@@ -23,27 +23,6 @@
       0 100%,
       100% 20px;
   }
-  &.reimbursement-dropzone > div {
-    animation: border-dance 1s infinite linear;
-    background-color: rgba(map-get($palette, success), 0.325);
-    background-image:
-      linear-gradient(90deg, $green 50%, transparent 50%),
-      linear-gradient(90deg, $green 50%, transparent 50%),
-      linear-gradient(0deg, $green 50%, transparent 50%),
-      linear-gradient(0deg, $green 50%, transparent 50%);
-    background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
-    background-size:
-      50px 5px,
-      50px 5px,
-      5px 50px,
-      5px 50px;
-    background-position:
-      0 0,
-      0 100%,
-      0 100%,
-      100% 20px;
-    border-radius: 4px;
-  }
   &.add-expense-dropzone {
     animation: border-dance 1s infinite linear;
     background-color: rgba(map-get($palette, success), 0.325);
