@@ -289,6 +289,16 @@ RSpec.describe Disbursement, type: :model do
       expect(disbursement.errors[:amount]).to include("must match the selected transaction total. Review your selection and try again.")
     end
 
+    it "does not allow a fee on a repayment" do
+      disbursement = build(:disbursement, transfer_type: "repayment", should_charge_fee: true)
+      expect(disbursement).not_to be_valid
+      expect(disbursement.errors[:should_charge_fee]).to include("can't be charged on a repayment")
+
+      disbursement.transfer_type = "transfer"
+      disbursement.valid?
+      expect(disbursement.errors[:should_charge_fee]).to be_empty
+    end
+
     describe "events_are_different" do
       it "does not allow same source and destination event" do
         event = create(:event)
@@ -595,8 +605,8 @@ RSpec.describe Disbursement, type: :model do
         expect(disbursement.state).to eq(:info)
       end
 
-      it "returns :muted when reviewing" do
-        expect(disbursement.state).to eq(:muted)
+      it "returns :info when reviewing" do
+        expect(disbursement.state).to eq(:info)
       end
     end
 
@@ -998,12 +1008,12 @@ RSpec.describe Disbursement, type: :model do
       expect(withdrawal.destination_ledger).to eq(event.ledger)
     end
 
-    it "leaves the ledger empty for a subledger without a card grant" do
+    it "is invalid for a subledger without a card grant" do
       subledger = event.subledgers.create!
-      transfer = create(:disbursement, source_event: event, event:, destination_subledger: subledger).reload
+      transfer = build(:disbursement, source_event: event, event:, destination_subledger: subledger)
 
-      expect(transfer.source_ledger).to eq(event.ledger)
-      expect(transfer.destination_ledger).to be_nil
+      expect(transfer).not_to be_valid
+      expect(transfer.errors[:destination_ledger]).to include("must exist")
     end
 
     it "rewrites the destination ledger when the destination event changes" do

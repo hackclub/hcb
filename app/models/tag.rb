@@ -8,6 +8,7 @@
 #  color      :text
 #  emoji      :string           not null
 #  label      :text
+#  sort_index :integer
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #  event_id   :bigint           not null
@@ -51,14 +52,10 @@ class Tag < ApplicationRecord
   # event's tags, and they all share the same Tag records.
   def removal_confirmation_message
     @removal_confirmation_message ||= begin
-      message = "Are you sure you'd like to delete this tag?"
       count = ledger_items.count
+      removal = count.positive? ? ", and it will be removed from #{pluralize(count, 'transaction')}" : ""
 
-      if count.positive?
-        message + " It will be removed from #{pluralize(count, 'transaction')}."
-      else
-        message
-      end
+      "Are you sure you'd like to delete this tag? This can't be undone#{removal}."
     end
   end
 

@@ -44,10 +44,13 @@
 #
 # Indexes
 #
-#  index_donations_on_event_id               (event_id)
-#  index_donations_on_fee_reimbursement_id   (fee_reimbursement_id)
-#  index_donations_on_payout_id              (payout_id)
-#  index_donations_on_recurring_donation_id  (recurring_donation_id)
+#  index_donations_on_event_id                  (event_id)
+#  index_donations_on_fee_reimbursement_id      (fee_reimbursement_id)
+#  index_donations_on_payout_id                 (payout_id)
+#  index_donations_on_recurring_donation_id     (recurring_donation_id)
+#  index_donations_on_stripe_payment_intent_id  (stripe_payment_intent_id)
+#  index_donations_on_updated_at                (updated_at)
+#  index_donations_on_url_hash                  (url_hash)
 #
 # Foreign Keys
 #
@@ -99,8 +102,8 @@ class Donation < ApplicationRecord
   after_update_commit :refresh_ledger_item, if: -> { saved_change_to_name? || saved_change_to_anonymous? }
 
   validates :name, :email, presence: true, unless: -> { recurring? || in_person? } # recurring donations have a name/email in their `RecurringDonation` object
-  validates_email_format_of :email, on: :create, unless: -> { recurring? || in_person? } # recurring donations have an email in their `RecurringDonation` object
-  validates_email_format_of :email, on: :update, if: :will_save_change_to_email? # e.g. an admin correcting a donor's typo
+  validates :email, stripe_email: true, on: :create, unless: -> { recurring? || in_person? } # recurring donations have an email in their `RecurringDonation` object
+  validates :email, stripe_email: true, on: :update, if: :will_save_change_to_email? # e.g. an admin correcting a donor's typo
   validates :email, nondisposable: true, on: :create, unless: :subsequent_recurring_donation? # We have some historical recurring donations with disposable emails.
   validates_presence_of :amount
   validates :amount, numericality: { greater_than_or_equal_to: 100, less_than_or_equal_to: 999_999_99 }

@@ -22,6 +22,11 @@ $dark: #17171d;
 $darker: #121217;
 $darkless: #252429;
 
+// Shared by modals, the popover, menus and alerts, so they read as one family
+$backdrop: rgba(0, 0, 0, 0.3);
+$backdrop-dark: rgba(0, 0, 0, 0.5); // or it barely shows on a dark page
+$sheet-radius: var(--radius-2xl) var(--radius-2xl) 0 0; // what slides up on phones
+
 $palette: (
   primary: $red,
   accent: $cyan,
@@ -56,6 +61,7 @@ $palette: (
 }
 
 :root {
+  --table-border: rgba(0, 0, 0, 0.0625);
   --shadow-border: inset 0 0 0 0.5px rgba(0, 0, 0, 0.125);
   --shadow-border-xs: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
   --shadow-xs: 0 2px 2px rgba(0, 0, 0, 0.02);
@@ -86,4 +92,22 @@ $palette: (
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 18px;
+
+  // One focus ring everywhere: a solid info-blue outline. Use the
+  // `focus-ring` mixin instead of restating it.
+  --focus-ring-color: #{$blue};
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+// Draws the focus ring. Pass `inset` for text fields (the ring replaces their
+// border) and for rows, filter bar items and menu items that run to the edge
+// of a container that would clip a ring drawn outside them.
+@mixin focus-ring($placement: outside) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  @if $placement == inset {
+    outline-offset: calc(var(--focus-ring-width) * -1);
+  } @else {
+    outline-offset: var(--focus-ring-offset);
+  }
 }

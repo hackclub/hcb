@@ -6,6 +6,7 @@ module ApplicationHelper
 
   include AuditLogHelper
   include ComboboxHelper
+  include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
   include EmburseCardsHelper
@@ -16,6 +17,7 @@ module ApplicationHelper
   include LegalEntitiesHelper
   include LoginsHelper
   include LogoHelper
+  include ModalHelper
   include OrganizerPosition::Spending::AllowancesHelper
   include PayeesHelper
   include PopoverHelper
@@ -159,22 +161,6 @@ module ApplicationHelper
     end
   end
 
-  def modal_close
-    pop_icon_to "view-close", "#close_modal", class: "modal__close muted", rel: "modal:close", tabindex: 0
-  end
-
-  def modal_external_link(external_link)
-    pop_icon_to "external", sanitize(external_link), target: "_blank", size: 14, class: "modal__external muted", data: { controller: "standalone-link" }
-  end
-
-  def modal_header(text, external_link: nil)
-    content_tag :header, class: "pb2 rounded-t-lg" do
-      modal_close +
-        (external_link ? modal_external_link(external_link) : "") +
-        content_tag(:h2, sanitize(text), class: "h1 mt0 mb0 pb0 border-none")
-    end
-  end
-
   def carousel(content, current_slide, &block)
     content_tag :div, class: "carousel", data: { "controller": "carousel", "carousel-target": "carousel", "carousel-slide-value": current_slide.to_s, "carousel-length-value": content.length.to_s } do
       (content_tag :button, class: "carousel__button carousel__button--left pop", data: { "carousel-target": "left" } do
@@ -194,7 +180,8 @@ module ApplicationHelper
   end
 
   def relative_timestamp(time, **options)
-    content_tag :span, "#{options[:prefix]}#{time_ago_in_words time} ago#{options[:suffix]}", options.merge(title: time)
+    relative = time > 1.minute.ago ? "just now" : "#{time_ago_in_words time} ago"
+    content_tag :span, "#{options[:prefix]}#{relative}#{options[:suffix]}", options.merge(title: time)
   end
 
   def inline_icon(filename, **options)
@@ -253,19 +240,6 @@ module ApplicationHelper
 
   def help_phone
     phone_to "+18442372290", "+1 (844) 237 2290", class: "nowrap"
-  end
-
-  def format_date(date)
-    if date.nil?
-      Rails.error.unexpected "Hey! date is nil here"
-      return nil
-    end
-
-    local_time(date, "%b %e, %Y")
-  end
-
-  def format_datetime(datetime)
-    local_time(datetime, "%b %e, %Y, %l:%M %p")
   end
 
   def home_action_size
@@ -420,11 +394,11 @@ module ApplicationHelper
   def dropdown_button(button_class: "bg-success", template: ->(value) { value }, **options)
     return content_tag :div, class: "relative w-fit #{options[:class]}", data: { controller: "dropdown-button", "dropdown-button-target": "container" } do
       (content_tag :div, class: "dropdown-button__container", **options[:button_container_options] do
-        (content_tag :button, class: "btn !transform-none rounded-l-md rounded-r-none #{button_class}", **options[:button_options] do
+        (content_tag :button, class: "btn !transform-none rounded-l-xl rounded-r-none #{button_class}", **options[:button_options] do
           (inline_icon options[:button_icon]) +
           (content_tag :span, template.call(options[:options][0][1]), class: "truncate", data: { "dropdown-button-target": "text", "template": template })
         end) +
-        (content_tag :button, type: "button", class: "btn !transform-none rounded-r-md rounded-l-none !w-12 ml-[2px] #{button_class}", data: { action: "click->dropdown-button#toggle" } do
+        (content_tag :button, type: "button", class: "btn !transform-none rounded-r-xl rounded-l-none !w-12 ml-[2px] #{button_class}", data: { action: "click->dropdown-button#toggle" } do
           inline_icon "down-caret", class: "!mr-0"
         end)
       end) +

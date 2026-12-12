@@ -1,5 +1,5 @@
 <%# locals: (versions:) %>
-<% versions = versions.reverse.select { |version| version.changeset.any? { |field, changes| changes.any?(&:present?) } } %>
+<% versions = versions.preload(:item).reverse.select { |version| version.changeset.any? { |field, changes| changes.any?(&:present?) } } %>
 <% users_by_id = User.where(id: versions.filter_map(&:whodunnit).uniq).index_by { |user| user.id.to_s } %>
 <ul class="list-reset">
   <% versions.each do |version| %>

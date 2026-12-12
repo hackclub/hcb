@@ -92,4 +92,36 @@ RSpec.describe Payroll::Invoice, type: :model do
       expect(Payroll::Invoice.find(shortened.id).approve(reviewed_by: approver)).to eq(true)
     end
   end
+
+  describe "#cancel" do
+    it "cancels a submitted invoice" do
+      invoice = build_invoice.tap(&:save!)
+
+      expect(invoice.cancel).to eq(true)
+      expect(invoice.reload).to be_canceled
+      expect(invoice.canceled_at).to be_present
+    end
+
+    it "refuses to cancel an invoice that was already reviewed" do
+      stub_balance(100_00)
+      invoice = build_invoice.tap(&:save!)
+      stale_copy = Payroll::Invoice.find(invoice.id)
+      invoice.approve(reviewed_by: approver)
+
+      expect(stale_copy.cancel).to eq(false)
+      expect(invoice.reload).to be_approved
+    end
+
+    it "can't be reviewed once canceled, even from a stale copy" do
+      stub_balance(100_00)
+      invoice = build_invoice.tap(&:save!)
+      stale_copy = Payroll::Invoice.find(invoice.id)
+      invoice.cancel
+
+      expect { expect(stale_copy.approve(reviewed_by: approver)).to eq(false) }.not_to change(Payment, :count)
+      expect(Payroll::Invoice.find(invoice.id).reject(reviewed_by: approver)).to eq(false)
+      expect(invoice.reload).to be_canceled
+      expect(invoice.reviewed_by).to be_nil
+    end
+  end
 end

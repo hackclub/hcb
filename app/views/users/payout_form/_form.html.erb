@@ -1,11 +1,11 @@
-<%# locals: (user:, legal_entity: nil, editing: nil, creating: nil, attempted: nil, embedded: false, title: nil, required: false, form_id: nil) %>
+<%# locals: (user:, legal_entity: nil, editing: nil, creating: nil, attempted: nil, embedded: false, title: nil, required: false, form_id: nil, make_default: true) %>
 <% payout_method = editing ? editing.details : attempted&.details %>
 <% form_class = "no-error-styling" %>
 <% form_class += " payout-form--managed" if editing %>
 <% if embedded %>
   <div class="<%= form_class %>">
     <%= fields_for :user, user do |form| %>
-      <%= render "users/payout_form/fields", form:, user:, payout_method:, editing:, embedded: true, title:, required: %>
+      <%= render "users/payout_form/fields", form:, user:, legal_entity:, payout_method:, editing:, embedded: true, title:, attempted:, required:, make_default: %>
     <% end %>
   </div>
 <% else %>
@@ -17,6 +17,6 @@
     <% if creating && legal_entity %>
       <%= hidden_field_tag :legal_entity_id, legal_entity.id %>
     <% end %>
-    <%= render "users/payout_form/fields", form:, user:, payout_method:, editing:, embedded: false, title: %>
+    <%= render "users/payout_form/fields", form:, user:, legal_entity:, payout_method:, editing:, embedded: false, title:, attempted:, make_default: %>
   <% end %>
 <% end %>
