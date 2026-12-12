@@ -1,0 +1,38 @@
+<%# locals: (document:) %>
+<%# The admin redesign's document form: only shared documents reach it (DocumentsController#admin_shell?). %>
+<%= form_with(model: document, local: true, class: "fields flex flex-col gap-4", data: { controller: "new-document" }) do |form| %>
+  <%= form_errors document %>
+
+  <%= form.hidden_field :event_id, value: document.event_id || params[:event_id] %>
+
+  <section class="card flex flex-col gap-3.5 overflow-visible">
+    <h3 class="eyebrow m-0">Document</h3>
+
+    <div class="field">
+      <%= form.label :file %>
+      <%# Same picker as comment attachments (file_upload_controller.js); picking a file fills in its name. %>
+      <div data-controller="file-upload" data-file-upload-placeholder-value="Choose a file">
+        <%= form.file_field :file, data: { "file-upload-target" => "input", "new-document-target" => "file", action: "change->new-document#fileChanged" } %>
+        <button data-file-upload-target="preview" type="button"></button>
+        <div data-file-upload-target="clear"></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-4 gap-y-3.5">
+      <div class="field">
+        <%= form.label :name %>
+        <%= form.text_field :name, required: true, data: { "new-document-target" => "name" } %>
+      </div>
+
+      <div class="field">
+        <%= form.label :category %>
+        <%= form.select :category, options_for_select(Document.categories.keys.map { |k| [k.humanize, k] }, form.object.category), { include_blank: "Select a category" }, required: false %>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <%= form.submit "Create document", class: "btn bg-success" %>
+    <%= link_to "Cancel", common_documents_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
+  </div>
+<% end %>

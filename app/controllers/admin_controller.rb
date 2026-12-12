@@ -95,6 +95,8 @@ class AdminController < Admin::BaseController
                            elsif @canonical_transaction.amount_cents.abs >= 5_000_00 # $5k
                              "Are you really really sure you want to map this transaction? 🤔 it seems like a big one :)"
                            end
+
+    render_process_screen
   end
 
   def events
@@ -202,7 +204,7 @@ class AdminController < Admin::BaseController
   end
 
   def event_toggle_approved
-    @event = Event.find(params[:id])
+    @event = Event.friendly.find(params[:id])
 
     state = ::EventService::ToggleApproved.new(@event).run
 
@@ -212,7 +214,7 @@ class AdminController < Admin::BaseController
   end
 
   def event_reject
-    @event = Event.find(params[:id])
+    @event = Event.friendly.find(params[:id])
 
     state = ::EventService::Reject.new(@event).run
 
@@ -1160,8 +1162,8 @@ class AdminController < Admin::BaseController
     @per = safe_per(20)
     @q = @params[:q].presence
     @has_receipt = @params[:has_receipt]
-    @start_date = @params[:start_date]
-    @end_date = @params[:end_date]
+    @start_date = @params[:start_date].presence
+    @end_date = @params[:end_date].presence
 
     relation = HcbCode
 
@@ -1316,6 +1318,8 @@ class AdminController < Admin::BaseController
 
   def google_workspace_process
     @g_suite = GSuite.find(params[:id])
+
+    render_process_screen
   end
 
   def google_workspace_approve
@@ -1734,7 +1738,7 @@ class AdminController < Admin::BaseController
   # URL (or nil), so anything else falls back to the process page. Only the
   # redesign sends return_to.
   def event_process_return_path
-    (params[:return_to].presence if admin_sidebar_layout?) || event_process_admin_path(@event)
+    (url_from(params[:return_to]) if admin_sidebar_layout?) || event_process_admin_path(@event)
   end
 
   def cache_event_metric(metric_name, &block)

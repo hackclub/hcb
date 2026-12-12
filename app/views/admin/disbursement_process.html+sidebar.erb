@@ -4,7 +4,7 @@
 <% transactions = disbursement.transactions_helper %>
 <% state_badge = disbursement.rejected? ? "bg-error" : (disbursement.reviewing? ? "bg-pending" : "bg-muted") %>
 
-<%= turbo_frame_tag(admin_process_frame_id(disbursement)) do %>
+<%= turbo_frame_tag(admin_process_frame_id(disbursement), target: "_top") do %>
   <div class="fields flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:col-span-full">
       <span class="text-[1.75rem] font-bold leading-[1.1] tabular-nums"><%= render_money disbursement.amount %></span>

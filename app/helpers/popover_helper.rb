@@ -125,13 +125,15 @@ module PopoverHelper
   # the route helper for its process screen. Add a type here to give its table
   # rows a Process popover.
   ADMIN_PROCESS_SCREENS = {
-    "AchTransfer"    => { label: "ACH transfer", path: :ach_start_approval_admin_path },
-    "Wire"           => { label: "Wire", path: :wire_process_admin_path },
-    "WiseTransfer"   => { label: "Wise transfer", path: :wise_transfer_process_admin_path },
-    "PaypalTransfer" => { label: "PayPal transfer", path: :paypal_transfer_process_admin_path },
-    "IncreaseCheck"  => { label: "Check", path: :increase_check_process_admin_path },
-    "Disbursement"   => { label: "Disbursement", path: :disbursement_process_admin_path },
-    "Invoice"        => { label: "Invoice", path: :invoice_process_admin_path },
+    "AchTransfer"          => { label: "ACH transfer", path: :ach_start_approval_admin_path },
+    "Wire"                 => { label: "Wire", path: :wire_process_admin_path },
+    "WiseTransfer"         => { label: "Wise transfer", path: :wise_transfer_process_admin_path },
+    "PaypalTransfer"       => { label: "PayPal transfer", path: :paypal_transfer_process_admin_path },
+    "IncreaseCheck"        => { label: "Check", path: :increase_check_process_admin_path },
+    "Disbursement"         => { label: "Disbursement", path: :disbursement_process_admin_path },
+    "Invoice"              => { label: "Invoice", path: :invoice_process_admin_path },
+    "CanonicalTransaction" => { label: "Transaction", path: :transaction_admin_path },
+    "GSuite"               => { label: "Google Workspace", path: :google_workspace_process_admin_path },
   }.freeze
   private_constant :ADMIN_PROCESS_SCREENS
 
@@ -144,7 +146,7 @@ module PopoverHelper
     path = admin_process_path(transfer)
 
     popover_data(
-      title: "#{screen[:label]} ##{transfer.id} · #{admin_process_amount(transfer)}",
+      title: "#{screen[:label]} ##{transfer.id} · #{admin_process_title_detail(transfer)}",
       subtitle: admin_popover_subtitle(transfer),
       subtitle_url: admin_popover_subtitle_url(transfer),
       src: path,
@@ -155,10 +157,13 @@ module PopoverHelper
     )
   end
 
-  # Wires and Wise transfers carry their own currency; everything else is USD.
-  # Mirrors how the index tables format these amounts.
-  def admin_process_amount(record)
+  # What follows the label in the popover's title: the amount, or the domain for
+  # a Google Workspace, which has none. Wires and Wise transfers carry their own
+  # currency; everything else is USD. Mirrors how the index tables format these.
+  def admin_process_title_detail(record)
     case record
+    when ::GSuite
+      record.domain
     when ::Wire, ::WiseTransfer
       Money.from_cents(record.amount_cents, record.currency).format
     when ::Invoice

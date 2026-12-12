@@ -91,6 +91,75 @@
   }
 }
 
+// The admin sidebar wears faint amber hazard stripes along its top that fade
+// into the normal sidebar background, marking it as staff-only.
+.admin-app .sidebar {
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 9rem;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(#d97706, 0.07) 0 10px,
+      transparent 10px 20px
+    );
+    mask-image: linear-gradient(to bottom, #000, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+
+    [data-dark='true'] & {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(#f5b942, 0.12) 0 10px,
+        transparent 10px 20px
+      );
+    }
+  }
+
+  // Keep the sidebar's content painted above the stripes.
+  .sidebar--scroll-container {
+    position: relative;
+  }
+
+  // Give the page search a solid fill so the stripes don't show through it.
+  #admin_nav_search {
+    background-color: #fff;
+
+    [data-dark='true'] & {
+      background-color: #252429;
+    }
+  }
+}
+
+.admin-app__badge {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+// admin.scss let table cells wrap. application.scss keeps every cell on one
+// line, which pushes a wide table's last columns (amounts, statuses, the
+// Process button) off-screen behind a sideways scroll. Headers stay on one
+// line, and a cell can still opt out with `whitespace-nowrap` or `nowrap`.
+.admin-app__content td:not(.whitespace-nowrap, .nowrap) {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+// Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
+.admin-app :not(pre) > code {
+  background: $snow-dark;
+  border: 1px solid map-get($palette, smoke);
+  border-radius: var(--radius-sm, 4px);
+  padding: 0.1em 0.4em;
+  font-size: 0.875em;
+}
+
+html[data-dark='true'] .admin-app :not(pre) > code {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
 // The admin layout can collapse its sidebar on desktop (admin_sidebar_controller).
 // Below 1024px the sidebar is the usual drawer, so none of this applies there.
 // Doubled up with `.admin-app` to beat `.pop`'s display on the expand button.

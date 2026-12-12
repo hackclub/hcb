@@ -1,6 +1,4 @@
-<% title "Tax1099 Import" %>
-
-<h1>Tax1099 → TaxBandits import</h1>
+<% title "Tax1099 → TaxBandits import" %>
 
 <div
   data-controller="tax1099-import"
@@ -45,7 +43,7 @@
         <span class="badge bg-muted" data-row-number></span>
         <strong data-row-title></strong>
         <span class="badge bg-muted" data-status>Not imported</span>
-        <button type="button" class="ml-auto" data-action="click->tax1099-import#toggleRow" data-toggle>
+        <button type="button" class="btn ml-auto" data-action="click->tax1099-import#toggleRow" data-toggle>
           Review
         </button>
       </div>
@@ -145,10 +143,10 @@
         <p class="mt-2" data-message hidden></p>
 
         <div class="flex items-center gap-2 mt-3">
-          <button type="button" data-action="click->tax1099-import#import" data-import>
+          <button type="button" class="btn" data-action="click->tax1099-import#import" data-import>
             Import to TaxBandits
           </button>
-          <button type="button" class="bg-muted" data-action="click->tax1099-import#skip" data-skip>
+          <button type="button" class="btn bg-muted" data-action="click->tax1099-import#skip" data-skip>
             Skip this row
           </button>
         </div>

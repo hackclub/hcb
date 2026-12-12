@@ -46,6 +46,14 @@
   bottom: 10px;
   z-index: 1;
   min-height: 50px;
+  // On a phone the count and the pagination each take a row, and the
+  // pagination buttons wrap, rather than running off the side of the screen.
+  flex-wrap: wrap;
+  column-gap: 12px;
+
+  nav {
+    flex-wrap: wrap;
+  }
 }
 
 .transaction--fancy {
