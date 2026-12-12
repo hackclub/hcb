@@ -6,11 +6,12 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :include_archived, label: "Include archived", checked: @include_archived %>
-    <%= render "admin/filters/actions", form:, collection: @applications %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
 <div class="table-container">
+<div class="table-scroll">
 <table class="min-w-0">
   <thead>
     <tr>
@@ -40,6 +41,7 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
 <div class="table-footer">
   <div class="flex-grow">

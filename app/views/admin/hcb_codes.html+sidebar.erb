@@ -5,11 +5,12 @@
     <%= render "events/filters/search", form: %>
     <%= form.select :has_receipt, [["Any receipt status", "all"], ["Has receipt", "yes"], ["Missing receipt", "no"], ["Lost receipt", "lost"]], selected: @has_receipt %>
     <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
-    <%= render "admin/filters/actions", form:, collection: @hcb_codes, export_count: @count, export_params: @params %>
+    <%= render "admin/filters/actions", form:, export_count: @count, export_params: @params %>
   </div>
 <% end %>
 
 <div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -76,6 +77,7 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
 <div class="table-footer">
   <div class="flex-grow">

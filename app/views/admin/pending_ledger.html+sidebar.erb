@@ -7,11 +7,12 @@
   </div>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :unsettled, label: "Unsettled", checked: @unsettled %>
-    <%= render "admin/filters/actions", form:, collection: @canonical_pending_transactions %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
 <div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -59,6 +60,7 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
 <div class="table-footer">
   <div class="flex-grow">

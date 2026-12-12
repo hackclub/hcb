@@ -5,11 +5,12 @@
     <%= render "events/filters/search", form: %>
     <%= form.text_field :to, value: params[:to], placeholder: "Email address (to)" %>
     <%= form.text_field :user_id, value: params[:user_id], placeholder: "User ID" %>
-    <%= render "admin/filters/actions", form:, collection: @messages %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
 <div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -43,6 +44,7 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
 <div class="table-footer">
   <div class="flex-grow">

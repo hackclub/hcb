@@ -60,12 +60,14 @@ RSpec.describe AdminController, type: :controller do
   end
 
   describe "page position" do
-    it "shows where you are in the results above the table" do
+    it "shows where you are in the results in the sticky footer, not the filter bar" do
       create_list(:user, 2)
 
       get :users
 
-      expect(page.at_css(".filter-form").text.squish).to match(/1–\d+ of \d+/)
+      expect(page.at_css(".table-footer").text.squish).to match(/Displaying/i)
+      expect(page.at_css(".filter-form").text.squish).not_to match(/\d+–\d+ of \d+/)
+      expect(page.css(".filter-form a[rel=next], .filter-form a[rel=prev]")).to be_empty
     end
   end
 

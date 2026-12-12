@@ -8,11 +8,12 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "admin/filters/toggle", form:, name: :unmapped, label: "Unmapped", checked: @unmapped %>
     <%= render "admin/filters/toggle", form:, name: :nonzero, label: "Non-zero", checked: @nonzero %>
-    <%= render "admin/filters/actions", form:, collection: @ledger_items %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
 <div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -51,6 +52,7 @@
 <% if @ledger_items.empty? %>
   <%= blankslate "No ledger items" %>
 <% end %>
+</div>
 
 <div class="table-footer">
   <div class="flex-grow">
