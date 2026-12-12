@@ -73,7 +73,7 @@
         <% if disbursement.scheduled_on.present? && !disbursement.processed? %>
           <% admin_tool("", "div") do %>
             <strong>Scheduled at</strong>
-            <%= disbursement.scheduled_on.strftime("%B %e, %Y") %>
+            <%= format_date disbursement.scheduled_on %>
           <% end %>
         <% end %>
       </div>

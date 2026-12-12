@@ -298,6 +298,45 @@ RSpec.describe Ledger, type: :model do
     end
   end
 
+  describe "#balance_by_date" do
+    let(:ledger) { create(:event).ledger }
+
+    def add_item(amount_cents, datetime:, ct_count: 1)
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
+      item.update_columns(amount_cents:, datetime:, ct_count:)
+    end
+
+    it "is empty when the ledger has no items" do
+      expect(ledger.balance_by_date).to eq({})
+    end
+
+    it "gives the balance at the end of each day with activity" do
+      add_item(100_00, datetime: Time.zone.local(2026, 3, 1, 9))
+      add_item(-30_00, datetime: Time.zone.local(2026, 3, 1, 17))
+      add_item(-80_00, datetime: Time.zone.local(2026, 3, 4, 12))
+      add_item(25_00, datetime: Time.zone.local(2026, 3, 9, 12))
+
+      expect(ledger.balance_by_date).to eq(
+        Date.new(2026, 3, 1) => 70_00,
+        Date.new(2026, 3, 4) => -10_00,
+        Date.new(2026, 3, 9) => 15_00
+      )
+      expect(ledger.balance_by_date.values.last).to eq(ledger.balance_cents)
+    end
+
+    it "only counts items that balance_cents counts" do
+      add_item(100_00, datetime: Time.zone.local(2026, 3, 1, 9))
+      add_item(50_00, datetime: Time.zone.local(2026, 3, 2, 9), ct_count: 0)
+      other = create(:event).ledger
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger: other, ledger_item: item, on_primary_ledger: true)
+      item.update_columns(amount_cents: 999_00, datetime: Time.zone.local(2026, 3, 2, 9), ct_count: 1)
+
+      expect(ledger.balance_by_date).to eq(Date.new(2026, 3, 1) => 100_00)
+    end
+  end
+
   describe "#revenue_cents and #expenses_cents" do
     let(:event) { create(:event) }
 

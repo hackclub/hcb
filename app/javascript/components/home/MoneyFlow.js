@@ -12,7 +12,8 @@ import { USDollar, USDollarNoCents } from '../../common/money'
 import { useDarkMode } from './utils'
 
 // Node kinds come from BreakdownEngine::MoneyFlow: income → hub → expense, plus a
-// balance node on whichever side makes the two sides add up.
+// balance node on whichever side makes the two sides add up. Internal transfers
+// go on to a further column of the organizations they went to.
 // Green/red passes contrast on both card surfaces, but its colorblind separation is
 // only at the floor, so sides must also stay distinguishable by position and labels.
 const COLORS = {
@@ -20,6 +21,7 @@ const COLORS = {
   hub: '#8492a6',
   balance: '#8492a6',
   expense: '#ec3750',
+  destination: '#ec3750',
 }
 
 const NODE_WIDTH = 8
@@ -58,16 +60,30 @@ function useWidth(ref) {
   return width
 }
 
+// Each node's column, as sankeyLeft places it: one past its furthest source
+function columnsOf(data) {
+  const columns = data.nodes.map(() => 0)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const { source, target } of data.links) {
+      if (columns[target] < columns[source] + 1) {
+        columns[target] = columns[source] + 1
+        changed = true
+      }
+    }
+  }
+  return columns
+}
+
 function layout(data, width) {
   const compact = width < COMPACT_WIDTH
 
-  const sources = new Set(data.links.map(link => link.source))
-  const targets = new Set(data.links.map(link => link.target))
-  const tallestColumn = Math.max(
-    data.nodes.filter((_, i) => !targets.has(i)).length,
-    data.nodes.filter((_, i) => !sources.has(i)).length,
-    1
-  )
+  const nodesPerColumn = {}
+  for (const column of columnsOf(data)) {
+    nodesPerColumn[column] = (nodesPerColumn[column] ?? 0) + 1
+  }
+  const tallestColumn = Math.max(...Object.values(nodesPerColumn), 1)
   const nodesBottom = Math.max(320, tallestColumn * ROW_HEIGHT) - 8
   const height = nodesBottom + 20
   const labelMargin = compact ? 80 : width < 720 ? 104 : 128
@@ -416,7 +432,13 @@ MoneyFlow.propTypes = {
     nodes: PropTypes.arrayOf(
       PropTypes.shape({
         name: PropTypes.string,
-        kind: PropTypes.oneOf(['income', 'hub', 'expense', 'balance']),
+        kind: PropTypes.oneOf([
+          'income',
+          'hub',
+          'expense',
+          'balance',
+          'destination',
+        ]),
         breakdown: PropTypes.arrayOf(
           PropTypes.shape({ name: PropTypes.string, value: PropTypes.number })
         ),

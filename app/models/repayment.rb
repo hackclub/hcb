@@ -91,7 +91,7 @@ class Repayment < ApplicationRecord
   # link. So the money must have actually arrived: a settled transaction,
   # and for a transfer, one that has been deposited.
   def self.repaying_ledger_items(event, user = nil)
-    transfers = Disbursement.where(transfer_type: [nil, "transfer", "payment"], source_subledger_id: nil, destination_subledger_id: nil, aasm_state: "deposited")
+    transfers = Disbursement.where(transfer_type: ["transfer", "payment"], source_subledger_id: nil, destination_subledger_id: nil, aasm_state: "deposited")
                             .where.not(source_event_id: event.id)
     if user.nil? || !DisbursementPolicy.new(user, Disbursement.new(destination_event: event)).repay?
       transfers = transfers.none

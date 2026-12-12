@@ -22,12 +22,10 @@ RSpec.describe "Transaction popovers", type: :system do
 
   before do
     create(:organizer_position_invite, :accepted, event:, user:)
+    event.organizer_positions.find_by!(user:).update!(first_time: false)
 
     sign_in(user)
     visit event_transactions_path(event)
-    click_on "No thanks, bring me straight to HCB"
-    # The overlay fades out over a second and intercepts clicks until it is gone
-    expect(page).to have_no_css(".welcome")
   end
 
   it "loads the transaction into the popover and shows its URL" do
@@ -75,7 +73,9 @@ RSpec.describe "Transaction popovers", type: :system do
   it "lets the transaction it showed be garbage collected once closed" do
     execute_script(<<~JS)
       window.loadedFrames = []
-      document.addEventListener('turbo:frame-load', ({ target }) => window.loadedFrames.push(new WeakRef(target)))
+      document.addEventListener('turbo:frame-load', ({ target }) => {
+        if (target.closest('#shared_popover')) window.loadedFrames.push(new WeakRef(target))
+      })
     JS
     open_popover
     # Waited on in JS: a Capybara node handle would itself keep the frame alive

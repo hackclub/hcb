@@ -52,6 +52,20 @@ class Ledger < ApplicationRecord
     query_items(start_date:, end_date:).sum(:amount_cents)
   end
 
+  # The balance at the end of each day that had activity, keyed by date, from
+  # the same items balance_cents sums: the last entry is the current balance.
+  # One query: each day's items are summed, then the days are accumulated.
+  def balance_by_date
+    daily = query_items.unscope(:order, :preload)
+                       .group(Arel.sql("DATE(ledger_items.datetime)"))
+                       .select(Arel.sql("DATE(ledger_items.datetime) AS date, SUM(ledger_items.amount_cents) AS amount_cents"))
+
+    Ledger::Item.unscoped.from(daily, :daily)
+                .order(Arel.sql("daily.date"))
+                .pluck(Arel.sql("daily.date"), Arel.sql("SUM(daily.amount_cents) OVER (ORDER BY daily.date)"))
+                .to_h { |date, balance_cents| [date, balance_cents.to_i] }
+  end
+
   # Repayments pay an expense back, so they come off expenses rather than
   # counting as revenue, the same way Event::StatementOfActivity does it.
   monetize def revenue_cents(start_date: nil, end_date: nil)
