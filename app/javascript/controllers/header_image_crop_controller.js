@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 
 const MIN_OVERFLOW_PX = 0.5
+const ZOOM_BUTTON_STEP = 0.25
 
 export default class extends Controller {
   static targets = [
@@ -44,7 +45,14 @@ export default class extends Controller {
     this.contentTarget.classList.add('pointer-events-none', 'opacity-50')
 
     const frame = this.frameTarget
-    frame.classList.add('cursor-grab', 'touch-none', 'select-none')
+    frame.classList.add(
+      'cursor-grab',
+      'touch-none',
+      'select-none',
+      'ring-2',
+      'ring-inset',
+      'ring-white/70'
+    )
     frame.setAttribute('tabindex', '0')
     frame.setAttribute('role', 'application')
     frame.setAttribute(
@@ -68,7 +76,10 @@ export default class extends Controller {
       'cursor-grab',
       'cursor-grabbing',
       'touch-none',
-      'select-none'
+      'select-none',
+      'ring-2',
+      'ring-inset',
+      'ring-white/70'
     )
     frame.removeAttribute('tabindex')
     frame.removeAttribute('role')
@@ -92,6 +103,22 @@ export default class extends Controller {
 
   zoom(event) {
     this.zoomValue = parseFloat(event.target.value)
+  }
+
+  zoomIn() {
+    this.zoomValue = clampZoom(
+      this.zoomValue + ZOOM_BUTTON_STEP,
+      this.defaultZoomValue,
+      this.maxZoomValue
+    )
+  }
+
+  zoomOut() {
+    this.zoomValue = clampZoom(
+      this.zoomValue - ZOOM_BUTTON_STEP,
+      this.defaultZoomValue,
+      this.maxZoomValue
+    )
   }
 
   grab(event) {
@@ -203,6 +230,10 @@ export default class extends Controller {
 
 function clamp(percent) {
   return Math.min(100, Math.max(0, percent))
+}
+
+function clampZoom(zoom, min, max) {
+  return Math.min(max, Math.max(min, zoom))
 }
 
 function round(percent) {
