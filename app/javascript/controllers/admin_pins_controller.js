@@ -4,6 +4,9 @@ import { Controller } from '@hotwired/stimulus'
 // cards, so existing pins survive.
 const STORAGE_KEY = '_x_pinned_cards'
 const CHANGED_EVENT = 'admin-pins:changed'
+// Mirrors the pins so the server renders them into the page, rather than
+// the page loading them after it shows.
+const COOKIE_NAME = 'admin_pins'
 
 // Old admin tools cards whose sidebar link has a different name.
 const RENAMED_IDS = {
@@ -24,7 +27,8 @@ const RENAMED_IDS = {
 // `src`.
 export default class extends Controller {
   static targets = ['pinnedSection', 'pinnedFrame', 'pin']
-  static values = { src: String }
+  // `rendered` is the pins the server rendered the page with (from the cookie).
+  static values = { src: String, rendered: String }
 
   connect() {
     this.refresh = () => {
@@ -35,7 +39,11 @@ export default class extends Controller {
     // Stimulus connects targets before the controller, so the icons rendered
     // already; render them again once renamed ids are migrated.
     this.migrateRenamedIds()
-    this.refresh()
+    this.writeCookie(this.pinnedIds)
+    this.pinTargets.forEach(icon => this.renderPin(icon))
+    // Only load when the server's render is out of date, e.g. the first visit
+    // after pins were made without the cookie.
+    if (this.renderedValue !== this.pinnedIds.join(',')) this.loadPinned()
   }
 
   disconnect() {
@@ -58,7 +66,7 @@ export default class extends Controller {
   // section's heading on its own.
   loaded() {
     this.pinnedSectionTarget.hidden =
-      this.pinnedFrameTarget.querySelector('.card') == null
+      this.pinnedFrameTarget.querySelector('a') == null
   }
 
   loadPinned() {
@@ -102,6 +110,11 @@ export default class extends Controller {
 
   save(ids) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(ids.map(id => ({ id }))))
+    this.writeCookie(ids)
+  }
+
+  writeCookie(ids) {
+    document.cookie = `${COOKIE_NAME}=${encodeURIComponent(ids.join(','))}; path=/; max-age=31536000; SameSite=Lax`
   }
 
   get pinnedIds() {

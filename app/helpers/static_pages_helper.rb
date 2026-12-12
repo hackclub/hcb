@@ -3,13 +3,14 @@
 module StaticPagesHelper
   extend ActionView::Helpers::NumberHelper
 
-  # Admin tools that aren't in the admin sidebar, shown on the admin homepage.
-  # Badges are procs so a page showing only some of them (the pinned cards)
+  # Admin tools that aren't in the admin sidebar's nav. Sections marked
+  # `sidebar` show as a collapsed section at the bottom of the sidebar; the
+  # rest show on the admin homepage. Badges are procs so a page showing only some of them (the pinned cards)
   # runs only those cards' counts.
   def admin_extra_tool_sections
     [
       {
-        title: "Airtable and external tools", cards: [
+        title: "Airtable and external tools", sidebar: true, icon: "external", cards: [
           { name: "Applications (Airtable)", path: link_to_airtable_task(:bank_applications), async_badge: :pending_bank_applications_airtable },
           { name: "Disputes", path: link_to_airtable_task(:disputed_transactions), async_badge: :pending_disputed_transactions_airtable },
           { name: "Feedback", path: link_to_airtable_task(:feedback), async_badge: :pending_feedback_airtable },
@@ -25,19 +26,16 @@ module StaticPagesHelper
         ]
       },
       {
-        title: "Old tools", collapsed: true, cards: [
+        title: "Old tools", sidebar: true, icon: "history", cards: [
           { name: "YSWS verification", path: link_to_airtable_task(:you_ship_we_ship), async_badge: :pending_you_ship_we_ship_airtable },
           { name: "PVSA", path: link_to_airtable_task(:pvsa), async_badge: :pending_pvsa_airtable },
-          { name: "Organizations", path: events_path, id: "card-organizations-old" },
           { name: "Negative organizations", path: negative_events_path },
-          { name: "Contacts", path: sponsors_path, id: "card-sponsors-old" },
           { name: "Google Workspace accounts", path: g_suite_accounts_path },
           { name: "Bookkeeping", path: bookkeeping_path },
           { name: "Emburse cards", path: emburse_cards_path },
           { name: "Emburse card requests", path: emburse_card_requests_path },
           { name: "Emburse transactions", path: emburse_transactions_path },
           { name: "Search by user", path: admin_search_path },
-          { name: "Bank accounts", path: bank_accounts_path, id: "card-bank-accounts-old" },
           { name: "Setup HCB", path: new_bank_account_path },
         ]
       },
@@ -49,6 +47,9 @@ module StaticPagesHelper
   # Everything that can be pinned to the admin homepage, by pin id: the
   # sidebar's links, then the tools that aren't in the sidebar.
   def admin_pinnable_cards(nav = Admin::Nav.new(page_title: nil))
+    # Section links have no icon of their own, so pinned tiles show their section's.
+    section_icons = nav.sections.flat_map { |section| section.items.map { |item| [item, section.icon] } }.to_h
+
     sidebar = nav.pinnable_items.map do |item|
       badge = if item.task_count?
                 { badge: -> { item.count } }
@@ -58,32 +59,101 @@ module StaticPagesHelper
                 {}
               end
 
-      { id: item.pin_id, name: item.name, path: item.path, **badge }
+      { id: item.pin_id, name: item.name, path: item.path, icon: item.icon || section_icons[item], **badge }
     end
 
     (sidebar + admin_extra_tool_sections.flat_map { |section| section[:cards] }).index_by { |card| card[:id] }
+  end
+
+  # The pinned ids, which the admin-pins controller mirrors from localStorage
+  # into a cookie so pages render with their pins instead of loading them after.
+  def admin_pinned_ids
+    @admin_pinned_ids ||= cookies[:admin_pins].to_s.split(",").uniq
+  end
+
+  # The pinned cards, in the order they were pinned.
+  def admin_pinned_cards(nav = Admin::Nav.new(page_title: nil))
+    return [] if admin_pinned_ids.empty?
+
+    cards = admin_pinnable_cards(nav)
+    admin_pinned_ids.filter_map { |id| cards[id] }
+  end
+
+  # A tool from admin_extra_tool_sections as a link in a collapsed sidebar
+  # section. Its badge loads lazily, so it only runs once the section opens.
+  def admin_sidebar_tool_link(card)
+    badge = if card[:async_badge].present?
+              turbo_frame_tag card[:async_badge], src: admin_task_size_path(task_name: card[:async_badge]), loading: :lazy, class: "ml-auto" do
+                badge_for "⏳", class: "bg-muted h-fit"
+              end
+            end
+
+    link_to card[:path], class: "dock__item group" do
+      safe_join([
+        content_tag(:span, card[:name], class: "dock__item-label flex-grow"),
+        admin_pin_icon(card[:id], size: 20, class: "dock__pin shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"),
+        badge
+      ].compact)
+    end
+  end
+
+  # A tile in the admin homepage's Pinned section: the link's icon, its name,
+  # and its count, badged like the sidebar's. The pin shows on hover to unpin.
+  def admin_pinned_tile(card)
+    count = card[:badge].respond_to?(:call) ? card[:badge].call : card[:badge]
+    badge = if !count.nil?
+              badge_for count, class: "h-fit shrink-0 #{card[:subtle_badge] || count == 0 ? "bg-muted" : "bg-success"}"
+            elsif card[:async_badge].present?
+              turbo_frame_tag card[:async_badge], src: admin_task_size_path(task_name: card[:async_badge]), class: "shrink-0" do
+                badge_for "⏳", class: "bg-muted h-fit"
+              end
+            end
+
+    # The pin floats over the tile's top-right corner rather than taking a slot
+    # in the row, so the badge sits flush with the tile's edge when it's hidden.
+    content_tag(:div, id: "pinned-#{card[:id]}", class: "group relative") do
+      safe_join([
+        link_to(card[:path], class: "card card--hover link-reset flex items-center gap-3 !py-3 !px-3 h-full") do
+          safe_join([
+            content_tag(:span, inline_icon(card[:icon] || "link", size: 28, style: "padding: 0"),
+                        class: "flex items-center justify-center shrink-0 w-10 h-10 rounded-lg bg-gray-100 dark:bg-neutral-700 text-muted"),
+            content_tag(:span, card[:name], class: "flex-1 min-w-0 truncate font-medium"),
+            badge
+          ].compact)
+        end,
+        content_tag(:span, admin_pin_icon(card[:id], size: 32, class: "cursor-pointer rounded-full bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 shadow-sm", style: "padding: 6px"),
+                    class: "absolute -top-2.5 -right-2.5 z-10 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100")
+      ])
+    end
   end
 
   def admin_tool_card_id(name)
     "card-#{name.parameterize}"
   end
 
-  # `pinned` renders the copy in the homepage's Pinned section, which needs its
-  # own element id since the tool may also be listed further down the page.
-  def admin_tool_card(card, pinned: false)
+  def admin_tool_card(card)
     card_to card[:name], card[:path], **card.slice(:badge, :async_badge, :subtle_badge),
-            id: pinned ? "pinned-#{card[:id]}" : card[:id], pin_id: card[:id]
+            id: card[:id], pin_id: card[:id]
   end
 
   # The pin toggle on admin sidebar links and admin tool cards. It sits inside
-  # the link, so its click is prevented from following it.
+  # the link, so its click is prevented from following it. Rendered in its
+  # current state, matching the admin-pins controller's renderPin.
   def admin_pin_icon(id, **options)
+    pinned = admin_pinned_ids.include?(id)
+    classes = options.delete(:class).to_s.split
+    classes = classes.map { |klass| klass == "opacity-0" ? "opacity-100" : klass } if pinned
+    style = ["fill: currentColor", options.delete(:style)].compact.join("; ")
+
     inline_icon("pin", size: 24, **options,
+                       class: classes.join(" "),
+                       color: pinned ? "orange" : "var(--muted)",
+                       style:,
                        "data-admin-pins-target": "pin",
                        "data-admin-pins-id-param": id,
                        "data-action": "click->admin-pins#pin:prevent:stop",
                        role: "button",
-                       "aria-label": "Pin to the admin homepage")
+                       "aria-label": pinned ? "Unpin from the admin homepage" : "Pin to the admin homepage")
   end
 
   def card_to(name, path, **options)

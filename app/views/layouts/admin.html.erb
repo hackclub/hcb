@@ -53,7 +53,7 @@
           id="sidebar"
           data-sidebar-target="sidebar"
           data-admin-sidebar-target="sidebar">
-          <div class="sidebar--scroll-container" data-controller="admin-nav-search" data-action="keydown@window->admin-nav-search#focusShortcut">
+          <div class="sidebar--scroll-container" data-controller="admin-nav-search" data-admin-nav-search-autofocus-value="<%= current_page?(admin_index_path) %>" data-action="keydown@window->admin-nav-search#focusShortcut">
             <div class="flex items-center gap-3 mb-2 pt-4">
               <%= render "application/logo" %>
               <span class="-mx-1.5 text-xl opacity-40">/</span>
@@ -98,6 +98,19 @@
                     <span class="flex-grow"><%= item.name %></span>
                     <%= admin_pin_icon item.pin_id, size: 20, class: "dock__pin shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" %>
                   <% end %>
+                <% end %>
+
+                <% admin_extra_tool_sections.select { |section| section[:sidebar] }.each do |section| %>
+                  <details class="dock">
+                    <summary class="dock__item">
+                      <%= inline_icon section[:icon], size: 32, style: "padding: 0" %>
+                      <span class="flex-grow"><%= section[:title] %></span>
+                      <%= inline_icon "up-caret-small", class: "drawer-chevron fill-muted" %>
+                    </summary>
+                    <% section[:cards].each do |card| %>
+                      <%= admin_sidebar_tool_link(card) %>
+                    <% end %>
+                  </details>
                 <% end %>
               </div>
 

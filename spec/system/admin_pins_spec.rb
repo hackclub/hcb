@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
   let(:user) { create(:user, :make_auditor) }
 
-  let(:pinned_section) { find("[data-admin-pins-target=pinnedSection]", visible: :all) }
-  let(:pinned_grid) { "turbo-frame#admin_pinned_cards ul" }
+  let(:pinned_section) { find("main section[data-admin-pins-target=pinnedSection]", visible: :all) }
+  let(:pinned_grid) { "turbo-frame#admin_pinned_cards .admin-pinned-grid" }
 
   before do
     # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite. Re-calling
@@ -32,12 +32,14 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     find("#sidebar [data-admin-pins-id-param=#{pin_id}]", visible: :all)
   end
 
-  def card_pin(card_id)
-    find("main section:not([data-admin-pins-target]) ##{card_id} [data-admin-pins-target=pin]", visible: :all)
-  end
-
   def pinned_card_ids
     all("#{pinned_grid} > div", visible: :all).map { |card| card[:id].delete_prefix("pinned-") }
+  end
+
+  # The pin on a pinned tile only shows on hover
+  def unpin_tile(card_id)
+    find("#{pinned_grid} #pinned-#{card_id}").hover
+    find("#{pinned_grid} #pinned-#{card_id} [data-admin-pins-target=pin]").click
   end
 
   def open_sidebar_section(name)
@@ -64,13 +66,13 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     expect(page).to have_css("#{pinned_grid} #pinned-card-pending-ledger")
 
     sidebar_pin("card-feature-flags").click
-    find("main summary", text: "Old tools").click
-    card_pin("card-pvsa").click # a tool that isn't in the sidebar
+    open_sidebar_section("Old tools")
+    sidebar_pin("card-pvsa").click # a tool outside the sidebar's nav
     expect(page).to have_css("#{pinned_grid} #pinned-card-pvsa")
     expect(pinned_card_ids).to eq(%w[card-pending-ledger card-feature-flags card-pvsa])
 
     # Unpinning from the homepage updates the sidebar too
-    find("#{pinned_grid} #pinned-card-pending-ledger [data-admin-pins-target=pin]").click
+    unpin_tile("card-pending-ledger")
     expect(page).to have_no_css("#{pinned_grid} #pinned-card-pending-ledger")
     expect(sidebar_pin("card-pending-ledger")[:color]).to eq("var(--muted)")
 
@@ -83,8 +85,8 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     expect(page).to have_css("#{pinned_grid} #pinned-card-pvsa")
     expect(pinned_card_ids).to eq(%w[card-pvsa])
 
-    find("#{pinned_grid} #pinned-card-pvsa [data-admin-pins-target=pin]").click
-    expect(page).to have_css("[data-admin-pins-target=pinnedSection]", visible: :hidden)
+    unpin_tile("card-pvsa")
+    expect(page).to have_css("main section[data-admin-pins-target=pinnedSection]", visible: :hidden)
   end
 
   it "keeps pins made on the old admin tools cards, including renamed ones" do

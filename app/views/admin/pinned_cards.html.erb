@@ -1,7 +1,3 @@
 <%= turbo_frame_tag :admin_pinned_cards, target: "_top" do %>
-  <ul class="grid text-left w-100 my-0">
-    <% @cards.each do |card| %>
-      <%= admin_tool_card(card, pinned: true) %>
-    <% end %>
-  </ul>
+  <%= render "admin/index/pinned_grid", cards: @cards %>
 <% end %>
