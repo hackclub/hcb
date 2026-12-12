@@ -18,10 +18,43 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path
 
       expect(response).to have_http_status(:ok)
-      expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for AI Safety")
-      expect(page.at_css("h1").text.squish).to eq("Fiscal sponsorship for AI safety teams.")
+      expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for AI safety")
+      expect(page.at_css("h1").text.squish).to eq("Accept an AI safety grant without forming a nonprofit.")
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(page.at_css("title").text.scan(" – HCB").size).to eq(1)
+    end
+
+    it "gives each audience a guide with matching section links" do
+      {
+        ai_safety_path             => %w[how-it-works pay-for foundation questions talk-to-us],
+        ai_safety_grantmakers_path => %w[oversight programs grant-budget foundation questions talk-to-us]
+      }.each do |path, sections|
+        get path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.headers["X-Robots-Tag"]).to be_nil
+
+        expect(page.css(".ais-content > section").map { |section| section["id"] }).to eq(sections)
+        expect(page.css(".ais-index a").map { |link| link["href"] }).to eq(sections.map { |id| "##{id}" })
+        expect(page.css("#grant-amount").size).to eq(1)
+        expect(page.css(".ais-topic .mk-faq__a").size).to eq(16)
+      end
+    end
+
+    it "shows the live platform figures with the foundation's credentials" do
+      allow_any_instance_of(MarketingController).to receive(:funder_stats).and_return(moved: "$150M+", organizations: "8,200+", founded: "2018")
+
+      get ai_safety_path
+
+      expect(page.at_css("#foundation").text.squish).to include("$150M+ moved on HCB across 8,200+ organizations")
+    end
+
+    it "shows the worked example until the fee calculator connects" do
+      get ai_safety_path
+
+      expect(page.at_css("#grant-amount")["value"]).to eq("500,000")
+      expect(page.at_css(".mk-ais-calculator[hidden]")).to be_present
+      expect(page.at_css("#fees [data-grant-fee-target=example]").text).to include("$465,000")
     end
 
     it "shows the dashboard link to signed-in users" do
@@ -37,7 +70,7 @@ RSpec.describe "AI safety landing page", type: :request do
 
     # The canonical URL comes from the configured host, never the query string or Host header.
     it "has a canonical URL without the query string" do
-      get ai_safety_path(ref: "x", audience: "funder")
+      get ai_safety_path(ref: "x", audience: "team")
 
       href = page.at_css("link[rel=canonical]")["href"]
       expect(href).to eq(canonical_url)
@@ -83,17 +116,16 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(page.at_css("meta[property='og:image:alt']")["content"]).to eq("Fiscal sponsorship for AI safety teams on HCB")
     end
 
-    # The phone strip shows 6 logos; lazy-loading them leaves empty slots on first paint.
-    it "eager-loads the first 6 funder logos and lazy-loads the rest" do
+    it "defers the funder logos in the foundation section" do
       get ai_safety_path
 
-      logos = page.css(".mk-funders img")
-      expect(logos.first(6).map { |img| img["loading"] }).to all(be_nil)
-      expect(logos.drop(6).map { |img| img["loading"] }).to all(eq("lazy"))
+      logos = page.css("#foundation .mk-funders img")
+      expect(logos.map { |img| img["alt"] }).to include("Future of Life Institute", "Founders Pledge")
+      expect(logos.map { |img| img["loading"] }).to all(eq("lazy"))
     end
 
     it "presets the audience radio from an allowlisted param only" do
-      get ai_safety_path(audience: "funder")
+      get ai_safety_grantmakers_path
       expect(page.css("input[name='ai_safety_inquiry[audience]'][checked]").map { |i| i["value"] }).to eq(["funder"])
 
       get ai_safety_path(audience: "admin")
@@ -102,7 +134,7 @@ RSpec.describe "AI safety landing page", type: :request do
 
     # The due-diligence button fills in the request; other values fill in nothing.
     it "prefills the message for a known request only" do
-      get ai_safety_path(audience: "funder", request: "diligence")
+      get ai_safety_grantmakers_path(request: "diligence")
       expect(page.at_css("#ai_safety_inquiry_message").text.strip).to start_with("Please send your due-diligence packet")
       expect(page.css("input[name='ai_safety_inquiry[audience]'][checked]").map { |i| i["value"] }).to eq(["funder"])
 
@@ -120,19 +152,46 @@ RSpec.describe "AI safety landing page", type: :request do
       end
     end
 
-    it "marks only AI safety as the current page in the nav" do
+    it "marks the research guide as the current page in the nav" do
       get ai_safety_path
 
       current = page.css("a[aria-current=page]")
-      expect(current.map { |a| a.text.squish }).to eq(["AI safety"])
+      expect(current.map { |a| a.text.squish }).to eq(["Research teams"])
     end
 
-    it "links to the grantmakers section, the due-diligence preset (preserving ref), and the funders page" do
+    it "keeps the referral through the grantmaker guide and diligence request" do
       get ai_safety_path(ref: "newsletter_1")
+      path = page.at_css(".marketing-nav__links a:last-child")["href"]
+      expect(path).to eq("/for/ai-safety/grantmakers?ref=newsletter_1")
+      expect(page.at_css("#grantmakers a")["href"]).to eq(path)
 
-      hrefs = page.css("a").map { |a| a["href"] }
-      expect(hrefs).to include("#grantmakers", "/for/ai-safety?audience=funder&ref=newsletter_1&request=diligence#talk-to-us", "/for/funders")
-      expect(page.at_css("#grantmakers")).to be_present
+      get path
+      expect(page.at_css(".marketing-nav__links [aria-current=page]").text.strip).to eq("Grantmakers")
+      expect(page.at_css(".marketing-nav__links a:first-child")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
+      expect(page.at_css("#oversight .ais-crosslink a")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
+      expect(page.at_css(".ais-packet").text).to include("Form W-9", "Audited financial statements")
+      expect(page.at_css(".ais-hero .ais-button")["href"]).to eq("/for/ai-safety/grantmakers?ref=newsletter_1&request=diligence#talk-to-us")
+      expect(page.at_css("#programs a")["href"]).to eq("/for/funders")
+    end
+
+    it "redirects old grantmaker links and keeps the request and campaign" do
+      get ai_safety_path(audience: "funder", request: "diligence", ref: "spring", utm_source: "mail")
+
+      expect(response).to have_http_status(:moved_permanently)
+      expect(response).to redirect_to(ai_safety_grantmakers_path(request: "diligence", ref: "spring", utm_source: "mail"))
+      follow_redirect!
+      expect(page.at_css("textarea").text).to include("due-diligence packet")
+    end
+
+    it "gives the grantmaker page its own search and share metadata" do
+      get ai_safety_grantmakers_path(ref: "spring")
+
+      url = "#{canonical_url}/grantmakers"
+      expect(page.at_css("link[rel=canonical]")["href"]).to eq(url)
+      expect(page.at_css("meta[property='og:url']")["content"]).to eq(url)
+      expect(page.at_css("meta[property='og:image']")["content"]).to end_with("/ai-safety-grantmakers-og.png")
+      expect(page.at_css("link[type='text/markdown']")["href"]).to eq("#{url}.md")
+      expect(page.at_css("title").text).to include("Funding AI safety research")
     end
 
     it "has no em dashes or exclamation marks in the page copy" do
@@ -148,15 +207,23 @@ RSpec.describe "AI safety landing page", type: :request do
 
   # The Markdown version is the page itself, converted, minus navigation and the form.
   describe "GET /for/ai-safety.md" do
+    it "exports the grantmaker guide with its own source link" do
+      get ai_safety_grantmakers_path(format: :md)
+
+      expect(response.media_type).to eq("text/markdown")
+      expect(response.body).to include("Source: #{canonical_url}/grantmakers", "# Fund AI safety research", "## Grant oversight")
+      expect(response.body).not_to include("## Getting sponsored")
+    end
+
     it "returns the page as indexable Markdown" do
       get ai_safety_path(format: :md)
 
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("text/markdown")
       expect(response.headers["X-Robots-Tag"]).to be_nil
-      expect(response.body).to include("# Fiscal sponsorship for AI safety teams.", "## A 501(c)(3) back office, without building one.", "moved on HCB", "(Within days)", "$465,000", "aisafety@hackclub.com")
-      expect(response.body).to include(*helper_faqs.map { |faq| "### #{faq[:q]}" })
-      expect(response.body).not_to include("<form", "Ask ChatGPT", "Ford Foundation", "Our team replies", "-$12,400", "<", "\u2014")
+      expect(response.body).to include("# Accept an AI safety grant without forming a nonprofit.", "## Getting sponsored", "## Running your project", "## Grant oversight", "## Funding a program", "Within days", "$465,000", "aisafety@hackclub.com")
+      expect(response.body).to include(*helper_faqs.map { |faq| "#### #{faq[:q]}" })
+      expect(response.body).not_to include("Grant amount (USD)", "<form", "Ask ChatGPT", "Ford Foundation", "Our team replies", "-$12,400", "<", "\u2014")
       expect(response.body).to include("**7% of incoming grants and donations.** On a $500,000 grant")
     end
   end

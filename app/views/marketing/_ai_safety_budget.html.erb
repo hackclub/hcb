@@ -1,0 +1,22 @@
+<%# locals: () %>
+<div id="fees" data-controller="grant-fee" class="ais-budget">
+  <p data-grant-fee-target="example"><strong>7% of incoming grants and donations.</strong> On a $500,000 grant, $465,000 goes to your work.</p>
+  <div class="mk-ais-calculator" data-grant-fee-target="calculator" hidden>
+    <label for="grant-amount">Grant amount (USD)</label>
+    <div class="ais-amount">
+      <span aria-hidden="true">$</span>
+      <input id="grant-amount" inputmode="decimal" value="500,000" aria-describedby="grant-error"
+             data-grant-fee-target="amount" data-action="input->grant-fee#calculate blur->grant-fee#format">
+      <label for="grant-amount" aria-hidden="true"><%= inline_icon "pen", size: 14 %></label>
+    </div>
+    <p id="grant-error" data-grant-fee-target="error" aria-live="polite" hidden>Enter up to 12 digits and two decimal places.</p>
+    <div aria-live="polite" aria-atomic="true">
+      <p class="ais-sum">HCB fee (7%) <span data-grant-fee-target="fee"></span></p>
+      <p class="ais-sum">Research budget <strong data-grant-fee-target="net"></strong></p>
+    </div>
+  </div>
+  <details>
+    <summary>Are there any other fees?</summary>
+    <p>We deduct 7% as each grant or donation arrives. Setup, legal review, monthly service, and cards cost $0. International transfers and employer-of-record payroll are billed at provider cost. Wires under $500 cost $25.</p>
+  </details>
+</div>

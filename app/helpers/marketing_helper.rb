@@ -528,86 +528,104 @@ module MarketingHelper
 
   # Q&A for /for/ai-safety. Plain text only: the same strings feed the FAQPage JSON-LD.
   def ai_safety_faqs(stats:)
+    organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"
+
     [
       {
+        topic: "Getting started",
         id: "need-a-501c3",
         q: "Do we need a 501(c)(3) to receive an AI safety grant?",
         a: "No. Your project runs under The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant to us directly and US donors can deduct gifts without your team incorporating."
       },
       {
+        topic: "Getting started",
         id: "funder-needs-sponsor",
         q: "Our funder requires a fiscal sponsor. Can you help?",
         a: "Yes. Share your grant letter or draft terms. Once your project passes review and we sign an agreement, we open your account and send your funder our IRS letter, W-9, and Form 990."
       },
       {
+        topic: "Getting started",
         id: "how-fast",
         q: "How fast can we get set up?",
         a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. When funds arrive depends on your funder's schedule."
       },
       {
-        id: "pay-outside-us",
-        q: "Can we hire or pay researchers outside the US?",
-        a: "Yes. UK staff can be hired through our employer-of-record partner with local payroll, tax, and pension. Contractors and fellows elsewhere are paid in local currency, screened against US OFAC sanctions lists."
-      },
-      {
-        id: "individuals",
-        q: "Can an individual researcher get fiscal sponsorship?",
-        a: "Yes, if the work qualifies as a charitable project Hack Club can adopt. Funds stay in your project's restricted account while you are paid as Hack Club staff or a contractor."
-      },
-      {
-        id: "exposure",
-        q: "Can other projects on HCB spend our project's money?",
-        a: "No. Funds are restricted to your project on separate books, held at our banking partners (Column N.A. and The Business Bank) and FDIC-insured through the IntraFi network, and audited independently every year. Hack Club vets every project and oversees all spending."
-      },
-      {
-        id: "grant-agreement",
-        q: "Will you sign our funder's grant agreement?",
-        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces restrictions, and handles reporting. Your funder can also get read-only access to your live books."
-      },
-      {
-        id: "private",
-        q: "Can we keep our finances private?",
-        a: "Yes. Making your ledger public is optional. We can set your books to private at setup, or you can switch them at any time while keeping read access for your team and approved funders."
-      },
-      {
-        id: "policy-work",
-        q: "Can our team do AI governance or policy work?",
-        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grants, so check with us first. Supporting or opposing candidates is never allowed."
-      },
-      {
-        id: "own-nonprofit",
-        q: "Can we spin out into our own nonprofit later?",
-        a: "Yes, and we will help. Once your new organization has 501(c)(3) status, The Hack Foundation can transfer your remaining balance, subject to our approval and funder terms."
-      },
-      {
+        topic: "Getting started",
         id: "not-funded",
         q: "We're not funded yet. Can you help?",
         a: "Not until a grant is close. We sponsor projects with committed funding or a grant in final diligence. If a funder is asking for your fiscal sponsor, write to us."
       },
       {
-        id: "teenagers",
-        q: "Isn't HCB for teenagers?",
-        a: "Not only. Hack Club built HCB in 2018 for teen hackathons, and the open-source platform now supports #{stats[:organizations]} organizations led by adults and students, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
+        topic: "Getting started",
+        id: "individuals",
+        q: "Can an individual researcher get fiscal sponsorship?",
+        a: "Yes, if the work qualifies as a charitable project Hack Club can adopt. Funds stay in your project's restricted account while you are paid as Hack Club staff or a contractor."
       },
       {
+        topic: "Research, policy, and publishing",
         id: "research-agenda",
         q: "Does Hack Club set our research agenda?",
         a: "No. Your team chooses the questions, methods, and publications. As legal sponsor, The Hack Foundation retains legal oversight of spending so funds follow your mission and grant terms."
       },
       {
+        topic: "Research, policy, and publishing",
+        id: "publish-and-ip",
+        q: "Can we publish our research and open-source our code?",
+        a: "Yes. Your team chooses what to publish and open-source, subject to your grant terms. If your grant has specific IP or licensing requirements, share the draft agreement and we will review it with you."
+      },
+      {
+        topic: "Research, policy, and publishing",
+        id: "policy-work",
+        q: "Can our team do AI governance or policy work?",
+        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grants, so check with us first. Supporting or opposing candidates is never allowed."
+      },
+      {
+        topic: "Research, policy, and publishing",
+        id: "own-nonprofit",
+        q: "Can we spin out into our own nonprofit later?",
+        a: "Yes, and we will help. Once your new organization has 501(c)(3) status, The Hack Foundation can transfer your remaining balance, subject to our approval and funder terms."
+      },
+      {
+        topic: "Hiring, contracts, and fees",
+        id: "pay-outside-us",
+        q: "Can we hire or pay researchers outside the US?",
+        a: "Yes. UK staff can be hired through our employer-of-record partner with local payroll, tax, and pension. Contractors and fellows elsewhere are paid in local currency, screened against US OFAC sanctions lists."
+      },
+      {
+        topic: "Hiring, contracts, and fees",
         id: "contracts",
         q: "Will you sign NDAs and vendor contracts?",
         a: "Yes. Send us grant agreements, NDAs, data-access agreements, and contractor or vendor contracts. The Hack Foundation reviews and signs as the legal party."
       },
       {
+        topic: "Hiring, contracts, and fees",
+        id: "grant-agreement",
+        q: "Will you sign our funder's grant agreement?",
+        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces restrictions, and handles reporting. Your funder can also get read-only access to your live books."
+      },
+      {
+        topic: "Hiring, contracts, and fees",
         id: "cost",
         q: "How much does fiscal sponsorship cost?",
         a: "7% of incoming grants and donations, taken as each arrives. Setup, legal review, monthly, and card fees are $0. International transfers and EOR payroll are at provider cost, and wires under $500 cost $25. On a $500,000 grant, $465,000 goes to your work."
       },
       {
-        id: "publish-and-ip",
-        q: "Can we publish our research and open-source our code?",
-        a: "Yes. Your team chooses what to publish and open-source, subject to your grant terms. If your grant has specific IP or licensing requirements, share the draft agreement and we will review it with you."
+        topic: "Privacy and financial oversight",
+        id: "exposure",
+        q: "Can other projects on HCB spend our project's money?",
+        a: "No. Funds are restricted to your project on separate books, held at our banking partners (Column N.A. and The Business Bank) and FDIC-insured through the IntraFi network, and audited independently every year. Hack Club vets every project and oversees all spending."
+      },
+      {
+        topic: "Privacy and financial oversight",
+        id: "private",
+        q: "Can we keep our finances private?",
+        a: "Yes. Making your ledger public is optional. We can set your books to private at setup, or you can switch them at any time while keeping read access for your team and approved funders."
+      },
+      {
+        topic: "Privacy and financial oversight",
+        id: "teenagers",
+        q: "Does HCB sponsor research teams led by adults?",
+        a: "Yes. Hack Club built HCB for teen hackathons in 2018. Today the open-source platform supports #{organizations} led by adults and students, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
       }
     ]
   end

@@ -22,7 +22,7 @@ class MarketingController < ApplicationController
     redirect_to(action_name == "funder_inquiry" ? funders_path(anchor: "talk-to-us") : ai_safety_path(anchor: "talk-to-us"))
   end
 
-  after_action :allow_indexing, only: [:funders, :funders_faq, :ai_safety]
+  after_action :allow_indexing, only: [:funders, :funders_faq, :ai_safety, :ai_safety_grantmakers]
 
   # Gates just the "Funders on HCB" testimonials section, so the page can ship while we
   # await sign-off on the funder quotes. Enable once the quotes are approved.
@@ -104,17 +104,20 @@ class MarketingController < ApplicationController
   }.freeze
 
   def ai_safety
-    @stats = funder_stats
-    @message = AI_SAFETY_MESSAGES[params[:request]]
-    @audience = MarketingInquiry::AUDIENCES.key?(params[:audience]) ? params[:audience] : "team"
-    @ref = sanitized_ref(params[:ref])
-    @skip_layout_og_tags = true # page provides its own meta
-
-    respond_to do |format|
-      format.html
-      # /for/ai-safety.md, for pasting into or pointing an LLM at.
-      format.md { render plain: ai_safety_markdown, content_type: "text/markdown" }
+    # Keep existing shared links, including prefilled document requests, working.
+    if params[:audience] == "funder" || params[:request] == "diligence"
+      query = request.query_parameters.select { |key, _| %w[ref request].include?(key) || key.start_with?("utm_") }
+      return redirect_to ai_safety_grantmakers_path(query.merge(format: params[:format])), status: :moved_permanently
     end
+
+    @audience = MarketingInquiry::AUDIENCES.key?(params[:audience]) ? params[:audience] : "team"
+    render_ai_safety_guide
+  end
+
+  def ai_safety_grantmakers
+    @audience = "funder"
+    @message = AI_SAFETY_MESSAGES[params[:request]]
+    render_ai_safety_guide
   end
 
   def ai_safety_inquiry
@@ -136,7 +139,7 @@ class MarketingController < ApplicationController
         "name" => name, "email" => email, "audience" => audience,
         "message" => message.byteslice(0, 1_000).scrub(""), "ref" => ref
       }
-      return redirect_to ai_safety_path({ audience:, ref:, anchor: "talk-to-us" }.compact)
+      return redirect_to ai_safety_contact_path(audience, ref:)
     end
 
     # Never lose the lead: a failed save is logged and the emails still go out.
@@ -155,49 +158,48 @@ class MarketingController < ApplicationController
     Rails.logger.info("[ai_safety_inquiry] id=#{record&.id || "none"} audience=#{audience} ref=#{ref}")
 
     flash[:ai_safety_inquiry] = "received"
-    flash[:ai_safety_inquiry_audience] = audience
-    redirect_to ai_safety_path(anchor: "talk-to-us")
+    redirect_to ai_safety_contact_path(audience)
   end
 
   private
 
+  def ai_safety_contact_path(audience, ref: nil)
+    return ai_safety_grantmakers_path(ref:, anchor: "talk-to-us") if audience == "funder"
+
+    ai_safety_path(ref:, anchor: "talk-to-us")
+  end
+
+  def render_ai_safety_guide
+    @stats = funder_stats
+    @ref = sanitized_ref(params[:ref])
+    @skip_layout_og_tags = true
+    options = { host: Rails.application.routes.default_url_options[:host], protocol: "https" }
+    @canonical_url = @audience == "funder" ? ai_safety_grantmakers_url(**options) : ai_safety_url(**options)
+
+    respond_to do |format|
+      format.html { render :ai_safety }
+      format.md { render plain: ai_safety_markdown, content_type: "text/markdown" }
+    end
+  end
+
   # The page's own HTML as Markdown, so the two never drift. Drops navigation, the
   # calls to action, funder logos, and the form, which mean nothing outside the page.
   def ai_safety_markdown
-    page = Nokogiri::HTML5.fragment(render_to_string(:ai_safety, layout: false, formats: [:html]))
-    page.css("script, style, nav, form, img, figure, .mk-ais-viz, .mk-ais__reply, .mk-ais__head .mk-ais__cta, .mk-step__num, .mk-funders, .mk-ais-logos__title").each(&:remove)
-    url = ai_safety_url(host: Rails.application.routes.default_url_options[:host], protocol: "https")
+    html = render_to_string(:ai_safety, layout: false, formats: [:html], locals: { markdown: true })
+    page = Nokogiri::HTML5.fragment(html)
+    page.css("script, style, nav, form, img, svg, .ais-ledger, .mk-ais-calculator, .mk-ais__reply, .ais-button, .mk-funders, .ais-funders-title").each(&:remove)
+    url = @canonical_url
 
-    # Turn the stats strip into a compact bullet list.
-    page.css("dl.mk-stats").each do |stats|
-      stats.name = "ul"
-      stats.css(".mk-stats__item").each do |item|
-        dt = item.at_css("dt")&.text&.squish
-        dd = item.at_css("dd")&.text&.squish
-        item.replace("<li><strong>#{ERB::Util.html_escape(dt)}</strong> #{ERB::Util.html_escape(dd)}</li>")
-      end
-    end
-
-    # Inline each step's timing label right after its heading so steps stay one bullet each.
-    page.css("ol.mk-steps > li").each do |step|
-      when_node = step.at_css(".mk-ais-step__when")
-      heading = step.at_css("h3")
-      next unless when_node && heading
-
-      heading.add_next_sibling(" (#{when_node.text.squish})")
-      when_node.remove
-    end
-
+    page.css("summary").each { |node| node.name = "h3" }
+    page.css(".ais-topic h3[id]").each { |node| node.name = "h4" }
     # ReverseMarkdown glues these together, so give them plain structure first.
     # ReverseMarkdown prefixes <details> with "#".
-    page.css("summary").each { |node| node.name = "span" }
     page.css("details").each { |node| node.name = "div" }
     page.css("li > h3").each { |step| step.name = "strong" }
     page.css("li > p").each do |text|
       text.name = "span"
       text.add_previous_sibling(" ")
     end
-    page.css(".mk-ais__cta > *").each { |action| action.wrap("<p></p>") }
     page.css("a[href^='#'], a[href^='/']").each { |link| link["href"] = URI.join(url, link["href"]).to_s }
 
     "Source: #{url}\n\n#{ReverseMarkdown.convert(page.to_html, unknown_tags: :bypass, github_flavored: true).strip}\n"

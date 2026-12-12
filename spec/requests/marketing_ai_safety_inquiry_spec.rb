@@ -29,7 +29,7 @@ RSpec.describe "AI safety inquiry form", type: :request do
 
     inquiry = MarketingInquiry.last
     expect(inquiry).to have_attributes(page: "ai_safety", audience: "funder", ref: "newsletter_1", email: "ada@example.org")
-    expect(response).to redirect_to(ai_safety_path(anchor: "talk-to-us"))
+    expect(response).to redirect_to(ai_safety_grantmakers_path(anchor: "talk-to-us"))
 
     follow_redirect!
     status = page.at_css("#talk-to-us [role=status]").text
@@ -38,8 +38,16 @@ RSpec.describe "AI safety inquiry form", type: :request do
     expect(page.at_css("#talk-to-us form")).to be_nil
 
     # The confirmation rides on flash, so a reload shows the form again.
-    get ai_safety_path
+    get ai_safety_grantmakers_path
     expect(page.at_css("#talk-to-us form")).to be_present
+  end
+
+  it "returns researchers to their own guide with grant letter instructions" do
+    post ai_safety_inquiry_path, params: { ai_safety_inquiry: valid_params[:ai_safety_inquiry].merge(audience: "team") }
+
+    expect(response).to redirect_to(ai_safety_path(anchor: "talk-to-us"))
+    follow_redirect!
+    expect(page.at_css("#talk-to-us [role=status]").text).to include("grant letter")
   end
 
   it "drops an audience or ref outside the allowlist" do
@@ -56,6 +64,7 @@ RSpec.describe "AI safety inquiry form", type: :request do
       post ai_safety_inquiry_path, params:
     end.not_to change(MarketingInquiry, :count)
 
+    expect(response).to redirect_to(ai_safety_grantmakers_path(ref: "newsletter_1", anchor: "talk-to-us"))
     follow_redirect!
     expect(page.at_css("[role=alert]").text).to include("Please enter a valid email address.")
     expect(page.at_css("#ai_safety_inquiry_name")["value"]).to eq("Ada Park")
@@ -69,7 +78,7 @@ RSpec.describe "AI safety inquiry form", type: :request do
     expect(page.at_css("input[name='ai_safety_inquiry[ref]']")["value"]).to eq("newsletter_1")
 
     # The highlight rides on flash too, so a reload clears it.
-    get ai_safety_path
+    get ai_safety_grantmakers_path
     expect(page.at_css("#ai_safety_inquiry_email")["class"].split).not_to include("marketing-form__input--error")
     expect(page.at_css("#ai_safety_inquiry_email")["aria-invalid"]).to be_nil
   end
