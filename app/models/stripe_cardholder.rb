@@ -22,8 +22,9 @@
 #
 # Indexes
 #
-#  index_stripe_cardholders_on_stripe_id  (stripe_id)
-#  index_stripe_cardholders_on_user_id    (user_id)
+#  index_stripe_cardholders_on_stripe_id   (stripe_id)
+#  index_stripe_cardholders_on_updated_at  (updated_at)
+#  index_stripe_cardholders_on_user_id     (user_id)
 #
 # Foreign Keys
 #

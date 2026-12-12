@@ -15,7 +15,7 @@
 #  rejected_at                         :datetime
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
-#  transfer_type                       :string
+#  transfer_type                       :string           not null
 #  created_at                          :datetime         not null
 #  updated_at                          :datetime         not null
 #  destination_ledger_id               :bigint           not null
@@ -41,6 +41,7 @@
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
 #  index_disbursements_on_source_subledger_id                  (source_subledger_id)
 #  index_disbursements_on_source_transaction_category_id       (source_transaction_category_id)
+#  index_disbursements_on_updated_at                           (updated_at)
 #
 # Foreign Keys
 #
@@ -131,13 +132,12 @@ class Disbursement < ApplicationRecord
   def outgoing_disbursement = @outgoing_disbursement ||= becomes(Disbursement::Outgoing)
 
   has_many :t_transactions, class_name: "Transaction", inverse_of: :disbursement
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
   has_many :repaid_ledger_items, through: :repayment
 
-  # What the transfer is for. Decides how each side is categorized. Nil only
-  # on transfers made before types existed.
-  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: { allow_nil: true }
-  validates :transfer_type, presence: true, on: :create
+  # What the transfer is for. Decides how each side is categorized.
+  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: true
 
   validates_presence_of :source_event_id,
                         :event_id,
@@ -146,6 +146,8 @@ class Disbursement < ApplicationRecord
 
   validates :amount, numericality: { greater_than: 0 }
   validate :repayment_allocations_match_amount, if: :transfer_type_repayment?
+  # A repayment pays back an expense, so it isn't revenue to charge a fee on.
+  validates :should_charge_fee, absence: { message: "can't be charged on a repayment" }, if: :transfer_type_repayment?, on: :create
   validate :events_are_different
   validate :events_are_not_demos, on: :create
   validate :scheduled_on_must_be_in_the_future, on: :create

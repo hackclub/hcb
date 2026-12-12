@@ -104,7 +104,6 @@ class ReceiptablesController < ApplicationController
 
   # True when the request came from the signed link in a receipt request email,
   # which grants access without signing in (same secret the upload form uses).
-  # The link doesn't prove who typed the name, so the PDF says when it was used.
   def from_signed_link?
     return @from_signed_link if defined?(@from_signed_link)
 

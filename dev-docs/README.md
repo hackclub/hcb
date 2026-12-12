@@ -13,6 +13,7 @@ HCB is a tool for hackers to hack on the real world, like GitHub, but for buildi
   - [Herb views (reactive templates)](./guides/herb_views.md)
   - [Long-running jobs](./guides/long_running_jobs.md)
   - [Modals](./guides/modals.md)
+  - [Receipt matching](./guides/receipt_matching.md)
   - [Reimbursements in the transaction engine](./guides/reimbursements_transaction_engine.md)
   - [Stripe payouts & fee reimbursements](./guides/stripe_payouts.md)
   - [Stripe service fees](./guides/stripe_service_fees.md)
