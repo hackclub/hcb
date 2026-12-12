@@ -302,6 +302,7 @@ class AdminController < Admin::BaseController
     @page = params[:page] || 1
     @per = safe_per(100)
     @unique_bank_identifier = params[:unique_bank_identifier].presence
+    @bank_identifiers = known_bank_identifiers if admin_sidebar_layout?
 
     relation = RawCsvTransaction
     relation = relation.where(unique_bank_identifier: @unique_bank_identifier) if @unique_bank_identifier
@@ -312,6 +313,7 @@ class AdminController < Admin::BaseController
   end
 
   def raw_transaction_new
+    @bank_identifiers = known_bank_identifiers if admin_sidebar_layout?
   end
 
   def raw_transaction_create
@@ -324,7 +326,9 @@ class AdminController < Admin::BaseController
 
     redirect_to raw_transactions_admin_index_path, flash: { success: "Success" }
   rescue => e
-    redirect_to raw_transaction_new_admin_index_path, flash: { error: e.message }
+    # The redesign's form refills itself from these; the old one doesn't read them.
+    retry_params = admin_sidebar_layout? ? params.permit(:unique_bank_identifier, :date, :memo, :amount) : {}
+    redirect_to raw_transaction_new_admin_index_path(retry_params), flash: { error: e.message }
   end
 
   def raw_intrafi_transactions
@@ -457,7 +461,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
 
-    @ledger_items = relation.includes(:hcb_code)
+    @ledger_items = relation.includes(:hcb_code, :primary_ledger)
                             .page(@page).per(@per).order(datetime: :desc)
   end
 
@@ -526,7 +530,7 @@ class AdminController < Admin::BaseController
     relation = relation.unsettled if @unsettled
 
     # Preload transaction categories
-    relation = relation.preload(:category)
+    relation = relation.preload(:category, :local_hcb_code)
 
     @count = relation.count
 
@@ -1937,6 +1941,16 @@ class AdminController < Admin::BaseController
     pending_task :organizer_position_deletion_requests
 
     @pending_tasks
+  end
+
+  # Bank identifiers we've actually seen transactions for, for the raw
+  # transaction filter and manual-entry form.
+  def known_bank_identifiers
+    HashedTransaction
+      .where.not(unique_bank_identifier: nil)
+      .distinct
+      .order(unique_bank_identifier: :asc)
+      .pluck(:unique_bank_identifier)
   end
 
 end

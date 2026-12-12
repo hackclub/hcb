@@ -1,0 +1,235 @@
+<% title "Transaction #{@canonical_transaction.id}" %>
+
+<h1>Transaction <%= @canonical_transaction.id %></h1>
+
+<div class="table-container">
+<table class="<%= "shade-yellow" unless @canonical_transaction.canonical_event_mapping %>">
+  <tbody>
+    <tr>
+      <th>ID</th>
+      <td><%= link_to @canonical_transaction.id, canonical_transaction_path(@canonical_transaction) %></td>
+    </tr>
+    <tr>
+      <th>Date</th>
+      <td><%= @canonical_transaction.date %></td>
+    </tr>
+    <tr>
+      <th>Memo</th>
+      <td><%= @canonical_transaction.memo %></td>
+    </tr>
+    <tr>
+      <th>Bank account</th>
+      <td><%= @canonical_transaction.bank_account_name %></td>
+    </tr>
+    <tr>
+      <th>FriendlyMemo</th>
+      <td><%= @canonical_transaction.friendly_memo %></td>
+    </tr>
+    <tr>
+      <th>CustomMemo</th>
+      <td><%= @canonical_transaction.custom_memo %></td>
+    </tr>
+    <tr>
+      <th>Amount</th>
+      <td><%= @canonical_transaction.amount.format %></td>
+    </tr>
+    <tr>
+      <th>HCB Code</th>
+      <td><%= link_to @canonical_transaction.hcb_code, hcb_code_path(@canonical_transaction.local_hcb_code), data: admin_popover_data_for(@canonical_transaction) %></td>
+    </tr>
+    <tr>
+      <th>MappedBy</th>
+      <td><%= @canonical_transaction.canonical_event_mapping.try(:user).try(:email) %></td>
+    </tr>
+    <tr>
+      <th>Category</th>
+      <td>
+        <%= render(
+              partial: "hcb_codes/transaction_category_form",
+              locals: { model: @canonical_transaction, admin_context: true }
+            ) %>
+      </td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<% if @suggested_wise_mapping %>
+  <div class="border-[#9FE870] border-solid border-1 p-5 my-6">
+    <h3 class="mt-0 pt-0 mb-4">Suggested Wise mapping</h3>
+
+    <p class="flex flex-row items-center gap-2">
+      <%= badge_for(@suggested_wise_mapping.state_text, class: "ml-0 bg-#{@suggested_wise_mapping.status_color}") %>
+      <%= @suggested_wise_mapping.admin_dropdown_description %>
+    </p>
+
+    <p>Sent at <%= format_datetime @suggested_wise_mapping.sent_at %></p>
+
+    <%= form_with model: false, local: true, url: set_wise_transfer_path(@canonical_transaction), class: "mb-0", method: :post do |form| %>
+      <%= form.hidden_field :wise_transfer_id, value: @suggested_wise_mapping.id %>
+      <%= form.submit "Map to Wise transfer ##{@suggested_wise_mapping.id}", data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }, class: "btn bg-success !mb-0 mt-3" %>
+      <%= link_to "View Wise transfer ##{@suggested_wise_mapping.id}", wise_transfer_process_admin_path(@suggested_wise_mapping), class: "ml-2", target: "_blank" %>
+    <% end %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th>Map to an Event</th>
+      <th>Map to a Wise transfer</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class="<%= "shade-yellow" unless @canonical_transaction.canonical_event_mapping %>">
+      <td>
+        <div class="flex flex-row gap-2">
+          <%= form_with model: false, local: true, url: set_event_path(@canonical_transaction), method: :post do |form| %>
+            <%# `id` is set because the "Map to NoEvent" form below also has an `event_id` field. %>
+            <%= combobox_tag :event_id, event_search_admin_index_path, id: "set_event_id", placeholder: "Select event", class: "!max-w-full !min-w-72", selected: @canonical_transaction.event %>
+            <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn btn-default" %>
+          <% end %>
+        </div>
+        <%= form_with url: set_event_path(@canonical_transaction), method: :post do |form| %>
+          <%= form.hidden_field :event_id, value: EventMappingEngine::EventIds::NOEVENT %>
+          <%= form.submit "Map to NoEvent", data: { turbo_confirm: @canonical_transaction.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }, class: "btn btn--destroy my-0" %>
+        <% end %>
+      </td>
+      <td>
+        <%= form_with model: false, local: true, url: set_wise_transfer_path(@canonical_transaction), method: :post do |form| %>
+          <%= form.collection_select(:wise_transfer_id, WiseTransfer.sent + [@canonical_transaction.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: @canonical_transaction.wise_transfer&.id }, { style: "width: 300px;" }) %>
+          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn btn-default" %>
+        <% end %>
+      </td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<br><hr>
+
+<% if @canonical_transaction.canonical_event_mapping %>
+  <h4>Receipts</h4>
+
+  <% @hcb_code = @canonical_transaction.local_hcb_code %>
+  <%# One grid, as on the transaction page: the receipt cards, then the upload form as a tile %>
+  <div class="receipts-gallery max-w-[60rem]">
+    <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
+
+    <% if @hcb_code.ledger_item %>
+      <%= render partial: "receipts/form_v3", locals: {
+            receiptable: @hcb_code.ledger_item,
+            upload_method: "attach_receipt_page",
+            turbo: false,
+            redirect_url: ledger_admin_index_path
+          } %>
+    <% end %>
+  </div>
+<% end %>
+
+<h4 class="mb2">Comments</h4>
+
+<% @hcb_code.comments.each do | comment | %>
+  <p class="mb1">
+    <b>
+      <%= comment.user.name %> <%= comment.action_text %> <%= time_ago_in_words comment.created_at %> ago
+    </b>
+  </p>
+  <% if comment.content.blank? %>
+    <div class="muted mb1"><em>Comment left blank.</em></div>
+  <% else %>
+    <%= MarkdownService.instance.render(comment.content, current_user:, record: comment) %>
+  <% end %>
+  <% if comment.has_attached_file? %>
+    <p>
+      <%= link_to "📎 attachment", url_for(comment.file), target: "_blank" %>
+    </p>
+  <% end %>
+<% end %>
+
+<% if @potential_donation_payouts.present? %>
+  <h4>Potential DonationPayouts to Map to</h4>
+
+  <div class="table-container">
+  <table>
+    <tbody>
+      <% @potential_donation_payouts.each do |pdp| %>
+        <tr>
+          <td><%= pdp.id %></td>
+          <td><%= pdp.statement_descriptor %></td>
+          <td><%= render_money pdp.amount %></td>
+          <td><%= link_to pdp.event.admin_formatted_name, pdp.event %></td>
+          <td><%= link_to "stripe #{pdp.stripe_payout_id}", "https://dashboard.stripe.com/payouts/#{pdp.stripe_payout_id}" %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+
+  <br><hr>
+<% end %>
+
+<% if @potential_invoice_payouts.present? %>
+  <h4>Potential InvoicePayouts to Map to</h4>
+
+  <div class="table-container">
+  <table>
+    <tbody>
+      <% @potential_invoice_payouts.each do |pdp| %>
+        <tr>
+          <td><%= pdp.id %></td>
+          <td><%= pdp.statement_descriptor %></td>
+          <td><%= render_money pdp.amount %></td>
+          <td><%= link_to pdp.event.admin_formatted_name, pdp.event %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+
+  <br><hr>
+<% end %>
+
+<% if @canonical_pending_transactions.present? %>
+  <h4>Potential Pending Transactions to Map to</h4>
+
+  <div class="table-container">
+  <table>
+    <tbody>
+      <% @canonical_pending_transactions.each do |cpt| %>
+        <tr>
+          <td><%= cpt.id %></td>
+          <td><%= cpt.date %></td>
+          <td><%= cpt.memo %></td>
+          <td><%= cpt.amount %></td>
+          <td><%= link_to cpt.event.name, cpt.event %></td>
+          <td><%= link_to "Linked Object", cpt.linked_object %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+
+  <br><hr>
+<% end %>
+
+<h4>Journey</h4>
+
+<p>CanonicalTransaction</p>
+<%= sanitize(ap(@canonical_transaction), attributes: %w(style)) %>
+<p>↓</p>
+
+<p><%= @canonical_transaction.transaction_source_type %></p>
+<%= sanitize(ap(@canonical_transaction.transaction_source), attributes: %w(style)) %>
+
+<br><hr>
+
+<h4>System Events</h4>
+
+<% @ahoy_events.each do |ae| %>
+  <p><%= ae.name %> <small><%= ae.time %></small></p>
+  <%= sanitize(ap(ae.properties), attributes: %w(style)) %>
+<% end %>
+
+<br><hr>

@@ -1,0 +1,55 @@
+<% title "Intrafi Transactions" %>
+
+<%= form_with local: true, url: raw_intrafi_transactions_import_admin_index_path, method: :post, class: "card flex flex-wrap items-center gap-3 m0 overflow-visible" do |form| %>
+  <%# Same picker as comment attachments (file_upload_controller.js). %>
+  <div class="flex-1 min-w-0" data-controller="file-upload" data-file-upload-placeholder-value="Choose an Intrafi CSV">
+    <%= form.file_field :file, accept: ".csv,text/csv", required: true, data: { "file-upload-target" => "input" } %>
+    <button data-file-upload-target="preview" type="button"></button>
+    <div data-file-upload-target="clear"></div>
+  </div>
+  <%= form.submit "Import", class: "btn m0" %>
+<% end %>
+
+<% if @raw_imported_file.present? %>
+  <details>
+    <summary class="flex items-center">
+      <%= inline_icon "docs", size: 24, class: "mr1" %>
+      <span>Uploaded file</span>
+    </summary>
+
+    <pre class="bg-snow p2 mt1 mb0"><code><%= @raw_imported_file %></code></pre>
+  </details>
+<% end %>
+
+<div class="table-container">
+<table class="min-w-0">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Date Imported</th>
+      <th>Memo</th>
+      <th class="text-right">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @raw_intrafi_transactions.each do |rt| %>
+      <tr class="<%= "shade-cyan" if rt.id.in?(@imported) %>">
+        <td><%= rt.id %></td>
+        <td><%= rt.date_posted %></td>
+        <td><%= rt.created_at.to_date %></td>
+        <td><%= rt.memo %></td>
+        <td class="text-right"><%= render_money rt.amount_cents %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @raw_intrafi_transactions, entry_name: "transactions" %>
+  </div>
+  <%= paginate @raw_intrafi_transactions %>
+</div>
+
+</div>

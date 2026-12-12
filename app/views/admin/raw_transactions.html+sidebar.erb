@@ -1,0 +1,47 @@
+<% title "Raw Transactions" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to "New Raw Transaction", raw_transaction_new_admin_index_path, class: "btn bg-primary" %>
+<% end %>
+
+<%= form_with local: true, class: "card filter-form", url: raw_transactions_admin_index_path, method: :get do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= form.collection_select(:unique_bank_identifier, @bank_identifiers, :to_s, :to_s, { include_blank: "All bank accounts", selected: @unique_bank_identifier }) %>
+    <%= render "admin/filters/actions", form:, collection: @raw_transactions %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Bank Identifier</th>
+      <th>Date</th>
+      <th>Memo</th>
+      <th class="text-right">Amount</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @raw_transactions.each do |rt| %>
+      <tr class="<%= "shade-yellow" unless rt.hashed_transactions.exists? %>">
+        <td><%= rt.id %></td>
+        <td><%= rt.unique_bank_identifier %></td>
+        <td><%= rt.date_posted %></td>
+        <td><%= rt.memo %></td>
+        <td class="text-right"><%= rt.amount %></td>
+        <td>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @raw_transactions, entry_name: "transactions" %>
+  </div>
+  <%= paginate @raw_transactions %>
+</div>
+</div>
