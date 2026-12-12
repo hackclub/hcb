@@ -27,7 +27,6 @@ $filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
   --filter-chip-active-bg: #{rgba(map-get($palette, info), 0.1)};
   --filter-chip-active-border: #{rgba(map-get($palette, info), 0.45)};
   --filter-chip-active-text: #{darken(map-get($palette, info), 18%)};
-  --filter-search-bg: #{$snow};
 
   .filter-form {
     --filter-height: 36px;
@@ -80,13 +79,13 @@ $filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
       max-width: none;
       height: var(--filter-height);
       margin: 0;
-      background-color: var(--filter-search-bg);
-      border: 1px solid transparent;
+      // The same bordered field as HCB's other searches, in the fields' border.
+      background-color: var(--filter-chip-bg);
+      border: 1px solid var(--filter-chip-border);
       border-radius: var(--radius-md);
       font-size: 0.875rem;
 
       &:focus-within {
-        background-color: var(--filter-chip-bg);
         border-color: map-get($palette, info);
       }
     }
@@ -369,7 +368,6 @@ html[data-dark='true'] .admin-app {
   --filter-chip-active-bg: #{rgba(map-get($palette, info), 0.16)};
   --filter-chip-active-border: #{rgba(map-get($palette, info), 0.55)};
   --filter-chip-active-text: #{lighten(map-get($palette, info), 25%)};
-  --filter-search-bg: rgba(0, 0, 0, 0.22);
 
   .filter-form {
     box-shadow: none;
