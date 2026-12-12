@@ -34,7 +34,7 @@
         <td class="wrap"><%= payment.purpose %></td>
         <td class="text-right"><%= payment.amount.format %></td>
         <td><%= admin_status_badge(payment.state_text, payment.state_color) %></td>
-        <td><%= link_to "View", payment_path(payment), data: admin_popover_data_for(payment) %></td>
+        <td><%= pop_icon_to "external", payment_path(payment), "aria-label": "View", data: admin_popover_data_for(payment) %></td>
       </tr>
     <% end %>
   </tbody>
