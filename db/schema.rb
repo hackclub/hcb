@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2804,7 +2804,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
     t.string "form_type"
     t.bigint "legal_entity_id", null: false
     t.datetime "sent_at"
-    t.string "signing_url"
+    t.text "signing_url_ciphertext"
     t.string "source", default: "taxbandits", null: false
     t.string "taxbandits_status"
     t.string "taxbandits_tin_matching_status"
