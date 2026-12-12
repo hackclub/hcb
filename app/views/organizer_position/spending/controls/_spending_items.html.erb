@@ -5,15 +5,22 @@
     <table>
       <thead>
         <tr>
-          <th>Date</th>
+          <th><%# icon %></th>
+          <th class="hidden sm:table-cell">Date</th>
           <th>Memo</th>
-          <th>Created by</th>
           <th class="text-right">Amount</th>
+          <th class="hidden sm:table-cell"><%# user avatar %></th>
         </tr>
       </thead>
 
       <tbody>
-        <%= render partial: "organizer_position/spending/controls/spending_item", collection: items, as: :item %>
+        <% items.each do |item| %>
+          <% if item.is_a?(Ledger::Item) %>
+            <%= render "ledger/item", item: %>
+          <% else %>
+            <%= render "organizer_position/spending/controls/allowance", allowance: item %>
+          <% end %>
+        <% end %>
       </tbody>
     </table>
   </div>
