@@ -14,7 +14,11 @@
                 action: "input->autosave#queue change->autosave#queue submit->autosave#submitted turbo:submit-end->autosave#submitEnded",
                 autosave_unsaved_value: event.errors.any?
               } do |form| %>
-  <%= form_errors event, "organization" %>
+  <% if event.errors.any? %>
+    <div data-autosave-target="errors">
+      <%= form_errors event, "organization" %>
+    </div>
+  <% end %>
   <%= form.hidden_field :tab, value: "donations" %>
   <% unless event.unapproved? %>
     <div>

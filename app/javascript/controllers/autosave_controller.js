@@ -4,7 +4,7 @@ import { Turbo } from '@hotwired/turbo-rails'
 import showConfirm from '../confirm'
 
 export default class extends Controller {
-  static targets = ['status']
+  static targets = ['status', 'errors']
   static values = {
     wait: { type: Number, default: 1000 },
     unsaved: Boolean,
@@ -16,6 +16,12 @@ export default class extends Controller {
     this.failed = this.unsavedValue
     this.submitting = false
     this.hasSaved = false
+    this.leaving = false
+    this.flushing = false
+    this.confirmingLeave = false
+    this.pendingVisitUrl = null
+    this.savePromise = null
+    this.inFlightSnapshot = null
     this.idleStatus = this.hasStatusTarget ? this.statusTarget.textContent : ''
 
     this.onBeforeUnload = this.beforeUnload.bind(this)
@@ -32,7 +38,7 @@ export default class extends Controller {
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
     clearTimeout(this.timer)
 
-    if (this.pending) this.save({ keepalive: true })
+    if (this.pending) this.save({ keepalive: true, force: true })
   }
 
   queue() {
@@ -60,79 +66,123 @@ export default class extends Controller {
     if (!event.detail.success) this.submitting = false
   }
 
-  async save({ keepalive = false } = {}) {
+  save({ keepalive = false, force = false } = {}) {
     clearTimeout(this.timer)
 
-    if (this.request && !keepalive) {
-      this.saveAgain = true
-      return
+    if (keepalive) {
+      return this.saveKeepalive({ force })
     }
 
+    if (this.savePromise) {
+      this.saveAgain = true
+      return this.savePromise
+    }
+
+    this.savePromise = this.runSaveLoop().finally(() => {
+      this.savePromise = null
+    })
+    return this.savePromise
+  }
+
+  async runSaveLoop() {
+    do {
+      this.saveAgain = false
+      if (this.submitting) return
+
+      const entries = this.entries()
+      const snapshot = this.snapshot(entries)
+      if (snapshot === this.saved) {
+        if (!this.failed) this.showIdle()
+        return
+      }
+
+      this.hasSaved = true
+      this.setStatus('Saving…')
+      this.inFlightSnapshot = snapshot
+      const request = this.send(entries, { keepalive: false })
+      this.request = request
+
+      try {
+        const response = await request
+        this.retryDelay = 5000
+
+        if (response.status === 204) {
+          this.saved = snapshot
+          this.failed = false
+          this.clearErrors()
+        } else {
+          this.failed = true
+          this.setStatus(await this.errorMessage(response), { error: true })
+          return
+        }
+      } catch {
+        this.failed = true
+        this.setStatus("Couldn't save. Check your connection; retrying soon.", {
+          error: true,
+        })
+        this.timer = setTimeout(() => this.save(), this.retryDelay)
+        this.retryDelay = Math.min(this.retryDelay * 2, 60000)
+        return
+      } finally {
+        this.request = null
+        this.inFlightSnapshot = null
+      }
+    } while (!this.submitting && (this.saveAgain || this.dirty))
+
+    if (!this.submitting && !this.failed) {
+      this.showIdle()
+    }
+  }
+
+  saveKeepalive({ force = false } = {}) {
     const entries = this.entries()
     const snapshot = this.snapshot(entries)
     if (snapshot === this.saved) return
+    if (!force && this.inFlightSnapshot === snapshot) return
 
+    const previous = this.saved
+    this.saved = snapshot
+    this.send(entries, { keepalive: true })
+      .then(response => {
+        if (response.status !== 204) throw response
+
+        this.failed = false
+        this.clearErrors()
+      })
+      .catch(async error => {
+        if (this.saved !== snapshot) return
+
+        this.saved = previous
+        this.failed = true
+        this.setStatus(await this.errorMessage(error), { error: true })
+      })
+  }
+
+  send(entries, { keepalive }) {
     const body = new FormData()
     for (const [name, value] of entries) body.append(name, value)
     body.append('autosave', 'true')
 
-    const request = fetch(this.element.action, {
+    return fetch(this.element.action, {
       method: 'PATCH',
       body,
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       keepalive,
     })
+  }
 
-    if (keepalive) {
-      const previous = this.saved
-      this.saved = snapshot
-      request
-        .then(response => {
-          if (response.status !== 204) throw response
-        })
-        .catch(async error => {
-          if (this.saved !== snapshot) return
-
-          this.saved = previous
-          this.failed = true
-          this.setStatus(await this.errorMessage(error), { error: true })
-        })
-      return
-    }
-
-    this.hasSaved = true
-    this.setStatus('Saving…')
-    this.request = request
-    try {
-      const response = await request
-      this.retryDelay = 5000
-
-      if (response.status === 204) {
-        this.saved = snapshot
-        this.failed = false
-      } else {
-        this.failed = true
-        this.setStatus(await this.errorMessage(response), { error: true })
+  async flush() {
+    if (this.savePromise) {
+      if (
+        this.dirty &&
+        this.inFlightSnapshot !== this.snapshot(this.entries())
+      ) {
+        this.saveAgain = true
       }
-    } catch {
-      this.failed = true
-      this.setStatus("Couldn't save. Check your connection; retrying soon.", {
-        error: true,
-      })
-      this.timer = setTimeout(() => this.save(), this.retryDelay)
-      this.retryDelay = Math.min(this.retryDelay * 2, 60000)
-    } finally {
-      this.request = null
-    }
-
-    if (this.submitting) return
-
-    if (this.saveAgain || (this.dirty && !this.failed)) {
-      this.saveAgain = false
-      this.save()
-    } else if (!this.failed) {
-      this.showIdle()
+      await this.savePromise
+    } else if (this.dirty) {
+      await this.save()
     }
   }
 
@@ -150,7 +200,7 @@ export default class extends Controller {
     if (!this.pending) return
 
     const failed = this.failed
-    this.save({ keepalive: true })
+    this.save({ keepalive: true, force: true })
     if (!failed) return
 
     event.preventDefault()
@@ -158,15 +208,48 @@ export default class extends Controller {
   }
 
   beforeVisit(event) {
-    if (!this.pending || !this.failed) return
+    if (!this.pending) return
 
     event.preventDefault()
     const { url } = event.detail
+    this.pendingVisitUrl = url
+
+    if (this.failed) {
+      this.confirmLeave(url)
+      return
+    }
+
+    if (this.flushing) return
+
+    this.flushing = true
+    this.flush()
+      .then(() => {
+        const targetUrl = this.pendingVisitUrl
+        this.pendingVisitUrl = null
+        if (!targetUrl || this.leaving) return
+
+        if (this.failed || this.dirty) {
+          this.confirmLeave(targetUrl)
+        } else {
+          this.leaving = true
+          Turbo.visit(targetUrl)
+        }
+      })
+      .finally(() => {
+        this.flushing = false
+      })
+  }
+
+  confirmLeave(url) {
+    if (this.confirmingLeave) return
+
+    this.confirmingLeave = true
     showConfirm("Some changes couldn't be saved and will be lost.", {
       title: 'Leave without saving?',
       confirmText: 'Leave',
       dangerMode: true,
     }).then(confirmed => {
+      this.confirmingLeave = false
       if (!confirmed) return
 
       this.leaving = true
@@ -178,6 +261,10 @@ export default class extends Controller {
     if (document.visibilityState === 'hidden' && this.pending) {
       this.save({ keepalive: true })
     }
+  }
+
+  clearErrors() {
+    if (this.hasErrorsTarget) this.errorsTarget.hidden = true
   }
 
   showIdle() {
@@ -200,6 +287,7 @@ export default class extends Controller {
     return this.snapshot(this.entries()) !== this.saved
   }
 
+  // Drop file inputs so snapshots stay text-only and keepalive payloads stay small.
   entries() {
     return [...new FormData(this.element).entries()].filter(
       ([, value]) => typeof value === 'string'
