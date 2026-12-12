@@ -2,7 +2,7 @@
 
 <% state, state_badge, explanation = event_review_status(@event) %>
 
-<%= turbo_frame_tag(dom_id(@event, :event_process_frame)) do %>
+<%= turbo_frame_tag(dom_id(@event, :event_process_frame), target: "_top") do %>
   <%# In the modal, this is its header; as a full page, the layout titles it. %>
   <% if turbo_frame_request? %>
     <header>

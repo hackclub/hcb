@@ -31,6 +31,11 @@
                   <%= item.count %>
                 </span>
               <% end %>
+            <% elsif item.total? %>
+              <%# A size for reference, not a task: always muted. %>
+              <span class="badge bg-muted h-fit ml-auto <%= "invisible" if skeleton %>">
+                <%= skeleton ? 0 : item.total %>
+              </span>
             <% end %>
           <% end %>
         <% end %>

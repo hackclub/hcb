@@ -4,7 +4,7 @@
 
 <% title "Ledger audit" %>
 <% content_for :admin_actions do %>
-  <%= link_to @hcb_code.hcb_code, @hcb_code, target: "_blank", class: "btn btn-small bg-muted font-mono" %>
+  <%= link_to @hcb_code.hcb_code, hcb_code_path(@hcb_code), target: "_blank", class: "btn btn-small bg-muted font-mono" %>
 <% end %>
 
 <% if @hcb_code.receipts.any? { |r| r.extracted_incorrect_amount_cents? } %>

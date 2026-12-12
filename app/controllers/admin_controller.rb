@@ -209,7 +209,7 @@ class AdminController < Admin::BaseController
   end
 
   def event_toggle_approved
-    @event = Event.find(params[:id])
+    @event = Event.friendly.find(params[:id])
 
     state = ::EventService::ToggleApproved.new(@event).run
 
@@ -219,7 +219,7 @@ class AdminController < Admin::BaseController
   end
 
   def event_reject
-    @event = Event.find(params[:id])
+    @event = Event.friendly.find(params[:id])
 
     state = ::EventService::Reject.new(@event).run
 
@@ -1166,8 +1166,8 @@ class AdminController < Admin::BaseController
     @per = safe_per(20)
     @q = @params[:q].presence
     @has_receipt = @params[:has_receipt]
-    @start_date = @params[:start_date]
-    @end_date = @params[:end_date]
+    @start_date = @params[:start_date].presence
+    @end_date = @params[:end_date].presence
 
     relation = HcbCode
 
@@ -1741,7 +1741,7 @@ class AdminController < Admin::BaseController
   # intact. ApplicationController has already reduced return_to to a same-host
   # URL (or nil), so anything else falls back to the process page.
   def event_process_return_path
-    params[:return_to].presence || event_process_admin_path(@event)
+    url_from(params[:return_to]) || event_process_admin_path(@event)
   end
 
   def cache_event_metric(metric_name, &block)
