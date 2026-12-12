@@ -1,0 +1,70 @@
+<% title "Organization Balances" %>
+
+<%= form_with local: true, action: :balances, method: :get, class: "card filter-form", data: { "turbo": "false" } do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "events/filters/search", form: %>
+  </div>
+
+  <%= render "admin/filters/events", form:, actions: false %>
+
+  <div class="filter-form__grid">
+    <%# Not admin/filters/field: that wraps its control in a <label>, and clicks
+        inside the picker's calendar would be forwarded to the start date. %>
+    <div class="flex flex-col gap-1 min-w-0">
+      <%= form.label :start_date, "Dates", class: "eyebrow m-0 block leading-none whitespace-nowrap" %>
+      <div
+        data-controller="date-range-picker"
+        data-date-range-picker-mode-value="popover"
+        data-date-range-picker-filter-button-value="false"
+        data-date-range-picker-initial-start-value="<%= @start_date&.to_date&.iso8601 %>"
+        data-date-range-picker-initial-end-value="<%= @end_date&.to_date&.iso8601 %>"
+        data-date-range-picker-name-start-value="start_date"
+        data-date-range-picker-name-end-value="end_date"
+        data-date-range-picker-id-start-value="start_date"></div>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render layout: "admin/filters/actions", locals: { form: } do %>
+      <%= button_tag("Export CSV", value: "csv", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
+      <%= button_tag("Export JSON", value: "json", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
+      <%= button_tag("Export CSV (breakdown)", value: "true", name: "monthly_breakdown", type: "submit", formaction: "/admin/balances.csv", disable_with: false, formtarget: "_blank", class: "btn") %>
+    <% end %>
+  </div>
+<% end %>
+
+<p><%= pluralize(@count, "result") %></p>
+
+<div class="table-container">
+<table>
+  <thead>
+  <tr>
+    <% @headers.each do |header| %>
+      <%= tag.th header, class: ("text-right" if header == @headers.last) %>
+    <% end %>
+  </tr>
+  </thead>
+  <tbody>
+    <% @rows.each do |row| %>
+    <tr>
+      <td><%= row[0] %></td>
+      <td><a href="<%= event_path(row[0]) %>"><%= row[1] %></a></td>
+      <td><%= row[2] %></td>
+      <td><%= row[3] %></td>
+      <td><%= row[4] %></td>
+
+      <% if !row[5] && !row[6] %>
+        <td colspan="2">All&nbsp;time</td>
+      <% else %>
+        <td><%= row[5] %></td>
+        <td class="text-right"><%= row[6] %></td>
+      <% end %>
+
+    </tr>
+  <% end %>
+  </tbody>
+</table>
+<% if @count.zero? %>
+  <%= blankslate "No events" %>
+<% end %>
+</div>

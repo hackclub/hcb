@@ -10,6 +10,13 @@ class DocumentsController < ApplicationController
   def common_index
     authorize @active_documents = Document.common.active
     authorize @archived_documents = Document.common.archived
+
+    # With the admin redesign, this renders inside the admin shell (it's in the
+    # admin nav, and only auditors can see it).
+    if Admin::SidebarLayout.enabled_for?(current_user)
+      request.variant = :sidebar
+      render layout: "admin"
+    end
   end
 
   def index

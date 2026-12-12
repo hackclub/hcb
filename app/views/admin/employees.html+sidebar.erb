@@ -1,0 +1,49 @@
+<% title "Employees" %>
+
+<%= form_with method: :get, class: "card filter-form" do |form| %>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render "events/filters/search", form: %>
+    <%= render "admin/filters/actions", form:, collection: @employees %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Event</th>
+      <th class="text-right">Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @employees.each do |employee| %>
+      <tr class="<%= "shade-yellow" if employee.onboarding? %>">
+        <td><%= link_to employee.user.name, edit_user_path(employee.user) %> (<%= employee.user.email %>)</td>
+        <td><%= link_to employee.event.name, employee.event %></td>
+        <td class="text-right"><%= employee.aasm_state.humanize %></td>
+        <td>
+          <%= link_to "View payments", employee, data: admin_popover_data_for(employee) %> <br>
+          <%= employee.user.w9s.any? ? ugc_link_to("View latest W9", employee.user.w9s.order(signed_at: :asc).last.url) : "No W9 in HCB" %> <br>
+          <% if employee.onboarding? %>
+            <%= form_with model: false, local: true, url: employee_onboard_path(employee), method: :post do |form| %>
+              <%= form.text_field :gusto_id, style: "width: 300px;", placeholder: "Gusto ID" %>
+              <%= form.submit "Onboard", class: "btn bg-success" %>
+            <% end %>
+          <% end %>
+          <%= link_to "Mark terminated", employee_terminate_path(employee), data: { turbo_method: :post } if employee.onboarded? %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @employees, entry_name: "employees" %>
+  </div>
+  <%= paginate @employees %>
+</div>
+
+</div>

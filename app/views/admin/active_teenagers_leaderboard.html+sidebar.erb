@@ -1,0 +1,22 @@
+<% title "Active Teenagers Leaderboard" %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th># of organizations</th>
+      <th class="text-right"># of active teenagers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% User.admin.sort_by { |u| -u.managed_active_teenagers_count }.each do |user| %>
+      <tr>
+        <td><%= user_mention user %></td>
+        <td><%= user.managed_events.count %></td>
+        <td class="text-right"><%= user.managed_active_teenagers_count %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
