@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus'
+import { Turbo } from '@hotwired/turbo-rails'
 
 const MIN_OVERFLOW_PX = 0.5
 const ZOOM_BUTTON_STEP = 0.25
@@ -7,12 +8,18 @@ export default class extends Controller {
   static targets = [
     'frame',
     'image',
+    'overlay',
     'content',
+    'heading',
+    'lead',
     'actions',
+    'fileInput',
     'toolbar',
     'xField',
     'yField',
     'zoomField',
+    'submitButton',
+    'error',
   ]
   static values = {
     x: Number,
@@ -22,21 +29,64 @@ export default class extends Controller {
     defaultY: { type: Number, default: 50 },
     defaultZoom: { type: Number, default: 1 },
     maxZoom: { type: Number, default: 4 },
+    hasImage: Boolean,
   }
 
   initialize() {
     this.editing = false
+    this.saving = false
+    this.pendingFile = null
+    this.previewUrl = null
   }
 
   disconnect() {
     if (this.editing) this.cancel()
+    this.revokePreviewUrl()
+  }
+
+  chooseFile(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (!this.editing) {
+      this.original = {
+        x: this.xValue,
+        y: this.yValue,
+        zoom: this.zoomValue,
+        src: this.imageTarget.getAttribute('src'),
+        hadImage: this.hasImageValue,
+      }
+    }
+
+    this.revokePreviewUrl()
+    this.pendingFile = file
+    this.previewUrl = URL.createObjectURL(file)
+    this.imageTarget.src = this.previewUrl
+    this.showImageChrome(true)
+    this.xValue = this.defaultXValue
+    this.yValue = this.defaultYValue
+    this.zoomValue = this.defaultZoomValue
+
+    this.clearError()
+    this.enterEditMode()
   }
 
   start() {
-    if (this.editing) return
+    if (this.editing || !this.hasImageValue) return
 
+    this.original = {
+      x: this.xValue,
+      y: this.yValue,
+      zoom: this.zoomValue,
+      src: this.imageTarget.getAttribute('src'),
+      hadImage: this.hasImageValue,
+    }
+    this.clearError()
+    this.enterEditMode()
+  }
+
+  enterEditMode() {
     this.editing = true
-    this.original = { x: this.xValue, y: this.yValue, zoom: this.zoomValue }
     this.render()
 
     this.actionsTarget.hidden = true
@@ -65,6 +115,7 @@ export default class extends Controller {
   stop() {
     this.editing = false
     this.dragging = null
+    this.clearError()
 
     this.actionsTarget.hidden = false
     this.toolbarTarget.hidden = true
@@ -87,12 +138,119 @@ export default class extends Controller {
   }
 
   cancel() {
-    if (!this.editing) return
+    if (!this.editing || this.saving) return
 
     this.xValue = this.original.x
     this.yValue = this.original.y
     this.zoomValue = this.original.zoom
+
+    if (this.pendingFile) {
+      this.pendingFile = null
+      if (this.hasFileInputTarget) this.fileInputTarget.value = ''
+      this.revokePreviewUrl()
+      if (this.original.hadImage && this.original.src) {
+        this.imageTarget.src = this.original.src
+      } else {
+        this.imageTarget.removeAttribute('src')
+        this.showImageChrome(false)
+      }
+    }
+
     this.stop()
+  }
+
+  async save(event) {
+    event.preventDefault()
+    if (this.saving) return
+
+    this.saving = true
+    this.clearError()
+    this.setSavingState(true)
+
+    const body = new FormData(this.toolbarTarget)
+    if (this.pendingFile) {
+      body.append('event[donation_header_image]', this.pendingFile)
+    }
+    body.append('autosave', 'true')
+
+    try {
+      const response = await fetch(this.toolbarTarget.action, {
+        method: 'PATCH',
+        body,
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+      })
+
+      if (response.status === 204) {
+        if (this.pendingFile) {
+          this.pendingFile = null
+          if (this.hasFileInputTarget) this.fileInputTarget.value = ''
+          this.editing = false
+          Turbo.visit(window.location.href, { action: 'replace' })
+        } else {
+          this.stop()
+        }
+        return
+      }
+
+      this.showError(await this.errorMessage(response))
+    } catch {
+      this.showError("Couldn't save. Check your connection and try again.")
+    } finally {
+      this.saving = false
+      this.setSavingState(false)
+    }
+  }
+
+  showImageChrome(visible) {
+    if (this.hasImageTarget) this.imageTarget.hidden = !visible
+    if (this.hasOverlayTarget) this.overlayTarget.hidden = !visible
+    if (this.hasHeadingTarget) {
+      this.headingTarget.classList.toggle('smoke', visible)
+      this.headingTarget.classList.toggle('drop-shadow-lg', visible)
+    }
+    if (this.hasLeadTarget) {
+      this.leadTarget.classList.toggle('muted', visible)
+      this.leadTarget.classList.toggle('secondary', !visible)
+    }
+  }
+
+  revokePreviewUrl() {
+    if (!this.previewUrl) return
+
+    URL.revokeObjectURL(this.previewUrl)
+    this.previewUrl = null
+  }
+
+  setSavingState(saving) {
+    if (!this.hasSubmitButtonTarget) return
+
+    this.submitButtonTarget.disabled = saving
+    this.submitButtonTarget.value = saving ? 'Saving…' : 'Save'
+  }
+
+  showError(message) {
+    if (!this.hasErrorTarget) return
+
+    this.errorTarget.textContent = message
+    this.errorTarget.hidden = false
+  }
+
+  clearError() {
+    if (!this.hasErrorTarget) return
+
+    this.errorTarget.textContent = ''
+    this.errorTarget.hidden = true
+  }
+
+  async errorMessage(response) {
+    if (response.status === 422) {
+      const body = await response.json().catch(() => null)
+      if (body?.errors?.length)
+        return `Couldn't save: ${body.errors.join(', ')}.`
+    }
+
+    return "Couldn't save. Please try again."
   }
 
   reset() {
