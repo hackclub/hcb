@@ -1182,6 +1182,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
     t.text "description"
     t.string "discord_channel_id"
     t.string "discord_guild_id"
+    t.float "donation_header_image_focal_x", default: 50.0, null: false
+    t.float "donation_header_image_focal_y", default: 50.0, null: false
+    t.float "donation_header_image_zoom", default: 1.0, null: false
     t.boolean "donation_page_enabled", default: true
     t.text "donation_page_message"
     t.text "donation_reply_to_email"

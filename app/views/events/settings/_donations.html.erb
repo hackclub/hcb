@@ -2,12 +2,23 @@
 <%# herb:slots client %>
 <%# herb:state (donations_enabled: donations_initially) %>
 
-<% turbo_page_requires_reload %>
+<% turbo_page_requires_reload unless event.errors.any? %>
 
 <% disabled = !policy(event).update? %>
 
-<%= form_with(model: event, local: true, class: frame ? "" : "card") do |form| %>
-  <%= form_errors event, "organization" %>
+<%= form_with model: event,
+              local: true,
+              class: frame ? "" : "card",
+              data: {
+                controller: "autosave",
+                action: "input->autosave#queue change->autosave#queue submit->autosave#submitted turbo:submit-end->autosave#submitEnded",
+                autosave_unsaved_value: event.errors.any?
+              } do |form| %>
+  <% if event.errors.any? %>
+    <div data-autosave-target="errors">
+      <%= form_errors event, "organization" %>
+    </div>
+  <% end %>
   <%= form.hidden_field :tab, value: "donations" %>
   <% unless event.unapproved? %>
     <div>
@@ -45,7 +56,7 @@
         </div>
         <div class="field">
           <%= form.label :donation_thank_you_message, "Thank you message to donors" %>
-          <%= form.text_area :donation_thank_you_message, class: "w-100 fit", disabled: %>
+          <%= form.text_area :donation_thank_you_message, class: "w-100 fit", maxlength: Event::MAX_DONATION_THANK_YOU_MESSAGE_LENGTH, disabled: %>
           <%= inline_icon "markdown", size: 32, class: "muted right" %>
         </div>
         <div class="field">
@@ -65,7 +76,12 @@
           <% end %>
         <% end %>
       </div>
-      <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
+      <div class="flex items-center gap-3 flex-wrap">
+        <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
+        <% unless disabled %>
+          <span class="muted text-sm" role="status" data-autosave-target="status"><% if event.errors.any? %>Not saved yet<% else %>Changes save automatically<% end %></span>
+        <% end %>
+      </div>
     </div>
   <% end %>
 <% end %>

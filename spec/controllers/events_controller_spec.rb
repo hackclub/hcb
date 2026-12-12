@@ -642,6 +642,51 @@ RSpec.describe EventsController do
       expect(settings.at_css("textarea[name='event[donation_thank_you_message]']").text).to eq(message)
       expect(event.reload.donation_thank_you_message).to eq("Thank you!")
     end
+
+    it "doesn't make the browser reload a refused donation settings form, which would throw away what was typed" do
+      get(:edit, params: { id: event.slug, tab: "donations" })
+      expect(Nokogiri::HTML5(response.body).at_css("meta[name='turbo-visit-control'][content='reload']")).to be_present
+
+      patch(:update, params: { id: event.slug, event: { tab: "donations", donation_page_message: "Please give!", donation_thank_you_message: "a" * 501 } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css("meta[name='turbo-visit-control']")).to be_nil
+      expect(page.at_css("textarea[name='event[donation_page_message]']").text).to eq("Please give!")
+      expect(page.at_css("form[data-autosave-unsaved-value='true']")).to be_present
+    end
+
+    it "autosaves donation settings without redirecting" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!" } })
+
+      expect(response).to have_http_status(:no_content)
+      expect(event.reload.donation_page_message).to eq("Please give!")
+      expect(flash[:success]).to be_nil
+    end
+
+    it "explains why an autosave was refused" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!", donation_thank_you_message: "a" * 501 } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to eq(["Donation thank you message is too long (maximum is 500 characters)"])
+      expect(event.reload.donation_page_message).to be_nil
+    end
+
+    it "saves where the donation page header image sits" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "12.5", donation_header_image_focal_y: "80", donation_header_image_zoom: "2.25" } })
+
+      expect(response).to have_http_status(:no_content)
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 12.5, donation_header_image_focal_y: 80.0, donation_header_image_zoom: 2.25)
+      expect(flash[:success]).to be_nil
+    end
+
+    it "refuses a header image position outside the image" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "101", donation_header_image_zoom: "0.5" } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to be_present
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50.0, donation_header_image_zoom: 1.0)
+    end
   end
 
   describe "#update" do
