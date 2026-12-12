@@ -111,6 +111,24 @@ RSpec.describe PopoverHelper, type: :helper do
     end
   end
 
+  describe "#recurring_donation_popover_data" do
+    it "opens the donation's own page framed, titled by donor and monthly amount" do
+      allow(helper).to receive(:admin_popovers_enabled?).and_return(true)
+      event = build_stubbed(:event, name: "Bay Area Hacks")
+      donation = RecurringDonation.new(id: 9, url_hash: "abc123", name: "Abbey Grimes", anonymous: true, amount: 25_00)
+      allow(donation).to receive(:event).and_return(event)
+
+      data = helper.admin_popover_data_for(donation)
+
+      expect(data[:modal]).to eq("shared_popover")
+      expect(data[:popover_title]).to eq("Abbey Grimes · $25.00/month")
+      expect(data[:popover_subtitle]).to eq("Bay Area Hacks")
+      expect(data[:popover_frame_id]).to eq("recurring_donation_9")
+      expect(data[:popover_src]).to eq(recurring_donation_path("abc123", frame: true))
+      expect(data[:popover_state_url]).to eq(recurring_donation_path("abc123"))
+    end
+  end
+
   describe "#stripe_card_popover_data" do
     let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
 

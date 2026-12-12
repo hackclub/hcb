@@ -1,0 +1,72 @@
+<%# Loaded into the admin popover (see PopoverHelper#recurring_donation_popover_data). %>
+<%= turbo_frame_tag "recurring_donation_#{@recurring_donation.id}", target: "_top" do %>
+  <div class="flex items-center justify-between mb2">
+    <div class="badge bg-<%= @recurring_donation.status_badge_color %> h4 m0"><%= @recurring_donation.stripe_status.humanize %></div>
+    <%= link_to "View subscription on Stripe", @recurring_donation.stripe_dashboard_url, class: "btn btn-small bg-accent", target: "_blank" %>
+  </div>
+
+  <section class="details">
+    <p>
+      <strong>Donor</strong>
+      <%= @recurring_donation.name(show_anonymous: true) %>
+    </p>
+    <p>
+      <strong>Email</strong>
+      <%= mail_to @recurring_donation.email %>
+    </p>
+    <p>
+      <strong>Amount</strong>
+      <%= render_money @recurring_donation.amount %> per month
+    </p>
+    <p>
+      <strong>Payment method</strong>
+      <% if @recurring_donation.last4.present? %>
+        <span class="flex items-center">
+          <%= inline_icon "card", size: 24, class: "muted mr1" %>
+          ••••<%= @recurring_donation.last4 %>
+        </span>
+      <% else %>
+        <span class="muted">None on file</span>
+      <% end %>
+    </p>
+    <p>
+      <strong>Anonymous</strong>
+      <%= @recurring_donation.anonymous? ? "Yes" : "No" %>
+    </p>
+    <p>
+      <strong>Tax-deductible</strong>
+      <%= @recurring_donation.tax_deductible? ? "Yes" : "No" %>
+    </p>
+    <p>
+      <strong>Fee covered</strong>
+      <%= @recurring_donation.fee_covered? ? "Yes" : "No" %>
+    </p>
+    <p>
+      <strong>Started on</strong>
+      <%= local_date(@recurring_donation.created_at, "%B %e, %Y") %>
+    </p>
+    <% if @recurring_donation.canceled? %>
+      <p>
+        <strong>Canceled on</strong>
+        <%= @recurring_donation.canceled_at ? local_date(@recurring_donation.canceled_at, "%B %e, %Y") : "—" %>
+      </p>
+    <% elsif @recurring_donation.stripe_current_period_end %>
+      <p>
+        <strong>Next donation on</strong>
+        <%= local_date(@recurring_donation.stripe_current_period_end, "%B %e, %Y") %>
+      </p>
+    <% end %>
+    <% if @recurring_donation.message.present? %>
+      <p>
+        <strong>Message</strong>
+        <span class="wrap"><%= @recurring_donation.message %></span>
+      </p>
+    <% end %>
+  </section>
+
+  <% unless @recurring_donation.canceled? %>
+    <div class="actions">
+      <%= button_to "Cancel donation", cancel_recurring_donation_path(@recurring_donation.url_hash), method: :post, class: "btn bg-error", data: { turbo_confirm: "Are you sure you'd like to cancel this donation to #{@recurring_donation.event.name}?", turbo_confirm_danger: true } %>
+    </div>
+  <% end %>
+<% end %>

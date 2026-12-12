@@ -184,6 +184,17 @@ module PopoverHelper
     public_send(screen[:path], transfer) if screen
   end
 
+  def recurring_donation_popover_data(recurring_donation)
+    path = recurring_donation_path(recurring_donation.url_hash)
+    popover_data(
+      title: "#{recurring_donation.name(show_anonymous: true)} · #{render_money(recurring_donation.amount)}/month",
+      src: recurring_donation_path(recurring_donation.url_hash, frame: true),
+      frame_id: "recurring_donation_#{recurring_donation.id}",
+      state_url: path,
+      external_link: path
+    )
+  end
+
   def legal_entity_popover_data(legal_entity)
     popover_data(
       title: "Payment information for #{legal_entity.name.presence || legal_entity.display_name}",
@@ -218,6 +229,7 @@ module PopoverHelper
       when ::Payment then payment_popover_data(record)
       when ::Ledger::Item then record.hcb_code.present? ? ledger_item_popover_data(record) : {}
       when ::LegalEntity then legal_entity_popover_data(record)
+      when ::RecurringDonation then recurring_donation_popover_data(record)
       when ::HcbCode then hcb_code_popover_data(record, title:)
       else
         # These run once per table row, so take the title from the row's own

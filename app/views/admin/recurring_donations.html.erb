@@ -32,7 +32,7 @@
         <td class="muted"><%= donation.id %></td>
         <td><%= donation.created_at.strftime("%Y-%m-%d") %></td>
         <td>
-          <%= link_to recurring_donation_path(donation.url_hash) do %>
+          <%= link_to recurring_donation_path(donation.url_hash), data: admin_popover_data_for(donation) do %>
             <%= donation.event.name %>: <%= donation.name(show_anonymous: true) %>
           <% end %>
         </td>
