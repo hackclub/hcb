@@ -36,7 +36,7 @@ RSpec.describe AdminController do
       get :pinned_cards, params: { ids: %w[card-ledger card-gone card-pvsa card-feature-flags card-ledger] }
 
       expect(response).to have_http_status(:ok)
-      ids = Nokogiri::HTML(response.body).css("turbo-frame#admin_pinned_cards ul > div").map { |card| card[:id] }
+      ids = Nokogiri::HTML(response.body).css("turbo-frame#admin_pinned_cards .admin-pinned-grid > div").map { |card| card[:id] }
       expect(ids).to eq(%w[pinned-card-ledger pinned-card-pvsa pinned-card-feature-flags])
     end
   end

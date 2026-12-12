@@ -22,8 +22,10 @@
       </button>
     </div>
   <% end %>
-
+oldon
   <nav class="dock font-medium mt1">
+    <%# The way into the admin area, now that its tools are off the home page. %>
+    <%= dock_item "Admin", admin_index_path, icon: "admin", admin: true %>
     <% users_nav(selected: local_assigns[:selected]).each do |item| %>
       <%= dock_item item[:name],
         item[:path],
@@ -33,8 +35,6 @@
         selected: item[:selected],
         **item.slice(:method) %>
     <% end %>
-    <%# The way into the admin area, now that its tools are off the home page. %>
-    <%= dock_item "Admin", admin_index_path, icon: "admin", admin: true %>
     <div>
       <% if signed_in? %>
         <%= render "users/settings_dropdown", local_assigns: { selected: local_assigns[:selected], user: current_user, open: @user == current_user && local_assigns[:selected].to_s.starts_with?("settings") } %>

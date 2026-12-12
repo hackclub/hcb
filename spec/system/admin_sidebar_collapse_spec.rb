@@ -160,10 +160,31 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     find("body").send_keys("`")
     expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
 
-    search = first("input[type=search], input[type=text]")
+    # The sidebar's search lets ` through while it's empty, since it's focused on the homepage's load.
+    search = find("input[data-admin-nav-search-target=input]")
     search.send_keys("`")
-    expect(search.value).to eq("`")
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    find("body").send_keys("`")
     expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
+
+    search.send_keys("a`")
+    expect(search.value).to eq("a`")
+    expect(page).to have_no_css("main.admin-app--sidebar-collapsed")
+  end
+
+  it "focuses the sidebar's search on the admin homepage, unless the sidebar is collapsed" do
+    visit admin_index_path
+    expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
+
+    visit events_admin_index_path
+    expect(page).to have_css("turbo-frame#admin_nav[complete]")
+    expect(page).to have_no_css("input[data-admin-nav-search-target=input]:focus")
+
+    page.driver.set_cookie("admin_sidebar_collapsed", "1")
+    visit admin_index_path
+    expect(page).to have_css("main.admin-app--sidebar-collapsed")
+    expect(page).to have_no_css("input[data-admin-nav-search-target=input]:focus")
+    expect(main[:class]).not_to include("admin-app--sidebar-peek")
   end
 
   it "peeks the collapsed sidebar to focus its search with Shift+/" do
