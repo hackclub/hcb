@@ -1,38 +1,61 @@
 <%# locals: (document:) %>
-<%# The admin redesign's document form: only shared documents reach it (DocumentsController#admin_shell?). %>
-<%= form_with(model: document, local: true, class: "fields flex flex-col gap-4", data: { controller: "new-document" }) do |form| %>
+<%# The admin redesign's document form: only shared documents reach it (DocumentsController#admin_shell?).
+    Also served into the modal on the common documents list (admin/_form_modal_link), so it posts to
+    the whole page rather than the frame. %>
+<%= turbo_frame_tag "document_new" do %>
+<%= form_with(model: document, local: true, class: "fields flex flex-col gap-4", data: { controller: "new-document", turbo_frame: "_top" }) do |form| %>
   <%= form_errors document %>
 
   <%= form.hidden_field :event_id, value: document.event_id || params[:event_id] %>
 
   <section class="card flex flex-col gap-3.5 overflow-visible">
-    <h3 class="eyebrow m-0">Document</h3>
+    <div>
+      <h3 class="eyebrow m-0">Document</h3>
+      <span class="block text-sm muted leading-snug mt-1">
+        Shared with every organization that doesn't have its own documents, under its Documents tab.
+      </span>
+    </div>
 
     <div class="field">
       <%= form.label :file %>
-      <%# Same picker as comment attachments (file_upload_controller.js); picking a file fills in its name. %>
-      <div data-controller="file-upload" data-file-upload-placeholder-value="Choose a file">
-        <%= form.file_field :file, data: { "file-upload-target" => "input", "new-document-target" => "file", action: "change->new-document#fileChanged" } %>
-        <button data-file-upload-target="preview" type="button"></button>
-        <div data-file-upload-target="clear"></div>
-      </div>
+      <%# The whole zone is the file input's label, so clicking it (or dropping a file on it) picks the file. %>
+      <label for="<%= form.field_id(:file) %>"
+             class="relative flex flex-col items-center justify-center gap-1.5 text-center rounded-lg border-2 border-dashed border-gray-200 dark:border-gray-700 px-6 py-8 cursor-pointer transition-colors hover:border-blue focus-within:border-blue data-[dragging]:border-blue data-[dragging]:bg-blue/5"
+             data-new-document-target="dropzone"
+             data-action="dragover->new-document#dragover dragleave->new-document#dragleave drop->new-document#drop">
+        <%= form.file_field :file, required: true, class: "sr-only", data: { "new-document-target" => "file", action: "change->new-document#fileChanged" } %>
+
+        <div class="flex flex-col items-center gap-1.5" data-new-document-target="empty">
+          <%= inline_icon "cloud-upload", size: 36, class: "muted" %>
+          <span class="font-medium">Choose a file <span class="muted font-normal">or drag it here</span></span>
+          <span class="text-sm muted">Up to 25 MB</span>
+        </div>
+
+        <div class="hidden flex-col items-center gap-1.5" data-new-document-target="chosen">
+          <%= inline_icon "docs", size: 36, class: "text-blue" %>
+          <span class="font-medium break-all" data-new-document-target="fileName"></span>
+          <span class="text-sm muted"><span data-new-document-target="fileSize"></span> · <span class="text-blue">Choose another</span></span>
+        </div>
+      </label>
     </div>
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-4 gap-y-3.5">
       <div class="field">
         <%= form.label :name %>
-        <%= form.text_field :name, required: true, data: { "new-document-target" => "name" } %>
+        <%= form.text_field :name, required: true, placeholder: "Fiscal sponsorship agreement", data: { "new-document-target" => "name", action: "input->new-document#nameEdited" } %>
+        <span class="block text-sm muted leading-snug">Filled in from the file's name.</span>
       </div>
 
       <div class="field">
         <%= form.label :category %>
-        <%= form.select :category, options_for_select(Document.categories.keys.map { |k| [k.humanize, k] }, form.object.category), { include_blank: "Select a category" }, required: false %>
+        <%= form.select :category, options_for_select(Document.categories.keys.map { |k| [k.humanize, k] }, form.object.category) %>
       </div>
     </div>
   </section>
 
   <div class="flex flex-wrap items-center gap-3">
     <%= form.submit "Create document", class: "btn bg-success" %>
-    <%= link_to "Cancel", common_documents_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
+    <%= link_to "Cancel", common_documents_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: (turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" }) %>
   </div>
+<% end %>
 <% end %>

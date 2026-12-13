@@ -150,13 +150,14 @@ RSpec.describe DocumentsController, type: :controller do
     expect(page.at_css("[data-controller~='file-upload']")).to be_nil
   end
 
-  it "uploads shared documents with the file upload component inside the admin shell with the flag" do
+  it "uploads shared documents with the drop zone form inside the admin shell with the flag" do
     Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
     get :new
 
     expect(response).to have_http_status(:ok)
     expect(page.at_css("main.admin-app")).to be_present
-    expect(page.at_css("[data-controller~='file-upload'] input[type=file][name='document[file]']")).to be_present
+    expect(page.at_css("[data-controller~='new-document'] input[type=file][name='document[file]']")).to be_present
     expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]", "document[event_id]")
   end
 
