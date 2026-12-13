@@ -75,7 +75,7 @@ class CardGrantsController < ApplicationController
 
   def create
     params[:card_grant][:amount_cents] = Monetize.parse(params[:card_grant][:amount_cents]).cents
-    @card_grant = @event.card_grants.build(params.require(:card_grant).permit(:email, :amount_cents, :expiration_at, :purpose, :one_time_use, :pre_authorization_required, :invite_message, :instructions, :allow_stripe_card, :allow_reimbursement_report).merge(sent_by: current_user))
+    @card_grant = @event.card_grants.build(params.require(:card_grant).permit(:email, :amount_cents, :expiration_at, :purpose, :one_time_use, :pre_authorization_required, :invite_message, :instructions).merge(sent_by: current_user))
 
     authorize @card_grant
 
@@ -293,6 +293,11 @@ class CardGrantsController < ApplicationController
   end
 
   def accept_as_reimbursement
+    if @card_grant.reimbursement_report.present? && (@card_grant.user == current_user || current_user.admin?)
+      authorize @card_grant.reimbursement_report, :show?
+      return redirect_to @card_grant.reimbursement_report, flash: { success: "Opened a reimbursement report for your grant." }
+    end
+
     authorize @card_grant
 
     report = @card_grant.with_lock do

@@ -3,6 +3,7 @@
 <% disabled = !policy(event).update? %>
 
 <%= form_with(model: event, local: true, class: "mb3") do |form| %>
+  <%= form.hidden_field :tab, value: "card_grants" %>
   <%= form_errors event, "organization" %>
   <% if event.card_grant_setting.present? %>
 
@@ -33,43 +34,9 @@
 
         <div class="field field--checkbox flex flex-row items-center justify-between">
           <div>
-            <span style="font-weight: 700">Allow virtual card acceptance by default</span>
+            <span style="font-weight: 700">Allow reimbursement reports for grants</span>
             <p class="h5 muted m-0">
-              Recipients can accept their grant as a virtual card to make purchases directly
-            </p>
-          </div>
-          <div class="field--checkbox--switch" style="flex-shrink:0">
-            <%= card_grant_setting_fields.label :allow_stripe_card do %>
-              <%= card_grant_setting_fields.check_box :allow_stripe_card,
-                disabled:,
-                switch: true %>
-              <span class="slider"></span>
-            <% end %>
-          </div>
-        </div>
-
-        <div class="field field--checkbox flex flex-row items-center justify-between">
-          <div>
-            <span style="font-weight: 700">Allow reimbursement report acceptance by default</span>
-            <p class="h5 muted m-0">
-              Recipients can accept their grant by opening a reimbursement report instead of a virtual card
-            </p>
-          </div>
-          <div class="field--checkbox--switch" style="flex-shrink:0">
-            <%= card_grant_setting_fields.label :allow_reimbursement_report do %>
-              <%= card_grant_setting_fields.check_box :allow_reimbursement_report,
-                disabled:,
-                switch: true %>
-              <span class="slider"></span>
-            <% end %>
-          </div>
-        </div>
-
-        <div class="field field--checkbox flex flex-row items-center justify-between">
-          <div>
-            <span style="font-weight: 700">Enable conversion to reimbursement reports</span>
-            <p class="h5 muted m-0">
-              Allow recipients to convert their card grants into reimbursement reports with a set limit
+              Allow recipients to accept a grant as a reimbursement report instead of a virtual card, or convert an active grant into one later
             </p>
           </div>
           <div class="field--checkbox--switch" style="flex-shrink:0">

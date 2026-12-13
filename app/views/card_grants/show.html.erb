@@ -10,7 +10,7 @@
 <% stripe_card = @card_grant.stripe_card %>
 <%# Once a grant is over there's nothing left to do in order, so the grantee's
     numbered steps give way to plain headings. %>
-<% ended = @card_grant.canceled? || @card_grant.expired? || @card_grant.converted_to_reimbursement? %>
+<% ended = @card_grant.canceled? || @card_grant.expired? || @card_grant.converted_to_reimbursement_report? %>
 <% steps = own && !ended %>
 
 <%= render partial: "card_grants/hero", locals: { card_grant: @card_grant } %>
@@ -35,7 +35,7 @@
 
 <% if awaiting_activation %>
   <%= render partial: "card_grants/invitation", locals: { card_grant: @card_grant } %>
-<% elsif own && (@card_grant.converted_to_reimbursement? || stripe_card.nil?) %>
+<% elsif own && (@card_grant.converted_to_reimbursement_report? || stripe_card.nil?) %>
   <%# The grant ended before (or instead of) the card being used, so the
       spending rules and card details don't apply: just the money trail. %>
   <%= render "card_grants/section_heading", title: "Transactions" %>

@@ -8,7 +8,7 @@ module Maintenance
   class BackfillConvertedCardGrantStatusTask < MaintenanceTasks::Task
     def collection
       CardGrant.canceled
-               .where(id: Reimbursement::Report.where.not(card_grant_id: nil).select(:card_grant_id))
+               .where(id: Reimbursement::Report.with_deleted.where.not(card_grant_id: nil).select(:card_grant_id))
     end
 
     def process(card_grant)

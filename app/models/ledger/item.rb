@@ -612,7 +612,14 @@ class Ledger
         elsif linked_object.source_subledger.present? && linked_object.source_subledger.card_grant.active?
           "Withdrawal from grant to #{linked_object.source_subledger.card_grant.user.name}"
         elsif linked_object.source_subledger.present? && !linked_object.source_subledger.card_grant.active?
-          "Return of funds from #{linked_object.source_subledger.card_grant.expired? ? "expired" : "canceled"} grant to #{linked_object.source_subledger.card_grant.user.name}"
+          reason = if linked_object.source_subledger.card_grant.expired?
+                     "expired"
+                   elsif linked_object.source_subledger.card_grant.converted_to_reimbursement?
+                     "converted"
+                   else
+                     "canceled"
+                   end
+          "Return of funds from #{reason} grant to #{linked_object.source_subledger.card_grant.user.name}"
         else
           "Transfer to #{linked_object.destination_event.name}"
         end
@@ -620,7 +627,14 @@ class Ledger
         if linked_object.source_subledger.present? && linked_object.source_subledger.card_grant.active?
           "Withdrawal from grant to #{linked_object.source_subledger.card_grant.user.name}"
         elsif linked_object.source_subledger.present? && !linked_object.source_subledger.card_grant.active?
-          "Return of funds from #{linked_object.source_subledger.card_grant.expired? ? "expired" : "canceled"} grant to #{linked_object.source_subledger.card_grant.user.name}"
+          reason = if linked_object.source_subledger.card_grant.expired?
+                     "expired"
+                   elsif linked_object.source_subledger.card_grant.converted_to_reimbursement?
+                     "converted"
+                   else
+                     "canceled"
+                   end
+          "Return of funds from #{reason} grant to #{linked_object.source_subledger.card_grant.user.name}"
         elsif linked_object.card_grant.present?
           "Grant to #{linked_object.card_grant.user.name}"
         elsif linked_object.destination_subledger.present?

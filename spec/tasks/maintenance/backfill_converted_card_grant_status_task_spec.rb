@@ -9,10 +9,14 @@ RSpec.describe Maintenance::BackfillConvertedCardGrantStatusTask do
 
   let(:event) { create(:event) }
 
-  it "collects only canceled grants that have a reimbursement report" do
+  it "collects only canceled grants that have a reimbursement report (including soft-deleted reports)" do
     legacy_converted = create(:card_grant, event:).tap do |grant|
       grant.update_column(:status, CardGrant.statuses[:canceled])
       create(:reimbursement_report, event:, user: grant.user, card_grant: grant)
+    end
+    legacy_converted_deleted_report = create(:card_grant, event:).tap do |grant|
+      grant.update_column(:status, CardGrant.statuses[:canceled])
+      create(:reimbursement_report, event:, user: grant.user, card_grant: grant).destroy!
     end
     plain_canceled = create(:card_grant, event:).tap do |grant|
       grant.update_column(:status, CardGrant.statuses[:canceled])
@@ -23,7 +27,7 @@ RSpec.describe Maintenance::BackfillConvertedCardGrantStatusTask do
     end
     active_grant = create(:card_grant, event:)
 
-    expect(described_class.collection).to contain_exactly(legacy_converted)
+    expect(described_class.collection).to contain_exactly(legacy_converted, legacy_converted_deleted_report)
     expect(described_class.collection).not_to include(plain_canceled, already_converted, active_grant)
   end
 

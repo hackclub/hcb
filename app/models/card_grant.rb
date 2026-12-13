@@ -5,8 +5,6 @@
 # Table name: card_grants
 #
 #  id                         :bigint           not null, primary key
-#  allow_reimbursement_report :boolean
-#  allow_stripe_card          :boolean
 #  amount_cents               :integer
 #  banned_categories          :string
 #  banned_merchants           :string
@@ -101,8 +99,6 @@ class CardGrant < ApplicationRecord
   after_create :create_pre_authorization!, if: :pre_authorization_required?
 
   before_validation :create_card_grant_setting, on: :create
-  before_validation :materialize_implicit_acceptance_method, on: :create
-  before_validation :clear_card_only_options, on: :create, unless: :effective_allow_stripe_card
 
   before_validation do
     self.expiration_at ||= default_expiration_at
@@ -139,7 +135,6 @@ class CardGrant < ApplicationRecord
 
   validates_presence_of :amount_cents, :email
   validates :amount_cents, numericality: { greater_than: 0, message: "can't be zero!" }, on: :create, integer_column: true
-  validate :at_least_one_acceptance_method
 
   MAXIMUM_PURPOSE_LENGTH = 30
   validates :purpose, length: { maximum: MAXIMUM_PURPOSE_LENGTH }
@@ -157,6 +152,11 @@ class CardGrant < ApplicationRecord
   scope :accepted, -> { active.not_suspected_fraud.joins(:stripe_card).merge(StripeCard.active) }
   scope :frozen, -> { active.not_suspected_fraud.joins(:stripe_card).merge(StripeCard.where(stripe_status: "inactive")) }
   scope :returned, -> { canceled.where.missing(:reimbursement_report) }
+  scope :converted_to_reimbursement_reports, -> {
+    converted_to_reimbursement.or(
+      canceled.where(id: Reimbursement::Report.with_deleted.where.not(card_grant_id: nil).select(:card_grant_id))
+    )
+  }
 
   # statuses shown in the status filter that each map to their scope
   FILTERABLE_STATES = {
@@ -170,7 +170,9 @@ class CardGrant < ApplicationRecord
   }.freeze
 
   scope :filter_by_state, ->(state) {
-    if FILTERABLE_STATES.key?(state)
+    if state == "converted_to_reimbursement"
+      converted_to_reimbursement_reports
+    elsif FILTERABLE_STATES.key?(state)
       public_send(state)
     else
       all
@@ -188,7 +190,7 @@ class CardGrant < ApplicationRecord
   def state
     if suspected_fraud?
       "error"
-    elsif converted_to_reimbursement?
+    elsif converted_to_reimbursement_report?
       "success"
     elsif canceled? || expired?
       "muted"
@@ -204,7 +206,7 @@ class CardGrant < ApplicationRecord
   def state_text
     if suspected_fraud?
       "Fraudulent"
-    elsif converted_to_reimbursement?
+    elsif converted_to_reimbursement_report?
       "Converted to reimbursement"
     elsif canceled?
       "Returned"
@@ -228,18 +230,14 @@ class CardGrant < ApplicationRecord
     :muted
   end
 
-  # An unset (NULL) acceptance method inherits the event-level default, mirroring
-  # how merchant/category locks fall back to the setting.
-  def effective_allow_stripe_card
-    return allow_stripe_card unless allow_stripe_card.nil?
-    return setting.allow_stripe_card unless setting.nil?
-
-    CardGrantSetting.column_defaults["allow_stripe_card"]
+  # Covers both grants converted under the dedicated status and historical
+  # `canceled` rows until Maintenance::BackfillConvertedCardGrantStatusTask runs.
+  def converted_to_reimbursement_report?
+    converted_to_reimbursement? || (canceled? && reimbursement_report.present?)
   end
 
-  def effective_allow_reimbursement_report
-    return allow_reimbursement_report unless allow_reimbursement_report.nil?
-    return setting.allow_reimbursement_report unless setting.nil?
+  def allows_reimbursement_acceptance?
+    return setting.reimbursement_conversions_enabled? unless setting.nil?
 
     CardGrantSetting.column_defaults["reimbursement_conversions_enabled"]
   end
@@ -431,12 +429,15 @@ class CardGrant < ApplicationRecord
 
       mark_converted_to_reimbursement!
 
+      default_subject = stripe_card.present? ? "previously issued card grant" : "grant"
+
       event.reimbursement_reports.create!(
         user:,
-        report_name: "Reimbursement for #{purpose.presence || "previously issued card grant"}",
+        report_name: "Reimbursement for #{purpose.presence || default_subject}",
         maximum_amount_cents:,
         inviter: sent_by,
-        card_grant: self
+        card_grant: self,
+        skip_invitation_email: accepted_by == user
       )
     end
 
@@ -489,31 +490,8 @@ class CardGrant < ApplicationRecord
     end
   end
 
-  # If one acceptance method is explicitly disabled while the other is left NULL
-  # (inheriting from the event setting), materialize the inherited value so a
-  # later event-setting toggle can't strand this pending grant with neither method.
-  def materialize_implicit_acceptance_method
-    if allow_stripe_card == false && allow_reimbursement_report.nil?
-      self.allow_reimbursement_report = effective_allow_reimbursement_report
-    elsif allow_reimbursement_report == false && allow_stripe_card.nil?
-      self.allow_stripe_card = effective_allow_stripe_card
-    end
-  end
-
-  # One-time use and pre-authorization only apply to virtual cards.
-  def clear_card_only_options
-    self.one_time_use = false
-    self.pre_authorization_required = false
-  end
-
   def return_remaining_balance!(requested_by:, reason:)
     zero!(custom_memo: "Returning #{reason} grant to #{user.name}", requested_by:) if balance > 0
-  end
-
-  def at_least_one_acceptance_method
-    unless effective_allow_stripe_card || effective_allow_reimbursement_report
-      errors.add(:base, "At least one acceptance method (virtual card or reimbursement report) must be enabled")
-    end
   end
 
 end

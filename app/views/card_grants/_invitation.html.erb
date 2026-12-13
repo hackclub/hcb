@@ -1,9 +1,9 @@
 <%# locals: (card_grant:) %>
 <%# herb:slots client %>
-<%# herb:state (accepted_card_terms: false) %>
+<%# herb:state (selected_method: "") %>
 
 <% if card_grant.pending_invite? %>
-  <% if card_grant.effective_allow_stripe_card && card_grant.effective_allow_reimbursement_report %>
+  <% if card_grant.allows_reimbursement_acceptance? %>
     <div class="grant-section-row">
       <h2 class="grant-section">Accept your grant</h2>
       <%= link_to "https://grants.help.hcb.hackclub.com/en/articles/15410293-i-got-a-card-grant-how-do-i-use-it", target: "_blank", rel: "noopener", class: "flex items-center shrink-0 no-underline" do %>
@@ -12,46 +12,81 @@
       <% end %>
     </div>
     <p class="muted mt-0 mb-3">
-      Agree to the pledges below, then choose <strong>one</strong> way to redeem your grant<% if card_grant.purpose.present? %> for "<strong><%= card_grant.purpose %></strong>"<% end %>.
+      Choose <strong>one</strong> way to redeem your grant<% if card_grant.purpose.present? %> for "<strong><%= card_grant.purpose %></strong>"<% end %>, then agree to the pledges below.
     </p>
 
-    <%= form_with url: accept_as_reimbursement_card_grant_path(card_grant), class: "card grant-pledge" do |form| %>
-      <%= render "card_grants/terms", card_grant:, form: %>
-
-      <div class="p-5 flex flex-col md:flex-row gap-4 border-top">
-        <div class="card card--sunken flex-1 flex flex-col m-0">
-          <h3 class="mt-0 mb-1">Virtual card</h3>
-          <p class="mt-0 mb-2">Spend right away with a virtual debit card, online or in person with digital wallets.</p>
-          <ul class="h5 muted mt-0 mb-3 pl-4">
+    <%= form_with url: activate_card_grant_path(card_grant), class: "card grant-pledge" do |form| %>
+      <div class="grant-choice__grid" role="radiogroup" aria-label="How would you like to accept this grant?">
+        <label class="grant-choice__option">
+          <div class="grant-choice__header">
+            <span class="grant-choice__title">
+              <%= inline_icon "card", size: 22 %>
+              Virtual card
+            </span>
+            <%= form.radio_button :acceptance_method, "card", data: { herb_set: "selected_method=$value" } %>
+          </div>
+          <p class="grant-choice__desc">
+            Spend right away with a virtual debit card, online or in person with digital wallets.
+          </p>
+          <ul class="grant-choice__list">
             <li>Best if you haven't paid yet</li>
             <li>Works with Apple&nbsp;Pay and Google&nbsp;Pay</li>
           </ul>
-          <div class="field field--checkbox mb-2 mt-auto">
-            <%= form.check_box :terms, data: { herb_set: "accepted_card_terms=$value" } %>
-            <%= form.label :terms do %>
-              I agree to the <%= link_to "Card Issuing Terms", "https://stripe.com/legal/issuing/celtic-authorized-user-terms", target: :_blank, rel: "noopener" %>
-            <% end %>
-          </div>
-          <button type="submit" class="btn bg-success w-full" formaction="<%= activate_card_grant_path(card_grant) %>" disabled="<%= !accepted_card_terms %>">
-            Get a virtual card
-          </button>
-        </div>
+        </label>
 
-        <div class="card card--sunken flex-1 flex flex-col m-0">
-          <h3 class="mt-0 mb-1">Reimbursement</h3>
-          <p class="mt-0 mb-2">Already paid out of pocket? Reimburse yourself up to <%= render_money card_grant.amount %>.</p>
-          <ul class="h5 muted mt-0 mb-3 pl-4">
-            <li>Best if you've already spent your own money</li>
-            <li>Paid to your bank account (supported countries only)</li>
+        <label class="grant-choice__option">
+          <div class="grant-choice__header">
+            <span class="grant-choice__title">
+              <%= inline_icon "reimbursement", size: 22 %>
+              Reimbursement
+            </span>
+            <%= form.radio_button :acceptance_method, "reimbursement", data: { herb_set: "selected_method=$value" } %>
+          </div>
+          <p class="grant-choice__desc">
+            Reimburse yourself up to <%= render_money card_grant.amount %> to your bank account (supported countries only).
+          </p>
+          <ul class="grant-choice__list">
+            <li>Best if you've already paid out of pocket</li>
+            <li>One report for the full grant — replaces the virtual card</li>
           </ul>
-          <button type="submit" class="btn btn--primary w-full mt-auto">
-            Open a reimbursement
-          </button>
-        </div>
+        </label>
+      </div>
+
+      <%= render "card_grants/terms", card_grant:, form: %>
+
+      <fieldset class="contents" hidden="<%= selected_method != "card" %>" disabled="<%= selected_method != "card" %>">
+        <%= form.label :terms, class: "grant-pledge__row grant-pledge__row--bordered" do %>
+          <%= form.check_box :terms, required: true %>
+          <span>
+            I agree to the <%= link_to "Card Issuing Terms", "https://stripe.com/legal/issuing/celtic-authorized-user-terms", target: :_blank, rel: "noopener" %>
+          </span>
+        <% end %>
+      </fieldset>
+
+      <div class="grant-pledge__footer">
+        <p class="m-0 muted" hidden="<%= selected_method != "" %>">
+          Pick one option above — you can only redeem a grant one way.
+        </p>
+        <p class="m-0 muted" hidden="<%= selected_method != "card" %>">
+          Your virtual card is ready to use as soon as you activate it.
+        </p>
+        <p class="m-0 muted" hidden="<%= selected_method != "reimbursement" %>">
+          This permanently opens a reimbursement report instead of a virtual card.
+        </p>
+
+        <button type="button" class="btn" disabled hidden="<%= selected_method != "" %>">
+          Select an option to continue
+        </button>
+        <button type="submit" class="btn bg-success" formaction="<%= activate_card_grant_path(card_grant) %>" hidden="<%= selected_method != "card" %>" disabled="<%= selected_method != "card" %>">
+          Get a virtual card
+        </button>
+        <button type="submit" class="btn bg-success" formaction="<%= accept_as_reimbursement_card_grant_path(card_grant) %>" hidden="<%= selected_method != "reimbursement" %>" disabled="<%= selected_method != "reimbursement" %>" data-turbo-confirm="Are you sure? Opening a reimbursement report permanently replaces your virtual card option — you'll need to submit all receipts for this grant in one report.">
+          Open a reimbursement
+        </button>
       </div>
     <% end %>
 
-  <% elsif card_grant.effective_allow_stripe_card %>
+  <% else %>
     <%# Only virtual card allowed %>
     <div class="grant-section-row">
       <h2 class="grant-section">Activate your grant card</h2>
@@ -70,25 +105,6 @@
       <div class="grant-pledge__footer">
         <p class="m-0 muted">Your virtual card is ready to use as soon as you activate it.</p>
         <%= form.submit "Start spending", class: "btn bg-success" %>
-      </div>
-    <% end %>
-
-  <% elsif card_grant.effective_allow_reimbursement_report %>
-    <%# Only reimbursement allowed %>
-    <div class="grant-section-row">
-      <h2 class="grant-section">Open a reimbursement report</h2>
-    </div>
-    <p class="muted mt-0 mb-3">
-      If you have a bank account in a supported country, reimburse yourself up to <%= render_money card_grant.amount %>.
-      Make your purchases and submit receipts to get reimbursed.
-    </p>
-
-    <%= form_with url: accept_as_reimbursement_card_grant_path(card_grant), class: "card grant-pledge" do |form| %>
-      <%= render "card_grants/terms", card_grant:, form: %>
-
-      <div class="grant-pledge__footer">
-        <p class="m-0 muted">You'll be taken straight to your reimbursement report to upload receipts.</p>
-        <%= form.submit "Open a reimbursement", class: "btn bg-success" %>
       </div>
     <% end %>
   <% end %>

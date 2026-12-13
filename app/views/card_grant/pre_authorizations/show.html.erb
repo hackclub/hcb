@@ -22,8 +22,13 @@
 
 <% if @pre_authorization.authorized? %>
   <%= render "application/callout", type: "success", title: "Your card grant has been approved!" do %>
-    <p class="m-0">You're all set — your card is ready to spend.</p>
-    <%= link_to "View card details", card_grant_path(@card_grant), class: "btn bg-success mt-3" %>
+    <% if @card_grant.pending_invite? && @card_grant.allows_reimbursement_acceptance? %>
+      <p class="m-0">You're all set — you can now accept your grant.</p>
+      <%= link_to "Accept your grant", card_grant_path(@card_grant), class: "btn bg-success mt-3" %>
+    <% else %>
+      <p class="m-0">You're all set — your card is ready to spend.</p>
+      <%= link_to "View card details", card_grant_path(@card_grant), class: "btn bg-success mt-3" %>
+    <% end %>
   <% end %>
 <% end %>
 

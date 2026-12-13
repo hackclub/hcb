@@ -1,6 +1,3 @@
-<%# locals: (card_grant:, initial_allow_stripe_card: card_grant.effective_allow_stripe_card) %>
-<%# herb:slots client %>
-<%# herb:state (selected_allow_stripe_card: initial_allow_stripe_card) %>
 <% disabled = !policy(card_grant).create? %>
 
 <%= form_with model: [@event, card_grant], data: { turbo_frame: "_top" } do |form| %>
@@ -30,51 +27,24 @@
       </div>
 
       <div class="field">
-        <label class="bold mb-1 block">Acceptance methods</label>
-        <p class="h5 muted mt-0 mb-2">Choose how the recipient can accept this grant. You can enable one or both.</p>
-        <div class="flex flex-col gap-2">
-          <div>
-            <%= form.label :allow_stripe_card, class: "flex gap-2 items-center" do %>
-              <%= form.check_box :allow_stripe_card, disabled:, checked: card_grant.effective_allow_stripe_card, data: { herb_set: "selected_allow_stripe_card=$value" } %>
-              Allow virtual card
-            <% end %>
-            <p class="h5 muted mt-0 mb-0 pl-6">
-              Best if they haven't paid yet—works right away online and with Apple/Google Pay, and enforces your merchant, one-time-use, and pre-authorization controls.
-            </p>
-          </div>
-          <div>
-            <%= form.label :allow_reimbursement_report, class: "flex gap-2 items-center" do %>
-              <%= form.check_box :allow_reimbursement_report, disabled:, checked: card_grant.effective_allow_reimbursement_report %>
-              Allow reimbursement report
-            <% end %>
-            <p class="h5 muted mt-0 mb-0 pl-6">
-              Best if they already paid out of pocket or can't use a card—requires receipt review, a bank account in a supported country, and doesn't enforce card merchant locks.
-            </p>
-          </div>
-        </div>
+        <%= form.label :one_time_use, class: "flex gap-2 items-center" do %>
+          <%= form.check_box :one_time_use, disabled: %>
+          One time use?
+          <span class="info tooltipped tooltipped--e h-5" aria-label="Card will freeze after the first charge">
+            <%= inline_icon "info", size: 20 %>
+          </span>
+        <% end %>
       </div>
 
-      <fieldset class="contents" hidden="<%= !selected_allow_stripe_card %>" disabled="<%= !selected_allow_stripe_card %>">
-        <div class="field">
-          <%= form.label :one_time_use, class: "flex gap-2 items-center" do %>
-            <%= form.check_box :one_time_use, disabled: %>
-            One time use?
-            <span class="info tooltipped tooltipped--e h-5" aria-label="Card will freeze after the first charge">
-              <%= inline_icon "info", size: 20 %>
-            </span>
-          <% end %>
-        </div>
-
-        <div class="field">
-          <%= form.label :pre_authorization_required, class: "flex gap-2 items-center" do %>
-            <%= form.check_box :pre_authorization_required, disabled: %>
-            Require pre-authorization?
-            <span class="info tooltipped tooltipped--e h-5" aria-label="Recipient will submit documentation of their purchase before activation, which will be compared with the grant's purpose and flagged if it is potentially fraudulent">
-              <%= inline_icon "info", size: 20 %>
-            </span>
-          <% end %>
-        </div>
-      </fieldset>
+      <div class="field">
+        <%= form.label :pre_authorization_required, class: "flex gap-2 items-center" do %>
+          <%= form.check_box :pre_authorization_required, disabled: %>
+          Require pre-authorization?
+          <span class="info tooltipped tooltipped--e h-5" aria-label="Recipient will submit documentation of their purchase before activation, which will be compared with the grant's purpose and flagged if it is potentially fraudulent">
+            <%= inline_icon "info", size: 20 %>
+          </span>
+        <% end %>
+      </div>
     </div>
 
     <div class="bg-muted self-stretch" style="width: 1px;"></div>

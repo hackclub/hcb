@@ -42,7 +42,7 @@ class CardGrantPolicy < ApplicationPolicy
   end
 
   def activate?
-    (user&.admin? || (cardholder? && authorized_to_activate?)) && record.active? && record.effective_allow_stripe_card
+    (user&.admin? || (cardholder? && authorized_to_activate?)) && record.active?
   end
 
   def cancel?
@@ -55,7 +55,7 @@ class CardGrantPolicy < ApplicationPolicy
 
   def accept_as_reimbursement?
     (user&.admin? || (cardholder? && authorized_to_activate?)) &&
-      record.active? && record.stripe_card_id.nil? && record.effective_allow_reimbursement_report
+      record.active? && record.stripe_card_id.nil? && record.allows_reimbursement_acceptance?
   end
 
   def toggle_one_time_use?

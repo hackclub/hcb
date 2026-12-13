@@ -11,12 +11,12 @@
 <%# The support modal is only on the page for these viewers. %>
 <% contactable = own || organizer_signed_in?(as: :member) %>
 
-<% changed_by = if card_grant.converted_to_reimbursement?
+<% changed_by = if card_grant.converted_to_reimbursement_report?
                   card_grant.last_user_change_to(status: :converted_to_reimbursement) || card_grant.last_user_change_to(status: :canceled)
                 elsif card_grant.canceled?
                   card_grant.last_user_change_to(status: :canceled)
                 end %>
-<% changed_at = if card_grant.converted_to_reimbursement?
+<% changed_at = if card_grant.converted_to_reimbursement_report?
                   card_grant.last_time_change_to(status: :converted_to_reimbursement) || card_grant.last_time_change_to(status: :canceled)
                 elsif card_grant.canceled?
                   card_grant.last_time_change_to(status: :canceled)
@@ -26,7 +26,7 @@
   <% if changed_at %><span class="tooltipped tooltipped--n" aria-label="<%= changed_at.to_formatted_s(:long) %>"><%= time_ago_in_words changed_at %> ago</span><% end %>
 <% end %>
 
-<% if card_grant.converted_to_reimbursement? %>
+<% if card_grant.converted_to_reimbursement_report? %>
   <%= render "application/callout", type: "info", icon: "attachment", title: "This grant was converted into a reimbursement report" do %>
     <p class="m-0">
       Converted<% if changed_when_by.present? %> <%= changed_when_by %><% end %>.
@@ -71,13 +71,11 @@
   <% end %>
 
 <% elsif card_grant.pending_invite? && !own %>
-  <% waiting_title = card_grant.effective_allow_reimbursement_report ? "Waiting for #{card_grant.user.name} to accept this grant" : "Waiting for #{card_grant.user.name} to activate this grant" %>
+  <% waiting_title = card_grant.allows_reimbursement_acceptance? ? "Waiting for #{card_grant.user.name} to accept this grant" : "Waiting for #{card_grant.user.name} to activate this grant" %>
   <%= render "application/callout", type: "info", icon: "email", title: waiting_title do %>
     <p class="m-0">
-      <% if card_grant.effective_allow_stripe_card && card_grant.effective_allow_reimbursement_report %>
+      <% if card_grant.allows_reimbursement_acceptance? %>
         We emailed an invitation to <%= card_grant.email %>. They can accept it as a virtual card or open a reimbursement report.
-      <% elsif card_grant.effective_allow_reimbursement_report %>
-        We emailed an invitation to <%= card_grant.email %>. They can open a reimbursement report once they accept it.
       <% else %>
         We emailed an invitation to <%= card_grant.email %>. The virtual card is issued as soon as they accept it, and nothing can be spent until then.
       <% end %>
