@@ -48,6 +48,14 @@ RSpec.describe PopoverHelper, type: :helper do
       expect(data[:popover_subtitle_url]).to eq(event_path(event))
     end
 
+    it "points an invoice at its numeric id, not its slug, since invoice_process can't find by slug" do
+      invoice = Invoice.new(id: 7, item_amount: 12_345, slug: "some-sponsor-sponsorship-open")
+
+      data = helper.admin_process_popover_data(invoice)
+
+      expect(data[:popover_src]).to eq(invoice_process_admin_path(7))
+    end
+
     it "returns nothing for a record with no process screen" do
       expect(helper.admin_process_popover_data(Event.new(id: 1))).to eq({})
     end
