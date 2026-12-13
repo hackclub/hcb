@@ -1,11 +1,36 @@
 # frozen_string_literal: true
 
 # Moving what's still in flight from one legal entity onto another, for the
-# controllers that replace legal entities.
+# controllers (and MoveManagedLegalEntityTaxFormsTask) that link or replace
+# legal entities.
 module MigratesLegalEntityPayees
   extend ActiveSupport::Concern
 
   private
+
+  # Links a managed entity to the entity it takes its tax information from,
+  # and returns the managed entity that ends up linked. Linking gives it that
+  # entity's type, which decides whether its payments need a tax form; payments
+  # that already went out keep the type they were sent under (LegalEntity
+  # won't change its type once it has any), so a managed entity with sent
+  # payments whose type would change is replaced instead of linked in place.
+  def link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity:)
+    unless managed_le.entity_type != tax_legal_entity.entity_type && managed_le.payments.successful_or_sent.exists?
+      managed_le.link_tax_legal_entity!(tax_legal_entity)
+      return managed_le
+    end
+
+    # Replacing skips the link's own validations on the old entity, so the
+    # one about its TIN is checked here: it can't be traded for another.
+    if managed_le.tin_hash.present? && managed_le.tin_hash != tax_legal_entity.tin_hash
+      managed_le.errors.add(:tax_legal_entity, "has a different TIN than this legal entity")
+      raise ActiveRecord::RecordInvalid, managed_le
+    end
+
+    ActiveRecord::Base.transaction do
+      replace_managed_legal_entity!(managed_le, tax_legal_entity:)
+    end
+  end
 
   # A managed entity's link to the entity it takes its tax information from is
   # fixed, so pointing it somewhere else means replacing it: the old managed

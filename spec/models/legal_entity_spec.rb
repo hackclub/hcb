@@ -235,6 +235,31 @@ RSpec.describe LegalEntity, type: :model do
     end
   end
 
+  describe "entity type changes" do
+    let(:event) { create(:event) }
+    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+    let!(:payee) { create(:payee, event:, legal_entity: managed) }
+
+    before { allow(PaymentMailer).to receive(:with).and_return(double.as_null_object) }
+
+    it "refuses to change the type once a payment has gone out under it" do
+      create(:payment, payee:).update_columns(aasm_state: "sent", sent_at: Time.current)
+
+      managed.entity_type = :corporation
+
+      expect(managed).not_to be_valid
+      expect(managed.errors[:entity_type]).to include("can't change once payments have gone out under it")
+    end
+
+    it "allows changing the type while every payment is still pending" do
+      create(:payment, payee:)
+
+      managed.entity_type = :corporation
+
+      expect(managed).to be_valid
+    end
+  end
+
   describe "linking a managed legal entity to a tax legal entity" do
     let(:user) { create(:user) }
     let(:target) { user.personal_legal_entity }

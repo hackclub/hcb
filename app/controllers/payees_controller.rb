@@ -2,6 +2,7 @@
 
 class PayeesController < ApplicationController
   include SetEvent
+  include MigratesLegalEntityPayees
 
   before_action :set_event, only: [:index, :create, :update, :archive, :check_email]
   before_action :set_payee, only: [:choose_legal_entity, :set_legal_entity, :link_tax_legal_entity]
@@ -145,11 +146,11 @@ class PayeesController < ApplicationController
       return
     end
 
-    managed_le.link_tax_legal_entity!(le)
+    linked_le = link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity: le)
 
     flash[:success] = "Payments from #{@payee.event.name} will now go to #{le.person? ? "you" : le.name}"
 
-    redirect_to legal_entity_path(managed_le)
+    redirect_to legal_entity_path(linked_le)
   rescue ActiveRecord::RecordInvalid => e
     flash[:error] = e.record.errors.full_messages.to_sentence
     redirect_to choose_legal_entity_payee_path(@payee)

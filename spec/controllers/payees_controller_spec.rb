@@ -244,6 +244,33 @@ RSpec.describe PayeesController do
         expect(response).to redirect_to(legal_entity_path(managed))
       end
 
+      context "when a payment already went out under the managed entity" do
+        let!(:sent) { create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) } }
+
+        it "replaces it with a linked one when its type would change" do
+          business = create(:legal_entity, :business, name: "Acme", users: [user])
+
+          post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+          replacement = business.linked_managed_legal_entities.sole
+          expect(response).to redirect_to(legal_entity_path(replacement))
+          expect(managed.reload).to be_archived
+          expect(managed).to have_attributes(entity_type: "person", tax_legal_entity: nil)
+          expect(replacement).to have_attributes(entity_type: "business", managing_event: event, archived_at: nil)
+          # Sent under the old type, so it stays there; the pending one moves.
+          expect(sent.reload.legal_entity).to eq(managed)
+          expect(Payment.find_by!(purpose: "Stickers for the hackathon").legal_entity).to eq(replacement)
+        end
+
+        it "links it in place when its type stays the same" do
+          post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+
+          expect(response).to redirect_to(legal_entity_path(managed))
+          expect(managed.reload.tax_legal_entity).to eq(user.personal_legal_entity)
+          expect(managed).not_to be_archived
+        end
+      end
+
       it "refuses an entity that isn't the recipient's" do
         stranger_le = create(:user).personal_legal_entity
 

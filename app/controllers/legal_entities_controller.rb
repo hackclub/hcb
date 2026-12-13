@@ -116,10 +116,12 @@ class LegalEntitiesController < ApplicationController
         return
       end
 
+      linked_le = nil
+
       begin
         ActiveRecord::Base.transaction do
           le.save!
-          payee.legal_entity.link_tax_legal_entity!(le)
+          linked_le = link_or_replace_managed_legal_entity!(payee.legal_entity, tax_legal_entity: le)
         end
       rescue ActiveRecord::RecordInvalid => e
         flash[:error] = e.record.errors.full_messages.to_sentence
@@ -128,7 +130,7 @@ class LegalEntitiesController < ApplicationController
       end
 
       flash[:success] = "Payments from #{payee.event.name} will now go to #{le.name}"
-      redirect_to legal_entity_path(payee.legal_entity)
+      redirect_to legal_entity_path(linked_le)
       return
     end
 

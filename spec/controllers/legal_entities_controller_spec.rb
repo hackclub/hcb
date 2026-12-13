@@ -186,5 +186,23 @@ RSpec.describe LegalEntitiesController do
       expect(payee.reload.legal_entity).to eq(managed)
       expect(response).to redirect_to(legal_entity_path(managed))
     end
+
+    it "replaces the managed entity with a linked one when payments already went out under its type" do
+      sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+      # A corporation needs no tax form, so the pending payment can go out.
+      allow_any_instance_of(Payment).to receive(:create_payment_attempt!)
+
+      post :create, params: { name: "Acme Inc.", entity_type: "corporation", payee_id: payee.id }
+
+      business = LegalEntity.find_by!(name: "Acme Inc.")
+      replacement = business.linked_managed_legal_entities.sole
+
+      expect(response).to redirect_to(legal_entity_path(replacement))
+      expect(managed.reload).to be_archived
+      expect(managed).to have_attributes(entity_type: "person", tax_legal_entity: nil)
+      expect(replacement.entity_type).to eq("corporation")
+      expect(sent.reload.legal_entity).to eq(managed)
+      expect(sent.requires_tax_form).to be(true)
+    end
   end
 end

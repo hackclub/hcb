@@ -24,6 +24,10 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
     managed.reload
   end
 
+  def sent_payment
+    create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+  end
+
   it "moves the recipient's form to their entity with the same TIN and links the managed entity to it" do
     personal
     form = form_on(managed, :completed, tin_hash: "abc")
@@ -60,7 +64,8 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
       expect(managed.entity_type).to eq("person")
     end
 
-    it "leaves an archived managed entity whose type would change as it is" do
+    it "leaves an archived managed entity with sent payments whose type would change as it is" do
+      sent_payment
       managed.archive!
       personal
       form = form_on(managed, :completed, tin_hash: "abc", entity_type: :person)
@@ -70,6 +75,37 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
       expect(form.reload.legal_entity).to eq(managed)
       expect(managed.tax_legal_entity).to be_nil
       expect(managed.entity_type).to eq("business")
+    end
+
+    it "links an archived managed entity whose type would change when none of its payments went out" do
+      managed.archive!
+      personal
+      form = form_on(managed, :completed, tin_hash: "abc", entity_type: :person)
+
+      process
+
+      expect(form.reload.legal_entity).to eq(personal)
+      expect(managed.tax_legal_entity).to eq(personal)
+      expect(managed.entity_type).to eq("person")
+    end
+
+    it "replaces an active managed entity with sent payments whose type would change" do
+      sent = sent_payment
+      requires_tax_form = sent.requires_tax_form
+      pending = create(:payment, payee:)
+      personal
+      form = form_on(managed, :completed, tin_hash: "abc", entity_type: :person)
+
+      process
+
+      replacement = personal.linked_managed_legal_entities.sole
+      expect(form.reload.legal_entity).to eq(personal)
+      expect(managed).to be_archived
+      expect(managed).to have_attributes(entity_type: "business", tax_legal_entity: nil)
+      expect(replacement).to have_attributes(entity_type: "person", managing_event: event, archived_at: nil)
+      expect(sent.reload.legal_entity).to eq(managed)
+      expect(sent.requires_tax_form).to eq(requires_tax_form)
+      expect(pending.reload.legal_entity).to eq(replacement)
     end
   end
 
@@ -162,6 +198,7 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
 
   it "rolls back a user it created when the managed entity can't be linked" do
     payee.update_columns(email: "new-recipient@example.com")
+    sent_payment
     managed.archive!
     form_on(managed, :completed, tin_hash: "abc", entity_type: :business)
 
@@ -170,6 +207,7 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
 
   it "rolls back entities it created when the managed entity can't be linked" do
     managed.update!(entity_type: :business)
+    sent_payment
     managed.archive!
     form_on(managed, :completed, tin_hash: "abc", entity_type: :corporation)
 

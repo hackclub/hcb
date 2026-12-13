@@ -80,6 +80,7 @@ class LegalEntity < ApplicationRecord
   validate :tax_legal_entity_cannot_change, on: :update
   validate :tax_legal_entity_constraints, if: -> { tax_legal_entity_id.present? && (tax_legal_entity_id_changed? || entity_type_changed? || tin_hash_changed?) }
   validate :entity_type_matches_linked_managed_legal_entities, on: :update, if: :entity_type_changed?
+  validate :entity_type_cannot_change_after_payments_sent, on: :update, if: :entity_type_changed?
 
   delegate :address_city, :address_country, :address_line1, :address_postal_code, :address_state, to: :tax_address_form, allow_nil: true
 
@@ -333,6 +334,16 @@ class LegalEntity < ApplicationRecord
   def tax_legal_entity_cannot_change
     if tax_legal_entity_id_changed? && tax_legal_entity_id_was.present?
       errors.add(:tax_legal_entity, "cannot change once set")
+    end
+  end
+
+  # Whether a payment needs a tax form depends on the type of the entity it's
+  # paid through, so payments that already went out keep the type they were
+  # sent under. A managed entity that has to take another type is replaced
+  # instead (see MigratesLegalEntityPayees#link_or_replace_managed_legal_entity!).
+  def entity_type_cannot_change_after_payments_sent
+    if payments.successful_or_sent.exists?
+      errors.add(:entity_type, "can't change once payments have gone out under it")
     end
   end
 
