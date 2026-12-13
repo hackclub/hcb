@@ -24,6 +24,7 @@
 #  referrer                             :text
 #  status                               :string
 #  stripe_client_secret                 :string
+#  stripe_dispute_status                :string
 #  tax_deductible                       :boolean          default(TRUE), not null
 #  url_hash                             :string
 #  user_agent                           :text
@@ -73,6 +74,8 @@ class Donation < ApplicationRecord
 
   include HasStripeDashboardUrl
   has_stripe_dashboard_url "payments", :stripe_payment_intent_id
+
+  include ChargeDisputable
 
   include PublicActivity::Model
   tracked owner: proc{ |controller, record| controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: []
@@ -169,6 +172,8 @@ class Donation < ApplicationRecord
   end
 
   def state
+    return :warning if dispute_open?
+    return :error if dispute_lost?
     return :success if deposited? || in_transit?
     return :warning if refunded?
     return :error if failed?
@@ -177,6 +182,8 @@ class Donation < ApplicationRecord
   end
 
   def state_text
+    return "Disputed" if dispute_open?
+    return "Dispute lost" if dispute_lost?
     return "Deposited" if deposited? || in_transit?
     return "Refunded" if refunded?
     return "Failed" if failed?
@@ -185,6 +192,7 @@ class Donation < ApplicationRecord
   end
 
   def state_icon
+    return if dispute_open? || dispute_lost?
     return "checkmark" if deposited? || in_transit?
   end
 

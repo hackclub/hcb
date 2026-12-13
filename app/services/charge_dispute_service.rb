@@ -19,18 +19,22 @@ class ChargeDisputeService
   end
 
   def withdraw
-    return unless payment
+    return notify_ops("find the payment it's on, and take the disputed amount from its organization") unless payment
 
+    record_status
     payment.canonical_pending_transactions.each { |cpt| cpt.update(fronted: false) }
 
-    return unless usd?
+    return unless usd?("take the disputed amount from the organization")
     return if topup(:withdrawal)
 
     create_topup(:withdrawal, amount_cents: @dispute[:amount], description: "Dispute of #{payment_name}")
   end
 
   def reinstate
-    return unless payment && usd?
+    return unless payment
+
+    record_status
+    return unless usd?("pay the disputed amount back to the organization")
     # Only pay back what was withdrawn here, not disputes ops handled by hand
     return unless topup(:withdrawal)
     return Rails.error.unexpected("Dispute #{@dispute[:id]} had its funds reinstated without a win") unless @dispute[:status] == "won"
@@ -47,8 +51,11 @@ class ChargeDisputeService
   end
 
   def charge_fee_if_lost
+    return unless payment
+
+    record_status
     return unless @dispute[:status] == "lost"
-    return unless payment && usd?
+    return unless usd?("charge the organization the dispute fee")
     return unless topup(:withdrawal)
     return if topup(:fee)
 
@@ -73,11 +80,28 @@ class ChargeDisputeService
     "#{payment.class.name.downcase} #{payment.id}"
   end
 
-  def usd?
+  def usd?(manual_step)
     return true if @dispute[:currency] == "usd"
 
+    notify_ops(manual_step)
     Rails.error.unexpected("Charge dispute #{@dispute[:id]} isn't in USD, so it must be handled manually")
     false
+  end
+
+  def record_status
+    return if payment.stripe_dispute_status.in?(%w[won lost]) && !@dispute[:status].in?(%w[won lost])
+
+    payment.update!(stripe_dispute_status: @dispute[:status])
+  end
+
+  def notify_ops(manual_step)
+    AdminMailer.with(
+      dispute_id: @dispute[:id],
+      amount_cents: @dispute[:amount],
+      currency: @dispute[:currency],
+      payment:,
+      manual_step:
+    ).charge_dispute_needs_attention.deliver_later
   end
 
   def topup(purpose)

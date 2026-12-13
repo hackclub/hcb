@@ -147,11 +147,30 @@ class Ledger
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
 
+    def dispute_status
+      return :dispute_open if linked_object.try(:dispute_open?)
+
+      :dispute_lost if linked_object.try(:dispute_lost?)
+    end
+
+    def show_status?
+      !settled? || dispute_status.present?
+    end
+
     def status_text
-      status.humanize
+      case dispute_status
+      when :dispute_open then "Disputed"
+      when :dispute_lost then "Dispute lost"
+      else status.humanize
+      end
     end
 
     def status_css
+      case dispute_status
+      when :dispute_open then return "badge m-0 pr-[6px] bg-warning"
+      when :dispute_lost then return "badge m-0 pr-[6px] bg-error"
+      end
+
       case status.to_sym
       when :pending
         "bg-transparent border border-dashed border-muted m0"
