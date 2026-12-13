@@ -81,4 +81,87 @@ RSpec.describe Wire, type: :model do
       expect(transfer.errors[:ledger]).to include("must exist")
     end
   end
+
+  describe "small wire fees" do
+    # Admins may create wires under the minimum, like ops does.
+    let(:admin) { create(:user, :make_admin) }
+    let(:clearinghouse) { create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING) }
+    let(:report_event) { create(:event) }
+
+    before do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+    end
+
+    def reimbursement_wire(report_event:, amount_cents: 100_00)
+      wire = create(:wire, :pending, event: clearinghouse, amount_cents:, user: admin)
+      report = create(:reimbursement_report, event: report_event)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents:, aasm_state: :sent, wire:)
+      wire.reload
+    end
+
+    describe "#small_wire_fee_event" do
+      it "is the wire's own organization for a normal wire" do
+        event = create(:event, :with_positive_balance)
+        wire = create(:wire, :pending, event:, user: admin)
+
+        expect(wire.small_wire_fee_event).to eq(event)
+      end
+
+      # The report flow decides on a reimbursement wire's fee, so the wire
+      # flow mustn't charge it again.
+      it "is nil for a reimbursement wire" do
+        expect(reimbursement_wire(report_event:).small_wire_fee_event).to be_nil
+      end
+
+      it "is nil for a clearinghouse wire with no payout holding" do
+        wire = create(:wire, :pending, event: clearinghouse, user: admin)
+
+        expect(wire.small_wire_fee_event).to be_nil
+      end
+    end
+
+    describe "#fee_chargeable?" do
+      it "is true for a normal wire under the minimum whose organization isn't waived" do
+        wire = create(:wire, :pending, event: create(:event, :with_positive_balance), amount_cents: 100_00, user: admin)
+        allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(false)
+
+        expect(wire.fee_chargeable?).to be(true)
+      end
+
+      it "is false for a reimbursement wire under the minimum" do
+        wire = reimbursement_wire(report_event:)
+        allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(false)
+
+        expect(wire.fee_chargeable?).to be(false)
+      end
+
+      it "is false when there's no organization to charge" do
+        wire = create(:wire, :pending, event: clearinghouse, amount_cents: 100_00, user: admin)
+        allow_any_instance_of(Event).to receive(:wire_fee_waived?).and_return(false)
+
+        expect(wire.fee_chargeable?).to be(false)
+      end
+    end
+  end
+
+  describe "#mark_approved" do
+    it "tells the payment attempt whether the small wire fee was charged" do
+      wire = build(:wire, :pending, send_email_notification: false)
+      attempt = double("payment_attempt", present?: true)
+      allow(wire).to receive(:payment_attempt).and_return(attempt)
+
+      expect(attempt).to receive(:mark_sent!).with(true)
+      wire.mark_approved(true)
+    end
+
+    it "defaults to no fee" do
+      wire = build(:wire, :pending, send_email_notification: false)
+      attempt = double("payment_attempt", present?: true)
+      allow(wire).to receive(:payment_attempt).and_return(attempt)
+
+      expect(attempt).to receive(:mark_sent!).with(false)
+      wire.mark_approved
+    end
+  end
 end

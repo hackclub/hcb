@@ -50,6 +50,7 @@
 #  fk_rails_...  (user_id => users.id)
 #
 class Wire < ApplicationRecord
+  MINIMUM_AMOUNT_CENTS = 500_00
   SMALL_WIRE_FEE_AMOUNT_CENTS = 25_00
 
   has_paper_trail
@@ -129,9 +130,12 @@ class Wire < ApplicationRecord
     state :failed
 
     event :mark_approved do
-      after do
+      # `small_wire_fee_charged` is passed by #send_wire! and passed on to
+      # Payment::Attempt#mark_sent!, which records the fee. It's false when
+      # mark_approved is called without it.
+      after do |small_wire_fee_charged = false|
         WireMailer.with(wire: self).notify_recipient.deliver_later if self.send_email_notification
-        payment_attempt.mark_sent! if payment_attempt.present?
+        payment_attempt.mark_sent!(small_wire_fee_charged) if payment_attempt.present?
       end
       transitions from: :pending, to: :approved
     end
@@ -208,7 +212,35 @@ class Wire < ApplicationRecord
     MoneyService.convert_to_usd(amount_cents, currency)
   end
 
-  def send_wire!
+  # Keyed to the $500 minimum, not Event#minimum_wire_amount_cents, on
+  # purpose. Hack Club's own projects are exempt from the minimum but are still
+  # charged the fee (see Event#wire_fee_waived?), so being exempt from the
+  # minimum doesn't skip the fee.
+  def below_minimum?
+    usd_amount_cents < MINIMUM_AMOUNT_CENTS
+  end
+
+  def reimbursement?
+    reimbursement_payout_holding.present? || event_id == EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING
+  end
+
+  # The organization to charge a small wire's fee to when sending it. Nil for
+  # reimbursement wires: ops decides on their fee when approving the report
+  # (Reimbursement::ReportsController#admin_approve), and
+  # Reimbursement::PayoutHoldingService::Nightly sends them without asking
+  # again. Charging here too would charge the organization twice.
+  def small_wire_fee_event
+    return nil if reimbursement?
+
+    event
+  end
+
+  def fee_chargeable?
+    fee_event = small_wire_fee_event
+    below_minimum? && fee_event.present? && !fee_event.wire_fee_waived?
+  end
+
+  def send_wire!(small_wire_fee_charged: false)
     return unless may_mark_approved?
 
     account_number_id = (event.column_account_number || event.create_column_account_number)&.column_id
@@ -254,7 +286,7 @@ class Wire < ApplicationRecord
 
     self.column_id = column_wire_transfer["id"]
     self.uetr = column_wire_transfer["uetr"]
-    mark_approved
+    mark_approved(small_wire_fee_charged)
     save!
   end
 

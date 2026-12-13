@@ -963,10 +963,12 @@ class Event < ApplicationRecord
   # Organizations that have raised over $50,000 in the past year don't get
   # charged for the $25 per wire our partner bank charges us. Hack Club's own
   # projects are always charged, however much they've raised.
+  WIRE_FEE_WAIVER_RAISED_CENTS = 50_000_00
+
   def wire_fee_waived?
     return false if plan.is_a?(Event::Plan::HackClubAffiliate)
 
-    canonical_transactions.where("amount_cents > 0").where("date >= ?", 1.year.ago).sum(:amount_cents) > 50_000_00
+    canonical_transactions.where("amount_cents > 0").where("date >= ?", 1.year.ago).sum(:amount_cents) > WIRE_FEE_WAIVER_RAISED_CENTS
   end
 
   def minimum_wire_amount_cents
@@ -974,7 +976,7 @@ class Event < ApplicationRecord
     return 100 if plan.exempt_from_wire_minimum?
     return 100 if Flipper.enabled?(:exempt_from_wire_minimum, self)
 
-    return 500_00
+    Wire::MINIMUM_AMOUNT_CENTS
   end
 
   def omit_stats?

@@ -66,7 +66,10 @@ class Payment
 
       event :mark_sent do
         transitions from: :under_review, to: :sent
-        after do
+        # `small_wire_fee_charged` comes from Wire#mark_approved, which passes
+        # on what ops chose when sending the wire. Other callers pass nothing,
+        # so it's false and no wire fee is recorded.
+        after do |small_wire_fee_charged = false|
           payment.mark_sent!
 
           fee = if payout.is_a?(WiseTransfer)
@@ -76,7 +79,8 @@ class Payment
                   else
                     payout.ledger_item.amount_cents.abs - MoneyService.convert_to_usd_wise(payment.amount_cents, payment.currency)
                   end
-                elsif payout.is_a?(Wire) && payout.usd_amount_cents < payment.event.minimum_wire_amount_cents
+                elsif payout.is_a?(Wire) && small_wire_fee_charged
+                  # Ops decides whether to charge this when sending the wire.
                   Wire::SMALL_WIRE_FEE_AMOUNT_CENTS
                 else
                   0
