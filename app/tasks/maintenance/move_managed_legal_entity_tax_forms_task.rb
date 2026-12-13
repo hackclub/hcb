@@ -85,7 +85,7 @@ module Maintenance
       recipient = User.find_by(email:)
       forms = movable_forms.where(legal_entity: managed_le).order(:created_at).to_a
 
-      if managed_le.tax_forms.completed.not_discarded.where.not(id: forms.map(&:id)).exists?
+      if Tax::Form.where(legal_entity: managed_le).completed.not_discarded.where.not(id: forms.map(&:id)).exists?
         raise Skip, "a completed form that can't move (entered by the organization, or with no TIN) stays on it"
       end
 

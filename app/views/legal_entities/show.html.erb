@@ -96,13 +96,13 @@
       </p>
 
       <%= link_to "Choose who's being paid", choose_legal_entity_payee_path(@legal_entity.payees.first), class: "btn" %>
-    <% elsif tax_le.latest_tax_form.present? && !tax_le.latest_tax_form.failed? %>
+    <% elsif @legal_entity.latest_tax_form.present? && !@legal_entity.latest_tax_form.failed? %>
       <p>
         Finish filling in <%= tax_le.person? ? "your" : "#{tax_le.name.presence || "Business"}'s" %>
         tax information before you can receive payments from organizations on HCB.
       </p>
 
-      <%= link_to "Go to tax form", tax_form_path(tax_le.latest_tax_form), class: "btn" %>
+      <%= link_to "Go to tax form", tax_form_path(@legal_entity.latest_tax_form), class: "btn" %>
     <% else %>
       <p>
         Before <%= tax_le.person? ? "you" : (tax_le.name.presence || "Business") %>

@@ -59,8 +59,8 @@
         <td>
           <% if legal_entity.tax_entity.tin_hash.present? %>
             On file
-          <% elsif legal_entity.tax_entity.latest_tax_form.present? %>
-            <span class="muted">Form <%= legal_entity.tax_entity.latest_tax_form.aasm_state.humanize(capitalize: false) %></span>
+          <% elsif legal_entity.latest_tax_form.present? %>
+            <span class="muted">Form <%= legal_entity.latest_tax_form.aasm_state.humanize(capitalize: false) %></span>
           <% else %>
             —
           <% end %>

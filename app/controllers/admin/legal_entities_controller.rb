@@ -13,7 +13,7 @@ module Admin
       @page = params[:page] || 1
       @per = safe_per(20)
 
-      relation = LegalEntity.includes(:users, :managing_event, :latest_tax_form, tax_legal_entity: :latest_tax_form)
+      relation = LegalEntity.includes(:users, :managing_event, :own_latest_tax_form, tax_legal_entity: :own_latest_tax_form)
 
       @q = params[:q].presence
       if @q

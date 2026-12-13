@@ -124,9 +124,9 @@ module Tax
     # so the form's own entity would wrongly ask for a payout method).
     def legal_entity_after_form
       le = @form.legal_entity
-      return le if le.own_tax_form_required?
+      return le if le.tax_form_required_by_own_payments?
 
-      le.linked_managed_legal_entities.not_archived.find(&:own_tax_form_required?) || le
+      le.linked_managed_legal_entities.not_archived.find(&:tax_form_required_by_own_payments?) || le
     end
 
     def set_form

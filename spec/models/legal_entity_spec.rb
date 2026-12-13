@@ -387,7 +387,7 @@ RSpec.describe LegalEntity, type: :model do
       expect(sent.reload).to be_discarded
       expect(pending.reload).to be_discarded
       expect(managed.reload.latest_completed_tax_form).to be_nil
-      expect(managed.tax_entity.latest_tax_form).to be_nil
+      expect(managed.latest_tax_form).to be_nil
     end
 
     it "keeps a discarded form from completing once linked" do
