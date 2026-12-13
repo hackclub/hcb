@@ -111,8 +111,9 @@ RSpec.describe AdminController, type: :controller do
 
       modal_id = ActionView::RecordIdentifier.dom_id(event, :event_process_modal)
 
-      # The trigger points at the modal, not at the standalone page.
-      expect(response.body).to include(%(<a data-modal="#{modal_id}" href="##{modal_id}">Review</a>))
+      # A click opens the modal; the href is the standalone page, so modifier
+      # clicks still open it in a new tab.
+      expect(response.body).to include(%(<a data-modal="#{modal_id}" href="#{event_process_admin_path(event)}">Review</a>))
       expect(response.body).to include(%(<dialog id="#{modal_id}"))
       # Lazy, so a page of organizations doesn't fire a request per row.
       expect(response.body).to include(%(loading="lazy"))

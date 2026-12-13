@@ -30,10 +30,15 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).to include("HCB Admin")
     end
 
+    it "is also served at /admin/home, which a cached 301 from /admin can't skip" do
+      expect(home_admin_index_path).to eq("/admin/home")
+      expect(Rails.application.routes.recognize_path("/admin/home")).to include(controller: "admin", action: "index")
+    end
+
     it "links to itself from the sidebar" do
       get :index
 
-      home = Nokogiri::HTML(response.body).at_css("a[href='/admin']")
+      home = Nokogiri::HTML(response.body).at_css("a[href='/admin/home']")
       expect(home["aria-current"]).to eq("page")
     end
 

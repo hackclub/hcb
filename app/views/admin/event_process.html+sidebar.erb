@@ -7,6 +7,7 @@
   <% if turbo_frame_request? %>
     <header>
       <%= modal_close %>
+      <%= modal_external_link(event_process_admin_path(@event)) %>
       <h2 class="h1 mt0 mb0 pb0 border-none" id="<%= dom_id(@event, :event_process_title) %>">
         <%= @event.name %>
         <small class="muted">#<%= @event.id %></small>
