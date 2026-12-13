@@ -57,7 +57,9 @@ class WiseTransfersController < ApplicationController
 
     @wise_transfer.mark_approved!
 
-    redirect_after_review wise_transfer_process_admin_path(@wise_transfer), flash: { success: "You have assigned yourself to this Wise transfer." }
+    # Approving only assigns the transfer; sending it is the next step on the
+    # review page, so go there even when approving from a table's popover.
+    redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "You have assigned yourself to this Wise transfer." }
   rescue => e
     redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.message }
   end
