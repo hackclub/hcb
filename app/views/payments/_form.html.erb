@@ -35,7 +35,7 @@
 
     <div class="<%= "hidden" unless payee %>">
       <%= form_with(model: payment, url: event_payments_path(event_id: event.slug), local: true) do |form| %>
-        <%= form_errors(payment, "Payment", "We couldn't submit this payment") %>
+        <%= form_errors(payment, "payment", "We couldn't submit this") %>
 
         <%= form.hidden_field :payee_id, value: payee&.hashid %>
 

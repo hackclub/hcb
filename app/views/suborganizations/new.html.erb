@@ -11,7 +11,7 @@
 </h1>
 
 <% if @argosy_grant_amount.present? %>
-  <p>The contract for this Argosy suborganization will include a grant amount of <%= render_money @argosy_grant_amount %></p>
+  <p>The contract for this Argosy sub-organization will include a grant amount of <%= render_money @argosy_grant_amount %>.</p>
 <% end %>
 
 <%= render "suborganizations/form", event: @event, argosy_grant_amount: @argosy_grant_amount %>

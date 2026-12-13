@@ -34,13 +34,13 @@
 <% if @invoice.void_v2? && !@invoice.manually_marked_as_paid? %>
   <div class="banner banner--archived mt3">
     <span class="bold block mb1">This invoice was voided by <%= user_mention @invoice.voided_by %> on <%= format_date @invoice.void_v2_at %>.</span>
-    <span class="block">It will only display in the Voided tab<span class="xs-hide"> on the Invoices page</span>.</span>
+    <span class="block">It is hidden from the default list; use the status filter<span class="xs-hide"> on the Invoices page</span> to view voided invoices.</span>
   </div>
 <% elsif @invoice.archived? %>
   <div class="banner banner--archived mt3">
     <span class="bold block mb1">This invoice was archived by <%= user_mention @invoice.archived_by %> on <%= format_date @invoice.archived_at %>.</span>
-    <span class="block">It will only display in the Archived tab<span class="xs-hide"> on the Invoices page</span>.</span>
-    <span>You can <%= link_to "un-archive it", invoice_unarchive_path(@invoice), data: { turbo_method: :post } %>.</span>
+    <span class="block">It is hidden from the default list; use the status filter<span class="xs-hide"> on the Invoices page</span> to view archived invoices.</span>
+    <span>You can <%= link_to "unarchive it", invoice_unarchive_path(@invoice), data: { turbo_method: :post } %>.</span>
   </div>
 <% end %>
 
@@ -284,7 +284,7 @@
           <span>
             +<%= invoice_payment_processor_fee %>
             <span class="muted">
-              <% "Pending " unless @invoice&.fee_reimbursement&.t_transaction %>
+              <%= "Pending " unless @invoice&.fee_reimbursement&.t_transaction %>
               (<%= link_to "learn more", "https://blog.hcb.hackclub.com/posts/were-making-payment-processing-fees-disappear-101088" %>)
             </span>
           </span>

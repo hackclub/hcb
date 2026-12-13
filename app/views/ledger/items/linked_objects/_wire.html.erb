@@ -12,7 +12,7 @@
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
     <span>
       <% if wire.failed? %>
-        <span class="regular muted">Attempted to wire transfer to</span>
+        <span class="regular muted">Failed wire transfer to</span>
         <%= wire.recipient_name %>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(wire.amount_cents, wire.currency).format %></span>

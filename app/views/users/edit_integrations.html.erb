@@ -8,9 +8,9 @@
   <%= render "users/settings_header", active: "integrations" %>
   <section>
     <%= render "integrations/discord_integration", active: @user.has_discord_account?, unlink_path: discord_unlink_user_path, user: @user, disabled: do %>
-      <%= modal_header "Setup Discord integration" %>
+      <%= modal_header "Set up Discord integration" %>
 
-      <p><strong>If your team is already using the HCB Discord integration,</strong> run /link in your team's Discord server.</p>
+      <p><strong>If your team is already using the HCB Discord integration,</strong> run <code>/link</code> in your team's Discord server.</p>
       <p><strong>If your team isn't using the HCB Discord integration yet,</strong> organization managers can set it up in the organization settings tab.</p>
     <% end %>
   </section>

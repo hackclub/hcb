@@ -10,8 +10,8 @@
 </p>
 
 <p>
-  Checks are valid for 180 days after being sent.
-  Since it was issued on <%= @check.approved_at.strftime("%b %e %Y") %> (<%= days_ago %> days ago), you have <%= (IncreaseCheck::VALID_DURATION / 1.day) - days_ago %> days left to deposit the check.
+  Checks are valid for <%= IncreaseCheck::VALID_DURATION.in_days.to_i %> days after being issued.
+  Since it was issued on <%= @check.approved_at.strftime("%b %-d, %Y") %> (<%= pluralize(days_ago, "day") %> ago), you have <%= pluralize((IncreaseCheck::VALID_DURATION / 1.day).to_i - days_ago, "day") %> left to deposit the check.
   After this, you won't be able to deposit it.
 </p>
 

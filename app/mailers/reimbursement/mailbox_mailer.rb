@@ -5,7 +5,7 @@ module Reimbursement
     include RepliesToInboundMail
 
     def bounce_missing_user
-      mail subject: @inbound_mail&.mail&.subject || "Unknown Receipt Bin inbox"
+      mail subject: @inbound_mail&.mail&.subject || "Unknown email address"
     end
 
     def bounce_missing_attachment

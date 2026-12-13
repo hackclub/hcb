@@ -8,7 +8,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts'
-import { CustomTooltip, renderLegend } from './components'
+import { CustomTooltip, makeRenderLegend } from './components'
 import { generateColor, useDarkMode } from './utils'
 
 export default function Tags({ data }) {
@@ -45,7 +45,7 @@ export default function Tags({ data }) {
           ))}
         </Pie>
         <Tooltip content={CustomTooltip} />
-        <Legend layout="horizontal" content={renderLegend} />
+        <Legend layout="horizontal" content={makeRenderLegend('tag', 'tags')} />
       </PieChart>
     </ResponsiveContainer>
   )

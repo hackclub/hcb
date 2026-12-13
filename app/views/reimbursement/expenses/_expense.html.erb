@@ -52,7 +52,7 @@
     <%= user_mention expense.approved_by, disable_tooltip: true, default_name: "Unknown User" %>
   <% end %>
   <% unless expense.report.reimbursed? || expense.is_fee? %>
-    <button class="edit-or-save pop pointer tooltipped tooltipped--w" data-expense-form-target="button" aria-label="<%= "This expense is read-only. #{"Mark it as a draft to edit." unless expense.report.closed? || read_only}" %>">
+    <button class="edit-or-save pop pointer tooltipped tooltipped--w" data-expense-form-target="button" aria-label="<%= expense.report.locked? || read_only ? "This expense is read-only. #{"Mark it as a draft to edit." unless expense.report.closed? || read_only}".strip : "Edit expense" %>">
       <% if expense.report.locked? || read_only %>
         <%= inline_icon "private" %>
       <% else %>

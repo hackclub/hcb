@@ -24,8 +24,8 @@ export default class extends Controller {
         'Device name <span class="muted">(optional)</span>'
     } else {
       this.nameInputTarget.required = true
-      this.nameInputTarget.placeholder = 'e.g. Yubikey'
-      this.nameLabelTarget.innerText = 'Name'
+      this.nameInputTarget.placeholder = 'e.g. YubiKey'
+      this.nameLabelTarget.innerText = 'Security key name'
     }
   }
 

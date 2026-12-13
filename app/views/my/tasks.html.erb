@@ -7,6 +7,10 @@
   Tasks
 </h1>
 
+<% if @tasks.incomplete.empty? %>
+  <%= blankslate "You're all caught up!" %>
+<% end %>
+
 <% @tasks.incomplete.each do |task| %>
   <%= link_to task.url, class: "text-decoration-none", target: "_blank"  do %>
     <div class="card bg-none flex items-center g2 mt2">

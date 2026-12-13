@@ -185,7 +185,7 @@
           <li>The amount you are seeking reimbursement for.</li>
       </ol>
       <p>
-        Once you've added all of your expenses to the report, click <i>Submit</i> to begin the review process.
+        Once you've added all of your expenses to the report, click <i>Submit &amp; request review</i> to begin the review process.
       </p>
       <% if @report.maximum_amount_cents %>
         <p>
@@ -254,7 +254,7 @@
         <% locked_usd_amount = render_money @report.payout_holding.amount_cents %>
         <h4 class="mt-0">⚠️ Transaction failed? Here's what to do!</h4>
         <p>Reach out to the user to request new information from them (for example an updated account number or address). Inform them that the USD amount of this report has been locked at <%= locked_usd_amount %> and that after we receive the updated information from them, we will send the <%= @report.currency %> equivalent of <%= locked_usd_amount %>.</p>
-        <p><strong>Upon resending the new information, send a Wise transfer with the updated information with a USD value of <%= locked_usd_amount %>.</strong></p>
+        <p><strong>Once you receive the updated information, send a Wise transfer for <%= locked_usd_amount %> USD.</strong></p>
         <p>If you would prefer to abort this reimbursement report, please reach out to an engineer to cancel the report. Canceling a report is a destructive action and the report cannot be resubmitted afterwards.</p>
       </div>
     </div>

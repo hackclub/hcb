@@ -31,7 +31,7 @@
               <%= form.text_field :stripe_billing_address_city, placeholder: StripeCardholder::DEFAULT_BILLING_ADDRESS[:city], required: true, disabled: %>
             </div>
             <div class="field flex-auto">
-              <%= form.label :address_state, "State / Province" %>
+              <%= form.label :stripe_billing_address_state, "State" %>
               <%= form.select :stripe_billing_address_state, @states, {}, disabled: %>
             </div>
           </div>

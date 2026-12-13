@@ -15,7 +15,7 @@
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
     <span>
       <% if wise_transfer.failed? %>
-        <span class="regular muted">Attempted to Wise transfer to</span>
+        <span class="regular muted">Failed Wise transfer to</span>
         <%= wise_transfer.recipient_name %>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(wise_transfer.amount_cents, wise_transfer.currency).format %></span>

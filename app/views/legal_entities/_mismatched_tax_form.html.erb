@@ -3,7 +3,7 @@
 <% previous_tax_form = legal_entity.latest_usable_tax_form %>
 <% if legal_entity.mismatched_tax_form.present? %>
   <p>
-    You submitted a W8/W9 with a different TIN (SSN, EIN, or foreign TIN) than your previous
+    You submitted a W-8/W-9 with a different TIN (SSN, EIN, or foreign TIN) than your previous
     tax form for this legal entity (<%= masked_tin_tag previous_tax_form, viewable: show_tin %>).
     Choose an option to continue:
   </p>
@@ -31,7 +31,7 @@
   <% if mismatched.entity_business? %>
     <li>
       <strong>Create new legal entity</strong>:
-      Pick this if you entered in information for a different legal entity than <%= legal_entity.name %>.
+      Pick this if you entered information for a different legal entity than <%= legal_entity.name %>.
       You'll be able to receive payments under both TINs, and payments that haven't been sent yet will move
       to the new legal entity with TIN <%= masked_tin_tag mismatched, viewable: show_tin %>.
     </li>

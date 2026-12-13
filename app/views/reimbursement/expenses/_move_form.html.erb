@@ -17,10 +17,10 @@
     <%= form.select(
           :event_id,
           move_expense_event_options,
-          { prompt: "Select an event…", required: false }, data: { herb_set: "selected_event_id=$value" }
+          { prompt: "Select an organization…", required: false }, data: { herb_set: "selected_event_id=$value" }
         ) %>
     <% unless admin_signed_in? %>
-      <span class="muted mt1">You can transfer an expense to any report of yours.</span>
+      <span class="muted mt1">Move this expense into a new draft report for one of your organizations.</span>
     <% end %>
   </div>
   <div hidden="<%= selected_reimbursement_report_id.blank? && selected_event_id.blank? %>">

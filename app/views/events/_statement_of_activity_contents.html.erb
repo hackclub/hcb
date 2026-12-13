@@ -32,7 +32,7 @@
               data: { action: "change->form#submit" },
               class: "mb-0"
             ) %>
-        <%= form.label(:include_descendants, "Include descendants", class: "inline") %>
+        <%= form.label(:include_descendants, "Include sub-organizations", class: "inline") %>
       <% end %>
     </div>
   <% end %>
@@ -55,16 +55,16 @@
   From <%= statement_of_activity.start_date.strftime("%B %-d, %Y") %>
   to <%= statement_of_activity.end_date.strftime("%B %-d, %Y") %>,
   <% if statement_of_activity.event_group %>
-    the <strong><%= statement_of_activity.event_group.name %></strong> event group
+    the <strong><%= statement_of_activity.event_group.name %></strong> organization group
   <% else %>
     <strong><%= link_to statement_of_activity.event.name, statement_of_activity.event %></strong>
     <% if statement_of_activity.include_descendants %>
-      and its descendants
+      and its sub-organizations
     <% end %>
   <% end %>
   had a change in net assets
-  of <%= render_money net_asset_change %>;
-  after having raised <%= render_money total_revenue %> and
+  of <%= render_money net_asset_change %>,
+  after raising <%= render_money total_revenue %> and
   spent <%= render_money total_expense.abs %>.
 </p>
 
@@ -72,7 +72,7 @@
   <details>
     <summary>Included organizations (<%= included_events.count %>)</summary>
     <% if statement_of_activity.event_group && statement_of_activity.events.empty? %>
-      <p>This group does not have any associated events</p>
+      <p>This group does not have any associated organizations.</p>
     <% else %>
       <ul>
         <% included_events.each do |event| %>

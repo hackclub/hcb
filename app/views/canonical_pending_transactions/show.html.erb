@@ -1,4 +1,4 @@
-<% title "Pending transaction for #{@canonical_pending_transaction.amount}" %>
+<% title "Pending transaction for #{render_money @canonical_pending_transaction.amount}" %>
 <% page_sm %>
 
 <%= render "events/nav" if @event %>
@@ -47,7 +47,7 @@
       Pending transaction
     </span>
     <span class="h2 regular">
-      <%= @canonical_pending_transaction.amount %>
+      <%= render_money @canonical_pending_transaction.amount %>
     </span>
   </h1>
 

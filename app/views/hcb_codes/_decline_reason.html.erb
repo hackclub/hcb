@@ -30,7 +30,7 @@
             suspected_fraud: "because of suspected fraud",
             reversed_by_merchant: "because the merchant reversed the transaction",
             cardholder_verification_required: "because cardholder verification is required",
-            insufficient_funds: "because of an integration issue",
+            insufficient_funds: "because of a temporary processing issue on our end",
             insecure_authorization_method: "because the authorization method is insecure",
             webhook_timeout: "because of a network issue",
           }[stripe_decline_reason] || "")).strip %>.</span>
@@ -155,7 +155,7 @@
 
       <br>
 
-      <span class="mt-2 block">If this transaction was intentional, double check the card details and try again.<% if card %> If you don't recognize this transaction, <%= link_to "freeze your card", stripe_card_url(card), data: { turbo_method: :post } %>.<% end %></span>
+      <span class="mt-2 block">If this transaction was intentional, double-check the card details and try again.<% if card %> If you don't recognize this transaction, <%= link_to "freeze your card", stripe_card_url(card), data: { turbo_method: :post } %>.<% end %></span>
     <% elsif hcb_decline_reason != :inadequate_balance %>
       Try again, or contact the HCB team at <%= mail_to "hcb@hackclub.com" %>.
 

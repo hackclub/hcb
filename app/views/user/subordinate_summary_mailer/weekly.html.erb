@@ -16,7 +16,7 @@
     <tr>
       <th>Memo</th>
       <th>Amount</th>
-      <th>Event</th>
+      <th>Organization</th>
       <th>Receipts</th>
     </tr>
     <% subordinate.hcb_codes.sort_by(&:amount_cents).each do |hcb_code| %>
@@ -61,9 +61,8 @@
 
 <h1>Missing receipts</h1>
 <% missing_items = (@subordinates + [@manager]).index_with { |user| user.card_charges_missing_receipt.preload(primary_ledger: [:event, { card_grant: :event }]).to_a } %>
-<p>Your reports have a total
-  of <%= @subordinates.sum { |user| missing_items[user].size } %> missing
-  receipts.</p>
+<% total_subordinate_missing = @subordinates.sum { |user| missing_items[user].size } %>
+<p>Your direct reports have a total of <%= pluralize(total_subordinate_missing, "missing receipt") %>.</p>
 
 <% (@subordinates + [@manager]).each do |user| %>
   <% if missing_items[user].any? %>
@@ -72,7 +71,7 @@
       <tr>
         <th>Memo</th>
         <th>Amount</th>
-        <th>Event</th>
+        <th>Organization</th>
       </tr>
       <% missing_items[user].each do |item| %>
         <% item_event = item.primary_ledger&.event || item.primary_ledger&.card_grant&.event %>

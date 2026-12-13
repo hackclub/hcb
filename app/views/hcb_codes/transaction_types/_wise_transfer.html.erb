@@ -13,7 +13,7 @@
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
     <span>
       <% if @hcb_code.wise_transfer.failed? %>
-        <span class="regular muted">Attempted to Wise transfer to</span>
+        <span class="regular muted">Failed Wise transfer to</span>
         <%= @hcb_code.wise_transfer.recipient_name %>
         <span class="regular muted">for</span>
         <span class="regular"><%= Money.from_cents(@hcb_code.wise_transfer.amount_cents, @hcb_code.wise_transfer.currency).format %></span>

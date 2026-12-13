@@ -2,42 +2,57 @@ import React from 'react'
 import PropTypes from 'prop-types'
 import { USDollar } from '../../common/money'
 
-export const renderLegend = ({ payload }) => {
-  return (
-    <>
-      <div className="category_chart">
-        {payload.slice(0, 10).map((entry, index) => (
-          <span
-            key={`item-${index}`}
-            style={{
-              color: entry.color,
-              fontWeight: 400,
-              textWrap: 'none',
-              marginRight: '16px',
-            }}
-          >
-            <wbr />●{'\u00A0'}
-            {entry.payload.truncated}
-          </span>
-        ))}
-      </div>
-      {payload.length > 10 && (
-        <div style={{ textAlign: 'center' }} className="muted mt1">
-          And {payload.length - 7} additional categories...
+export const makeRenderLegend = (
+  singular = 'category',
+  plural = 'categories'
+) => {
+  const LegendContent = ({ payload }) => {
+    const remaining = payload.length - 10
+    return (
+      <>
+        <div className="category_chart">
+          {payload.slice(0, 10).map((entry, index) => (
+            <span
+              key={`item-${index}`}
+              style={{
+                color: entry.color,
+                fontWeight: 400,
+                textWrap: 'none',
+                marginRight: '16px',
+              }}
+            >
+              <wbr />●{'\u00A0'}
+              {entry.payload.truncated}
+            </span>
+          ))}
         </div>
-      )}
-      <style>
-        {`
+        {remaining > 0 && (
+          <div style={{ textAlign: 'center' }} className="muted mt1">
+            And {remaining} more {remaining === 1 ? singular : plural}…
+          </div>
+        )}
+        <style>
+          {`
         .category_chart {
           text-align: center;
           text-wrap: balance!important;
           white-space: normal;
         }
         `}
-      </style>
-    </>
-  )
+        </style>
+      </>
+    )
+  }
+
+  LegendContent.displayName = 'LegendContent'
+  LegendContent.propTypes = {
+    payload: PropTypes.array.isRequired,
+  }
+
+  return LegendContent
 }
+
+export const renderLegend = makeRenderLegend('category', 'categories')
 
 export const CustomTooltip = ({ active, payload }) => {
   if (active && payload && payload.length) {

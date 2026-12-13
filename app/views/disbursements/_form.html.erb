@@ -8,7 +8,7 @@
     only skips inputs that are themselves disabled, so it would silently abort the
     submit over the required fields inside the disabled, inactive panel. %>
 <%= form_with(model: disbursement, local: true, url: disbursements_path, data: { turbo: true, controller: "transfer-type", transfer_type_transactions_value: selected_transactions, transfer_type_repayment_picker_outlet: "#repayment_picker", action: "combobox:change->transfer-type#comboboxChanged repayment-picker:select@document->transfer-type#repaymentPicked submit->transfer-type#submit" }) do |form| %>
-  <%= form_errors(disbursement, "Disbursements") %>
+  <%= form_errors(disbursement, "HCB transfer", "We couldn't send this") %>
 
   <div data-scroll-seek-target="section" data-transfer-type-target="types">
     <h3 class="mb-2">What kind of transfer is this?</h3>

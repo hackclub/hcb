@@ -25,7 +25,7 @@
         <span class="mr3 regular"><%= render_money @hcb_code.amount_cents_by_event(@event).abs %></span>
 
         <datalist id="custom-memos">
-          <%= @suggested_memos.each do |s_memo| %>
+          <% @suggested_memos.each do |s_memo| %>
             <option><%= s_memo %></option>
           <% end %>
         </datalist>
@@ -43,7 +43,7 @@
     <%= form.label :memo %>
     <%= form.text_field :memo, list: "custom-memos", autofocus: true, required: true %>
     <datalist id="custom-memos">
-      <%= @suggested_memos.each do |s_memo| %>
+      <% @suggested_memos.each do |s_memo| %>
         <option><%= s_memo %></option>
       <% end %>
     </datalist>

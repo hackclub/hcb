@@ -3,10 +3,10 @@
 <h1>Editing Emburse Transaction</h1>
 
 <%= form_with(model: @emburse_transaction, local: true) do |form| %>
-  <%= form_errors @emburse_transaction, "account" %>
+  <%= form_errors @emburse_transaction, "Emburse transaction" %>
 
   <div class="mb2">
-    View on emburse: <%= link_to @emburse_transaction.emburse_id, @emburse_transaction.emburse_path, target: "_blank" %>
+    View on Emburse: <%= link_to @emburse_transaction.emburse_id, @emburse_transaction.emburse_path, target: "_blank" %>
   </div>
 
   <div class="field">

@@ -31,7 +31,7 @@
         It's quiet here...
       </h3>
       <p class="m-0 p-4 pt-2 pb-0 mb-1 muted max-w-xs">
-        Here's where you'll see recent activity from your team.
+        <%= organizer_signed_in? ? "Here’s where you’ll see recent activity from your team." : "Recent activity from this organization will appear here." %>
       </p>
     </div>
   <% end %>

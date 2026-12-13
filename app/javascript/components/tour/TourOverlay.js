@@ -14,7 +14,7 @@ const tours = {
         attachTo: 'invite',
         text: `Invite others to your ${
           options.demo ? 'demo' : 'new'
-        } organization. It's like multiplayer banking!`,
+        } organization so you can manage finances together!`,
         placement: isMobile ? 'bottom' : 'right',
       })
     }
@@ -44,7 +44,7 @@ const tours = {
     } else {
       steps.push({
         attachTo: 'playground_mode',
-        text: "You're in Playground Mode— an HCB staff member will reach out shortly to get you set up.",
+        text: "You're in Playground Mode — an HCB staff member will reach out shortly to get you set up.",
         placement: 'bottom',
       })
     }

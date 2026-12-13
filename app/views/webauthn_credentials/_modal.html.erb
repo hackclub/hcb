@@ -20,14 +20,14 @@
       <%= form.label :type_cross_platform do %>
         <%= inline_icon "private-outline", size: "28px" %>
 
-        <strong>Authenticator</strong>
-        <small>Use a Yubikey or other hardware authenticator</small>
+        <strong>Hardware security key</strong>
+        <small>Use a YubiKey or other hardware security key</small>
       <% end %>
     </div>
 
     <div class="field">
       <%= form.label :name, "Name", data: { "webauthn-register-target" => "nameLabel" } %>
-      <%= form.text_field :name, placeholder: "e.g. Yubikey", data: { 'webauthn-register-target': "nameInput" } %>
+      <%= form.text_field :name, placeholder: "e.g. YubiKey", data: { 'webauthn-register-target': "nameInput" } %>
     </div>
 
     <%= form.hidden_field :credential, data: { "webauthn-register-target" => "credentialInput" } %>

@@ -337,7 +337,7 @@ export const adminActions = (adminUrls, isPretending) => {
   return [
     {
       id: 'admin-pretend',
-      name: 'Pretend to not be an admin',
+      name: 'Pretend not to be an admin',
       keywords: 'pretend admin',
       perform: () =>
         fetch('/users/toggle_pretend_is_not_admin', {
@@ -446,7 +446,7 @@ export const adminActions = (adminUrls, isPretending) => {
       id: 'admin-intrafi-transactions',
       section: 'Admin Tools',
       priority: Priority.HIGH,
-      name: 'Intrafi transactions',
+      name: 'IntraFi transactions',
       icon: <Icon glyph="list" size={16} />,
       perform: navigate('/admin/raw_intrafi_transactions'),
     },
@@ -585,7 +585,7 @@ export const adminActions = (adminUrls, isPretending) => {
       id: 'admin-w9s',
       section: 'Admin Tools',
       priority: Priority.HIGH,
-      name: 'W9s',
+      name: 'W-9s',
       icon: <Icon glyph="docs" size={16} />,
       perform: navigate('/admin/w9s'),
     },
@@ -690,7 +690,8 @@ export const adminActions = (adminUrls, isPretending) => {
       id: 'admin-event-groups',
       section: 'Admin Tools',
       priority: Priority.HIGH,
-      name: 'Event groups',
+      name: 'Organization groups',
+      keywords: 'event groups',
       icon: <Icon glyph="group" size={16} />,
       perform: navigate('/admin/event_groups'),
     },

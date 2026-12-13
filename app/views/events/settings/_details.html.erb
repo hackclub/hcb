@@ -79,7 +79,7 @@
           <div class="field flex-1">
             <%= form.label :short_name, "Nickname" %>
             <p class="h5 muted mt0 mb1">
-              At most sixteen characters long; used on statement descriptors and printed on your event's HCB card.
+              At most sixteen characters long; used on statement descriptors and printed on your organization's HCB card.
               Donations and invoice payments currently show up on bank statements as <strong><%= event.statement_descriptor %></strong>.
             </p>
             <%= form.text_field :short_name, placeholder: "#{event.name[0...Event::MAX_SHORT_NAME_LENGTH]}...", maxlength: Event::MAX_SHORT_NAME_LENGTH, disabled: %>
@@ -167,7 +167,7 @@
       <%= form.label :stripe_card_logo, "Card logo" %>
       <p class="h5 muted mt0 mb2">
         Displayed in the top right of each of your organization's cards. A logo needs to be a single color image with a transparent background.
-        The file must be a PNG, with dimensions of up to 1000px by 200px and a file size no greater than 512kb. Logos are reviewed by our card issuer, Stripe.
+        The file must be a PNG, with dimensions of up to 1000px by 200px and a file size no greater than 512 KB. Logos are reviewed by our card issuer, Stripe.
       </p>
       <% if event.stripe_card_logo.persisted? %>
         <%= image_tag polymorphic_url(event.stripe_card_logo), width: 48 %>

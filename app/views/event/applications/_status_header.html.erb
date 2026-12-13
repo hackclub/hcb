@@ -16,7 +16,7 @@
     <% if subheading.present? %>
       <%= subheading %>
     <% elsif application.contract&.reissue? && (application.contract.party(:signee)&.pending? || application.contract.party(:cosigner)&.pending?) %>
-      You'll need to resign the agreement for <%= application.name %>
+      You'll need to re-sign the agreement for <%= application.name %>
     <% elsif !application.approved? || application.contract&.party(:signee)&.pending? || application.contract&.party(:cosigner)&.pending? %>
       Here's what's next for <%= application.name %>
     <% elsif application.approved? && application.contract&.party(:hcb)&.pending? %>

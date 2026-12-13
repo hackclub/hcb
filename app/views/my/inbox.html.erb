@@ -26,7 +26,7 @@
       <%# The rule states the consequence once; each status below is only a status. %>
       Upload a receipt within <strong>7 days</strong> of every card charge. Miss it and your cards <strong>will lock</strong> until you upload.
       <% if locked %>
-        Your cards are currently <strong class="error">locked</strong>. Uploading a receipt will unlock them in seconds.
+        Your cards are currently <strong class="error">locked</strong>. Uploading your overdue <%= "receipt".pluralize(@locking_count) %> will unlock them in seconds.
       <% elsif @locking_count.positive? %>
         Your cards are currently <strong class="success">active</strong>, but <%= pluralize(@locking_count, "receipt") %> <%= @locking_count == 1 ? "is" : "are" %> already overdue.
       <% elsif due_in %>

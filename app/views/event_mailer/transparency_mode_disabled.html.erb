@@ -5,7 +5,7 @@
   This means your organization is now private to unauthenticated users on HCB.
   <% if @visible_pages.any? %>
     Your <%= @visible_pages.map { |page| link_to page[:name], page[:link] }.to_sentence.html_safe %> <%# erb_lint:disable ErbSafety %>
-    <%= "is".pluralize(@visible_pages) %> still visible to the public.
+    <%= "is".pluralize(@visible_pages.size) %> still visible to the public.
   <% end %>
 </p>
 

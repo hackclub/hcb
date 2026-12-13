@@ -278,7 +278,7 @@ module EventsHelper
         {
           name: "Integrations",
           path_proc: ->(event_id) { edit_event_path(event_id, tab: "integrations") },
-          tooltip: "Setup and manage integrations with HCB",
+          tooltip: "Set up and manage integrations with HCB",
           symbol: :settings_integrations,
           available_proc: ->(event) { true }
         },

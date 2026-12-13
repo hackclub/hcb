@@ -12,7 +12,7 @@
 <% end %>
 
 <p>
-  Please login to HCB to edit your payout information and retry the payment.
+  Please <%= link_to "sign in to HCB", legal_entity_url(@payment.legal_entity) %> to edit your payout information and retry the payment.
 </p>
 
 <p>

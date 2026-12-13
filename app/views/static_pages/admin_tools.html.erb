@@ -79,9 +79,9 @@
           <%= card_to "Emburse card requests", emburse_card_requests_path %>
           <%= card_to "Emburse transactions", emburse_transactions_path %>
           <%= card_to "Search by user", admin_search_path %>
-          <%= card_to "Knowledgebase", "https://hack.af/hcb-knowledgebase" %>
+          <%= card_to "Knowledge base", "https://hack.af/hcb-knowledgebase" %>
           <%= card_to "Bank accounts", bank_accounts_path, id: "card-bank-accounts-old" %>
-          <%= card_to "Setup HCB", new_bank_account_path %>
+          <%= card_to "Set up HCB", new_bank_account_path %>
           <%= card_to "Bank accounts", bank_accounts_admin_index_path, badge: BankAccount.failing.count %>
           <%= card_to "HCB codes", hcb_codes_admin_index_path %>
           <%= card_to "Raw transactions", raw_transactions_admin_index_path, badge: RawCsvTransaction.unhashed.count %>

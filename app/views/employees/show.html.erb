@@ -28,9 +28,9 @@
     <%= render "application/callout", type: "warning", title: "#{@employee.user.name} is currently being onboarded" do %>
       <div>
           <span class="bold">They will only be able to submit invoices after being onboarded.</span>
-          To complete their onboarding, they must email a W-9 or W-8 BEN
-          to <%= mail_to "hr@hackclub.com" %>. After we receive their W-9 or W-8
-          BEN, please give us approximately 2 business days to review and finalize
+          To complete their onboarding, they must email a W-9 or W-8BEN
+          to <%= mail_to "hr@hackclub.com" %>. After we receive their W-9 or W-8BEN,
+          please give us approximately 2 business days to review and finalize
           their onboarding. We will email them once this process is complete.
       </div>
     <% end %>

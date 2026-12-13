@@ -52,10 +52,10 @@ RSpec.describe "Funders landing page", type: :request do
 
     # Signed-out funders are funnelled to "Talk to our team" (which scrolls to the inquiry
     # form), NOT to signup — we want a conversation first, not a self-serve account.
-    it "shows the signed-out nav (Log in / Talk to our team), not a dashboard link" do
+    it "shows the signed-out nav (Sign in / Talk to our team), not a dashboard link" do
       get funders_path
 
-      expect(response.body).to include("Log in")
+      expect(response.body).to include("Sign in")
       expect(response.body).to include("Talk to our team")
       expect(response.body).not_to include(">Dashboard<")
     end
@@ -79,7 +79,7 @@ RSpec.describe "Funders landing page", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Dashboard")
-      expect(response.body).not_to include(">Log in<")
+      expect(response.body).not_to include(">Sign in<")
     end
   end
 

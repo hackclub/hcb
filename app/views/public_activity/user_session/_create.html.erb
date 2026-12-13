@@ -10,6 +10,6 @@
   <% end %>
 <% else %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
-    logged into HCB<%= " on #{activity.trackable.os_info}" if activity.trackable&.os_info.present? %>
+    signed in to HCB<%= " on #{activity.trackable.os_info}" if activity.trackable&.os_info.present? %>
   <% end %>
 <% end %>
