@@ -19,6 +19,19 @@ RSpec.describe HcbCodesController, type: :controller do
       link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
       expect(link["href"]).to include("s=#{secret}")
     end
+
+    it "lets a signed-in user the policy refuses upload with the secret" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+      create_session(create(:user), verified: true)
+
+      get :attach_receipt, params: { id: hcb_code.hashid, s: hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day) }
+
+      expect(response).to be_successful
+      input = Nokogiri::HTML.fragment(response.body).at_css("input[type=file]")
+      expect(input["disabled"]).to be_nil
+    end
   end
 
   describe "GET #show" do

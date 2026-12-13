@@ -6,13 +6,14 @@ module Api
       include SetEvent
 
       def index
+        preloads = [:last_frozen_by, { personalization_design: { logo_attachment: :blob }, user: { profile_picture_attachment: :blob }, event: [:parent, :plan, { logo_attachment: :blob, background_image_attachment: :blob }] }]
         if params[:event_id].present?
           set_api_event
           authorize @event, :card_overview_in_v4?
-          @stripe_cards = @event.stripe_cards.includes(:user, :event).order(created_at: :desc)
+          @stripe_cards = @event.stripe_cards.includes(preloads).order(created_at: :desc)
         else
           skip_authorization
-          @stripe_cards = current_user.stripe_cards.includes(:user, :event).order(created_at: :desc)
+          @stripe_cards = current_user.stripe_cards.includes(preloads).order(created_at: :desc)
         end
       end
 

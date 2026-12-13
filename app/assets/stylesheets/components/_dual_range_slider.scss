@@ -53,9 +53,5 @@
     border: 1px solid #ccc;
     border-radius: 4px;
     min-height: 0px;
-
-    &:focus {
-      box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.2);
-    }
   }
 }
