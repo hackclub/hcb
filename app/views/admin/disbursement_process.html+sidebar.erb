@@ -103,7 +103,10 @@
     <div class="flex flex-col gap-4 min-w-0 lg:col-span-full">
       <section class="card flex flex-col gap-3.5 overflow-visible">
         <h3 class="eyebrow m-0">Source transactions</h3>
-        <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_source, canonical_pending_transactions: transactions.pending_source, popovers: true %>
+        <%# #main clips sideways overflow, so the table scrolls on its own. %>
+        <div class="overflow-x-auto">
+          <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_source, canonical_pending_transactions: transactions.pending_source, popovers: true %>
+        </div>
       </section>
 
       <section class="card flex flex-col gap-3.5 overflow-visible">
@@ -117,7 +120,10 @@
             <%= select_tag f.field_name(:destination_transaction_category_slug), options_for_select(categories, disbursement.destination_transaction_category&.slug), include_blank: "None", data: { action: "change->form#submit" }, class: "m-0" %>
           <% end %>
         <% else %>
-          <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_destination, canonical_pending_transactions: transactions.pending_destination, popovers: true %>
+          <%# #main clips sideways overflow, so the table scrolls on its own. %>
+          <div class="overflow-x-auto">
+            <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_destination, canonical_pending_transactions: transactions.pending_destination, popovers: true %>
+          </div>
         <% end %>
       </section>
     </div>
