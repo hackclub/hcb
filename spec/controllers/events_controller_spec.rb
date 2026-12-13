@@ -392,13 +392,13 @@ RSpec.describe EventsController do
       expect(row["data-popover-frame-id"]).to eq(item.public_id)
     end
 
-    it "shows only the six newest items" do
-      7.times { |i| map_item(event.ledger, memo: "Item #{i}", datetime: i.days.ago) }
+    it "shows only the four newest items" do
+      5.times { |i| map_item(event.ledger, memo: "Item #{i}", datetime: i.days.ago) }
 
       get(:balance_transactions, params: { event_id: event.slug })
 
       memos = Nokogiri::HTML5(response.body).css("a.homepage-transaction span.truncate").map(&:text)
-      expect(memos).to eq((0..5).map { |i| "Item #{i}" })
+      expect(memos).to eq((0..3).map { |i| "Item #{i}" })
     end
   end
 
