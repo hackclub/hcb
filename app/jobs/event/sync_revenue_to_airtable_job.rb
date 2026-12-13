@@ -10,10 +10,10 @@ class Event
     queue_as :low
 
     POINTS_OF_CONTACT = {
-      "Paul"    => "usr_notLKl",
-      "Mel"     => "usr_wVtRav",
-      "Georgia" => "usr_dQtDZB",
-      "Meagan"  => "usr_51toVJw",
+      "Paul"    => HackClub::UserIds::PAUL,
+      "Mel"     => HackClub::UserIds::MELANIE,
+      "Georgia" => HackClub::UserIds::GEORGIA,
+      "Meagan"  => HackClub::UserIds::MEAGAN,
     }.freeze
 
     ROBOTICS_POINT_OF_CONTACT = "Georgia"

@@ -8,9 +8,9 @@ class FunderInquiryMailer < ApplicationMailer
   # Referenced by public_id so the list survives email changes; any id that
   # no longer resolves to a user is silently skipped.
   CC_USER_IDS = [
-    "usr_wVtRav", # Melanie
-    "usr_notLKl", # Paul
-    "usr_8YEt6d", # Gary
+    HackClub::UserIds::MELANIE,
+    HackClub::UserIds::PAUL,
+    HackClub::UserIds::GARY,
   ].freeze
 
   def inquiry

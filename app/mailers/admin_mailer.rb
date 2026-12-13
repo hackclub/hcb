@@ -80,15 +80,15 @@ class AdminMailer < ApplicationMailer
     mail(
       to: [
         *operations_team,
-        User.find_by_public_id("usr_gvt01n")&.email_address_with_name # Daamin
+        User.find_by_public_id(HackClub::UserIds::DAAMIN)&.email_address_with_name
       ].compact,
       subject: "24 Hour Reminders for the Operations Team"
     )
   end
 
   INCOMING_FUNDS_REPORT_RECIPIENTS = [
-    "usr_MVtap3", # Lucy
-    "usr_wVtRav", # Mel
+    HackClub::UserIds::LUCY,
+    HackClub::UserIds::MELANIE,
   ].freeze
 
   INCOMING_FUNDS_THRESHOLD_CENTS = 10_000_00
@@ -141,7 +141,7 @@ class AdminMailer < ApplicationMailer
   def operations_team
     [
       Credentials.fetch(:SLACK_NOTIFICATIONS_EMAIL),
-      User.find_by_public_id("usr_MVtap3")&.email_address_with_name # Lucy
+      User.find_by_public_id(HackClub::UserIds::LUCY)&.email_address_with_name
     ].compact
   end
 
