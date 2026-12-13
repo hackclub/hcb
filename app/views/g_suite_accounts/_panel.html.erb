@@ -89,7 +89,7 @@
                 <% if account.g_suite_aliases.size < 30 && policy(account).create? %>
                   <div
                     class="pop success pointer tooltipped tooltipped--e line-height-0 m-2 alias-new"
-                    aria-label="Create Alias">
+                    aria-label="Create alias">
                     <%= inline_icon "plus", size: home_action_size %>
                   </div>
                 <% else %>
@@ -114,7 +114,7 @@
                     </div>
                     <%= form.hidden_field :g_suite_account_id, value: account.id %>
                     <div class="flex">
-                      <div class="actions m-auto mr-2 tooltipped tooltipped--e line-height-0" aria-label="Create Alias">
+                      <div class="actions m-auto mr-2 tooltipped tooltipped--e line-height-0" aria-label="Create alias">
                         <%= form.button nil, class: "pop success pointer alias-save" do %>
                           <%= inline_icon "checkmark", size: home_action_size %>
                         <% end %>

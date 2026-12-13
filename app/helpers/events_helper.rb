@@ -203,7 +203,7 @@ module EventsHelper
           if event.g_suites.any?
             "Manage domain Google Workspace"
           else
-            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace Waitlist"
+            Flipper.enabled?(:google_workspace, event) ? "Set up domain Google Workspace" : "Register for Google Workspace waitlist"
           end
         end
       end,
