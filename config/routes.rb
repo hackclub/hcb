@@ -264,6 +264,9 @@ Rails.application.routes.draw do
 
   resources :admin, only: [:index] do
     collection do
+      # The homepage links here rather than to /admin: /admin used to 301 to
+      # /admin/events, and browsers cache that redirect indefinitely.
+      get "home", to: "admin#index"
       get "nav", to: "admin#nav"
       get "bank_accounts", to: "admin#bank_accounts"
       get "hcb_codes", to: "admin#hcb_codes"
