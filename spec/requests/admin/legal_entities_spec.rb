@@ -55,6 +55,18 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(sent.reload.legal_entity).to eq(managed)
     end
 
+    it "links the replacement through LegalEntity#link_tax_legal_entity!, which copies the type and TIN" do
+      personal.update!(tin_hash: "personal-tin")
+      corporation.update!(tin_hash: "corporation-tin")
+      expect(managed.reload.tin_hash).to eq("personal-tin")
+
+      expect_any_instance_of(LegalEntity).to receive(:link_tax_legal_entity!).with(corporation).and_call_original
+
+      post relink_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+      expect(corporation.linked_managed_legal_entities.sole).to have_attributes(entity_type: "corporation", tin_hash: "corporation-tin")
+    end
+
     it "refuses an entity that isn't the recipient's" do
       stranger = create(:user).personal_legal_entity
 

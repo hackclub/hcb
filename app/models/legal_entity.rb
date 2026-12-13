@@ -109,7 +109,9 @@ class LegalEntity < ApplicationRecord
   # Links this managed entity to the unmanaged entity whose tax information it
   # will use from now on. The managed entity takes the linked entity's type (the
   # payee knows whether they are being paid as themselves or as a business, the
-  # organizer may not) and TIN.
+  # organizer may not) and TIN. Every link goes through here, including a
+  # replacement managed entity's (MigratesLegalEntityPayees#replace_managed_legal_entity!),
+  # so this is the one place that decides what is copied.
   #
   # A form the payee started on the managed entity itself before linking is
   # discarded: from now on, its tax information is read from the linked entity,

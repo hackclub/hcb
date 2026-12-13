@@ -69,13 +69,15 @@ module MigratesLegalEntityPayees
 
     old_managed_le.archive! unless old_managed_le.archived?
 
+    # Created unlinked and with no TIN, then linked: LegalEntity#link_tax_legal_entity!
+    # is the one place that decides what a managed entity copies from the entity
+    # it's linked to (its type and TIN) and checks the link is allowed.
     new_managed_le = LegalEntity.create!(
       name: old_managed_le.name,
-      entity_type: tax_legal_entity.entity_type,
-      tin_hash: tax_legal_entity.tin_hash,
-      managing_event: old_managed_le.managing_event,
-      tax_legal_entity:
+      entity_type: old_managed_le.entity_type,
+      managing_event: old_managed_le.managing_event
     )
+    new_managed_le.link_tax_legal_entity!(tax_legal_entity)
 
     old_managed_le.payout_methods.each { |payout_method| payout_method.update!(legal_entity: new_managed_le) }
 
