@@ -19,19 +19,31 @@ module Maintenance
   # recipient's entity, and forms with no TIN (never completed, or completed
   # before TINs were imported) can't be matched to one, so both stay put.
   #
-  # Each managed entity is all or nothing: if it can't be linked once its forms
-  # have moved, none of them move, since a managed entity stripped of its forms
-  # but not linked would have no tax information at all. That's the case when:
+  # Each managed entity is all or nothing, decided before anything is written:
+  # where each form goes and whether the managed entity can then be linked are
+  # worked out first, and if it can't be linked, nothing moves. A managed entity
+  # stripped of its forms but not linked would have no tax information at all
+  # (or a form with another TIN left behind as its mismatch). That's the case when:
   # - it has no payee email;
   # - a personal form's TIN isn't the one on the recipient's personal entity (a
   #   user has only one active personal entity, so there's nowhere to put it);
-  # - a completed form the organization entered stays on it;
-  # - it has a TIN and none of its moved completed forms has that TIN;
+  # - a completed form that can't move (one the organization entered, or one
+  #   with no TIN) stays on it;
+  # - it has a TIN and none of its completed forms has that TIN;
   # - it's archived, has sent payments, and linking would change its type (it
   #   can't take the new type, and an archived entity isn't replaced).
   # Each skip is logged with its reason.
   class MoveManagedLegalEntityTaxFormsTask < MaintenanceTasks::Task
     include MigratesLegalEntityPayees
+
+    class Skip < StandardError; end
+
+    # Where a form goes: an entity the recipient already has (:existing), their
+    # personal entity, given the form's TIN if it has none yet or created if
+    # they have none (:personal), or a new entity of theirs (:new).
+    Destination = Data.define(:kind, :entity_type, :tin_hash, :legal_entity)
+
+    Plan = Data.define(:email, :moves, :link_destination)
 
     def collection
       LegalEntity.managed
@@ -40,26 +52,15 @@ module Maintenance
     end
 
     def process(managed_le)
-      # A savepoint, so skip!'s rollback undoes this entity's moves even inside
-      # an outer transaction.
+      # A savepoint, so a failure while applying undoes this entity's changes
+      # even inside an outer transaction.
       ActiveRecord::Base.transaction(requires_new: true) do
         managed_le.lock!
 
-        email = managed_le.payees.first&.email
-        skip!(managed_le, "it has no payee email") if email.blank?
-
-        recipient = User.find_or_create_by!(email:)
-
-        moved = movable_forms.where(legal_entity: managed_le).order(:created_at).map do |form|
-          target = target_for!(form, recipient:, managed_le:)
-          skip!(managed_le, "form #{form.public_id}'s TIN isn't the one on the recipient's personal legal entity") if target.nil?
-
-          form.update!(legal_entity: target)
-          form
-        end
-
-        link!(managed_le, moved:)
+        apply!(managed_le, plan_for(managed_le))
       end
+    rescue Skip => e
+      Rails.logger.info("#{self.class.name}: left managed legal entity #{managed_le.hashid} as it is: #{e.message}")
     end
 
     private
@@ -68,65 +69,106 @@ module Maintenance
       Tax::Form.where.not(source: :manual).where.not(tin_hash: nil)
     end
 
-    # The recipient's own entity this form belongs on, created (or, for their
-    # personal entity, given the form's TIN) if they don't have one yet. Nil
-    # only when the form is personal and their personal entity has another TIN.
-    def target_for!(form, recipient:, managed_le:)
-      own = recipient.legal_entities.not_archived.where(managing_event_id: nil)
-      same_tin = own.where(tin_hash: form.tin_hash).order(:created_at)
+    def own_legal_entities(recipient)
+      return LegalEntity.none if recipient.nil?
+
+      recipient.legal_entities.not_archived.where(managing_event_id: nil)
+    end
+
+    # Works out every move and the link without writing anything, raising Skip
+    # if the managed entity couldn't be linked afterwards.
+    def plan_for(managed_le)
+      email = managed_le.payees.first&.email
+      raise Skip, "it has no payee email" if email.blank?
+
+      # Nil if the recipient has never signed in; apply! creates them a user.
+      recipient = User.find_by(email:)
+      forms = movable_forms.where(legal_entity: managed_le).order(:created_at).to_a
+
+      if managed_le.tax_forms.completed.not_discarded.where.not(id: forms.map(&:id)).exists?
+        raise Skip, "a completed form that can't move (entered by the organization, or with no TIN) stays on it"
+      end
+
+      # The TIN the recipient's personal entity has, or will once a form gives it one.
+      personal_tin = own_legal_entities(recipient).find_by(entity_type: :person)&.tin_hash
+
+      moves = forms.map do |form|
+        destination = destination_for(form, recipient:, managed_le:)
+
+        if destination.kind == :personal
+          personal_tin ||= form.tin_hash
+          raise Skip, "form #{form.public_id}'s TIN isn't the one on the recipient's personal legal entity" if personal_tin != form.tin_hash
+        end
+
+        [form, destination]
+      end
+
+      # A managed entity with a TIN keeps it, so it links to where a form with
+      # that TIN goes; one without links to where its latest form goes.
+      completed = moves.select { |form, _| form.completed? }
+      completed = completed.select { |form, _| form.tin_hash == managed_le.tin_hash } if managed_le.tin_hash.present?
+      _, link_destination = completed.max_by { |form, _| [form.completed_at, form.created_at] }
+
+      raise Skip, "none of its forms are completed with its TIN" if link_destination.nil?
+
+      if managed_le.archived? && managed_le.entity_type != link_destination.entity_type && managed_le.payments.successful_or_sent.exists?
+        raise Skip, "it's archived, has sent payments, and linking would change its type"
+      end
+
+      Plan.new(email:, moves:, link_destination:)
+    end
+
+    def destination_for(form, recipient:, managed_le:)
+      same_tin = own_legal_entities(recipient).where(tin_hash: form.tin_hash).order(:created_at).to_a
 
       # A form that predates entity-type import says nothing about its type,
       # but an entity of the recipient's with its TIN does. Failing that, it's
       # the type the organization gave the managed entity.
       if form.entity_type.nil?
-        candidates = same_tin.to_a
-        return candidates.sole if candidates.one?
-
-        entity_type = managed_le.entity_type
-        return candidates.find { |le| le.entity_type == entity_type } || candidates.first if candidates.any?
-      else
-        entity_type = form.entity_type
-        existing = same_tin.find_by(entity_type:)
-        return existing if existing
-      end
-
-      if entity_type == "person"
-        personal = own.find_by(entity_type: :person)
-        if personal.nil?
-          return LegalEntity.create!(name: recipient.full_name, entity_type:, tin_hash: form.tin_hash, users: [recipient])
+        if same_tin.any?
+          existing = same_tin.one? ? same_tin.sole : (same_tin.find { |le| le.entity_type == managed_le.entity_type } || same_tin.first)
+          return Destination.new(kind: :existing, entity_type: existing.entity_type, tin_hash: form.tin_hash, legal_entity: existing)
         end
 
-        personal.with_lock { personal.update!(tin_hash: form.tin_hash) if personal.tin_hash.nil? }
-        personal if personal.tin_hash == form.tin_hash
+        entity_type = managed_le.entity_type
       else
+        entity_type = form.entity_type
+        existing = same_tin.find { |le| le.entity_type == entity_type }
+        return Destination.new(kind: :existing, entity_type:, tin_hash: form.tin_hash, legal_entity: existing) if existing
+      end
+
+      kind = entity_type == "person" ? :personal : :new
+      Destination.new(kind:, entity_type:, tin_hash: form.tin_hash, legal_entity: nil)
+    end
+
+    def apply!(managed_le, plan)
+      recipient = User.find_or_create_by!(email: plan.email)
+
+      # Forms going to the same place share the one entity created for them.
+      legal_entities = Hash.new { |hash, destination| hash[destination] = legal_entity_for!(destination, recipient:, managed_le:) }
+
+      plan.moves.each { |form, destination| form.update!(legal_entity: legal_entities[destination]) }
+
+      link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity: legal_entities[plan.link_destination])
+    end
+
+    def legal_entity_for!(destination, recipient:, managed_le:)
+      case destination.kind
+      when :existing
+        destination.legal_entity
+      when :personal
+        personal = own_legal_entities(recipient).find_by(entity_type: :person)
+        return LegalEntity.create!(name: recipient.full_name, entity_type: :person, tin_hash: destination.tin_hash, users: [recipient]) if personal.nil?
+
+        personal.with_lock { personal.update!(tin_hash: destination.tin_hash) if personal.tin_hash.nil? }
+        # Planned against a personal entity with no TIN, which got one since.
+        raise Skip, "the recipient's personal legal entity was given another TIN" if personal.tin_hash != destination.tin_hash
+
+        personal
+      when :new
         # The organization's name for them is the only name we have.
-        LegalEntity.create!(name: managed_le.name, entity_type:, tin_hash: form.tin_hash, users: [recipient])
+        LegalEntity.create!(name: managed_le.name, entity_type: destination.entity_type, tin_hash: destination.tin_hash, users: [recipient])
       end
-    end
-
-    def link!(managed_le, moved:)
-      if managed_le.tax_forms.completed.not_discarded.exists?
-        skip!(managed_le, "a completed form the organization entered stays on it")
-      end
-
-      completed = moved.select(&:completed?)
-      # A managed entity with a TIN keeps it, so it links to the entity that now
-      # holds a form with that TIN; one without links to its latest form's.
-      completed = completed.select { |form| form.tin_hash == managed_le.tin_hash } if managed_le.tin_hash.present?
-      target = completed.max_by { |form| [form.completed_at, form.created_at] }&.legal_entity
-
-      skip!(managed_le, "none of its forms are completed with its TIN") if target.nil?
-
-      if managed_le.archived? && managed_le.entity_type != target.entity_type && managed_le.payments.successful_or_sent.exists?
-        skip!(managed_le, "it's archived, has sent payments, and linking would change its type")
-      end
-
-      link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity: target)
-    end
-
-    def skip!(managed_le, reason)
-      Rails.logger.info("#{self.class.name}: left managed legal entity #{managed_le.hashid} as it is: #{reason}")
-      raise ActiveRecord::Rollback
     end
 
   end

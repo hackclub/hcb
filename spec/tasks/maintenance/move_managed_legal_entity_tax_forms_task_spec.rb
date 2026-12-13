@@ -205,6 +205,31 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
     expect { process }.not_to change(User, :count)
   end
 
+  it "decides it can't link before moving any form" do
+    personal
+    form_on(managed, :completed, tin_hash: "abc", completed_at: 1.day.ago)
+    form_on(managed, :completed, :manual, tin_hash: "abc", source: :manual)
+
+    expect_any_instance_of(Tax::Form).not_to receive(:update!)
+
+    process
+
+    expect(managed.tax_legal_entity).to be_nil
+  end
+
+  it "leaves the recipient's personal entity without a TIN when two personal forms disagree on it" do
+    managed.update_columns(tin_hash: nil)
+    first = form_on(managed, :completed, tin_hash: "abc", entity_type: :person, completed_at: 2.days.ago)
+    second = form_on(managed, :completed, tin_hash: "xyz", entity_type: :person, completed_at: 1.day.ago)
+
+    process
+
+    expect(recipient.personal_legal_entity.reload.tin_hash).to be_nil
+    expect(first.reload.legal_entity).to eq(managed)
+    expect(second.reload.legal_entity).to eq(managed)
+    expect(managed.tax_legal_entity).to be_nil
+  end
+
   it "rolls back entities it created when the managed entity can't be linked" do
     managed.update!(entity_type: :business)
     sent_payment
