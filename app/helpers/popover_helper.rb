@@ -176,7 +176,11 @@ module PopoverHelper
 
   def admin_process_path(transfer)
     screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
-    public_send(screen[:path], transfer) if screen
+    return unless screen
+
+    # Invoices param to their friendly_id slug, but invoice_process looks them
+    # up with a plain find, so it needs the numeric id.
+    public_send(screen[:path], transfer.is_a?(::Invoice) ? transfer.id : transfer)
   end
 
   def legal_entity_popover_data(legal_entity)
