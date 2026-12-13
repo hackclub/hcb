@@ -234,4 +234,29 @@ RSpec.describe PopoverHelper, type: :helper do
       expect(data[:popover_frame_id]).to eq(hcb_code.public_id)
     end
   end
+
+  describe "#ledger_audit_popover_data" do
+    it "opens the audit, which walks through its tasks in the frame" do
+      audit = Admin::LedgerAudit.new(id: 3, start: Date.new(2026, 11, 18))
+
+      data = helper.ledger_audit_popover_data(audit)
+
+      expect(data[:popover_src]).to eq(admin_ledger_audit_path(3))
+      expect(data[:popover_frame_id]).to eq("ledger_audit_3")
+      expect(data[:popover_title]).to eq("Ledger audit · Week of Nov 16")
+    end
+  end
+
+  describe "#common_document_popover_data" do
+    it "asks the document page for its frame" do
+      document = Document.new(id: 14, slug: "common-handbook", name: "Handbook")
+
+      data = helper.common_document_popover_data(document)
+
+      expect(data[:popover_src]).to eq(document_path(document, frame: true))
+      expect(data[:popover_frame_id]).to eq("document_#{document.id}")
+      expect(data[:popover_external_link]).to eq(document_path(document))
+    end
+  end
+
 end

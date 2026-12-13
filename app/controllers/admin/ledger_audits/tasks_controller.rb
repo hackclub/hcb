@@ -10,13 +10,16 @@ module Admin
       def show
         @task = Admin::LedgerAudit::Task.find(params[:id])
         @ledger_audit = @task.admin_ledger_audit
+
+        # With the admin redesign, an audit's tasks open in its popover, which only needs the frame.
+        render(layout: !(admin_sidebar_layout? && turbo_frame_request?))
       end
 
       def reviewed
         @task = Admin::LedgerAudit::Task.find(params[:task_id])
         @pending = @task.status == "pending"
         @task.update(status: "reviewed", reviewer: current_user)
-        redirect_to @task.admin_ledger_audit and return if @pending
+        redirect_to @task.admin_ledger_audit and return if @pending || turbo_frame_request?
 
         redirect_to admin_ledger_audits_tasks_path
       end
@@ -25,7 +28,7 @@ module Admin
         @task = Admin::LedgerAudit::Task.find(params[:task_id])
         @pending = @task.status == "pending"
         @task.update(status: "flagged", reviewer: current_user)
-        redirect_to @task.admin_ledger_audit and return if @pending
+        redirect_to @task.admin_ledger_audit and return if @pending || turbo_frame_request?
 
         redirect_to admin_ledger_audits_tasks_path
       end

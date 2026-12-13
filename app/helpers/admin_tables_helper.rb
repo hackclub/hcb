@@ -5,7 +5,7 @@ module AdminTablesHelper
   # the admin redesign, the plain link without it.
   def admin_view_link(path, **options)
     if Admin::SidebarLayout.enabled_for?(current_user)
-      pop_icon_to "external", path, "aria-label": "View", **options
+      pop_icon_to "external", path, "aria-label": "View", target: "_blank", **options
     else
       link_to "View", path, **options
     end

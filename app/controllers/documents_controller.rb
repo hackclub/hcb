@@ -61,6 +61,9 @@ class DocumentsController < ApplicationController
     end
 
     authorize @document
+
+    # With the admin redesign, the common documents grid opens a document in a popover.
+    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && admin_shell?(@document)
   end
 
   def edit
