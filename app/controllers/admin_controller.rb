@@ -834,7 +834,7 @@ class AdminController < Admin::BaseController
     relation = IncreaseCheck.all
     relation = relation.where.missing(:reimbursement_payout_holding) if @exclude_reimbursements
 
-    @checks = relation.includes(:event).page(@page).per(@per).order(
+    @checks = relation.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("increase_checks.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -862,7 +862,7 @@ class AdminController < Admin::BaseController
 
     @paypal_transfers.where(event_id: @event_id) if @event_id
 
-    @paypal_transfers = @paypal_transfers.page(@page).per(@per).order(
+    @paypal_transfers = @paypal_transfers.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -905,7 +905,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wires = @wires.includes(:event).page(@page).per(@per).order(
+    @wires = @wires.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("wires.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -946,7 +946,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wise_transfers = @wise_transfers.includes(:event).page(@page).per(@per).order(
+    @wise_transfers = @wise_transfers.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("wise_transfers.aasm_state = 'pending' DESC"),
       Arel.sql("wise_transfers.aasm_state = 'approved' DESC"),
       "created_at desc"
