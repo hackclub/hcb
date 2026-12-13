@@ -62,12 +62,20 @@ class DocumentsController < ApplicationController
 
     authorize @document
 
+    return unless @document.common?
+
     # The common documents grid opens a document in a popover.
-    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && @document.common?
+    if params[:frame].present? && turbo_frame_request?
+      render :frame, layout: false
+    else
+      render :admin_show, layout: "admin"
+    end
   end
 
   def edit
     authorize @document
+
+    render :admin_edit, layout: "admin" if @document.common?
   end
 
   def update
@@ -77,6 +85,8 @@ class DocumentsController < ApplicationController
     if @document.save
       flash[:success] = "Document successfully updated"
       redirect_to @document
+    elsif @document.common?
+      render :admin_edit, layout: "admin", status: :unprocessable_content
     else
       render :edit, status: :unprocessable_content
     end

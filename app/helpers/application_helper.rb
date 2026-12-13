@@ -405,7 +405,7 @@ module ApplicationHelper
       nil
     end
 
-    return nil unless uri&.scheme&.downcase&.in?(%w[http https])
+    return nil unless uri&.scheme&.downcase&.in?(%w[http https]) && uri.host.present?
 
     ERB::Util.html_escape(uri.to_s)
   end

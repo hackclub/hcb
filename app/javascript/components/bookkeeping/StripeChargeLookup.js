@@ -37,26 +37,25 @@ const StripeChargeLookup = () => {
       })
   }
 
-  return (
-    <>
-      <input
-        type="text"
-        onChange={handleChange}
-        value={search}
-        style={{ display: 'block' }}
-      />
+  const result = JSON.stringify(results[search], null, 2)
 
-      <code
-        style={{
-          display: 'block',
-          width: 'fit-content',
-          minWidth: '25vw',
-          minHeight: '3rem',
-        }}
-      >
-        <pre>{JSON.stringify(results[search], null, 2)}</pre>
-      </code>
-    </>
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div className="field">
+        <label htmlFor="stripe_charge_lookup_id">Stripe charge ID</label>
+        <input
+          id="stripe_charge_lookup_id"
+          type="text"
+          placeholder="ch_1234"
+          onChange={handleChange}
+          value={search}
+        />
+      </div>
+
+      <pre className="m-0 min-h-12 overflow-x-auto">
+        <code>{result}</code>
+      </pre>
+    </div>
   )
 }
 

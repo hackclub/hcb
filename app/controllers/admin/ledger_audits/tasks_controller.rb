@@ -19,18 +19,14 @@ module Admin
         @task = Admin::LedgerAudit::Task.find(params[:task_id])
         @pending = @task.status == "pending"
         @task.update(status: "reviewed", reviewer: current_user)
-        redirect_to @task.admin_ledger_audit and return if @pending || turbo_frame_request?
-
-        redirect_to admin_ledger_audits_tasks_path
+        redirect_after_task_review
       end
 
       def flagged
         @task = Admin::LedgerAudit::Task.find(params[:task_id])
         @pending = @task.status == "pending"
         @task.update(status: "flagged", reviewer: current_user)
-        redirect_to @task.admin_ledger_audit and return if @pending || turbo_frame_request?
-
-        redirect_to admin_ledger_audits_tasks_path
+        redirect_after_task_review
       end
 
       def create
@@ -48,6 +44,17 @@ module Admin
         end
 
         redirect_to hcb_code
+      end
+
+      private
+
+      # Back to the audit for its next task. Tasks flagged by hand from a
+      # transaction (#create) have no audit, so they go back to the flagged list.
+      def redirect_after_task_review
+        audit = @task.admin_ledger_audit
+        return redirect_to(audit) if audit && (@pending || turbo_frame_request?)
+
+        redirect_to admin_ledger_audits_tasks_path
       end
 
     end

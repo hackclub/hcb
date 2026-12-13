@@ -9,7 +9,8 @@
 
 <%# The audit's popover (PopoverHelper#ledger_audit_popover_data) walks through
     its tasks in this frame: reviewing one loads the next in place. On the full page it's only a wrapper. %>
-<% frame_id = "ledger_audit_#{@ledger_audit.id}" %>
+<%# Tasks flagged by hand from a transaction (TasksController#create) belong to no audit. %>
+<% frame_id = @ledger_audit ? "ledger_audit_#{@ledger_audit.id}" : "ledger_audit_task_#{@task.id}" %>
 <%= turbo_frame_tag frame_id, target: "_top" do %>
 <div class="ledger-audit-task">
   <%# The page's header actions don't show in the popover, so link the HCB code here. %>

@@ -84,7 +84,8 @@ class WiseTransfersController < ApplicationController
 
       flash[:success] = "Marked as sent."
     rescue ActiveRecord::RecordInvalid => e
-      flash[:error] = e.record.errors.full_messages.to_sentence
+      # Stay on the review screen so the admin can fix the details.
+      return redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.record.errors.full_messages.to_sentence }
     end
 
     redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer)
