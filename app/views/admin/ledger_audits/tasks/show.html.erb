@@ -7,14 +7,14 @@
   <%= link_to @hcb_code.hcb_code, hcb_code_path(@hcb_code), target: "_blank", class: "btn btn-small bg-muted font-mono" %>
 <% end %>
 
-<%# With the admin redesign, an audit's popover (PopoverHelper#ledger_audit_popover_data) walks through
+<%# The audit's popover (PopoverHelper#ledger_audit_popover_data) walks through
     its tasks in this frame: reviewing one loads the next in place. On the full page it's only a wrapper. %>
 <% frame_id = "ledger_audit_#{@ledger_audit.id}" %>
 <%= turbo_frame_tag frame_id, target: "_top" do %>
 <div class="ledger-audit-task">
   <%# The page's header actions don't show in the popover, so link the HCB code here. %>
   <% if turbo_frame_request? %>
-    <p class="mt-0"><%= link_to @hcb_code.hcb_code, @hcb_code, target: "_blank", class: "btn btn-small bg-muted font-mono" %></p>
+    <p class="mt-0"><%= link_to @hcb_code.hcb_code, hcb_code_path(@hcb_code), target: "_blank", class: "btn btn-small bg-muted font-mono" %></p>
   <% end %>
   <% if @hcb_code.receipts.any? { |r| r.extracted_incorrect_amount_cents? } %>
     <div class="warning bold mb2">

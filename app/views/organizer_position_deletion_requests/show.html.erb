@@ -49,7 +49,7 @@
 
           <ul class="list-reset m0 flex flex-col gap-2 text-sm">
             <li class="flex items-center gap-2">
-              <%= admin_status_badge(opdr.organizer_missing_receipts.any? ? "#{pluralize(opdr.organizer_missing_receipts.count, "missing receipt")}" : "No missing receipts", opdr.organizer_missing_receipts.any? ? "warning" : "success") %>
+              <%= admin_status_badge(opdr.organizer_missing_receipts.any? ? pluralize(opdr.organizer_missing_receipts.count, "missing receipt") : "No missing receipts", opdr.organizer_missing_receipts.any? ? "warning" : "success") %>
               <span class="muted">on Stripe cards</span>
             </li>
             <li class="flex items-center gap-2">
