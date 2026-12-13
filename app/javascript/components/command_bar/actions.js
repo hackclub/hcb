@@ -358,7 +358,7 @@ export const adminActions = (adminUrls, isPretending) => {
       name: 'Admin home',
       keywords: 'admin tools dashboard',
       icon: <Icon glyph="admin" size={16} />,
-      perform: navigate('/admin'),
+      perform: navigate('/admin/home'),
     },
     // spending
     {
