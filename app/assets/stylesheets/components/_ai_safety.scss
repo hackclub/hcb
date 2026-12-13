@@ -225,8 +225,11 @@
     font-weight: 620;
     text-wrap: balance;
   }
+  .ais-research-title {
+    --hero-size: clamp(2.5rem, 3.75vw, 3rem);
+  }
   h1 {
-    font-size: clamp(2.5rem, 4.4vw, 3.5rem);
+    font-size: var(--hero-size, clamp(2.5rem, 4.4vw, 3.5rem));
     line-height: 1.08;
     letter-spacing: -0.054em;
   }
@@ -558,15 +561,15 @@
   }
 }
 .ais-budget {
+  --lead: 1rem;
+  font-size: 1rem;
   &__terms {
-    font-size: var(--small);
     margin-bottom: 16px;
   }
   .mk-ais-calculator {
     font-variant-numeric: tabular-nums;
   }
   label {
-    font-size: var(--small);
     font-weight: 550;
     display: block;
     margin: 0;
@@ -579,7 +582,6 @@
     padding: 10px 12px;
     background: var(--quiet);
     border-radius: 8px;
-    font-size: var(--lead);
     letter-spacing: -0.02em;
     font-weight: 600;
     line-height: 1.25;
@@ -610,7 +612,6 @@
   }
   #grant-error {
     color: var(--accent);
-    font-size: var(--small);
     margin: -12px 0 16px;
   }
   .ais-sum {
@@ -631,7 +632,7 @@
       color: var(--ink);
       font-weight: 550;
       strong {
-        font-size: var(--heading);
+        font-size: 1.5rem;
         line-height: 1.25;
         letter-spacing: -0.045em;
       }
@@ -639,7 +640,6 @@
   }
   details {
     margin-top: 24px;
-    font-size: var(--small);
   }
   summary {
     color: var(--copy);
@@ -947,6 +947,9 @@
 }
 .ais-content .ais-funders {
   margin-top: 40px;
+}
+.ais-funder-fees {
+  --heading: 2rem;
 }
 .ais-funder-fees .ais-budget {
   max-width: 480px;

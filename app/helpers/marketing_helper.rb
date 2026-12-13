@@ -536,11 +536,6 @@ module MarketingHelper
     [logos.slice(*featured).values, logos.except(*featured).values]
   end
 
-  # Shared fee-details copy used by the grant calculator and both AI safety FAQs.
-  def ai_safety_extra_fees_copy
-    "Setup, legal review, monthly service, and cards cost $0. Salaries, benefits, employer payroll taxes, international transfers, and UK employer-of-record payroll come from the project balance at provider cost. Outgoing wires have a $500 minimum (waived above $50,000 raised in a rolling 12-month period); approved exceptions below $500 may incur a $25 fee."
-  end
-
   # Q&A for /for/ai-safety (research teams) and /for/ai-safety/grantmakers.
   # Plain text only: the same strings feed the FAQPage JSON-LD.
   def ai_safety_faqs(stats:, audience: "team")
@@ -595,7 +590,7 @@ module MarketingHelper
         topic: "Hiring, payroll, and costs",
         id: "cost",
         q: "How much does fiscal sponsorship cost?",
-        a: "7% of incoming grants and donations, taken once as each arrives, with no minimum or annual fee. #{ai_safety_extra_fees_copy} On a $500,000 grant, $465,000 goes to your project."
+        a: "HCB takes 7% of incoming grants and donations once when funds arrive. There’s no minimum or annual fee. On a $500,000 grant, $465,000 goes to your project."
       },
       {
         topic: "Hiring, payroll, and costs",
@@ -705,7 +700,7 @@ module MarketingHelper
         topic: "Programs, fees, and track record",
         id: "regranting-fees",
         q: "How do fees work for regranting programs and single grants?",
-        a: "7% of incoming grants and donations, taken once as funds enter HCB, with no minimum or annual fee. #{ai_safety_extra_fees_copy} For multi-project fellowships or regranting programs, talk to our team about program structure."
+        a: "HCB takes 7% once when funds arrive, with no minimum or annual fee. For multi-project fellowships or regranting programs, talk to our team about program structure."
       },
       {
         topic: "Programs, fees, and track record",

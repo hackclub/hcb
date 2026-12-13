@@ -19,7 +19,7 @@ RSpec.describe "AI safety landing page", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for AI safety")
-      expect(page.at_css("h1").text.squish).to eq("Accept an AI safety grant without forming a nonprofit.")
+      expect(page.at_css("h1").text.squish).to eq("Fiscal sponsorship for AI safety research")
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(page.at_css("title").text.scan(" – HCB").size).to eq(1)
     end
@@ -47,6 +47,15 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path
 
       expect(page.at_css("#foundation").text.squish).to include("$150M+ moved on HCB across 8,200+ organizations")
+    end
+
+    it "keeps the fee explanation brief on both guides" do
+      [ai_safety_path, ai_safety_grantmakers_path].each do |path|
+        get path
+
+        expect(page.at_css("#fees details").text).to include("For most projects, no.", "$500 minimum")
+        expect(page.at_css("main").text).not_to include("$25 fee")
+      end
     end
 
     it "shows the worked example until the fee calculator connects" do
@@ -238,7 +247,8 @@ RSpec.describe "AI safety landing page", type: :request do
         expect(text).not_to include("\u2014"), path
         expect(text).not_to include("!"), path
         expect(text).to include("Model A"), path
-        expect(page.at_css(".mk-ais__head").text.downcase).not_to include("independent"), path
+        # Researchers can be independent, but sponsored projects are foundation programs.
+        expect(page.at_css(".mk-ais__head").text.squish).not_to match(/independent(?! researchers)/i), path
       end
     end
 
@@ -270,7 +280,7 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(response.media_type).to eq("text/markdown")
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(response.body).to include(
-        "# Accept an AI safety grant without forming a nonprofit.",
+        "# Fiscal sponsorship for AI safety research",
         "## Fees",
         "### Are there any other fees?",
         "## Getting sponsored",
