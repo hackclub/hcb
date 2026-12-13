@@ -20,6 +20,8 @@ RSpec.describe ApplicationHelper, type: :helper do
       expect(helper.external_url("http://exa mple.com")).to be_nil
       expect(helper.external_url(nil)).to be_nil
       expect(helper.external_url("")).to be_nil
+      expect(helper.external_url("https:")).to be_nil
+      expect(helper.external_url("http:///path")).to be_nil
     end
   end
 end

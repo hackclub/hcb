@@ -462,7 +462,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
 
-    @ledger_items = relation.includes(:hcb_code, :primary_ledger)
+    @ledger_items = relation.includes(:primary_ledger, hcb_code: :event)
                             .page(@page).per(@per).order(datetime: :desc)
   end
 
@@ -716,7 +716,7 @@ class AdminController < Admin::BaseController
     ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
     ach_transfer.approve!(current_user, send_realtime: true)
 
-    redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success - sent in realtime" }
+    redirect_after_review ach_start_approval_admin_path(ach_transfer), flash: { success: "Success - sent in realtime" }
   rescue Faraday::Error => e
     redirect_to ach_start_approval_admin_path(params[:id]), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }
   rescue => e
@@ -1108,9 +1108,9 @@ class AdminController < Admin::BaseController
     if @event_id
       @event = Event.find(@event_id)
 
-      relation = @event.disbursements.includes(:source_event)
+      relation = @event.disbursements.includes(:source_event, :event)
     else
-      relation = Disbursement.includes(:source_event)
+      relation = Disbursement.includes(:source_event, :event)
     end
 
     if @q
@@ -1255,7 +1255,7 @@ class AdminController < Admin::BaseController
       user: current_user
     ).run
 
-    redirect_to invoices_admin_index_path, flash: { success: "Success" }
+    redirect_after_review invoices_admin_index_path, flash: { success: "Success" }
   end
 
   def sponsors
