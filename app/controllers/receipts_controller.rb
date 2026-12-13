@@ -11,9 +11,11 @@ class ReceiptsController < ApplicationController
 
   def destroy
     @receiptable = @receipt.receiptable
+    @hcb_code = @receipt.hcb_code
     authorize @receipt
 
     success = @receipt.destroy
+    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if success && @receiptable.nil?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -44,12 +46,13 @@ class ReceiptsController < ApplicationController
     authorize @receiptable, policy_class: ReceiptablePolicy
 
     @receipt.update!(receiptable: @receiptable)
+    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "manually_linked", ledger_item: @receiptable, user: current_user) if @receiptable.is_a?(Ledger::Item)
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
       format.html         {
         if params[:show_link]
-          flash[:success] = { text: "Receipt linked!", link: (hcb_code_path(@receiptable) if @receiptable.instance_of?(HcbCode)), link_text: "View" }
+          flash[:success] = { text: "Receipt linked!", link: (hcb_code_path(@hcb_code) if @hcb_code), link_text: "View" }
         else
           flash[:success] = "Receipt added!"
         end
@@ -61,7 +64,7 @@ class ReceiptsController < ApplicationController
         if (safe_redirect = url_from(params[:redirect_url]))
           redirect_to safe_redirect
         else
-          redirect_back fallback_location: @receiptable.try(:hcb_code) || @receiptable
+          redirect_back fallback_location: @hcb_code || @receiptable
         end
       }
     end
@@ -79,7 +82,8 @@ class ReceiptsController < ApplicationController
       @popover = params[:popover]
     end
 
-    if @receiptable.instance_of?(HcbCode)
+    # Receipts the suggester already matched with this transaction come first.
+    if @receiptable.is_a?(Ledger::Item)
       pairings_sql = <<~SQL
         LEFT JOIN (#{@receiptable.suggested_pairings.to_sql}) sp
         ON sp.receipt_id = receipts.id
@@ -104,12 +108,14 @@ class ReceiptsController < ApplicationController
         authorize @receiptable, :upload?, policy_class: ReceiptablePolicy
       end
     rescue Pundit::NotAuthorizedError
-      raise unless @receiptable.is_a?(HcbCode) && HcbCode.find_signed(params[:s], purpose: :receipt_upload) == @receiptable
+      raise unless @hcb_code && HcbCode.find_signed(params[:s], purpose: :receipt_upload) == @hcb_code
     end
+    authorized = true
 
     return unless params[file_param].present?
 
     streams = []
+    @frame ||= %w[transaction_popover transaction_popover_drag_and_drop].include?(params[:upload_method])
 
     params[file_param].map do |file|
       (receipt, ) = ::ReceiptService::Create.new(
@@ -118,7 +124,8 @@ class ReceiptsController < ApplicationController
         attachments: [file],
         upload_method: params[:upload_method]
       ).run!
-      next if @receiptable && !on_hcb_code_page? && !on_ledger_item_page?
+      next if @frame && (@hcb_code || @receiptable.is_a?(Ledger::Item)) # The popover's whole list is replaced below.
+      next if @receiptable && !on_page_of_receipt_hcb_code? && !on_ledger_item_page?
 
       streams.append(turbo_stream.prepend(
                        @ledger_instance.present? ? "#{@ledger_instance}_receipts_list" : "receipts_list",
@@ -127,41 +134,16 @@ class ReceiptsController < ApplicationController
                      ))
     end
 
-    if %w[transaction_popover transaction_popover_drag_and_drop].include?(params[:upload_method])
-      @frame = true
-    end
-
     streams += generate_streams
 
-    unless @receiptable && [:receipts_page, "receipts_page_drag_and_drop"].include?(params[:upload_method])
-      receipt_upload_form_config = {
-        upload_method: params[:upload_method].sub("_drag_and_drop", ""),
-        restricted_dropzone: params[:upload_method] != :transaction_page,
-        include_spacing: params[:upload_method] != :receipt_center,
-        success: "#{"Receipt".pluralize(params[file_param].length)} added!",
-        global_paste: !@receiptable,
-        turbo: true
-      }
-      if @receiptable
-        receipt_upload_form_config[:enable_linking] = true
-        receipt_upload_form_config[:receiptable] = @receiptable
-      end
-      if @receiptable && @frame && on_hcb_code_page?
-        receipt_upload_form_config[:restricted_dropzone] = true
-        receipt_upload_form_config[:inline_linking] = true
-        receipt_upload_form_config[:upload_method] = "transaction_popover"
-        receipt_upload_form_config[:popover] = "HcbCode:#{@receiptable.hashid}"
-        receipt_upload_form_config[:show_receipt_button] = @show_receipt_button
-        receipt_upload_form_config[:show_author_img] = @show_author_img
-      end
-      streams.append(
-        turbo_stream.replace(@receiptable ? "#{@receiptable.id}_receipt_upload_form" : :receipt_upload_form, partial: "receipts/form_v3", locals: receipt_upload_form_config)
-      )
+    if replace_upload_form?
+      # The new receipt shows up as its own card, so the form just resets
+      streams.append(upload_form_stream)
     end
 
     flash_type = :success
     if params[:show_link]
-      flash_message = { text: "#{"Receipt".pluralize(params[file_param].length)} added!", link: (hcb_code_path(@receiptable) if @receiptable.instance_of?(HcbCode)), link_text: "View" }
+      flash_message = { text: "#{"Receipt".pluralize(params[file_param].length)} added!", link: (hcb_code_path(@hcb_code) if @hcb_code), link_text: "View" }
     else
       flash_message = "#{"Receipt".pluralize(params[file_param].length)} added!"
     end
@@ -172,25 +154,43 @@ class ReceiptsController < ApplicationController
     flash_type = :error
     flash_message = "There was an error uploading your receipt. Please try again."
 
-    streams.append(
-      turbo_stream.replace(
-        :receipt_upload_form,
-        partial: "receipts/form_v3", locals: {
-          upload_method: "receipt_center",
-          restricted_dropzone: true,
-          error: e.message
-        }
+    if @receiptable
+      flash.now[:error] = flash_message
+      streams.append(turbo_stream.replace("flash-container", partial: "application/flash"))
+      # Re-render the form too, or it stays stuck on "Uploading...". Only for
+      # someone allowed to upload: both say things about the receiptable (its
+      # receipts, whether one is missing) that a refused request shouldn't learn.
+      if !authorized
+        # Just the flash
+      elsif @receiptable.is_a?(Reimbursement::Expense)
+        # An expense's form is part of its receipts frame, not `form_v3`
+        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable }))
+      elsif replace_upload_form? && params[:upload_method].present?
+        # Without an upload_method, the request didn't come from this form, and
+        # a re-rendered one would send the blank value back and fail again
+        streams.append(upload_form_stream(error: "Upload failed. Try again."))
+      end
+    else
+      streams.append(
+        turbo_stream.replace(
+          :receipt_upload_form,
+          partial: "receipts/form_v3", locals: {
+            upload_method: "receipt_center",
+            restricted_dropzone: true,
+            error: e.message
+          }
+        )
       )
-    )
+    end
   ensure
     respond_to do |format|
-      format.turbo_stream { render turbo_stream: streams }
+      format.turbo_stream { render turbo_stream: streams, status: (flash_type == :error ? :unprocessable_content : :ok) }
       format.html         {
         flash[flash_type] = flash_message if flash_message && flash_type
         if (safe_redirect = url_from(params[:redirect_url]))
           redirect_to safe_redirect
-        elsif @receiptable.is_a?(HcbCode) && @receiptable.stripe_card&.card_grant.present?
-          redirect_to @receiptable.stripe_card.card_grant
+        elsif @hcb_code&.stripe_card&.card_grant.present?
+          redirect_to @hcb_code.stripe_card.card_grant
         else
           if params[:popover]&.starts_with?("HcbCode:")
             flash[:popover] = params[:popover].gsub("HcbCode:", "")
@@ -205,6 +205,7 @@ class ReceiptsController < ApplicationController
   def reverse
     authorize @receipt
     @receiptable = @receipt.receiptable
+    @hcb_code = @receipt.hcb_code
 
     if @receipt.suggested_pairings.accepted.any?
       pairing = @receipt.suggested_pairings.accepted.first
@@ -212,6 +213,10 @@ class ReceiptsController < ApplicationController
     else
       success = @receipt.update(receiptable: nil)
     end
+    if success && @receiptable.present?
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "reversed", ledger_item: (@receiptable if @receiptable.is_a?(Ledger::Item)), user: current_user)
+    end
+    Receipt::SuggestPairingsJob.perform_later(@receipt, resuggestion: true) if success && @receiptable.present?
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -237,7 +242,39 @@ class ReceiptsController < ApplicationController
 
   private
 
-  RECEIPTABLE_TYPE_MAP = [HcbCode, CanonicalTransaction, Transaction, StripeAuthorization,
+  # The receipts page reloads its own form; everywhere else, create re-renders it
+  def replace_upload_form?
+    !(@receiptable && %w[receipts_page receipts_page_drag_and_drop].include?(params[:upload_method]))
+  end
+
+  # The upload form, re-rendered after an upload: reset, or with an `error:`
+  def upload_form_stream(**status)
+    upload_method = params[:upload_method].to_s.delete_suffix("_drag_and_drop")
+    config = {
+      upload_method:,
+      restricted_dropzone: upload_method != "transaction_page",
+      include_spacing: upload_method != "receipt_center",
+      global_paste: !@receiptable,
+      turbo: true,
+      **status
+    }
+    if @receiptable
+      config[:enable_linking] = true
+      config[:receiptable] = @receiptable
+    end
+    if @frame && (@hcb_code || @receiptable.is_a?(Ledger::Item))
+      config[:restricted_dropzone] = true
+      config[:upload_method] = "transaction_popover"
+      config[:popover] = "HcbCode:#{@hcb_code.hashid}" if @hcb_code
+      config[:show_receipt_button] = @show_receipt_button
+      config[:show_author_img] = @show_author_img
+    end
+    turbo_stream.replace(@receiptable ? "#{@receiptable.id}_receipt_upload_form" : :receipt_upload_form, partial: "receipts/form_v3", locals: config)
+  end
+
+  # A transaction's receipts are attached to its ledger item, never its HCB code
+  # (https://github.com/hackclub/hcb/issues/14106).
+  RECEIPTABLE_TYPE_MAP = [CanonicalTransaction, Transaction, StripeAuthorization,
                           EmburseTransaction, Reimbursement::Expense, Reimbursement::Expense::Mileage,
                           Reimbursement::Expense::Fee, Api::Models::CardCharge, Ledger::Item, Payment,
                           Payroll::Invoice].index_by(&:to_s).freeze
@@ -249,6 +286,9 @@ class ReceiptsController < ApplicationController
 
     @klass = RECEIPTABLE_TYPE_MAP[params[:receiptable_type]]
     @receiptable = @klass.find(params[:receiptable_id])
+    # The transaction's HCB code, whether the receipt is being attached to the
+    # code itself or to its ledger item. Nil for every other receiptable.
+    @hcb_code = @receiptable.try(:receipt_hcb_code)
   end
 
   def generate_streams
@@ -272,11 +312,9 @@ class ReceiptsController < ApplicationController
       )
     end
 
-    if @receiptable.is_a?(HcbCode)
-      @hcb_code = @receiptable
-
-      if @receiptable.canonical_transactions&.any?
-        @receiptable.canonical_transactions.each do |ct|
+    if @hcb_code
+      if @hcb_code.canonical_transactions&.any?
+        @hcb_code.canonical_transactions.each do |ct|
           streams.append(turbo_stream.remove("transaction_details_#{ct.__id__}"))
           streams.append(turbo_stream.replace(
                            ct.local_hcb_code.hashid,
@@ -285,7 +323,7 @@ class ReceiptsController < ApplicationController
                          ))
         end
       else
-        @receiptable.canonical_pending_transactions&.each do |pt|
+        @hcb_code.canonical_pending_transactions&.each do |pt|
           streams.append(turbo_stream.remove("transaction_details_#{pt.__id__}"))
           streams.append(turbo_stream.replace(
                            pt.local_hcb_code.hashid,
@@ -314,24 +352,27 @@ class ReceiptsController < ApplicationController
       )
     end
 
-    if @receiptable.is_a?(HcbCode) && (on_hcb_code_page? || on_ledger_item_page?) && !@receiptable.stripe_refund?
-      if on_hcb_code_page?
-        # TODO: remove this stream, and `hcb_codes/_stripe_card_receipts`, once
-        # the ledger item show page has replaced the HCB code transaction page.
-        # The ledger equivalent is streamed below.
+    if @hcb_code && (@frame || on_page_of_receipt_hcb_code?)
+      # TODO: remove this stream, and `hcb_codes/_stripe_card_receipts`, once
+      # the ledger item show page has replaced the HCB code transaction page.
+      # The ledger equivalent is streamed below.
+      unless @hcb_code.stripe_refund?
+        banner_id = @frame ? helpers.dom_id(@hcb_code, :popover_stripe_card_receipts) : "#{@ledger_instance}_stripe_card_receipts"
         streams.append(
           turbo_stream.replace(
-            "#{@ledger_instance}_stripe_card_receipts",
+            banner_id,
             partial: "hcb_codes/stripe_card_receipts",
+            locals: { banner_id: }
           )
         )
       end
 
+      list_id = @frame ? helpers.dom_id(@hcb_code, :popover_receipts_list) : "#{@ledger_instance}_receipts_list"
       streams.append(
         turbo_stream.replace(
-          "#{@ledger_instance}_receipts_list",
+          list_id,
           partial: "receipts/list_v2",
-          locals: { hcb_code: @hcb_code, frame: @frame, transaction_show_receipt_button: @show_receipt_button, transaction_show_author_img: @show_author_img }
+          locals: { list_id:, receipts: @hcb_code.receipts, popover: (@frame ? "HcbCode:#{@hcb_code.hashid}" : nil), transaction_show_receipt_button: @show_receipt_button, transaction_show_author_img: @show_author_img }
         )
       )
     end
@@ -353,7 +394,9 @@ class ReceiptsController < ApplicationController
       )
     end
 
-    if ledger_item.present? && on_ledger_item_page?
+    # The ledger item show page lists the item's own receipts (see
+    # ledger/items/show), so refresh the list from the item, code or no code.
+    if ledger_item.present? && (@frame || on_ledger_item_page?)
       streams.append(
         turbo_stream.replace(
           "#{ledger_item.hashid}_stripe_card_receipts",
@@ -361,6 +404,19 @@ class ReceiptsController < ApplicationController
           locals: { ledger_item: }
         )
       )
+
+      # Both popovers key their list by the HCB code when there is one, and the
+      # block above already streamed it.
+      unless @frame && @hcb_code
+        list_id = @frame ? helpers.dom_id(ledger_item, :popover_receipts_list) : "#{@ledger_instance}_receipts_list"
+        streams.append(
+          turbo_stream.replace(
+            list_id,
+            partial: "receipts/list_v2",
+            locals: { list_id:, receipts: ledger_item.receipts, popover: nil, transaction_show_receipt_button: @show_receipt_button, transaction_show_author_img: @show_author_img }
+          )
+        )
+      end
     end
 
     # Update the receipt count on the item's ledger row, if it's on the page
@@ -368,7 +424,7 @@ class ReceiptsController < ApplicationController
       streams.append(turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item }))
     end
 
-    if @receipt && on_hcb_code_page?
+    if @receipt && on_page_of_receipt_hcb_code?
       streams.append(turbo_stream.append(
                        :receipts_list,
                        partial: "receipts/receipt",
@@ -386,7 +442,7 @@ class ReceiptsController < ApplicationController
       end
     end
 
-    unless params[:upload_method] == :transaction_page
+    unless params[:upload_method].to_s.delete_suffix("_drag_and_drop") == "transaction_page"
       streams.append(turbo_stream.refresh_link_modals)
     end
 
@@ -407,6 +463,22 @@ class ReceiptsController < ApplicationController
   def on_hcb_code_page?
     route = Rails.application.routes.recognize_path(request.referrer)
     return route[:controller].classify == "HcbCode"
+  end
+
+  # On the HCB code page of the transaction the receipt is for, rather than one
+  # that lists it among a subscription's other charges. Only the former shows
+  # this transaction's receipt list, so only it gets the streams updating it.
+  #
+  # TODO: `on_ledger_item_page?` needs the same check once the ledger item page
+  # lists a subscription's transactions.
+  def on_page_of_receipt_hcb_code?
+    return false unless on_hcb_code_page?
+    # A popover is always about its own transaction, whatever page it's open on.
+    # Receiptables with no HCB code behave as they did before this check.
+    return true if @frame || @hcb_code.nil?
+
+    route = Rails.application.routes.recognize_path(request.referrer)
+    route[:id].in?([@hcb_code.hashid, @hcb_code.hcb_code])
   end
 
   def on_ledger_item_page?

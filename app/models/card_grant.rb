@@ -37,6 +37,7 @@
 #  index_card_grants_on_sent_by_id       (sent_by_id)
 #  index_card_grants_on_stripe_card_id   (stripe_card_id) UNIQUE
 #  index_card_grants_on_subledger_id     (subledger_id) UNIQUE
+#  index_card_grants_on_updated_at       (updated_at)
 #  index_card_grants_on_user_id          (user_id)
 #
 # Foreign Keys
@@ -100,6 +101,7 @@ class CardGrant < ApplicationRecord
   after_create :create_pre_authorization!, if: :pre_authorization_required?
 
   before_validation :create_card_grant_setting, on: :create
+  before_validation :materialize_implicit_acceptance_method, on: :create
   before_validation :clear_card_only_options, on: :create, unless: :effective_allow_stripe_card
 
   before_validation do
@@ -137,7 +139,7 @@ class CardGrant < ApplicationRecord
 
   validates_presence_of :amount_cents, :email
   validates :amount_cents, numericality: { greater_than: 0, message: "can't be zero!" }, on: :create, integer_column: true
-  validate :at_least_one_acceptance_method, on: :create
+  validate :at_least_one_acceptance_method
 
   MAXIMUM_PURPOSE_LENGTH = 30
   validates :purpose, length: { maximum: MAXIMUM_PURPOSE_LENGTH }
@@ -155,7 +157,6 @@ class CardGrant < ApplicationRecord
   scope :accepted, -> { active.not_suspected_fraud.joins(:stripe_card).merge(StripeCard.active) }
   scope :frozen, -> { active.not_suspected_fraud.joins(:stripe_card).merge(StripeCard.where(stripe_status: "inactive")) }
   scope :returned, -> { canceled.where.missing(:reimbursement_report) }
-  scope :converted_to_reimbursement, -> { canceled.joins(:reimbursement_report) }
 
   # statuses shown in the status filter that each map to their scope
   FILTERABLE_STATES = {
@@ -240,7 +241,7 @@ class CardGrant < ApplicationRecord
     return allow_reimbursement_report unless allow_reimbursement_report.nil?
     return setting.allow_reimbursement_report unless setting.nil?
 
-    CardGrantSetting.column_defaults["allow_reimbursement_report"]
+    CardGrantSetting.column_defaults["reimbursement_conversions_enabled"]
   end
 
   def suspected_fraud?
@@ -348,7 +349,7 @@ class CardGrant < ApplicationRecord
 
     expired ? mark_expired! : mark_canceled!
 
-    stripe_card&.cancel!
+    stripe_card&.cancel!(canceled_by:)
   end
 
   def create_stripe_card(ip_address)
@@ -419,13 +420,13 @@ class CardGrant < ApplicationRecord
   end
 
   def convert_to_reimbursement_report!(accepted_by: User.system_user)
-    raise ArgumentError, "Grant is already #{status}" unless active?
-    raise ArgumentError, "card grant should have a non-zero balance" if balance.zero?
-    raise ArgumentError, "card grant should have a positive balance" unless balance.positive?
+    report = with_lock do
+      raise ArgumentError, "Grant is already #{status}" unless active?
+      raise ArgumentError, "card grant should have a non-zero balance" if balance.zero?
+      raise ArgumentError, "card grant should have a positive balance" unless balance.positive?
 
-    maximum_amount_cents = balance.cents
+      maximum_amount_cents = balance.cents
 
-    report = transaction do
       return_remaining_balance!(requested_by: accepted_by, reason: "converted")
 
       mark_converted_to_reimbursement!
@@ -439,7 +440,7 @@ class CardGrant < ApplicationRecord
       )
     end
 
-    stripe_card&.cancel!
+    stripe_card&.cancel!(canceled_by: accepted_by)
 
     report
   end
@@ -485,6 +486,17 @@ class CardGrant < ApplicationRecord
     # was likely left unset via the API.
     if self.invite_message.nil?
       self.invite_message = setting.invite_message
+    end
+  end
+
+  # If one acceptance method is explicitly disabled while the other is left NULL
+  # (inheriting from the event setting), materialize the inherited value so a
+  # later event-setting toggle can't strand this pending grant with neither method.
+  def materialize_implicit_acceptance_method
+    if allow_stripe_card == false && allow_reimbursement_report.nil?
+      self.allow_reimbursement_report = effective_allow_reimbursement_report
+    elsif allow_reimbursement_report == false && allow_stripe_card.nil?
+      self.allow_stripe_card = effective_allow_stripe_card
     end
   end
 

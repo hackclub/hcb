@@ -16,7 +16,7 @@ RSpec.describe CardGrant, type: :model do
     let!(:returned) { create(:card_grant, event:).tap { |grant| grant.update!(status: :canceled) } }
     let!(:converted) do
       create(:card_grant, event:).tap do |grant|
-        grant.update!(status: :canceled)
+        grant.update!(status: :converted_to_reimbursement)
         create(:reimbursement_report, event:, user: grant.user, card_grant: grant)
       end
     end
@@ -153,6 +153,27 @@ RSpec.describe CardGrant, type: :model do
       expect(card_grant.pre_authorization).to be_nil
     end
 
+    it "defaults effective_allow_reimbursement_report to true when no setting exists yet" do
+      event = create(:event)
+      expect(event.card_grant_setting).to be_nil
+
+      card_grant = event.card_grants.build
+
+      expect(card_grant.effective_allow_stripe_card).to eq(true)
+      expect(card_grant.effective_allow_reimbursement_report).to eq(true)
+    end
+
+    it "materializes an inherited method when the other method is explicitly disabled so settings changes can't strand the grant" do
+      event = create(:event)
+      setting = create(:card_grant_setting, event:, allow_stripe_card: true, allow_reimbursement_report: true)
+
+      card_grant = create(:card_grant, :pending_invite, event:, allow_stripe_card: false)
+      expect(card_grant.allow_reimbursement_report).to eq(true)
+
+      setting.update!(allow_reimbursement_report: false)
+      expect(card_grant.reload.effective_allow_reimbursement_report).to eq(true)
+    end
+
     it "keeps card-only options when a virtual card is allowed" do
       event = create(:event)
       card_grant = create(:card_grant, :pending_invite, event:, allow_stripe_card: true, pre_authorization_required: true)
@@ -220,6 +241,13 @@ RSpec.describe CardGrant, type: :model do
       expect { grant.convert_to_reimbursement_report!(accepted_by: grant.user) }
         .to raise_error(ArgumentError, /non-zero balance/)
     end
+
+    it "passes canceled_by when canceling an already-activated stripe card" do
+      grant = create(:card_grant, event:, amount_cents: 10_00, allow_reimbursement_report: true)
+      expect_any_instance_of(StripeCard).to receive(:cancel!).with(canceled_by: grant.user)
+
+      grant.convert_to_reimbursement_report!(accepted_by: grant.user)
+    end
   end
 
   describe "#state / #state_text" do
@@ -275,8 +303,8 @@ RSpec.describe CardGrant, type: :model do
       card_grant = create(:card_grant, event:, amount_cents: 1_000, sent_by: sender, stripe_card: nil)
       disbursement = card_grant.disbursement
 
-      create(:canonical_transaction, memo: disbursement.outgoing_disbursement.transaction_memo, amount_cents: -1_000)
-      create(:canonical_transaction, memo: disbursement.incoming_disbursement.transaction_memo, amount_cents: 1_000)
+      create(:canonical_transaction, memo: disbursement.outgoing_disbursement.short_code_memo, amount_cents: -1_000)
+      create(:canonical_transaction, memo: disbursement.incoming_disbursement.short_code_memo, amount_cents: 1_000)
       EventMappingEngine::Map::HcbCodes::Short.new.run
 
       expect(card_grant.subledger.legacy_balance_cents).to eq(2_000)

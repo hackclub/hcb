@@ -72,6 +72,7 @@ class AdminController < Admin::BaseController
     respond_to do |format|
       format.html do
         @events = @events.page(@page).per(@per)
+        @active_teenager_counts = OrganizerPosition.joins(:user).where(event_id: @events.map(&:id)).merge(User.active_teenager).group(:event_id).count
       end
       format.csv { render csv: @events }
     end
@@ -102,8 +103,7 @@ class AdminController < Admin::BaseController
       is_public: params[:is_public].to_i == 1,
       plan: params[:plan],
       tags: params[:tags],
-      risk_level: params[:risk_level],
-      demo_mode: params[:demo_mode].to_i == 1
+      risk_level: params[:risk_level]
     ).run
 
     redirect_to events_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
@@ -128,8 +128,7 @@ class AdminController < Admin::BaseController
       country: country&.alpha2,
       point_of_contact_id: current_user.id,
       approved: true,
-      tags:,
-      demo_mode: true
+      tags:
     ).run
 
     record["HCB account URL"] = "https://hcb.hackclub.com/#{event.slug}"
@@ -396,7 +395,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
 
-    @canonical_transactions = relation.page(@page).per(@per).order(date: :desc)
+    @canonical_transactions = relation.preload(:local_hcb_code, :transaction_source, canonical_event_mapping: [:event, :user]).page(@page).per(@per).order(date: :desc)
   end
 
   def ledger_items
@@ -416,15 +415,24 @@ class AdminController < Admin::BaseController
                  Ledger::Item.all
                end
 
-    relation = relation.where.missing(:primary_mapping) if @unmapped.present? && @q.blank?
+    relation = relation.unmapped if @unmapped
 
     relation = relation.where(amount_cents: @amount.to_i).or(relation.where(amount_cents: -@amount.to_i)) if @amount
-    relation = relation.where.not(amount_cents: 0) if @nonzero.present? && @q.blank?
+    relation = relation.where.not(amount_cents: 0) if @nonzero
 
     @count = relation.count
 
     @ledger_items = relation.includes(:hcb_code)
                             .page(@page).per(@per).order(datetime: :desc)
+  end
+
+  # Ledger items are addressed by hashid everywhere user-facing, but admin
+  # tooling (Blazer, logs, the console) hands around raw database ids. This
+  # resolves an id and sends the admin to the ledger item page.
+  def ledger_item
+    item = Ledger::Item.find_by!(id: params[:id])
+
+    redirect_to ledger_item_path(item)
   end
 
   def event_search
@@ -651,8 +659,6 @@ class AdminController < Admin::BaseController
     return unless enforce_sudo_mode
 
     ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
-    ensure_admin_may_approve!(ach_transfer, amount_cents: ach_transfer.amount)
-
     ach_transfer.approve!(current_user)
 
     redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
@@ -667,8 +673,6 @@ class AdminController < Admin::BaseController
     return unless enforce_sudo_mode
 
     ensure_legal_entity_payable!(ach_transfer, classification: params[:classification])
-    ensure_admin_may_approve!(ach_transfer, amount_cents: ach_transfer.amount)
-
     ach_transfer.approve!(current_user, send_realtime: true)
 
     redirect_to ach_start_approval_admin_path(ach_transfer), flash: { success: "Success - sent in realtime" }
@@ -776,7 +780,7 @@ class AdminController < Admin::BaseController
     end
 
     @count = relation.count
-    @checks = relation.page(@page).per(@per).order(
+    @checks = relation.includes(:event).page(@page).per(@per).order(
       Arel.sql("aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -791,7 +795,7 @@ class AdminController < Admin::BaseController
     relation = IncreaseCheck.all
     relation = relation.where.missing(:reimbursement_payout_holding) if @exclude_reimbursements
 
-    @checks = relation.page(@page).per(@per).order(
+    @checks = relation.includes(:event).page(@page).per(@per).order(
       Arel.sql("increase_checks.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -862,7 +866,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wires = @wires.page(@page).per(@per).order(
+    @wires = @wires.includes(:event).page(@page).per(@per).order(
       Arel.sql("wires.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -903,7 +907,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wise_transfers = @wise_transfers.page(@page).per(@per).order(
+    @wise_transfers = @wise_transfers.includes(:event).page(@page).per(@per).order(
       Arel.sql("wise_transfers.aasm_state = 'pending' DESC"),
       Arel.sql("wise_transfers.aasm_state = 'approved' DESC"),
       "created_at desc"
@@ -922,6 +926,12 @@ class AdminController < Admin::BaseController
   def wire_lookup
     @uetr = params[:uetr].presence
     return if @uetr.blank?
+
+    unless Wire::UETR.valid?(@uetr)
+      flash.now[:error] = "That isn't a valid UETR or Column transfer ID."
+      @uetr = nil
+      return
+    end
 
     @wire = Wire.find_by(uetr: @uetr)
     @tracking = Wire::UETR::Tracking.new(Wire::UETR.lookup(@uetr))
@@ -1105,7 +1115,7 @@ class AdminController < Admin::BaseController
     relation = HcbCode
 
     relation = relation.where("hcb_codes.hcb_code ILIKE ?", "%#{@q}%") if @q
-    relation = relation.receipt_required.missing_receipt if @has_receipt == "no"
+    relation = relation.joins(:ledger_item).merge(Ledger::Item.missing_receipt) if @has_receipt == "no"
     relation = relation.has_receipt_or_marked_no_or_lost if @has_receipt == "yes"
     relation = relation.lost_receipt if @has_receipt == "lost"
 
@@ -1176,7 +1186,7 @@ class AdminController < Admin::BaseController
 
 
     @count = relation.count
-    @invoices = relation.page(@page).per(@per).order(created_at: :desc)
+    @invoices = relation.includes(:event, :sponsor).page(@page).per(@per).order(created_at: :desc)
 
   end
 
@@ -1348,37 +1358,6 @@ class AdminController < Admin::BaseController
     redirect_back fallback_location: ledger_admin_index_path
   end
 
-  def set_wire
-    ActiveRecord::Base.transaction do
-      wire = Wire.find(params[:wire_id])
-
-      canonical_transaction = CanonicalTransactionService::SetEvent.new(
-        canonical_transaction_id: params[:id],
-        event_id: wire.event.id,
-        user: current_user
-      ).run
-
-      safely do
-        ledger = Ledger.find_or_create_by!(primary: true, event_id: wire.event.id)
-
-        Ledger::Mapping.map_primary!(ledger:, ledger_item: canonical_transaction.ledger_item, mapped_by: current_user)
-      end
-
-      CanonicalPendingTransactionService::Settle.new(
-        canonical_transaction:,
-        canonical_pending_transaction: wire.canonical_pending_transaction
-      ).run!
-
-      canonical_transaction.update!(hcb_code: wire.hcb_code, transaction_source_type: "Wire", transaction_source_id: wire.id)
-
-      wire.mark_deposited!
-
-      redirect_to transaction_admin_path(canonical_transaction)
-    end
-  rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
-  end
-
   def set_wise_transfer
     ActiveRecord::Base.transaction do
       wise_transfer = WiseTransfer.find(params[:wise_transfer_id])
@@ -1529,11 +1508,11 @@ class AdminController < Admin::BaseController
           end
         end
 
-        stream_data("text/csv", "#{filename}.csv", csv)
+        stream_file(csv, filename: "#{filename}.csv", type: "text/csv")
       end
 
       format.json do
-        stream_data("application/json", "#{filename}.json", @data.to_json, false)
+        stream_file(@data.to_json, filename: "#{filename}.json", type: "application/json", disposition: "inline")
       end
 
     end
@@ -1703,16 +1682,6 @@ class AdminController < Admin::BaseController
     Rails.cache.fetch("admin_event_#{metric_name}_#{@event.id}", expires_in: 5.minutes) do
       block.call
     end
-  end
-
-  def stream_data(content_type, filename, data, download = true)
-    headers["Content-Type"] = content_type
-    headers["Content-disposition"] = "#{download ? 'attachment; ' : ''}filename=#{filename}"
-    headers["X-Accel-Buffering"] = "no"
-    headers.delete("Content-Length")
-
-    response.status = 200
-    self.response_body = data
   end
 
   def filtered_events(events: Event.all)

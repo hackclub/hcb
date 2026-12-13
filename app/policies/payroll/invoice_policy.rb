@@ -10,6 +10,13 @@ module Payroll
       contractor? || on_behalf?
     end
 
+    # Anyone who can see the contractor's page can see its invoices. The
+    # contractor themselves sees their invoices from My Pay instead, and never
+    # the page, which holds the organization's own comment thread about them.
+    def show?
+      Payroll::PositionPolicy.new(user, record.payroll_position).show?
+    end
+
     def on_behalf?
       record.payroll_position.onboarded? && reviewer?
     end
@@ -20,6 +27,10 @@ module Payroll
 
     def reject?
       reviewer?
+    end
+
+    def cancel?
+      payee_member?
     end
 
     private
@@ -37,10 +48,20 @@ module Payroll
       legal_entity.present? && legal_entity.users.exists?(id: user.id)
     end
 
+    # Whether the user is the contractor being paid, recognized the same way as
+    # Payroll::PositionPolicy#onboarding?: a member of the payee's legal entity,
+    # or the person the payee was invited as (who may not have joined it).
+    def payee?
+      return false if user.blank?
+
+      payee_email = record.payroll_position.payee.email
+      payee_member? || (payee_email.present? && user.email.casecmp?(payee_email))
+    end
+
     # Reviewing (approving/rejecting) an invoice is gated by the same permission
     # as reviewing the underlying position, and never by the contractor themselves.
     def reviewer?
-      !payee_member? && Payroll::PositionPolicy.new(user, record.payroll_position).review?
+      !payee? && Payroll::PositionPolicy.new(user, record.payroll_position).review?
     end
 
   end

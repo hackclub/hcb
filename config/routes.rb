@@ -73,6 +73,7 @@ Rails.application.routes.draw do
     get "settings", to: "users#edit", as: :my_settings
     get "settings/address", to: "users#edit_address"
     get "settings/payouts", to: "users#edit_payout"
+    get "settings/tax", to: "users#edit_tax"
     resources :payout_methods, only: [:create, :update], controller: "legal_entity/payout_methods", path: "settings/payouts/methods" do
       member do
         patch :set_default
@@ -126,6 +127,7 @@ Rails.application.routes.draw do
     end
   end
 
+  get "receiptable/:receiptable_type/:receiptable_id/lost_receipt", to: "receiptables#lost_receipt", as: :receiptable_lost_receipt
   post "receiptable/:receiptable_type/:receiptable_id/mark_no_or_lost", to: "receiptables#mark_no_or_lost", as: :receiptable_mark_no_or_lost
 
   # Feature-flags
@@ -141,7 +143,6 @@ Rails.application.routes.draw do
       # SMS Auth
       post "start_sms_auth_verification", to: "users#start_sms_auth_verification"
       post "complete_sms_auth_verification", to: "users#complete_sms_auth_verification"
-      post "toggle_sms_auth", to: "users#toggle_sms_auth"
 
       # Logout
       delete "logout", to: "users#logout"
@@ -159,11 +160,13 @@ Rails.application.routes.draw do
     member do
       get "address", to: "users#edit_address"
       get "payouts", to: "users#edit_payout"
+      get "tax", to: "users#edit_tax"
       get "previews", to: "users#edit_featurepreviews"
       get "security", to: "users#edit_security"
       get "notifications", to: "users#edit_notifications"
       get "integrations", to: "users#edit_integrations"
       get "admin", to: "users#edit_admin"
+      get "audit_log", to: "users#audit_log"
       get "admin_details", to: "users#admin_details"
       get "admin_details_ach_transfers", to: "users#admin_details_ach_transfers"
       get "admin_details_check_deposits", to: "users#admin_details_check_deposits"
@@ -174,6 +177,7 @@ Rails.application.routes.draw do
       get "admin_details_invoices", to: "users#admin_details_invoices"
       get "admin_details_lob_checks", to: "users#admin_details_lob_checks"
       get "admin_details_missing_receipts", to: "users#admin_details_missing_receipts"
+      get "admin_details_payments", to: "users#admin_details_payments"
       get "admin_details_reimbursement_reports", to: "users#admin_details_reimbursement_reports"
       get "admin_details_stripe_cards", to: "users#admin_details_stripe_cards"
       get "admin_details_stripe_transactions", to: "users#admin_details_stripe_transactions"
@@ -184,6 +188,7 @@ Rails.application.routes.draw do
       post "unimpersonate"
 
       post "suppress_card_locking", to: "users#suppress_card_locking"
+      delete "card_locking_suppression", to: "users#clear_card_locking_suppression"
 
       post "reset_billing_address", to: "users#reset_billing_address"
       post "update_admin_transfer_limit", to: "governance/admin/transfer/limits#update"
@@ -272,6 +277,7 @@ Rails.application.routes.draw do
       post "raw_intrafi_transactions_import", to: "admin#raw_intrafi_transactions_import"
       get "ledger", to: "admin#ledger"
       get "ledger_items", to: "admin#ledger_items"
+      get "ledger_items/:id", to: "admin#ledger_item", as: :ledger_item
       get "event_search", to: "admin#event_search"
       get "user_search", to: "admin#user_search"
       get "stripe_cards", to: "admin#stripe_cards"
@@ -369,6 +375,9 @@ Rails.application.routes.draw do
     end
     resources :legal_entities, only: [:index]
     resources :tax_forms, only: [:index]
+    resources :tax1099_imports, only: [:new, :create] do
+      get :legal_entities, on: :collection
+    end
     resources :column_statements, only: :index do
       get "bank_account_summary_report"
     end
@@ -386,7 +395,6 @@ Rails.application.routes.draw do
 
   post "set_event", to: "admin#set_event_multiple_transactions", as: :set_event_multiple_transactions
   post "set_event/:id", to: "admin#set_event", as: :set_event
-  post "set_wire/:id", to: "admin#set_wire", as: :set_wire
   post "set_wise_transfer/:id", to: "admin#set_wise_transfer", as: :set_wise_transfer
 
   resources :organizer_position_invites, only: [:show], path: "invites" do
@@ -445,7 +453,10 @@ Rails.application.routes.draw do
     resources :revocations, only: [:create, :destroy], controller: "g_suite/revocations"
   end
 
-  resources :sponsors
+  resources :sponsors, path: "contacts"
+  get "sponsors", to: redirect(path: "/contacts", status: 301)
+  get "sponsors/*path", to: redirect(path: "/contacts/%{path}", status: 301), format: false
+  resources :sponsors, only: [:create, :update, :destroy], as: :legacy_sponsors
 
   resources :invoices, only: [:show] do
     post "manually_mark_as_paid"
@@ -500,6 +511,7 @@ Rails.application.routes.draw do
 
   resources :wires, only: [:show, :edit, :update] do
     member do
+      get "track"
       post "send", to: "wires#send_wire"
       post "reject"
     end
@@ -522,6 +534,7 @@ Rails.application.routes.draw do
     member do
       post "cancel"
       post "toggle_speed"
+      post "reverse"
     end
     collection do
       post "validate_routing_number"
@@ -559,25 +572,11 @@ Rails.application.routes.draw do
     member do
       get "attach_receipt"
       get "dispute"
-      post "toggle_tag/:tag_id", to: "hcb_codes#toggle_tag", as: :toggle_tag
       post "send_receipt_sms", to: "hcb_codes#send_receipt_sms", as: :send_sms_receipt
-
-      scope module: "hcb_code" do
-        get "subscriptions/transactions", to: "subscriptions#transactions"
-      end
     end
 
     collection do
       get "receipt_status"
-    end
-  end
-
-  scope module: "hcb_code" do
-    namespace :tag do
-      resources :suggestions, only: [] do
-        post "accept"
-        post "reject"
-      end
     end
   end
 
@@ -611,6 +610,7 @@ Rails.application.routes.draw do
       post "convert_to_wise_transfer"
       post "admin_approve"
       post "admin_send_wise_transfer"
+      post "retry"
       post "reverse"
       post "approve"
       post "request_changes"
@@ -640,10 +640,16 @@ Rails.application.routes.draw do
   scope module: :ledger, as: :ledger do
     resources :items, path: "transactions", only: [:show] do
       get "hcb"
+      get "dispute"
       post "pin"
       post "unpin"
       patch "rename"
       post "invoice_as_personal_transaction"
+      resource :repayment, only: [:create] do
+        get :candidates
+      end
+      get "tag_menu"
+      post "toggle_tag", to: "items#toggle_tag"
     end
   end
   resources :ledger_items, only: [], path: "transactions", concerns: :commentable
@@ -667,6 +673,21 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :payroll_positions, only: [:show, :edit, :update], controller: "payroll/positions" do
+    member do
+      get "contract"
+      post "terminate"
+    end
+  end
+
+  resources :payroll_invoices, only: [:show], controller: "payroll/invoices", concerns: :commentable do
+    member do
+      post "approve"
+      post "reject"
+      post "cancel"
+    end
+  end
+
   get "brand_guidelines", to: redirect("branding")
   get "mobile", to: "static_pages#mobile"
   get "branding", to: "static_pages#branding"
@@ -682,6 +703,8 @@ Rails.application.routes.draw do
   get "for/funders", to: "marketing#funders", as: :funders
   get "for/funders/faq", to: "marketing#funders_faq", as: :funders_faq
   post "for/funders/inquiry", to: "marketing#funder_inquiry", as: :funder_inquiry
+  get "for/ai-safety", to: "marketing#ai_safety", as: :ai_safety
+  post "for/ai-safety/inquiry", to: "marketing#ai_safety_inquiry", as: :ai_safety_inquiry
 
   resources :emburse_card_requests, path: "emburse_card_requests", only: [:index, :show] do
     collection do
@@ -710,6 +733,7 @@ Rails.application.routes.draw do
 
   use_doorkeeper scope: "api/v4/oauth" do
     skip_controllers :authorized_applications
+    controllers applications: "oauth_applications"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
 
@@ -823,7 +847,7 @@ Rails.application.routes.draw do
         resources :wires, only: [:index, :show, :create]
         resources :ach_transfers, only: [:create]
 
-        resources :comments, only: [:index, :create]
+        resources :comments, only: [:index, :create, :update]
 
         get "stripe_terminal_connection_token", to: "stripe_terminal#connection_token"
 
@@ -840,6 +864,9 @@ Rails.application.routes.draw do
   post "docuseal/webhook", to: "docuseal#webhook"
   post "webhooks/column", to: "column/webhooks#webhook"
   post "taxbandits/webhook", to: "taxbandits#webhook"
+  # The one-time URL handed to TaxBandits as PdfUrl. The token lives in the query
+  # string so Rails' parameter filtering keeps it out of the request log.
+  get "taxbandits/w9_certificate", to: "taxbandits#w9_pdf", as: :taxbandits_w9_pdf, format: true
 
   post "discord/event_webhook", to: "discord#event_webhook"
   post "discord/interaction_webhook", to: "discord#interaction_webhook"
@@ -952,6 +979,7 @@ Rails.application.routes.draw do
       post "electronic_consent", action: :update_electronic_consent
       get "completed"
       post "discard"
+      get "download"
     end
   end
 
@@ -973,6 +1001,8 @@ Rails.application.routes.draw do
         get "submission"
         get "airtable"
         get "edit"
+        get "unsubscribe"
+        post "unsubscribe"
         post "submit"
         post "archive"
         post "unarchive"
@@ -986,6 +1016,13 @@ Rails.application.routes.draw do
   end
   resources :affiliations, only: [:create, :update, :destroy], module: :event
 
+  # Short link to the AI safety page. Must sit above the organization-slug catch-all below.
+  # Keeps only known params so a crafted query string can't raise.
+  get "ai-safety", to: redirect(status: 301) { |_params, req|
+    query = req.query_parameters.select { |k, _| k.in?(%w[ref audience]) || k.start_with?("utm_") }.to_query
+    query.empty? ? "/for/ai-safety" : "/for/ai-safety?#{query}"
+  }
+
   get "/events" => "events#index"
   resources :events, except: [:new, :create, :edit], concerns: :commentable, path: "/" do
 
@@ -993,17 +1030,18 @@ Rails.application.routes.draw do
     get :team_stats
     get :recent_activity
     get :balance_transactions
+    get :balance_chart
     get :merchants_chart
     get :categories_chart
     get :tags_chart
     get :users_chart
+    get :money_flow_chart
     get :transaction_heatmap
 
     get "edit", to: redirect("/%{event_id}/settings")
     get "transactions"
     get "transactions_list"
     get "ledger"
-    post "toggle_new_ledger"
     get "stats"
     get "merchants_filter"
     put "toggle_hidden"
@@ -1019,6 +1057,9 @@ Rails.application.routes.draw do
     get "google_workspace", to: "events#g_suite_overview", as: :g_suite_overview
     post "g_suite_create"
     put "g_suite_verify"
+    get "google_workspace/bulk_upload", to: "g_suite_accounts#bulk_upload_form", as: :g_suite_accounts_bulk_upload
+    post "google_workspace/bulk_upload", to: "g_suite_accounts#bulk_upload"
+    get "google_workspace/bulk_upload_template", to: "g_suite_accounts#bulk_upload_template", as: :g_suite_accounts_bulk_upload_template
     get "emburse_cards", to: "events#emburse_card_overview", as: :emburse_cards_overview
     get "cards", to: "events#card_overview", as: :cards_overview
     get "cards/new", to: "stripe_cards#new"
@@ -1039,18 +1080,11 @@ Rails.application.routes.draw do
     get "payments", to: "events#payments"
 
     resources :payments, only: [:new, :create]
-    resources :payroll_positions, only: [:new, :create, :show, :edit, :update], controller: "payroll/positions" do
-      member do
-        get :contract
-        post :terminate
-      end
-    end
-    resources :payroll_invoices, only: [], controller: "payroll/invoices" do
-      member do
-        post :approve
-        post :reject
-      end
-    end
+    resources :payroll_positions, only: [:new, :create], controller: "payroll/positions"
+    get "payroll_positions/*path", to: redirect { |params, req|
+      path = "/payroll_positions/#{ActionDispatch::Journey::Router::Utils.escape_path(params[:path])}"
+      req.query_string.present? ? "#{path}?#{req.query_string}" : path
+    }
     resources :payees, only: [:index, :create, :update] do
       collection do
         get :check_email
@@ -1092,7 +1126,11 @@ Rails.application.routes.draw do
     get "fiscal_sponsorship_letter", to: "documents#fiscal_sponsorship_letter"
     get "verification_letter", to: "documents#verification_letter"
     resources :invoices, only: [:new, :create, :index]
-    resources :tags, only: [:create, :update, :destroy]
+    get "contacts", to: "sponsors#event_index", as: :contacts
+    get "sponsors", to: redirect(path: "/%{event_id}/contacts", status: 301)
+    resources :tags, only: [:create, :update, :destroy] do
+      post :set_index, on: :member
+    end
     resources :event_tags, only: [:create, :destroy]
     resources :organizer_position_invites,
               only: [:new, :create],
@@ -1136,7 +1174,6 @@ Rails.application.routes.draw do
         post "disable_pre_authorization"
         post "permit_merchant"
 
-        get "edit/overview", to: "card_grants#edit_overview"
         get "edit/usage_restrictions", to: "card_grants#edit_usage_restrictions"
         get "edit/expiration", to: "card_grants#edit_expiration"
         get "edit/purpose", to: "card_grants#edit_purpose"
@@ -1171,6 +1208,7 @@ Rails.application.routes.draw do
 
     member do
       get "account-number", to: "events#account_number"
+      get "account-number/reveal", to: "events#reveal_account_number", as: :reveal_account_number
       post "toggle_event_tag/:event_tag_id", to: "events#toggle_event_tag", as: :toggle_event_tag
       get "audit_log"
       post "validate_slug"

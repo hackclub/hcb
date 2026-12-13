@@ -9,13 +9,14 @@ module Api
       before_action :set_card_grant, except: [:index, :create]
 
       def index
+        preloads = [:card_grant_setting, :stripe_card, :ledger, { user: { profile_picture_attachment: :blob }, event: [:parent, :plan, { logo_attachment: :blob, background_image_attachment: :blob }] }]
         if params[:event_id].present?
           set_api_event
           authorize @event, :transfers_in_v4?
-          @card_grants = @event.card_grants.includes(:user, :event).order(created_at: :desc)
+          @card_grants = @event.card_grants.includes(preloads).order(created_at: :desc)
         else
           skip_authorization
-          @card_grants = current_user.card_grants.includes(:user, :event).order(created_at: :desc)
+          @card_grants = current_user.card_grants.includes(preloads).order(created_at: :desc)
         end
       end
 
@@ -132,7 +133,7 @@ module Api
 
         @hcb_codes = @card_grant.visible_hcb_codes
 
-        @hcb_codes = paginate_cursor(@hcb_codes, &:public_id)
+        @transactions = resolve_engines(paginate_cursor(@hcb_codes, &:public_id))
       end
 
       require_oauth2_scope "card_grants:read", :transactions

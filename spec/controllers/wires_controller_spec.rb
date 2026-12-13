@@ -148,7 +148,104 @@ RSpec.describe WiresController do
 
       comment = disbursement.comments.sole
       expect(comment.user).to eq(admin)
-      expect(comment.content).to include(hcb_code_url(wire.local_hcb_code))
+      expect(comment.content).to include(ledger_item_url(wire.reload_ledger_item))
+    end
+  end
+
+  describe "track" do
+    render_views
+
+    let(:uetr) { "eb6305c9-1f7f-49de-aed0-16487c27b42d" }
+    let!(:wire) do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      create(:wire, :approved, event: create(:event, :with_positive_balance), column_id: "iwire_123", uetr:)
+    end
+
+    it "shows tracking to anyone with the signed link" do
+      expect(ColumnService).to receive(:get)
+        .with("/transfers/international-wire/#{uetr}/tracking")
+        .and_return({ "uetr" => uetr, "transfer_status" => "completed" })
+
+      get(:track, params: { id: wire.hashid, s: wire.signed_id(purpose: :tracking) })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Delivered")
+    end
+
+    it "refuses an expired link" do
+      link = Rack::Utils.parse_query(URI(wire.tracking_url).query)["s"]
+      expect(ColumnService).not_to receive(:get)
+
+      travel(Wire::TRACKING_LINK_EXPIRY + 1.day) do
+        get(:track, params: { id: wire.hashid, s: link })
+      end
+
+      expect(response).to redirect_to(/\/users\/auth/)
+    end
+
+    it "refuses a link signed for another purpose" do
+      expect(ColumnService).not_to receive(:get)
+
+      get(:track, params: { id: wire.hashid, s: wire.signed_id(purpose: :something_else) })
+
+      expect(response).to redirect_to(/\/users\/auth/)
+    end
+
+    it "refuses a signed-in user who isn't the recipient" do
+      create_session(create(:user), verified: true)
+      expect(ColumnService).not_to receive(:get)
+
+      get(:track, params: { id: wire.hashid })
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    it "lets the reimbursement recipient view it without the link" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      report = create(:reimbursement_report)
+      Reimbursement::PayoutHolding.new(report:, wire:, amount_cents: wire.amount_cents).save!(validate: false)
+      create_session(report.user, verified: true)
+      allow(ColumnService).to receive(:get).and_return({})
+
+      get(:track, params: { id: wire.hashid })
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  context "as a non-admin auditor" do
+    let(:wire) do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      create(:wire, :pending, event: create(:event, :with_positive_balance))
+    end
+
+    before { create_session(create(:user, :make_auditor), verified: true) }
+
+    it "refuses to send a wire" do
+      expect_any_instance_of(Wire).not_to receive(:send_wire!)
+
+      post(:send_wire, params: { id: wire.id })
+
+      expect(response).to redirect_to(wire_process_admin_path(wire))
+      expect(flash[:error]).to include("send_wire?")
+      expect(wire.reload).to be_pending
+    end
+
+    it "refuses to reject a wire" do
+      post(:reject, params: { id: wire.id, comment: "Nope" })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(wire.reload).to be_pending
+      expect(wire.local_hcb_code.comments).to be_empty
+    end
+
+    it "refuses to edit a wire" do
+      patch(:update, params: { id: wire.id, wire: { recipient_name: "Someone Else" } })
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+      expect(wire.reload.recipient_name).not_to eq("Someone Else")
     end
   end
 end
