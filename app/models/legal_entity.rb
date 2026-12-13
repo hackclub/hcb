@@ -121,12 +121,44 @@ class LegalEntity < ApplicationRecord
   # will use from now on. The managed entity takes the linked entity's type (the
   # payee knows whether they are being paid as themselves or as a business, the
   # organizer may not) and TIN.
+  #
+  # A form the payee started on the managed entity itself before linking is
+  # discarded: from now on, its tax information is read from the linked entity,
+  # so finishing that form would only give the managed entity a TIN of its own
+  # that disagrees with the link.
   def link_tax_legal_entity!(target)
     with_lock do
+      tax_forms.where(aasm_state: [:pending, :sent]).find_each(&:mark_discarded!)
       update!(tax_legal_entity: target, entity_type: target.entity_type, tin_hash: tin_hash || target.tin_hash)
     end
 
     refresh_pending_contractors_payments!
+  end
+
+  # The recipient's own active legal entities a managed entity could take its
+  # tax information from: those of the user whose email its payee has.
+  def recipient_legal_entities
+    return LegalEntity.none unless managed?
+
+    email = payees.first&.email
+    user = User.find_by(email:) if email.present?
+    return LegalEntity.none if user.nil?
+
+    user.legal_entities.not_archived.where(managing_event_id: nil)
+  end
+
+  # The active managed entities its organization pays the same recipient
+  # through. When a managed entity is replaced (see
+  # Admin::LegalEntitiesController#relink), its replacement is among them.
+  def sibling_managed_legal_entities
+    email = payees.first&.email
+    return LegalEntity.none unless managed? && email.present?
+
+    LegalEntity.managed
+               .not_archived
+               .where(managing_event_id:)
+               .where.not(id:)
+               .where(id: Payee.not_archived.where(email:).select(:legal_entity_id))
   end
 
   # Re-check onboarding for any of this entity's contractor positions that are
@@ -266,7 +298,7 @@ class LegalEntity < ApplicationRecord
 
   def emails
     if managed?
-      [payees.first.email]
+      [payees.first&.email].compact
     else
       users.map(&:email)
     end

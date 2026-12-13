@@ -373,7 +373,12 @@ Rails.application.routes.draw do
     resources :payroll_positions, only: [:index] do
       post "reject", on: :member
     end
-    resources :legal_entities, only: [:index]
+    resources :legal_entities, only: [:index] do
+      member do
+        post "relink"
+        post "move_payment"
+      end
+    end
     resources :tax_forms, only: [:index]
     resources :tax1099_imports, only: [:new, :create] do
       get :legal_entities, on: :collection

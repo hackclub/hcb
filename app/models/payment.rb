@@ -202,7 +202,13 @@ class Payment < ApplicationRecord
 
   def awaiting_recipient_onboarding?
     return false unless pending_legal_entity?
-    return false if legal_entity&.managed?
+
+    # The organization entered the payout details, but the recipient still has
+    # to choose who's being paid and fill in that entity's tax information.
+    if legal_entity&.managed?
+      return legal_entity.needs_tax_legal_entity? ||
+             (legal_entity.linked_tax_legal_entity? && !legal_entity.payable?(requires_tax_form:))
+    end
 
     !legal_entity&.payable? || legal_entity.default_payout_method.blank?
   end

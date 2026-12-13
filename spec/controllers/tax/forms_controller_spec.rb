@@ -76,6 +76,17 @@ RSpec.describe Tax::FormsController do
         expect(response).to redirect_to(legal_entity_path(user.personal_legal_entity))
       end
 
+      it "sends an admin back to a managed entity that has no payee" do
+        orphan = create(:legal_entity, :person, managing_event: event)
+        create_session(create(:user, :make_admin), verified: true)
+
+        expect {
+          post :create, params: { legal_entity_id: orphan.hashid }
+        }.not_to change(Tax::Form, :count)
+
+        expect(response).to redirect_to(legal_entity_path(orphan))
+      end
+
       it "returns the payee to the managed entity once the form it was waiting on is done" do
         managed.link_tax_legal_entity!(user.personal_legal_entity)
         form = create(:tax_form, :completed, legal_entity: user.personal_legal_entity, external_service: :manual)

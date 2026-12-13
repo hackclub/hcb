@@ -318,12 +318,29 @@ RSpec.describe LegalEntity, type: :model do
       expect(managed.pending_payable_requirements).to be_empty
     end
 
-    it "ignores a form started on it before linking" do
-      build(:tax_form, :sent, legal_entity: managed).save!(validate: false)
+    it "discards forms started on it before linking" do
+      sent = build(:tax_form, :sent, legal_entity: managed)
+      sent.save!(validate: false)
+      pending = build(:tax_form, legal_entity: managed)
+      pending.save!(validate: false)
+
       managed.link_tax_legal_entity!(target)
 
+      expect(sent.reload).to be_discarded
+      expect(pending.reload).to be_discarded
       expect(managed.reload.latest_completed_tax_form).to be_nil
       expect(managed.tax_entity.latest_tax_form).to be_nil
+    end
+
+    it "keeps a discarded form from completing once linked" do
+      form = build(:tax_form, :sent, legal_entity: managed)
+      form.save!(validate: false)
+      managed.link_tax_legal_entity!(target)
+
+      form.reload.update!(taxbandits_status: :completed)
+
+      expect(form.reload).to be_discarded
+      expect(managed.reload.tin_hash).to be_nil
     end
 
     it "picks up the linked entity's TIN once it has one" do
@@ -365,6 +382,35 @@ RSpec.describe LegalEntity, type: :model do
       managed.link_tax_legal_entity!(target)
 
       expect(payee.reload.email_frozen?).to be(true)
+    end
+
+    describe "#recipient_legal_entities" do
+      it "is the recipient's active, unmanaged entities" do
+        business = create(:legal_entity, :business, name: "Acme", users: [user])
+        create(:legal_entity, :business, name: "Old", users: [user], archived_at: Time.current)
+        create(:user).personal_legal_entity
+
+        expect(managed.recipient_legal_entities).to contain_exactly(target, business)
+      end
+
+      it "is empty when the recipient has no account" do
+        payee.update!(email: "nobody@example.com")
+
+        expect(managed.recipient_legal_entities).to be_empty
+      end
+    end
+
+    describe "#sibling_managed_legal_entities" do
+      it "is the event's other active managed entities paying the same recipient" do
+        sibling = create(:legal_entity, :business, managing_event: event)
+        create(:payee, event:, legal_entity: sibling, email: user.email)
+        other_recipient = create(:legal_entity, :business, managing_event: event)
+        create(:payee, event:, legal_entity: other_recipient, email: "someone@example.com")
+        archived = create(:legal_entity, :business, managing_event: event, archived_at: Time.current)
+        create(:payee, event:, legal_entity: archived, email: user.email)
+
+        expect(managed.sibling_managed_legal_entities).to contain_exactly(sibling)
+      end
     end
 
     describe "#needs_tax_legal_entity?" do
