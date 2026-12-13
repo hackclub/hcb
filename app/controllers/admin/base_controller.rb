@@ -5,7 +5,7 @@ module Admin
     skip_after_action :verify_authorized # do not force pundit
     before_action :signed_in_admin
 
-    include Admin::SidebarLayout
+    layout "admin"
 
     include SetGovernanceRequestContext
     include Admin::TransferApprovable

@@ -11,9 +11,9 @@ class DocumentsController < ApplicationController
     authorize @active_documents = Document.common.active
     authorize @archived_documents = Document.common.archived
 
-    # With the admin redesign, this renders inside the admin shell (it's in the
-    # admin nav, and only auditors can see it).
-    render_in_admin_shell if Admin::SidebarLayout.enabled_for?(current_user)
+    # Reached from the admin nav, and only viewable by auditors, so it renders
+    # inside the admin shell rather than the app layout.
+    render layout: "admin"
   end
 
   def index
@@ -32,7 +32,7 @@ class DocumentsController < ApplicationController
     authorize @document
 
     # Also loaded into the modal on the common documents list, which only needs the form's frame
-    render_in_admin_shell(layout: turbo_frame_request? ? false : "admin") if admin_shell?(@document)
+    render :admin_new, layout: (turbo_frame_request? ? false : "admin") if @document.common?
   end
 
   def create
@@ -44,8 +44,8 @@ class DocumentsController < ApplicationController
       flash[:success] = "Document successfully added"
       redirect_to @document
     else
-      if admin_shell?(@document)
-        render_in_admin_shell :new, status: :unprocessable_content
+      if @document.common?
+        render :admin_new, layout: "admin", status: :unprocessable_content
       else
         render :new, status: :unprocessable_content
       end
@@ -62,8 +62,8 @@ class DocumentsController < ApplicationController
 
     authorize @document
 
-    # With the admin redesign, the common documents grid opens a document in a popover.
-    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && admin_shell?(@document)
+    # The common documents grid opens a document in a popover.
+    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && @document.common?
   end
 
   def edit
@@ -148,17 +148,6 @@ class DocumentsController < ApplicationController
   end
 
   private
-
-  # Shared documents (no organization) are managed from the admin nav, so with
-  # the admin redesign they render inside the admin shell.
-  def admin_shell?(document)
-    document.event_id.nil? && Admin::SidebarLayout.enabled_for?(current_user)
-  end
-
-  def render_in_admin_shell(action = nil, **options)
-    request.variant = :sidebar
-    render action, **{ layout: "admin" }.merge(options)
-  end
 
   def document_params
     params.require(:document).permit(:event_id, :name, :file, :category)

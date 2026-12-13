@@ -2,10 +2,10 @@
 
 <p class="muted">Look up SWIFT tracking status for any wire by its UETR or Column Transfer ID.</p>
 
-<%= form_with local: true, class: "card overflow-visible", url: wire_lookup_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-col sm:flex-row items-center gap-2">
-    <%= form.text_field :uetr, value: @uetr, placeholder: "UETR", class: "!max-w-full !min-w-full sm:!min-w-96" %>
-    <%= form.submit "Look up", class: "ml-auto" %>
+<%= form_with local: true, class: "card filter-form", url: wire_lookup_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= form.text_field :uetr, value: @uetr, placeholder: "UETR or Column Transfer ID", aria: { label: "UETR or Column Transfer ID" } %>
+    <%= form.submit "Look up", class: "btn bg-info" %>
   </div>
 <% end %>
 

@@ -6,21 +6,9 @@ RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
 
-  let(:admin) { create(:user, :make_admin) }
-
-  before { create_session(admin, verified: true) }
-
-  describe "#index with the sidebar flag off" do
-    it "still redirects to the organizations table" do
-      get :index
-
-      expect(response).to redirect_to(events_admin_index_path)
-    end
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "#index" do
-    before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
-
     it "is served at /admin instead of redirecting to the organizations table" do
       expect(admin_index_path).to eq("/admin")
 
@@ -102,26 +90,10 @@ RSpec.describe AdminController, type: :controller do
   end
 end
 
-RSpec.describe StaticPagesController, type: :controller do
-  include SessionSupport
+RSpec.describe "The old admin tools URL", type: :request do
+  it "redirects to the admin homepage" do
+    get "/admin_tools"
 
-  describe "#admin_tools" do
-    let(:admin) { create(:user, :make_admin) }
-
-    before { create_session(admin, verified: true) }
-
-    it "redirects to the admin homepage with the admin redesign" do
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-
-      get :admin_tools
-
-      expect(response).to redirect_to("/admin/home")
-    end
-
-    it "still renders the old admin tools page without it" do
-      get :admin_tools
-
-      expect(response).to have_http_status(:ok)
-    end
+    expect(response).to redirect_to("/admin/home")
   end
 end

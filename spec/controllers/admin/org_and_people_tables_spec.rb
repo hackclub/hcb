@@ -8,11 +8,7 @@ RSpec.describe AdminController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "index filter forms submit the params the controller reads" do
     {
@@ -130,19 +126,6 @@ end
 RSpec.describe DocumentsController, type: :controller do
   include SessionSupport
   render_views
-
-  before { Flipper.enable(Admin::SidebarLayout::FLAG) }
-
-  it "keeps the app layout without the sidebar flag" do
-    Flipper.disable(Admin::SidebarLayout::FLAG)
-    create_session(create(:user, :make_auditor), verified: true)
-
-    get :common_index
-
-    expect(response).to have_http_status(:ok)
-    expect(response.body).not_to include("HCB Admin")
-    expect(response.body).to include("Common documents")
-  end
 
   it "still lets auditors (not just admins) see common documents, now in the admin shell" do
     create_session(create(:user, :make_auditor), verified: true)

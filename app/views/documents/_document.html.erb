@@ -1,4 +1,5 @@
-<%= link_to auditor_signed_in? ? document : document_download_path(document) do %>
+<%# A common document opens in a popover (PopoverHelper#common_document_popover_data) for admins. %>
+<%= link_to auditor_signed_in? ? document : document_download_path(document), data: (common_document_popover_data(document) if document.common? && admin_signed_in?) do %>
   <li class="card card--hover h-100 w-fit">
     <div class="overflow-hidden" style="max-height: 270px;">
       <%= render "documents/preview", document: %>

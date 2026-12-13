@@ -6,8 +6,6 @@ RSpec.describe "Admin filter bar date range", type: :system do
   let(:user) { create(:user, :make_admin) }
 
   before do
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
-
     # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite, so use a
     # driver of our own with js_errors off (see admin_sidebar_collapse_spec.rb).
     Capybara.register_driver(:cuprite_admin_date_range) do |app|

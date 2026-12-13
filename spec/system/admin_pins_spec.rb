@@ -22,7 +22,6 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
       )
     end
     Capybara.current_driver = :cuprite_admin_pins
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
     allow_any_instance_of(ApplicationController).to receive(:find_current_session)
       .and_return(create(:user_session, user:, expiration_at: 1.day.from_now, verified: true))
     # The async badges would otherwise call Airtable and other external services

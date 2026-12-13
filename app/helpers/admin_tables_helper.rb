@@ -1,16 +1,6 @@
 # frozen_string_literal: true
 
 module AdminTablesHelper
-  # A row's "View" link in the frames on a user's admin page: the pop icon with
-  # the admin redesign, the plain link without it.
-  def admin_view_link(path, **options)
-    if Admin::SidebarLayout.enabled_for?(current_user)
-      pop_icon_to "external", path, "aria-label": "View", target: "_blank", **options
-    else
-      link_to "View", path, **options
-    end
-  end
-
   # Words that pick a badge colour when a caller doesn't pass one. Checked in
   # order against the snake_cased state, so "pending_revocation" is pending.
   ADMIN_STATUS_COLORS = {

@@ -8,10 +8,7 @@ RSpec.describe AdminController, type: :controller do
   include SessionSupport
 
   let!(:admin) { create(:user, :make_admin) }
-  before do
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(admin, verified: true) }
 
   # Exactly what the redesigned form submits.
   def form_params(**overrides)

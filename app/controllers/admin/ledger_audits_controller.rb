@@ -14,8 +14,8 @@ module Admin
       next_task = @ledger_audit.tasks.pending.first
       redirect_to admin_ledger_audits_task_path(next_task) and return if next_task.present?
 
-      # With the admin redesign, the audit opens in a popover, which only needs its frame.
-      render(layout: !(admin_sidebar_layout? && turbo_frame_request?))
+      # The audit opens in a popover, which only needs its frame.
+      render(layout: !turbo_frame_request?)
     end
 
   end

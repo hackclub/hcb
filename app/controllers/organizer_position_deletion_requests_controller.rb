@@ -4,10 +4,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   include SetEvent
   before_action :set_opdr, only: [:show, :close, :open, :assign, :unassign]
 
-  # With the admin redesign, the OPDR list and a request render inside the
-  # admin shell; otherwise they keep the regular app layout.
   layout :opdr_layout
-  before_action :set_admin_sidebar_variant, only: [:index, :show]
 
   def index
     authorize OrganizerPositionDeletionRequest
@@ -106,21 +103,11 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
     params.require(:organizer_position_deletion_request).permit(:organizer_position_id, :reason, :subject_emails_should_be_forwarded)
   end
 
-  def admin_redesign?
-    return @admin_redesign if defined?(@admin_redesign)
-
-    @admin_redesign = Admin::SidebarLayout.enabled_for?(current_user)
-  end
-
   def opdr_layout
-    return "application" unless action_name.in?(%w[index show]) && admin_redesign?
+    return "application" unless action_name.in?(%w[index show])
 
     # A request opened in the OPDR table's popover only needs its frame.
     action_name == "show" && turbo_frame_request? ? false : "admin"
-  end
-
-  def set_admin_sidebar_variant
-    request.variant = :sidebar if admin_redesign?
   end
 
 end

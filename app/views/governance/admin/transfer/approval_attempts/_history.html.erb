@@ -2,11 +2,11 @@
 
 <% approval_attempts = transfer.approval_attempts.includes(:user, request_context: :impersonator).order(created_at: :desc).load %>
 
-<section class="mb-6">
-  <h4>Approval history</h4>
+<section class="card flex flex-col gap-3.5 overflow-visible">
+  <h3 class="eyebrow m-0">Approval history</h3>
 
   <% if approval_attempts.empty? %>
-    <p class="muted">No approval attempts recorded.</p>
+    <p class="muted m-0">No approval attempts recorded.</p>
   <% else %>
     <div class="overflow-x-auto">
       <table class="table--autosize">

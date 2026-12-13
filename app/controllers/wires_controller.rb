@@ -4,7 +4,6 @@ class WiresController < ApplicationController
   include SetEvent
   include ResolvesPaymentRecipient
   include Admin::TransferApprovable
-  include Admin::ReviewRedirect
   include Admin::PaymentApprovable
 
   skip_before_action :signed_in_user, only: :track
@@ -103,7 +102,7 @@ class WiresController < ApplicationController
       disbursement.comments.create!(content: "This #{helpers.render_money(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)} fee covers the cost of sending a wire under $500: #{ledger_item_url(@wire.ledger_item)}", user: current_user)
     end
 
-    redirect_after_review wire_process_admin_path(@wire), flash: { success: "Thanks for approving that wire." }
+    redirect_back_or_to wire_process_admin_path(@wire), flash: { success: "Thanks for approving that wire." }
 
   rescue Faraday::Error => e
     redirect_to wire_process_admin_path(@wire), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }

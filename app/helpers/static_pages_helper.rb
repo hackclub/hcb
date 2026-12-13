@@ -49,7 +49,7 @@ module StaticPagesHelper
 
   # Everything that can be pinned to the admin homepage, by pin id: the
   # sidebar's links, then the tools that aren't in the sidebar.
-  def admin_pinnable_cards(nav = Admin::SidebarNav.new(page_title: nil))
+  def admin_pinnable_cards(nav = Admin::Nav.new(page_title: nil))
     # Section links have no icon of their own, so pinned tiles show their section's.
     section_icons = nav.sections.flat_map { |section| section.items.map { |item| [item, section.icon] } }.to_h
 
@@ -75,7 +75,7 @@ module StaticPagesHelper
   end
 
   # The pinned cards, in the order they were pinned.
-  def admin_pinned_cards(nav = Admin::SidebarNav.new(page_title: nil))
+  def admin_pinned_cards(nav = Admin::Nav.new(page_title: nil))
     return [] if admin_pinned_ids.empty?
 
     cards = admin_pinnable_cards(nav)
@@ -173,12 +173,7 @@ module StaticPagesHelper
               content_tag(:div, "") # Empty div if no badge is present
             end
     id = options[:id] || admin_tool_card_id(name)
-    pin = if Admin::SidebarLayout.enabled_for?(current_user)
-            admin_pin_icon(options[:pin_id] || id, class: "pin transition-opacity group-hover:opacity-100 absolute top-0 right-0 opacity-0")
-          else
-            # The old admin tools page pins with its own controller.
-            inline_icon("pin", class: "pin transition-opacity group-hover:opacity-100 absolute top-0 right-0 opacity-0", size: 24, "data-admin-tools-pinned-cards-target": "pin", "data-action": "click->admin-tools-pinned-cards#pin:prevent")
-          end
+    pin = admin_pin_icon(options[:pin_id] || id, class: "pin transition-opacity group-hover:opacity-100 absolute top-0 right-0 opacity-0")
     content_tag(:div, id:, class: "group relative") do
       link_to content_tag(:div,
                           [

@@ -3,25 +3,6 @@
 require "rails_helper"
 
 RSpec.describe AdminTablesHelper, type: :helper do
-  describe "#admin_view_link" do
-    let(:user) { create(:user, :make_admin) }
-
-    before { allow(helper).to receive(:current_user).and_return(user) }
-
-    it "keeps the plain View link without the admin redesign" do
-      expect(helper.admin_view_link("/x")).to eq('<a href="/x">View</a>')
-    end
-
-    it "uses the pop icon with the admin redesign" do
-      Flipper.enable(Admin::SidebarLayout::FLAG, user)
-
-      link = helper.admin_view_link("/x")
-
-      expect(link).to include('class="pop ')
-      expect(link).to include('aria-label="View"')
-    end
-  end
-
   describe "#admin_status_badge" do
     it "humanizes a raw state and picks a colour from its wording" do
       badge = helper.admin_status_badge("in_transit")

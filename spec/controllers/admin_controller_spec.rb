@@ -30,9 +30,7 @@ RSpec.describe AdminController do
     render_views
 
     it "renders only the requested sidebar links and tools, in the order they were pinned, skipping unknown ids" do
-      auditor = create(:user, :make_auditor)
-      Flipper.enable(Admin::SidebarLayout::FLAG, auditor)
-      create_session(auditor, verified: true)
+      create_session(create(:user, :make_auditor), verified: true)
       expect(Wire).not_to receive(:pending) # the Wires link's count wasn't asked for
 
       get :pinned_cards, params: { ids: %w[card-ledger card-gone card-pvsa card-feature-flags card-ledger] }
@@ -40,14 +38,6 @@ RSpec.describe AdminController do
       expect(response).to have_http_status(:ok)
       ids = Nokogiri::HTML(response.body).css("turbo-frame#admin_pinned_cards .admin-pinned-grid > div").map { |card| card[:id] }
       expect(ids).to eq(%w[pinned-card-ledger pinned-card-pvsa pinned-card-feature-flags])
-    end
-
-    it "isn't there without the admin redesign" do
-      create_session(create(:user, :make_auditor), verified: true)
-
-      get :pinned_cards, params: { ids: %w[card-ledger] }
-
-      expect(response).to have_http_status(:not_found)
     end
   end
 
@@ -120,7 +110,7 @@ RSpec.describe AdminController do
       expect(response.body).not_to include("No approval attempts recorded.")
 
       rows = Nokogiri::HTML(response.body)
-                     .xpath("//section[h4[normalize-space()='Approval history']]//tbody/tr")
+                     .xpath("//section[h3[normalize-space()='Approval history']]//tbody/tr")
                      .map { |row| row.text.squish }
 
       expect(rows.size).to eq(3)

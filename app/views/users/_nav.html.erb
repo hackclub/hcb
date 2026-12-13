@@ -25,9 +25,7 @@
 
   <nav class="dock font-medium mt1">
     <%# The way into the admin area, now that its tools are off the home page. %>
-    <% if Admin::SidebarLayout.enabled_for?(current_user) %>
-      <%= dock_item "Admin", home_admin_index_path, icon: "admin", admin: true %>
-    <% end %>
+    <%= dock_item "Admin", home_admin_index_path, icon: "admin", admin: true %>
     <% users_nav(selected: local_assigns[:selected]).each do |item| %>
       <%= dock_item item[:name],
         item[:path],
