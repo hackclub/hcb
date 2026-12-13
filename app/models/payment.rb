@@ -99,8 +99,8 @@ class Payment < ApplicationRecord
 
     event :mark_canceled do
       transitions from: [:pending_legal_entity, :under_review, :sent], to: :canceled, if: -> { current_attempt.nil? || current_attempt.may_mark_canceled? }
-      after do
-        current_attempt&.mark_canceled!
+      after do |canceled_by = nil|
+        current_attempt&.mark_canceled!(canceled_by)
       end
     end
   end

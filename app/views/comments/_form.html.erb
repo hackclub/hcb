@@ -21,62 +21,67 @@
     <% end %>
   </ul>
 
-  <div class="flex flex-row mb2 justify-between items-center">
+  <%# Attachment (and admin options) on the left, submit on the right %>
+  <div class="flex flex-row flex-wrap mb2 justify-between items-center" style="gap: 0.75rem;">
+    <div class="flex flex-row flex-wrap items-center" style="gap: 0.75rem;">
 
-    <% if @comment&.persisted? %>
-      <% if comment.file.attached? %>
-        <div class="field mb0">
-          <%= link_to "📎 1 attachment", url_for(comment.file), target: "_blank" %>
-        </div>
-      <% end %>
-    <% else %>
-      <div data-controller="file-upload">
-        <%= form.file_field :file,
-            multiple: false,
-            required: false,
-            data: { "file-upload-target": "input" },
-            id: "comment_file_upload" %>
-        <button data-file-upload-target="preview" type="button"></button>
-        <div data-file-upload-target="clear"></div>
-      </div>
-    <% end %>
-
-    <% admin_tool("inline-flex", "span") do %>
-      <% if defined?(admin_only) %>
-        <%= form.hidden_field :admin_only, value: true %>
-        This comment will only be shown to admins.
+      <% if @comment&.persisted? %>
+        <% if comment.file.attached? %>
+          <div class="field mb0">
+            <%= link_to "📎 1 attachment", url_for(comment.file), target: "_blank" %>
+          </div>
+        <% end %>
       <% else %>
-        <div class="field field--checkbox mb0">
-          <%= form.check_box :admin_only, {}, true, false %>
-          <%= form.label :admin_only, "Only show this comment to admins" %>
+        <div data-controller="file-upload">
+          <%= form.file_field :file,
+              multiple: false,
+              required: false,
+              data: { "file-upload-target": "input" },
+              id: "comment_file_upload" %>
+          <button data-file-upload-target="preview" type="button"></button>
+          <div data-file-upload-target="clear"></div>
         </div>
       <% end %>
-    <% end %>
 
-  </div>
-
-  <% if commentable.shared_commentable? && !@comment&.persisted? %>
-    <% disbursement = commentable.outgoing_disbursement || commentable.incoming_disbursement %>
-    <div>
-      <%= form.hidden_field :commentable_type, value: commentable.class.to_s %>
-      <%= form.hidden_field :commentable_id, value: commentable.id %>
-      <%= form.hidden_field :return_to, value: url_for(only_path: false) %>
-      <%= dropdown_button form:,
-                          options: [
-                            ["Add comment", "private", "Only visible to #{commentable.event&.name || 'this organization'}"],
-                            ["Share with #{disbursement.counterparty_label}", "shared", "Visible to both organizations"]
-                          ],
-                          button_class: "bg-info",
-                          button_icon: "send",
-                          name: "comment_target",
-                          template: ->(value) { value == "shared" ? "Share with #{disbursement.counterparty_label}" : "Add comment" },
-                          button_options: { disabled: !policy(commentable.comments.build).create? } %>
+      <% admin_tool("inline-flex", "span") do %>
+        <% if defined?(admin_only) %>
+          <%= form.hidden_field :admin_only, value: true %>
+          This comment will only be shown to admins.
+        <% else %>
+          <div class="field field--checkbox mb0">
+            <%= form.check_box :admin_only, {}, true, false %>
+            <%= form.label :admin_only, "Only show this comment to admins" %>
+          </div>
+        <% end %>
+      <% end %>
     </div>
-  <% else %>
-    <%= form.hidden_field :commentable_type, value: commentable&.class %>
-    <%= form.hidden_field :commentable_id, value: commentable&.id %>
-    <%= form.submit local_assigns[:submit_text] || "Add comment", disabled: !policy(commentable.comments.build).create? %>
-  <% end %>
+
+    <% if commentable.shared_commentable? && !@comment&.persisted? %>
+      <% disbursement = commentable.outgoing_disbursement || commentable.incoming_disbursement %>
+      <div>
+        <%= form.hidden_field :commentable_type, value: commentable.class.to_s %>
+        <%= form.hidden_field :commentable_id, value: commentable.id %>
+        <%= form.hidden_field :return_to, value: url_for(only_path: false) %>
+        <%= dropdown_button form:,
+                            options: [
+                              ["Add comment", "private", "Only visible to #{commentable.event&.name || 'this organization'}"],
+                              ["Share with #{disbursement.counterparty_label}", "shared", "Visible to both organizations"]
+                            ],
+                            button_class: "bg-info",
+                            button_icon: "send",
+                            name: "comment_target",
+                            template: ->(value) { value == "shared" ? "Share with #{disbursement.counterparty_label}" : "Add comment" },
+                            button_options: { disabled: !policy(commentable.comments.build).create? } %>
+      </div>
+    <% else %>
+      <%= form.hidden_field :commentable_type, value: commentable&.class %>
+      <%= form.hidden_field :commentable_id, value: commentable&.id %>
+      <%= form.button type: "submit", name: "commit", value: local_assigns[:submit_text] || "Add comment", class: "btn bg-info", disabled: !policy(commentable.comments.build).create? do %>
+        <%= inline_icon "send" %>
+        <span><%= local_assigns[:submit_text] || "Add comment" %></span>
+      <% end %>
+    <% end %>
+  </div>
 <% end %>
 
 <% unless @popover %>

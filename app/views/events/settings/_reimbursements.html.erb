@@ -6,7 +6,7 @@
   <%= form_with(model: event, local: true, class: frame ? "" : "card") do |form| %>
     <%= form_errors event, "organization" %>
     <% unless event.unapproved? %>
-      <% if event.users.size > 1 %>
+      <% if event.eligible_reimbursement_reviewers.many? %>
         <div class="field field--checkbox">
           <span class="flex-1" style="font-weight: 700">Require a peer review for reports submitted by managers</span>
           <div class="field--checkbox--switch ml-auto shrink-0">

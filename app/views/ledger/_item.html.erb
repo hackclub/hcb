@@ -1,4 +1,4 @@
-<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true, running_balances: nil) %>
+<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true, running_balances: nil, lazy_tag_menu: false) %>
 
 <% date = time_tag(item.datetime, item.datetime.strftime("%b %e, %Y")) %>
 
@@ -52,7 +52,7 @@
         <%= render "ledger/items/tags", item: %>
       </div>
 
-      <%= render "ledger/items/tag_menu", item: %>
+      <%= render "ledger/items/tag_menu", item:, lazy: lazy_tag_menu %>
 
       <%= render "ledger/items/badges", item: %>
     </div>

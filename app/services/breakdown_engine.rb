@@ -37,4 +37,28 @@ module BreakdownEngine
     ["All time", *rolling, *years]
   end
 
+  # The organization's ledger items in a timeframe, across its own ledger and
+  # its card grants' ledgers, matched by the same Ledger::Query the ledger page
+  # runs. Unordered, since every caller aggregates.
+  def self.ledger_items(event, start_date: nil, end_date: nil, conditions: [])
+    ledgers = [event.ledger, *Ledger.where(card_grant: event.card_grants)]
+
+    Ledger::Query.new({
+                        "$and": [
+                          ({ datetime: { "$gte": start_date.to_date } } if start_date.present?),
+                          ({ datetime: { "$lt": end_date.to_date.next_day } } if end_date.present?),
+                          *conditions
+                        ].compact
+                      }).execute(ledgers:).unscope(:order)
+  end
+
+  # Card spending: pending and settled card charges, joined to their charge
+  # for its merchant. Refunds are card charges too, so sums net them out.
+  def self.card_charge_items(event, start_date: nil, end_date: nil)
+    ledger_items(event, start_date:, end_date:, conditions: [
+                   { linked_object_type: "CardCharge" },
+                   { status: { "$in": %w[pending settled] } }
+                 ]).joins("INNER JOIN card_charges ON card_charges.id = ledger_items.linked_object_id")
+  end
+
 end
