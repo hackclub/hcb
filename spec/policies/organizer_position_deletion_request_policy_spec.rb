@@ -20,6 +20,13 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
         is_expected.to eq(true)
       end
 
+      it "is not allowed for their own position while a request for it is under review" do
+        opdr.organizer_position = own_position
+        OrganizerPositionDeletionRequest.create!(organizer_position: own_position, submitted_by: user, reason: "Leaving")
+
+        is_expected.to eq(false)
+      end
+
       it "is not allowed for another user's position" do
         is_expected.to eq(false)
       end
@@ -34,6 +41,20 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
         is_expected.to eq(true)
       end
 
+      it "is not allowed for their own position while a request for it is under review" do
+        opdr.organizer_position = own_position
+        OrganizerPositionDeletionRequest.create!(organizer_position: own_position, submitted_by: user, reason: "Leaving")
+
+        is_expected.to eq(false)
+      end
+
+      it "is allowed for their own position once an earlier request has been closed" do
+        opdr.organizer_position = own_position
+        OrganizerPositionDeletionRequest.create!(organizer_position: own_position, submitted_by: user, reason: "Leaving", closed_at: 1.day.ago)
+
+        is_expected.to eq(true)
+      end
+
       it "is not allowed for another user's position" do
         is_expected.to eq(false)
       end
@@ -44,6 +65,12 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
 
       it "is allowed for another user's position" do
         is_expected.to eq(true)
+      end
+
+      it "is not allowed for another user's position while a request for it is under review" do
+        OrganizerPositionDeletionRequest.create!(organizer_position: target_position, submitted_by: user, reason: "Left the club")
+
+        is_expected.to eq(false)
       end
     end
 

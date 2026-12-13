@@ -3,6 +3,20 @@
 require "rails_helper"
 
 RSpec.describe HcbCodePolicy, type: :policy do
+  describe "#show?" do
+    let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code }
+
+    it "does not authorize a signed out visitor" do
+      expect(described_class.new(nil, hcb_code).show?).to be(false)
+    end
+
+    it "does not authorize a signed out visitor when the charge's cardholder has no user" do
+      allow(hcb_code).to receive_messages(stripe_cardholder: build(:stripe_cardholder, user: nil))
+
+      expect(described_class.new(nil, hcb_code).show?).to be(false)
+    end
+  end
+
   describe "#user_made_purchase?" do
     let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code }
 

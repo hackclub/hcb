@@ -2,6 +2,8 @@
 
 class HcbCodePolicy < ApplicationPolicy
   def show?
+    return false if user.nil? # don't run checks if the user isn't signed in
+
     user&.auditor? || present_in_events? || (record.stripe_cardholder.present? && record.stripe_cardholder.user == user)
   end
 
