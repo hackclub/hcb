@@ -23,14 +23,14 @@
         <tr class="<%= hcb_code.event.plan.is_a?(Event::Plan::HackClubAffiliate) ? "shade-red" : "" %>">
           <td><%= hcb_code.created_at.strftime("%Y-%m-%d") %></td>
           <td>
-            <span style="display: flex; align-items: center; gap: 8px;">
-              <%= avatar_for task.reviewer, class: "avatar" %>
+            <span class="flex items-center gap-2">
+              <%= avatar_for task.reviewer, class: "avatar mb-0" %>
               <%= task.reviewer&.name %>
             </span>
           </td>
           <td>
-            <span style="display: flex; align-items: center; gap: 8px;">
-              <%= avatar_for hcb_code.event.point_of_contact, class: "avatar" %>
+            <span class="flex items-center gap-2">
+              <%= avatar_for hcb_code.event.point_of_contact, class: "avatar mb-0" %>
               <%= hcb_code.event.point_of_contact&.name %>
             </span>
           </td>
@@ -60,23 +60,4 @@
   </div>
 
   </div>
-
-  <style>
-    form, input {
-      margin-bottom: 0px!important;
-    }
-
-    h3 {
-      margin-top: 0px;
-      margin-bottom: 16px;
-    }
-
-    hr {
-      display: none;
-    }
-
-    .avatar {
-      margin-bottom: 0px;
-    }
-  </style>
 </div>
