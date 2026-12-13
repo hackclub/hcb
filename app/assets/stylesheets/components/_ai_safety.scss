@@ -890,22 +890,19 @@
     vertical-align: middle;
   }
 }
-.ais-faq-group {
-  & + & {
-    margin-top: 32px;
-  }
-  &__title {
-    margin: 0 0 8px;
-    font-size: var(--small);
-    font-weight: 600;
-    color: var(--copy);
-  }
+.ais-faq-group + .ais-faq-group {
+  margin-top: 40px;
+}
+.ais-faq-group .ais-faq-group__title {
+  margin: 0 0 8px;
+  color: var(--copy);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 .ais-faq {
   border-top: 1px solid var(--edge);
-  &:last-child {
-    border-bottom: 1px solid var(--edge);
-  }
   summary {
     padding-block: 16px;
     color: var(--ink);
