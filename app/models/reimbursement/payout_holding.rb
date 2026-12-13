@@ -110,6 +110,12 @@ module Reimbursement
       end
     end
 
+    # Failed payouts that went out on a rail other than Wise. Their amount is
+    # the report's USD total, whereas a Wise payout is quoted with Wise's own
+    # fee and conversion when the report is approved, so one of these can only
+    # be sent again on a non-Wise rail or reversed.
+    scope :failed_non_wise, -> { failed.where(wise_transfer_id: nil) }
+
     validate do
       if Reimbursement::PayoutHolding.where(reimbursement_reports_id:).excluding(self).any?
         errors.add(:base, "A reimbursement report can only have one payout holding.")
