@@ -138,13 +138,19 @@ class LegalEntity < ApplicationRecord
     refresh_pending_contractors_payments!
   end
 
-  # The recipient's own active legal entities a managed entity could take its
-  # tax information from: those of the user whose email its payee has.
-  def recipient_legal_entities
-    return LegalEntity.none unless managed?
+  # The user being paid through this managed entity: the one whose email its
+  # payee has.
+  def recipient
+    return unless managed?
 
     email = payees.first&.email
-    user = User.find_by(email:) if email.present?
+    User.find_by(email:) if email.present?
+  end
+
+  # The recipient's own active legal entities a managed entity could take its
+  # tax information from.
+  def recipient_legal_entities
+    user = recipient
     return LegalEntity.none if user.nil?
 
     user.legal_entities.not_archived.where(managing_event_id: nil)

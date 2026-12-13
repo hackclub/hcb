@@ -60,70 +60,144 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
       expect(managed.entity_type).to eq("person")
     end
 
-    it "doesn't link an archived managed entity whose type would change" do
+    it "leaves an archived managed entity whose type would change as it is" do
       managed.archive!
       personal
       form = form_on(managed, :completed, tin_hash: "abc", entity_type: :person)
 
       process
 
-      expect(form.reload.legal_entity).to eq(personal)
+      expect(form.reload.legal_entity).to eq(managed)
       expect(managed.tax_legal_entity).to be_nil
       expect(managed.entity_type).to eq("business")
     end
   end
 
-  it "leaves a form whose TIN none of the recipient's entities have" do
-    personal
-    form = form_on(managed, :completed, tin_hash: "xyz")
+  it "gives the recipient's personal entity the form's TIN when it has none yet" do
+    form = form_on(managed, :completed, tin_hash: "abc")
 
     process
 
-    expect(form.reload.legal_entity).to eq(managed)
-    expect(managed.tax_legal_entity).to be_nil
+    personal = recipient.personal_legal_entity.reload
+    expect(personal.tin_hash).to eq("abc")
+    expect(form.reload.legal_entity).to eq(personal)
+    expect(managed.tax_legal_entity).to eq(personal)
   end
 
-  it "leaves a form whose entity type disagrees with the matching entity" do
+  context "when the managed entity is a business" do
+    let(:managed) { create(:legal_entity, :business, name: "Acme", managing_event: event, tin_hash: "xyz") }
+
+    it "creates the recipient a business entity with the form's TIN when they have none" do
+      personal
+      form = form_on(managed, :completed, tin_hash: "xyz", entity_type: :business)
+
+      expect { process }.to change { recipient.legal_entities.count }.by(1)
+
+      created = form.reload.legal_entity
+      expect(created).to have_attributes(name: "Acme", entity_type: "business", tin_hash: "xyz", managing_event_id: nil)
+      expect(created.users).to contain_exactly(recipient)
+      expect(managed.tax_legal_entity).to eq(created)
+    end
+
+    it "puts every form with that TIN on the one entity it creates" do
+      older = form_on(managed, :completed, tin_hash: "xyz", entity_type: :business, completed_at: 2.days.ago)
+      newer = form_on(managed, :completed, tin_hash: "xyz", entity_type: :business, completed_at: 1.day.ago)
+
+      expect { process }.to change { recipient.legal_entities.count }.by(1)
+
+      expect(older.reload.legal_entity).to eq(newer.reload.legal_entity)
+      expect(managed.tax_legal_entity).to eq(newer.legal_entity)
+    end
+  end
+
+  it "creates a business entity for a form whose type disagrees with the entity that has its TIN" do
     personal
+    managed.update!(entity_type: :business)
     form = form_on(managed, :completed, tin_hash: "abc", entity_type: :business)
 
     process
 
-    expect(form.reload.legal_entity).to eq(managed)
-    expect(managed.tax_legal_entity).to be_nil
+    created = form.reload.legal_entity
+    expect(created).not_to eq(personal)
+    expect(created).to have_attributes(entity_type: "business", tin_hash: "abc")
+    expect(managed.tax_legal_entity).to eq(created)
   end
 
-  it "leaves forms the organization entered, and doesn't link while one is completed" do
+  it "leaves everything as it is when a completed form the organization entered stays on the managed entity" do
     personal
     recipients_form = form_on(managed, :completed, tin_hash: "abc", completed_at: 1.day.ago)
     organizations_form = form_on(managed, :completed, :manual, tin_hash: "abc", source: :manual)
 
     process
 
-    expect(recipients_form.reload.legal_entity).to eq(personal)
+    expect(recipients_form.reload.legal_entity).to eq(managed)
     expect(organizations_form.reload.legal_entity).to eq(managed)
     expect(managed.tax_legal_entity).to be_nil
   end
 
-  it "leaves forms whose TIN more than one of the recipient's entities share" do
+  it "leaves everything as it is when a personal form's TIN isn't the recipient's personal entity's" do
     personal
-    create(:legal_entity, :business, name: "Sole prop", users: [recipient], tin_hash: "abc")
-    managed.update!(entity_type: :corporation)
+    managed.update_columns(tin_hash: nil)
+    form = form_on(managed, :completed, tin_hash: "xyz", entity_type: :person)
+
+    expect { process }.not_to(change { recipient.legal_entities.count })
+
+    expect(form.reload.legal_entity).to eq(managed)
+    expect(personal.reload.tin_hash).to eq("abc")
+    expect(managed.tax_legal_entity).to be_nil
+  end
+
+  it "creates a user for the payee's email when there isn't one, and puts the form on their personal entity" do
+    payee.update_columns(email: "new-recipient@example.com")
+    form = form_on(managed, :completed, tin_hash: "abc")
+
+    expect { process }.to change(User, :count).by(1)
+
+    user = User.find_by!(email: "new-recipient@example.com")
+    personal = user.personal_legal_entity
+    expect(personal.tin_hash).to eq("abc")
+    expect(form.reload.legal_entity).to eq(personal)
+    expect(managed.tax_legal_entity).to eq(personal)
+  end
+
+  it "rolls back a user it created when the managed entity can't be linked" do
+    payee.update_columns(email: "new-recipient@example.com")
+    managed.archive!
+    form_on(managed, :completed, tin_hash: "abc", entity_type: :business)
+
+    expect { process }.not_to change(User, :count)
+  end
+
+  it "rolls back entities it created when the managed entity can't be linked" do
+    managed.update!(entity_type: :business)
+    managed.archive!
+    form_on(managed, :completed, tin_hash: "abc", entity_type: :corporation)
+
+    expect { process }.not_to(change { LegalEntity.count })
+  end
+
+  it "prefers the entity of the managed entity's type when a typeless form's TIN is on more than one" do
+    personal
+    sole_prop = create(:legal_entity, :business, name: "Sole prop", users: [recipient], tin_hash: "abc")
+    managed.update_columns(entity_type: "business")
     form = form_on(managed, :completed, tin_hash: "abc", entity_type: nil)
 
     process
 
-    expect(form.reload.legal_entity).to eq(managed)
-    expect(managed.tax_legal_entity).to be_nil
+    expect(form.reload.legal_entity).to eq(sole_prop)
+    expect(managed.tax_legal_entity).to eq(sole_prop)
   end
 
-  it "ignores the recipient's archived entities" do
+  it "creates a personal entity when the recipient's only one is archived" do
     personal.update!(archived_at: Time.current)
     form = form_on(managed, :completed, tin_hash: "abc")
 
     process
 
-    expect(form.reload.legal_entity).to eq(managed)
+    created = form.reload.legal_entity
+    expect(created).not_to eq(personal)
+    expect(created).to have_attributes(entity_type: "person", tin_hash: "abc", archived_at: nil)
+    expect(managed.tax_legal_entity).to eq(created)
   end
 
   it "lets a pending payment go out once the moved form makes the managed entity payable" do
