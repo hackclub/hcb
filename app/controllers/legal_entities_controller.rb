@@ -116,25 +116,7 @@ class LegalEntitiesController < ApplicationController
     if payee&.managed?
       authorize payee, :link_tax_legal_entity?
 
-      unless payee.legal_entity.needs_tax_legal_entity?
-        redirect_to legal_entity_path(payee.legal_entity)
-        return
-      end
-
-      linked_le = nil
-
-      begin
-        ActiveRecord::Base.transaction do
-          le.save!
-          linked_le = link_or_replace_managed_legal_entity!(payee.legal_entity, tax_legal_entity: le)
-        end
-      rescue ActiveRecord::RecordInvalid => e
-        flash[:error] = e.record.errors.full_messages.to_sentence
-        redirect_to choose_legal_entity_payee_path(payee)
-        return
-      end
-
-      redirect_after_linking(linked_le)
+      link_payee_to_tax_legal_entity(payee) { le.tap(&:save!) }
       return
     end
 

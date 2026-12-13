@@ -8,6 +8,36 @@ module MigratesLegalEntityPayees
 
   private
 
+  # A recipient choosing (PayeesController#link_tax_legal_entity) or creating
+  # (LegalEntitiesController#create) the legal entity a managed payee's entity
+  # takes its tax information from. The block returns that entity; it runs in
+  # the linking transaction, so an entity it creates is rolled back if the link
+  # is refused. Callers authorize the payee and the entity first.
+  def link_payee_to_tax_legal_entity(payee)
+    managed_le = payee.legal_entity
+
+    unless managed_le.needs_tax_legal_entity?
+      redirect_to legal_entity_path(managed_le)
+      return
+    end
+
+    linked_le = ActiveRecord::Base.transaction do
+      tax_legal_entity = yield
+
+      if tax_legal_entity.tin_banned?
+        tax_legal_entity.errors.add(:base, "This legal entity is banned.")
+        raise ActiveRecord::RecordInvalid, tax_legal_entity
+      end
+
+      link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity:)
+    end
+
+    redirect_after_linking(linked_le)
+  rescue ActiveRecord::RecordInvalid => e
+    flash[:error] = e.record.errors.full_messages.to_sentence
+    redirect_to choose_legal_entity_payee_path(payee)
+  end
+
   # Links a managed entity to the entity it takes its tax information from,
   # and returns the managed entity that ends up linked. Linking gives it that
   # entity's type, which decides whether its payments need a tax form; payments

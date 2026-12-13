@@ -317,6 +317,16 @@ RSpec.describe PayeesController do
         expect(managed.reload.tax_legal_entity).to be_nil
       end
 
+      it "refuses a banned entity" do
+        business = create(:legal_entity, :business, name: "Acme", users: [user], banned_reason: "Fraud")
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+        expect(managed.reload.tax_legal_entity).to be_nil
+        expect(response).to redirect_to(choose_legal_entity_payee_path(payee))
+        expect(flash[:error]).to eq("This legal entity is banned.")
+      end
+
       it "refuses anyone but the recipient" do
         create_session(create(:user), verified: true)
 

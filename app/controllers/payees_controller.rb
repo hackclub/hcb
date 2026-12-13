@@ -134,28 +134,10 @@ class PayeesController < ApplicationController
   def link_tax_legal_entity
     authorize @payee
 
-    managed_le = @payee.legal_entity
-
-    unless managed_le.needs_tax_legal_entity?
-      redirect_to legal_entity_path(managed_le)
-      return
-    end
-
     le = LegalEntity.find(params[:legal_entity_id])
     authorize le, :link_as_tax_legal_entity?
 
-    if le.tin_banned?
-      flash[:error] = "This legal entity is banned."
-      redirect_to choose_legal_entity_payee_path(@payee)
-      return
-    end
-
-    linked_le = link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity: le)
-
-    redirect_after_linking(linked_le)
-  rescue ActiveRecord::RecordInvalid => e
-    flash[:error] = e.record.errors.full_messages.to_sentence
-    redirect_to choose_legal_entity_payee_path(@payee)
+    link_payee_to_tax_legal_entity(@payee) { le }
   end
 
   def set_legal_entity

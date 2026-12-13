@@ -231,5 +231,19 @@ RSpec.describe LegalEntitiesController do
       expect(sent.reload.legal_entity).to eq(managed)
       expect(sent.requires_tax_form).to be(true)
     end
+
+    # Goes through the same check as choosing an existing entity
+    # (PayeesController#link_tax_legal_entity), and creates nothing if refused.
+    it "refuses a banned entity without creating it" do
+      allow_any_instance_of(LegalEntity).to receive(:tin_banned?).and_return(true)
+
+      expect {
+        post :create, params: { name: "Acme Inc.", entity_type: "corporation", payee_id: payee.id }
+      }.not_to change(LegalEntity, :count)
+
+      expect(managed.reload.tax_legal_entity).to be_nil
+      expect(response).to redirect_to(choose_legal_entity_payee_path(payee))
+      expect(flash[:error]).to eq("This legal entity is banned.")
+    end
   end
 end
