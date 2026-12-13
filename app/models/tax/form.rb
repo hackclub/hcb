@@ -40,8 +40,6 @@
 
 module Tax
   class Form < ApplicationRecord
-    self.ignored_columns += ["signing_url"]
-
     include AASM
     include Hashid::Rails
     include PublicIdentifiable

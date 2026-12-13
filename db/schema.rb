@@ -1714,6 +1714,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
     t.bigint "card_grant_id"
     t.datetime "created_at", null: false
     t.bigint "event_id"
+    t.bigint "legal_entity_id"
     t.boolean "primary", null: false
     t.datetime "updated_at", null: false
     t.index ["card_grant_id"], name: "index_ledgers_on_card_grant_id"
@@ -1721,7 +1722,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
     t.index ["event_id"], name: "index_ledgers_on_event_id"
     t.index ["event_id"], name: "index_ledgers_unique_event", unique: true, where: "(event_id IS NOT NULL)"
     t.index ["id", "primary"], name: "index_ledgers_on_id_and_primary", unique: true
-    t.check_constraint "\"primary\" IS TRUE AND (event_id IS NOT NULL AND card_grant_id IS NULL OR event_id IS NULL AND card_grant_id IS NOT NULL) OR \"primary\" IS FALSE AND event_id IS NULL AND card_grant_id IS NULL", name: "ledgers_owner_rules"
+    t.index ["legal_entity_id"], name: "index_ledgers_on_legal_entity_id"
+    t.index ["legal_entity_id"], name: "index_ledgers_unique_legal_entity", unique: true, where: "(legal_entity_id IS NOT NULL)"
+    t.check_constraint "\"primary\" IS TRUE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1 OR \"primary\" IS FALSE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0", name: "ledgers_owner_rules_v2"
   end
 
   create_table "legal_entities", force: :cascade do |t|
@@ -1877,6 +1880,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
     t.float "time_running", default: 0.0, null: false
     t.datetime "updated_at", null: false
     t.index ["task_name", "status", "created_at"], name: "index_maintenance_tasks_runs", order: { created_at: :desc }
+  end
+
+  create_table "marketing_inquiries", force: :cascade do |t|
+    t.string "audience"
+    t.datetime "created_at", null: false
+    t.string "email", null: false
+    t.text "message"
+    t.string "name"
+    t.string "page", null: false
+    t.string "ref"
+    t.datetime "updated_at", null: false
+    t.index ["page", "created_at"], name: "index_marketing_inquiries_on_page_and_created_at"
   end
 
   create_table "metrics", force: :cascade do |t|
@@ -3331,6 +3346,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
   add_foreign_key "ledgers", "card_grants"
   add_foreign_key "ledgers", "events"
   add_foreign_key "legal_entities", "legal_entities", column: "tax_legal_entity_id"
+  add_foreign_key "ledgers", "legal_entities"
   add_foreign_key "lob_addresses", "events"
   add_foreign_key "login_attempts", "logins"
   add_foreign_key "login_codes", "users"
