@@ -182,7 +182,7 @@ class Transaction < ApplicationRecord
 
     # if emburse_transfer linked, check that emburse_transfer's event is transaction's event
     if !emburse_transfer.nil? && emburse_transfer.event != fee_relationship&.event
-      errors.add(:base, "Paired emburse transfers's event must match transaction's event")
+      errors.add(:base, "Paired Emburse transfer's organization must match the transaction's organization.")
       return 3
     end
   end

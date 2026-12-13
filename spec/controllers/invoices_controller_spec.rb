@@ -124,7 +124,7 @@ describe InvoicesController do
         post :create, params: valid_params.deep_merge(invoice: { item_amount: "0.50" })
 
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include("Item amount must be at least $1")
+        expect(response.body).to include("Amount must be at least $1")
         expect(response.body).to include('value="Raviga Capital"')
       end
     end

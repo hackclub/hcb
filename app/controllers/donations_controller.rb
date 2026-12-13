@@ -181,7 +181,7 @@ class DonationsController < ApplicationController
       redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "The refund process has been queued for this donation." }
     else
       Donation::RefundJob.set(wait: 1.day).perform_later(@donation, Monetize.parse(params[:amount]).cents, current_user)
-      redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "This donation hasn't settled, it's being queued to refund when it settles." }
+      redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "This donation hasn't settled yet; it's queued to refund once it settles." }
     end
   end
 

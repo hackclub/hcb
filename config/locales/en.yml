@@ -34,11 +34,79 @@ en:
     models:
       event: Organization
       hcb_code: Transaction
+      ach_transfer: ACH transfer
+      increase_check: Check
+      paypal_transfer: PayPal transfer
+      wise_transfer: Wise transfer
+      stripe_card: Card
+      stripe_cardholder: Cardholder
+      card_grant: Card grant
+      check_deposit: Check deposit
+      reimbursement/report: Reimbursement report
+      reimbursement/expense: Reimbursement expense
+      organizer_position_invite: Team invite
+      organizer_position_deletion_request: Team member removal request
+      g_suite: Google Workspace
+      g_suite_account: Google Workspace account
+      legal_entity: Legal entity
+      tax/form: Tax form
+      donation/tier: Donation tier
+      recurring_donation: Monthly donation
+      employee/payment: Contractor payment
     attributes:
       event:
         slug: "URL"
+        discord_guild_id: "Discord server"
+        demo_mode: "Playground Mode"
       user:
         full_name: "Legal name"
+        discord_id: "Discord account"
+        use_two_factor_authentication: "Two-factor authentication"
+      stripe_cardholder:
+        stripe_billing_address_line1: "Billing address"
+        stripe_billing_address_line2: "Billing address line 2"
+        stripe_billing_address_city: "Billing city"
+        stripe_billing_address_state: "Billing state"
+        stripe_billing_address_postal_code: "Billing ZIP code"
+        stripe_billing_address_country: "Billing country"
+      wire:
+        amount_cents: "Amount"
+        bic_code: "SWIFT / BIC code"
+      wise_transfer:
+        amount_cents: "Amount"
+        usd_amount_cents: "USD amount"
+        quoted_usd_amount_cents: "Quoted USD amount"
+      paypal_transfer:
+        amount_cents: "Amount"
+      card_grant:
+        amount_cents: "Amount"
+      check_deposit:
+        amount_cents: "Amount"
+      donation/tier:
+        amount_cents: "Amount"
+      repayment:
+        amount_cents: "Amount"
+      invoice:
+        item_amount: "Amount"
+      tax/form:
+        tin_hash: "Taxpayer Identification Number"
+      legal_entity:
+        tin_hash: "Taxpayer Identification Number"
+      increase_check:
+        address_line1: "Street address"
+        address_city: "City"
+        address_state: "State"
+        address_zip: "ZIP code"
+      legal_entity/payout_method/check:
+        address_line1: "Street address"
+        address_city: "City"
+        address_state: "State"
+        address_postal_code: "ZIP code"
+      user/payout_method/check:
+        address_line1: "Street address"
+        address_city: "City"
+        address_state: "State"
+        address_postal_code: "ZIP code"
     errors:
       models:
         donation:

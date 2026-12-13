@@ -16,7 +16,11 @@ module Api
         end
 
         rescue_from ActiveRecord::RecordNotFound do |e|
-          render json: { error: "resource_not_found", messages: [("Couldn't locate that #{e.model.constantize.model_name.human}." if e.model)] }.compact_blank, status: :not_found
+          model_label = if e.model
+                          human = e.model.constantize.model_name.human
+                          human.match?(/\A(ACH|HCB|PayPal|Wise|Google)\b/) ? human : human.downcase
+                        end
+          render json: { error: "resource_not_found", messages: [("Couldn't locate that #{model_label}." if model_label)] }.compact_blank, status: :not_found
         end
 
         rescue_from ActiveRecord::RecordInvalid do |e|

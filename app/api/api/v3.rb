@@ -344,7 +344,7 @@ module Api
         resource :transactions do
           desc "Return a list of transactions" do
             summary "List an organization's transactions"
-            detail "Transaction represent a line item on an Organization's ledger. There are various <em>types</em> of transaction (see the <em>type</em> below).<br/><br/>"
+            detail "A transaction represents a line item on an organization's ledger. There are various <em>types</em> of transactions (see the <em>type</em> below).<br/><br/>"
             produces ["application/json"]
             consumes ["application/json"]
             is_array true

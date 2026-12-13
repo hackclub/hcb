@@ -65,7 +65,7 @@ class RecurringDonation < ApplicationRecord
                           scope: :event_id,
                           on: :create,
                           conditions: -> { where(stripe_status: "active") },
-                          message: ->(recurring_donation, data) { "You're already donating to #{recurring_donation.event.name}." }
+                          message: ->(recurring_donation, data) { "already has an active monthly donation to #{recurring_donation.event.name}." }
 
   normalizes :email, with: ->(email) { email.strip.downcase }
 

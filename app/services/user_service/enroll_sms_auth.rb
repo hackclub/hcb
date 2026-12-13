@@ -16,7 +16,7 @@ module UserService
       raise ArgumentError.new("phone number for user: #{@user.id} not in E.164 format") unless @user.phone_number =~ /\A\+[1-9]\d{1,14}\z/
 
       unless has_meaningful_activity? || has_verified_phone_number_before? || not_fresh_user?
-        raise SMSEnrollmentError, "SMS authentication currently unavailable for your account, please try again later."
+        raise SMSEnrollmentError, "SMS authentication is currently unavailable for your account. Please try again later."
       end
 
       disallow_excessive_sms_verifications

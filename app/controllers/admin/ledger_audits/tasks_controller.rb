@@ -41,7 +41,7 @@ module Admin
             flash[:error] = "Failed to flag this HCB code."
           end
         else
-          flash[:success] = "This transaction has already flagged, thanks."
+          flash[:success] = "This transaction has already been flagged, thanks."
         end
 
         redirect_to hcb_code

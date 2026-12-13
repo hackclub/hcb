@@ -104,7 +104,7 @@ class StripeCard
 
     def common_designs_must_not_belong_to_an_event
       if event.present? && common
-        errors.add(:event, "common designs must not belong to an event.")
+        errors.add(:base, "Common designs must not belong to an organization.")
       end
     end
 

@@ -439,7 +439,7 @@ RSpec.describe User, type: :model do
       user = create(:user)
 
       expect(user.update(use_two_factor_authentication: true)).to eq(false)
-      expect(user.errors[:use_two_factor_authentication]).to contain_exactly("can not be enabled without a second authentication factor")
+      expect(user.errors[:use_two_factor_authentication]).to contain_exactly("cannot be enabled without a second authentication factor")
     end
 
     context "when a verified phone number is the only second factor" do
@@ -480,7 +480,7 @@ RSpec.describe User, type: :model do
 
         expect(user.update(phone_number: "+12025551234")).to eq(false)
         expect(user.errors[:phone_number]).to be_empty
-        expect(user.errors[:use_two_factor_authentication]).to contain_exactly("can not be enabled without a second authentication factor")
+        expect(user.errors[:use_two_factor_authentication]).to contain_exactly("cannot be enabled without a second authentication factor")
       end
     end
   end

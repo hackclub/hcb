@@ -28,14 +28,14 @@
         <td class="text-right"><%= employee.aasm_state.humanize %></td>
         <td>
           <%= link_to "View payments", employee %> <br>
-          <%= employee.user.w9s.any? ? ugc_link_to("View latest W9", employee.user.w9s.order(signed_at: :asc).last.url) : "No W9 in HCB" %> <br>
+          <%= employee.user.w9s.any? ? ugc_link_to("View latest W-9", employee.user.w9s.order(signed_at: :asc).last.url) : "No W-9 in HCB" %> <br>
           <% if employee.onboarding? %>
             <%= form_with model: false, local: true, url: employee_onboard_path(employee), method: :post do |form| %>
               <%= form.text_field :gusto_id, style: "width: 300px;", placeholder: "Gusto ID" %>
               <%= form.submit "Onboard" %>
             <% end %>
           <% end %>
-          <%= link_to "Mark terminated", employee_terminate_path(employee), data: { turbo_method: :post } if employee.onboarded? %>
+          <%= link_to "Mark terminated", employee_terminate_path(employee), data: { turbo_method: :post, turbo_confirm: "Mark #{employee.user.name} as terminated?", turbo_confirm_danger: true } if employee.onboarded? %>
         </td>
       </tr>
     <% end %>

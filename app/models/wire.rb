@@ -117,7 +117,7 @@ class Wire < ApplicationRecord
 
   validate on: :create do
     if !user.admin? && usd_amount_cents < Event.find(event.id).minimum_wire_amount_cents
-      errors.add(:amount, " must be more than or equal to #{ApplicationController.helpers.render_money event.minimum_wire_amount_cents} (USD).")
+      errors.add(:amount, "must be more than or equal to #{ApplicationController.helpers.render_money event.minimum_wire_amount_cents} (USD).")
     end
   end
 
@@ -173,7 +173,7 @@ class Wire < ApplicationRecord
 
   validate on: :create do
     if usd_amount_cents > event.balance_available_v2_cents
-      errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{(event.balance_available_v2_cents / 100).to_money.format}. At current exchange rates, this transfer would cost #{(usd_amount_cents / 100).to_money.format} (USD).")
+      errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{ApplicationController.helpers.render_money(event.balance_available_v2_cents)}. At current exchange rates, this transfer would cost #{ApplicationController.helpers.render_money(usd_amount_cents)} (USD).")
     end
   end
 

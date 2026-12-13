@@ -467,7 +467,7 @@ class StripeCard < ApplicationRecord
 
   def only_physical_cards_can_have_personalization_design
     if !physical? && personalization_design.present?
-      errors.add(:personalization_design, "can only be add to for physical cards")
+      errors.add(:personalization_design, "can only be used on physical cards")
     end
   end
 

@@ -95,7 +95,7 @@ class WiseTransfersController < ApplicationController
 
     @wise_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wire has been canceled." }
+    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wise transfer has been canceled." }
   end
 
   def mark_failed

@@ -44,7 +44,7 @@ module Api
         if @check.amount > SudoModeHandler::THRESHOLD_CENTS
           return render json: {
             error: "invalid_operation",
-            messages: ["Checks above the sudo mode threshold of #{ApplicationController.helpers.render_money(SudoModeHandler::THRESHOLD_CENTS)} are not allowed via API."]
+            messages: ["Checks above #{ApplicationController.helpers.render_money(SudoModeHandler::THRESHOLD_CENTS)} are not allowed via the API."]
           }, status: :bad_request
         end
 

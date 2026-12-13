@@ -23,7 +23,7 @@ RSpec.describe Ledger::Item::CanDispute do
     it "refuses money out older than 90 days" do
       create(:canonical_transaction, amount_cents: -500, date: 91.days.ago, created_at: 91.days.ago, ledger_item_id: item.id)
 
-      expect(run(item.reload)).to eq([false, "Bank account transactions older than 90 days can not be disputed."])
+      expect(run(item.reload)).to eq([false, "Bank account transactions older than 90 days cannot be disputed."])
     end
 
     it "permits money in no matter its age" do
@@ -48,14 +48,14 @@ RSpec.describe Ledger::Item::CanDispute do
     end
 
     it "refuses one older than 90 days" do
-      expect(run(charge(created_at: 91.days.ago))).to eq([false, "Card transactions older than 90 days can not be disputed."])
+      expect(run(charge(created_at: 91.days.ago))).to eq([false, "Card transactions older than 90 days cannot be disputed."])
     end
 
     it "refuses a force capture, which was never authorized" do
       item = charge(created_at: 10.days.ago)
       item.linked_object.update!(raw_pending_stripe_transaction: nil)
 
-      expect(run(item.reload)).to eq([false, "Can not dispute this type of transaction"])
+      expect(run(item.reload)).to eq([false, "Cannot dispute this type of transaction."])
     end
   end
 
@@ -69,6 +69,6 @@ RSpec.describe Ledger::Item::CanDispute do
   it "refuses every other kind of transaction" do
     item = build(:ledger_item, linked_object_type: "AchTransfer", ct_count: 1)
 
-    expect(run(item)).to eq([false, "Can not dispute this type of transaction"])
+    expect(run(item)).to eq([false, "Cannot dispute this type of transaction."])
   end
 end

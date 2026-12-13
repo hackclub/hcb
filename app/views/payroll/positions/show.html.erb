@@ -30,7 +30,12 @@
               <% end %>
             <% end %>
             <% if @position.may_mark_terminated? %>
-              <%= link_to terminate_payroll_position_path(@position), class: "flex items-center", data: { turbo_method: :post, turbo_confirm: "Are you sure you want to terminate this contractor immediately?#{" We will notify the contractor." unless @position.under_review? }" } do %>
+              <% terminate_confirm = if @position.draft? || @position.under_review?
+                                       "Discard this contractor invite?"
+                                     else
+                                       "Terminate this contractor immediately? We will notify the contractor."
+                                     end %>
+              <%= link_to terminate_payroll_position_path(@position), class: "flex items-center", data: { turbo_method: :post, turbo_confirm: terminate_confirm, turbo_confirm_danger: true } do %>
                 <%= inline_icon "profile-forbidden", size: 24 %>
                 <%= @position.draft? || @position.under_review? ? "Discard" : "Terminate" %>
               <% end %>

@@ -52,7 +52,7 @@ module HasWiseRecipient
       fields << {
         type: :text_field,
         key: "bank_name",
-        placeholder: "Silicon Valley Bank",
+        placeholder: "First National Bank",
         label: "Name of financial institution"
       }
 
@@ -80,9 +80,9 @@ module HasWiseRecipient
         fields << { type: :text_field, key: "rut_number", placeholder: "12345678-9", label: "RUT number" }
         fields << { type: :select, key: "account_type", label: "Account type", options: { "Checking": "checking", "Savings": "savings", "Demand": "demand" } }
       elsif currency == "CNY"
-        fields << { type: :select, key: "account_type", label: "Account type", options: { "AliPay": "alipay", "UnionPay": "unionpay" } }
+        fields << { type: :select, key: "account_type", label: "Account type", options: { "Alipay": "alipay", "UnionPay": "unionpay" } }
         fields << { type: :text_field, key: "account_number", label: "UnionPay card", show_for_account_types: %w[unionpay] }
-        fields << { type: :text_field, key: "alipay_id", label: "AliPay ID (email or phone number)", show_for_account_types: %w[alipay] }
+        fields << { type: :text_field, key: "alipay_id", label: "Alipay ID (email or phone number)", show_for_account_types: %w[alipay] }
       elsif currency == "COP"
         fields << ACCOUNT_NUMBER_FIELD
         fields << { type: :select, key: "account_type", label: "Account type", options: { "Checking": "checking", "Savings": "savings" } }
@@ -95,7 +95,7 @@ module HasWiseRecipient
         fields << { type: :select, key: "account_type", label: "Account type", options: { "(Futsuu) Savings/General": "futsuu", "(Chochiku) Savings deposit": "chochiku", "(Touza) Checking/Current": "touza" } }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "KES"
-        fields << { type: :select, key: "account_type", label: "Account type", options: { "M-PESA": "mpesa", "Bank Account": " bank_account" } }
+        fields << { type: :select, key: "account_type", label: "Account type", options: { "M-PESA": "mpesa", "Bank Account": "bank_account" } }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "KRW"
         fields << { type: :date_field, key: "recipient_birthday", label: "Recipient's date of birth" }

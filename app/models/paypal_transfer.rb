@@ -116,7 +116,7 @@ class PaypalTransfer < ApplicationRecord
 
   validate on: :create do
     if amount_cents > event.balance_available_v2_cents
-      errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{(event.balance_available_v2_cents / 100).to_money.format}.")
+      errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{ApplicationController.helpers.render_money(event.balance_available_v2_cents)}.")
     end
   end
 

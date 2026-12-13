@@ -83,7 +83,7 @@ module Reimbursement
         skip_authorization
         url_queries = { return_to: reimbursement_report_path(@report) }
         url_queries[:email] = params[:email] if params[:email]
-        return redirect_to auth_users_path(url_queries), flash: { info: "To continue, please sign in with the email which received the invite." }
+        return redirect_to auth_users_path(url_queries), flash: { info: "To continue, please sign in with the email address that received the invite." }
       end
       authorize @report
       @commentable = @report
@@ -231,7 +231,7 @@ module Reimbursement
         unless comment_params.nil? || comment_params[:content].blank? && comment_params[:file].blank?
           @comment = @report.comments.build(comment_params.merge(user: current_user))
           unless @comment.save
-            flash[:error] = @report.errors.full_messages.to_sentence
+            flash[:error] = @comment.errors.full_messages.to_sentence
             redirect_to @report and return
           end
         end

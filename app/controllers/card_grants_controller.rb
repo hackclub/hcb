@@ -126,7 +126,7 @@ class CardGrantsController < ApplicationController
     ).run
 
     if result.success?
-      flash[:success] = "#{result.card_grants.count} grants sent!"
+      flash[:success] = "#{helpers.pluralize(result.card_grants.count, 'grant')} sent!"
       redirect_to event_card_grant_overview_path(@event)
     else
       flash.now[:error] = result.errors.join(". ")
@@ -219,7 +219,7 @@ class CardGrantsController < ApplicationController
     if !signed_in?
       url_queries = { return_to: card_grant_path(@card_grant) }
       url_queries[:email] = params[:email] if params[:email]
-      return redirect_to auth_users_path(url_queries), flash: { info: "To continue, please sign in with the email you received the grant." }
+      return redirect_to auth_users_path(url_queries), flash: { info: "To continue, please sign in with the email address where you received this grant." }
     end
 
     authorize @card_grant

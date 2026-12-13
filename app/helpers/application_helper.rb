@@ -147,7 +147,10 @@ module ApplicationHelper
   def form_errors(model, name = nil, prefix = "We couldn't save this")
     return if model.errors.none?
 
-    name ||= model.class.name.underscore.humanize.downcase
+    name ||= begin
+      human = model.model_name.human
+      human.match?(/\A(ACH|HCB|PayPal|Wise|Google)\b/) ? human : human.downcase
+    end
 
     errors_list = content_tag :ul do
       model.errors.full_messages.map do |message|

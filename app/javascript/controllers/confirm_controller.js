@@ -3,7 +3,7 @@ import showConfirm from '../confirm'
 
 export default class extends Controller {
   static values = {
-    message: { type: String, default: 'Are you sure?' },
+    message: { type: String, default: '' },
     title: { type: String, default: 'Are you sure?' },
     confirmText: { type: String, default: 'Confirm' },
   }

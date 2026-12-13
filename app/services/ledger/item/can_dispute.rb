@@ -20,7 +20,7 @@ class Ledger
         when "CardCharge"
           # A force capture was never authorized, so there's nothing for Stripe
           # to dispute.
-          return [false, "Can not dispute this type of transaction"] if @ledger_item.linked_object.remote_stripe_iauth_id.nil?
+          return [false, "Cannot dispute this type of transaction."] if @ledger_item.linked_object.remote_stripe_iauth_id.nil?
 
           # Stripe allows disputes on card transactions captured fewer than 110
           # days ago. We are decreasing this to 90 days for our users. This 20 day
@@ -29,7 +29,7 @@ class Ledger
           if @ledger_item.datetime.to_date + 90.days >= Date.today
             [true, nil]
           else
-            [false, "Card transactions older than 90 days can not be disputed."]
+            [false, "Card transactions older than 90 days cannot be disputed."]
           end
 
         when "Donation"
@@ -46,11 +46,11 @@ class Ledger
           if @ledger_item.datetime.to_date + 90.days >= Date.today || @ledger_item.amount_cents >= 0
             [true, nil]
           else
-            [false, "Bank account transactions older than 90 days can not be disputed."]
+            [false, "Bank account transactions older than 90 days cannot be disputed."]
           end
 
         else
-          [false, "Can not dispute this type of transaction"]
+          [false, "Cannot dispute this type of transaction."]
         end
       end
 

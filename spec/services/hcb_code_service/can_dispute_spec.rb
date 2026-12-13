@@ -26,7 +26,7 @@ describe HcbCodeService::CanDispute do
       result, error_reason = described_class.new(hcb_code:).run
 
       expect(result).to eq(false)
-      expect(error_reason).to eq("Can not dispute this type of transaction")
+      expect(error_reason).to eq("Cannot dispute this type of transaction.")
     end
   end
 
@@ -39,7 +39,7 @@ describe HcbCodeService::CanDispute do
       result, error_reason = described_class.new(hcb_code:).run
 
       expect(result).to eq(false)
-      expect(error_reason).to eq("Card transactions older than 90 days can not be disputed.")
+      expect(error_reason).to eq("Card transactions older than 90 days cannot be disputed.")
     end
   end
 
@@ -52,7 +52,7 @@ describe HcbCodeService::CanDispute do
       result, error_reason = described_class.new(hcb_code:).run
 
       expect(result).to eq(false)
-      expect(error_reason).to eq("Bank account transactions older than 90 days can not be disputed.")
+      expect(error_reason).to eq("Bank account transactions older than 90 days cannot be disputed.")
     end
   end
 

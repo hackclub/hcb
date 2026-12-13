@@ -22,7 +22,7 @@ module HcbCodeService
         if @hcb_code.date + 90.days >= Date.today
           [true, nil]
         else
-          [false, "Card transactions older than 90 days can not be disputed."]
+          [false, "Card transactions older than 90 days cannot be disputed."]
         end
 
       elsif @hcb_code.donation?
@@ -39,11 +39,11 @@ module HcbCodeService
         if @hcb_code.date + 90.days >= Date.today || @hcb_code.amount_cents >= 0
           [true, nil]
         else
-          [false, "Bank account transactions older than 90 days can not be disputed."]
+          [false, "Bank account transactions older than 90 days cannot be disputed."]
         end
 
       else
-        [false, "Can not dispute this type of transaction"]
+        [false, "Cannot dispute this type of transaction."]
       end
     end
 

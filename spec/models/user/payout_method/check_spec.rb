@@ -11,12 +11,12 @@ RSpec.describe User::PayoutMethod::Check do
 
       instance.address_line1 = "a" * 51
       instance.validate
-      expect(instance.errors[:base]).to eq(["Address line one and line two's combined length can not exceed 50 characters."])
+      expect(instance.errors[:base]).to eq(["Address line one and line two's combined length cannot exceed 50 characters."])
 
       instance.address_line1 = "a" * 25
       instance.address_line2 = "b" * 26
       instance.validate
-      expect(instance.errors[:base]).to eq(["Address line one and line two's combined length can not exceed 50 characters."])
+      expect(instance.errors[:base]).to eq(["Address line one and line two's combined length cannot exceed 50 characters."])
     end
   end
 end

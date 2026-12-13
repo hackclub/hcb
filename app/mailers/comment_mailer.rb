@@ -32,7 +32,9 @@ class CommentMailer < ApplicationMailer
   end
 
   def bounce_missing_comment
-    mail subject: @inbound_mail&.mail&.subject || "Unknown comment", to: @inbound_mail&.mail&.from&.first
+    @inbound_mail = params[:mail]
+    @to = @inbound_mail&.mail&.from&.first
+    mail subject: @inbound_mail&.mail&.subject || "Unknown comment", to: @to
   end
 
   private

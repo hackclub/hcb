@@ -169,7 +169,7 @@ class GSuiteAccount < ApplicationRecord
     end
 
     if !GsuiteService.instance.delete_gsuite_user(address)
-      errors.add(:base, "couldn't be deleted from GSuite!")
+      errors.add(:base, "This account couldn't be deleted from Google Workspace.")
       throw :abort
     end
   end

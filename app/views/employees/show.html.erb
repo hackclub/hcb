@@ -12,12 +12,12 @@
       <% end %>
     <% end %>
     <% if policy(@employee).destroy? %>
-      <%= link_to @employee, class: "btn bg-error", data: { turbo_method: :delete } do %>
+      <%= link_to @employee, class: "btn bg-error", data: { turbo_method: :delete, turbo_confirm: "Delete #{@employee.user.name}'s payroll profile? This cannot be undone.", turbo_confirm_danger: true } do %>
         <%= inline_icon "delete" %>
         Delete
       <% end %>
     <% elsif policy(@employee).terminate? && @employee.may_mark_terminated? %>
-      <%= link_to employee_terminate_path(@employee), class: "btn bg-error", data: { turbo_method: :post } do %>
+      <%= link_to employee_terminate_path(@employee), class: "btn bg-error", data: { turbo_method: :post, turbo_confirm: "Terminate #{@employee.user.name}'s payroll profile? They will no longer be able to submit invoices.", turbo_confirm_danger: true } do %>
         <%= inline_icon "member-remove" %>
         Terminate
       <% end %>

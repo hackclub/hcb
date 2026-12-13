@@ -123,14 +123,14 @@
 
     <% if @disbursement.scheduled? %>
       <% admin_tool("mt2") do %>
-        <%= button_to "Cancel transfer", disbursement_cancel_path(@disbursement), class: "btn bg-error" %>
+        <%= button_to "Cancel transfer", disbursement_cancel_path(@disbursement), class: "btn bg-error", data: { turbo_confirm: "Cancel this scheduled transfer?", turbo_confirm_danger: true } %>
       <% end %>
     <% end %>
 
     <% if @disbursement.pending? && admin_signed_in? %>
       <% admin_tool("mt2") do %>
         <%= link_to "Mark fulfilled", disbursement_mark_fulfilled_path(@disbursement), data: { turbo_method: :post, turbo_confirm: "WOAH THERE! This will prevent HCB from auto-fulfilling this disbursement. I hope you know what you're doing!" }, class: "btn bg-success" %>
-        <%= link_to "Reject", disbursement_reject_path(@disbursement), data: { turbo_method: :post }, class: "btn bg-error" %>
+        <%= link_to "Reject", disbursement_reject_path(@disbursement), data: { turbo_method: :post, turbo_confirm: "Reject this disbursement?", turbo_confirm_danger: true }, class: "btn bg-error" %>
       <% end %>
     <% end %>
   </section>

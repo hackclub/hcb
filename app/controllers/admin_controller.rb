@@ -335,7 +335,7 @@ class AdminController < Admin::BaseController
     duplicates = transactions.count - raw_intrafi_transactions.count
 
     redirect_to raw_intrafi_transactions_admin_index_path, flash: {
-      success: "Successfully imported #{raw_intrafi_transactions.count} transactions (#{duplicates} duplicates)",
+      success: "Successfully imported #{helpers.pluralize(raw_intrafi_transactions.count, 'transaction')} (#{helpers.pluralize(duplicates, 'duplicate')})",
       imported_transactions: raw_intrafi_transactions.pluck(:id),
       file:
     }

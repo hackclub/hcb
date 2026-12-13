@@ -34,7 +34,7 @@
             admin_signed_in? ?
               Event.not_demo_mode.reorder(Event::CUSTOM_SORT).map { |event| [event.name, event.id] } :
               ((@report.event ? [@report.event] : []) + current_user.events.not_hidden.filter_demo_mode(false)).uniq.map { |event| [event.name, event.id] },
-            { prompt: "Select an event…", required: true },
+            { prompt: "Select an organization…", required: true },
             { disabled: !policy(@report).change_event? }) %>
         <% if @report.card_grant.present? %>
           <span class="muted">This reimbursement is backed by a card grant, so it can't be moved to a different organization.</span>
@@ -65,15 +65,15 @@
     <% if closed %>
       <% if policy(@report).destroy? %>
         <% admin_tool("right mt2") do %>
-          <%= button_to "Delete report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button" %>
+          <%= button_to "Delete report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button", data: { turbo_confirm: "Permanently delete this reimbursement report and all of its expenses?", turbo_confirm_danger: true } %>
         <% end %>
       <% end %>
     <% elsif current_user.admin? && !@report.draft? %>
       <% admin_tool("right mt2") do %>
-        <%= button_to "Delete report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button" %>
+        <%= button_to "Delete report", reimbursement_report_path(@report), class: "bg-error btn", method: :delete, type: "button", data: { turbo_confirm: "Permanently delete this reimbursement report and all of its expenses?", turbo_confirm_danger: true } %>
       <% end %>
     <% else %>
-      <%= button_to "Delete report", reimbursement_report_path(@report), class: "right mt2 bg-error btn", method: :delete, type: "button" %>
+      <%= button_to "Delete report", reimbursement_report_path(@report), class: "right mt2 bg-error btn", method: :delete, type: "button", data: { turbo_confirm: "Permanently delete this reimbursement report and all of its expenses?", turbo_confirm_danger: true } %>
     <% end %>
   </div>
 <% end %>

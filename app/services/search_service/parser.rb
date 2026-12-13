@@ -39,7 +39,7 @@ module SearchService
         raise Errors::ValidationError, "#{item['types'][0]} is not a valid type." if item["types"][0] && !types[item["types"][0]]
 
         if previous && !types[previous]["children"].include?(item["types"][0])
-          raise Errors::ValidationError, "#{item['type']} is not a valid child of #{previous}."
+          raise Errors::ValidationError, "#{item['types'][0]} is not a valid child of #{previous}."
         end
         if item["subtype"] && !types[item["types"][0]]["subtypes"].keys.include?(item["subtype"])
           raise Errors::ValidationError, "#{item["subtype"]} is not a valid subtype of #{item["types"][0]}."
@@ -57,7 +57,7 @@ module SearchService
           when "date"
             raise Errors::ValidationError, "#{condition[:value]} is not a valid date." unless Chronic.parse(condition[:value], context: :past)
           when "amount"
-            raise Errors::ValidationError, "#{condition[:operator]} is not a valid comparison operator." unless convert_to_float(condition[:value])
+            raise Errors::ValidationError, "#{condition[:value]} is not a valid amount." unless convert_to_float(condition[:value])
           end
         end
 

@@ -86,7 +86,7 @@
           <%= inline_icon "inserter", size: 24 %>
           Move this expense
         <% end %>
-        <%= link_to reimbursement_expense_path(expense.id), data: { turbo: true, "turbo-method": :delete, "action": "menu#close" } do %>
+        <%= link_to reimbursement_expense_path(expense.id), data: { turbo: true, "turbo-method": :delete, "turbo-confirm": "Delete this expense?", "turbo-confirm-danger": true, "action": "menu#close" } do %>
           <%= inline_icon "delete", size: 24 %>
           Delete this expense
         <% end %>

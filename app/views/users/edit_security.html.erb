@@ -60,7 +60,7 @@
             </div>
             <div class="flex items-center gap-x-2">
               <%= inline_icon @user.totp.present? ? "checkmark" : "view-close", size: 20, class: @user.totp.present? ? "success" : "muted" %>
-              <span class="bold">Time-based one time passwords</span>
+              <span class="bold">Authenticator app</span>
               <span class="muted ml-auto text-right">
                 <% if @user.totp.present? %>
                   Set up <%= format_date @user.totp.created_at %>
@@ -94,12 +94,12 @@
       <div class="card border mb3" id="totp">
         <%= render layout: "users/security_card_header", locals: { title: "Authenticator app", icon: "clock" } do %>
           <% if @user.totp.present? %>
-            <%= link_to user_disable_totp_path(@user), class: "btn px2 h4 bg-error", data: { turbo_method: :post }, disabled: do %>
+            <%= link_to user_disable_totp_path(@user), class: "btn px2 h4 bg-error", data: { turbo_method: :post, turbo_confirm: "Disable your authenticator app? You will no longer be able to use it for sign-in codes.", turbo_confirm_danger: true }, disabled: do %>
               <%= inline_icon "minus", size: home_action_size %>
               Disable
             <% end %>
           <% end %>
-          <%= link_to user_generate_totp_path(@user), class: "btn px2 h4 #{"tooltipped tooltipped--w" if @user.totp.present?}", 'aria-label': "A new TOTP secret will invalidate your current TOTP secret.", data: { turbo_method: :post, controller: "element", action: "click->element#hide" }, disabled: do %>
+          <%= link_to user_generate_totp_path(@user), class: "btn px2 h4 #{"tooltipped tooltipped--w" if @user.totp.present?}", 'aria-label': "Generating a new secret will invalidate your current authenticator app setup.", data: { turbo_method: :post, controller: "element", action: "click->element#hide", **(@user.totp.present? ? { turbo_confirm: "Reset your authenticator app secret? Your existing authenticator setup will stop working immediately.", turbo_confirm_danger: true } : {}) }, disabled: do %>
             <%= inline_icon @user.totp.present? ? "view-reload" : "plus", size: home_action_size %>
             <%= @user.totp.present? ? "Reset secret" : "Set up" %>
           <% end %>
