@@ -79,8 +79,13 @@ module MigratesLegalEntityPayees
         # onto an already-payable entity is exactly the moment they can proceed.
         # refresh_legal_entity_state! no-ops unless the new entity is payable, so a
         # not-yet-payable target leaves them pending, as before.
+        #
+        # Whether a payment needs a tax form depends on the type of the entity
+        # it's paid through, which a replacement can change (an admin relinking
+        # to an entity of another type), so it's recomputed for the new payee.
         pending.each do |payment|
-          payment.update!(payee: new_payee)
+          payment.payee = new_payee
+          payment.update_requires_tax_form
           payment.refresh_legal_entity_state!
         end
 

@@ -36,6 +36,8 @@ RSpec.describe "Admin::LegalEntities", type: :request do
     it "archives the managed entity and replaces it with one linked to the right entity" do
       sent = sent_payment
       pending = create(:payment, payee:)
+      # A corporation needs no tax form, so the pending payment can go out.
+      allow_any_instance_of(Payment).to receive(:create_payment_attempt!)
 
       post relink_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
 
@@ -77,6 +79,36 @@ RSpec.describe "Admin::LegalEntities", type: :request do
 
       expect(flash[:error]).to include("Only an active managed legal entity")
       expect(corporation.linked_managed_legal_entities).to be_empty
+    end
+
+    it "stops requiring a tax form for pending payments relinked to a corporation, so they can go out" do
+      pending = create(:payment, payee:)
+      expect(pending.requires_tax_form).to be(true)
+      expect(pending).to be_pending_legal_entity
+
+      expect_any_instance_of(Payment).to receive(:create_payment_attempt!)
+
+      post relink_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+      expect(pending.reload.legal_entity).to eq(corporation.linked_managed_legal_entities.sole)
+      expect(pending.requires_tax_form).to be(false)
+    end
+
+    it "starts requiring a tax form for pending payments relinked from a corporation to the recipient personally" do
+      other_event = create(:event)
+      managed_corp = create(:legal_entity, :business, entity_type: :corporation, managing_event: other_event, name: "Orpheus")
+      corp_payee = create(:payee, event: other_event, legal_entity: managed_corp, email: recipient.email, display_name: "Orpheus")
+      managed_corp.link_tax_legal_entity!(corporation)
+      pending = create(:payment, payee: corp_payee).tap { |payment| payment.update_columns(aasm_state: "pending_legal_entity") }
+      expect(pending.requires_tax_form).to be(false)
+
+      post relink_admin_legal_entity_path(managed_corp.hashid), params: { tax_legal_entity_id: personal.hashid }
+
+      pending.reload
+      expect(pending.legal_entity.tax_legal_entity).to eq(personal)
+      expect(pending.requires_tax_form).to be(true)
+      # The recipient hasn't filed a form personally, so it waits for one.
+      expect(pending).to be_pending_legal_entity
     end
 
     context "as an auditor" do
