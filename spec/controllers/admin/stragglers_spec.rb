@@ -135,6 +135,38 @@ RSpec.describe DocumentsController, type: :controller do
     expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]", "document[event_id]")
   end
 
+  describe "a shared document's own pages" do
+    let(:document) do
+      Document.create!(name: "Fiscal sponsorship agreement", user: admin,
+                       file: Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/receipt.png"), "image/png"))
+    end
+
+    it "stays out of the admin shell without the flag" do
+      get :show, params: { id: document.slug }
+      expect(page.at_css("main.admin-app")).to be_nil
+
+      get :edit, params: { id: document.slug }
+      expect(page.at_css("main.admin-app")).to be_nil
+    end
+
+    it "shows, edits and re-renders a failed update inside the admin shell with the flag" do
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
+      get :show, params: { id: document.slug }
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("main.admin-app")).to be_present
+
+      get :edit, params: { id: document.slug }
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("main.admin-app")).to be_present
+      expect(page.at_css("input[type=file][name='document[file]']")["required"]).to be_nil
+
+      patch :update, params: { id: document.slug, document: { name: "" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("main.admin-app")).to be_present
+    end
+  end
+
   it "keeps an organization's new document page out of the admin shell" do
     Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     event = create(:event)
