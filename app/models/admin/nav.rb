@@ -39,6 +39,12 @@ module Admin
 
     end
 
+    # The id a link is pinned to the admin homepage by. Matches the ids the
+    # old admin tools cards used, so pins made there carry over.
+    def self.pin_id(name)
+      "card-#{name.parameterize}"
+    end
+
     class Item
       attr_reader(:name, :path, :icon)
 
@@ -74,10 +80,9 @@ module Admin
         @active
       end
 
-      # Which item a pin stored in the browser refers to. Matches the ids the
-      # old admin tools cards used, so pins made there carry over.
+      # Which item a pin stored in the browser refers to.
       def pin_id
-        "card-#{name.parameterize}"
+        Nav.pin_id(name)
       end
 
       # Whether this item shows a task count (doesn't run the count query).

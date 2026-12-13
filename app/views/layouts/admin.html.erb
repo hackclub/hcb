@@ -100,7 +100,7 @@
                   <% end %>
                 <% end %>
 
-                <% admin_extra_tool_sections.select { |section| section[:sidebar] }.each do |section| %>
+                <% admin_extra_tool_sections.each do |section| %>
                   <details class="dock">
                     <summary class="dock__item">
                       <%= inline_icon section[:icon], size: 32, style: "padding: 0" %>
