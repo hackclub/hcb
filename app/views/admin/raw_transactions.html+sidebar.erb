@@ -27,10 +27,10 @@
   <tbody>
     <% @raw_transactions.each do |rt| %>
       <tr class="<%= "shade-yellow" unless rt.hashed_transactions.exists? %>">
-        <td><%= rt.id %></td>
+        <td class="muted"><%= rt.id %></td>
         <td><%= rt.unique_bank_identifier %></td>
         <td><%= rt.date_posted %></td>
-        <td><%= rt.memo %></td>
+        <td class="wrap"><%= rt.memo %></td>
         <td class="text-right"><%= rt.amount %></td>
         <td>
         </td>

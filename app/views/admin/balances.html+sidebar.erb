@@ -39,25 +39,25 @@
 <table>
   <thead>
   <tr>
-    <% @headers.each do |header| %>
-      <%= tag.th header, class: ("text-right" if header == @headers.last) %>
+    <% @headers.each_with_index do |header, index| %>
+      <%= tag.th header, class: ("text-right" if (2..4).cover?(index)) %>
     <% end %>
   </tr>
   </thead>
   <tbody>
     <% @rows.each do |row| %>
     <tr>
-      <td><%= row[0] %></td>
+      <td class="muted"><%= row[0] %></td>
       <td><a href="<%= event_path(row[0]) %>"><%= row[1] %></a></td>
-      <td><%= row[2] %></td>
-      <td><%= row[3] %></td>
-      <td><%= row[4] %></td>
+      <td class="text-right"><%= row[2] %></td>
+      <td class="text-right"><%= row[3] %></td>
+      <td class="text-right"><%= row[4] %></td>
 
       <% if !row[5] && !row[6] %>
         <td colspan="2">All&nbsp;time</td>
       <% else %>
         <td><%= row[5] %></td>
-        <td class="text-right"><%= row[6] %></td>
+        <td><%= row[6] %></td>
       <% end %>
 
     </tr>

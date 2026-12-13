@@ -17,8 +17,8 @@
       <th>Status</th>
       <th>HCB Code</th>
       <th>Memo</th>
-      <th>Amount</th>
-      <th class="text-right">Event</th>
+      <th class="text-right">Amount</th>
+      <th>Event</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -26,13 +26,13 @@
     <% @bank_fees.each do |bank_fee| %>
       <tr style="
       ">
-        <td><%= bank_fee.id %></td>
+        <td class="muted"><%= bank_fee.id %></td>
         <td><%= bank_fee.created_at.strftime("%Y-%m-%d") %></td>
-        <td><%= bank_fee.aasm_state %></td>
+        <td><%= admin_status_badge(bank_fee.aasm_state) %></td>
         <td><%= bank_fee.hcb_code %></td>
         <td></td>
-        <td><%= bank_fee.amount %></td>
-        <td class="text-right"><%= bank_fee.event_id %></td>
+        <td class="text-right"><%= bank_fee.amount %></td>
+        <td><%= bank_fee.event_id %></td>
         <td>
         </td>
       </tr>

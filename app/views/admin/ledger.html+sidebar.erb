@@ -19,7 +19,7 @@
 <%= form_with local: true, url: set_event_multiple_transactions_path, method: :post do |form| %>
   <div class="table-container">
   <div class="table-scroll">
-  <table>
+  <table class="table--sticky-actions">
     <thead>
       <tr>
         <th class="w-8"><%# selection checkbox %></th>
@@ -27,9 +27,9 @@
         <th class="w-32">Date</th>
         <th>Memo</th>
         <th>Bank account</th>
-        <th class="w-24">Amount</th>
+        <th class="w-24 text-right">Amount</th>
         <th class="w-64">HCB Code</th>
-        <th class="w-24 text-right">Event</th>
+        <th class="w-24">Event</th>
         <th class="w-24">Actions</th>
       </tr>
     </thead>
@@ -39,13 +39,13 @@
           <td>
             <%= form.check_box ct.id %>
           </td>
-          <td><%= ct.id %></td>
+          <td class="muted"><%= ct.id %></td>
           <td><%= ct.date %></td>
-          <td><%= link_to ct.memo, transaction_path(ct), data: admin_popover_data_for(ct) %></td>
+          <td class="wrap"><%= link_to ct.memo, transaction_path(ct), data: admin_popover_data_for(ct) %></td>
           <td><%= ct.bank_account_name %></td>
-          <td class="nowrap"><%= ct.amount.format %></td>
+          <td class="nowrap text-right"><%= ct.amount.format %></td>
           <td><%= ct.hcb_code %></td>
-          <td class="text-right"><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
+          <td><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
           <td>
             <%= link_to "Process", transaction_admin_path(ct), class: "btn btn-small", data: admin_process_popover_data(ct) unless ct.event.present? %>
             <%= pop_icon_to "external", transaction_admin_path(ct), "aria-label": "View", data: admin_process_popover_data(ct) if ct.event.present? %>

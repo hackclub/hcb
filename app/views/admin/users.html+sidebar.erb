@@ -15,7 +15,7 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-16">ID</th>
@@ -32,7 +32,7 @@
   <tbody>
     <% @users.each do |user| %>
       <tr class="<%= "shade-orange" if user.auditor? %>">
-        <td>
+        <td class="muted">
           <%= "🔒" if user.locked? %>
           <%= user.id %>
         </td>

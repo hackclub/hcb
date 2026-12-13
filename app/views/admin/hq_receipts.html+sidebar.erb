@@ -14,14 +14,14 @@
   <tbody>
     <% @users.each do |user| %>
       <tr>
-        <td><%= user.id %></td>
+        <td class="muted"><%= user.id %></td>
         <td>
           <%= link_to edit_user_path(user) do %>
             <%= user.name %>
           <% end %>
         </td>
         <td><%= user.email %></td>
-        <td class="w-[50rem]">
+        <td class="wrap w-[50rem]">
           <% missing_receipts = user.card_charges_missing_receipt.preload(linked_object: :stripe_card).load %>
           <% if missing_receipts.any? %>
             <details class="mb0 shade-orange">
