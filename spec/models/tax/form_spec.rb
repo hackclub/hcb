@@ -249,4 +249,54 @@ RSpec.describe Tax::Form, type: :model do
       expect(create(:tax_form)).not_to be_tin_verified
     end
   end
+
+  describe "which legal entities can hold a form" do
+    let(:event) { create(:event) }
+    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+
+    it "can't start a payee's form on a managed legal entity" do
+      form = build(:tax_form, legal_entity: managed)
+
+      expect(form).not_to be_valid
+      expect(form.errors[:legal_entity]).to include("is managed, so it can only hold tax forms entered by its organization")
+    end
+
+    it "keeps a form the organization entered on the managed legal entity" do
+      form = build(:tax_form, :manual, legal_entity: managed, source: :manual)
+
+      expect(form).to be_valid
+    end
+
+    it "can't hold any form once linked" do
+      user = create(:user)
+      create(:payee, event:, legal_entity: managed, email: user.email)
+      managed.link_tax_legal_entity!(user.personal_legal_entity)
+
+      form = build(:tax_form, :manual, legal_entity: managed, source: :manual)
+
+      expect(form).not_to be_valid
+      expect(form.errors[:legal_entity]).to include("takes its tax information from another legal entity")
+    end
+
+    it "can't move a payee's form onto a managed legal entity" do
+      form = create(:tax_form)
+
+      expect(form.update(legal_entity: managed)).to be(false)
+    end
+
+    it "leaves forms that predate linking alone" do
+      form = build(:tax_form, :completed, legal_entity: managed)
+      form.save!(validate: false)
+
+      expect(form.update(taxbandits_status: :completed)).to be(true)
+    end
+
+    it "lets a form that predates linking move onto the managed entity replacing its own" do
+      form = build(:tax_form, :completed, legal_entity: managed)
+      form.save!(validate: false)
+      successor = create(:legal_entity, :person, managing_event: event)
+
+      expect(form.update(legal_entity: successor)).to be(true)
+    end
+  end
 end

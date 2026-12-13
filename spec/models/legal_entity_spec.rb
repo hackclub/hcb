@@ -278,8 +278,8 @@ RSpec.describe LegalEntity, type: :model do
       expect { managed.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /different TIN/)
     end
 
-    it "can't link when it has its own completed tax form" do
-      create(:tax_form, :completed, legal_entity: managed)
+    it "can't link when the organization entered a completed form for it" do
+      create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual)
 
       expect { managed.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /own completed tax form/)
     end
@@ -318,11 +318,12 @@ RSpec.describe LegalEntity, type: :model do
       expect(managed.pending_payable_requirements).to be_empty
     end
 
-    it "ignores its own forms once linked" do
-      create(:tax_form, :sent, legal_entity: managed)
+    it "ignores a form started on it before linking" do
+      build(:tax_form, :sent, legal_entity: managed).save!(validate: false)
       managed.link_tax_legal_entity!(target)
 
       expect(managed.reload.latest_completed_tax_form).to be_nil
+      expect(managed.tax_entity.latest_tax_form).to be_nil
     end
 
     it "picks up the linked entity's TIN once it has one" do
@@ -384,9 +385,9 @@ RSpec.describe LegalEntity, type: :model do
         expect(managed.reload.needs_tax_legal_entity?).to be(false)
       end
 
-      it "is false when the managed entity has its own completed form" do
+      it "is false when the organization entered a completed form for it" do
         create(:payment, payee:)
-        create(:tax_form, :completed, legal_entity: managed)
+        create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual)
 
         expect(managed.needs_tax_legal_entity?).to be(false)
       end

@@ -89,6 +89,7 @@ module Tax
     scope :not_discarded, -> { where.not(aasm_state: :discarded) }
 
     validate :tin_hash_cannot_change, on: :update
+    validate :legal_entity_can_hold_form, if: :will_save_change_to_legal_entity_id?
 
     after_update if: -> {
       taxbandits_status_previously_changed?(to: :completed) ||
@@ -318,6 +319,30 @@ module Tax
       if tin_hash_changed? && tin_hash_was.present?
         errors.add(:tin_hash, "cannot change once set")
       end
+    end
+
+    # A managed legal entity's tax information comes from the payee's own legal
+    # entity once they link it (LegalEntity#tax_legal_entity), so the payee's own
+    # forms (TaxBandits, Tax1099 imports) live there. The only forms a managed
+    # entity holds are ones the organization entered for the payee, which stay
+    # on it so they never reach the payee's own entity. A linked managed entity
+    # holds none: they'd be ignored in favor of the linked entity's.
+    #
+    # Checked only when a form is created or moved, so forms that predate linking
+    # stay where they are. One such form may still move between managed entities:
+    # LegalEntitiesController#replace carries it onto the entity's successor.
+    def legal_entity_can_hold_form
+      return if legal_entity.nil? || !legal_entity.managed?
+
+      if legal_entity.linked_tax_legal_entity?
+        errors.add(:legal_entity, "takes its tax information from another legal entity")
+        return
+      end
+
+      return if manual?
+      return if legal_entity_id_was.present? && LegalEntity.find_by(id: legal_entity_id_was)&.managed?
+
+      errors.add(:legal_entity, "is managed, so it can only hold tax forms entered by its organization")
     end
 
     def send_using_taxbandits!
