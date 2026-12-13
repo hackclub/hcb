@@ -84,5 +84,26 @@ RSpec.describe Invoice, type: :model do
       expect { invoice.mark_void!(false) }.not_to(change { PublicActivity::Activity.where(key: "invoice.void").count })
       expect(invoice).to be_void_v2
     end
+
+    it "logs a refund owned by the refunder, with the amount refunded" do
+      invoice = create(:invoice, aasm_state: "paid_v2", due_date: 30.days.from_now)
+
+      invoice.mark_refunded!(user, 5_00)
+
+      activity = PublicActivity::Activity.find_by!(trackable: invoice, key: "invoice.refunded")
+      expect(activity.owner).to eq(user)
+      expect(activity.parameters).to eq(amount_cents: 5_00)
+      expect(activity.event_id).to eq(invoice.event.id)
+    end
+
+    it "logs an ownerless refund when there's no refunder (Stripe webhook)" do
+      invoice = create(:invoice, aasm_state: "paid_v2", due_date: 30.days.from_now)
+
+      invoice.mark_refunded!
+
+      activity = PublicActivity::Activity.find_by!(trackable: invoice, key: "invoice.refunded")
+      expect(activity.owner).to be_nil
+      expect(activity.parameters).to eq({})
+    end
   end
 end

@@ -170,6 +170,46 @@ describe InvoicesController do
         expect(activity.parameters).to eq(reason: "Paid by check")
       end
     end
+
+    describe "refund" do
+      let(:admin) { create(:user, :make_admin) }
+
+      before do
+        invoice.update!(aasm_state: "paid_v2")
+        create_session(admin, verified: true)
+      end
+
+      context "when the invoice has settled" do
+        before do
+          allow_any_instance_of(Invoice).to receive_messages(canonical_transactions: double(any?: true), canonical_pending_transactions: CanonicalPendingTransaction.none)
+          allow(StripeService::Refund).to receive(:create)
+        end
+
+        it "logs one refund owned by the admin, with the amount refunded" do
+          post :refund, params: { id: invoice.id, amount: "12.34" }
+
+          activity = activities("invoice.refunded").sole
+          expect(activity.owner).to eq(admin)
+          expect(activity.parameters).to eq(amount_cents: 12_34)
+        end
+      end
+
+      context "when the invoice hasn't settled" do
+        it "credits the admin when the queued refund runs" do
+          expect { post :refund, params: { id: invoice.id, amount: "12.34" } }
+            .to have_enqueued_job(Invoice::RefundJob).with(invoice, 12_34, admin)
+
+          allow_any_instance_of(Invoice).to receive_messages(canonical_transactions: double(any?: true), canonical_pending_transactions: CanonicalPendingTransaction.none)
+          allow(StripeService::Refund).to receive(:create)
+
+          Invoice::RefundJob.perform_now(invoice, 12_34, admin)
+
+          activity = activities("invoice.refunded").sole
+          expect(activity.owner).to eq(admin)
+          expect(activity.parameters).to eq(amount_cents: 12_34)
+        end
+      end
+    end
   end
 
 end

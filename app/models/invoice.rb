@@ -178,6 +178,12 @@ class Invoice < ApplicationRecord
 
     event :mark_refunded do
       transitions from: :paid_v2, to: :refunded_v2
+      # `refunded_by` and `amount_cents` are nil when the refund came from
+      # Stripe's `charge.refunded` webhook (e.g. a refund made in the Stripe
+      # dashboard) rather than InvoiceService::Refund.
+      after do |refunded_by = nil, amount_cents = nil|
+        create_activity(key: "invoice.refunded", owner: refunded_by, parameters: { amount_cents: }.compact)
+      end
     end
   end
 
