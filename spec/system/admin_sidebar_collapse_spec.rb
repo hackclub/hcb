@@ -108,7 +108,7 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     expect(page).to have_css("main.admin-app--sidebar-peek")
     wait_for_sidebar_in_place
     find("#sidebar a.dock__item", text: "Home").click
-    expect(page).to have_current_path(admin_index_path)
+    expect(page).to have_current_path(home_admin_index_path)
 
     # Pin the sidebar open here, then go back to the cached, collapsed page.
     hover_left_edge
