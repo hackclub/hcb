@@ -141,7 +141,8 @@ details.dock.hidden {
 
   padding: 0.25rem 0.5rem;
 
-  details &:not(:has(svg)) {
+  // Nested links without a leading icon; a trailing pin icon doesn't count.
+  details &:not(:has(> svg:first-child)) {
     padding-left: 0.75rem;
     margin-left: 1.75rem !important;
   }

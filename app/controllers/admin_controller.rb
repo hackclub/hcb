@@ -36,8 +36,26 @@ class AdminController < Admin::BaseController
     @raised_total = @raised_series.sum { |point| point[:value] }
     @spent_total = @spent_series.sum { |point| point[:value] }
 
+    # All-time volume, as the old admin tools page showed. Cached since it sums
+    # the whole table.
+    @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
+      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    end
+
     # Ordered by id rather than created_at, which isn't indexed on this table.
     @activities = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(8)
+  end
+
+  # The sidebar links and admin tools pinned to the homepage, in the order
+  # they were pinned. Pins live in the browser's localStorage, so the page asks
+  # for them by id.
+  def pinned_cards
+    return head(:not_found) unless admin_sidebar_layout?
+
+    cards = helpers.admin_pinnable_cards
+    @cards = Array(params[:ids]).uniq.filter_map { |id| cards[id] }
+
+    render :pinned_cards, layout: false
   end
 
   def nav
