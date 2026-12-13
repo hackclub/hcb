@@ -98,6 +98,28 @@ RSpec.describe PopoverHelper, type: :helper do
       expect { expect(helper.admin_popover_data_for(wire)).to eq({}) }.not_to change(HcbCode, :count)
     end
 
+    it "opens the ledger item, not the HCB code, for rows that link to the ledger item" do
+      wire = build_stubbed(:wire, memo: "Venue deposit", amount_cents: 1_234_00)
+      item = Ledger::Item.new
+      allow(item).to receive(:hcb_code).and_return(HcbCode.new(hcb_code: "HCB-100-1"))
+      allow(wire).to receive(:ledger_item).and_return(item)
+      allow(helper).to receive(:ledger_item_popover_data).with(item, title: "Venue deposit · $1,234.00")
+                                                         .and_return({ popover_title: "Venue deposit · $1,234.00", popover_external_link: "/ledger_items/1" })
+
+      data = helper.admin_popover_data_for(wire, ledger_item: true)
+
+      expect(data[:popover_external_link]).to eq("/ledger_items/1")
+    end
+
+    it "points the full-page link at the row's own page when asked" do
+      wire = build_stubbed(:wire)
+      create(:hcb_code, hcb_code: wire.hcb_code)
+
+      data = helper.admin_popover_data_for(wire, external_link: "/disbursements/1")
+
+      expect(data[:popover_external_link]).to eq("/disbursements/1")
+    end
+
     it "omits the subtitle for records with no organization" do
       legal_entity = LegalEntity.new(id: 3)
       allow(helper).to receive(:legal_entity_popover_data).with(legal_entity)

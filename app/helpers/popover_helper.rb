@@ -208,27 +208,37 @@ module PopoverHelper
   #
   # Pass `title:` for an HcbCode whose transactions aren't preloaded, to skip
   # HcbCode#pretty_title's queries.
-  def admin_popover_data_for(record, title: nil)
+  # `ledger_item: true` opens the record's ledger item rather than its HCB code,
+  # for rows whose link goes to the ledger item. `external_link:` points the
+  # popover's full-page link somewhere other than the HCB code, for rows whose
+  # link goes to a page of their own.
+  def admin_popover_data_for(record, title: nil, ledger_item: false, external_link: nil)
     return {} unless admin_popovers_enabled? && record
 
+    item = record.try(:ledger_item) if ledger_item
     data =
-      case record
-      when ::StripeCard then stripe_card_popover_data(record)
-      when ::Employee then employee_popover_data(record)
-      when ::Payment then payment_popover_data(record)
-      when ::Ledger::Item then record.hcb_code.present? ? ledger_item_popover_data(record) : {}
-      when ::LegalEntity then legal_entity_popover_data(record)
-      when ::HcbCode then hcb_code_popover_data(record, title:)
+      if item.is_a?(::Ledger::Item) && item.hcb_code.present?
+        ledger_item_popover_data(item, title: title || admin_popover_title(record))
       else
-        # These run once per table row, so take the title from the row's own
-        # columns rather than HcbCode#pretty_title (which sums its transactions),
-        # and never create a missing HcbCode on a GET.
-        hcb_code = admin_popover_hcb_code(record)
-        hcb_code.present? ? hcb_code_popover_data(hcb_code, title: title || admin_popover_title(record)) : {}
+        case record
+        when ::StripeCard then stripe_card_popover_data(record)
+        when ::Employee then employee_popover_data(record)
+        when ::Payment then payment_popover_data(record)
+        when ::Ledger::Item then record.hcb_code.present? ? ledger_item_popover_data(record) : {}
+        when ::LegalEntity then legal_entity_popover_data(record)
+        when ::HcbCode then hcb_code_popover_data(record, title:)
+        else
+          # These run once per table row, so take the title from the row's own
+          # columns rather than HcbCode#pretty_title (which sums its transactions),
+          # and never create a missing HcbCode on a GET.
+          hcb_code = admin_popover_hcb_code(record)
+          hcb_code.present? ? hcb_code_popover_data(hcb_code, title: title || admin_popover_title(record)) : {}
+        end
       end
 
     return data if data.empty?
 
+    data = data.merge(popover_external_link: external_link) if external_link
     data.merge(
       popover_subtitle: admin_popover_subtitle(record),
       popover_subtitle_url: admin_popover_subtitle_url(record)
