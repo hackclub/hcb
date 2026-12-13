@@ -45,7 +45,7 @@
 
             <div id="admin_nav_links" data-admin-nav-search-target="nav">
               <div class="dock flex mt-2">
-                <%= link_to admin_index_path, class: "dock__item", 'aria-current': current_page?(admin_index_path) ? "page" : "false" do %>
+                <%= link_to home_admin_index_path, class: "dock__item", 'aria-current': controller_name == "admin" && action_name == "index" ? "page" : "false" do %>
                   <%= inline_icon "home", size: 32, style: "padding: 0" %>
                   <span class="flex-grow">Home</span>
                 <% end %>
