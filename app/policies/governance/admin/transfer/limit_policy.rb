@@ -10,6 +10,10 @@ module Governance
           user&.superadmin? && !Current.session&.impersonated?
         end
 
+        def grant_boost? = update?
+
+        def revoke_boost? = update?
+
         def history?
           user&.admin?
         end

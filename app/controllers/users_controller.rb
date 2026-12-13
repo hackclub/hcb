@@ -270,7 +270,7 @@ class UsersController < ApplicationController
     authorize @user
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
-    @limit_boosts = @limit&.boosts&.includes(:granted_by)&.order(created_at: :desc)&.limit(10) || []
+    @limit_boosts = @limit&.boosts&.last(10)&.reverse || []
   end
 
   def audit_log

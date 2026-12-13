@@ -2,70 +2,48 @@
 
 require "rails_helper"
 
-RSpec.describe Governance::Admin::Transfer::Limit::Boost, type: :model do
-  describe "duration" do
-    it "defaults to 36 hours" do
-      freeze_time do
-        boost = create(:governance_admin_transfer_limit_boost)
+RSpec.describe Governance::Admin::Transfer::Limit::Boost do
+  let(:expires_at) { Time.zone.parse("2026-12-15 18:00:00 UTC") }
 
-        expect(boost.expires_at).to eq(36.hours.from_now)
-      end
-    end
-
-    it "sets expires_at from duration_in_hours" do
-      freeze_time do
-        boost = create(:governance_admin_transfer_limit_boost, duration_in_hours: 48)
-
-        expect(boost.expires_at).to eq(48.hours.from_now)
-      end
-    end
-
-    it "must last at least as long as the limit window" do
-      boost = build(:governance_admin_transfer_limit_boost, duration_in_hours: 23)
-
-      expect(boost).not_to be_valid
-      expect(boost.errors[:duration_in_hours]).to be_present
-    end
-
-    it "can last exactly as long as the limit window" do
-      expect(build(:governance_admin_transfer_limit_boost, duration_in_hours: 24)).to be_valid
-    end
-
-    it "must last at most a week" do
-      expect(build(:governance_admin_transfer_limit_boost, duration_in_hours: 7 * 24)).to be_valid
-      expect(build(:governance_admin_transfer_limit_boost, duration_in_hours: (7 * 24) + 1)).not_to be_valid
-    end
+  it "is written as amount_cents@expires_at" do
+    expect(described_class.new(amount_cents: 500_000_00, expires_at:).to_s).to eq("50000000@2026-12-15T18:00:00Z")
   end
 
-  it "requires a positive amount" do
-    expect(build(:governance_admin_transfer_limit_boost, amount_cents: 0)).not_to be_valid
-    expect(build(:governance_admin_transfer_limit_boost, amount_cents: -1)).not_to be_valid
+  it "parses what it writes" do
+    boost = described_class.new(amount_cents: 500_000_00, expires_at:)
+
+    expect(described_class.parse(boost.to_s)).to eq(boost)
   end
 
-  it "requires a reason" do
-    expect(build(:governance_admin_transfer_limit_boost, reason: "")).not_to be_valid
+  it "rounds its expiry to the second, as it's stored" do
+    boost = described_class.new(amount_cents: 1, expires_at: expires_at + 0.75.seconds)
+
+    expect(boost.expires_at).to eq(expires_at)
   end
 
-  describe ".active" do
-    it "includes only boosts that haven't expired" do
-      active = create(:governance_admin_transfer_limit_boost)
-      expired = create(:governance_admin_transfer_limit_boost)
-      expired.update!(expires_at: 1.minute.ago)
+  it "is active until it expires" do
+    boost = described_class.new(amount_cents: 1, expires_at:)
 
-      expect(described_class.active).to contain_exactly(active)
-      expect(active).to be_active
-      expect(expired).not_to be_active
+    expect(boost.active?(expires_at - 1.second)).to eq(true)
+    expect(boost.active?(expires_at)).to eq(false)
+  end
+
+  describe described_class::ListCoder do
+    it "round-trips a list of boosts through a comma-separated string" do
+      boosts = [
+        Governance::Admin::Transfer::Limit::Boost.new(amount_cents: 1_00, expires_at:),
+        Governance::Admin::Transfer::Limit::Boost.new(amount_cents: 2_00, expires_at: expires_at + 1.day),
+      ]
+
+      string = described_class.dump(boosts)
+
+      expect(string).to eq("100@2026-12-15T18:00:00Z,200@2026-12-16T18:00:00Z")
+      expect(described_class.load(string)).to eq(boosts)
     end
-  end
 
-  describe "#revoke!" do
-    it "expires the boost immediately" do
-      boost = create(:governance_admin_transfer_limit_boost)
-
-      boost.revoke!
-
-      expect(boost).not_to be_active
-      expect(described_class.active).not_to include(boost)
+    it "stores no boosts as nil, and loads nil as no boosts" do
+      expect(described_class.dump([])).to be_nil
+      expect(described_class.load(nil)).to eq([])
     end
   end
 end

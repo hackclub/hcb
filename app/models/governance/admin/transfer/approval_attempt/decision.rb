@@ -44,11 +44,14 @@ module Governance
               # 4. Approve if no denial reasons were found
               self.result ||= :approved
 
-              # 5. Pay for whatever the usual limit can't cover from boosts
-              use_boosts
+              # 5. Pick the boosts it takes to cover what the usual limit
+              #    can't. They're used up once the attempt is saved.
+              @boosts_to_use = boosts_needed
 
               self.result
             end
+
+            after_create :use_boosts, if: -> { approved? && @boosts_to_use.present? }
 
           end
 
@@ -61,21 +64,23 @@ module Governance
 
           private
 
-          # Uses the boosts that expire soonest first. Relies on the same lock
-          # on the limit as `make_decision`.
-          def use_boosts
+          # The snapshotted boosts that expire soonest, until they cover what
+          # the usual limit can't. Each one is used up whole.
+          def boosts_needed
             usual_remaining_amount_cents = current_limit_remaining_amount_cents - current_limit_boost_amount_cents
             uncovered_amount_cents = attempted_amount_cents - usual_remaining_amount_cents
 
-            limit.boosts.active.order(:expires_at, :id).each do |boost|
-              break unless uncovered_amount_cents.positive?
+            current_limit_boosts.take_while do |boost|
+              next false unless uncovered_amount_cents.positive?
 
-              amount_cents = [uncovered_amount_cents, boost.remaining_amount_cents].min
-              next unless amount_cents.positive?
-
-              boost_usages.build(boost:, amount_cents:)
-              uncovered_amount_cents -= amount_cents
+              uncovered_amount_cents -= boost.amount_cents
             end
+          end
+
+          # Runs in the transaction that saves the attempt, under the same lock
+          # on the limit as `make_decision`
+          def use_boosts
+            limit.expire_boosts!(@boosts_to_use, event: "use_boost")
           end
         end
 

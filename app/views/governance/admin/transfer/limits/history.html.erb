@@ -4,8 +4,8 @@
       <thead>
         <tr>
           <th>Date</th>
-          <th>Transfer Limit</th>
-          <th class="text-right">Set By</th>
+          <th>Change</th>
+          <th class="text-right">By</th>
         </tr>
       </thead>
       <tbody>
@@ -17,7 +17,19 @@
               <%= version.created_at.strftime("%b %-d, %Y") %>
             </td>
             <td class="py-[10px]">
-              <%= render_money(changes["amount_cents"]&.last) %>
+              <% old_boosts, new_boosts = Governance::Admin::Transfer::Limit.boost_changes(version) %>
+              <% case version.event %>
+              <% when "grant_boost" %>
+                <% (new_boosts - old_boosts).each do |boost| %>
+                  Boosted by <%= boost.amount.format %> until <%= format_datetime boost.expires_at %>: <%= changes.dig("boost_reason", 1) %>
+                <% end %>
+              <% when "use_boost", "revoke_boost" %>
+                <%= version.event == "use_boost" ? "Used" : "Revoked" %>
+                <%= (old_boosts - new_boosts).map { |boost| boost.amount.format }.to_sentence %>
+                <%= "boost".pluralize((old_boosts - new_boosts).size) %>
+              <% else %>
+                <%= render_money(changes["amount_cents"]&.last) %>
+              <% end %>
             </td>
             <td class="text-right">
               <%= user_mention changer, default_name: "Unknown" %>

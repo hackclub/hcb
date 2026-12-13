@@ -7,7 +7,7 @@
 #  id                                   :bigint           not null, primary key
 #  attempted_amount_cents               :integer          not null
 #  current_limit_amount_cents           :integer          not null
-#  current_limit_boost_amount_cents     :integer          default(0), not null
+#  current_limit_boosts                 :text
 #  current_limit_remaining_amount_cents :integer          not null
 #  current_limit_used_amount_cents      :integer          not null
 #  current_limit_window_ended_at        :datetime         not null
@@ -51,11 +51,6 @@ module Governance
                    class_name: "Governance::Admin::Transfer::Limit",
                    foreign_key: "governance_admin_transfer_limit_id",
                    inverse_of: :approval_attempts
-
-        has_many :boost_usages,
-                 class_name: "Governance::Admin::Transfer::Limit::Boost::Usage",
-                 foreign_key: "governance_admin_transfer_approval_attempt_id",
-                 inverse_of: :approval_attempt
 
         belongs_to :user
         belongs_to :transfer, polymorphic: true
