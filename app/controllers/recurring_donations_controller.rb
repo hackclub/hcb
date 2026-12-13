@@ -68,6 +68,11 @@ class RecurringDonationsController < ApplicationController
     @event = @recurring_donation.event
 
     @placeholder_amount = "%.2f" % (DonationService::SuggestedAmount.new(@event, monthly: true).run / 100.0)
+
+    # The admin recurring donations table opens this page in a popover
+    # (PopoverHelper#recurring_donation_popover_data). The frame shows the
+    # donor's email, so it's admin-only; everyone else gets the normal page.
+    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && current_user&.admin?
   end
 
   def edit

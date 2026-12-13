@@ -52,4 +52,48 @@ RSpec.describe "Recurring donations", type: :request do
       end
     end
   end
+
+  describe "GET /recurring/:id in the admin popover" do
+    let(:recurring_donation) do
+      RecurringDonation.create!(
+        event: create(:event),
+        name: "Jane Smith",
+        email: "jane@example.com",
+        amount: 10_00,
+        stripe_subscription_id: "sub_popover",
+        stripe_current_period_end: 1.month.from_now,
+        stripe_customer_id: "cus_popover",
+        stripe_status: "active",
+        last4: "1111"
+      )
+    end
+
+    def sign_in_with(user)
+      session = create(:user_session, user:, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    end
+
+    def get_frame
+      get recurring_donation_path(recurring_donation.url_hash, frame: true),
+          headers: { "Turbo-Frame" => "recurring_donation_#{recurring_donation.id}" }
+    end
+
+    it "renders just the frame, with the donor's email, for admins" do
+      sign_in_with create(:user, :make_admin)
+
+      get_frame
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(%(<turbo-frame id="recurring_donation_#{recurring_donation.id}"))
+      expect(response.body).to include("jane@example.com")
+      expect(response.body).not_to include("<html")
+    end
+
+    it "shows everyone else the normal page" do
+      get_frame
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("jane@example.com")
+    end
+  end
 end
