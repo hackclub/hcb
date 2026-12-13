@@ -23,11 +23,11 @@
              class="relative flex flex-col items-center justify-center gap-1.5 text-center rounded-lg border-2 border-dashed border-gray-200 dark:border-gray-700 px-6 py-8 cursor-pointer transition-colors hover:border-blue focus-within:border-blue data-[dragging]:border-blue data-[dragging]:bg-blue/5"
              data-new-document-target="dropzone"
              data-action="dragover->new-document#dragover dragleave->new-document#dragleave drop->new-document#drop">
-        <%= form.file_field :file, required: true, class: "sr-only", data: { "new-document-target" => "file", action: "change->new-document#fileChanged" } %>
+        <%= form.file_field :file, required: document.new_record?, class: "sr-only", data: { "new-document-target" => "file", action: "change->new-document#fileChanged" } %>
 
         <div class="flex flex-col items-center gap-1.5" data-new-document-target="empty">
           <%= inline_icon "cloud-upload", size: 36, class: "muted" %>
-          <span class="font-medium">Choose a file <span class="muted font-normal">or drag it here</span></span>
+          <span class="font-medium"><%= document.new_record? ? "Choose a file" : "Replace the file" %> <span class="muted font-normal">or drag it here</span></span>
           <span class="text-sm muted">Up to 25 MB</span>
         </div>
 
@@ -43,7 +43,9 @@
       <div class="field">
         <%= form.label :name %>
         <%= form.text_field :name, required: true, placeholder: "Fiscal sponsorship agreement", data: { "new-document-target" => "name", action: "input->new-document#nameEdited" } %>
-        <span class="block text-sm muted leading-snug">Filled in from the file's name.</span>
+        <% if document.new_record? %>
+          <span class="block text-sm muted leading-snug">Filled in from the file's name.</span>
+        <% end %>
       </div>
 
       <div class="field">
@@ -54,8 +56,8 @@
   </section>
 
   <div class="flex flex-wrap items-center gap-3">
-    <%= form.submit "Create document", class: "btn bg-success" %>
-    <%= link_to "Cancel", common_documents_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: (turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" }) %>
+    <%= form.submit document.new_record? ? "Create document" : "Save document", class: "btn bg-success" %>
+    <%= link_to "Cancel", document.new_record? ? common_documents_path : document_path(document), class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: (turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" }) %>
   </div>
 <% end %>
 <% end %>

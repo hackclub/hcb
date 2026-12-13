@@ -62,12 +62,20 @@ class DocumentsController < ApplicationController
 
     authorize @document
 
+    return unless admin_shell?(@document)
+
     # With the admin redesign, the common documents grid opens a document in a popover.
-    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && admin_shell?(@document)
+    if params[:frame].present? && turbo_frame_request?
+      render :frame, layout: false
+    else
+      render_in_admin_shell
+    end
   end
 
   def edit
     authorize @document
+
+    render_in_admin_shell if admin_shell?(@document)
   end
 
   def update
@@ -77,6 +85,8 @@ class DocumentsController < ApplicationController
     if @document.save
       flash[:success] = "Document successfully updated"
       redirect_to @document
+    elsif admin_shell?(@document)
+      render_in_admin_shell :edit, status: :unprocessable_content
     else
       render :edit, status: :unprocessable_content
     end
