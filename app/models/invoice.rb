@@ -49,6 +49,7 @@
 #  starting_balance                                             :bigint
 #  statement_descriptor                                         :text
 #  status                                                       :text
+#  stripe_dispute_status                                        :string
 #  subtotal                                                     :bigint
 #  tax                                                          :bigint
 #  tax_percent                                                  :decimal(, )
@@ -65,7 +66,6 @@
 #  payout_id                                                    :bigint
 #  sponsor_id                                                   :bigint
 #  stripe_charge_id                                             :text
-#  stripe_dispute_status                                        :string
 #  stripe_invoice_id                                            :text
 #  voided_by_id                                                 :bigint
 #
