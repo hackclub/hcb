@@ -1,11 +1,13 @@
 <%# locals: (event:) %>
 <% modal_id = dom_id(event, :event_process_modal) %>
 <% needs_review = event.pending? || event.unapproved? %>
+<%# The href is the full process page, so modifier clicks still open it in a new tab. %>
+<% process_path = event_process_admin_path(event) %>
 
 <% if needs_review %>
-  <%= link_to "Process", "##{modal_id}", class: "btn", data: { modal: modal_id } %>
+  <%= link_to "Process", process_path, class: "btn", data: { modal: modal_id } %>
 <% else %>
-  <%= link_to "Review", "##{modal_id}", data: { modal: modal_id } %>
+  <%= link_to "Review", process_path, data: { modal: modal_id } %>
 <% end %>
 
 <%# whitespace-normal: rendered inside a nowrap table cell. %>
