@@ -78,16 +78,25 @@ RSpec.describe PopoverHelper, type: :helper do
 
     it "adds the organization without touching the user-facing title" do
       event = build_stubbed(:event, name: "ExpensiCon 2023")
-      hcb_code = HcbCode.new(hcb_code: "HCB-100-1")
+      hcb_code = HcbCode.new(hcb_code: "HCB-100-1", event:)
       allow(helper).to receive(:hcb_code_popover_data).with(hcb_code, title: nil)
                                                       .and_return({ popover_title: "Donation of $5.00" })
-      allow(hcb_code).to receive(:event).and_return(event)
 
       data = helper.admin_popover_data_for(hcb_code)
 
       expect(data[:popover_title]).to eq("Donation of $5.00")
       expect(data[:popover_subtitle]).to eq("ExpensiCon 2023")
       expect(data[:popover_subtitle_url]).to eq(event_path(event))
+    end
+
+    it "doesn't fall back to an unmapped HCB code's transactions for the organization" do
+      hcb_code = HcbCode.new(hcb_code: "HCB-100-1")
+      allow(helper).to receive(:hcb_code_popover_data).and_return({ popover_title: "Donation of $5.00" })
+      expect(hcb_code).not_to receive(:events)
+
+      data = helper.admin_popover_data_for(hcb_code)
+
+      expect(data).not_to have_key(:popover_subtitle)
     end
 
     it "titles a transfer from its own columns" do
