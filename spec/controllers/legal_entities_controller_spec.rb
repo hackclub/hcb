@@ -13,6 +13,33 @@ RSpec.describe LegalEntitiesController do
     create_session(user, verified: true)
   end
 
+  describe "GET #show for linked entities" do
+    render_views
+
+    let(:event) { create(:event, name: "Hack Club HQ") }
+    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+
+    before do
+      create(:payee, event:, legal_entity: managed, email: user.email)
+      managed.link_tax_legal_entity!(user.personal_legal_entity)
+    end
+
+    it "tells the recipient on their own entity which organizations' payments also use it" do
+      get :show, params: { id: user.personal_legal_entity.hashid }
+
+      expect(response.body).to include("Also used for payments from Hack Club HQ")
+      expect(response.body).to include(legal_entity_path(managed))
+    end
+
+    it "tells the recipient on the managed entity whose tax information its payments use" do
+      get :show, params: { id: managed.hashid }
+
+      expect(response.body).to include("Payments from Hack Club HQ are reported under")
+      expect(response.body).to include("your own tax information")
+      expect(response.body).not_to include("your personal legal entity")
+    end
+  end
+
   describe "POST #create_from_tax_form" do
     let!(:tax_form) do
       create(:tax_form, :completed, legal_entity:, tin_hash: "def", entity_type: :business)

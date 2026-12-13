@@ -152,9 +152,7 @@ class PayeesController < ApplicationController
 
     linked_le = link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity: le)
 
-    flash[:success] = "Payments from #{@payee.event.name} will now go to #{le.person? ? "you" : le.name}"
-
-    redirect_to legal_entity_path(linked_le)
+    redirect_after_linking(linked_le)
   rescue ActiveRecord::RecordInvalid => e
     flash[:error] = e.record.errors.full_messages.to_sentence
     redirect_to choose_legal_entity_payee_path(@payee)

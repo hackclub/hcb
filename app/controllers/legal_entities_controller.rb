@@ -134,8 +134,7 @@ class LegalEntitiesController < ApplicationController
         return
       end
 
-      flash[:success] = "Payments from #{payee.event.name} will now go to #{le.name}"
-      redirect_to legal_entity_path(linked_le)
+      redirect_after_linking(linked_le)
       return
     end
 

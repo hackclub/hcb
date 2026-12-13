@@ -14,4 +14,10 @@ module LegalEntitiesHelper
     tag.code(masked.presence || "hidden", class: "whitespace-nowrap fs-exclude")
   end
 
+  # Whose tax information a recipient's payments are reported under, in words
+  # they'd use: "your own tax information" or "Acme Inc.'s tax information".
+  def tax_information_label(legal_entity)
+    legal_entity.person? ? "your own tax information" : "#{legal_entity.name.presence || "your business"}'s tax information"
+  end
+
 end

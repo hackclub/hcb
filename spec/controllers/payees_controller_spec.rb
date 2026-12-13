@@ -220,6 +220,8 @@ RSpec.describe PayeesController do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Stickers for the hackathon")
         expect(response.body).to include(event.name)
+        expect(response.body).to include("reports payments to the IRS")
+        expect(response.body).to include("Questions?")
         expect(response.body).to include(link_tax_legal_entity_payee_path(payee))
       end
 
@@ -266,6 +268,18 @@ RSpec.describe PayeesController do
         expect(managed.entity_type).to eq("business")
         expect(payee.reload.legal_entity).to eq(managed)
         expect(response).to redirect_to(legal_entity_path(managed))
+        expect(flash[:success]).to eq("Got it. Payments from #{event.name} will be reported under Acme's tax information.")
+      end
+
+      it "goes back to the contract the recipient is onboarding for once linking was all it needed" do
+        create(:tax_form, :completed, legal_entity: user.personal_legal_entity, tin_verified: true)
+        position = create(:payroll_position, payee:, aasm_state: "onboarding")
+        allow_any_instance_of(Payroll::Position).to receive(:refresh_onboarding_state!)
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+
+        expect(response).to redirect_to(onboarding_payroll_position_path(position))
+        expect(flash[:success]).to include("reported under your own tax information")
       end
 
       context "when a payment already went out under the managed entity" do

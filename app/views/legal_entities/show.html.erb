@@ -9,6 +9,8 @@
 <% payable = @legal_entity.payable?(requires_tax_form: tax_form_required) %>
 <% mismatched = @legal_entity.mismatched_tax_form || @legal_entity.entity_type_mismatched_tax_form if @legal_entity.completed_tax_form? %>
 
+<%= render "legal_entities/linked_managed_legal_entities", legal_entity: @legal_entity %>
+
 <% if payable %>
   <% if @legal_entity.managed? %>
     <p>
@@ -48,6 +50,7 @@
   <% if mismatched.present? %>
     <hr>
 
+    <%= render "legal_entities/mismatched_tax_form_lead_in", legal_entity: @legal_entity %>
     <%= render "legal_entities/mismatched_tax_form", legal_entity: tax_le, mismatched:, show_tin: %>
   <% elsif completed_tax_form.present? && !@legal_entity.linked_tax_legal_entity? %>
     <hr>
@@ -111,7 +114,7 @@
       <%= button_to "Start tax form", tax_forms_path, params: { legal_entity_id: tax_le.hashid }, class: "btn" %>
     <% end %>
   <% when :form_not_mismatched %>
-    <%= render "legal_entities/linked_tax_legal_entity", legal_entity: @legal_entity %>
+    <%= render "legal_entities/mismatched_tax_form_lead_in", legal_entity: @legal_entity %>
     <%= render "legal_entities/mismatched_tax_form", legal_entity: tax_le, mismatched:, show_tin: %>
   <% when :form_verified %>
     <%= render "legal_entities/linked_tax_legal_entity", legal_entity: @legal_entity %>

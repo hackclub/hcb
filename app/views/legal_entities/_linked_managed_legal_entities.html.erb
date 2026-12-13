@@ -1,0 +1,23 @@
+<%# locals: (legal_entity:) %>
+<%# Payments from organizations that entered the recipient's payout details are reported
+    under this entity's tax information, but go to the payout method the organization entered. %>
+<% linked = legal_entity.managed? ? [] : legal_entity.linked_managed_legal_entities.not_archived.includes(:managing_event).to_a %>
+<% if linked.any? %>
+  <% event_names = linked.map { |le| le.managing_event.name }.uniq %>
+  <%= render "application/callout", type: "info", title: "Also used for payments from #{event_names.to_sentence}", class: "mb-4" do %>
+    <p class="mt-0">
+      Payments from <%= event_names.to_sentence %> are reported under this tax information.
+      They're sent to the payout <%= "method".pluralize(event_names.size) %>
+      <%= event_names.size == 1 ? event_names.first : "each organization" %> entered for you,
+      so they don't need a payout method here.
+    </p>
+    <ul class="mb-0">
+      <% linked.each do |managed_le| %>
+        <li>
+          <% label = "Payments from #{managed_le.managing_event.name}" %>
+          <%= policy(managed_le).show? ? link_to(label, legal_entity_path(managed_le)) : label %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

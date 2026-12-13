@@ -37,6 +37,22 @@ module MigratesLegalEntityPayees
     end
   end
 
+  # Where a recipient goes once they've linked a managed entity: back to the
+  # contract they're onboarding for, if linking was all it was waiting on (as
+  # Tax::FormsController does after a tax form), otherwise to the managed entity.
+  def redirect_after_linking(linked_le)
+    flash[:success] = "Got it. Payments from #{linked_le.managing_event.name} will be reported under " \
+                      "#{helpers.tax_information_label(linked_le.tax_legal_entity)}."
+
+    position = linked_le.payroll_positions.onboarding.order(:created_at).last
+
+    if position.present? && linked_le.payable?
+      redirect_to onboarding_payroll_position_path(position)
+    else
+      redirect_to legal_entity_path(linked_le)
+    end
+  end
+
   # A managed entity's link to the entity it takes its tax information from is
   # fixed, so pointing it somewhere else means replacing it: the old managed
   # entity is archived (payments that already went out stay on it, under the tax

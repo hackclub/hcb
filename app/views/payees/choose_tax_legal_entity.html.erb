@@ -1,12 +1,13 @@
 <% title "Who is #{@payee.event.name} paying?" %>
 <% event_name = @payee.event.name %>
+<% these_payments = @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments" %>
 
 <h1>Who is <%= event_name %> paying?</h1>
 
 <p>
   <%= event_name %> is paying you as <strong><%= @payee.display_name %></strong>
-  (<%= @payee.email %>), and entered the payout details for
-  <%= @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments" %> on your behalf:
+  (<%= @payee.email %>). They entered the payout details on your behalf, so
+  <%= these_payments %> will go to the payout method they set up:
 </p>
 
 <div class="card p-0 mb-4">
@@ -30,17 +31,18 @@
 </div>
 
 <p>
-  Choose who <%= @payments.size + @payroll_positions.size == 1 ? "it's" : "they're" %> for.
+  HCB reports payments to the IRS under the tax information of whoever is being paid,
+  so choose who <%= these_payments == "this payment" ? "it's" : "they're" %> for.
   If <%= event_name %> is paying you personally, choose yourself. If they're paying a
-  business on whose behalf you're being paid, choose or add that business.
+  business you're being paid on behalf of, choose or add that business.
+  Next, you'll fill in tax information for whoever you choose, unless it's already on file.
 </p>
 
-<%= render "application/callout", type: "info", title: "This can't be changed later", class: "mb-4" do %>
-  We'll use the tax information of the legal entity you choose to report
-  <%= @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments" %>,
-  and any future payments <%= event_name %> sends to <%= @payee.display_name %>.
+<%= render "application/callout", type: "warning", title: "You can't change this yourself later", footer: :questions, class: "mb-4" do %>
+  We'll report <%= these_payments %>, and any future payments <%= event_name %> sends to
+  <%= @payee.display_name %>, under the tax information of who you choose.
   If you choose a business, <%= event_name %> will see its name.
-  Payout details stay the ones <%= event_name %> entered.
+  If you pick the wrong one, contact us and we'll fix it.
 <% end %>
 
 <% if @legal_entities.empty? %>
@@ -73,30 +75,36 @@
   <%= modal "Add a business legal entity", id: "create_le" do %>
 
     <p>
-      Enter the name of the business that <%= event_name %> is paying.
-      <%= @payments.size + @payroll_positions.size == 1 ? "This payment" : "These payments" %>
-      will be reported under its tax information, and you can't change this later.
+      Enter the business that <%= event_name %> is paying.
+      <%= these_payments.capitalize %> will be reported under its tax information,
+      and you can't change this later.
     </p>
 
     <%= form_with url: legal_entities_path, method: :post do |form| %>
       <%= form.hidden_field :payee_id, value: @payee.id %>
 
       <div class="field">
-        <%= form.label :name, "Name" %>
+        <%= form.label :name, "Legal business name" %>
         <%= form.text_field :name, required: true %>
       </div>
 
       <div class="field">
-        <%= form.label :entity_type, "Recipient type" %>
+        <%= form.label :entity_type, "Business type" %>
         <%= form.select :entity_type,
-            options_for_select([
-                                 ["An unincorporated business", "business"],
-                                 ["A corporation", "corporation"]
-                               ]),
-            required: true %>
+            [
+              ["An unincorporated business", "business"],
+              ["A corporation", "corporation"]
+            ],
+            { prompt: "Choose…" },
+            { required: true, aria: { describedby: "create_le_entity_type_hint" } } %>
+        <p id="create_le_entity_type_hint" class="muted text-sm mt-1 mb-0">
+          A corporation is a C corp or S corp, or an LLC that has elected to be taxed as one.
+          An unincorporated business is a sole proprietorship, a partnership, or any other LLC.
+        </p>
       </div>
 
-      <%= form.submit "Add and choose" %>
+      <%= form.submit "Add and choose",
+            data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under this business's tax information. This can't be changed later." } %>
     <% end %>
   <% end %>
 <% end %>
