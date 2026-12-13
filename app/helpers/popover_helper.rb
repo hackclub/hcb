@@ -283,7 +283,7 @@ module PopoverHelper
   # The user-facing titles leave the org out on purpose — you already know which
   # org you're looking at — and appending it there would just wrap.
   def admin_popover_subtitle(record)
-    event = record.try(:event)
+    event = admin_popover_event(record)
     return if event&.name.blank?
 
     event.name
@@ -292,9 +292,18 @@ module PopoverHelper
   # Links the subtitle to the organization, opened in a new tab so the table
   # and popover stay put.
   def admin_popover_subtitle_url(record)
-    event = record.try(:event)
+    event = admin_popover_event(record)
     return if event&.name.blank?
 
     event_path(event)
+  end
+
+  # HcbCode#event falls back to loading the events of every transaction when
+  # the code isn't mapped yet. A subtitle isn't worth that on every table row,
+  # so read only the (preloadable) association.
+  def admin_popover_event(record)
+    return record.association(:event).reader if record.is_a?(::HcbCode)
+
+    record.try(:event)
   end
 end
