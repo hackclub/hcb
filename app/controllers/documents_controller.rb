@@ -61,10 +61,14 @@ class DocumentsController < ApplicationController
     end
 
     authorize @document
+
+    render_in_admin_shell if admin_shell?(@document)
   end
 
   def edit
     authorize @document
+
+    render_in_admin_shell if admin_shell?(@document)
   end
 
   def update
@@ -74,6 +78,8 @@ class DocumentsController < ApplicationController
     if @document.save
       flash[:success] = "Document successfully updated"
       redirect_to @document
+    elsif admin_shell?(@document)
+      render_in_admin_shell :edit, status: :unprocessable_content
     else
       render :edit, status: :unprocessable_content
     end
