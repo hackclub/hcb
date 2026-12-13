@@ -130,4 +130,46 @@ describe InvoicesController do
     end
   end
 
+  describe "activities" do
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    let(:user) { create(:user) }
+    let(:event) { create(:event, organizers: [user]) }
+    let(:invoice) { create(:invoice, sponsor: create(:sponsor, event:), due_date: 30.days.from_now) }
+
+    def activities(key)
+      PublicActivity::Activity.where(trackable: invoice, key:)
+    end
+
+    before do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      allow_any_instance_of(Invoice).to receive(:close_stripe_invoice)
+    end
+
+    describe "void" do
+      it "logs one void owned by the voider" do
+        create_session(user, verified: true)
+
+        post :void, params: { invoice_id: invoice.friendly_id }
+
+        expect(invoice.reload).to be_void_v2
+        expect(activities("invoice.void").sole.owner).to eq(user)
+      end
+    end
+
+    describe "manually_mark_as_paid" do
+      it "logs a manual payment with the reason instead of a void" do
+        create_session(user, verified: true)
+
+        post :manually_mark_as_paid, params: { invoice_id: invoice.friendly_id, manually_marked_as_paid_reason: "Paid by check" }
+
+        expect(invoice.reload).to be_manually_marked_as_paid
+        expect(activities("invoice.void")).to be_empty
+        activity = activities("invoice.manually_marked_paid").sole
+        expect(activity.owner).to eq(user)
+        expect(activity.parameters).to eq(reason: "Paid by check")
+      end
+    end
+  end
+
 end

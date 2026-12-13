@@ -168,6 +168,12 @@ class Invoice < ApplicationRecord
     event :mark_void do
       after_commit :refresh_ledger_item
       transitions from: :open_v2, to: :void_v2
+      # Manually marking an invoice as paid voids it on Stripe too
+      # (see InvoicesController#manually_mark_as_paid), which logs
+      # `invoice.manually_marked_paid` instead, so it passes `false` here.
+      after do |log_activity = true|
+        create_activity(key: "invoice.void", owner: voided_by) if log_activity
+      end
     end
 
     event :mark_refunded do
