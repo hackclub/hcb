@@ -31,7 +31,8 @@ class DocumentsController < ApplicationController
     @document = Document.new(event: @event.presence)
     authorize @document
 
-    render_in_admin_shell if admin_shell?(@document)
+    # Also loaded into the modal on the common documents list, which only needs the form's frame
+    render_in_admin_shell(layout: turbo_frame_request? ? false : "admin") if admin_shell?(@document)
   end
 
   def create
@@ -153,7 +154,7 @@ class DocumentsController < ApplicationController
 
   def render_in_admin_shell(action = nil, **options)
     request.variant = :sidebar
-    render action, layout: "admin", **options
+    render action, **{ layout: "admin" }.merge(options)
   end
 
   def document_params

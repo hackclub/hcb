@@ -2,10 +2,11 @@
 
 <%# Only auditors reach this page, in the admin layout, so it needs no admin_tool frame. %>
 <% content_for(:admin_actions) do %>
-  <%= link_to "Upload a common document",
-  new_document_path,
-  class: "btn bg-success my0",
-  disabled: !admin_signed_in? %>
+  <% if admin_signed_in? %>
+    <%= render "admin/form_modal_link", label: "Upload a common document", title: "Upload a common document", src: new_document_path, frame_id: "document_new", klass: "btn bg-success my0" %>
+  <% else %>
+    <%= link_to "Upload a common document", new_document_path, class: "btn bg-success my0", disabled: true %>
+  <% end %>
 <% end %>
 
 <p>
