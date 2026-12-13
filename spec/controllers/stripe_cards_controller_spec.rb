@@ -40,7 +40,7 @@ RSpec.describe StripeCardsController do
 
       expect(details_snapshot(response)).to eq(
         [
-          "Activation status Active",
+          "Status Active",
           "Card number •••• •••• •••• 9876",
           "Expiration date 02/2030",
           "CVC •••",
@@ -67,7 +67,7 @@ RSpec.describe StripeCardsController do
 
       expect(details_snapshot(response)).to eq(
         [
-          "Activation status Active",
+          "Status Active",
           "Card number •••• •••• •••• 9876",
           "Expiration date 02/2030",
           "CVC •••",
@@ -209,7 +209,7 @@ RSpec.describe StripeCardsController do
 
       expect(details_snapshot(response)).to eq(
         [
-          "Activation status Active",
+          "Status Active",
           "Card number 4242 4242 4242 4242",
           "Expiration date 02/2030",
           "CVC 123",
