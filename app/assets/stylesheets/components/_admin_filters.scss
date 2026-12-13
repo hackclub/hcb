@@ -1,0 +1,381 @@
+// Search and filter bars in the admin layout (layouts/admin.html.erb). Scoped
+// to `.admin-app`, so `.filter-form` keeps its old look anywhere else.
+//
+// Every admin list page builds its bar from the same pieces, in this order:
+//
+//   form.card.filter-form
+//     .filter-form__search    the free-text search, growing to fill the row,
+//                             then Clear / Export / Search (admin/filters/actions)
+//     .filter-form__grid      (optional) labelled selects, for pages with many
+//     .filter-form__filters   every other control as a compact chip: text
+//                             fields, selects, comboboxes, dates, toggles
+//
+// A page with no free-text search starts with `.filter-form__filters` and ends
+// that row with the actions instead. Sections are split by a hairline.
+//
+// A filter that's set (a ticked toggle, a select off its blank option, a typed
+// field, a chosen organization or date range) is tinted blue, so the bar reads
+// at a glance as "what am I filtering by".
+
+$filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
+
+.admin-app {
+  --filter-chip-height: 32px;
+  --filter-chip-bg: #{$white};
+  --filter-chip-border: rgba(31, 45, 61, 0.14);
+  --filter-chip-hover-bg: #{$snow};
+  --filter-chip-active-bg: #{rgba(map-get($palette, info), 0.1)};
+  --filter-chip-active-border: #{rgba(map-get($palette, info), 0.45)};
+  --filter-chip-active-text: #{darken(map-get($palette, info), 18%)};
+
+  .filter-form {
+    --filter-height: 36px;
+
+    gap: 0;
+    padding: 0;
+    background-color: var(--admin-table-bg);
+    border: 1px solid var(--table-border);
+    box-shadow: var(--shadow-xs);
+
+    > * + * {
+      border-top: 1px solid var(--table-border);
+    }
+  }
+
+  // Shared chip look for every control outside the search row.
+  %filter-chip {
+    height: var(--filter-chip-height);
+    min-height: var(--filter-chip-height);
+    background-color: var(--filter-chip-bg);
+    border: 1px solid var(--filter-chip-border);
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    transition: 0.125s ease-in-out;
+    transition-property: background-color, border-color, color;
+  }
+
+  %filter-chip-active {
+    background-color: var(--filter-chip-active-bg);
+    border-color: var(--filter-chip-active-border);
+    color: var(--filter-chip-active-text);
+  }
+
+  .filter-form .filter-form__search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem;
+
+    // The search field (and a lone text field, as on Wire Lookup) takes the
+    // row; the actions sit at its end.
+    .input-group,
+    > input[type='text'] {
+      flex: 1 1 20rem;
+      width: auto;
+      min-width: 12rem;
+      max-width: none;
+      height: var(--filter-height);
+      margin: 0;
+      // The same bordered field as HCB's other searches, in the fields' border.
+      background-color: var(--filter-chip-bg);
+      border: 1px solid var(--filter-chip-border);
+      border-radius: var(--radius-md);
+      font-size: 0.875rem;
+
+      &:focus-within {
+        border-color: map-get($palette, info);
+      }
+    }
+
+    .input-group input {
+      background-color: transparent;
+    }
+
+    .input-group > svg {
+      flex-shrink: 0;
+      margin-left: 0.125rem;
+    }
+
+    .btn,
+    input[type='submit'] {
+      height: var(--filter-height);
+      min-height: var(--filter-height);
+      font-size: 0.875rem;
+    }
+  }
+
+  // Clear + Search end the bar's last row; Export ends the search row.
+  .filter-form .filter-form__actions,
+  .filter-form .filter-form__export {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+
+    .btn {
+      height: var(--filter-height);
+      min-height: var(--filter-height);
+      font-size: 0.875rem;
+    }
+  }
+
+  // Only shown once something is filtered; sits at the end of the last row.
+  .filter-form .filter-form__clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: var(--filter-chip-height);
+    padding: 0 0.375rem;
+    border-radius: var(--radius-md);
+    color: var(--admin-table-head-text);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      color: inherit;
+      background-color: var(--filter-chip-hover-bg);
+    }
+  }
+
+  .filter-form .filter-form__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+
+    // A short eyebrow naming a group of toggles ("State").
+    .filter-form__label {
+      margin: 0 0.125rem 0 0.25rem;
+      color: var(--admin-table-head-text);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+  }
+
+  .filter-form .filter-form__filters,
+  .filter-form .filter-form__grid {
+    input[type='text']:not(.combobox__input, .input-group input),
+    input[type='number'],
+    input[type='date'],
+    select,
+    .combobox__field {
+      @extend %filter-chip;
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+
+    input[type='text']:not(.combobox__input, .input-group input),
+    input[type='number'],
+    input[type='date'] {
+      padding-left: 0.625rem;
+      padding-right: 0.625rem;
+    }
+
+    // Date fields have no placeholder, so they can't show this.
+    input[type='text']:not(
+        .combobox__input,
+        .input-group input,
+        :placeholder-shown
+      ),
+    input[type='number']:not(:placeholder-shown) {
+      @extend %filter-chip-active;
+    }
+
+    select {
+      padding-left: 0.625rem;
+      padding-right: 1.75rem;
+      cursor: pointer;
+
+      &:hover {
+        background-color: var(--filter-chip-hover-bg);
+      }
+    }
+
+    // Same inset as the text fields and selects, so labels line up.
+    .combobox__field {
+      padding-left: 0.625rem !important;
+
+      &:hover {
+        background-color: var(--filter-chip-hover-bg);
+      }
+    }
+
+    // The date range picker's typed start and end, in one field.
+    .input-group--date-range {
+      @extend %filter-chip;
+      padding: 0 0.625rem;
+      gap: 0.375rem;
+
+      // Fills its grid cell, with the two dates sharing the room.
+      width: 100%;
+      max-width: none;
+
+      input {
+        flex: 0 1 5.75rem;
+        width: auto;
+        min-width: 0;
+        text-align: left;
+        height: auto;
+        min-height: 0;
+        padding: 0;
+        background-color: transparent;
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+    }
+
+    .combobox__input {
+      padding: 0;
+      background-color: transparent;
+      font-size: 0.8125rem;
+      font-weight: 500;
+    }
+  }
+
+  .filter-form .filter-form__filters {
+    input[type='text']:not(.combobox__input, .input-group input),
+    input[type='number'] {
+      flex: 0 1 11rem;
+      width: 11rem;
+      min-width: 8rem;
+    }
+
+    select {
+      flex: 0 1 auto;
+      width: auto;
+      min-width: 8rem;
+      max-width: 15rem;
+
+      // Only selects with an "All …" blank option: the rest always hold a value.
+      &:has(option[value='']):has(option:checked:not([value=''])) {
+        @extend %filter-chip-active;
+      }
+    }
+
+    .combobox {
+      flex: 0 1 14rem;
+      width: 14rem;
+      min-width: 0;
+    }
+
+    // Set when the page was loaded with that organization or user.
+    .combobox:has(> input[type='hidden'][value]:not([value=''])) {
+      .combobox__field {
+        @extend %filter-chip-active;
+      }
+
+      .combobox__input {
+        color: inherit;
+      }
+    }
+
+    .filter-form__date > .btn {
+      @extend %filter-chip;
+      gap: 0.375rem;
+      padding: 0 0.625rem;
+
+      &:hover {
+        background-color: var(--filter-chip-hover-bg);
+      }
+    }
+
+    .filter-form__date--active > .btn {
+      @extend %filter-chip-active;
+    }
+
+    // Toggles are pills, not boxes, so they never read as fields: a dashed
+    // outline and a "+" while off, solid blue with a tick once on.
+    .checkbox-pill {
+      @extend %filter-chip;
+      height: 28px;
+      min-height: 28px;
+      padding: 0 0.75rem 0 0.5rem;
+      border-style: dashed;
+      border-radius: 999px;
+      background-color: transparent;
+      color: var(--admin-table-head-text);
+
+      &::before {
+        width: 12px;
+        height: 12px;
+        margin-right: 0.3125rem;
+        mask: #{$filter-plus} center / 12px 12px no-repeat;
+        -webkit-mask: #{$filter-plus} center / 12px 12px no-repeat;
+      }
+
+      &:hover {
+        border-style: solid;
+        background-color: var(--filter-chip-hover-bg);
+        color: inherit;
+      }
+
+      &:has(input:checked) {
+        @extend %filter-chip-active;
+        border-style: solid;
+
+        &::before {
+          width: 12px;
+          margin-right: 0.3125rem;
+          mask: #{$checkbox-check} center / 12px 12px no-repeat;
+          -webkit-mask: #{$checkbox-check} center / 12px 12px no-repeat;
+        }
+      }
+
+      &:has(input:focus-visible) {
+        @include focus-ring;
+      }
+    }
+  }
+
+  .filter-form .filter-form__grid {
+    padding: 0.75rem;
+
+    .eyebrow {
+      color: var(--admin-table-head-text);
+      font-size: 0.6875rem;
+      letter-spacing: 0.06em;
+    }
+
+    select {
+      width: 100%;
+    }
+
+    // Two full dates don't fit one cell.
+    > :has([data-controller='date-range-picker']) {
+      grid-column: span 2;
+    }
+
+    [data-controller='date-range-picker'] > div {
+      width: 100%;
+    }
+  }
+}
+
+html[data-dark='true'] .admin-app {
+  --filter-chip-bg: rgba(255, 255, 255, 0.03);
+  --filter-chip-border: rgba(255, 255, 255, 0.12);
+  --filter-chip-hover-bg: rgba(255, 255, 255, 0.07);
+  --filter-chip-active-bg: #{rgba(map-get($palette, info), 0.16)};
+  --filter-chip-active-border: #{rgba(map-get($palette, info), 0.55)};
+  --filter-chip-active-text: #{lighten(map-get($palette, info), 25%)};
+
+  .filter-form {
+    box-shadow: none;
+  }
+}
+
+// Toggles get their own line under the fields of the same section.
+.admin-app .filter-form .filter-form__filters + .filter-form__chips {
+  border-top: 0;
+  padding-top: 0;
+}

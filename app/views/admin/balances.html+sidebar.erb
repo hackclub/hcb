@@ -1,13 +1,16 @@
 <% title "Organization Balances" %>
 
 <%= form_with local: true, action: :balances, method: :get, class: "card filter-form", data: { "turbo": "false" } do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
+    <%= render layout: "admin/filters/export" do %>
+      <%= button_tag("Export CSV", value: "csv", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
+      <%= button_tag("Export JSON", value: "json", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
+      <%= button_tag("Export CSV (breakdown)", value: "true", name: "monthly_breakdown", type: "submit", formaction: "/admin/balances.csv", disable_with: false, formtarget: "_blank", class: "btn") %>
+    <% end %>
   </div>
 
-  <%= render "admin/filters/events", form:, actions: false %>
-
-  <div class="filter-form__grid">
+  <%= render layout: "admin/filters/events", locals: { form: } do %>
     <%# Not admin/filters/field: that wraps its control in a <label>, and clicks
         inside the picker's calendar would be forwarded to the start date. %>
     <div class="flex flex-col gap-1 min-w-0">
@@ -22,15 +25,7 @@
         data-date-range-picker-name-end-value="end_date"
         data-date-range-picker-id-start-value="start_date"></div>
     </div>
-  </div>
-
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render layout: "admin/filters/actions", locals: { form: } do %>
-      <%= button_tag("Export CSV", value: "csv", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
-      <%= button_tag("Export JSON", value: "json", name: "format", disable_with: false, formtarget: "_blank", class: "btn") %>
-      <%= button_tag("Export CSV (breakdown)", value: "true", name: "monthly_breakdown", type: "submit", formaction: "/admin/balances.csv", disable_with: false, formtarget: "_blank", class: "btn") %>
-    <% end %>
-  </div>
+  <% end %>
 <% end %>
 
 <p><%= pluralize(@count, "result") %></p>

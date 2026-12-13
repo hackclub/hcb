@@ -1,13 +1,15 @@
 <% title "Invoices" %>
 
 <%= form_with local: true, class: "card filter-form", url: invoices_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
+  </div>
+  <div class="filter-form__filters">
     <%# Unlabelled like its neighbours, so the row's controls line up. %>
     <%= form.text_field :number, value: params[:number], placeholder: "Stripe invoice number", aria: { label: "Stripe invoice number" } %>
     <%= render "admin/filters/event", event: @event %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :open, label: "Open", checked: @open %>
     <%= render "admin/filters/toggle", form:, name: :paid, label: "Paid", checked: @paid %>
     <%= render "admin/filters/toggle", form:, name: :missing_payout, label: "Missing payout", checked: @missing_payout %>

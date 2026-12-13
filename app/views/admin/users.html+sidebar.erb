@@ -1,15 +1,18 @@
 <% title "Users" %>
 
 <%= form_with local: true, class: "card filter-form", url: users_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
-    <%= render "admin/filters/event", event: @event %>
+    <%= render "admin/filters/export", export_count: @count, export_params: @params %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
     <%= form.select :access_level, User.access_levels.keys.map { |level| [level.humanize, level] }, { include_blank: "All user types", selected: @access_level } %>
     <%= form.select :referral_program_id, @referral_programs.map { |program| [program.name, program.id] }, { include_blank: "No referral filter", selected: @referral_program_id } %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :locked, label: "Locked", checked: @locked %>
-    <%= render "admin/filters/actions", form:, export_count: @count, export_params: @params %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 

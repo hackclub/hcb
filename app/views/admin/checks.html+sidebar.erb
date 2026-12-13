@@ -1,12 +1,14 @@
 <% title "Checks" %>
 
 <%= form_with local: true, class: "card filter-form", url: checks_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__search">
     <%= render "events/filters/search", form: %>
+  </div>
+  <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
     <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :in_transit, label: "In transit", checked: @in_transit %>
     <%= render "admin/filters/actions", form: %>
   </div>

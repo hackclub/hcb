@@ -2,7 +2,7 @@
 <% anchor_id = "date-range-#{SecureRandom.hex(4)}" %>
 <%# Blank or unparseable dates (a hand-edited URL, an old bookmark) read as no range. %>
 <% range = [start_date, end_date].map { |date| date.presence&.to_date rescue nil } %>
-<div data-controller="menu" class="inline-flex items-center" id="<%= anchor_id %>">
+<div data-controller="menu" class="<%= token_list("filter-form__date inline-flex items-center", "filter-form__date--active": range.all?) %>" id="<%= anchor_id %>">
   <button type="button" class="btn" data-menu-target="toggle" data-action="menu#toggle">
     <%= inline_icon "calendar", size: 20, class: "max-w-[unset]" %>
     <%= range.all? ? range.map { |date| date.strftime("%b %-d, %Y") }.join(" — ") : "Date" %>
