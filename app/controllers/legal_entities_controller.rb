@@ -26,6 +26,11 @@ class LegalEntitiesController < ApplicationController
     new_le = nil
 
     ActiveRecord::Base.transaction do
+      # Locked first, so a managed entity being linked to it at the same time
+      # (LegalEntity#link_tax_legal_entity!, which locks it first too) is either
+      # collected below or sees it archived and is refused.
+      @legal_entity.lock!
+
       # Archiving the entity archives these too, so collect them first.
       linked_managed_les = @legal_entity.linked_managed_legal_entities.not_archived.to_a
 

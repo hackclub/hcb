@@ -15,19 +15,24 @@ module MigratesLegalEntityPayees
   # won't change its type once it has any), so a managed entity with sent
   # payments whose type would change is replaced instead of linked in place.
   def link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity:)
-    unless managed_le.entity_type != tax_legal_entity.entity_type && managed_le.payments.successful_or_sent.exists?
-      managed_le.link_tax_legal_entity!(tax_legal_entity)
-      return managed_le
-    end
-
-    # Replacing skips the link's own validations on the old entity, so the
-    # one about its TIN is checked here: it can't be traded for another.
-    if managed_le.tin_hash.present? && managed_le.tin_hash != tax_legal_entity.tin_hash
-      managed_le.errors.add(:tax_legal_entity, "has a different TIN than this legal entity")
-      raise ActiveRecord::RecordInvalid, managed_le
-    end
-
     ActiveRecord::Base.transaction do
+      # Locked (in LegalEntity#link_tax_legal_entity!'s order) before deciding,
+      # so the decision is made on what's committed.
+      tax_legal_entity.lock!
+      managed_le.lock!
+
+      unless managed_le.entity_type != tax_legal_entity.entity_type && managed_le.payments.successful_or_sent.exists?
+        managed_le.link_tax_legal_entity!(tax_legal_entity)
+        next managed_le
+      end
+
+      # Replacing skips the link's own validations on the old entity, so the
+      # one about its TIN is checked here: it can't be traded for another.
+      if managed_le.tin_hash.present? && managed_le.tin_hash != tax_legal_entity.tin_hash
+        managed_le.errors.add(:tax_legal_entity, "has a different TIN than this legal entity")
+        raise ActiveRecord::RecordInvalid, managed_le
+      end
+
       replace_managed_legal_entity!(managed_le, tax_legal_entity:)
     end
   end
@@ -38,7 +43,14 @@ module MigratesLegalEntityPayees
   # information they were sent with) and a new one linked to `tax_legal_entity`
   # takes over its payout methods, its pending payments and positions, and its
   # payee.
+  #
+  # Runs inside the caller's transaction. Locks in LegalEntity#link_tax_legal_entity!'s
+  # order, so the entity linked to can't be archived after its replacement is
+  # checked against it.
   def replace_managed_legal_entity!(old_managed_le, tax_legal_entity:)
+    tax_legal_entity.lock!
+    old_managed_le.lock!
+
     old_managed_le.archive! unless old_managed_le.archived?
 
     new_managed_le = LegalEntity.create!(

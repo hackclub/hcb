@@ -232,6 +232,30 @@ RSpec.describe PayeesController do
       end
     end
 
+    describe "PATCH #update" do
+      let(:organizer) { create(:user) }
+
+      before do
+        create(:organizer_position, user: organizer, event:, role: :manager)
+        create_session(organizer, verified: true)
+      end
+
+      it "lets the organizer fix the email before the recipient links" do
+        patch :update, params: { event_id: event.slug, id: payee.hashid, payee: { email: "fixed@example.com" } }
+
+        expect(payee.reload.email).to eq("fixed@example.com")
+      end
+
+      it "can't change the email once the recipient has linked it" do
+        managed.link_tax_legal_entity!(user.personal_legal_entity)
+
+        patch :update, params: { event_id: event.slug, id: payee.hashid, payee: { email: "someone-else@example.com" } }
+
+        expect(payee.reload.email).to eq(user.email)
+        expect(flash[:error]).to include("cannot change")
+      end
+    end
+
     describe "POST #link_tax_legal_entity" do
       it "links the managed entity to the chosen entity" do
         business = create(:legal_entity, :business, name: "Acme", users: [user])

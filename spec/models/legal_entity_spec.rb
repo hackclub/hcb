@@ -298,6 +298,31 @@ RSpec.describe LegalEntity, type: :model do
       expect { managed.link_tax_legal_entity!(business) }.to raise_error(ActiveRecord::RecordInvalid, /can't be archived/)
     end
 
+    it "can't link to an entity archived since it was loaded" do
+      stale = LegalEntity.find(target.id)
+      LegalEntity.find(target.id).archive!
+
+      expect { managed.link_tax_legal_entity!(stale) }.to raise_error(ActiveRecord::RecordInvalid, /can't be archived/)
+      expect(managed.reload.tax_legal_entity).to be_nil
+    end
+
+    it "can't link once its payee's email has changed to someone else's since it was loaded" do
+      stale = LegalEntity.find(managed.id)
+      stale.payees.load
+      payee.update!(email: create(:user).email)
+
+      expect { stale.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /must belong to the recipient/)
+      expect(managed.reload.tax_legal_entity).to be_nil
+    end
+
+    it "isn't payable once the entity it's linked to is archived" do
+      managed.link_tax_legal_entity!(target)
+      # Without archive!'s cascade, as when the two race.
+      target.update_columns(archived_at: Time.current)
+
+      expect(managed.reload.pending_payable_requirements(requires_tax_form: false)).to include(:not_archived)
+    end
+
     it "can't link to an entity the recipient doesn't belong to" do
       stranger = create(:user).personal_legal_entity
 

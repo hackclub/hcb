@@ -58,6 +58,15 @@ module Admin
       end
 
       new_le = ActiveRecord::Base.transaction do
+        # In LegalEntity#link_tax_legal_entity!'s lock order; then checked again,
+        # as it may have been archived (with the entity it was linked to) since.
+        target.lock!
+        @legal_entity.lock!
+        if @legal_entity.archived?
+          @legal_entity.errors.add(:base, "This managed legal entity was archived in the meantime.")
+          raise ActiveRecord::RecordInvalid, @legal_entity
+        end
+
         replace_managed_legal_entity!(@legal_entity, tax_legal_entity: target)
       end
 

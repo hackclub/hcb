@@ -130,8 +130,21 @@ class LegalEntity < ApplicationRecord
   # discarded: from now on, its tax information is read from the linked entity,
   # so finishing that form would only give the managed entity a TIN of its own
   # that disagrees with the link.
+  #
+  # Locks, each of which reloads what the link's validations check, in the
+  # order every path that changes these rows takes them (the entity linked to,
+  # then the managed entity, then its payee), so none of them can deadlock:
+  # - the entity linked to, so it can't be archived or replaced
+  #   (LegalEntitiesController#replace) after being checked;
+  # - this entity, so it can't be linked twice;
+  # - its payee, so its email can't change (PayeesController#update) after
+  #   being checked against the entity linked to.
   def link_tax_legal_entity!(target)
-    with_lock do
+    transaction do
+      target.lock!
+      lock!
+      payees.lock.load
+
       tax_forms.where(aasm_state: [:pending, :sent]).find_each(&:mark_discarded!)
       update!(tax_legal_entity: target, entity_type: target.entity_type, tin_hash: tin_hash || target.tin_hash)
     end
@@ -197,7 +210,9 @@ class LegalEntity < ApplicationRecord
 
     {
       not_tin_banned: !tin_banned?,
-      not_archived: !archived?,
+      # A linked entity's tax information is its linked entity's, which can't
+      # be used once that entity is archived.
+      not_archived: !archived? && !tax_entity.archived?,
       form_present: !requires_tax_form || form.present?,
       form_not_mismatched: !requires_tax_form || mismatched_tax_form.nil? && entity_type_mismatched_tax_form.nil?,
       form_verified: !requires_tax_form || form&.tin_verified? || !requires_tax_verification?,

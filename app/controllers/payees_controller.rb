@@ -50,7 +50,11 @@ class PayeesController < ApplicationController
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
     authorize payee
 
-    if payee.update(payee_params)
+    # Locked (which reloads it and its legal entity) before validating, so a
+    # recipient linking its legal entity at the same moment either freezes its
+    # email first (email_frozen?) or sees the new one and is refused
+    # (LegalEntity#link_tax_legal_entity! locks the payee too).
+    if payee.with_lock { payee.update(payee_params) }
       flash[:success] = "Recipient updated."
 
       if (position = payee.organizer_resign_position)
