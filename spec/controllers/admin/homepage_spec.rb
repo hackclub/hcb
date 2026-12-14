@@ -90,5 +90,26 @@ RSpec.describe AdminController, type: :controller do
       expect(renderable).to be < 8
       expect(Nokogiri::HTML(response.body).css("ul.comments > li").size).to eq(renderable)
     end
+
+    it "still fills the card when the newest activities' records were deleted" do
+      older = Array.new(8) { PublicActivity::Activity.create!(trackable: create(:event), key: "event.create") }
+      Array.new(8) { PublicActivity::Activity.create!(trackable: create(:event), key: "event.create") }
+           .each { |orphan| orphan.update_columns(trackable_id: 0) }
+
+      get :index
+
+      expect(controller.instance_variable_get(:@activities)).to eq(older.reverse)
+      expect(Nokogiri::HTML(response.body).css("ul.comments > li").size).to eq(8)
+    end
+
+    it "says so when there's no recent activity to show" do
+      PublicActivity::Activity.delete_all
+
+      get :index
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("No recent activity")
+      expect(Nokogiri::HTML(response.body).at_css("ul.comments")).to be_nil
+    end
   end
 end
