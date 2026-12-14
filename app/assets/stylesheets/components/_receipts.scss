@@ -846,6 +846,15 @@ input:focus-visible + .receipt-ticket__main {
   }
 }
 
+// A reimbursement expense's receipts (reimbursement/expenses/_receipts): the
+// same gallery, in the expense card's right-hand column. That column is about
+// half the page, so fit as many cards as it has room for rather than three.
+.expense .receipts-gallery {
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  align-content: start;
+  margin: 0;
+}
+
 // Placeholder cards while files upload (see uploading_controller.js). On a
 // transaction page they sit in the gallery grid beside the real cards, outside
 // the receipts list; in the Receipt Bin they lead its list, styled by it.
