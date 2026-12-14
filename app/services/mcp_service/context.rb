@@ -21,6 +21,5 @@ module McpService
       Pundit.authorize(pundit_user, record, query, policy_class:)
     end
 
-
   end
 end
