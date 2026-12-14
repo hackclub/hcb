@@ -29,6 +29,15 @@ RSpec.describe PopoverHelper, type: :helper do
       expect(data[:popover_title]).to eq("Venue deposit · $1,234.00")
     end
 
+    it "titles a foreign-currency transfer in its own currency, not dollars" do
+      euros = build_stubbed(:wire, memo: "Venue deposit", amount_cents: 1_234_00, currency: "EUR")
+      yen = build_stubbed(:wire, memo: "Venue deposit", amount_cents: 123_400, currency: "JPY")
+      [euros, yen].each { |wire| create(:hcb_code, hcb_code: wire.hcb_code) }
+
+      expect(helper.admin_popover_data_for(euros)[:popover_title]).to eq("Venue deposit · €1,234.00 EUR")
+      expect(helper.admin_popover_data_for(yen)[:popover_title]).to eq("Venue deposit · ¥123,400 JPY")
+    end
+
     it "doesn't create an HCB code just to render a popover" do
       wire = build_stubbed(:wire)
 
