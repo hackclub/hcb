@@ -36,7 +36,7 @@
         <td><%= ledger_item.datetime.to_date %></td>
         <td class="wrap"><%= link_to ledger_item.memo, ledger_item_path(ledger_item), data: admin_popover_data_for(ledger_item) %></td>
         <td><%= ledger_item.humanized_type %></td>
-        <td class="nowrap text-right"><%= ledger_item.amount.format %></td>
+        <td class="text-right"><%= ledger_item.amount.format %></td>
         <td class="text-right"><%= ledger_item.ct_count %></td>
         <td class="text-right"><%= ledger_item.cpt_count %></td>
         <td>

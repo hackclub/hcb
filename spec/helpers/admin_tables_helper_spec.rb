@@ -48,8 +48,32 @@ RSpec.describe AdminTablesHelper, type: :helper do
       expect(badge).to include("bg-warning")
     end
 
+    it "lets error words win over pending words in a mixed state" do
+      expect(helper.admin_status_badge("pending_void")).to include("bg-error")
+      expect(helper.admin_status_badge("pending_revocation")).to include("bg-pending")
+    end
+
+    it "uses a model's own colour over the guess" do
+      wire = build(:wire, :pending)
+
+      expect(helper.admin_status_badge(wire.aasm_state, wire.state)).to include("bg-muted")
+    end
+
     it "renders a dash for a blank state" do
       expect(helper.admin_status_badge(nil)).to include("—")
+    end
+  end
+
+  describe "#admin_boolean_badge" do
+    it "renders Yes in green and No in grey" do
+      expect(helper.admin_boolean_badge(true)).to include("Yes").and include("bg-success")
+      expect(helper.admin_boolean_badge(false)).to include("No").and include("bg-muted")
+    end
+  end
+
+  describe "#admin_overdue_badge" do
+    it "renders a red Overdue pill" do
+      expect(helper.admin_overdue_badge).to include("Overdue").and include("bg-error")
     end
   end
 end

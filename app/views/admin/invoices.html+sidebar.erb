@@ -41,18 +41,18 @@
         <td class="muted"><%= invoice.id %></td>
         <td>
           <%= invoice.created_at.strftime("%Y-%m-%d") %>
-          <% if invoice.pending_expired? %>
-            <%= admin_status_badge("Overdue", "error") %>
-          <% end %>
         </td>
         <td>
-          <%= link_to invoice_path(invoice), data: admin_popover_data_for(invoice) do %>
+          <%= link_to invoice_path(invoice), data: admin_popover_data_for(invoice, hcb_codes: @hcb_codes) do %>
             <%= invoice.event.name %>: <%= invoice.sponsor.name %>
           <% end %>
         </td>
         <td><%= link_to invoice.number, invoice.stripe_dashboard_url %></td>
         <td class="text-right"><%= render_money_amount(invoice.amount_due) %></td>
-        <td><%= admin_status_badge(invoice.status, ("pending" if invoice.open?)) %></td>
+        <td>
+          <%= admin_status_badge(invoice.status, ("pending" if invoice.open?)) %>
+          <%= admin_overdue_badge if invoice.pending_expired? %>
+        </td>
         <td><%= invoice.fee_reimbursement_id %></td>
         <td>
           <%= link_to "Process", invoice_process_admin_path(invoice.id), class: "btn btn-small", data: admin_process_popover_data(invoice) %>

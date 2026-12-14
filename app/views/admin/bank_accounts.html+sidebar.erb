@@ -26,7 +26,7 @@
         <td class="muted"><%= ba.id %></td>
         <td><%= ba.name %></td>
         <td class="text-right"><%= render_money ba.balance %></td>
-        <td><%= admin_status_badge(ba.should_sync_v2 ? "Yes" : "No", ba.should_sync_v2 ? "success" : "muted") %></td>
+        <td><%= admin_boolean_badge(ba.should_sync_v2) %></td>
         <td><%= ba.failed_at %></td>
         <td class="text-right"><%= ba.failure_count %></td>
         <td>

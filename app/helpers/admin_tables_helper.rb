@@ -11,8 +11,10 @@ module AdminTablesHelper
     end
   end
 
-  # Words that pick a badge colour when a caller doesn't pass one. Checked in
-  # order against the snake_cased state, so "pending_revocation" is pending.
+  # Words that pick a badge colour when a caller doesn't pass one, matched as
+  # substrings of the snake_cased state. Groups are tried top to bottom and the
+  # first group with any match wins, so error words beat pending words:
+  # "pending_void" is an error. Prefer passing the model's own colour.
   ADMIN_STATUS_COLORS = {
     "error"   => %w[reject fail declin cancel void deactivat revok return error denied frozen overdue past_due unpaid],
     "pending" => %w[pending review waiting processing in_transit unverified draft submitted queued incomplete],
@@ -32,5 +34,15 @@ module AdminTablesHelper
     text = state.is_a?(Symbol) || state.to_s.match?(/\A[a-z0-9_]+\z/) ? key.humanize : state.to_s
 
     content_tag :span, text, **options, class: ["badge admin-status ml-0 bg-#{color}", options[:class]].compact.join(" ")
+  end
+
+  # A Yes/No pill for a boolean column.
+  def admin_boolean_badge(value)
+    value ? admin_status_badge("Yes", "success") : admin_status_badge("No", "muted")
+  end
+
+  # The red "Overdue" pill shown next to a stuck record's status.
+  def admin_overdue_badge
+    admin_status_badge("Overdue", "error")
   end
 end
