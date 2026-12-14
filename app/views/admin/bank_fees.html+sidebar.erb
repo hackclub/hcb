@@ -19,7 +19,6 @@
       <th>Memo</th>
       <th class="text-right">Amount</th>
       <th>Event</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -28,13 +27,11 @@
       ">
         <td class="muted"><%= bank_fee.id %></td>
         <td><%= bank_fee.created_at.strftime("%Y-%m-%d") %></td>
-        <td><%= admin_status_badge(bank_fee.aasm_state) %></td>
+        <td><%= admin_status_badge(bank_fee.aasm_state, bank_fee.state) %></td>
         <td><%= bank_fee.hcb_code %></td>
         <td></td>
         <td class="text-right"><%= bank_fee.amount %></td>
         <td><%= bank_fee.event_id %></td>
-        <td>
-        </td>
       </tr>
     <% end %>
   </tbody>

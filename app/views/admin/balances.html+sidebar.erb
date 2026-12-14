@@ -35,12 +35,15 @@
 
 <p><%= pluralize(@count, "result") %></p>
 
+<%# Columns 2..4 of each row (and of @headers) are money amounts. %>
+<% money_columns = 2..4 %>
+
 <div class="table-container">
 <table>
   <thead>
   <tr>
     <% @headers.each_with_index do |header, index| %>
-      <%= tag.th header, class: ("text-right" if (2..4).cover?(index)) %>
+      <%= tag.th header, class: ("text-right" if money_columns.cover?(index)) %>
     <% end %>
   </tr>
   </thead>
@@ -49,9 +52,9 @@
     <tr>
       <td class="muted"><%= row[0] %></td>
       <td><a href="<%= event_path(row[0]) %>"><%= row[1] %></a></td>
-      <td class="text-right"><%= row[2] %></td>
-      <td class="text-right"><%= row[3] %></td>
-      <td class="text-right"><%= row[4] %></td>
+      <% row.values_at(money_columns).each do |amount| %>
+        <td class="text-right"><%= amount %></td>
+      <% end %>
 
       <% if !row[5] && !row[6] %>
         <td colspan="2">All&nbsp;time</td>

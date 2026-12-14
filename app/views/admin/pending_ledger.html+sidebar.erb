@@ -23,7 +23,6 @@
       <th>HCB Code</th>
       <th>Event</th>
       <th>Category</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -32,9 +31,7 @@
         <td class="muted"><%= cpt.id %></td>
         <td>
           <%= cpt.date %>
-          <% if cpt.pending_expired? %>
-            <%= admin_status_badge("Overdue", "error") %>
-          <% end %>
+          <%= admin_overdue_badge if cpt.pending_expired? %>
         </td>
         <td class="wrap">
           <% if cpt.event %>
@@ -51,10 +48,6 @@
                 partial: "hcb_codes/transaction_category_form",
                 locals: { model: cpt, admin_context: true }
               ) %>
-        </td>
-        <td>
-          <%#= link_to "Process", transaction_admin_path(cpt) unless cpt.event.present? %>
-          <%#= link_to "View", transaction_admin_path(cpt) if cpt.event.present? %>
         </td>
       </tr>
     <% end %>

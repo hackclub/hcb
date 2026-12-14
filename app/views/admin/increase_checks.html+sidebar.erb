@@ -38,7 +38,7 @@
         </td>
         <td class="text-right"><%= render_money(check.amount) %></td>
         <td>
-          <%= admin_status_badge(check.aasm_state) %>
+          <%= admin_status_badge(check.aasm_state, check.state) %>
           <%= admin_status_badge(check.increase_status) if check.approved? && check.increase_status.present? %>
         </td>
         <td>

@@ -23,7 +23,6 @@
       <th>Canonical TXs</th>
       <th>Comments</th>
       <th>Receipts</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -31,9 +30,7 @@
       <tr>
         <td>
           <%= hcb_code.created_at.strftime("%Y-%m-%d") %>
-          <% if hcb_code.has_pending_expired? %>
-            <%= admin_status_badge("Overdue", "error") %>
-          <% end %>
+          <%= admin_overdue_badge if hcb_code.has_pending_expired? %>
         </td>
         <td class="wrap"><%= link_to hcb_code.memo, url_for(hcb_code), data: admin_popover_data_for(hcb_code) %></td>
         <td><%= link_to hcb_code.event&.name, hcb_code.event %></td>
@@ -70,8 +67,6 @@
           <% hcb_code.receipts.each do |r| %>
             <%= r.id %>
           <% end %>
-        </td>
-        <td>
         </td>
       </tr>
     <% end %>

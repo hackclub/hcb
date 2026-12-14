@@ -47,7 +47,7 @@
         <td class="text-right"><%= render_money_amount(disbursement.amount) %></td>
         <td>
           <%= admin_status_badge(disbursement.aasm_state) %>
-          <%= admin_status_badge("Overdue", "error") if disbursement.pending_expired? %>
+          <%= admin_overdue_badge if disbursement.pending_expired? %>
         </td>
         <td>
           <% if disbursement.pending? %>

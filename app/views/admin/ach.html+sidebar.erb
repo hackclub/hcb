@@ -47,8 +47,8 @@
         </td>
         <td class="text-right"><%= render_money_amount(ach.amount) %></td>
         <td>
-          <%= admin_status_badge(ach.aasm_state) %>
-          <%= admin_status_badge("Overdue", "error") if ach.pending_expired? %>
+          <%= admin_status_badge(ach.aasm_state, ach.state) %>
+          <%= admin_overdue_badge if ach.pending_expired? %>
         </td>
         <td><%= ach.confirmation_number %></td>
         <td>

@@ -63,7 +63,7 @@
           <%= link_to "DocuSeal", contract.docuseal_submission_url if contract.sent_with_docuseal? %>
           <%= link_to "Document", contract.document if contract.document.present? %>
         </td>
-        <td class="text-nowrap">
+        <td>
           <% contract.parties.not_hcb.pending.order(role: :desc).each do |party| %>
             <%= link_to "Resend to #{party.role}", resend_contract_party_path(party), data: { turbo_method: :post } %><br>
           <% end %>
