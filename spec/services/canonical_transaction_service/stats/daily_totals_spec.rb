@@ -6,6 +6,7 @@ RSpec.describe CanonicalTransactionService::Stats::DailyTotals do
   def transaction(amount_cents, date:, event: create(:event))
     ct = create(:canonical_transaction, amount_cents:, date:)
     create(:canonical_event_mapping, canonical_transaction: ct, event:)
+    ct
   end
 
   it "totals raised and spent (as a positive amount) for each day, oldest first" do
@@ -24,6 +25,19 @@ RSpec.describe CanonicalTransactionService::Stats::DailyTotals do
                                     { date: today.iso8601, value: 12_00 }
                                   ])
     expect(totals[:spent].pluck(:value)).to eq([0, 0, 5_00])
+  end
+
+  it "leaves out transfers between HCB organizations" do
+    today = Date.current
+    transaction(12_00, date: today)
+    transaction(-5_00, date: today)
+    transaction(-40_00, date: today).update_columns(hcb_code: "HCB-500-1")
+    transaction(40_00, date: today).update_columns(hcb_code: "HCB-550-1")
+
+    totals = described_class.new(days: 1, today:).run
+
+    expect(totals[:raised].pluck(:value)).to eq([12_00])
+    expect(totals[:spent].pluck(:value)).to eq([5_00])
   end
 
   it "leaves out transactions excluded from stats" do
