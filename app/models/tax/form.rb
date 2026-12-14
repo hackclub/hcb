@@ -320,7 +320,7 @@ module Tax
     end
 
     # Managed entities only hold forms their organization entered, and linked
-    # ones hold none. Forms already on a managed entity may move to its replacement.
+    # ones hold none.
     def legal_entity_can_hold_form
       return if legal_entity.nil? || !legal_entity.managed?
 
@@ -330,7 +330,6 @@ module Tax
       end
 
       return if manual?
-      return if legal_entity_id_was.present? && LegalEntity.find_by(id: legal_entity_id_was)&.managed?
 
       errors.add(:legal_entity, "is managed, so it can only hold tax forms entered by its organization")
     end

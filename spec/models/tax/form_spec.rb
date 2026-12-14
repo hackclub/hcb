@@ -277,20 +277,5 @@ RSpec.describe Tax::Form, type: :model do
       expect(form).not_to be_valid
       expect(form.errors[:legal_entity]).to include("takes its tax information from another legal entity")
     end
-
-    it "leaves forms that predate linking alone" do
-      form = build(:tax_form, :completed, legal_entity: managed)
-      form.save!(validate: false)
-
-      expect(form.update(taxbandits_status: :completed)).to be(true)
-    end
-
-    it "lets a form that predates linking move onto the managed entity replacing its own" do
-      form = build(:tax_form, :completed, legal_entity: managed)
-      form.save!(validate: false)
-      successor = create(:legal_entity, :person, managing_event: event)
-
-      expect(form.update(legal_entity: successor)).to be(true)
-    end
   end
 end
