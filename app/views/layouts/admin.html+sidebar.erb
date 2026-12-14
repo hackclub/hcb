@@ -96,7 +96,7 @@
                   <%= link_to item.path, class: "dock__item group" do %>
                     <%= inline_icon item.icon, size: 32, style: "padding: 0" %>
                     <span class="flex-grow"><%= item.name %></span>
-                    <%= admin_pin_icon item.pin_id, size: 20, class: "dock__pin shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" %>
+                    <%= admin_sidebar_pin_icon item.pin_id %>
                   <% end %>
                 <% end %>
 
@@ -108,7 +108,7 @@
                       <%= inline_icon "up-caret-small", class: "drawer-chevron fill-muted" %>
                     </summary>
                     <% section[:cards].each do |card| %>
-                      <%= admin_sidebar_tool_link(card) %>
+                      <%= render "admin/sidebar_tool_link", card: %>
                     <% end %>
                   </details>
                 <% end %>

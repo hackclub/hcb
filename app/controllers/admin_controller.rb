@@ -52,8 +52,7 @@ class AdminController < Admin::BaseController
   def pinned_cards
     return head(:not_found) unless admin_sidebar_layout?
 
-    cards = helpers.admin_pinnable_cards
-    @cards = Array(params[:ids]).uniq.filter_map { |id| cards[id] }
+    @cards = helpers.admin_pinned_cards(Array(params[:ids]))
 
     render :pinned_cards, layout: false
   end
