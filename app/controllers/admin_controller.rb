@@ -520,8 +520,6 @@ class AdminController < Admin::BaseController
     }
   end
 
-  # With no query, it lists only the recommended transfers; a query searches
-  # every deposited or failed transfer by ID, Wise ID, recipient, or org.
   def wise_transfer_return_search
     @q = params[:q].presence&.strip&.delete_prefix("#")
     canonical_transaction = CanonicalTransaction.find(params[:canonical_transaction_id])
@@ -546,9 +544,7 @@ class AdminController < Admin::BaseController
         label: helpers.combobox_display(wise_transfer),
         sublabel: [wise_transfer.combobox_sublabel, ("⚠️ refund already mapped" if duplicate_refund_warning)].compact.join(" · "),
         badge: helpers.combobox_badge(wise_transfer),
-        # Prefills the failure reason when ops already marked the transfer failed.
         return_reason: wise_transfer.return_reason,
-        # Added to the submit confirmation client-side.
         duplicate_refund_warning:
       }
     }
@@ -1410,15 +1406,12 @@ class AdminController < Admin::BaseController
 
   def set_wise_transfer
     ActiveRecord::Base.transaction do
-      # Locked so a double submit waits here, then finds the transaction already
-      # mapped below instead of settling the transfer twice.
+      # Locked so a double submit can't settle the transfer twice.
       wise_transfer = WiseTransfer.lock.find(params[:wise_transfer_id])
       canonical_transaction = CanonicalTransaction.lock.find(params[:id])
 
       raise ArgumentError, "Only outgoing transactions can be mapped to a Wise transfer." unless canonical_transaction.amount_cents.negative?
 
-      # One debit pays for one transfer. Mapping it again would settle a second
-      # transfer off the same money, and leave the first with no debit on it.
       if canonical_transaction.transaction_source_type == WiseTransfer.name
         raise ArgumentError, "This transaction is already mapped to Wise transfer ##{canonical_transaction.transaction_source_id}."
       end
@@ -1459,17 +1452,13 @@ class AdminController < Admin::BaseController
 
   def set_wise_transfer_return
     ActiveRecord::Base.transaction do
-      # Locked so a double submit waits here, then finds the transaction already
-      # mapped below instead of failing the transfer and emailing a second time.
+      # Locked so a double submit can't fail the transfer, and email about it, twice.
       wise_transfer = WiseTransfer.lock.find(params[:wise_transfer_id])
       canonical_transaction = CanonicalTransaction.lock.find(params[:id])
       ledger_item = wise_transfer.settled_ledger_item
 
       raise ArgumentError, "Only incoming transactions can be mapped as a Wise return." unless canonical_transaction.amount_cents.positive?
 
-      # One refund returns one transfer. Mapping it again would fail (and, for a
-      # reimbursement, cancel) a second transfer off the same money, and leave
-      # the first failed with no refund on it.
       if canonical_transaction.transaction_source_type == WiseTransfer.name
         raise ArgumentError, "This transaction is already mapped as the return of Wise transfer ##{canonical_transaction.transaction_source_id}."
       end
@@ -1502,8 +1491,7 @@ class AdminController < Admin::BaseController
         Ledger::Mapping.map_primary!(ledger:, ledger_item:, mapped_by: current_user)
       end
 
-      # The reason entered here wins over one ops gave when marking the
-      # transfer failed earlier, so the report comment and email reflect it.
+      # A reason entered here replaces the one given when the transfer was marked failed.
       reason = params[:reason].presence || wise_transfer.return_reason
       if wise_transfer.may_mark_failed?
         wise_transfer.mark_failed!(reason, refunded: true)
@@ -1830,8 +1818,7 @@ class AdminController < Admin::BaseController
   end
 
   def returnable_wise_transfers(amount_cents: nil)
-    # Only transfers whose debit has been mapped: a refund has nothing to net
-    # against on one that failed before being debited.
+    # A refund has nothing to net against until the transfer's debit is mapped.
     debit_mapped = CanonicalPendingTransaction.joins(:canonical_pending_settled_mappings).where.not(wise_transfer_id: nil).select(:wise_transfer_id)
     wise_transfers = WiseTransfer.where(aasm_state: [:deposited, :failed], id: debit_mapped).where.not(usd_amount_cents: nil).includes(:event)
     wise_transfers = wise_transfers.order(Arel.sql("ABS(wise_transfers.usd_amount_cents - #{amount_cents.to_i})")) if amount_cents

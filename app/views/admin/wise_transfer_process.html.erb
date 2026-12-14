@@ -298,7 +298,6 @@
         <legend class="py-0 px-2 bold">Fail</legend>
         <% reimbursement = @wise_transfer.reimbursement_payout_holding.present? %>
         <% if @wise_transfer.sent? %>
-          <%# Wise's debit hasn't been mapped yet, so failing it returns the money now. %>
           <% failed_warning = reimbursement ? "This cancels the reimbursement report and returns the funds to the organization right away." : "This returns the funds to the organization right away." %>
           <small class="mb-3 mt-0 block">
             We haven't received a debit from Wise for this transfer, so if you mark it failed, <%= reimbursement ? "the reimbursement report will be cancelled and the organization" : "the organization will be" %> <b>refunded immediately</b>.

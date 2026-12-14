@@ -33,7 +33,6 @@ RSpec.describe AdminController, type: :controller do
 
   describe "pages without a filter form" do
     it "#transaction" do
-      # Outgoing, so it can pay for a Wise transfer.
       transaction = create(:canonical_transaction, amount_cents: -100_00, transaction_source: create(:raw_csv_transaction))
 
       get :transaction, params: { id: transaction.id }

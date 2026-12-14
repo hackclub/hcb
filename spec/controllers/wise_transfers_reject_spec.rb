@@ -41,8 +41,6 @@ RSpec.describe WiseTransfersController, type: :controller do
   end
 
   describe "#mark_failed" do
-    # Only a sent or deposited transfer can fail. A stale review screen may
-    # still post here for one that hasn't gone out yet.
     it "refuses a transfer that hasn't been sent, pointing to reject instead" do
       wise_transfer = create_wise_transfer(aasm_state: :approved)
 

@@ -173,23 +173,11 @@ class WiseTransfer < ApplicationRecord
 
     event :mark_failed do
       transitions from: [:sent, :deposited], to: :failed
-      # Failing a transfer hands the money back in one of two ways, depending on
-      # whether Wise's debit has been mapped to it (which is what `deposited`
-      # means):
-      #
-      # - Deposited: the debit stays on the ledger, and the money only comes
-      #   back once Wise's refund is mapped onto the transfer. A reimbursement's
-      #   payout holding stays failed in the clearinghouse until then (see
-      #   #cancel_reimbursement). Pass `refunded: true` when the refund is being
-      #   mapped right now, so the user gets a single email about it.
-      #
-      # - Sent: nothing has been debited, so the pending transaction is declined
-      #   and the money is back straight away. A reimbursement is cancelled on
-      #   the spot, since no refund will ever arrive to do it. Wise may still
-      #   debit a sent transfer, so ops have to confirm it won't by passing
-      #   `not_debited: true`.
-      #
-      # (AASM passes these options through as a positional hash, not keywords.)
+      # Sent: Wise hasn't debited us, so the money is back straight away and a
+      # reimbursement is cancelled on the spot. Ops confirm with `not_debited: true`.
+      # Deposited: the money only comes back once Wise's refund is mapped. Pass
+      # `refunded: true` when that's happening now, so only one email is sent.
+      # (AASM passes these options as a positional hash, not keywords.)
       before do |_reason = nil, options = {}|
         if sent? && !options[:not_debited]
           raise ArgumentError, "Wise transfer ##{id} has been sent. Confirm that Wise hasn't debited us and won't, or map its outgoing transaction first and wait for the refund."
@@ -392,10 +380,7 @@ class WiseTransfer < ApplicationRecord
 
   private
 
-  # Queues an email once every open transaction has committed. A transfer often
-  # fails as one step of a larger transaction (mapping Wise's refund, say), and
-  # if a later step rolls that back, nobody should hear about a failure that
-  # was never recorded.
+  # Waits for the outermost transaction, so a failure that's rolled back emails nobody.
   def deliver_after_commit(mail)
     ActiveRecord.after_all_transactions_commit { mail.deliver_later }
   end

@@ -102,7 +102,6 @@ RSpec.describe AdminController, type: :controller do
       expect(form_fields("get", edit_wire_path(wire))).to eq([])
     end
 
-    # A Wise transfer is rejected before it's sent and failed after, never both.
     def wise_form_actions
       form_contracts.map { |_, action, _| action }
     end

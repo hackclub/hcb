@@ -26,8 +26,6 @@ RSpec.describe AdminController, type: :controller do
       expect_one_page_heading("Transaction #{canonical_transaction.id}")
     end
 
-    # Money going out to Wise pays for a transfer; money coming back is one
-    # being refunded, which maps through a different form.
     it "maps an outgoing transaction to a Wise transfer, and an incoming one to a Wise transfer's return, in both layouts" do
       outgoing = create(:canonical_transaction, amount_cents: -130_00, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction))
       incoming = create(:canonical_transaction, amount_cents: 130_00, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction))

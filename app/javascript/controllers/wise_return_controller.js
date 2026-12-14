@@ -1,12 +1,8 @@
 import { Controller } from '@hotwired/stimulus'
 
-// Reacts to the Wise transfer picked in the return-mapping combobox
-// (`combobox:change->wise-return#pick`):
-// - prefills the failure reason from `return_reason`, which the search
-//   endpoint includes for transfers ops already marked as failed, without
-//   clobbering text the admin typed themselves;
-// - adds a duplicate-refund warning to the submit button's confirmation when
-//   the option says a refund is already mapped onto that transfer.
+// When a Wise transfer is picked in the return-mapping combobox, prefills its
+// failure reason (unless the admin typed their own) and adds any
+// duplicate-refund warning to the submit confirmation.
 export default class extends Controller {
   static targets = ['input', 'submit']
 
