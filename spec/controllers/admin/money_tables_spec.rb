@@ -81,7 +81,7 @@ RSpec.describe AdminController, type: :controller do
 
       ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get :disbursements }
 
-      expect(page.css("[data-popover-src]").size).to eq(3)
+      expect(page.css("a[href^='/disbursements/'][data-popover-src]").size).to eq(3)
       expect(helper_queries).to eq(0)
     end
   end
