@@ -18,7 +18,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
   </div>
-  <%= render "admin/filters/events", form:, filters: @event_filters, collection: @events, export_count: @events.total_count %>
+  <%= render "admin/filters/events", form:, filters: @event_filters, export_count: @events.total_count %>
 <% end %>
 
 <details class="card mt-2 group">
@@ -51,6 +51,7 @@
 </details>
 
 <div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -121,6 +122,7 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
 <div class="table-footer">
   <div class="flex-grow">

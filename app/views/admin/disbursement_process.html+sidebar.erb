@@ -92,7 +92,9 @@
 
   <div class="flex flex-col gap-4 min-w-0 lg:col-span-full">
     <%= render layout: "admin/review_card", locals: { title: "Source transactions" } do %>
-      <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_source, canonical_pending_transactions: transactions.pending_source, popovers: true %>
+      <div class="table-scroll">
+        <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_source, canonical_pending_transactions: transactions.pending_source, popovers: true %>
+      </div>
     <% end %>
 
     <%= render layout: "admin/review_card", locals: { title: "Destination transactions" } do %>
@@ -104,7 +106,9 @@
           <%= select_tag f.field_name(:destination_transaction_category_slug), options_for_select(categories, disbursement.destination_transaction_category&.slug), include_blank: "None", data: { action: "change->form#submit" }, class: "m-0" %>
         <% end %>
       <% else %>
-        <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_destination, canonical_pending_transactions: transactions.pending_destination, popovers: true %>
+        <div class="table-scroll">
+          <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_destination, canonical_pending_transactions: transactions.pending_destination, popovers: true %>
+        </div>
       <% end %>
     <% end %>
   </div>
