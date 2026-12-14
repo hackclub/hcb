@@ -90,7 +90,7 @@
           <%= user.card_charges_missing_receipt.count %>
         </td>
         <td>
-          <%= link_to "Impersonate", impersonate_user_path(user.id), data: { turbo_confirm: "Are you sure?", turbo_method: :post } unless current_session&.impersonated? %>
+          <%= link_to "Impersonate", impersonate_user_path(user.id), data: { turbo_confirm: "You'll be signed in as #{user.name} and see HCB exactly as they do, until you stop impersonating.", turbo_method: :post } unless current_session&.impersonated? %>
           <%= link_to "More Info", admin_user_path(user), data: user_admin_popover_data(user) %>
         </td>
       </tr>
