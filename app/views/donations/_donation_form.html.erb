@@ -61,7 +61,7 @@
         <%# Stands in for the goods checkbox, which is hidden with the inputs until "Edit". %>
         <div class="flex items-center gap-2 mb2">
           <% if donation.tax_deductible %>
-            <%= inline_icon "like", size: 24, class: "muted shrink-0", "aria-hidden": true %>
+            <%= inline_icon "bag-remove", size: 24, class: "muted shrink-0", "aria-hidden": true %>
             <span>I am not receiving goods for this donation</span>
           <% else %>
             <%= inline_icon "bag", size: 24, class: "muted shrink-0", "aria-hidden": true %>
