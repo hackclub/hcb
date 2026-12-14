@@ -1,0 +1,71 @@
+<% title "Check ##{@check.id}" %>
+
+<% check = @check %>
+<% hcb_code = check.local_hcb_code %>
+<%= render layout: "admin/review_screen", locals: { record: check } do %>
+  <%= render layout: "admin/review_header", locals: { amount: render_money(check.amount), state_badge: admin_process_state_badge(check), event: check.event, show_frozen: true } do %>
+    <% transaction_popover = admin_popover_data_for(check) %>
+    <%= link_to ledger_item_path(check.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
+      <%= inline_icon "payment-transfer" %>
+      Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+    <% end %>
+  <% end %>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <%= render layout: "admin/review_card", locals: { title: "Check" } do %>
+      <div class="details m0">
+        <% organization = safe_join([link_to(check.event.name, check.event, target: "_top"), tag.span("balance #{render_money check.event.balance_available_v2_cents}", class: "muted")], " · ") %>
+        <%= render "admin/review_fact", label: "Organization", value: organization %>
+        <%= render "admin/review_fact", label: "Payee", value: check.recipient_name, copy: check.recipient_name %>
+        <% if check.recipient_company.present? %>
+          <%= render "admin/review_fact", label: "Company", value: check.recipient_company, copy: check.recipient_company %>
+        <% end %>
+        <%= render "admin/review_fact", label: "Address", value: check.address, copy: check.address %>
+        <%= render "admin/review_fact", label: "Payment for", value: check.payment_for %>
+        <% if check.payment.present? %>
+          <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: check }) %>
+        <% end %>
+        <%= render "admin/review_fact", label: "Memo", value: check.memo %>
+        <%= render "admin/review_fact", label: "Requested", value: format_datetime(check.created_at) %>
+
+        <% if check.employee_payment.present? %>
+          <%= render "admin/review_fact", label: "Employee", value: check.employee_payment.employee.user.name %>
+          <%= render "admin/review_fact", label: "Employee org", value: check.employee_payment.employee.event.name %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <div class="card overflow-visible">
+      <%= render "governance/admin/transfer/approval_attempts/history", transfer: check %>
+    </div>
+
+    <%= render "admin/review_receipts", hcb_code: %>
+  </div>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <% if check.pending? %>
+      <%= render layout: "admin/review_card", locals: { title: "Approve" } do %>
+        <%= render "admin/review_category", hcb_code: %>
+
+        <%= form_with(model: false, local: true, url: approve_increase_check_path(check), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
+          <% if check.payment.present? %>
+            <%= render partial: "payments/classification_input", locals: { form:, classification: check.payment.classification } %>
+          <% end %>
+
+          <div>
+            <%= button_tag "💸 Approve and send", name: nil, class: "btn bg-success",
+                  data: { turbo_confirm: "Are you sure you want to send this check?" } %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <%= render "admin/review_reject", url: reject_increase_check_path(check), noun: "check" %>
+    <% else %>
+      <%= render layout: "admin/review_card" do %>
+        <p class="m0">
+          This check has been <strong><%= check.aasm.current_state.to_s.humanize(capitalize: false) %></strong> by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %> — there's nothing to process.
+        </p>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

@@ -191,7 +191,8 @@ class CanonicalTransaction < ApplicationRecord
 
   def linked_object_v2
     if column_id = column_transaction_id
-      AchTransfer.find_by(column_id:) || Wire.find_by(column_id:) || CheckDeposit.find_by(column_id:) || IncreaseCheck.find_by(column_id:)
+      # A reversal is a separate transfer at Column, whose funds belong to the transfer it reverses
+      AchTransfer.find_by(column_id:) || AchTransfer.find_by(reversal_column_id: column_id) || Wire.find_by(column_id:) || CheckDeposit.find_by(column_id:) || IncreaseCheck.find_by(column_id:)
     else
       transaction_source&.try(:card_charge)
     end

@@ -9,6 +9,19 @@ RSpec.describe CanonicalTransaction, type: :model do
     expect(canonical_transaction).to be_valid
   end
 
+  describe "#linked_object_v2" do
+    it "finds the ACH transfer a Column reversal pulled funds back for" do
+      event = create(:event)
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:, column_id: "acht_original", reversal_column_id: "acht_reversal")
+      raw_column_transaction = RawColumnTransaction.new(column_transaction: { "transaction_id" => "acht_reversal", "transaction_type" => "ach.outgoing_transfer.settled" })
+      canonical_transaction = build(:canonical_transaction, transaction_source: raw_column_transaction)
+
+      expect(canonical_transaction.linked_object_v2).to eq(ach_transfer)
+      expect(TransactionEngine::SyntaxSugarService::LinkedObject.new(canonical_transaction:).run).to eq(ach_transfer)
+    end
+  end
+
   describe "friendly_memo" do
     it "does not permit empty string" do
       canonical_transaction.friendly_memo = ""

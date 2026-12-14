@@ -177,6 +177,7 @@ Rails.application.routes.draw do
       get "admin_details_invoices", to: "users#admin_details_invoices"
       get "admin_details_lob_checks", to: "users#admin_details_lob_checks"
       get "admin_details_missing_receipts", to: "users#admin_details_missing_receipts"
+      get "admin_details_payments", to: "users#admin_details_payments"
       get "admin_details_reimbursement_reports", to: "users#admin_details_reimbursement_reports"
       get "admin_details_stripe_cards", to: "users#admin_details_stripe_cards"
       get "admin_details_stripe_transactions", to: "users#admin_details_stripe_transactions"
@@ -261,8 +262,11 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :admin, only: [] do
+  resources :admin, only: [:index] do
     collection do
+      # The homepage links here rather than to /admin: /admin used to 301 to
+      # /admin/events, and browsers cache that redirect indefinitely.
+      get "home", to: "admin#index"
       get "nav", to: "admin#nav"
       get "bank_accounts", to: "admin#bank_accounts"
       get "hcb_codes", to: "admin#hcb_codes"
@@ -356,7 +360,6 @@ Rails.application.routes.draw do
   end
 
   namespace :admin do
-    root to: redirect("/admin/events")
     namespace :ledger_audits do
       resources :tasks, only: [:index, :show, :create] do
         post :reviewed
@@ -535,6 +538,7 @@ Rails.application.routes.draw do
     member do
       post "cancel"
       post "toggle_speed"
+      post "reverse"
     end
     collection do
       post "validate_routing_number"
@@ -703,6 +707,8 @@ Rails.application.routes.draw do
   get "for/funders", to: "marketing#funders", as: :funders
   get "for/funders/faq", to: "marketing#funders_faq", as: :funders_faq
   post "for/funders/inquiry", to: "marketing#funder_inquiry", as: :funder_inquiry
+  get "for/ai-safety", to: "marketing#ai_safety", as: :ai_safety
+  post "for/ai-safety/inquiry", to: "marketing#ai_safety_inquiry", as: :ai_safety_inquiry
 
   resources :emburse_card_requests, path: "emburse_card_requests", only: [:index, :show] do
     collection do
@@ -845,7 +851,7 @@ Rails.application.routes.draw do
         resources :wires, only: [:index, :show, :create]
         resources :ach_transfers, only: [:create]
 
-        resources :comments, only: [:index, :create, :update]
+        resources :comments, only: [:index, :create, :update, :destroy]
 
         get "stripe_terminal_connection_token", to: "stripe_terminal#connection_token"
 
@@ -1013,6 +1019,13 @@ Rails.application.routes.draw do
   end
   resources :affiliations, only: [:create, :update, :destroy], module: :event
 
+  # Short link to the AI safety page. Must sit above the organization-slug catch-all below.
+  # Keeps only known params so a crafted query string can't raise.
+  get "ai-safety", to: redirect(status: 301) { |_params, req|
+    query = req.query_parameters.select { |k, _| k.in?(%w[ref audience]) || k.start_with?("utm_") }.to_query
+    query.empty? ? "/for/ai-safety" : "/for/ai-safety?#{query}"
+  }
+
   get "/events" => "events#index"
   resources :events, except: [:new, :create, :edit], concerns: :commentable, path: "/" do
 
@@ -1047,6 +1060,9 @@ Rails.application.routes.draw do
     get "google_workspace", to: "events#g_suite_overview", as: :g_suite_overview
     post "g_suite_create"
     put "g_suite_verify"
+    get "google_workspace/bulk_upload", to: "g_suite_accounts#bulk_upload_form", as: :g_suite_accounts_bulk_upload
+    post "google_workspace/bulk_upload", to: "g_suite_accounts#bulk_upload"
+    get "google_workspace/bulk_upload_template", to: "g_suite_accounts#bulk_upload_template", as: :g_suite_accounts_bulk_upload_template
     get "emburse_cards", to: "events#emburse_card_overview", as: :emburse_cards_overview
     get "cards", to: "events#card_overview", as: :cards_overview
     get "cards/new", to: "stripe_cards#new"

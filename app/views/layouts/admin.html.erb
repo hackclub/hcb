@@ -8,7 +8,7 @@
   <body class="overflow-x-hidden min-h-screen flex flex-col max-w-[100vw]">
     <%# ui.js renders every .tooltipped element's tooltip into this. %>
     <div id="tooltip-container"></div>
-    <a class="skip-to-main" href="#main">Skip to main content</a>
+    <a class="skip-to-main" href="#main" data-turbo="false">Skip to content</a>
     <% title = yield(:title) if content_for?(:title) %>
     <% nav = Admin::Nav.new(page_title: title) %>
 
@@ -66,7 +66,7 @@
 
     <%= render(partial: "admin/flash") %>
 
-    <div id="main" class="flex-1 w-[100vw] overflow-x-auto overflow-y-auto" style="padding: 2rem; margin: 0 auto">
+    <div id="main" tabindex="-1" class="skip-target flex-1 w-[100vw] overflow-x-auto overflow-y-auto" style="padding: 2rem; margin: 0 auto">
       <%= yield %>
     </div>
 
