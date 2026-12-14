@@ -1,0 +1,31 @@
+<% title "Emburse cards" %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>User</th>
+      <th>Organization</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @emburse_cards.each do |card| %>
+      <tr>
+        <td><%= user_mention card.user %></td>
+        <td><%= card.event.name %></td>
+        <td><%= link_to "Show", card %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @emburse_cards, entry_name: "emburse cards" %>
+  </div>
+  <%= paginate @emburse_cards %>
+</div>
+</div>

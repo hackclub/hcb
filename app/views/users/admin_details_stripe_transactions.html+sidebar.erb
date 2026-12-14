@@ -1,0 +1,6 @@
+<%= turbo_frame_tag :admin_details_stripe_transactions do %>
+  <section class="flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Stripe transactions</h3>
+    <%= render "ledgers/ledger", items: @stripe_transactions, show_author: false %>
+  </section>
+<% end %>

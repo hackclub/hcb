@@ -1,11 +1,12 @@
 <% title "Merchant memo check" %>
 
 <div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
-        <th>YellowPages name</th>
-        <th>Real memos (unique)</th>
+      <th>YellowPages name</th>
+      <th>Real memos (unique)</th>
     </tr>
   </thead>
   <tbody>
@@ -17,7 +18,7 @@
         </td>
         <td class="wrap">
           <details>
-            <summary><%= d[:memos].count %> memos</summary>
+            <summary><%= pluralize(d[:memos].count, "memo") %></summary>
             <div class="h6 inline-grid grid-cols-3">
               <% d[:memos].each do |m| %>
                 <p><%= m %></p>
@@ -29,4 +30,12 @@
     <% end %>
   </tbody>
 </table>
+</div>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= page_entries_info @merchants, entry_name: "merchants" %>
+  </div>
+  <%= paginate @merchants %>
+</div>
 </div>
