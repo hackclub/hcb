@@ -22,7 +22,7 @@
     <% end %>>
     <% if can_edit_header %>
       <div class="embedded-display-none flex items-center gap-1 m-3 absolute z-10 top-0 left-0 rounded-lg bg-dark/70 backdrop-blur-sm px-1.5 py-1 text-white shadow-sm" data-header-image-crop-target="actions">
-        <label class="mb-0">
+        <label class="flex mb-0">
           <input
             type="file"
             name="event[donation_header_image]"
@@ -41,7 +41,7 @@
         <% if @has_header_image %>
           <button
             type="button"
-            class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-white/90 hover:text-white hover:bg-white/15 transition-colors pointer select-none tooltipped tooltipped--s bg-transparent border-none"
+            class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-white/90 hover:text-white hover:bg-white/15 transition-colors pointer select-none tooltipped tooltipped--s border-none"
             aria-label="Crop & zoom header image"
             data-action="header-image-crop#start">
             <%= inline_icon "crop", size: 20 %>
