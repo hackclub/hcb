@@ -815,11 +815,13 @@ RSpec.describe EventsController do
         Nokogiri::HTML5(response.body)
       end
 
-      it "tells the organization what its site needs to verify a token" do
+      it "explains the setting in plain words and points to the help article for the rest" do
         field = donation_settings.at_css("input[name='event[config_attributes][donation_redirect_url]']")
 
         expect(field).to be_present
-        expect(field.parent.text).to include("/donations/jwks").and include(event.public_id)
+        expect(field.parent.text).to include("Learn more here")
+        expect(field.parent.text).not_to include("token")
+        expect(field.parent.at_css("a")["href"]).to eq("https://help.hcb.hackclub.com/en/articles/19011795-can-i-send-donors-to-my-own-website-after-they-donate")
       end
 
       it "isn't offered while there's no signing key, since it couldn't do anything" do

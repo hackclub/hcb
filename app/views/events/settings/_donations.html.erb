@@ -81,9 +81,8 @@
               <%= config.label :donation_redirect_url, "Redirect donors to your own page after they donate" %>
               <%= config.url_field :donation_redirect_url, placeholder: "https://example.com/thank-you", class: "w-100 fit", disabled: %>
               <span class="muted block h5 mt-1">
-                Optional, for organizations with their own website. Donors are sent here instead of HCB's thank-you page, with a signed <code>donation_token</code> describing their donation.
-                To trust a token, your site must verify it with the keys at <code><%= jwks_donations_url %></code> and check that its <code>aud</code> is <code><%= event.public_id %></code>.
-                Donors using a donation form embedded on another site aren't redirected.
+                Optional, for organizations with their own website. Donors are sent here instead of HCB's thank-you page.
+                <%= link_to "Learn more here", "https://help.hcb.hackclub.com/en/articles/19011795-can-i-send-donors-to-my-own-website-after-they-donate", target: "_blank", rel: "noopener" %>.
               </span>
             </div>
           <% end %>
