@@ -6,8 +6,8 @@
 
 @media (min-width: 72em) {
   .table-container {
-    // Layouts that already scroll horizontally (admin) opt out by setting
-    // `--table-max-width: none` on an ancestor.
+    // The admin layout opts out by setting `--table-max-width: none` on an
+    // ancestor: its wide tables scroll inside `.table-scroll` instead.
     max-width: var(--table-max-width, calc(100vw - 20rem));
   }
 }
@@ -18,17 +18,44 @@
   min-width: 0;
 }
 
-// A sticky footer strip inside a `.table-container`, for pagination and counts.
+// Scrolls a wide table sideways, so the surrounding `.table-container` doesn't
+// have to. A scroll container would capture the footer's `position: sticky`
+// and stop it sticking to the bottom of the viewport. Also wraps tables outside
+// a `.table-container` in the admin layout, whose `#main` clips sideways
+// overflow.
+.table-container:has(> .table-scroll) {
+  overflow: visible;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+// A footer strip inside a `.table-container`, for pagination and counts. It
+// sticks to the bottom of the viewport while the table runs past it, so it's an
+// opaque floating surface like a menu rather than a tint over the rows.
 .table-footer {
-  background-color: rgba(200, 200, 200, 0.2);
+  background-color: $white;
+  box-shadow: var(--shadow-menu);
   padding: 0 20px;
   border-radius: var(--radius-lg);
   margin: 10px;
   display: flex;
   align-items: center;
   position: sticky;
-  left: 10px;
+  bottom: 10px;
+  z-index: 1;
   min-height: 50px;
+  // On a phone the count and the pagination each take a row, and the
+  // pagination buttons wrap, rather than running off the side of the screen.
+  flex-wrap: wrap;
+  column-gap: 12px;
+
+  nav {
+    flex-wrap: wrap;
+  }
 }
 
 .transaction--fancy {

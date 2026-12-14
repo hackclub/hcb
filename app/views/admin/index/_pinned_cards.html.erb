@@ -1,0 +1,8 @@
+<%# Rendered from the pins cookie; the admin-pins controller reloads the frame when the pins change. %>
+<% pinned_cards = admin_pinned_cards %>
+<%= tag.section class: "card p-0", hidden: pinned_cards.empty?, data: { admin_pins_target: "pinnedSection" } do %>
+  <h3 class="m-0 p-4 pb-1">Pinned</h3>
+  <%= turbo_frame_tag :admin_pinned_cards, target: "_top", data: { admin_pins_target: "pinnedFrame", action: "turbo:frame-load->admin-pins#loaded" } do %>
+    <%= render "admin/index/pinned_grid", cards: pinned_cards if pinned_cards.any? %>
+  <% end %>
+<% end %>

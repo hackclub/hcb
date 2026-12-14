@@ -1,0 +1,115 @@
+<% title "Disbursement ##{@disbursement.id}" %>
+
+<% disbursement = @disbursement %>
+<% transactions = disbursement.transactions_helper %>
+<%= render layout: "admin/review_screen", locals: { record: disbursement } do %>
+  <%= render layout: "admin/review_header", locals: { amount: render_money(disbursement.amount), state_badge: admin_process_state_badge(disbursement) } do %>
+    <% if disbursement.local_hcb_code %>
+      <code class="text-sm muted"><%= disbursement.local_hcb_code.hcb_code %></code>
+      <%= link_to hcb_code_path(disbursement.local_hcb_code), class: "btn btn-small bg-muted flex-shrink-0", data: admin_popover_data_for(disbursement) do %>
+        <%= inline_icon "payment-transfer" %>
+        Transaction
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <%= render layout: "admin/review_card", locals: { title: "Disbursement" } do %>
+      <div class="details m0">
+        <% from = link_to(disbursement.source_event.name, disbursement.source_event, target: "_top") %>
+        <% from += tag.span(" ❄️ frozen", class: "warning bold") if disbursement.source_event.financially_frozen? %>
+        <%= render "admin/review_fact", label: "From", value: from %>
+
+        <% to = link_to(disbursement.destination_event.name, disbursement.destination_event, target: "_top") %>
+        <% to += tag.span(" ❄️ frozen", class: "warning bold") if disbursement.destination_event.financially_frozen? %>
+        <%= render "admin/review_fact", label: "To", value: to %>
+
+        <%= render "admin/review_fact", label: "Memo", value: disbursement.name %>
+        <% requester = user_mention(disbursement.requested_by) %>
+        <% if disbursement.requested_by && !OrganizerPosition.role_at_least?(disbursement.requested_by, disbursement.destination_event, :reader) %>
+          <% requester = safe_join([requester, tag.span(" ⚠️ not a member of #{disbursement.destination_event.name}", class: "warning bold")]) %>
+        <% end %>
+        <%= render "admin/review_fact", label: "Requested by", value: requester %>
+
+        <% fulfiller = disbursement.fulfilled_by ? user_mention(disbursement.fulfilled_by) : tag.span("Nobody yet — this could be you! ✨", class: "muted") %>
+        <%= render "admin/review_fact", label: (disbursement.rejected? ? "Rejected by" : "Fulfilled by"), value: fulfiller %>
+      </div>
+    <% end %>
+
+    <div class="card overflow-visible">
+      <%= render "governance/admin/transfer/approval_attempts/history", transfer: disbursement %>
+    </div>
+
+    <%= render "events/mission_statement", event: disbursement.source_event, label: "From #{disbursement.source_event.name}" %>
+    <%= render "events/mission_statement", event: disbursement.destination_event, label: "To #{disbursement.destination_event.name}" %>
+  </div>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <% can_approve = policy(disbursement).approve? %>
+    <% can_reject = policy(disbursement).reject? %>
+
+    <% if disbursement.rejected? %>
+      <%= render layout: "admin/review_card" do %>
+        <p class="m0">This transfer was rejected — there's nothing to process.</p>
+      <% end %>
+    <% elsif disbursement.pending? %>
+      <% if can_reject %>
+        <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement" %>
+      <% else %>
+        <%= render layout: "admin/review_card" do %>
+          <p class="m0 muted">You don't have permission to reject this transfer.</p>
+        <% end %>
+      <% end %>
+    <% else %>
+      <%= render layout: "admin/review_card", locals: { title: "Approve" } do %>
+        <span class="block text-sm muted leading-snug">
+          This transfer is held for human review.
+          <% if disbursement.scheduled_on.present? %>
+            Once approved, it sends automatically on <%= format_date(disbursement.scheduled_on) %>.
+          <% end %>
+        </span>
+
+        <% if can_approve %>
+          <div class="flex flex-wrap items-center gap-2">
+            <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(disbursement), method: :post, class: "contents", data: { turbo_frame: "_top" }) do %>
+              <%= button_tag "Approve disbursement", name: nil, class: "btn bg-success" %>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="m0 muted">You don't have permission to approve this transfer.</p>
+        <% end %>
+      <% end %>
+
+      <% if can_reject %>
+        <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement" %>
+      <% else %>
+        <%= render layout: "admin/review_card" do %>
+          <p class="m0 muted">You don't have permission to reject this transfer.</p>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+
+  <div class="flex flex-col gap-4 min-w-0 lg:col-span-full">
+    <%= render layout: "admin/review_card", locals: { title: "Source transactions" } do %>
+      <div class="table-scroll">
+        <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_source, canonical_pending_transactions: transactions.pending_source, popovers: true %>
+      </div>
+    <% end %>
+
+    <%= render layout: "admin/review_card", locals: { title: "Destination transactions" } do %>
+      <% if transactions.settled_destination.empty? && transactions.pending_destination.empty? %>
+        <span class="block text-sm muted leading-snug">Not created yet. When they are, they'll use this category:</span>
+
+        <%= form_for(disbursement, url: disbursement_set_transaction_categories_path(disbursement), method: :post, data: { controller: "form" }, html: { class: "m-0" }) do |f| %>
+          <% categories = TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] } %>
+          <%= select_tag f.field_name(:destination_transaction_category_slug), options_for_select(categories, disbursement.destination_transaction_category&.slug), include_blank: "None", data: { action: "change->form#submit" }, class: "m-0" %>
+        <% end %>
+      <% else %>
+        <div class="table-scroll">
+          <%= render "hcb_codes/transactions_table", canonical_transactions: transactions.settled_destination, canonical_pending_transactions: transactions.pending_destination, popovers: true %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

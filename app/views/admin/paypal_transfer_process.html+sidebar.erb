@@ -1,0 +1,82 @@
+<% title "PayPal transfer ##{@paypal_transfer.id}" %>
+
+<% transfer = @paypal_transfer %>
+<% hcb_code = transfer.local_hcb_code %>
+<%= render layout: "admin/review_screen", locals: { record: transfer } do %>
+  <%= render layout: "admin/review_header", locals: { amount: render_money(transfer.amount), state_badge: admin_process_state_badge(transfer), event: transfer.event } do %>
+    <% transaction_popover = admin_popover_data_for(transfer) %>
+    <%= link_to hcb_code_path(transfer.hcb_code), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
+      <%= inline_icon "payment-transfer" %>
+      Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+    <% end %>
+  <% end %>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <%= render layout: "admin/review_card", locals: { title: "Transfer" } do %>
+      <div class="details m0">
+        <% organization = safe_join([link_to(transfer.event.name, transfer.event, target: "_top"), tag.span("balance #{render_money transfer.event.balance_available_v2_cents}", class: "muted")], " · ") %>
+        <%= render "admin/review_fact", label: "Organization", value: organization %>
+        <%= render "admin/review_fact", label: "Payee", value: transfer.recipient_name, copy: transfer.recipient_name %>
+        <%= render "admin/review_fact", label: "PayPal email", value: transfer.recipient_email, copy: transfer.recipient_email %>
+        <%= render "admin/review_fact", label: "Payment for", value: transfer.payment_for %>
+        <%= render "admin/review_fact", label: "Memo", value: transfer.memo %>
+        <%= render "admin/review_fact", label: "Requested", value: format_datetime(transfer.created_at) %>
+
+        <% if transfer.reimbursement_payout_holding.present? %>
+          <% report = transfer.reimbursement_payout_holding.report %>
+          <%= render "admin/review_fact", label: "Reimbursement", value: link_to(report.name, report, target: "_top") %>
+        <% end %>
+
+        <% if transfer.employee_payment.present? %>
+          <%= render "admin/review_fact", label: "Employee", value: transfer.employee_payment.employee.user.name %>
+          <%= render "admin/review_fact", label: "Employee org", value: transfer.employee_payment.employee.event.name %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <div class="card overflow-visible">
+      <%= render "governance/admin/transfer/approval_attempts/history", transfer: transfer %>
+    </div>
+
+    <%= render "events/mission_statement", event: transfer.event %>
+
+    <%= render "admin/review_receipts", hcb_code: %>
+  </div>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <% if transfer.may_mark_approved? %>
+      <%= render layout: "admin/review_card", locals: { title: "Send" } do %>
+        <span class="block text-sm muted leading-snug">
+          HCB doesn't send PayPal transfers programmatically — send it yourself, then record it here.
+        </span>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <%= button_to "💸 Approve and send", approve_paypal_transfer_path(transfer), method: :post, class: "btn bg-success", form_class: "contents",
+                data: { turbo_frame: "_top", turbo_confirm: "Have you manually sent this transfer? HCB doesn't programmatically send PayPal transfers." } %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <% if transfer.may_mark_rejected? %>
+      <%= render "admin/review_reject", url: reject_paypal_transfer_path(transfer) %>
+    <% end %>
+
+    <% if transfer.may_mark_failed? %>
+      <%= render layout: "admin/review_card", locals: { title: "Failed" } do %>
+        <span class="block text-sm muted leading-snug">Use this if PayPal rejected or returned the payment.</span>
+
+        <div>
+          <%= button_to "Mark as failed", mark_failed_paypal_transfer_path(transfer), class: "btn btn--destroy", form_class: "contents", data: { turbo_frame: "_top" } %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <% unless transfer.may_mark_approved? || transfer.may_mark_rejected? || transfer.may_mark_failed? %>
+      <%= render layout: "admin/review_card" do %>
+        <p class="m0">
+          This transfer is <strong><%= transfer.aasm.current_state.to_s.humanize(capitalize: false) %></strong> — there's nothing to process.
+        </p>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>
