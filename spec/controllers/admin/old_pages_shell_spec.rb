@@ -188,6 +188,20 @@ RSpec.describe UsersController, type: :controller do
       expect(user_forms(after, user).map(&:second)).to include(update_admin_transfer_limit_user_path(user))
     end
 
+    it "renders just its frame, with the actions and a red Impersonate, for the admin popover" do
+      with_redesign(true)
+      request.headers["Turbo-Frame"] = "user_admin_#{user.id}"
+
+      get :edit_admin, params: { id: user.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(admin_shell?).to be(false)
+      frame = page.at_css("turbo-frame#user_admin_#{user.id}")
+      expect(frame).to be_present
+      expect(frame.at_css("a.btn.bg-error[href='#{impersonate_user_path(user.id)}']")).to be_present
+      expect(frame.at_css("input[name='user[locked]']")).to be_present
+    end
+
     it "renders your own admin settings in the admin shell, with the pretend toggle" do
       with_redesign(true)
 

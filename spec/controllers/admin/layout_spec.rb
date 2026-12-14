@@ -20,7 +20,7 @@ RSpec.describe AdminController, type: :controller do
       group = page.css("#admin_nav_links > .dock").find { |dock| dock.at_css("[data-nav-group-header]")&.text == "Resources" }
       # Direct links only: the tool sections below them are collapsible <details>.
       resources = group.xpath("./a[contains(@class, 'dock__item')]").map { |a| [a["href"], a.at_css(".dock__item-label").text] }
-      expect(resources).to eq([[flipper_path, "Feature Flags"], [blazer_path, "Blazer"]])
+      expect(resources).to eq([[flipper_path, "Flipper"], [blazer_path, "Blazer"]])
     end
 
     it "loads application.js without the admin bundle, which repeats it" do

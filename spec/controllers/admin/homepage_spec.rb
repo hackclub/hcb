@@ -155,6 +155,9 @@ RSpec.describe AdminController, type: :controller do
       # The signed-in admin's own session may count too.
       expect(controller.instance_variable_get(:@recently_active_users).map(&:first) - [admin]).to eq([alice, bob])
       expect(response.body).to include("Alice Active", "Bob Busy")
+      link = Nokogiri::HTML(response.body).at_css("a[href='#{admin_user_path(alice)}']")
+      expect(link["data-popover-frame-id"]).to eq("user_admin_#{alice.id}")
+      expect(link["data-popover-size"]).to eq("lg")
     end
 
     it "says so when there's no recent activity to show" do

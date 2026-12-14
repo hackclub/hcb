@@ -279,6 +279,11 @@ class UsersController < ApplicationController
     authorize @user
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
+    # The redesign shows permissions beside the settings, rather than in the details frame.
+    @permissions_overview = User::PermissionsOverview.new(user: @user) if admin_sidebar_shell?
+
+    # Admin tables open this in a popover, which only needs its frame.
+    render layout: false if admin_sidebar_shell? && turbo_frame_request?
   end
 
   def audit_log
