@@ -13,11 +13,10 @@
 
 <%= form_with local: true, class: "card filter-form", url: events_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
     <%= render "admin/filters/export", export_count: @events.total_count %>
   </div>
-  <%= render layout: "admin/filters/events", locals: { form: } do %>
-  <% end %>
+  <%= render "admin/filters/events", form: %>
 <% end %>
 
 <details class="card mt-2 group">

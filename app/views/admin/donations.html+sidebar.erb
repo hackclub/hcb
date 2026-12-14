@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: donations_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= form.text_field :ip_address, value: params[:ip_address], placeholder: "IP Address" %>

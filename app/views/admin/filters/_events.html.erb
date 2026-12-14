@@ -1,5 +1,5 @@
 <%# Organization filters, shared by the Organizations and Balances tables. Reads the filter values the controller sets (@transparent, @pending, ...).
-    Render it as a layout: the block adds page-specific cells to the end of the grid. %>
+    Render it as a plain partial, or as a layout whose block adds page-specific cells to the end of the grid. %>
 <%# locals: (form:) %>
 <div class="filter-form__grid">
   <%= render "admin/filters/select", form:, name: :transparent, label: "Transparent",
