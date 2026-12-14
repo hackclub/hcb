@@ -36,6 +36,20 @@ RSpec.describe AdminController, type: :controller do
       end
     end
   end
+
+  describe "#hcb_codes with the sidebar flag" do
+    before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
+
+    it "titles each row's popover with its memo, without summing the code's transactions" do
+      hcb_code = create(:canonical_transaction, memo: "Pizza for the hackathon").local_hcb_code
+      expect_any_instance_of(HcbCode).not_to receive(:pretty_title)
+
+      get :hcb_codes
+
+      link = Nokogiri::HTML(response.body).at_css("a[data-popover-src][href='#{hcb_code_path(hcb_code)}']")
+      expect(link["data-popover-title"]).to eq(hcb_code.memo)
+    end
+  end
 end
 
 [
