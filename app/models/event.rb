@@ -1085,7 +1085,6 @@ class Event < ApplicationRecord
   # charges.
   def merchants
     rows = BreakdownEngine.card_charge_items(self, statuses: nil)
-                          .where.not(card_charges: { merchant_network_id: nil })
                           .group("card_charges.merchant_network_id")
                           .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
                           .pluck("card_charges.merchant_network_id", Arel.sql("COUNT(*)"), Arel.sql("MAX(card_charges.id)"))
