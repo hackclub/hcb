@@ -40,6 +40,13 @@ module Maintenance
   # - it's archived, has sent payments, and linking would change its type (it
   #   can't take the new type, and an archived entity isn't replaced).
   # Each skip is logged with its reason.
+  #
+  # Locks are taken in the order every live path that links or replaces takes
+  # them (LegalEntity#link_tax_legal_entity!): the unmanaged entities first,
+  # then the managed entity, then its payees. Planning needs no locks, so the
+  # plan is made, those locks taken, and the plan made again: if anything it
+  # depends on changed in between (the recipient linked it themselves, say),
+  # the managed entity is skipped.
   class MoveManagedLegalEntityTaxFormsTask < MaintenanceTasks::Task
     include MigratesLegalEntityPayees
 
@@ -59,23 +66,46 @@ module Maintenance
     end
 
     def process(managed_le)
-      # A savepoint, so a failure undoes this entity's changes even inside an
-      # outer transaction.
+      # Committed on its own, so the discards stand whether or not the managed
+      # entity can then be linked. Locks only the managed entity, then the
+      # forms, which is the order linking takes them in too.
       ActiveRecord::Base.transaction(requires_new: true) do
         managed_le.lock!
-
         discard_forms_filed_before_email_change!(managed_le)
-
-        plan = plan_for(managed_le)
-        # Its own savepoint, so a Skip while applying undoes the moves but not
-        # the discards above.
-        ActiveRecord::Base.transaction(requires_new: true) { apply!(managed_le, plan) }
-      rescue Skip => e
-        Rails.logger.info("#{self.class.name}: left managed legal entity #{managed_le.hashid} unlinked: #{e.message}")
       end
+
+      plan = plan_for(managed_le)
+
+      # A savepoint, so a failure undoes this entity's moves even inside an
+      # outer transaction.
+      ActiveRecord::Base.transaction(requires_new: true) do
+        lock_in_link_order!(managed_le, plan)
+
+        raise Skip, "it was linked while this ran" if managed_le.linked_tax_legal_entity?
+        raise Skip, "something it was planned against changed while this ran" unless plan_for(managed_le) == plan
+
+        apply!(managed_le, plan)
+      end
+    rescue Skip => e
+      Rails.logger.info("#{self.class.name}: left managed legal entity #{managed_le.hashid} unlinked: #{e.message}")
     end
 
     private
+
+    # Every row the plan writes to that someone else could be changing, in the
+    # order linking takes them: the recipient's existing entities it moves forms
+    # onto or links to (by id, so two of these never wait on each other), then
+    # the managed entity, then its payees. Each lock reloads its row, so the
+    # plan is then checked against what's committed.
+    def lock_in_link_order!(managed_le, plan)
+      recipient = User.find_by(email: plan.email)
+      existing = plan.moves.map { |_, destination| destination.legal_entity }
+      existing << own_legal_entities(recipient).find_by(entity_type: :person) if plan.moves.any? { |_, destination| destination.kind == :personal }
+
+      existing.compact.uniq.sort_by(&:id).each(&:lock!)
+      managed_le.lock!
+      managed_le.payees.lock.load
+    end
 
     def movable_forms
       Tax::Form.not_discarded.where.not(source: :manual).where.not(tin_hash: nil)

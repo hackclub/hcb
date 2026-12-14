@@ -365,6 +365,60 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
     end
   end
 
+  describe "locking" do
+    # The order LegalEntity#link_tax_legal_entity! (and every live path that
+    # links or replaces) takes them in, so this can't deadlock with a recipient
+    # linking at the same time.
+    it "locks the entity it links to before the managed entity" do
+      personal
+      form_on(managed, :completed, tin_hash: "abc")
+      locked = []
+      allow_any_instance_of(LegalEntity).to receive(:lock!).and_wrap_original do |original, *args|
+        locked << [original.receiver.id, ActiveRecord::Base.connection.open_transactions]
+        original.call(*args)
+      end
+
+      process
+
+      # The first is the managed entity alone, to discard forms, in a
+      # transaction that ends before the entity linked to is locked (at the same
+      # depth, not inside it); then the link, in the order linking takes them.
+      expect(locked.first(3).map(&:first)).to eq([managed.id, personal.id, managed.id])
+      expect(locked[0].last).to eq(locked[1].last)
+      expect(managed.tax_legal_entity).to eq(personal)
+    end
+
+    it "skips a managed entity the recipient linked after it was planned" do
+      personal
+      form = form_on(managed, :completed, tin_hash: "abc")
+      business = create(:legal_entity, :business, users: [recipient], tin_hash: "abc")
+      task = described_class.new
+      allow(task).to receive(:plan_for).and_wrap_original do |original, le|
+        original.call(le).tap { managed.update_columns(tax_legal_entity_id: business.id) unless managed.reload.linked_tax_legal_entity? }
+      end
+
+      task.process(managed)
+
+      expect(managed.reload.tax_legal_entity).to eq(business)
+      expect(form.reload.legal_entity).to eq(managed)
+    end
+
+    it "skips a managed entity whose plan changed before it was locked" do
+      personal
+      form = form_on(managed, :completed, tin_hash: "abc")
+      task = described_class.new
+      planned = 0
+      allow(task).to receive(:plan_for).and_wrap_original do |original, le|
+        original.call(le).tap { form_on(managed, :completed, tin_hash: "abc") if (planned += 1) == 1 }
+      end
+
+      task.process(managed)
+
+      expect(managed.reload.tax_legal_entity).to be_nil
+      expect(form.reload.legal_entity).to eq(managed)
+    end
+  end
+
   describe ".collection" do
     it "includes unlinked managed entities holding a form with a TIN that isn't the organization's" do
       form_on(managed, :completed, tin_hash: "abc")
