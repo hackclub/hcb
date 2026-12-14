@@ -40,9 +40,7 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= pluralize(@count, "bank account") %>
-  </div>
-</div>
+<%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+  <%= pluralize(@count, "bank account") %>
+<% end %>
 </div>

@@ -34,10 +34,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @all_et, entry_name: "emburse transactions" %>
-  </div>
-  <%= paginate @all_et %>
-</div>
+<%= render "admin/table_footer", collection: @all_et, entry_name: "emburse transactions" %>
 </div>

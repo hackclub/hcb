@@ -28,12 +28,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @ach_transfers, entry_name: "ACH transfers" %>
-          </div>
-          <%= paginate @ach_transfers %>
-        </div>
+        <%= render "admin/table_footer", collection: @ach_transfers, entry_name: "ACH transfers" %>
       </div>
     <% else %>
       <%= blankslate "No ACH transfers" %>

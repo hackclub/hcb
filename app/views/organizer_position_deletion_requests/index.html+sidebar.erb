@@ -33,10 +33,5 @@
 <% end %>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @opdrs, entry_name: "deletion requests" %>
-  </div>
-  <%= paginate @opdrs %>
-</div>
+<%= render "admin/table_footer", collection: @opdrs, entry_name: "deletion requests" %>
 </div>

@@ -45,11 +45,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @paypal_transfers, entry_name: "transfers" %>
-  </div>
-  <%= paginate @paypal_transfers %>
-</div>
+<%= render "admin/table_footer", collection: @paypal_transfers, entry_name: "transfers" %>
 
 </div>

@@ -26,12 +26,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @invoices, entry_name: "invoices" %>
-          </div>
-          <%= paginate @invoices %>
-        </div>
+        <%= render "admin/table_footer", collection: @invoices, entry_name: "invoices" %>
       </div>
     <% else %>
       <%= blankslate "No invoices" %>

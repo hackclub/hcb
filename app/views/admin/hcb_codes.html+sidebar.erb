@@ -77,10 +77,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @hcb_codes, entry_name: "HCB codes" %>
-  </div>
-  <%= paginate @hcb_codes %>
-</div>
+<%= render "admin/table_footer", collection: @hcb_codes, entry_name: "HCB codes" %>
 </div>

@@ -125,10 +125,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @events, entry_name: "organizations" %>.
-  </div>
-  <%= paginate @events %>
-</div>
+<%= render layout: "admin/table_footer", locals: { collection: @events, entry_name: "organizations" } do %>.<% end %>
 </div>

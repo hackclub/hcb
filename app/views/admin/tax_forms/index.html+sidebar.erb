@@ -45,10 +45,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @tax_forms, entry_name: "tax forms" %>
-  </div>
-  <%= paginate @tax_forms %>
-</div>
+<%= render "admin/table_footer", collection: @tax_forms, entry_name: "tax forms" %>
 </div>
