@@ -1,0 +1,8 @@
+<%# The frame and two-column grid every admin process screen sits in: facts
+    on the left, actions in the narrower right column. %>
+<%# locals: (record:) %>
+<%= turbo_frame_tag(admin_process_frame_id(record), target: "_top") do %>
+  <div class="fields flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+    <%= yield %>
+  </div>
+<% end %>

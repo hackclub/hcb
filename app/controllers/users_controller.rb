@@ -2,6 +2,15 @@
 
 class UsersController < ApplicationController
   include TurnstileProtection
+  include Admin::SidebarShell
+
+  # A user's admin settings and the admin details frames on it.
+  admin_sidebar_shell only: [
+    :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
+    :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
+    :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts, :admin_details_payments,
+    :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions
+  ]
 
   # Sends a Twilio Verify message to whatever phone number the user typed in —
   # the surface spam signups abused to run up our Twilio bill. The token comes

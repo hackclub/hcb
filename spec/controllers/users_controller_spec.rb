@@ -567,6 +567,50 @@ RSpec.describe UsersController do
       end
     end
   end
+  describe "#edit_payout" do
+    render_views
+
+    before do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      stub_request(:get, /api\.column\.com\/institutions/) # the wire factory's recipient bank is German
+        .to_return(status: 200, body: { country_code: "DE" }.to_json, headers: { "Content-Type" => "application/json" })
+    end
+
+    def report_with_failed_wire_payout(user)
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build(:ach_transfer_payout_method_details))
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, aasm_state: :reimbursed, name: "Train tickets") # paid out by wire below
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled, wire: create(:wire, event: create(:event, :with_positive_balance))).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+      payout_method
+    end
+
+    it "greys out Wise when the new method would be applied to a payout that failed on another rail" do
+      user = create(:user)
+      report_with_failed_wire_payout(user).archive!
+      create_session(user, verified: true)
+
+      get(:edit_payout)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("The failed international wire payout for &quot;Train tickets&quot; can&#39;t be sent again as a Wise transfer.")
+      expect(Nokogiri::HTML(response.body).at_css("input[value='LegalEntity::PayoutMethod::WiseTransfer']")["disabled"]).to eq("disabled")
+    end
+
+    it "keeps Wise available when the new method would not become the default" do
+      user = create(:user)
+      report_with_failed_wire_payout(user)
+      create_session(user, verified: true)
+
+      get(:edit_payout)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("can&#39;t be sent again as a Wise transfer")
+      expect(Nokogiri::HTML(response.body).at_css("input[value='LegalEntity::PayoutMethod::WiseTransfer']")["disabled"]).to be_nil
+    end
+  end
+
   describe "#admin_details_payments" do
     render_views
 

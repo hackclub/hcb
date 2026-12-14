@@ -151,14 +151,31 @@ $(document).keydown(function (e) {
     Object.assign(container.style, { left: `${left}px`, top: `${top}px` })
   }
 
+  // The label, plus a keycap for the trigger's `aria-keyshortcuts`, if any.
+  const fillTooltip = (container, trigger, label) => {
+    container.textContent = label
+    const shortcut = trigger.getAttribute('aria-keyshortcuts')?.trim()
+    if (!shortcut) return
+    const key = document.createElement('kbd')
+    key.className = 'tooltip__key'
+    key.textContent = shortcut
+    container.append(key)
+  }
+
   const showTooltip = trigger => {
     const container = tooltip()
     if (!container) return
+    // local-time puts the full date on a <time>'s `title`; show it in our
+    // tooltip instead of the browser's
+    if (!trigger.hasAttribute('aria-label') && trigger.title) {
+      trigger.setAttribute('aria-label', trigger.title)
+      trigger.removeAttribute('title')
+    }
     const label = trigger.getAttribute('aria-label')?.trim()
     if (!label) return
 
     container.className = 'active'
-    container.textContent = label
+    fillTooltip(container, trigger, label)
 
     // Sync size classes
     ;['tooltipped--lg', 'tooltipped--xl'].forEach(cls => {
@@ -172,7 +189,7 @@ $(document).keydown(function (e) {
     mutationObserver = new MutationObserver(() => {
       const updatedLabel = trigger.getAttribute('aria-label')?.trim()
       if (updatedLabel) {
-        container.textContent = updatedLabel
+        fillTooltip(container, trigger, updatedLabel)
         updateTooltipPosition(trigger)
       }
     })
