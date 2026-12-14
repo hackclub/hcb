@@ -1,9 +1,13 @@
 <% title "Card Designs" %>
 
-<h2 class="flex">
-  <span class="flex-grow">Common Designs</span>
-  <%= link_to "New Design", stripe_card_personalization_design_new_admin_index_path, class: "btn" %>
-</h2>
+<% content_for(:admin_actions) do %>
+  <%= link_to stripe_card_personalization_design_new_admin_index_path, class: "btn bg-primary" do %>
+    <%= inline_icon "plus" %>
+    New design
+  <% end %>
+<% end %>
+
+<h2>Common Designs</h2>
 
 <article class="mixed-grid grid--spacious mt2">
   <% @common_designs.each do |design| %>
