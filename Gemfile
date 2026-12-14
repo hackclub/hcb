@@ -154,6 +154,7 @@ group :test do
   gem "factory_bot_rails" # Test data
   gem "rspec-abq" # Distributes specs across parallel runners in CI
   gem "simplecov", require: false # Code coverage
+  gem "test-prof", "~> 1.7" # Test suite profiling (FactoryProf, EventProf, let_it_be, ...)
   gem "webmock"
 end
 
