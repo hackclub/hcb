@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "action_policy/testing"
+
 # Helpers for "who can do what" specs.
 #
 # 1. rule_matrix (policy specs) says who passes a policy rule, on the web and
@@ -67,8 +69,18 @@ module AuthorizationMatrix
       end
     end
 
+    # Another org that `user` manages (none for nil), for rules that span two orgs.
+    def authz_managed_org(user, **attributes)
+      create(:event, **attributes).tap { |event| authz_accept(create(:organizer_position, event:, user:, role: :manager)) if user }
+    end
+
+    # A member who has accepted their invite, as real members have.
     def authz_position_user(event, role)
-      create(:organizer_position, event:, role:).user
+      authz_accept(create(:organizer_position, event:, role:)).user
+    end
+
+    def authz_accept(position)
+      position.tap { it.organizer_position_invite&.update!(accepted_at: Time.current) }
     end
 
     # Signs `user` in for web request specs. Does nothing for nil (signed out).
@@ -90,6 +102,26 @@ module AuthorizationMatrix
     # What v4 controllers hand to policies (see Api::V4::ApplicationController#pundit_user).
     def authz_v4_context(user, scopes: "read write")
       user && ApiAdminContext.new(user, create(:api_token, user:, scopes:))
+    end
+
+    # Asks `rule` of the policy under test, as `user` on `surface`. Pundit
+    # policies get a user or ApiAdminContext; Authz policies get user: and api:.
+    def authz_rule_result(rule, record, user, surface:, v4_scopes:)
+      if described_class < ActionPolicy::Base
+        api = Authz::ApiAccess.new(token: user && create(:api_token, user:, scopes: v4_scopes), resource: nil) if surface == :v4
+        described_class.new(record, user:, api:).apply(rule)
+      else
+        context = surface == :v4 ? authz_v4_context(user, scopes: v4_scopes) : user
+        described_class.new(context, record).public_send(rule)
+      end
+    end
+
+    # The [rule, record] pairs either gem checked while the block ran.
+    def authz_checks(&)
+      AuthorizationMatrix::PunditTracker.calls.clear
+      ActionPolicy::Testing::AuthorizeTracker.tracking(&)
+      AuthorizationMatrix::PunditTracker.calls.dup +
+        ActionPolicy::Testing::AuthorizeTracker.calls.map { [it.rule, it.policy.record] }
     end
 
     # What happened to the last request: :allowed, :denied or :not_found.
@@ -123,7 +155,8 @@ module AuthorizationMatrix
     # The web context is the user; the v4 context is what v4 controllers pass,
     # a user wrapped with a token scoped `v4_scopes`.
     #
-    # record:  ->(event) { ... } builds the record the rule is asked about
+    # record:  ->(event) { ... } or ->(event, user) { ... } builds the record
+    #          the rule is asked about
     # web:     personas who pass on the web (leave out to skip the web)
     # v4:      personas who pass in v4 (leave out to skip v4)
     # pending: { persona => "ticket: why this row is wrong today" }, on every surface
@@ -142,8 +175,8 @@ module AuthorizationMatrix
 
             event = org ? instance_exec(&org) : authz_org
             user = authz_user(persona, event)
-            context = surface == :v4 ? authz_v4_context(user, scopes: v4_scopes) : user
-            result = described_class.new(context, instance_exec(event, &record)).public_send(rule)
+            built = record.arity == 2 ? instance_exec(event, user, &record) : instance_exec(event, &record)
+            result = authz_rule_result(rule, built, user, surface:, v4_scopes:)
 
             expect(result).to (passes ? be_truthy : be_falsey), "expected #{rule} to #{passes ? "allow" : "deny"} #{persona} on #{surface}, got #{result.inspect}"
           end
@@ -160,7 +193,10 @@ module AuthorizationMatrix
     # not_found:    personas expected to get a 404 instead of a denial
     # pending:      { persona => "ticket: why this row is wrong today" }
     # denied_flash: the controller's own refusal message, if it has one
-    def role_matrix(interface:, allowed:, not_found: [], pending: {}, personas: PERSONAS, org: nil, denied_flash: nil, &request)
+    # authorizes:   ->(event) { [:rule?, record] }, run after the request: the
+    #               request must have checked that rule on that record (with
+    #               either gem), so a page that checks the wrong thing fails
+    def role_matrix(interface:, allowed:, not_found: [], pending: {}, personas: PERSONAS, org: nil, denied_flash: nil, authorizes: nil, &request)
       authz_check_personas!(allowed + not_found + pending.keys + personas)
 
       personas.each do |persona|
@@ -177,10 +213,17 @@ module AuthorizationMatrix
           event = org ? instance_exec(&org) : authz_org
           user = authz_user(persona, event)
           authz_sign_in(user) if interface == :web
-          instance_exec(user, event, &request)
+          checks = authz_checks { instance_exec(user, event, &request) }
 
           outcome = authz_outcome(interface, denied_flash:)
           expect(outcome).to eq(expected), "expected #{persona} to be #{expected}, got #{outcome} (HTTP #{response.status})"
+
+          if authorizes && user && expected != :not_found
+            rule, target = instance_exec(event, &authorizes)
+            checked = checks.any? { |r, record| r == rule && (target.is_a?(Module) ? record.is_a?(target) : record == target) }
+            name = ->(record) { record.is_a?(Module) ? record.name : "#{record.class}##{record.try(:id)}" }
+            expect(checked).to be(true), "expected the request to check #{rule} on #{name.call(target)}, it checked #{checks.map { |r, record| "#{r} on #{name.call(record)}" }}"
+          end
         end
       end
     end
@@ -193,6 +236,20 @@ module AuthorizationMatrix
     end
   end
 end
+
+module AuthorizationMatrix
+  # Records Pundit's `authorize` calls, like Action Policy's AuthorizeTracker.
+  module PunditTracker
+    def self.calls = Thread.current[:authz_pundit_calls] ||= []
+
+    def authorize(record, query:, policy_class:)
+      PunditTracker.calls << [query.to_sym, record.is_a?(Array) ? record.last : record]
+      super
+    end
+  end
+end
+
+Pundit::Context.prepend(AuthorizationMatrix::PunditTracker)
 
 RSpec.configure do |config|
   %i[request policy].each do |type|
