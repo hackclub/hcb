@@ -402,6 +402,10 @@ class EventsController < ApplicationController
           @event.plan.mark_inactive!(plan_param) # deactivate old plan and replace it
         end
 
+        # The autosave caller (inline header crop) does not edit
+        # `description`, so returning early skips the NewMissionStatement prompt
+        # and flash redirect intentionally.
+        return head :no_content if params[:autosave] == "true"
 
         if @event.description_previously_changed? && @event.description.present?
           announcement = Announcement::Templates::NewMissionStatement.new(
@@ -423,6 +427,8 @@ class EventsController < ApplicationController
         else
           redirect_back_or_to edit_event_path(@event.slug)
         end
+      elsif params[:autosave] == "true"
+        render json: { errors: @event.errors.full_messages }, status: :unprocessable_content
       else
         # Only the donation settings forms submit a `tab`. Anything else,
         # including a tab this user or organization can't use (see
@@ -1581,6 +1587,9 @@ class EventsController < ApplicationController
       :holiday_features,
       :public_message,
       :donation_header_image,
+      :donation_header_image_focal_x,
+      :donation_header_image_focal_y,
+      :donation_header_image_zoom,
       :logo,
       :website,
       :background_image,
@@ -1607,6 +1616,7 @@ class EventsController < ApplicationController
           :id,
           :anonymous_donations,
           :cover_donation_fees,
+          :donation_redirect_url,
           :contact_email,
           :generate_monthly_announcement,
           :subevent_plan,
@@ -1656,6 +1666,9 @@ class EventsController < ApplicationController
       :holiday_features,
       :public_message,
       :donation_header_image,
+      :donation_header_image_focal_x,
+      :donation_header_image_focal_y,
+      :donation_header_image_zoom,
       :logo,
       :website,
       :background_image,
@@ -1678,6 +1691,7 @@ class EventsController < ApplicationController
         :id,
         :anonymous_donations,
         :cover_donation_fees,
+        :donation_redirect_url,
         :contact_email,
         :generate_monthly_announcement
       ]

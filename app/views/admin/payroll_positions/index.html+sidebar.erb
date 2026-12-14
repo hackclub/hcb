@@ -1,0 +1,51 @@
+<% title "Contractors" %>
+
+<%= form_with local: true, class: "card filter-form", url: admin_payroll_positions_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= form.select :state, Payroll::Position.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th class="w-32">Date</th>
+      <th>Organization</th>
+      <th>Contractor</th>
+      <th>Title</th>
+      <th class="w-32 text-right">Rate</th>
+      <th class="w-32">Period</th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @positions.each do |position| %>
+      <tr class="<%= "shade-yellow" if position.under_review? %>">
+        <td><%= position.created_at.strftime("%Y-%m-%d") %></td>
+        <td><%= link_to position.event.name, position.event %></td>
+        <td>
+          <%= position.payee.display_name %>
+          <div class="muted h5"><%= position.payee.email %></div>
+        </td>
+        <td class="wrap"><%= position.title %></td>
+        <td class="text-right"><%= position.rate.format %></td>
+        <td><%= position.period_label %></td>
+        <td><%= position.under_review? ? admin_status_badge("Under review", "warning") : admin_status_badge(position.status_text, position.status_color) %></td>
+        <td>
+          <%= link_to position.under_review? ? "Review" : "View", payroll_position_path(position), data: admin_popovers_enabled? ? contractor_popover_data(position) : { turbo: false } %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @positions, entry_name: "contractors" %>
+</div>
