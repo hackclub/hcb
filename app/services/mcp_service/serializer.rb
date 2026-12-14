@@ -43,6 +43,22 @@ module McpService
       }
     end
 
+    def transfer(disbursement)
+      hcb_code = disbursement.local_hcb_code
+
+      {
+        id: disbursement.public_id,
+        status: disbursement.v4_api_state,
+        amount_cents: disbursement.amount,
+        amount: money(disbursement.amount),
+        memo: disbursement.name,
+        from_organization: { id: disbursement.source_event.public_id, name: disbursement.source_event.name },
+        to_organization: { id: disbursement.destination_event.public_id, name: disbursement.destination_event.name },
+        transaction_id: hcb_code.public_id,
+        url: url_helpers.hcb_code_url(hcb_code)
+      }
+    end
+
     def receipt(receipt)
       {
         id: receipt.public_id,
