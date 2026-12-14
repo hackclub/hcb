@@ -42,6 +42,13 @@ RSpec.describe AdminController, type: :controller do
       expect(home["aria-current"]).to eq("page")
     end
 
+    it "doesn't mark Home as the current page elsewhere" do
+      get :events
+
+      home = Nokogiri::HTML(response.body).at_css("a[href='/admin/home']")
+      expect(home["aria-current"]).to eq("false")
+    end
+
     it "totals raised and spent over the last 30 days" do
       event = create(:event)
       [12_00, -5_00, 3_00].each do |amount_cents|
@@ -82,10 +89,17 @@ RSpec.describe AdminController, type: :controller do
       expect(page.at_css("a[href='#{bank_accounts_path}']")).to be_present
     end
 
-    it "points See all at everyone's activity" do
-      get :index
+    [nil, "myself", "everyone"].each do |saved|
+      it "links See all to everyone's activity without changing the saved feed (#{saved.inspect})" do
+        request.cookies[:admin_activities] = saved if saved
 
-      expect(Nokogiri::HTML(response.body).at_css("form[action='#{toggle_admin_activities_path}']")).to be_present
+        get :index
+
+        html = Nokogiri::HTML(response.body)
+        expect(html.at_css("a[href='#{my_activities_path(scope: "everyone")}']")).to be_present
+        expect(html.at_css("form[action='#{toggle_admin_activities_path}']")).to be_nil
+        expect(response.cookies["admin_activities"]).to be_nil
+      end
     end
 
     it "renders recent activity, skipping activities whose record was deleted" do
@@ -98,6 +112,9 @@ RSpec.describe AdminController, type: :controller do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Orpheus Hacks")
+      renderable = PublicActivity::Activity.where.not(id: orphan.id).count
+      expect(renderable).to be < 8
+      expect(Nokogiri::HTML(response.body).css("ul.comments > li").size).to eq(renderable)
     end
   end
 end
