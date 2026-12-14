@@ -14,7 +14,6 @@ module McpService
         Filter by memo text, date range, or transactions that are missing a receipt.
         Page through results with `offset`.
       DESCRIPTION
-      required_scope "ledgers:read"
       input_schema(
         properties: {
           organization_id: { type: "string", description: "The organization's ID (org_...) or slug, from list_organizations." },

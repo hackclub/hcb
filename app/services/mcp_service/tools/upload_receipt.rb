@@ -12,7 +12,6 @@ module McpService
         With a transaction_id it's attached to that transaction; without one it goes to your Receipt Bin,
         where HCB will try to match it to a transaction automatically.
       DESCRIPTION
-      required_scope "receipts:write"
       input_schema(
         properties: {
           file_base64: { type: "string", description: "The file's contents, base64-encoded. A data: URL is also accepted." },

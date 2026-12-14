@@ -5,14 +5,14 @@ require "rails_helper"
 RSpec.describe "MCP server", type: :request do
   let(:user) { create(:user) }
   let(:event) { create(:event, name: "Hack Club HQ") }
-  let(:token) { create(:api_token, user:) }
+  let(:token) { create(:api_token, user:, scopes: "mcp") }
 
   before { create(:organizer_position, user:, event:) }
 
   def mcp(method, params = {}, token: self.token)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
     headers["Authorization"] = "Bearer #{token.token}" if token
-    post("/api/v4/mcp", params: { jsonrpc: "2.0", id: 1, method:, params: }.to_json, headers:)
+    post("/mcp", params: { jsonrpc: "2.0", id: 1, method:, params: }.to_json, headers:)
     response.parsed_body
   end
 
@@ -30,11 +30,31 @@ RSpec.describe "MCP server", type: :request do
     hcb_code
   end
 
-  it "requires a token" do
+  it "requires a token, and says where to get one" do
     mcp("tools/list", token: nil)
 
     expect(response).to have_http_status(:unauthorized)
-    expect(response.headers["WWW-Authenticate"]).to start_with("Bearer")
+    expect(response.headers["WWW-Authenticate"]).to include('resource_metadata="http://www.example.com/.well-known/oauth-protected-resource/mcp"', 'scope="mcp"')
+  end
+
+  it "refuses tokens without the mcp scope, like the v4 API's" do
+    mcp("tools/list", token: create(:api_token, user:, scopes: "read write"))
+
+    expect(response).to have_http_status(:unauthorized)
+  end
+
+  it "refuses tokens of locked users" do
+    user.lock!
+
+    mcp("tools/list")
+
+    expect(response).to have_http_status(:unauthorized)
+  end
+
+  it "isn't usable on the v4 API" do
+    get "/api/v4/user", headers: { "Authorization" => "Bearer #{token.token}" }
+
+    expect(response).to have_http_status(:unauthorized)
   end
 
   it "initializes" do
@@ -102,14 +122,6 @@ RSpec.describe "MCP server", type: :request do
 
       expect(result["isError"]).to be(true)
       expect(result.dig("content", 0, "text")).to include("permission")
-    end
-
-    it "refuses restricted tokens without the ledgers:read scope" do
-      restricted = create(:api_token, user:, scopes: "restricted receipts:write")
-
-      result = call_tool("list_transactions", { organization_id: event.public_id }, token: restricted)
-
-      expect(result["isError"]).to be(true)
     end
   end
 

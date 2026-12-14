@@ -9,20 +9,43 @@
 %>
 <% @hide_footer = true %>
 
-<h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
+<% if @pre_auth.client.uid == McpService::OauthApplication::UID %>
+  <%# Every MCP client shares this application, so say where the user is being sent back to instead of naming an app %>
+  <% redirect_host = URI.parse(@pre_auth.redirect_uri).host %>
+  <% local_app = redirect_host.in?(McpService::OauthApplication::LOOPBACK_HOSTS) %>
 
-<section class="mb-2 p-3">
-  <div class="flex items-start">
-    <span class="muted mr2"><%= inline_icon "private-outline" %></span>
-    <p class="mt0"><%= @pre_auth.client.name %> is a trusted app created by HCB.</p>
-  </div>
+  <h2 class="border-none center regular mt5 mb2">Connect an AI app to your HCB account?</h2>
 
-  <div class="flex items-start">
-    <span class="muted mr2"><%= inline_icon "important" %></span>
+  <section class="mb-2 p-3">
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+      <p class="mt0">It will be able to see your organizations' transactions and upload receipts.</p>
+    </div>
 
-    <p class="mt0"><%= @pre_auth.client.name %> will have full access to your organization funds.</p>
-  </div>
-</section>
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "private-outline" %></span>
+      <p class="mt0">
+        You'll be sent back to <strong><%= local_app ? "an app on this computer" : redirect_host %></strong>.
+        Only connect if you started this there.
+      </p>
+    </div>
+  </section>
+<% else %>
+  <h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
+
+  <section class="mb-2 p-3">
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "private-outline" %></span>
+      <p class="mt0"><%= @pre_auth.client.name %> is a trusted app created by HCB.</p>
+    </div>
+
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+
+      <p class="mt0"><%= @pre_auth.client.name %> will have full access to your organization funds.</p>
+    </div>
+  </section>
+<% end %>
 
 <div class="flex flex-col gap-2 px-3">
   <%= button_to "Cancel", oauth_authorization_path, method: :delete, class: "w-full btn bg-muted", params: {

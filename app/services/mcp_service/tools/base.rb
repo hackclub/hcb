@@ -2,23 +2,13 @@
 
 module McpService
   module Tools
-    # Every HCB tool goes through here: it checks the token's scope, runs the
-    # tool, and turns the errors a tool is expected to hit (not found, not
+    # Every HCB tool goes through here: it runs the tool and turns the errors a tool is expected to hit (not found, not
     # allowed, invalid input) into an MCP tool error the model can read and
     # act on, instead of a JSON-RPC internal error.
     class Base < MCP::Tool
       class << self
-        def required_scope(value = nil)
-          return @required_scope if value.nil?
-
-          @required_scope = value
-        end
-
         def call(server_context:, **arguments)
-          context = server_context[:hcb]
-          context.require_scope!(required_scope) if required_scope
-
-          result = perform(context, **arguments)
+          result = perform(server_context[:hcb], **arguments)
           MCP::Tool::Response.new([{ type: "text", text: result.to_json }], structured_content: result)
         rescue ActiveRecord::RecordNotFound
           error_response("Not found. Check the ID and that you have access to it.")

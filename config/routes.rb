@@ -9,6 +9,14 @@ Rails.application.routes.draw do
   post Rails.configuration.constants[:csp_violation_report_path], to: "csp_violation_reports#create"
   get "/my_ip", to: "admin#my_ip"
 
+  # Model Context Protocol server: see McpService::Server and McpOauthController.
+  # These sit above the events routes, which would otherwise take /mcp as a slug.
+  match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
+  post "mcp/oauth/register", to: "mcp_oauth#register", as: :mcp_oauth_register
+  get ".well-known/oauth-protected-resource/mcp", to: "mcp_oauth#protected_resource", as: :mcp_protected_resource_metadata
+  get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"
+  get ".well-known/oauth-authorization-server", to: "mcp_oauth#authorization_server"
+
   constraints AdminConstraint do
     mount Sidekiq::Web => "/sidekiq"
     mount MaintenanceTasks::Engine, at: "/maintenance_tasks"
@@ -853,9 +861,6 @@ Rails.application.routes.draw do
         resources :comments, only: [:index, :create, :update, :destroy]
 
         get "stripe_terminal_connection_token", to: "stripe_terminal#connection_token"
-
-        # Model Context Protocol server (Streamable HTTP): see McpService::Server
-        match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
 
         match "*path" => "application#not_found", via: [:get, :post]
       end

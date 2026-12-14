@@ -9,7 +9,6 @@ module McpService
       tool_name "list_missing_receipts"
       title "List card charges missing receipts"
       description "Lists your own card charges, across all your organizations, that still need a receipt, newest first. Upload one with upload_receipt."
-      required_scope "ledgers:read"
       input_schema(
         properties: {
           limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "How many to return (default #{DEFAULT_LIMIT})." },

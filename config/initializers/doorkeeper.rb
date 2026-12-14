@@ -191,7 +191,8 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write"
+  # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -234,7 +235,9 @@ Doorkeeper.configure do
   #
   # force_ssl_in_redirect_uri !Rails.env.development?
   #
-  force_ssl_in_redirect_uri { |uri| uri.host != "localhost" }
+  # Loopback addresses are allowed over http too: MCP clients such as Claude
+  # Code sign in through a local callback server (RFC 8252).
+  force_ssl_in_redirect_uri { |uri| !uri.host.in?(%w[localhost 127.0.0.1 [::1]]) }
 
   # Specify what redirect URI's you want to block during Application creation.
   # Any redirect URI is allowed by default.
@@ -411,13 +414,21 @@ Doorkeeper.configure do
   # token itself isn't revoked, so a refresh token that outlived `User#lock!`
   # could keep minting access tokens for a locked user. Refuse those outright.
   before_successful_authorization do |controller, _context|
-    next unless controller.params[:grant_type] == "refresh_token"
+    case controller.params[:grant_type]
+    when "refresh_token"
+      refresh_token = controller.params[:refresh_token]
+      next if refresh_token.blank?
 
-    refresh_token = controller.params[:refresh_token]
-    next if refresh_token.blank?
-
-    if ApiToken.by_refresh_token(refresh_token)&.user&.locked?
-      raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      if ApiToken.by_refresh_token(refresh_token)&.user&.locked?
+        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      end
+    when "authorization_code"
+      # Every MCP client shares one public application (McpService::OauthApplication),
+      # so each code must be bound with PKCE to the client that asked for it.
+      grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
+      if grant&.scopes&.include?("mcp") && grant.code_challenge.blank?
+        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      end
     end
   end
 
@@ -487,3 +498,12 @@ Doorkeeper.configure do
   #
   # realm "Doorkeeper"
 end
+
+# RFC 8252 7.3: a loopback callback may use any port, since native apps listen
+# on whichever port is free. Doorkeeper does this for loopback IP addresses but
+# not for "localhost", which MCP clients such as Claude Code use.
+Doorkeeper::OAuth::Helpers::URIChecker.singleton_class.prepend(Module.new do
+  def loopback_uri?(uri)
+    uri.host == "localhost" || super
+  end
+end)

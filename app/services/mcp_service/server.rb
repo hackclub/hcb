@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module McpService
-  # HCB's MCP server (https://modelcontextprotocol.io), served at /api/v4/mcp by
-  # Api::V4::McpController. A new server is built for each request so that the
+  # HCB's MCP server (https://modelcontextprotocol.io), served at /mcp by
+  # McpController. A new server is built for each request so that the
   # tools act as the request's user.
   module Server
     TOOLS = [

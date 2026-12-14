@@ -6,7 +6,6 @@ module McpService
       tool_name "list_organizations"
       title "List organizations"
       description "Lists the HCB organizations you're a member of, with your role and each organization's available balance. Use an organization's `id` or `slug` with the other tools."
-      required_scope "organizations:read"
       input_schema(properties: {})
       annotations(read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false)
 

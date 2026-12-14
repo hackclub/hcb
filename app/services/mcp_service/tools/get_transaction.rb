@@ -6,7 +6,6 @@ module McpService
       tool_name "get_transaction"
       title "Get transaction"
       description "Gets one transaction by its ID (txn_...), including the receipts attached to it."
-      required_scope "ledgers:read"
       input_schema(
         properties: {
           transaction_id: { type: "string", description: "The transaction's ID (txn_...)." }
@@ -25,12 +24,9 @@ module McpService
           item = hcb_code.ledger_item
           raise ActiveRecord::RecordNotFound if item.nil?
 
-          result = Serializer.transaction(item)
-          # Receipts are behind their own scope in the v4 API, so keep them there.
-          if context.scope?("receipts:read")
-            result[:receipts] = item.receipts.with_attached_file.map { |receipt| Serializer.receipt(receipt) }
-          end
-          result
+          Serializer.transaction(item).merge(
+            receipts: item.receipts.with_attached_file.map { |receipt| Serializer.receipt(receipt) }
+          )
         end
 
       end
