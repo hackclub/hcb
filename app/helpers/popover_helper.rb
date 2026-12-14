@@ -117,13 +117,11 @@ module PopoverHelper
     )
   end
 
-  # The admin "Process" screens. Each one renders itself as a bare turbo frame
-  # when requested inside the popover (see `render(layout: !turbo_frame_request?)`),
-  # and still works as a full page — which is what the popover's pop-out link
-  # goes to.
   # Each transfer type an admin can review in a popover: what to call it, and
-  # the route helper for its process screen. Add a type here to give its table
-  # rows a Process popover.
+  # the route helper for its "Process" screen. Add a type here to give its
+  # table rows a Process popover. Each screen renders itself as a bare turbo
+  # frame inside the popover (see `Admin::ReviewRedirect#render_process_screen`)
+  # and still works as a full page, which is what the pop-out link goes to.
   ADMIN_PROCESS_SCREENS = {
     "AchTransfer"    => { label: "ACH transfer", path: :ach_start_approval_admin_path },
     "Wire"           => { label: "Wire", path: :wire_process_admin_path },
