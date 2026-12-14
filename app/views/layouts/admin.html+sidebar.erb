@@ -130,7 +130,8 @@
         <%# Tables scroll sideways inside `.table-scroll`, so they don't need the viewport cap.
             Clip rather than scroll here: a scroll container would stop `.table-footer`
             sticking to the bottom of the viewport. %>
-        <div id="main" tabindex="-1" class="skip-target tables--row-hover p-4 md:p-7 w-full overflow-x-clip space-y-4 [--table-max-width:none]">
+        <%# admin-table-scrollbar keeps each wide table's sideways scrollbar on screen. %>
+        <div id="main" tabindex="-1" class="skip-target tables--row-hover p-4 md:p-7 w-full overflow-x-clip space-y-4 [--table-max-width:none]" data-controller="admin-table-scrollbar">
           <% if title.present? || content_for?(:admin_actions) %>
             <%# Actions wrap under the title on narrow screens rather than squeezing. %>
             <div class="flex flex-wrap w-full mb-2 items-center gap-2 [&>.btn]:whitespace-nowrap">
