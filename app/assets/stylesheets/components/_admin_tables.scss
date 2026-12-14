@@ -217,8 +217,8 @@ $admin-row-shades: (
     }
   }
 
-  // Pinned actions column, once any row has an action in it.
-  .table--sticky-actions:has(> tbody > tr > td:last-child:not([colspan]) > *) {
+  // Pinned actions column (hidden above when no row has an action).
+  .table--sticky-actions {
     > thead > tr > th:last-child,
     > tbody > tr > td:last-child:not([colspan]) {
       position: sticky;

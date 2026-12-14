@@ -60,7 +60,7 @@
           <% elsif g_suite.dkim_key.nil? %>
             <%= link_to("DKIM", google_workspace_process_admin_path(g_suite), class: "btn", data: admin_process_popover_data(g_suite)) %>
           <% else %>
-            <%= pop_icon_to "external", google_workspace_process_admin_path(g_suite), "aria-label": "View", target: "_blank", data: admin_process_popover_data(g_suite) %>
+            <%= admin_view_icon google_workspace_process_admin_path(g_suite), data: admin_process_popover_data(g_suite) %>
           <% end %>
         </td>
       </tr>

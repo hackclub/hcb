@@ -251,7 +251,7 @@ RSpec.describe PopoverHelper, type: :helper do
       data = helper.ledger_audit_popover_data(audit)
 
       expect(data[:popover_src]).to eq(admin_ledger_audit_path(3))
-      expect(data[:popover_frame_id]).to eq("ledger_audit_3")
+      expect(data[:popover_frame_id]).to eq("admin_ledger_audit_3")
       expect(data[:popover_title]).to eq("Ledger audit · Week of Nov 16")
     end
   end
@@ -263,7 +263,7 @@ RSpec.describe PopoverHelper, type: :helper do
       data = helper.common_document_popover_data(document)
 
       expect(data[:popover_src]).to eq(document_path(document, frame: true))
-      expect(data[:popover_frame_id]).to eq("document_#{document.id}")
+      expect(data[:popover_frame_id]).to eq("document_14")
       expect(data[:popover_external_link]).to eq(document_path(document))
     end
   end

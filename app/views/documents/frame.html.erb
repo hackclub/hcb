@@ -1,6 +1,6 @@
 <%# A shared document in the common documents popover (PopoverHelper#common_document_popover_data). %>
 <% document = @document %>
-<%= turbo_frame_tag "document_#{document.id}", target: "_top" do %>
+<%= turbo_frame_tag dom_id(document), target: "_top" do %>
   <div class="space-y-4">
     <% if document.archived? %>
       <p class="m0 text-sm muted">
@@ -9,17 +9,7 @@
     <% end %>
 
     <div class="flex flex-wrap gap-2">
-      <%= link_to document_download_path(document), target: :_blank, class: "btn btn-small m0" do %>
-        <%= inline_icon "download", size: 20 %>
-        Download
-      <% end %>
-      <%= link_to "Edit", edit_document_path(document), class: "btn btn-small bg-info m0" %>
-      <% if document.archived? %>
-        <%= link_to "Unarchive", document_toggle_path(document), data: { turbo_method: :post, turbo_confirm: "This will unarchive the document. Are you sure?" }, class: "btn btn-small bg-muted m0" %>
-      <% else %>
-        <%= link_to "Archive", document_toggle_path(document), data: { turbo_method: :post, turbo_confirm: "This will archive the document. Are you sure?", turbo_confirm_danger: true }, class: "btn btn-small bg-muted m0" %>
-      <% end %>
-      <%= link_to "Destroy", document, data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "btn btn-small btn--destroy m0" %>
+      <%= render "documents/admin_actions", document:, small: true %>
     </div>
 
     <div class="card flex items-center justify-center w-fit m0">
@@ -27,24 +17,13 @@
     </div>
 
     <section class="card flex flex-col gap-3.5 overflow-visible">
-      <div class="details m0">
-        <%= render "admin/review_fact", label: "Added by", value: user_mention(document.user) %>
-        <%= render "admin/review_fact", label: "Category", value: document.category.humanize %>
-        <%= render "admin/review_fact", label: "Added", value: format_datetime(document.created_at) %>
-      </div>
+      <%= render "documents/admin_facts", document: %>
     </section>
 
     <section class="card flex flex-col gap-3.5 overflow-visible">
       <h3 class="eyebrow m-0">Download history</h3>
       <% if @downloads.any? %>
-        <ul class="list-reset m0 flex flex-col gap-2 text-sm">
-          <% @downloads.each do |download| %>
-            <li class="flex items-center justify-between gap-2">
-              <%= user_mention download.user %>
-              <span class="muted"><%= format_datetime download.created_at %></span>
-            </li>
-          <% end %>
-        </ul>
+        <%= render "documents/download_list", downloads: @downloads %>
         <% if @downloads.total_pages > 1 %>
           <%= link_to "See all downloads", document_path(document), class: "text-sm" %>
         <% end %>

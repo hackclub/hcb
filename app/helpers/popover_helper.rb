@@ -204,9 +204,9 @@ module PopoverHelper
   def ledger_audit_popover_data(ledger_audit)
     path = admin_ledger_audit_path(ledger_audit)
     popover_data(
-      title: "Ledger audit · #{ledger_audit.start.beginning_of_week.strftime("Week of %b %-d")}",
+      title: "Ledger audit · #{ledger_audit.week_label}",
       src: path,
-      frame_id: "ledger_audit_#{ledger_audit.id}",
+      frame_id: dom_id(ledger_audit),
       state_url: path,
       external_link: path,
       size: "lg"
@@ -220,7 +220,7 @@ module PopoverHelper
       subtitle: opdr.event.name,
       subtitle_url: event_path(opdr.event),
       src: path,
-      frame_id: "organizer_position_deletion_request_#{opdr.id}",
+      frame_id: dom_id(opdr),
       state_url: path,
       external_link: path
     )
@@ -231,7 +231,7 @@ module PopoverHelper
     popover_data(
       title: document.name,
       src: document_path(document, frame: true),
-      frame_id: "document_#{document.id}",
+      frame_id: dom_id(document),
       state_url: document_path(document),
       external_link: document_path(document)
     )

@@ -34,7 +34,7 @@
         <td>
           <div class="flex items-center justify-end gap-1">
             <%= link_to "Airtable", airtable_application_path(application), target: "_blank" %>
-            <%= pop_icon_to "external", submission_application_path(application), "aria-label": "View", target: "_blank" %>
+            <%= admin_view_icon submission_application_path(application) %>
           </div>
         </td>
       </tr>
