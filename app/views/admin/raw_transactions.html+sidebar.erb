@@ -1,7 +1,7 @@
 <% title "Raw Transactions" %>
 
 <% content_for(:admin_actions) do %>
-  <%= link_to "New Raw Transaction", raw_transaction_new_admin_index_path, class: "btn bg-primary" %>
+  <%= link_to "New raw transaction", raw_transaction_new_admin_index_path, class: "btn bg-primary" %>
 <% end %>
 
 <%= form_with local: true, class: "card filter-form", url: raw_transactions_admin_index_path, method: :get do |form| %>
@@ -20,7 +20,6 @@
       <th>Date</th>
       <th>Memo</th>
       <th class="text-right">Amount</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -31,8 +30,6 @@
         <td><%= rt.date_posted %></td>
         <td><%= rt.memo %></td>
         <td class="text-right"><%= rt.amount %></td>
-        <td>
-        </td>
       </tr>
     <% end %>
   </tbody>
