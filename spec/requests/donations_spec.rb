@@ -132,12 +132,12 @@ RSpec.describe "Donations", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.headers["Cache-Control"]).to include("public").and include("max-age=3600")
       keys = response.parsed_body.fetch("keys")
-      expect(keys.sole).to include("kty" => "EC", "crv" => "P-256", "alg" => "ES256", "use" => "sig")
+      expect(keys.sole).to include("kty" => "EC", "crv" => "P-384", "alg" => "ES384", "use" => "sig")
       expect(keys.sole).not_to include("d")
 
       stub_donation_payment_intent_creation
       token = Donation::RedirectToken.new(create(:donation, event:)).token
-      expect { JWT.decode(token, nil, true, algorithms: ["ES256"], jwks: { keys: }) }.not_to raise_error
+      expect { JWT.decode(token, nil, true, algorithms: ["ES384"], jwks: { keys: }) }.not_to raise_error
     end
   end
 

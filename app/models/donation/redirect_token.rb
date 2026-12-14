@@ -12,7 +12,10 @@ class Donation
   # Deciding which browser gets redirected is the controllers' job: see the
   # DonationRedirect concern.
   class RedirectToken
-    ALGORITHM = "ES256"
+    # P-384, and not the more common P-256 (ES256): the NSA's December 2026
+    # guidance flags every curve but P-384 and P-521.
+    ALGORITHM = "ES384"
+    CURVE = "secp384r1"
     PARAM = "donation_token"
     # Fixed, and not built from the app's URL settings, because sites compare
     # it exactly: it can never change once tokens are in use.
@@ -32,9 +35,13 @@ class Donation
 
       def jwk
         pem = signing_key_pem
+        return if pem.blank?
 
-        JWT::JWK.new(OpenSSL::PKey.read(pem)) if pem.present?
-      rescue OpenSSL::PKey::PKeyError => e
+        key = OpenSSL::PKey.read(pem)
+        raise ArgumentError, "DONATION_REDIRECT_SIGNING_KEY must be a #{CURVE} (P-384) EC private key" unless key.is_a?(OpenSSL::PKey::EC) && key.private? && key.group.curve_name == CURVE
+
+        JWT::JWK.new(key)
+      rescue OpenSSL::PKey::PKeyError, ArgumentError => e
         # A key that can't be read must not take the thank-you page down with it
         Rails.error.report(e)
         nil
@@ -54,13 +61,13 @@ class Donation
       end
 
       def local_signing_key_pem
-        path = Rails.root.join("tmp", "donation_redirect_signing_key.#{Rails.env}.pem")
+        path = Rails.root.join("tmp", "donation_redirect_signing_key.p384.#{Rails.env}.pem")
 
         unless path.exist?
           # Written elsewhere and then linked into place, so that a process
           # starting alongside this one sees a whole key or none, never half.
           draft = Pathname.new("#{path}.#{Process.pid}.#{SecureRandom.hex(4)}")
-          draft.write(OpenSSL::PKey::EC.generate("prime256v1").to_pem)
+          draft.write(OpenSSL::PKey::EC.generate(CURVE).to_pem)
 
           begin
             File.link(draft, path)

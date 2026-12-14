@@ -28,7 +28,7 @@ RSpec.describe Donation::RedirectToken do
   def verified(url)
     JWT.decode(
       token_in(url), nil, true,
-      algorithms: ["ES256"], jwks: described_class.jwks,
+      algorithms: ["ES384"], jwks: described_class.jwks,
       aud: event.public_id, verify_aud: true,
       iss: "https://hcb.hackclub.com", verify_iss: true
     )
@@ -75,7 +75,7 @@ RSpec.describe Donation::RedirectToken do
 
       header = verified(described_class.new(donation).redirect_url).last
 
-      expect(header).to include("typ" => "JWT", "alg" => "ES256", "kid" => described_class.jwks[:keys].sole[:kid])
+      expect(header).to include("typ" => "JWT", "alg" => "ES384", "kid" => described_class.jwks[:keys].sole[:kid])
     end
 
     it "leaves out the name of a donor who asked not to be named" do
@@ -170,6 +170,16 @@ RSpec.describe Donation::RedirectToken do
       end
     end
 
+    it "refuses a key on the wrong curve" do
+      donation.update!(aasm_state: "in_transit")
+      allow(Rails.error).to receive(:report)
+      configure_signing_key(OpenSSL::PKey::EC.generate("prime256v1").to_pem)
+
+      expect(described_class.new(donation).redirect_url).to be_nil
+      expect(described_class.jwks).to eq({ keys: [] })
+      expect(Rails.error).to have_received(:report).with(an_instance_of(ArgumentError)).at_least(:once)
+    end
+
     it "does nothing outside development and test until a signing key is set" do
       donation.update!(aasm_state: "in_transit")
       allow(Rails.env).to receive(:local?).and_return(false)
@@ -180,13 +190,13 @@ RSpec.describe Donation::RedirectToken do
 
     it "signs with the configured key" do
       donation.update!(aasm_state: "in_transit")
-      key = OpenSSL::PKey::EC.generate("prime256v1")
+      key = OpenSSL::PKey::EC.generate("secp384r1")
       # Stored on one line, as secrets managers do
       configure_signing_key(key.to_pem.gsub("\n", '\n'))
 
       token = token_in(described_class.new(donation).redirect_url)
 
-      expect { JWT.decode(token, key, true, algorithm: "ES256") }.not_to raise_error
+      expect { JWT.decode(token, key, true, algorithm: "ES384") }.not_to raise_error
     end
   end
 
@@ -196,7 +206,7 @@ RSpec.describe Donation::RedirectToken do
     end
 
     it "say what they're for, and hold nothing private" do
-      expect(described_class.jwks[:keys].sole).to include(kty: "EC", crv: "P-256", alg: "ES256", use: "sig")
+      expect(described_class.jwks[:keys].sole).to include(kty: "EC", crv: "P-384", alg: "ES384", use: "sig")
       expect(described_class.jwks[:keys].sole).not_to include(:d)
     end
   end
