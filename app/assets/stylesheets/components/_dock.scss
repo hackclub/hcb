@@ -130,10 +130,6 @@ summary.dock__item {
     margin-right: 0.5rem;
   }
 
-  &.dock__item--selected svg {
-    fill: map-get($palette, primary);
-  }
-
   &[aria-current='page'] {
     color: map-get($palette, primary) !important;
 
