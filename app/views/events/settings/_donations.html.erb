@@ -2,12 +2,25 @@
 <%# herb:slots client %>
 <%# herb:state (donations_enabled: donations_initially) %>
 
-<% turbo_page_requires_reload %>
+<%# A failed save is rendered in place. Asking for a reload there would have the
+    browser throw the response away, and the errors and unsaved edits with it. %>
+<% turbo_page_requires_reload if event.errors.none? %>
 
 <% disabled = !policy(event).update? %>
 
-<%= form_with(model: event, local: true, class: frame ? "" : "card") do |form| %>
-  <%= form_errors event, "organization" %>
+<%= form_with model: event,
+              local: true,
+              class: frame ? "" : "card",
+              data: {
+                controller: "autosave",
+                action: "input->autosave#queue change->autosave#queue submit->autosave#submitted turbo:submit-end->autosave#submitEnded",
+                autosave_unsaved_value: event.errors.any?
+              } do |form| %>
+  <% if event.errors.any? %>
+    <div data-autosave-target="errors">
+      <%= form_errors event, "organization" %>
+    </div>
+  <% end %>
   <%= form.hidden_field :tab, value: "donations" %>
   <% unless event.unapproved? %>
     <div>
@@ -43,9 +56,18 @@
           <%= form.text_area :donation_page_message, class: "w-100 fit", disabled: %>
           <%= inline_icon "markdown", size: 32, class: "muted right" %>
         </div>
+        <% unless disabled %>
+          <div class="flex gap-3 items-center mb-4">
+            <%= inline_icon "photo", size: 24, class: "muted shrink-0" %>
+            <p class="h5 muted m0">
+              To add, replace, or crop the header image, use the controls at the top of
+              <%= link_to "your donation page", start_donation_donations_path(event), target: "_blank", data: { turbo_frame: "_top" } %>.
+            </p>
+          </div>
+        <% end %>
         <div class="field">
           <%= form.label :donation_thank_you_message, "Thank you message to donors" %>
-          <%= form.text_area :donation_thank_you_message, class: "w-100 fit", disabled: %>
+          <%= form.text_area :donation_thank_you_message, class: "w-100 fit", maxlength: Event::MAX_DONATION_THANK_YOU_MESSAGE_LENGTH, disabled: %>
           <%= inline_icon "markdown", size: 32, class: "muted right" %>
         </div>
         <div class="field">
@@ -65,7 +87,12 @@
           <% end %>
         <% end %>
       </div>
-      <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
+      <div class="flex items-center gap-3 flex-wrap">
+        <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
+        <% unless disabled %>
+          <span class="muted text-sm" role="status" data-autosave-target="status"><% if event.errors.any? %>Not saved yet<% else %>Changes save automatically<% end %></span>
+        <% end %>
+      </div>
     </div>
   <% end %>
 <% end %>

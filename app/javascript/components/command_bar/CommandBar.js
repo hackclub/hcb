@@ -22,6 +22,7 @@ export default function CommandBar({
   admin_override_pretend = false,
   adminUrls = {},
   has_followed_events = false,
+  admin_redesign = false,
 }) {
   return (
     <div style={{ position: 'relative', zIndex: '100000000' }}>
@@ -31,18 +32,28 @@ export default function CommandBar({
             a => a.id !== 'my-feed' || has_followed_events
           ),
           ...(admin || admin_override_pretend
-            ? adminActions(adminUrls, !admin && admin_override_pretend)
+            ? adminActions(adminUrls, !admin && admin_override_pretend).filter(
+                a => a.id !== 'admin-home' || admin_redesign
+              )
             : []),
         ]}
         options={{
           disableScrollbarManagement: true,
           disableDocumentLock: true,
+          callbacks: {
+            onOpen: rememberOpener,
+            onClose: refocusOpener,
+            // Picking one goes somewhere else, so there's nothing to go back to
+            onSelectAction: () => (opener = null),
+          },
         }}
       >
         <ButtonTrigger />
         <KBarPortal>
+          {/* Over modals, and looks after its own focus (app/javascript/modal.js) */}
           <KBarPositioner
-            style={{ zIndex: 1000, backgroundColor: 'var(--kbar-dim)' }}
+            data-above-modals
+            style={{ zIndex: 3000, backgroundColor: 'var(--kbar-dim)' }}
           >
             <SearchAndResults />
           </KBarPositioner>
@@ -52,12 +63,31 @@ export default function CommandBar({
   )
 }
 
+// What had focus when it opened, which closing would otherwise leave on <body>
+// (out of a modal it was opened over)
+let opener = null
+const rememberOpener = () => (opener = document.activeElement)
+function refocusOpener() {
+  const element = opener
+  opener = null
+  // Once it's gone, with the focus it had
+  setTimeout(() => {
+    if (
+      element?.isConnected &&
+      (!document.activeElement || document.activeElement === document.body)
+    )
+      element.focus({ preventScroll: true })
+  }, 250)
+}
+
 const ButtonTrigger = () => {
   const { query } = useKBar()
   document
     .querySelectorAll(`[data-behavior="command_bar_trigger"]`)
     .forEach(trigger => {
       trigger.onclick = function () {
+        // kbar only calls `onOpen` for its shortcut
+        rememberOpener()
         query.toggle()
       }
     })

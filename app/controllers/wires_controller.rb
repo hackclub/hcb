@@ -4,15 +4,33 @@ class WiresController < ApplicationController
   include SetEvent
   include ResolvesPaymentRecipient
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
   include Admin::PaymentApprovable
 
+  skip_before_action :signed_in_user, only: :track
+
   before_action :set_event, only: %i[new create]
-  before_action :set_wire, only: %i[show reject send_wire edit update]
+  before_action :set_wire, only: %i[show track reject send_wire edit update]
 
   def show
     authorize @wire
 
     redirect_to @wire.local_hcb_code
+  end
+
+  # Shared with the recipient, who usually has no HCB account, through a signed link.
+  def track
+    begin
+      authorize @wire
+    rescue Pundit::NotAuthorizedError
+      raise unless Wire.find_signed(params[:s], purpose: :tracking) == @wire
+    end
+
+    reference = @wire.uetr.presence || @wire.column_id
+    @tracking = Wire::UETR::Tracking.new(Wire::UETR.lookup(reference)) if reference.present?
+  rescue Faraday::Error => e
+    Rails.error.report(e)
+    @tracking_unavailable = true
   end
 
   def new
@@ -82,10 +100,10 @@ class WiresController < ApplicationController
         transfer_type: "transfer"
       ).run
 
-      disbursement.comments.create!(content: "This #{helpers.number_to_currency(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS / 100.0)} fee covers the cost of sending a wire under $500: #{ledger_item_url(@wire.ledger_item)}", user: current_user)
+      disbursement.comments.create!(content: "This #{helpers.render_money(Wire::SMALL_WIRE_FEE_AMOUNT_CENTS)} fee covers the cost of sending a wire under $500: #{ledger_item_url(@wire.ledger_item)}", user: current_user)
     end
 
-    redirect_to wire_process_admin_path(@wire), flash: { success: "Thanks for approving that wire." }
+    redirect_after_review wire_process_admin_path(@wire), flash: { success: "Thanks for approving that wire." }
 
   rescue Faraday::Error => e
     redirect_to wire_process_admin_path(@wire), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }

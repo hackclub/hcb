@@ -29,6 +29,33 @@ RSpec.describe OrganizerPosition, type: :model do
     end
   end
 
+  describe "demoting to reader" do
+    it "freezes their cards, crediting whoever changed the role" do
+      manager = create(:user)
+      card = create(:stripe_card, :with_stripe_id, event: organizer_position.event, stripe_cardholder: create(:stripe_cardholder, user: organizer_position.user), initially_activated: true)
+      allow(StripeService::Issuing::Card).to receive(:update)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
+        c.stripe_status = "inactive"
+        c
+      end
+
+      PublicActivity.with_tracking do
+        organizer_position.role_changed_by = manager
+        organizer_position.update!(role: :reader)
+      end
+
+      expect(card.reload).to be_frozen
+      expect(PublicActivity::Activity.where(trackable: card).sole).to have_attributes(key: "stripe_card.frozen", owner: manager)
+    end
+
+    it "forgets who changed the role once saved" do
+      organizer_position.role_changed_by = create(:user)
+      organizer_position.update!(role: :reader)
+
+      expect(organizer_position.role_changed_by).to be_nil
+    end
+  end
+
   describe "reimbursement reviewer opt-ins" do
     it "follow the manager role" do
       position = create(:organizer_position, role: :member)
@@ -52,6 +79,27 @@ RSpec.describe OrganizerPosition, type: :model do
 
       expect(position.reload).to be_deleted
       expect(Event::ReimbursementReviewer::OptIn.exists?(opt_in.id)).to be(false)
+    end
+  end
+
+  describe "#removed_by", versioning: true do
+    let(:position) { create(:organizer_position) }
+    let(:remover) { create(:user) }
+
+    it "is the user whose request soft deleted the position" do
+      PaperTrail.request(whodunnit: remover.id) { position.destroy! }
+
+      expect(position.reload.removed_by).to eq(remover)
+    end
+
+    it "is nil while the position is active" do
+      expect(position.removed_by).to be_nil
+    end
+
+    it "is nil when nobody was attributed to the removal" do
+      position.destroy!
+
+      expect(position.reload.removed_by).to be_nil
     end
   end
 end

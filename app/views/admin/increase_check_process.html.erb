@@ -29,6 +29,12 @@
           <td style="text-align: right;">Sent To:</td>
           <td><%= @check.recipient_name %></td>
         </tr>
+        <% if @check.recipient_company.present? %>
+          <tr>
+            <td style="text-align: right;">Company:</td>
+            <td><%= @check.recipient_company %></td>
+          </tr>
+        <% end %>
         <tr>
           <td style="text-align: right;">Addressed To:</td>
           <td><%= @check.address %></td>
@@ -87,11 +93,15 @@
       </div>
     <% end %>
 
-    <%= render partial: "receipts/receipt", collection: @check.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    <div class="grid receipts_list text-left mt2 mb2">
+      <%= render partial: "receipts/receipt", collection: @check.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    </div>
   </div>
 
   <div>
     <h3>Process</h3>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @check %>
 
     <% if @check.pending? %>
       <fieldset class="p-4">

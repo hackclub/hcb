@@ -67,16 +67,25 @@ RSpec.describe Event, type: :model do
       create(:canonical_event_mapping, canonical_transaction: ct, event:)
       item = create(:ledger_item, amount_cents:, datetime: Time.current, canonical_transactions: [ct])
       Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      item
     end
 
     it "takes repayments off both totals instead of counting them as revenue" do
       add_item(2500)
-      add_item(-500, category_slug: Repayment::CATEGORY_SLUG) # the expense that was repaid
+      marked, transferred = add_item(-500), add_item(-200) # no category
       add_item(-300)
-      add_item(500, category_slug: Repayment::CATEGORY_SLUG) # the money paying it back
+      repay_by_marking(marked, repaying: add_item(500))
+      repay_by_transfer(transferred, incoming: add_item(200))
 
       expect(event.total_raised).to eq(2500)
       expect(event.total_spent_cents).to eq(300)
+    end
+
+    it "counts a rejected repayment transfer as revenue" do
+      repay_by_transfer(add_item(-500), incoming: add_item(500), state: :rejected)
+
+      expect(event.total_raised).to eq(500)
+      expect(event.total_spent_cents).to eq(500)
     end
   end
 
@@ -204,6 +213,26 @@ RSpec.describe Event, type: :model do
       grandchild = create(:event, parent: child)
 
       expect(grandchild.ancestor_ids).to eq([grandchild.id, child.id, root.id])
+    end
+
+    it "uses the query cache and leaves other cached queries intact" do
+      root = create(:event)
+      child = create(:event, parent: root)
+
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] unless payload[:cached] || payload[:name] == "SCHEMA" }
+
+      ActiveRecord::Base.cache do
+        Event.where(id: root.id).to_a
+        child.ancestor_ids
+
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+          expect(child.ancestor_ids).to eq([child.id, root.id])
+          Event.where(id: root.id).to_a
+        end
+      end
+
+      expect(queries).to be_empty
     end
   end
 
@@ -470,6 +499,30 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "image validations" do
+    let(:event) { create(:event) }
+
+    def legacy_blob
+      ActiveStorage::Blob.create_and_upload!(io: StringIO.new("RIFF....WEBP"), filename: "logo.webp", content_type: "image/webp", identify: false)
+    end
+
+    it "lets an organization with an image of a type that's no longer accepted change other settings" do
+      # Attached the way it was before the type was restricted: without validating
+      ActiveStorage::Attachment.create!(name: "logo", record: event, blob: legacy_blob)
+      event.reload
+
+      expect(event.update(donation_page_message: "Thanks for supporting us!")).to be(true)
+      expect(event.reload.donation_page_message).to eq("Thanks for supporting us!")
+    end
+
+    it "still rejects a newly uploaded image of the wrong type" do
+      event.logo.attach(legacy_blob)
+
+      expect(event).not_to be_valid
+      expect(event.errors[:logo]).to be_present
+    end
+  end
+
   describe "description validation" do
     it "requires a description when an app-backed event is created" do
       event = build(:event, description: nil)
@@ -525,6 +578,44 @@ RSpec.describe Event, type: :model do
       event = build(:event, name: "Café's Club!")
 
       expect(event.statement_descriptor).to eq("HCB* Cafes Club")
+    end
+  end
+
+  describe "donation header image position" do
+    def header_image
+      { io: File.open(Rails.root.join("spec/fixtures/files/receipt.png")), filename: "header.png", content_type: "image/png" }
+    end
+
+    it "starts a new image centered" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 3)
+
+      event.update!(donation_header_image: header_image)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50, donation_header_image_focal_y: 50, donation_header_image_zoom: 1)
+    end
+
+    it "keeps a position chosen along with the new image and resets unspecified axes" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 3)
+
+      event.update!(donation_header_image: header_image, donation_header_image_focal_y: 25)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50, donation_header_image_focal_y: 25, donation_header_image_zoom: 1)
+    end
+
+    it "keeps an explicitly submitted crop value even when it matches the previous banner's value" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 1.5)
+
+      event.update!(donation_header_image: header_image, donation_header_image_focal_x: 10, donation_header_image_zoom: 1.5)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 10, donation_header_image_focal_y: 50, donation_header_image_zoom: 1.5)
+    end
+
+    it "keeps the position when something else changes" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_zoom: 3)
+
+      event.update!(donation_page_message: "Please give!")
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 10, donation_header_image_zoom: 3)
     end
   end
 

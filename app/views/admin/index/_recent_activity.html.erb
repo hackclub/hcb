@@ -1,0 +1,20 @@
+<%# locals: (activities:) %>
+<%# `activities` are already filtered to those that can render (see AdminController#index). %>
+<div class="card p-0 flex flex-col">
+  <div class="flex items-center gap-2 p-4 pb-2">
+    <h3 class="m-0 flex-1">Recent activity</h3>
+    <%# Everyone's activity, like this card, whichever feed the admin has saved for /my/activities. %>
+    <%= link_to my_activities_path(scope: "everyone"), class: "flex items-center shrink-0 no-underline muted" do %>
+      See all
+      <%= inline_icon "view-forward" %>
+    <% end %>
+  </div>
+
+  <% if activities.any? %>
+    <ul class="list-reset comments w-100 px-4 pb-2 pt-0 flex-1 my-0">
+      <%= render_activities(activities) %>
+    </ul>
+  <% else %>
+    <p class="muted px-4 pb-4 pt-2 my-0">No recent activity</p>
+  <% end %>
+</div>

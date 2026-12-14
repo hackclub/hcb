@@ -1,4 +1,4 @@
-<%# locals: (ledger:) %>
+<%# locals: (ledger:, running_balances: nil) %>
 
 <% if params[:page].to_i <= 1 && @direction != "revenue" && ledger.event_id.present? && ledger.fronted_fee_balance_cents > 0 %>
   <%# @direction != revenue is in case the user has a revenue-only filter applied %>
@@ -30,6 +30,8 @@
         <%= render_money(-1 * ledger.fronted_fee_balance_cents) %>
       </span>
     </td>
+    <%# The fee isn't on the ledger yet, so it has no running balance %>
+    <% if running_balances %><td class="hidden sm:table-cell"></td><% end %>
     <td class="hidden sm:table-cell"></td>
   </tr>
 <% end %>

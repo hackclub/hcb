@@ -358,6 +358,50 @@ RSpec.describe EventsController do
     end
   end
 
+  describe "#balance_transactions" do
+    render_views
+
+    let(:admin) { create(:user, :make_admin) }
+    let(:event) { create(:event) }
+
+    before { create_session(admin, verified: true) }
+
+    # Bare ledger items have no transactions behind them, and Ledger::Query
+    # drops those; ct_count marks them as having moved money. The refresh! a
+    # mapping triggers recomputes datetime, so it's set afterwards, while
+    # custom_memo survives it (see "#ledger").
+    def map_item(ledger, memo:, datetime: Time.current)
+      item = create(:ledger_item, custom_memo: memo)
+      Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
+      item.update_columns(ct_count: 1, datetime:)
+      item
+    end
+
+    it "lists the organization's ledger items, linked to their popover" do
+      item = map_item(event.ledger, memo: "Stickers from StickerMule")
+      map_item(create(:event).ledger, memo: "Another organization's item")
+
+      get(:balance_transactions, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Stickers from StickerMule")
+      expect(response.body).not_to include("Another organization's item")
+
+      row = Nokogiri::HTML5(response.body).at_css("a.homepage-transaction")
+      expect(row["href"]).to eq(ledger_item_path(item))
+      expect(row["data-popover-frame-id"]).to eq(item.public_id)
+    end
+
+    it "shows only the six newest items" do
+      7.times { |i| map_item(event.ledger, memo: "Item #{i}", datetime: i.days.ago) }
+
+      get(:balance_transactions, params: { event_id: event.slug })
+
+      memos = Nokogiri::HTML5(response.body).css("a.homepage-transaction span.truncate").map(&:text)
+      expect(memos).to eq((0..5).map { |i| "Item #{i}" })
+    end
+  end
+
   describe "#transactions" do
     let(:admin) { create(:user, :make_admin) }
     let(:event) { create(:event) }
@@ -383,6 +427,55 @@ RSpec.describe EventsController do
         images = Nokogiri::HTML5(response.body).css("meta[property='og:image']").map { |tag| tag["content"] }
         expect(images).to eq(["https://hcb-og.hackclub.com/api/embeds/#{public_event.slug}"])
       end
+    end
+  end
+
+  describe "#team", versioning: true do
+    render_views
+
+    let(:event) { create(:event) }
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    it "shows who removed a previous member when there was no deletion request" do
+      removed = create(:user, full_name: "Removed Organizer")
+      remover = create(:user, full_name: "Removing Manager")
+      position = create(:organizer_position, event:, user: removed)
+      PaperTrail.request(whodunnit: remover.id) { position.destroy! }
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Removed Organizer")
+      expect(response.body).to match(/was removed .* ago\s*by Removing Manager/m)
+    end
+
+    it "names a previous member who removed themselves" do
+      removed = create(:user, full_name: "Departed Organizer")
+      position = create(:organizer_position, event:, user: removed)
+      PaperTrail.request(whodunnit: removed.id) { position.destroy! }
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to match(/was removed .* ago\s*by Departed Organizer/m)
+    end
+
+    it "prefers the deletion request's context when there is one" do
+      removed = create(:user, full_name: "Requested Organizer")
+      submitter = create(:user, full_name: "Requesting Manager")
+      position = create(:organizer_position, event:, user: removed)
+      request = OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: submitter, reason: "Left the club")
+      PaperTrail.request(whodunnit: admin.id) do
+        position.destroy!
+        request.close(admin)
+      end
+
+      get(:team, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("at the request of Requesting Manager")
     end
   end
 
@@ -413,6 +506,18 @@ RSpec.describe EventsController do
       page = Nokogiri::HTML5(response.body)
 
       expect(page.css("#donations_settings strong").map(&:text)).to include("HCB* Assemble")
+    end
+
+    it "points to the donation page for changing the header image" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "donations" })
+      page = Nokogiri::HTML5(response.body)
+
+      link = page.at_css("#donations_settings a[href='#{start_donation_donations_path(event)}']")
+      expect(link).to be_present
+      expect(link.parent.text).to include("header image")
     end
 
     it "lists managers as reimbursement reviewers, letting parent organization managers be opted in" do
@@ -464,6 +569,35 @@ RSpec.describe EventsController do
         manager_position.id => { checked: true, disabled: false },
         parent_position.id  => { checked: false, disabled: false }
       )
+    end
+
+    it "hides the manager peer review toggle when the organization only has one eligible manager" do
+      event = create(:event)
+      manager = create(:user)
+      member = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: member, event:, role: :member)
+      create_session(manager, verified: true)
+
+      get(:edit, params: { id: event.slug, tab: "reimbursements" })
+
+      checkbox = Nokogiri::HTML5(response.body).at_css("input[name='event[reimbursements_require_organizer_peer_review]']")
+      expect(checkbox).to be_nil
+    end
+
+    it "shows the manager peer review toggle on a sub-organization when a parent organization provides another manager" do
+      parent = create(:event)
+      event = create(:event, parent:)
+      manager = create(:user)
+      parent_manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: parent_manager, event: parent, role: :manager)
+      create_session(manager, verified: true)
+
+      get(:edit, params: { id: event.slug, tab: "reimbursements" })
+
+      checkbox = Nokogiri::HTML5(response.body).at_css("input[name='event[reimbursements_require_organizer_peer_review]']")
+      expect(checkbox).to be_present
     end
 
     it "lets an admin inspect the organization's associated records from the admin tab" do
@@ -519,6 +653,51 @@ RSpec.describe EventsController do
       expect(settings.at_css(".error-card").text).to include("Donation thank you message is too long (maximum is 500 characters)")
       expect(settings.at_css("textarea[name='event[donation_thank_you_message]']").text).to eq(message)
       expect(event.reload.donation_thank_you_message).to eq("Thank you!")
+    end
+
+    it "doesn't make the browser reload a refused donation settings form, which would throw away what was typed" do
+      get(:edit, params: { id: event.slug, tab: "donations" })
+      expect(Nokogiri::HTML5(response.body).at_css("meta[name='turbo-visit-control'][content='reload']")).to be_present
+
+      patch(:update, params: { id: event.slug, event: { tab: "donations", donation_page_message: "Please give!", donation_thank_you_message: "a" * 501 } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css("meta[name='turbo-visit-control']")).to be_nil
+      expect(page.at_css("textarea[name='event[donation_page_message]']").text).to eq("Please give!")
+      expect(page.at_css("form[data-autosave-unsaved-value='true']")).to be_present
+    end
+
+    it "autosaves donation settings without redirecting" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!" } })
+
+      expect(response).to have_http_status(:no_content)
+      expect(event.reload.donation_page_message).to eq("Please give!")
+      expect(flash[:success]).to be_nil
+    end
+
+    it "explains why an autosave was refused" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!", donation_thank_you_message: "a" * 501 } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to eq(["Donation thank you message is too long (maximum is 500 characters)"])
+      expect(event.reload.donation_page_message).to be_nil
+    end
+
+    it "saves where the donation page header image sits" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "12.5", donation_header_image_focal_y: "80", donation_header_image_zoom: "2.25" } })
+
+      expect(response).to have_http_status(:no_content)
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 12.5, donation_header_image_focal_y: 80.0, donation_header_image_zoom: 2.25)
+      expect(flash[:success]).to be_nil
+    end
+
+    it "refuses a header image position outside the image" do
+      patch(:update, params: { id: event.slug, autosave: "true", event: { donation_header_image_focal_x: "101", donation_header_image_zoom: "0.5" } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to be_present
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50.0, donation_header_image_zoom: 1.0)
     end
   end
 
@@ -636,6 +815,12 @@ RSpec.describe EventsController do
         expect(settings.at_css(".error-card").text).to include("Donation thank you message is too long (maximum is 500 characters)")
         expect(settings.at_css("textarea[name='event[donation_thank_you_message]']").text).to eq(too_long_message)
         expect(event.reload.donation_thank_you_message).to eq("Thank you!")
+      end
+
+      it "doesn't ask the browser to reload the page, which would discard the errors" do
+        page = submit(tab: "donations")
+
+        expect(page.at_css("meta[name='turbo-visit-control']")).to be_nil
       end
 
       it "falls back to the details tab when the tab is missing or isn't a settings tab" do
@@ -894,6 +1079,18 @@ RSpec.describe EventsController do
         rows = table_container_rows(response.body)
         expect(rows.size).to eq(1)
         expect(rows.first.text).to include("Casey Contractor")
+      end
+
+      it "sorts contractors by the requested column" do
+        create(:payroll_position, payee: create(:payee, event:, display_name: "Avery Contractor", email: "avery@example.com"))
+
+        get(:contractors, params: { event_id: event.slug, sort: "name", direction: "asc" })
+        names = table_container_rows(response.body).map(&:text)
+        expect(names.index { |t| t.include?("Avery") }).to be < names.index { |t| t.include?("Casey") }
+
+        get(:contractors, params: { event_id: event.slug, sort: "name", direction: "desc" })
+        names = table_container_rows(response.body).map(&:text)
+        expect(names.index { |t| t.include?("Casey") }).to be < names.index { |t| t.include?("Avery") }
       end
     end
   end
@@ -1717,7 +1914,7 @@ RSpec.describe EventsController do
       end
 
       def chart_sources
-        %w[merchants categories tags users].map { |id| insights.at_css("turbo-frame##{id}")["src"] }
+        %w[money_flow merchants categories tags users].map { |id| insights.at_css("turbo-frame##{id}")["src"] }
       end
 
       it "shows every chart for all time by default" do
@@ -1731,7 +1928,6 @@ RSpec.describe EventsController do
                               ["All time", event_path(event)],
                               ["Past year", event_path(event, timeframe: "Past year")],
                               ["Past month", event_path(event, timeframe: "Past month")],
-                              ["Past week", event_path(event, timeframe: "Past week")],
                             ])
       end
 
@@ -1744,12 +1940,26 @@ RSpec.describe EventsController do
 
       it "renders the insights frame alone when a timeframe link navigates it" do
         request.headers["Turbo-Frame"] = "insights"
-        get(:show, params: { id: event.slug, timeframe: "Past week" })
+        get(:show, params: { id: event.slug, timeframe: "Past year" })
 
         expect(response).to have_http_status(:ok)
         expect(Nokogiri::HTML5.fragment(response.body).element_children.map { |el| [el.name, el["id"]] }).to eq([["turbo-frame", "insights"]])
-        expect(insights.at_css("[data-menu-target='toggle']").text.strip).to eq("Past week")
-        expect(chart_sources).to all(end_with("?timeframe=Past+week"))
+        expect(insights.at_css("[data-menu-target='toggle']").text.strip).to eq("Past year")
+        expect(chart_sources).to all(end_with("?timeframe=Past+year"))
+      end
+
+      it "offers calendar years with enough transactions" do
+        Rails.cache.clear
+        create_list(:ledger_item, 10).each do |ledger_item|
+          Ledger::Mapping.create!(ledger: event.ledger, ledger_item:, on_primary_ledger: true)
+          ledger_item.update_columns(datetime: Time.zone.local(2025, 6, 1), ct_count: 1)
+        end
+
+        get(:show, params: { id: event.slug, timeframe: "2025" })
+
+        expect(insights.css("a[data-turbo-frame='insights']").map(&:text)).to include("2025")
+        expect(insights.at_css("[data-menu-target='toggle']").text.strip).to eq("2025")
+        expect(chart_sources).to all(end_with("?timeframe=2025"))
       end
 
       it "ignores a timeframe it doesn't know" do
@@ -1758,6 +1968,114 @@ RSpec.describe EventsController do
         expect(insights.at_css("[data-menu-target='toggle']").text.strip).to eq("All time")
         expect(chart_sources).to all(satisfy { |src| !src.include?("timeframe") })
       end
+    end
+  end
+
+  describe "#money_flow_chart" do
+    render_views
+
+    let(:event) { create(:event, is_public: true) }
+
+    def add_item(amount_cents, linked_object_type: nil)
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      item.update_columns(amount_cents:, linked_object_type:, datetime: Time.current, ct_count: 1)
+    end
+
+    def figures
+      Nokogiri::HTML5.fragment(response.body).css("span.font-bold").map { |span| span.text.strip }
+    end
+
+    it "renders a public organization's money flow when signed out" do
+      add_item(15_30, linked_object_type: "Invoice")
+
+      get(:money_flow_chart, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(figures).to include("$15.30")
+    end
+
+    it "denies a signed-out visitor a private organization's money flow" do
+      private_event = create(:event, is_public: false)
+      expect(BreakdownEngine::MoneyFlow).not_to receive(:new)
+
+      get(:money_flow_chart, params: { event_id: private_event.slug })
+
+      expect(response).to redirect_to(auth_users_path(return_to: request.url, require_reload: true))
+    end
+
+    it "returns an empty frame for Hack Club HQ without running the queries when the viewer isn't a reader" do
+      stub_const("EventMappingEngine::EventIds::HACK_CLUB_HQ", event.id)
+      expect(BreakdownEngine::MoneyFlow).not_to receive(:new)
+
+      get(:money_flow_chart, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to eq('<turbo-frame id="money_flow"></turbo-frame>')
+    end
+
+    it "shows Hack Club HQ's money flow to its readers" do
+      stub_const("EventMappingEngine::EventIds::HACK_CLUB_HQ", event.id)
+      user = create(:user)
+      create(:organizer_position, user:, event:, role: :reader)
+      create_session(user, verified: true)
+      add_item(15_30, linked_object_type: "Invoice")
+
+      get(:money_flow_chart, params: { event_id: event.slug })
+
+      expect(figures).to include("$15.30")
+    end
+
+    it "shows the empty state when no money has moved" do
+      get(:money_flow_chart, params: { event_id: event.slug })
+
+      expect(response.body).to include("It's quiet here...")
+    end
+
+    it "shows the totals when inflows and outflows of one type cancel out" do
+      add_item(100_00, linked_object_type: "AchTransfer")
+      add_item(-100_00, linked_object_type: "AchTransfer")
+
+      get(:money_flow_chart, params: { event_id: event.slug })
+
+      expect(response.body).not_to include("It's quiet here...")
+      expect(figures).to eq(["Net cashflow", "$0.00", "Money in", "$100.00", "Money out", "$100.00"])
+    end
+
+    it "treats year 0 as all time instead of erroring" do
+      get(:money_flow_chart, params: { event_id: event.slug, timeframe: "0000" })
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "formats net cashflow, money in, and money out the same way" do
+      add_item(15_30)
+      add_item(-2_75)
+
+      get(:money_flow_chart, params: { event_id: event.slug })
+
+      expect(figures).to eq(["Net cashflow", "$12.55", "Money in", "$15.30", "Money out", "$2.75"])
+    end
+  end
+
+  describe "#balance_chart" do
+    render_views
+
+    let(:event) { create(:event, is_public: true) }
+
+    it "renders a public organization's balance when signed out" do
+      get(:balance_chart, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML5.fragment(response.body).at_css("turbo-frame#balance_chart svg#balance-chart")).to be_present
+    end
+
+    it "denies a signed-out visitor a private organization's balance" do
+      private_event = create(:event, is_public: false)
+
+      get(:balance_chart, params: { event_id: private_event.slug })
+
+      expect(response).to redirect_to(auth_users_path(return_to: request.url, require_reload: true))
     end
   end
 

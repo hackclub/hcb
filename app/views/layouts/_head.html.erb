@@ -1,4 +1,5 @@
-<%# locals: (title_suffix: "HCB", admin: false, bare: false, force_light: false) %>
+<%# locals: (title_suffix: "HCB", admin: false, force_light: false, bare: false) %>
+<%# bare: the page brings its own styles (e.g. Wrapped), so leave out HCB's stylesheet and theming %>
 
 <title><%= yield(:title).concat(" – ") if content_for?(:title) %><%= title_suffix %></title>
 <%= csrf_meta_tags %>
@@ -8,15 +9,15 @@
 <meta name="apple-itunes-app" content="app-id=6465424810">
 
 <%# Marketing pages force light, so skip the system-theme script that would flip them to dark. %>
-<%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light %>
-<%= javascript_include_tag "application", 'data-turbo-track': "reload", defer: true unless bare %>
+<%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || bare %>
+<%= javascript_include_tag "application", 'data-turbo-track': "reload", defer: true %>
 <%= javascript_include_tag "bundle", 'data-turbo-track': "reload", defer: true %>
 
 <% unless Rails.env.production? %>
   <meta name="turbo-prefetch" content="false">
 <% end %>
 
-<% unless admin %>
+<% unless admin || bare %>
   <%= stylesheet_link_tag "application", media: "all", 'data-turbo-track': "reload" %>
   <% if Rails.env.production? %>
     <script nonce="<%= content_security_policy_script_nonce %>">

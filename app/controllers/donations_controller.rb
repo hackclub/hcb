@@ -107,7 +107,7 @@ class DonationsController < ApplicationController
       d_params[:amount] = (d_params[:amount] / (1 - @event.revenue_fee)).ceil
     end
 
-    if d_params[:name] == "Test User" || d_params[:email].ends_with?("@yopmail.com")
+    if d_params[:name] == "Test User" || d_params[:email].to_s.strip.downcase.ends_with?("@yopmail.com")
       skip_authorization
       redirect_to root_path and return
     end
@@ -269,23 +269,6 @@ class DonationsController < ApplicationController
 
   def set_donation
     @donation = Donation.find(params[:id])
-  end
-
-  def check_dark_param
-    if params[:dark].present? || cookies[:donation_dark]
-      @dark = true
-      cookies[:donation_dark] = true
-    end
-  end
-
-  def check_background_param
-    # because we're going to be injecting this value into a stylesheet,
-    # we ensure that it's a hex code to prevent: https://css-tricks.com/css-security-vulnerabilities/
-    @background = params[:background] unless (params[:background] =~ /\A[0-9a-fA-F]{6}\z/).nil?
-  end
-
-  def hide_seasonal_decorations
-    @hide_seasonal_decorations = true
   end
 
   def donation_params

@@ -42,6 +42,26 @@ RSpec.describe CommentPolicy, type: :policy do
       end
     end
 
+    context "when commentable is a Payroll::Invoice" do
+      it "includes the organization's users but not the contractor being paid" do
+        event = create(:event)
+        organizer = create(:user)
+        create(:organizer_position, event:, user: organizer)
+        legal_entity = create(:legal_entity)
+        contractor = create(:user)
+        create(:legal_entity_user, legal_entity:, user: contractor)
+        payee = create(:payee, event:, legal_entity:)
+        position = create(:payroll_position, payee:, aasm_state: :onboarded)
+        invoice = position.invoices.create!(name: "Hours", amount_cents: 50_00, start_date: position.start_date, end_date: position.start_date)
+
+        comment = create(:comment, commentable: invoice)
+        users = described_class.new(organizer, comment).send(:users)
+
+        expect(users).to include(organizer)
+        expect(users).not_to include(contractor)
+      end
+    end
+
     context "when commentable is a Disbursement" do
       it "includes users from both source and destination events, plus their ancestors" do
         source_parent = create(:event)
