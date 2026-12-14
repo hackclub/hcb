@@ -66,6 +66,10 @@
         <% if transfer.processor %>
           <%= render "admin/review_fact", label: "Processed by", value: user_mention(transfer.processor) %>
         <% end %>
+
+        <% if (invoice_approver = admin_invoice_approver(transfer)) %>
+          <%= render "admin/review_fact", label: "Invoice approved by", value: user_mention(invoice_approver) %>
+        <% end %>
       </div>
     <% end %>
 

@@ -136,7 +136,7 @@
         <% end %>
       </fieldset>
     <% else %>
-      <p>This check has been <b><%= @check.aasm.current_state.to_s.humanize(capitalize: false) %></b>. This check was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.</p>
+      <p>This check has been <b><%= @check.aasm.current_state.to_s.humanize(capitalize: false) %></b>. This check was processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.<% if (invoice_approver = admin_invoice_approver(@check)) %> The invoice was approved by <%= user_mention(invoice_approver) %>.<% end %></p>
     <% end %>
   </div>
 </div>

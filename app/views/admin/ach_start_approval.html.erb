@@ -245,5 +245,9 @@
       </p>
     <% end %>
 
+    <% if (invoice_approver = admin_invoice_approver(@ach_transfer)) %>
+      <p>Invoice approved by <%= user_mention invoice_approver %></p>
+    <% end %>
+
   </div>
 </div>
