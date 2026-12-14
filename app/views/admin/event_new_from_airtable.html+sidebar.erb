@@ -17,7 +17,10 @@
   </section>
 
   <div class="flex flex-wrap items-center gap-3">
-    <%= button_tag "Create organization", name: nil, class: "btn bg-success" %>
-    <%= link_to "Cancel", events_admin_index_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
+    <%# Auditors can see the form but not create organizations. %>
+    <% if admin_signed_in? %>
+      <%= button_tag "Create organization", name: nil, class: "btn bg-success" %>
+    <% end %>
+    <%= render "admin/form_cancel", path: events_admin_index_path %>
   </div>
 <% end %>

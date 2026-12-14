@@ -23,7 +23,6 @@
       <th>HCB Code</th>
       <th class="text-right">Event</th>
       <th>Category</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -51,10 +50,6 @@
                 partial: "hcb_codes/transaction_category_form",
                 locals: { model: cpt, admin_context: true }
               ) %>
-        </td>
-        <td>
-          <%#= link_to "Process", transaction_admin_path(cpt) unless cpt.event.present? %>
-          <%#= link_to "View", transaction_admin_path(cpt) if cpt.event.present? %>
         </td>
       </tr>
     <% end %>

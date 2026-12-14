@@ -16,31 +16,11 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
-  def contracts_in_both_layouts
-    Flipper.disable(Admin::SidebarLayout::FLAG)
-    yield
-    expect(response).to have_http_status(:ok)
-    before = form_contracts
-
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    yield
-    expect(response).to have_http_status(:ok)
-    expect(page.at_css("main.admin-app")).to be_present
-
-    [before, form_contracts]
-  end
-
-  def expect_one_page_heading(text)
-    headings = page.css("#main h1, #main h2").map { |h| h.text.squish }
-    expect(headings).to include(text)
-    expect(page.css("#main h1")).to be_empty
-  end
-
   describe "#transaction" do
     let(:canonical_transaction) { create(:canonical_transaction, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction)) }
 
     it "submits the same mapping forms in both layouts" do
-      before, after = contracts_in_both_layouts { get :transaction, params: { id: canonical_transaction.id } }
+      before, after = contracts_in_both_layouts(admin) { get :transaction, params: { id: canonical_transaction.id } }
 
       expect(after).to match_array(before)
       expect_one_page_heading("Transaction #{canonical_transaction.id}")
@@ -52,7 +32,7 @@ RSpec.describe AdminController, type: :controller do
       it "submits the same forms in both layouts while #{state}" do
         g_suite = create(:g_suite, aasm_state: state, verification_key: "abc123")
 
-        before, after = contracts_in_both_layouts { get :google_workspace_process, params: { id: g_suite.id } }
+        before, after = contracts_in_both_layouts(admin) { get :google_workspace_process, params: { id: g_suite.id } }
 
         expect(after).to match_array(before)
         expect_one_page_heading("Google Workspace ##{g_suite.id}")
@@ -63,13 +43,8 @@ RSpec.describe AdminController, type: :controller do
       g_suite = create(:g_suite, aasm_state: "verified")
       GSuite::Revocation.new(g_suite:, reason: :other, other_reason: "testing", scheduled_at: 2.weeks.from_now).save!(validate: false)
 
-      Flipper.disable(Admin::SidebarLayout::FLAG)
-      get :google_workspace_process, params: { id: g_suite.id }
-      before = page.css("#main a[data-turbo-method=delete]").map { |a| a["href"] }.sort
-
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-      get :google_workspace_process, params: { id: g_suite.id }
-      after = page.css("#main a[data-turbo-method=delete]").map { |a| a["href"] }.sort
+      delete_links = -> { page.css("#main a[data-turbo-method=delete]").map { |a| a["href"] }.sort }
+      before, after = contracts_in_both_layouts(admin, contract: delete_links) { get :google_workspace_process, params: { id: g_suite.id } }
 
       expect(after).to eq(before)
       expect(after.size).to eq(2)
@@ -117,8 +92,7 @@ RSpec.describe Admin::EventGroupsController, type: :controller do
     get :statement_of_activity, params: { id: group.id }
 
     expect(response).to have_http_status(:ok)
-    expect(page.css("#main h2").map { |h| h.text.squish }).to include("Statement of activity")
-    expect(page.css("#main h1")).to be_empty
+    expect_one_page_heading("Statement of activity")
   end
 
   it "picks the statement's dates with one date range picker" do
