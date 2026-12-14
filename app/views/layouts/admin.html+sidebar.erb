@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" data-dark="<%= @is_dark %>">
   <head>
+    <% content_for :favicon do %>
+      <%= favicon_link_tag "logo-admin.svg", type: "image/svg+xml" %>
+      <%# For browsers that don't take an SVG favicon. %>
+      <%= favicon_link_tag "logo-admin-32x32.png", type: "image/png", sizes: "32x32" %>
+    <% end %>
     <%= render "layouts/head", title_suffix: "HCB Admin", admin: true %>
     <%= stylesheet_link_tag "application", media: "all", "data-turbo-track": "reload" %>
   </head>
@@ -58,7 +63,7 @@
           data-admin-sidebar-target="sidebar">
           <div class="sidebar--scroll-container" data-controller="admin-nav-search" data-admin-nav-search-autofocus-value="<%= controller_name == "admin" && action_name == "index" %>" data-action="keydown@window->admin-nav-search#focusShortcut">
             <div class="flex items-center gap-3 mb-2 pt-4">
-              <%= render "application/logo" %>
+              <%= render "application/logo", admin: true %>
               <span class="-mx-1.5 text-xl opacity-40">/</span>
               <span class="admin-app__badge">HCB Admin</span>
               <button
