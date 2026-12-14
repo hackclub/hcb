@@ -1,14 +1,8 @@
 import { Controller } from '@hotwired/stimulus'
+import { isDesktop } from '../breakpoints'
+import { addLayer, removeLayer } from '../layers'
 
 const COOKIE = 'admin_sidebar_collapsed'
-const DESKTOP = '(min-width: 1024px)'
-// How long the pointer has to rest on the window's left edge before the
-// sidebar peeks, so sweeping past it (to the browser's back button, another
-// window, a table's first column) doesn't throw the sidebar over the page.
-const PEEK_DELAY = 350
-// Grace period before a peeked sidebar hides, so overshooting its edge
-// doesn't snap it shut.
-const UNPEEK_DELAY = 300
 
 // Lets admins collapse the sidebar on desktop. The layout renders the
 // collapsed state from a cookie so pages load without a flash; while
@@ -18,6 +12,19 @@ const UNPEEK_DELAY = 300
 export default class extends Controller {
   static targets = ['sidebar', 'collapseButton', 'expandButton']
   static classes = ['collapsed', 'peek', 'instant']
+  static values = {
+    // How long (ms) the pointer has to rest on the window's left edge before
+    // the sidebar peeks, so sweeping past it (to the browser's back button,
+    // another window, a table's first column) doesn't throw the sidebar over
+    // the page.
+    peekDelay: { type: Number, default: 350 },
+    // Grace period (ms) before a peeked sidebar hides, so overshooting its
+    // edge doesn't snap it shut.
+    unpeekDelay: { type: Number, default: 300 },
+    // The collapse button's label in each state.
+    collapsedLabel: String,
+    expandedLabel: String,
+  }
 
   initialize() {
     this.track = this.track.bind(this)
@@ -56,7 +63,7 @@ export default class extends Controller {
   shortcut(event) {
     if (event.key !== '`' || event.repeat) return
     if (event.metaKey || event.ctrlKey || event.altKey) return
-    if (!window.matchMedia(DESKTOP).matches) return
+    if (!isDesktop()) return
     const target = event.target
     if (target.closest?.('input, textarea, select, [contenteditable]')) return
     if (target.isContentEditable) return
@@ -93,15 +100,16 @@ export default class extends Controller {
     // A held button means a drag or text selection is passing through.
     if (event.buttons) return
     this.cancelPeek()
-    this.peekTimer = setTimeout(() => this.peek(), PEEK_DELAY)
+    this.peekTimer = setTimeout(() => this.peek(), this.peekDelayValue)
   }
 
   cancelPeek() {
     clearTimeout(this.peekTimer)
   }
 
+  // Also peeks the collapsed sidebar for its search shortcut.
   peek() {
-    if (!this.collapsed || !window.matchMedia(DESKTOP).matches) return
+    if (!this.collapsed || !isDesktop()) return
     this.cancelUnpeek()
     if (this.element.classList.contains(this.peekClass)) return
     this.element.classList.add(this.peekClass)
@@ -111,25 +119,15 @@ export default class extends Controller {
     document.addEventListener('mousemove', this.track)
     document.documentElement.addEventListener('mouseleave', this.unpeek)
     this.sidebarTarget.addEventListener('focusout', this.focusLeft)
-  }
-
-  // Escape closes a peeked sidebar, handing focus back to the expand button
-  // if it was inside.
-  dismiss() {
-    if (!this.element.classList.contains(this.peekClass)) return
-    if (document.querySelector('dialog[open]')) return
-    this.hide()
+    // Escape closes it, handing focus back to the expand button if it was
+    // inside.
+    addLayer(this, () => this.hide())
   }
 
   // Tabbing out of a peeked sidebar closes it.
   focusLeft(event) {
     const next = event.relatedTarget
     if (next && !this.sidebarTarget.contains(next)) this.hide()
-  }
-
-  // Peeks the collapsed sidebar for its search shortcut.
-  reveal() {
-    this.peek()
   }
 
   track(event) {
@@ -150,7 +148,7 @@ export default class extends Controller {
     // keyboard user is working inside it.
     if (this.typingInside || this.keyboardInside) return
     if (this.unpeekTimer) return
-    this.unpeekTimer = setTimeout(() => this.hide(), UNPEEK_DELAY)
+    this.unpeekTimer = setTimeout(() => this.hide(), this.unpeekDelayValue)
   }
 
   hide() {
@@ -167,13 +165,14 @@ export default class extends Controller {
     document.removeEventListener('mousemove', this.track)
     document.documentElement.removeEventListener('mouseleave', this.unpeek)
     this.sidebarTarget.removeEventListener('focusout', this.focusLeft)
+    removeLayer(this)
   }
 
   // While collapsed the button only shows on a peek, where it pins the sidebar.
   syncLabel() {
     this.collapseButtonTarget.setAttribute(
       'aria-label',
-      this.collapsed ? 'Keep sidebar open' : 'Hide sidebar'
+      this.collapsed ? this.collapsedLabelValue : this.expandedLabelValue
     )
     for (const button of [this.collapseButtonTarget, this.expandButtonTarget]) {
       button.setAttribute('aria-expanded', !this.collapsed)

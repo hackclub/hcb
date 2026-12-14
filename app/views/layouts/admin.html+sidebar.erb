@@ -12,13 +12,17 @@
     <% nav = Admin::SidebarNav.new(page_title: title, current_path: request.path) %>
 
     <% sidebar_collapsed = cookies[:admin_sidebar_collapsed] == "1" %>
+    <%# The collapse button's label, which admin_sidebar_controller swaps as the sidebar toggles. %>
+    <% collapse_labels = { collapsed: "Keep sidebar open", expanded: "Hide sidebar" } %>
     <main
       class="app admin-app flex flex-col lg:flex-row gap-0 w-full <%= "admin-app--sidebar-collapsed" if sidebar_collapsed %>"
       data-controller="admin-sidebar"
-      data-action="keydown@window->admin-sidebar#shortcut admin-nav-search:reveal->admin-sidebar#reveal turbo:before-cache@document->admin-sidebar#hide keydown.esc@window->admin-sidebar#dismiss"
+      data-action="keydown@window->admin-sidebar#shortcut admin-nav-search:reveal->admin-sidebar#peek turbo:before-cache@document->admin-sidebar#hide"
       data-admin-sidebar-collapsed-class="admin-app--sidebar-collapsed"
       data-admin-sidebar-peek-class="admin-app--sidebar-peek"
-      data-admin-sidebar-instant-class="admin-app--sidebar-instant">
+      data-admin-sidebar-instant-class="admin-app--sidebar-instant"
+      data-admin-sidebar-collapsed-label-value="<%= collapse_labels[:collapsed] %>"
+      data-admin-sidebar-expanded-label-value="<%= collapse_labels[:expanded] %>">
       <%# While the sidebar is collapsed on desktop, hovering this strip along the window's left edge peeks it. %>
       <div class="admin-app__sidebar-edge" data-action="mouseenter->admin-sidebar#peekSoon mouseleave->admin-sidebar#cancelPeek" aria-hidden="true"></div>
       <button
@@ -59,10 +63,10 @@
               <span class="text-xl font-bold">HCB Admin</span>
               <button
                 type="button"
-                class="admin-app__collapse hidden lg:inline-flex ml-auto p-0.5 rounded-lg border-none bg-transparent text-muted cursor-pointer tooltipped tooltipped--w"
+                class="admin-app__collapse hidden lg:inline-flex ml-auto tooltipped tooltipped--w"
                 data-admin-sidebar-target="collapseButton"
                 data-action="admin-sidebar#toggle"
-                aria-label="<%= sidebar_collapsed ? "Keep sidebar open" : "Hide sidebar" %>"
+                aria-label="<%= collapse_labels[sidebar_collapsed ? :collapsed : :expanded] %>"
                 aria-keyshortcuts="`"
                 aria-controls="sidebar"
                 aria-expanded="<%= !sidebar_collapsed %>">
