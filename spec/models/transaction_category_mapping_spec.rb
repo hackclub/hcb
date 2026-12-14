@@ -7,14 +7,15 @@ RSpec.describe TransactionCategoryMapping, type: :model do
     ct = create(:canonical_transaction)
     ledger_item = ct.reload.ledger_item
     expect(ledger_item.category).to be_nil
+    expect(ledger_item).to be_category_automatic
 
     TransactionCategoryService.new(model: ct).set!(slug: "food-fun", assignment_strategy: "automatic")
     expect(ledger_item.reload.category).to eq("food-fun")
-    expect(ledger_item.automatic_category).to eq("food-fun")
+    expect(ledger_item).to be_category_automatic
 
     TransactionCategoryService.new(model: ct).set!(slug: "travel", assignment_strategy: "manual")
     expect(ledger_item.reload.category).to eq("travel")
-    expect(ledger_item.manual_category).to eq("travel")
+    expect(ledger_item).to be_category_manual
 
     TransactionCategoryService.new(model: ct).set!(slug: nil, assignment_strategy: "manual")
     expect(ledger_item.reload.category).to be_nil

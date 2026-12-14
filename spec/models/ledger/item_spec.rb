@@ -536,33 +536,39 @@ RSpec.describe Ledger::Item, type: :model do
       cpt = create(:canonical_pending_transaction)
       ledger_item = ledger_item_of(cpt)
       expect(ledger_item.category).to be_nil
+      expect(ledger_item).to be_category_automatic
 
       TransactionCategoryService.new(model: cpt).set!(slug: "food-fun", assignment_strategy: "automatic")
       ledger_item.refresh!
 
-      expect(ledger_item.automatic_category).to eq("food-fun")
-      expect(ledger_item.manual_category).to be_nil
       expect(ledger_item.category).to eq("food-fun")
+      expect(ledger_item).to be_category_automatic
       expect(ledger_item).to be_category_food_fun
       expect(Ledger::Item.category_food_fun).to include(ledger_item)
 
       cpt.category_mapping.destroy!
       ledger_item.refresh!
 
-      expect(ledger_item.automatic_category).to be_nil
       expect(ledger_item.category).to be_nil
+      expect(ledger_item).to be_category_automatic
     end
 
-    it "prefers the manual category over the automatic one, whichever transaction carries it" do
+    it "prefers a manual category over an automatic one, whichever transaction carries it" do
       cpt = create(:canonical_pending_transaction, category_slug: "food-fun")
       ledger_item = ledger_item_of(cpt)
       ct = create(:canonical_transaction, ledger_item_id: ledger_item.id)
       TransactionCategoryService.new(model: ct).set!(slug: "travel", assignment_strategy: "manual")
       ledger_item.refresh!
 
-      expect(ledger_item.automatic_category).to eq("food-fun")
-      expect(ledger_item.manual_category).to eq("travel")
       expect(ledger_item.category).to eq("travel")
+      expect(ledger_item).to be_category_manual
+
+      cpt.category_mapping.update!(assignment_strategy: "manual")
+      ct.category_mapping.update!(assignment_strategy: "automatic")
+      ledger_item.refresh!
+
+      expect(ledger_item.category).to eq("food-fun")
+      expect(ledger_item).to be_category_manual
     end
 
     it "prefers the settled transaction's category over the pending transaction's" do
@@ -571,19 +577,23 @@ RSpec.describe Ledger::Item, type: :model do
       create(:canonical_transaction, ledger_item_id: ledger_item.id, category_slug: "travel")
       ledger_item.refresh!
 
-      expect(ledger_item.automatic_category).to eq("travel")
       expect(ledger_item.category).to eq("travel")
+      expect(ledger_item).to be_category_automatic
     end
 
-    it "only accepts defined category slugs" do
+    it "only accepts defined category slugs and assignment strategies" do
       item = Ledger::Item.new(amount_cents: 1000, memo: "Test", datetime: Time.current)
 
-      item.manual_category = "not-a-category"
+      item.category = "not-a-category"
       expect(item).not_to be_valid
-      expect(item.errors[:manual_category]).to include("is not included in the list")
+      expect(item.errors[:category]).to include("is not included in the list")
 
-      item.manual_category = nil
       item.category = "payroll-payroll-taxes"
+      item.category_assignment_strategy = "guessed"
+      expect(item).not_to be_valid
+      expect(item.errors[:category_assignment_strategy]).to include("is not included in the list")
+
+      item.category_assignment_strategy = "manual"
       expect(item).to be_valid
       expect(item).to be_category_payroll_payroll_taxes
     end

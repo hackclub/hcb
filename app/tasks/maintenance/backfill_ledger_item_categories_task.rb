@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 module Maintenance
-  # Caches each categorized transaction's category onto its ledger item
-  # (Ledger::Item#category, #automatic_category and #manual_category), which
-  # refresh! keeps current from here on. Only items with a category mapping on
-  # one of their transactions are visited; every other item's columns stay nil.
+  # Caches each categorized transaction's category and assignment strategy
+  # onto its ledger item (Ledger::Item#category and
+  # #category_assignment_strategy), which refresh! keeps current from here on.
+  # Only items with a category mapping on one of their transactions are
+  # visited; every other item stays uncategorized.
   #
-  # Writes with update_columns so only the categories change: a full refresh!
+  # Writes with update_columns so only the category changes: a full refresh!
   # would rewrite every other cached column and leave a PaperTrail version
   # behind on every item.
   class BackfillLedgerItemCategoriesTask < MaintenanceTasks::Task
@@ -20,13 +21,11 @@ module Maintenance
     def process(ledger_item)
       # Private on Ledger::Item, but reused rather than reimplemented here so
       # this can't drift from refresh!.
-      manual_category = ledger_item.send(:calculate_manual_category)
-      automatic_category = ledger_item.send(:calculate_automatic_category)
-      category = manual_category || automatic_category
+      category, category_assignment_strategy = ledger_item.send(:calculate_category)
 
-      return if ledger_item.manual_category == manual_category && ledger_item.automatic_category == automatic_category && ledger_item.category == category
+      return if ledger_item.category == category && ledger_item.category_assignment_strategy == category_assignment_strategy
 
-      ledger_item.update_columns(manual_category:, automatic_category:, category:)
+      ledger_item.update_columns(category:, category_assignment_strategy:)
     end
 
   end
