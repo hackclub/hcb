@@ -527,6 +527,68 @@ RSpec.describe Ledger::Item, type: :model do
     end
   end
 
+  describe "categories" do
+    def ledger_item_of(transaction)
+      transaction.reload.ledger_item
+    end
+
+    it "caches the category assigned to a pending transaction and clears it when it is removed" do
+      cpt = create(:canonical_pending_transaction)
+      ledger_item = ledger_item_of(cpt)
+      expect(ledger_item.category).to be_nil
+
+      TransactionCategoryService.new(model: cpt).set!(slug: "food-fun", assignment_strategy: "automatic")
+      ledger_item.refresh!
+
+      expect(ledger_item.automatic_category).to eq("food-fun")
+      expect(ledger_item.manual_category).to be_nil
+      expect(ledger_item.category).to eq("food-fun")
+      expect(ledger_item).to be_category_food_fun
+      expect(Ledger::Item.category_food_fun).to include(ledger_item)
+
+      cpt.category_mapping.destroy!
+      ledger_item.refresh!
+
+      expect(ledger_item.automatic_category).to be_nil
+      expect(ledger_item.category).to be_nil
+    end
+
+    it "prefers the manual category over the automatic one, whichever transaction carries it" do
+      cpt = create(:canonical_pending_transaction, category_slug: "food-fun")
+      ledger_item = ledger_item_of(cpt)
+      ct = create(:canonical_transaction, ledger_item_id: ledger_item.id)
+      TransactionCategoryService.new(model: ct).set!(slug: "travel", assignment_strategy: "manual")
+      ledger_item.refresh!
+
+      expect(ledger_item.automatic_category).to eq("food-fun")
+      expect(ledger_item.manual_category).to eq("travel")
+      expect(ledger_item.category).to eq("travel")
+    end
+
+    it "prefers the settled transaction's category over the pending transaction's" do
+      cpt = create(:canonical_pending_transaction, category_slug: "food-fun")
+      ledger_item = ledger_item_of(cpt)
+      create(:canonical_transaction, ledger_item_id: ledger_item.id, category_slug: "travel")
+      ledger_item.refresh!
+
+      expect(ledger_item.automatic_category).to eq("travel")
+      expect(ledger_item.category).to eq("travel")
+    end
+
+    it "only accepts defined category slugs" do
+      item = Ledger::Item.new(amount_cents: 1000, memo: "Test", datetime: Time.current)
+
+      item.manual_category = "not-a-category"
+      expect(item).not_to be_valid
+      expect(item.errors[:manual_category]).to include("is not included in the list")
+
+      item.manual_category = nil
+      item.category = "payroll-payroll-taxes"
+      expect(item).to be_valid
+      expect(item).to be_category_payroll_payroll_taxes
+    end
+  end
+
   describe "intended status" do
     it "is intended when the item has a linked object but no transactions" do
       stub_donation_payment_intent_creation

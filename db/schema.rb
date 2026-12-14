@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_220658) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1659,6 +1659,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
   create_table "ledger_items", force: :cascade do |t|
     t.integer "amount_cents", null: false
     t.bigint "author_id"
+    t.string "automatic_category"
+    t.string "category"
     t.integer "comment_count", default: 0, null: false
     t.integer "cpt_count", default: 0, null: false
     t.datetime "created_at", null: false
@@ -1668,6 +1670,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
     t.datetime "intended_at"
     t.bigint "linked_object_id"
     t.string "linked_object_type"
+    t.string "manual_category"
     t.datetime "marked_no_or_lost_receipt_at"
     t.text "memo", null: false
     t.integer "not_admin_only_comment_count", default: 0, null: false

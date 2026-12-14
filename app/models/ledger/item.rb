@@ -6,12 +6,15 @@
 #
 #  id                           :bigint           not null, primary key
 #  amount_cents                 :integer          not null
+#  automatic_category           :string
+#  category                     :string
 #  comment_count                :integer          default(0), not null
 #  cpt_count                    :integer          default(0), not null
 #  ct_count                     :integer          default(0), not null
 #  custom_memo                  :text
 #  datetime                     :datetime         not null
 #  intended_at                  :datetime
+#  manual_category              :string
 #  marked_no_or_lost_receipt_at :datetime
 #  memo                         :text             not null
 #  not_admin_only_comment_count :integer          default(0), not null
@@ -124,6 +127,23 @@ class Ledger
     }
 
     attribute :special_appearance, Ledger::Item::SpecialAppearance::Type.new
+
+    # Transaction categories by slug (db/data/transaction_categories.json). The
+    # slug is both the enum label and the stored value, so `category` reads and
+    # filters as the same string the rest of HCB uses for a category: in URLs,
+    # the API and TransactionCategory::Definition::ALL. Rails also defines
+    # method-friendly predicates and scopes for each: `category_food_fun?`,
+    # `Ledger::Item.category_food_fun`.
+    CATEGORIES = TransactionCategory::Definition::ALL.keys.index_by(&:itself).freeze
+
+    # `category` is what everything reads: the category an organizer picked
+    # (manual) when there is one, otherwise the one HCB assigned (automatic),
+    # the way `memo` is custom_memo || system_memo. refresh! fills all three
+    # from the TransactionCategoryMapping rows on this item's transactions for
+    # as long as categories are written there; see #calculate_manual_category.
+    enum :category, CATEGORIES, prefix: :category, validate: { allow_nil: true }
+    enum :automatic_category, CATEGORIES, scopes: false, instance_methods: false, validate: { allow_nil: true }
+    enum :manual_category, CATEGORIES, scopes: false, instance_methods: false, validate: { allow_nil: true }
 
     validates_presence_of :amount_cents, :memo, :datetime, :status
     validates :linked_object_type, inclusion: { in: LINKED_OBJECT_TYPES }, allow_nil: true
@@ -278,6 +298,9 @@ class Ledger
       self.special_appearance = calculate_special_appearance
       self.system_memo = calculate_system_memo # TODO: only update this when the transaction gets its first CPT and then first CT assigned. currently it updates on every refresh
       self.memo = self.custom_memo.presence || self.system_memo.presence || fallback_memo
+      self.manual_category = calculate_manual_category
+      self.automatic_category = calculate_automatic_category
+      self.category = manual_category || automatic_category
 
       save!
     end
@@ -655,6 +678,37 @@ class Ledger
 
     def fallback_memo
       self.canonical_transactions.first&.try(:smart_memo).presence || self.canonical_pending_transactions.first&.try(:smart_memo).presence || "Transaction"
+    end
+
+    # Categories are still assigned to the canonical transactions (the import
+    # services, CanonicalPendingTransactionService::Settle and the set-category
+    # actions write TransactionCategoryMapping rows), so both sources are read
+    # from there for now. Once they are written to this item directly,
+    # manual_category stops being recalculated here (it is set by the user,
+    # like custom_memo) and automatic_category is derived from the linked
+    # object and the card charge's merchant category instead.
+    def calculate_manual_category
+      mapped_category_slug(assignment_strategy: "manual")
+    end
+
+    def calculate_automatic_category
+      mapped_category_slug(assignment_strategy: "automatic")
+    end
+
+    # The category assigned with the given strategy to one of this item's
+    # transactions: settled ones first, since recategorizing a settled
+    # transaction leaves its pending transaction's category behind, and the
+    # earliest of each kind.
+    def mapped_category_slug(assignment_strategy:)
+      [canonical_transactions, canonical_pending_transactions].each do |transactions|
+        slug = transactions.joins(category_mapping: :category)
+                           .where(transaction_category_mappings: { assignment_strategy: })
+                           .order(:date, :id)
+                           .pick("transaction_categories.slug")
+        return slug if slug
+      end
+
+      nil
     end
 
   end
