@@ -356,6 +356,28 @@ RSpec.describe UsersController do
   describe "#update" do
     render_views
 
+    it "autosaves notification preferences without redirecting or flashing" do
+      user = create(:user, comment_notifications: :all_threads)
+      create_session(user, verified: true)
+
+      patch(:update, params: { id: user.id, autosave: "true", user: { comment_notifications: "no_threads", session_validity_preference: SessionsHelper::SESSION_DURATION_OPTIONS.values.last } })
+
+      expect(response).to have_http_status(:no_content)
+      expect(user.reload).to have_attributes(comment_notifications: "no_threads", session_validity_preference: SessionsHelper::SESSION_DURATION_OPTIONS.values.last)
+      expect(flash[:success]).to be_nil
+    end
+
+    it "explains why an autosave was refused" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      patch(:update, params: { id: user.id, autosave: "true", user: { session_validity_preference: "1" } })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["errors"]).to eq(["Session validity preference is not included in the list"])
+      expect(user.reload.session_validity_preference).not_to eq(1)
+    end
+
     it "requires sudo mode in order to change 2fa settings" do
       user = create(:user, phone_number: "+18556254225")
       user.update!(phone_number_verified: true)

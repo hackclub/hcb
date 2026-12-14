@@ -402,24 +402,23 @@ class EventsController < ApplicationController
           @event.plan.mark_inactive!(plan_param) # deactivate old plan and replace it
         end
 
-        # The autosave caller (inline header crop) does not edit
-        # `description`, so returning early skips the NewMissionStatement prompt
-        # and flash redirect intentionally.
-        return head :no_content if params[:autosave] == "true"
+        autosave = params[:autosave] == "true"
 
         if @event.description_previously_changed? && @event.description.present?
-          announcement = Announcement::Templates::NewMissionStatement.new(
-            event: @event,
-            author: current_user
-          ).create
-
           flash[:success] = {
             text: "Organization successfully updated.",
-            link: edit_announcement_path(announcement),
+            link: edit_announcement_path(new_mission_statement_announcement),
             link_text: "Create an announcement for your new mission!"
           }
-        else
+        elsif !autosave
           flash[:success] = "Organization successfully updated."
+        end
+
+        if autosave
+          # Nothing is rendered, so a mission statement prompt, whether set just
+          # now or by an earlier autosave, waits for the next page the user opens.
+          flash.keep
+          return head :no_content
         end
 
         if params[:event][:tab].present?
@@ -1450,6 +1449,18 @@ class EventsController < ApplicationController
     when "admin" then auditor_signed_in?
     else SETTINGS_TABS.include?(tab)
     end
+  end
+
+  # Autosave saves a mission statement several times while it's typed, so the
+  # unlisted template draft is refreshed rather than created again. Opening the
+  # draft turns it into a listed draft, after which a new edit gets a new one.
+  def new_mission_statement_announcement
+    template = Announcement::Templates::NewMissionStatement.new(event: @event, author: current_user)
+    draft = @event.announcements.template_draft.find_by(template_type: template.class.name)
+    return template.create unless draft
+
+    draft.update!(title: template.title, content: template.json_content)
+    draft
   end
 
   def prepare_settings_tab(tab)

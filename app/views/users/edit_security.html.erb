@@ -175,14 +175,17 @@
     </p>
 
     <div class="card border mb3">
-      <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
+      <%= form_with(model: @user, local: true, data: autosave_form_data(@user).merge(turbo_frame: "_top")) do |form| %>
         <div class="flex items-end justify-between flex-wrap gap-x-4 gap-y-2">
           <div class="field m0">
             <%= form.label :session_validity_preference, "Sign me out after" %>
             <p class="h5 muted mt0 mb1">Sessions expire automatically after this period.</p>
             <%= form.select :session_validity_preference, SessionsHelper::SESSION_DURATION_OPTIONS.to_a, {}, selected: @user.session_validity_preference, disabled: %>
           </div>
-          <%= form.submit "Save", class: "my0", disabled: %>
+          <div class="flex items-center gap-3 flex-wrap">
+            <%= form.submit "Save", class: "my0", disabled: %>
+            <%= render "application/autosave_status", record: @user unless disabled %>
+          </div>
         </div>
       <% end %>
       <% if current_user == @user %>
