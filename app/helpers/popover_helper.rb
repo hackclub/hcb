@@ -118,7 +118,7 @@ module PopoverHelper
   end
 
   # The admin "Process" screens. Each one renders itself as a bare turbo frame
-  # when requested inside the popover (see `render(layout: !turbo_frame_request?)`),
+  # when requested inside the popover (see `Admin::BaseController#render_popover_screen`),
   # and still works as a full page — which is what the popover's pop-out link
   # goes to.
   # Each transfer type an admin can review in a popover: what to call it, and

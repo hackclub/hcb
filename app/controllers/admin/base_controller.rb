@@ -10,5 +10,14 @@ module Admin
     include SetGovernanceRequestContext
     include Admin::TransferApprovable
 
+    private
+
+    # Screens that open in a popover (process screens, ledger audits, event
+    # groups) render as a bare turbo frame there, and as a full page when
+    # visited directly, which is where the popover's pop-out link goes.
+    def render_popover_screen
+      render(layout: !turbo_frame_request?)
+    end
+
   end
 end

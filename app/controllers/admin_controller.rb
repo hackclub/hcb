@@ -107,7 +107,7 @@ class AdminController < Admin::BaseController
                              "Are you really really sure you want to map this transaction? 🤔 it seems like a big one :)"
                            end
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def events
@@ -130,7 +130,7 @@ class AdminController < Admin::BaseController
   def event_process
     @event = Event.friendly.find(params[:id])
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def event_new
@@ -706,7 +706,7 @@ class AdminController < Admin::BaseController
   def ach_start_approval
     @ach_transfer = AchTransfer.find(params[:id])
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def ach_approve
@@ -750,7 +750,7 @@ class AdminController < Admin::BaseController
   def disbursement_process
     @disbursement = Disbursement.find(params[:id])
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def disbursement_approve
@@ -866,7 +866,7 @@ class AdminController < Admin::BaseController
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def paypal_transfers
@@ -891,7 +891,7 @@ class AdminController < Admin::BaseController
   def paypal_transfer_process
     @paypal_transfer = PaypalTransfer.find(params[:id])
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def wires
@@ -981,7 +981,7 @@ class AdminController < Admin::BaseController
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def wire_lookup
@@ -1010,7 +1010,7 @@ class AdminController < Admin::BaseController
   def wise_transfer_process
     @wise_transfer = WiseTransfer.find(params[:id])
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def applications
@@ -1256,7 +1256,7 @@ class AdminController < Admin::BaseController
   def invoice_process
     @invoice = Invoice.find(params[:id])
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def invoice_mark_paid
@@ -1329,7 +1329,7 @@ class AdminController < Admin::BaseController
   def google_workspace_process
     @g_suite = GSuite.find(params[:id])
 
-    render(layout: !turbo_frame_request?)
+    render_popover_screen
   end
 
   def google_workspace_approve

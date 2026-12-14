@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Admin screens that were carried into the sidebar redesign late. They title
-# the page once, through the layout, and keep posting to the same endpoints.
+# Smaller admin screens: each titles the page once, through the layout, and
+# keeps posting to the same endpoints.
 #
 # See spec/support/admin_ui_parity_helpers.rb.
 RSpec.describe AdminController, type: :controller do

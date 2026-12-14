@@ -11,8 +11,7 @@ module Admin
         @task = Admin::LedgerAudit::Task.find(params[:id])
         @ledger_audit = @task.admin_ledger_audit
 
-        # An audit's tasks open in its popover, which only needs the frame.
-        render(layout: !turbo_frame_request?)
+        render_popover_screen
       end
 
       def reviewed

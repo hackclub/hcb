@@ -1,5 +1,5 @@
 <%# locals: (document:) %>
-<%# The admin redesign's document form: only shared documents reach it (`@document.common?` in DocumentsController).
+<%# The admin form for common documents: only shared documents reach it (`@document.common?` in DocumentsController).
     Also served into the modal on the common documents list (admin/_form_modal_link), so it posts to
     the whole page rather than the frame. %>
 <%= turbo_frame_tag "document_new" do %>
