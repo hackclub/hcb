@@ -184,16 +184,18 @@ class Event
         end
       end
 
-      if params[:autosave] != "true"
-        @return_to = url_from(params[:return_to])
+      if params[:autosave] == "true"
+        head :no_content
+      else
         flash[:success] = "Changes saved." if params[:confirm] == "true"
 
-        return redirect_to @return_to if @return_to.present?
-
-        redirect_back_or_to application_path(@application)
+        return_to = url_from(params[:return_to])
+        if return_to.present?
+          redirect_to return_to
+        else
+          redirect_back_or_to application_path(@application)
+        end
       end
-
-      head :no_content
     end
 
     def submit

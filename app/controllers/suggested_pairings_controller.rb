@@ -6,6 +6,7 @@ class SuggestedPairingsController < ApplicationController
     authorize @pairing
 
     @pairing.mark_ignored!
+    ReceiptService::MatchLog.record!(receipt: @pairing.receipt, kind: "suggestion_ignored", ledger_item: @pairing.ledger_item, user: current_user)
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -20,14 +21,39 @@ class SuggestedPairingsController < ApplicationController
     @pairing = SuggestedPairing.find(params[:id])
     authorize @pairing
 
-    @pairing.mark_accepted!
+    receipt = Receipt.transaction do
+      fresh_receipt = Receipt.in_receipt_bin.lock.find_by(id: @pairing.receipt_id)
+      next unless fresh_receipt && @pairing.reload.unreviewed?
+
+      ledger_item = Ledger::Item.missing_receipt.lock("FOR NO KEY UPDATE").find_by(id: @pairing.ledger_item_id)
+      next unless ledger_item
+
+      @pairing.receipt = fresh_receipt
+      @pairing.ledger_item = ledger_item
+      @pairing.mark_accepted!
+      fresh_receipt
+    end
+
+    unless receipt
+      return respond_to do |format|
+        format.turbo_stream { render turbo_stream: generate_streams }
+        format.html {
+          flash[:error] = "This receipt suggestion is no longer available."
+          redirect_back fallback_location: my_inbox_path
+        }
+      end
+    end
 
     @receiptable = @pairing.ledger_item
-    @receipt = @pairing.receipt
+    @receipt = receipt
+    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "suggestion_accepted", ledger_item: @receiptable, user: current_user)
 
     if params[:memo] == "true"
       custom_memo = @receipt.suggested_memo
       @receiptable.update_custom_memo!(custom_memo)
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "memo_accepted", ledger_item: @receiptable, user: current_user)
+    elsif @receipt.suggested_memo.present?
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "memo_declined", ledger_item: @receiptable, user: current_user)
     end
 
     respond_to do |format|

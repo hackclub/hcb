@@ -2,11 +2,7 @@
 
 <% ach_transfer = ledger_item.linked_object %>
 
-<% if ach_transfer.column_id.present? %>
-  <% admin_tool("mt3") do %>
-    <%= link_to "View transfer on Column", "https://dashboard.column.com/app/transfers/edit/ach/#{ach_transfer.column_id}", class: "btn bg-accent", target: "_blank" %>
-  <% end %>
-<% end %>
+<%= render "ach_transfers/column_links", ach_transfer:, redirect_to: ledger_item_path(ledger_item) %>
 
 <article class="ledger-item">
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
@@ -105,6 +101,11 @@
         <strong>Status</strong>
         <span>
           <%= ach_transfer.status_text_long %>
+          <% if ach_transfer.reversed? %>
+            <% admin_tool("inline", "span") do %>
+              <span class="muted">(reversal sent to Column)</span>
+            <% end %>
+          <% end %>
           <% if ach_transfer.deposited? && policy(ach_transfer).transfer_confirmation_letter? %>
             <span class="muted">
               <%= link_to "(view confirmation letter)", ach_transfer_confirmation_path(ach_transfer, format: :pdf), target: "_blank" %>

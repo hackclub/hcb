@@ -262,6 +262,10 @@ class EventPolicy < ApplicationPolicy
     invoices? && auditor_or_reader?
   end
 
+  def sponsors?
+    invoices? && auditor_or_reader?
+  end
+
   def account_number?
     (auditor? || manager?) && record.plan.account_number_enabled?
   end

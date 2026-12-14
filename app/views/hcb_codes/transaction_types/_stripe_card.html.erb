@@ -281,7 +281,7 @@
     <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
   </section>
 
-  <%= render "hcb_codes/stripe_card_receipts" %>
+  <%= render "hcb_codes/stripe_card_receipts", banner_id: (@frame ? dom_id(@hcb_code, :popover_stripe_card_receipts) : "#{@ledger_instance}_stripe_card_receipts") %>
 
 </article>
 

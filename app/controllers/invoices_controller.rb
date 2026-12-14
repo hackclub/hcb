@@ -267,8 +267,9 @@ class InvoicesController < ApplicationController
   end
 
   def stream_invoices_csv(invoices)
-    by_sponsor = params[:report] == "sponsor_totals"
-    name = by_sponsor ? "invoices_sponsors" : "invoices"
+    # "sponsor_totals" is from before sponsors were renamed to contacts.
+    by_sponsor = params[:report].in?(%w[contact_totals sponsor_totals])
+    name = by_sponsor ? "invoices_contacts" : "invoices"
 
     stream_file(
       ::InvoiceService::Export::Csv.new(invoices:, by_sponsor:).run,

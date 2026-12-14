@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 class SponsorPolicy < ApplicationPolicy
+  # The record is the Sponsor class here, so there's no event to check a role against.
   def index?
-    auditor_or_reader?
+    user&.auditor?
   end
 
   # sponsors can never be seen in transparency mode

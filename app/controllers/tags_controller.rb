@@ -73,6 +73,10 @@ class TagsController < ApplicationController
       format.turbo_stream do
         streams = [turbo_stream.remove_all("[data-tag='#{tag.hashid}']")]
         streams << turbo_stream.remove_all(".tags__divider") if @event.tags.none?
+        # The tags settings page also has a heading and a drag-to-reorder hint
+        # that depend on how many tags are left, so re-render that whole
+        # section. Pages without the frame (the ledger's tag menus) ignore it.
+        streams << turbo_stream.replace(:tags_settings, partial: "events/settings/tags", locals: { event: @event })
         render turbo_stream: streams
       end
       format.any { redirect_back fallback_location: @event }
