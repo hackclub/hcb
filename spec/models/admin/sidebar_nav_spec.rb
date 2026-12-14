@@ -67,6 +67,21 @@ RSpec.describe Admin::SidebarNav do
     end
   end
 
+  describe "#resources" do
+    it "lists the static links with their icons" do
+      instance = described_class.new(page_title: "")
+      helpers = Rails.application.routes.url_helpers
+
+      expected = [
+        ["Feature Flags", helpers.flipper_path, "flag"],
+        ["Receipts", helpers.my_inbox_path, "receipt"]
+      ]
+
+      expect(instance.resources.map { |item| [item.name, item.path, item.icon] }).to eq(expected)
+      expect(instance.resources).to all(have_attributes(task_count?: false))
+    end
+  end
+
   describe described_class::Section do
     describe "#task_sum" do
       it "returns the sum of task counts, ignoring items without a count" do

@@ -120,6 +120,17 @@ module Admin
 
     memo_wise(:sections)
 
+    # The links under "Resources", rendered by the layout rather than the lazy
+    # nav frame since they have no counts.
+    def resources
+      [
+        make_item(name: "Feature Flags", path: flipper_path, icon: "flag"),
+        make_item(name: "Receipts", path: my_inbox_path, icon: "receipt")
+      ]
+    end
+
+    memo_wise(:resources)
+
     def active_section
       sections.find(&:active?)
     end
