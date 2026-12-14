@@ -53,11 +53,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @checks, entry_name: "check" %>
-  </div>
-  <%= paginate @checks %>
-</div>
+<%= render "admin/table_footer", collection: @checks, entry_name: "check" %>
 
 </div>

@@ -57,10 +57,5 @@
 <% end %>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @ledger_items, entry_name: "ledger items" %>
-  </div>
-  <%= paginate @ledger_items %>
-</div>
+<%= render "admin/table_footer", collection: @ledger_items, entry_name: "ledger items" %>
 </div>

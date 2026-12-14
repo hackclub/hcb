@@ -28,12 +28,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @reimbursement_reports, entry_name: "reimbursement reports" %>
-          </div>
-          <%= paginate @reimbursement_reports %>
-        </div>
+        <%= render "admin/table_footer", collection: @reimbursement_reports, entry_name: "reimbursement reports" %>
       </div>
     <% else %>
       <%= blankslate "No reimbursement reports" %>

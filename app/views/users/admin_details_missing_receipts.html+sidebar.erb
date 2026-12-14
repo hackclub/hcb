@@ -11,12 +11,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @items, entry_name: "transactions" %>
-          </div>
-          <%= paginate @items %>
-        </div>
+        <%= render "admin/table_footer", collection: @items, entry_name: "transactions" %>
       </div>
     <% else %>
       <%= blankslate "No missing receipts" %>

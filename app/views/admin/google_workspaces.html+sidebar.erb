@@ -69,11 +69,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @g_suites, entry_name: "Google Workspaces" %>
-  </div>
-  <%= paginate @g_suites %>
-</div>
+<%= render "admin/table_footer", collection: @g_suites, entry_name: "Google Workspaces" %>
 
 </div>

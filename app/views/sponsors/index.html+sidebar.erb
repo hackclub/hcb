@@ -29,9 +29,7 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= pluralize(@sponsors.size, "contact") %>
-  </div>
-</div>
+<%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+  <%= pluralize(@sponsors.size, "contact") %>
+<% end %>
 </div>

@@ -33,11 +33,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @ledger_audits, entry_name: "audits" %>
-  </div>
-  <%= paginate @ledger_audits %>
-</div>
+<%= render "admin/table_footer", collection: @ledger_audits, entry_name: "audits" %>
 
 </div>

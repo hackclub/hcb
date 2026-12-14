@@ -35,12 +35,8 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @bank_fees, entry_name: "HCB fees" %>
-    (<%= render_money @sum %>)
-  </div>
-  <%= paginate @bank_fees %>
-</div>
+<%= render layout: "admin/table_footer", locals: { collection: @bank_fees, entry_name: "HCB fees" } do %>
+  (<%= render_money @sum %>)
+<% end %>
 
 </div>

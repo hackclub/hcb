@@ -81,11 +81,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @designs, entry_name: "event design" %>
-  </div>
-  <%= paginate @designs %>
-</div>
+<%= render "admin/table_footer", collection: @designs, entry_name: "event design" %>
 
 </div>
