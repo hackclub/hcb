@@ -1,5 +1,5 @@
 <%= turbo_frame_tag :admin_details_lob_checks do %>
-  <section class="flex flex-col gap-2">
+  <section class="admin-detail-section flex flex-col gap-2">
     <h3 class="eyebrow m-0">Lob checks</h3>
     <% if @lob_checks.present? %>
       <div class="table-container">
@@ -33,7 +33,7 @@
         <%= render "admin/table_footer", collection: @lob_checks, entry_name: "lob checks" %>
       </div>
     <% else %>
-      <%= blankslate "No lob checks" %>
+      <p class="admin-detail-empty">No lob checks</p>
     <% end %>
   </section>
 <% end %>

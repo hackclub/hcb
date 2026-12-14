@@ -12,6 +12,9 @@
 #  deleted_at                                   :datetime
 #  demo_mode                                    :boolean          default(FALSE), not null
 #  description                                  :text
+#  donation_header_image_focal_x                :float            default(50.0), not null
+#  donation_header_image_focal_y                :float            default(50.0), not null
+#  donation_header_image_zoom                   :float            default(1.0), not null
 #  donation_page_enabled                        :boolean          default(TRUE)
 #  donation_page_message                        :text
 #  donation_reply_to_email                      :text
@@ -85,7 +88,8 @@ class Event < ApplicationRecord
 
   validates_email_format_of :donation_reply_to_email, allow_nil: true, allow_blank: true
   normalizes :donation_reply_to_email, with: ->(donation_reply_to_email) { donation_reply_to_email.strip.downcase }
-  validates :donation_thank_you_message, length: { maximum: 500 }
+  MAX_DONATION_THANK_YOU_MESSAGE_LENGTH = 500
+  validates :donation_thank_you_message, length: { maximum: MAX_DONATION_THANK_YOU_MESSAGE_LENGTH }
   MAX_SHORT_NAME_LENGTH = 16
   validates :short_name, length: { maximum: MAX_SHORT_NAME_LENGTH }, allow_blank: true
 
@@ -540,6 +544,27 @@ class Event < ApplicationRecord
   validates :donation_header_image, content_type: [:png, :jpeg], if: -> { attachment_changes["donation_header_image"].present? }
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
 
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_ZOOM = 1.0
+  DONATION_HEADER_IMAGE_MAX_ZOOM = 4
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS = {
+    donation_header_image_focal_x: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X,
+    donation_header_image_focal_y: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y,
+    donation_header_image_zoom: DONATION_HEADER_IMAGE_DEFAULT_ZOOM
+  }.freeze
+  validates :donation_header_image_focal_x, :donation_header_image_focal_y, numericality: { in: 0..100 }
+  validates :donation_header_image_zoom, numericality: { in: DONATION_HEADER_IMAGE_DEFAULT_ZOOM..DONATION_HEADER_IMAGE_MAX_ZOOM }
+  before_save :reset_donation_header_image_crop, if: -> { attachment_changes["donation_header_image"].present? }
+  after_save :clear_assigned_donation_header_image_crop_attrs
+
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS.each_key do |attr|
+    define_method(:"#{attr}=") do |value|
+      (@assigned_donation_header_image_crop_attrs ||= Set.new) << attr
+      super(value)
+    end
+  end
+
   has_one_attached :background_image
   validates :background_image, content_type: [:png, :jpeg, :gif], if: -> { attachment_changes["background_image"].present? }
   validates :background_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["background_image"].present? }
@@ -869,6 +894,7 @@ class Event < ApplicationRecord
 
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
 
@@ -1050,18 +1076,37 @@ class Event < ApplicationRecord
     emails
   end
 
-  def merchants
-    settled_merchants = canonical_transactions.map do |ct|
-      rst = ct.raw_stripe_transaction
-      stripe_transaction_merchant(rst) if rst.present?
-    end.select(&:present?)
+  # The merchants the organization's cards have been charged at, most charged
+  # first: one row per network id with its name and its number of ledger
+  # items. Grouped in Postgres over the ledger's card charge items (the
+  # organization's and its card grants'), every status included, so the list
+  # matches what the ledger's merchant filter can match. Names come from
+  # YellowPages, falling back to what Stripe called the merchant on one of its
+  # charges. limit applies in SQL, so only the merchants returned get named.
+  def merchants(limit: nil)
+    rows = BreakdownEngine.card_charge_items(self, statuses: nil)
+                          .group("card_charges.merchant_network_id")
+                          .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
+                          .limit(limit)
+                          .pluck("card_charges.merchant_network_id", Arel.sql("COUNT(*)"), Arel.sql("MAX(card_charges.id)"))
 
-    pending_merchants = canonical_pending_transactions.map do |cpt|
-      rpst = cpt.raw_pending_stripe_transaction
-      stripe_transaction_merchant(rpst) if rpst.present?
-    end.select(&:present?)
+    names = rows.to_h { |network_id, _, _| [network_id, YellowPages::Merchant.lookup(network_id:).name] }
+    unknown_charge_ids = rows.filter_map { |network_id, _, charge_id| charge_id if names[network_id].blank? }
+    charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
 
-    settled_merchants.concat(pending_merchants)
+    rows.map do |network_id, count, charge_id|
+      { id: network_id, name: names[network_id].presence || stripe_merchant_name(charges[charge_id]) || network_id, count: }
+    end
+  end
+
+  # The name `merchants` would give one network id, or nil when YellowPages
+  # doesn't know it and no charge at it is on the ledger.
+  def merchant_name(network_id)
+    name = YellowPages::Merchant.lookup(network_id:).name
+    return name if name.present?
+
+    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
+    stripe_merchant_name(CardCharge.find(charge_id)) if charge_id
   end
 
   def point_of_contact_history
@@ -1106,6 +1151,19 @@ class Event < ApplicationRecord
   end
 
   private
+
+  def reset_donation_header_image_crop
+    assigned = @assigned_donation_header_image_crop_attrs || Set.new
+    DONATION_HEADER_IMAGE_CROP_DEFAULTS.each do |attr, default|
+      next if assigned.include?(attr) || attribute_changed?(attr)
+
+      self[attr] = default
+    end
+  end
+
+  def clear_assigned_donation_header_image_crop_attrs
+    @assigned_donation_header_image_crop_attrs = nil
+  end
 
   def point_of_contact_is_admin
     return unless point_of_contact_changed?
@@ -1171,10 +1229,8 @@ class Event < ApplicationRecord
     update!(plan.default_values)
   end
 
-  def stripe_transaction_merchant(transaction)
-    merchant_data = transaction.stripe_transaction["merchant_data"]
-    yp_merchant = YellowPages::Merchant.lookup(network_id: merchant_data["network_id"])
-    { id: merchant_data["network_id"], name: yp_merchant.name || merchant_data["name"].titleize }
+  def stripe_merchant_name(charge)
+    charge&.merchant_data&.dig("name")&.strip.presence&.titleize
   end
 
   def parent_id_is_acyclical

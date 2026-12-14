@@ -5,11 +5,12 @@ require "csv"
 class DonationsController < ApplicationController
   include SetEvent
   include DonationPageSetup
+  include DonationRedirect
   include Rails::Pagination
   include TurnstileProtection
 
-  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code]
-  skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code]
+  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code, :jwks]
+  skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code, :jwks]
   before_action :set_donation, only: [:show, :update]
   before_action :set_event, only: [:start_donation, :make_donation, :qr_code, :export, :export_donors]
   before_action :check_dark_param
@@ -123,6 +124,7 @@ class DonationsController < ApplicationController
     authorize @donation
 
     if @donation.save
+      remember_donor_for_redirect(@donation)
       redirect_to finish_donation_donations_path(@event, @donation.url_hash, background: @background)
     else
       @top_donors = []
@@ -152,6 +154,15 @@ class DonationsController < ApplicationController
   def finished
     @donation = Donation.find_by!(url_hash: params[:donation])
     @event = @donation.event
+
+    # An organization can send its donors to its own page instead of this one
+    redirect_donor_to_organization(@donation)
+  end
+
+  # The public key that organizations verify their donation redirect tokens with
+  def jwks
+    expires_in 1.hour, public: true
+    render json: Donation::RedirectToken.jwks
   end
 
   def qr_code

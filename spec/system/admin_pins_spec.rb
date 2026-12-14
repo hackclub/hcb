@@ -52,11 +52,11 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     expect(sidebar_pin("card-pending-ledger")["aria-pressed"]).to eq("true")
     expect(page).to have_css("#{pinned_grid} #pinned-card-pending-ledger")
 
-    sidebar_pin("card-feature-flags").click
+    sidebar_pin("card-flipper").click
     open_sidebar_section("Old tools")
     sidebar_pin("card-pvsa").click # a tool outside the sidebar's nav
     expect(page).to have_css("#{pinned_grid} #pinned-card-pvsa")
-    expect(pinned_card_ids).to eq(%w[card-pending-ledger card-feature-flags card-pvsa])
+    expect(pinned_card_ids).to eq(%w[card-pending-ledger card-flipper card-pvsa])
 
     # Unpinning from the homepage updates the sidebar too
     unpin_tile("card-pending-ledger")
@@ -65,8 +65,8 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
 
     # Pins are kept across pages, and the sidebar shows them anywhere
     visit events_admin_index_path
-    expect(sidebar_pin("card-feature-flags")["aria-pressed"]).to eq("true")
-    sidebar_pin("card-feature-flags").click
+    expect(sidebar_pin("card-flipper")["aria-pressed"]).to eq("true")
+    sidebar_pin("card-flipper").click
 
     visit admin_index_path
     expect(page).to have_css("#{pinned_grid} #pinned-card-pvsa")
@@ -113,7 +113,7 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     # Alpine's $persist stored pins under this key, JSON-encoded.
     page.execute_script(<<~JS)
       localStorage.setItem("_x_pinned_cards", JSON.stringify([
-        { id: "card-flipper", old_grid_id: "other-grid" },
+        { id: "card-common-docs", old_grid_id: "other-grid" },
         { id: "card-ledger", old_grid_id: "task-grid" },
         { id: "card-removed-since", old_grid_id: "other-grid" },
       ]))
@@ -121,8 +121,17 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     refresh
 
     expect(page).to have_css("#{pinned_grid} #pinned-card-ledger")
-    expect(pinned_card_ids).to eq(%w[card-feature-flags card-ledger])
-    expect(sidebar_pin("card-feature-flags")["aria-pressed"]).to eq("true")
+    expect(pinned_card_ids).to eq(%w[card-common-documents card-ledger])
+    expect(sidebar_pin("card-common-documents")["aria-pressed"]).to eq("true")
+  end
+
+  it "moves pins on renamed sidebar links over" do
+    visit admin_index_path
+    page.execute_script(%(localStorage.setItem("_x_pinned_cards", JSON.stringify([{ id: "card-feature-flags" }]))))
+    refresh
+
+    expect(page).to have_css("#{pinned_grid} #pinned-card-flipper")
+    expect(sidebar_pin("card-flipper")["aria-pressed"]).to eq("true")
   end
 
   it "no longer shows admin tools on the user home page" do

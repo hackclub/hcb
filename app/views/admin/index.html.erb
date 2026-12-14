@@ -23,6 +23,12 @@
 
   <%= render "admin/index/pinned_cards" %>
 
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <%= render "admin/index/recent_transactions", title: "Recent revenue", transactions: @recent_revenue, see_all_path: ledger_admin_index_path %>
+    <%= render "admin/index/recent_transactions", title: "Recent expenses", transactions: @recent_expenses, see_all_path: ledger_admin_index_path %>
+    <%= render "admin/index/recently_active_users", users: @recently_active_users %>
+  </div>
+
   <%= render "admin/index/recent_activity", activities: @activities %>
 
   <%= render "admin/index/more_tools" %>
