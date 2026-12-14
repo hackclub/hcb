@@ -1,0 +1,110 @@
+<% title "Wire ##{@wire.id}" %>
+
+<% wire = @wire %>
+<% hcb_code = wire.local_hcb_code %>
+<%= render layout: "admin/review_screen", locals: { record: wire } do %>
+  <%= render layout: "admin/review_header", locals: { amount: Money.from_cents(wire.amount_cents, wire.currency).format, state_badge: admin_process_state_badge(wire), event: wire.event, show_frozen: true } do %>
+    <% if wire.column_id.present? %>
+      <%= link_to("https://dashboard.column.com/app/transfers/edit/intl-wire/#{wire.column_id}", class: "btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0", target: "_blank") do %>
+        <%= inline_icon "column" %>
+        Column <span class="font-mono opacity-75"><%= wire.column_id %></span>
+      <% end %>
+    <% end %>
+    <% transaction_popover = admin_popover_data_for(wire) %>
+    <%= link_to ledger_item_path(wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
+      <%= inline_icon "payment-transfer" %>
+      Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+    <% end %>
+  <% end %>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <%= render layout: "admin/review_card", locals: { title: "Transfer" } do %>
+      <div class="details m0">
+        <% organization = safe_join([link_to(wire.event.name, wire.event, target: "_top"), tag.span("balance #{render_money wire.event.balance_available_v2_cents}", class: "muted")], " · ") %>
+        <%= render "admin/review_fact", label: "Organization", value: organization %>
+        <%= render "admin/review_fact", label: "Payee", value: wire.recipient_name, copy: wire.recipient_name %>
+        <%= render "admin/review_fact", label: "Email", value: wire.recipient_email, copy: wire.recipient_email %>
+        <%= render "admin/review_fact", label: "Payment for", value: wire.payment_for %>
+        <% if wire.payment.present? %>
+          <%= render "admin/review_fact", label: "Payment", value: render(partial: "admin/payment_link", locals: { payout: wire }) %>
+        <% end %>
+        <%= render "admin/review_fact", label: "Memo", value: wire.memo %>
+        <%= render "admin/review_fact", label: "Requested", value: format_datetime(wire.created_at) %>
+      </div>
+    <% end %>
+
+    <div class="card overflow-visible">
+      <%= render "governance/admin/transfer/approval_attempts/history", transfer: wire %>
+    </div>
+
+    <%= render layout: "admin/review_card", locals: { title: "Bank details" } do %>
+      <div class="details m0">
+        <%= render "admin/review_fact", label: "BIC / SWIFT", value: wire.bic_code, copy: wire.bic_code, fs_exclude: true %>
+        <%= render "admin/review_fact", label: "Account number", value: wire.account_number, copy: wire.account_number, fs_exclude: true %>
+        <%= render "admin/review_fact", label: "Currency", value: wire.currency %>
+        <% if wire.uetr.present? %>
+          <%= render "admin/review_fact", label: "UETR", value: wire.uetr, copy: wire.uetr %>
+        <% end %>
+
+        <% address = admin_recipient_address(wire) %>
+        <%= render "admin/review_fact", label: "Address", value: address, copy: address %>
+
+        <% wire.recipient_information&.each do |key, value| %>
+          <% if value.present? %>
+            <%= render "admin/review_fact", label: key.humanize, value: value, copy: value %>
+          <% end %>
+        <% end %>
+      </div>
+
+      <div>
+        <%= button_to "Edit wire", edit_wire_path(wire), method: :get, class: "btn btn-default", form_class: "contents", data: { turbo_frame: "_top" } %>
+      </div>
+    <% end %>
+
+    <%= render "events/mission_statement", event: wire.event %>
+
+    <%= render "admin/review_receipts", hcb_code: %>
+  </div>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <% if wire.pending? %>
+      <%= render layout: "admin/review_card", locals: { title: "Send" } do %>
+        <%= render "admin/review_category", hcb_code: %>
+
+        <%= form_with(model: false, local: true, url: send_wire_path(wire), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
+          <label class="checkbox-card">
+            <%= form.check_box :charge_fee %>
+            <span>
+              <strong>Charge a <%= render_money Wire::SMALL_WIRE_FEE_AMOUNT_CENTS %> transfer fee</strong>
+              <span class="block text-sm muted leading-snug">Billed to <%= wire.event.name %>.</span>
+            </span>
+          </label>
+
+          <% if wire.payment.present? %>
+            <%= render partial: "payments/classification_input", locals: { form:, classification: wire.payment.classification } %>
+          <% end %>
+
+          <div>
+            <%= button_tag "💸 Approve and send automatically", name: nil, class: "btn bg-success",
+                  data: { turbo_confirm: "This will automatically send the wire. You don't need to send it manually!" } %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <%= render "admin/review_reject", url: reject_wire_path(wire), noun: "wire" %>
+    <% else %>
+      <%= render layout: "admin/review_card" do %>
+        <p class="m0">
+          This wire <%= wire.failed? ? "" : "is " %><strong><%= wire.aasm.current_state.to_s.humanize(capitalize: false) %></strong><% if wire.failed? %><%= wire.return_reason.presence ? ": #{wire.return_reason}" : " for an unknown reason" %><% end %>.
+          Processed by <%= @approver.present? ? user_mention(@approver) : "an unknown user" %>.
+        </p>
+
+        <% unless wire.failed? %>
+          <div>
+            <%= button_to "Reject as failed", reject_wire_path(wire), class: "btn btn--destroy", form_class: "contents", data: { turbo_frame: "_top" } %>
+          </div>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

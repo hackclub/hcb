@@ -75,6 +75,8 @@
           <%= form.hidden_field :s, value: local_assigns[:secret] %>
 
           <% file_field_id = @ledger_instance.present? ? "file_#{@ledger_instance}" : "file" %>
+          <%# The param name; a page with several forms (a reimbursement report's expenses) gives each input its own DOM id %>
+          <% file_input_id = local_assigns[:file_input_id] || file_field_id %>
           <%# A valid signed secret lets anyone upload (see ReceiptsController#create), even a signed-in user the policy would refuse %>
           <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) ||
                           (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
@@ -82,6 +84,7 @@
 
           <%# Right before the label so its focus ring can show on the label (`input:focus-visible + label`) %>
           <%= form.file_field file_field_id,
+                              id: file_input_id,
                               multiple: true,
                               include_hidden: false,
                               required: true,
@@ -95,6 +98,7 @@
                               } %>
           <%# No `capture` attribute, so phones offer the camera, photo library and files %>
           <%= form.label file_field_id,
+                         for: file_input_id,
                          class: ["receipt-ticket__main", ("receipt-ticket__main--#{status}" if status), ("receipt-ticket__main--disabled" unless can_upload)].compact.join(" "),
                          id: "upload-receipt-button",
                          data: (status ? { controller: "reset-after", reset_after_text_value: "Add a receipt", reset_after_status_class: "receipt-ticket__main--error" } : {}) do %>

@@ -389,6 +389,53 @@ RSpec.describe ReceiptsController do
       expect(fragment.at_css("turbo-stream[target='#{expense.id}_receipt_upload_form']")).to be_nil
     end
 
+    it "#link takes the receipt's bin card out before re-rendering the expense's gallery, so the picked card stays" do
+      receipt = ::ReceiptService::Create.new(
+        receiptable: nil,
+        uploader: User.last,
+        attachments: [fixture_file_upload("receipt.png", "image/png")],
+        upload_method: :receipts_page
+      ).run!.first
+      expense = create(:reimbursement_expense)
+
+      post(:link, params: {
+             receipt_id: receipt.id,
+             receiptable_type: "Reimbursement::Expense",
+             receiptable_id: expense.id
+           }, format: :turbo_stream)
+
+      expect(receipt.reload.receiptable).to eq(expense)
+      streams = Nokogiri::HTML5.fragment(response.body).css("turbo-stream").to_a
+      gallery = streams.index { |stream| stream["target"] == "receipts_for_#{expense.id}" }
+      expect(streams[gallery].at_css("#receipt_#{receipt.id}.receipt--card")).to be_present
+      # The gallery's card has the same DOM id as the one in the Receipt Bin; a remove after the replace would delete it
+      removes = streams.each_index.select { |i| streams[i]["action"] == "remove" && streams[i]["target"] == "receipt_#{receipt.id}" }
+      expect(removes).to be_present
+      expect(removes).to all(be < gallery)
+    end
+
+    it "#link from a transaction page keeps the picked card in its re-rendered list" do
+      receipt = ::ReceiptService::Create.new(
+        receiptable: nil,
+        uploader: User.last,
+        attachments: [fixture_file_upload("receipt.png", "image/png")],
+        upload_method: :receipts_page
+      ).run!.first
+      request.headers["Referer"] = ledger_item_url(ledger_item)
+
+      post(:link, params: {
+             receipt_id: receipt.id,
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id
+           }, format: :turbo_stream)
+
+      streams = Nokogiri::HTML5.fragment(response.body).css("turbo-stream").to_a
+      list = streams.index { |stream| stream["target"] == "_receipts_list" }
+      expect(streams[list].at_css("#receipt_#{receipt.id}.receipt--card")).to be_present
+      removes = streams.each_index.select { |i| streams[i]["action"] == "remove" && streams[i]["target"] == "receipt_#{receipt.id}" }
+      expect(removes).to all(be < list)
+    end
+
     it "#create doesn't show an expense's receipts to someone who can't upload to it" do
       expense = create(:reimbursement_expense)
       create_session(create(:user), verified: true)
