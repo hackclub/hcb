@@ -18,7 +18,8 @@ RSpec.describe AdminController, type: :controller do
       get :events
 
       group = page.css("#admin_nav_links > .dock").find { |dock| dock.at_css("[data-nav-group-header]")&.text == "Resources" }
-      resources = group.css("a.dock__item").map { |a| [a["href"], a.at_css(".dock__item-label").text] }
+      # Direct links only: the tool sections below them are collapsible <details>.
+      resources = group.xpath("./a[contains(@class, 'dock__item')]").map { |a| [a["href"], a.at_css(".dock__item-label").text] }
       expect(resources).to eq([[flipper_path, "Feature Flags"], [my_inbox_path, "Receipts"]])
     end
 
