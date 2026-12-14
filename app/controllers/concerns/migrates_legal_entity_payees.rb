@@ -56,6 +56,10 @@ module MigratesLegalEntityPayees
       # so the decision is made on what's committed.
       tax_legal_entity.lock!
       managed_le.lock!
+      # Its payees too, last in that order: until this commits, the organizer
+      # can't change their email (PayeesController#update locks the payee), so
+      # the recipient checked below is the one the link is made for.
+      payees = managed_le.payees.lock.to_a
 
       # Checked by callers too, but before these locks: a link made in the
       # meantime (from another tab, say) is fixed, and replacing would undo it.
@@ -77,6 +81,15 @@ module MigratesLegalEntityPayees
       # Replacing an archived entity would bring it back as an active one.
       if managed_le.archived?
         managed_le.errors.add(:base, "This legal entity was archived, so it can't be linked to another one.")
+        raise ActiveRecord::RecordInvalid, managed_le
+      end
+
+      # Linking in place checks that the payee is the chosen entity's
+      # (LegalEntity#tax_legal_entity_constraints), but a replacement is linked
+      # before it has a payee, so that check can't see one: it's made here
+      # instead, for every payee whose email the replacement will carry over.
+      if payees.empty? || !payees.map(&:email).uniq.all? { |email| tax_legal_entity.users.exists?(email:) }
+        managed_le.errors.add(:tax_legal_entity, "must belong to the recipient")
         raise ActiveRecord::RecordInvalid, managed_le
       end
 

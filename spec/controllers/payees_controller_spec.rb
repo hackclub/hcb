@@ -374,6 +374,24 @@ RSpec.describe PayeesController do
         expect(flash[:error]).to include("already takes its tax information")
       end
 
+      # As when the organizer changes the payee's email after the recipient's
+      # checks pass: the replacement would carry the new email over, linked to
+      # the old recipient's tax information.
+      it "refuses to replace a managed entity whose payee's email is no longer the recipient's" do
+        sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+        business = create(:legal_entity, :business, name: "Acme", users: [user])
+        allow_any_instance_of(PayeePolicy).to receive(:link_tax_legal_entity?).and_return(true)
+        payee.update_columns(email: "someone-else@example.com")
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+        expect(managed.reload).not_to be_archived
+        expect(managed.tax_legal_entity).to be_nil
+        expect(business.linked_managed_legal_entities).to be_empty
+        expect(sent.reload.legal_entity).to eq(managed)
+        expect(flash[:error]).to include("must belong to the recipient")
+      end
+
       it "refuses an entity that isn't the recipient's" do
         stranger_le = create(:user).personal_legal_entity
 
