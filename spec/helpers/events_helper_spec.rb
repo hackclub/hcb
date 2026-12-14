@@ -3,6 +3,17 @@
 require "rails_helper"
 
 RSpec.describe EventsHelper, type: :helper do
+  describe "#event_review_status" do
+    it "names the parts of each state's copy" do
+      expect(helper.event_review_status(Event.new(aasm_state: :approved))).to have_attributes(label: "Approved", badge_class: "bg-success")
+      expect(helper.event_review_status(Event.new(aasm_state: :rejected))).to have_attributes(label: "Rejected", badge_class: "bg-error")
+
+      pending = helper.event_review_status(Event.new(aasm_state: :pending))
+      expect(pending).to have_attributes(label: "Pending", badge_class: "bg-pending")
+      expect(pending.explanation).to eq("This organization is waiting on your review.")
+    end
+  end
+
   describe "#filter_option_label" do
     # The filter dropdown and the chip that shows what you picked both resolve a
     # value through this, so they can't disagree about how a value is spelled.

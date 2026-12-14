@@ -1,13 +1,16 @@
 <% title "Organizations" %>
 
-<% content_for(:admin_actions) do %>
-  <%= link_to event_new_admin_index_path, class: "btn" do %>
-    <%= inline_icon "plus" %>
-    New organization
-  <% end %>
-  <%= link_to event_new_from_airtable_admin_index_path, class: "btn" do %>
-    <%= inline_icon "plus" %>
-    New from Airtable
+<%# Auditors can browse organizations but not create them. %>
+<% if admin_signed_in? %>
+  <% content_for(:admin_actions) do %>
+    <%= link_to event_new_admin_index_path, class: "btn" do %>
+      <%= inline_icon "plus" %>
+      New organization
+    <% end %>
+    <%= link_to event_new_from_airtable_admin_index_path, class: "btn" do %>
+      <%= inline_icon "plus" %>
+      New from Airtable
+    <% end %>
   <% end %>
 <% end %>
 
@@ -15,7 +18,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
   </div>
-  <%= render "admin/filters/events", form:, collection: @events, export_count: @events.total_count %>
+  <%= render "admin/filters/events", form:, filters: @event_filters, collection: @events, export_count: @events.total_count %>
 <% end %>
 
 <details class="card mt-2 group">
@@ -84,8 +87,9 @@
           <% end %>
         </td>
         <td>
-          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless event.pending? || event.unapproved? %>
-          <%= render("admin/event_process_link", event:) %>
+          <% needs_review = event.pending? || event.unapproved? %>
+          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless needs_review %>
+          <%= render("admin/event_process_link", event:, needs_review:) %>
           <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
         </td>
         <% {

@@ -71,6 +71,18 @@ RSpec.describe AdminController, type: :controller do
       expect(picker["data-date-range-picker-name-end-value"]).to eq("end_date")
       expect(picker["data-date-range-picker-initial-start-value"]).to eq("2025-01-01")
       expect(picker["data-date-range-picker-initial-end-value"]).to eq("2025-06-30")
+      # Labelled from outside, so clicks in the calendar aren't forwarded to an input.
+      expect(form.at_css("label[for=start_date]").text).to eq("Dates")
+      expect(picker.ancestors("label")).to be_empty
+    end
+
+    it "on the balances report's organization filters" do
+      get :balances, params: { transparent: "transparent", sort_by: "balance_asc", engaged: "1" }
+
+      form = filter_form(balances_admin_index_path)
+      expect(form.at_css("select[name=transparent] option[selected]")["value"]).to eq("transparent")
+      expect(form.at_css("select[name=sort_by] option[selected]")["value"]).to eq("balance_asc")
+      expect(form.at_css("input[type=checkbox][name=engaged]")["checked"]).to be_present
     end
   end
 
@@ -97,7 +109,10 @@ RSpec.describe AdminController, type: :controller do
 
       get :events, params: { q: "zz" }
 
-      expect(page.css("a, button").map(&:text).join).to include("Export")
+      export = page.css("a").find { |a| a.text.include?("Export") }
+      uri = URI.parse(export["href"])
+      expect(uri.path).to eq("/admin/events.csv")
+      expect(Rack::Utils.parse_query(uri.query)).to include("q" => "zz")
     end
 
     it "organizations: links to creating an org, by hand or from Airtable" do
@@ -105,6 +120,38 @@ RSpec.describe AdminController, type: :controller do
 
       hrefs = page.css("a").map { |a| a["href"] }
       expect(hrefs).to include(event_new_admin_index_path, event_new_from_airtable_admin_index_path)
+    end
+  end
+
+  describe "referral programs" do
+    it "posts new programs and links with the params the controller reads" do
+      program = Referral::Program.create!(name: "Fall fair", creator: create(:user))
+      link = Referral::Link.create!(name: "Flyer", slug: "fall-fair-flyer", program:, creator: create(:user))
+
+      get :referral_programs
+
+      expect(form_fields("post", referral_program_create_admin_index_path)).to eq(%w[name redirect_to])
+      expect(form_fields("post", referral_link_create_admin_index_path(program_id: program.id))).to eq(%w[name slug])
+      expect(page.css("a").map { |a| a["href"] }).to include(referral_link_url(link.slug))
+    end
+
+    it "shows a blankslate without programs" do
+      get :referral_programs
+
+      expect(response.body).to include("No referral programs yet")
+    end
+  end
+
+  describe "teenager leaderboards" do
+    it "ranks link creators by new teenagers" do
+      quiet, busy = create_list(:user, 2)
+      [quiet, busy].each { |user| Referral::Link.create!(name: "Link", program: Referral::Program.create!(name: "Program", creator: user), creator: user) }
+      allow_any_instance_of(User).to receive(:new_teenagers_from_referrals_count) { |user| user == busy ? 3 : 1 }
+
+      get :new_teenagers_leaderboard
+
+      rows = page.css("tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
+      expect(rows.map(&:last)).to eq(%w[3 1])
     end
   end
 
