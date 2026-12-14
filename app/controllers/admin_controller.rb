@@ -8,6 +8,8 @@ class AdminController < Admin::BaseController
 
   RECENT_ACTIVITY_LIMIT = 8
 
+  before_action :require_admin, only: [:set_wise_transfer, :set_wise_transfer_return]
+
   def index
     # /admin used to redirect here; keep that for admins without the redesign.
     return redirect_to events_admin_index_path unless admin_sidebar_layout?
@@ -1852,6 +1854,12 @@ class AdminController < Admin::BaseController
 
   private
 
+  def require_admin
+    return if admin_signed_in?
+
+    redirect_to transaction_admin_path(params[:id]), flash: { error: "Only admins can map Wise transfers." }
+  end
+
   def returnable_wise_transfers(amount_cents: nil)
     # Only transfers whose debit has been mapped: a refund has nothing to net
     # against on one that failed before being debited.
@@ -1879,6 +1887,8 @@ class AdminController < Admin::BaseController
 
   def wise_return_amount_range(amount_cents)
     (amount_cents * 0.85).floor..(amount_cents * 1.15).ceil
+  end
+
   # The page's HcbCodes in one query, for `admin_popover_data_for(record,
   # hcb_codes: @hcb_codes)`. Only the sidebar tables show popovers.
   def admin_popover_hcb_codes(records, &code)

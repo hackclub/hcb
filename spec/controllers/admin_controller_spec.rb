@@ -316,6 +316,18 @@ RSpec.describe AdminController do
       expect(canonical_transaction.ledger_item.primary_mapping.mapped_by).to eq(admin)
     end
 
+    it "refuses auditors, who only get read access" do
+      wise_transfer = create_sent_wise_transfer(event: create(:event), user: create(:user))
+      debit = create(:canonical_transaction, amount_cents: -130_00)
+      create_session(create(:user, :make_auditor), verified: true)
+
+      post :set_wise_transfer, params: { id: debit.id, wise_transfer_id: wise_transfer.id }
+
+      expect(flash[:error]).to eq("Only admins can map Wise transfers.")
+      expect(wise_transfer.reload).to be_sent
+      expect(debit.reload.canonical_event_mapping).to be_nil
+    end
+
     it "refuses an incoming transaction, which can't be the transfer's debit" do
       admin = create(:user, :make_admin)
       wise_transfer = create_sent_wise_transfer(event: create(:event), user: admin)
@@ -802,6 +814,20 @@ RSpec.describe AdminController do
 
       expect(flash[:error]).to match(/outgoing transaction/)
       expect(wise_transfer.reload).to be_sent
+    end
+
+    it "refuses auditors, who only get read access" do
+      wise_transfer = deposited_wise_transfer
+      returned = create(:canonical_transaction, amount_cents: 127_50)
+      create_session(create(:user, :make_auditor), verified: true)
+
+      expect {
+        post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: wise_transfer.id, reason: "Account closed" }
+      }.not_to have_enqueued_mail
+
+      expect(flash[:error]).to eq("Only admins can map Wise transfers.")
+      expect(wise_transfer.reload).to be_deposited
+      expect(returned.reload.canonical_event_mapping).to be_nil
     end
 
     it "refuses a repeat of the same mapping, so a double submit can't email or cancel twice" do
