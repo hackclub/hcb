@@ -172,6 +172,17 @@ module Payroll
       { amount_cents: fee_cents, reason: payout_method.fee_reason }
     end
 
+    def fee_charged?
+      payment&.current_attempt&.fee_cents.present?
+    end
+
+    def charged_fee_details
+      attempt = payment&.current_attempt
+      return nil unless attempt&.fee_cents&.positive?
+
+      { amount_cents: attempt.fee_cents, reason: attempt.payout_method.fee_reason }
+    end
+
     private
 
     # The document the contractor uploaded is the receipt for the payment their

@@ -111,6 +111,11 @@ RSpec.describe Payment::Attempt, type: :model do
         attempt.mark_sent!
       end
 
+      it "records that there was no fee" do
+        attempt.mark_sent!
+        expect(attempt.reload.fee_cents).to eq(0)
+      end
+
       it "does not send the fee email when there is no fee" do
         expect(Payment::AttemptMailer).not_to receive(:with)
         attempt.mark_sent!
@@ -133,6 +138,37 @@ RSpec.describe Payment::Attempt, type: :model do
           expect(Payment::AttemptMailer).to receive(:with).with(attempt:, fee: 5_00).and_return(double(sent_with_fee: mail))
           attempt.mark_sent!
           expect(mail).to have_received(:deliver_later)
+        end
+
+        it "records the fee" do
+          allow(Payment::AttemptMailer).to receive(:with).and_return(double(sent_with_fee: double(deliver_later: true)))
+          attempt.mark_sent!
+          expect(attempt.reload.fee_cents).to eq(5_00)
+        end
+      end
+    end
+
+    describe "#calculate_fee_cents" do
+      it "is zero for a payout that never carries a fee" do
+        allow(attempt).to receive(:payout).and_return(AchTransfer.new)
+        expect(attempt.calculate_fee_cents).to eq(0)
+      end
+
+      context "with a Wise transfer" do
+        subject(:attempt) { build(:payment_attempt, :wise) }
+
+        let(:payout) { WiseTransfer.new }
+
+        before { allow(attempt).to receive(:payout).and_return(payout) }
+
+        it "is the difference between what the transfer cost and the payment amount" do
+          allow(payout).to receive(:ledger_item).and_return(double("ledger_item", amount_cents: -(attempt.payment.amount_cents + 5_00)))
+          expect(attempt.calculate_fee_cents).to eq(5_00)
+        end
+
+        it "is nil until the transfer has a ledger item" do
+          allow(payout).to receive(:ledger_item).and_return(nil)
+          expect(attempt.calculate_fee_cents).to be_nil
         end
       end
     end

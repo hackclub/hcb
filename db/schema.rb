@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_182149) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2095,6 +2095,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
     t.datetime "created_at", null: false
     t.datetime "deleted_at"
     t.datetime "failed_at"
+    t.integer "fee_cents"
     t.bigint "payment_id", null: false
     t.bigint "payout_id"
     t.bigint "payout_method_id", null: false
