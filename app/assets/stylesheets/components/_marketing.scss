@@ -135,13 +135,6 @@ $mk-bg: $snow; // #f9fafc
   }
 }
 
-.mk-br-md {
-  display: none;
-  @media (min-width: 720px) {
-    display: inline;
-  }
-}
-
 .mk-vh {
   position: absolute;
   width: 1px;
@@ -248,12 +241,6 @@ $mk-bg: $snow; // #f9fafc
 // ---------------------------------------------------------------- email form
 .marketing-form {
   width: 100%;
-
-  &__row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
 
   // `& &__input` (0,2,0) beats the app's global `input[type=…]/textarea` rule (0,1,1),
   // which otherwise imposes a 6px radius, a border, and a 24rem max-width on our fields.
@@ -944,26 +931,6 @@ $mk-bg: $snow; // #f9fafc
 .mk-product--metric .mk-product__grid {
   @media (min-width: 920px) {
     grid-template-columns: 1.1fr 0.9fr;
-  }
-}
-
-// Mirror the layout (media left, copy right) so stacked product/case sections alternate
-// instead of repeating the same zig. Desktop only — on mobile both columns collapse to one
-// and copy stays first (source order).
-.mk-product--reverse {
-  @media (min-width: 920px) {
-    .mk-product__copy {
-      order: 2;
-    }
-
-    .mk-product__media {
-      order: 1;
-    }
-
-    // Keep the copy in the wider column even though it now sits on the right.
-    &.mk-product--metric .mk-product__grid {
-      grid-template-columns: 0.9fr 1.1fr;
-    }
   }
 }
 
@@ -3355,19 +3322,6 @@ $mk-term-green: #62d196;
     font-size: 0.85rem;
     color: $muted;
   }
-
-  &--placeholder {
-    blockquote {
-      color: $muted;
-    }
-  }
-}
-
-.mk-cases__note {
-  margin-top: 20px;
-  font-size: 0.9rem;
-  color: $muted;
-  text-align: center;
 }
 
 // ---------------------------------------------------------------- trust
@@ -3653,22 +3607,6 @@ $mk-term-green: #62d196;
       font-size: 0.95rem;
       line-height: 1.5;
       color: rgba($snow, 0.6);
-    }
-  }
-
-  &__social {
-    display: flex;
-    gap: 18px;
-    margin-top: 20px;
-
-    a {
-      font-size: 0.9rem;
-      color: rgba($snow, 0.7);
-      text-decoration: none;
-
-      &:hover {
-        color: $snow;
-      }
     }
   }
 
