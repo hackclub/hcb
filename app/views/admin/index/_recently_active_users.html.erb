@@ -1,0 +1,30 @@
+<%# locals: (users:) %>
+<%# `users` are [user, last seen at] pairs, most recent first. %>
+<div class="card p-0 flex flex-col">
+  <div class="flex items-center gap-2 p-4 pb-2">
+    <h3 class="m-0 flex-1">Recently active</h3>
+    <%= link_to users_admin_index_path, class: "flex items-center shrink-0 no-underline muted" do %>
+      See all
+      <%= inline_icon "view-forward" %>
+    <% end %>
+  </div>
+
+  <% if users.any? %>
+    <ul class="list-reset my-0 px-2 pb-2">
+      <% users.each do |user, seen_at| %>
+        <li>
+          <%= link_to admin_user_path(user), data: user_admin_popover_data(user), class: "link-reset flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5" do %>
+            <%= avatar_for user, size: 32 %>
+            <span class="flex-1 min-w-0 flex flex-col">
+              <span class="truncate font-medium"><%= user.name %></span>
+              <span class="truncate text-xs muted"><%= user.email %></span>
+            </span>
+            <%= relative_timestamp seen_at, class: "shrink-0 text-xs muted" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted px-4 pb-4 pt-2 my-0">No one yet</p>
+  <% end %>
+</div>

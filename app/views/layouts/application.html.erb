@@ -5,6 +5,9 @@
     <%= render "application/helpscout_beacon" %>
   </head>
   <body <%= yield(:body_attributes) if content_for?(:body_attributes) %> class="bg-snow embedded <%= content_for :page_class %> <%= "season-#{current_season}" if current_season %>">
+    <% if content_for?(:nav) %>
+      <a class="skip-to-main" href="#main-content" data-turbo="false">Skip to content</a>
+    <% end %>
     <div id="tooltip-container"></div>
     <%= react_component "tour/TourOverlay",
                         tour: @tour&.name,
@@ -68,7 +71,7 @@
           </aside>
         </div>
 
-        <article class="flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0">
+        <article id="main-content" tabindex="-1" class="skip-target flex-1 pt-16 lg:pt-0 lg:pl-72 w-[100%] m-0">
           <%= render "application/banner_container" %>
           <div class="container p-4 md:p-7 pt-4 pb-[150px] lg:pb-7 <%= content_for :container_class %> mx-auto" style="<%= content_for :container_style %>">
             <div class="lg:hidden">

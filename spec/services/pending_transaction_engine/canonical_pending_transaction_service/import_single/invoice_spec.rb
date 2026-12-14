@@ -51,4 +51,33 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::ImportSin
       end
     end
   end
+
+  context "when the invoice repays a personal transaction" do
+    include_context "card locking charges"
+
+    let(:charge) { create_settled_card_charge(user:, settled_at: 3.days.ago) }
+    let(:invoice) { create(:invoice) }
+    let(:raw_pending_invoice_transaction) { create(:raw_pending_invoice_transaction, invoice_transaction_id: invoice.id, date_posted: Date.current) }
+
+    before do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      PersonalTransaction.create!(ledger_item: charge, reporter: user, invoice:)
+    end
+
+    it "gives the pending transaction the repaid charge's category and waives the fee" do
+      TransactionCategoryService.new(model: charge.canonical_transactions.sole).set!(slug: "food-fun", assignment_strategy: "manual")
+
+      cpt = described_class.new(raw_pending_invoice_transaction:).run
+
+      expect(cpt.category.slug).to eq("food-fun")
+      expect(cpt.category_mapping.assignment_strategy).to eq("automatic")
+      expect(cpt.fee_waived).to eq(true)
+    end
+
+    it "leaves the pending transaction uncategorized when the repaid charge is" do
+      cpt = described_class.new(raw_pending_invoice_transaction:).run
+
+      expect(cpt.category).to be_nil
+    end
+  end
 end

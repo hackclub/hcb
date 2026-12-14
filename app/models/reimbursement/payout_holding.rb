@@ -85,6 +85,11 @@ module Reimbursement
 
       event :mark_sent do
         transitions from: :settled, to: :sent
+        after do
+          # Logged on the report, since this holding belongs to the reimbursement
+          # clearing organization rather than the report's.
+          report.create_activity(key: "reimbursement_report.reimbursed", owner: report.user, recipient: report.user, event_id: report.event&.id)
+        end
       end
 
       event :mark_failed do
@@ -105,6 +110,12 @@ module Reimbursement
       end
     end
 
+    # Failed payouts that went out on a rail other than Wise. Their amount is
+    # the report's USD total, whereas a Wise payout is quoted with Wise's own
+    # fee and conversion when the report is approved, so one of these can only
+    # be sent again on a non-Wise rail or reversed.
+    scope :failed_non_wise, -> { failed.where(wise_transfer_id: nil) }
+
     validate do
       if Reimbursement::PayoutHolding.where(reimbursement_reports_id:).excluding(self).any?
         errors.add(:base, "A reimbursement report can only have one payout holding.")
@@ -124,7 +135,7 @@ module Reimbursement
       versions.where_object_changes_to(aasm_state: "failed").last&.id
     end
 
-    def reverse!
+    def reverse!(reversed_by: User.system_user)
       raise ArgumentError, "must be a reimbursed report" unless report.reimbursed?
       raise ArgumentError, "must be a failed payout holding" unless failed?
       raise ArgumentError, "ACH must have been rejected / failed" unless ach_transfer.nil? || ach_transfer.failed? || ach_transfer.rejected?
@@ -164,7 +175,7 @@ module Reimbursement
         expense_payout.reverse!
       end
 
-      report.mark_reversed!
+      report.mark_reversed!(reversed_by:)
     end
 
     private

@@ -39,6 +39,7 @@ export default class extends Controller {
     const {
       popoverTitle: title = '',
       popoverSubtitle: subtitle = '',
+      popoverSubtitleUrl: subtitleUrl,
       popoverSrc: src,
       popoverFrameId: frameId,
       popoverStateUrl: stateUrl,
@@ -49,7 +50,11 @@ export default class extends Controller {
 
     this.stateUrl = stateUrl
     this.titleTarget.textContent = title
-    this.subtitleTarget.textContent = subtitle
+    this.subtitleTarget.replaceChildren(
+      subtitle && subtitleUrl
+        ? this.subtitleLink(subtitle, subtitleUrl)
+        : subtitle
+    )
     this.externalLinkTarget.href = externalLink ?? '#'
     this.externalLinkTarget.style.display = externalLink ? '' : 'none'
     this.element.classList.toggle('modal--popover--sm', size === 'sm')
@@ -75,6 +80,15 @@ export default class extends Controller {
       url.searchParams.set('popover', stateUrl)
       this.pushEntry(url)
     }
+  }
+
+  subtitleLink(text, href) {
+    const link = document.createElement('a')
+    link.href = href
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    link.textContent = text
+    return link
   }
 
   closed() {
