@@ -59,6 +59,42 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
+  describe "date range" do
+    it "filters by the parsed range" do
+      create(:hcb_code, code_type: ::TransactionGroupingEngine::Calculate::HcbCode::UNKNOWN_CODE, created_at: Time.zone.local(2025, 12, 15))
+      create(:hcb_code, code_type: ::TransactionGroupingEngine::Calculate::HcbCode::UNKNOWN_CODE, created_at: Time.zone.local(2025, 11, 15))
+
+      get :hcb_codes, params: { start_date: "2025-12-01", end_date: "2025-12-31" }
+
+      dates = page.css("tbody tr td:first-child").map { |td| td.text.squish }
+      expect(dates).to eq(["2025-12-15"])
+    end
+
+    it "drops a range with an unparseable date instead of showing it" do
+      get :hcb_codes, params: { start_date: "nope", end_date: "2025-12-31" }
+
+      expect(flash[:error]).to eq("Invalid date.")
+      picker = page.at_css("[data-controller=date-range-picker]")
+      expect(picker["data-date-range-picker-initial-start-value"]).to be_blank
+      expect(picker["data-date-range-picker-initial-end-value"]).to be_blank
+    end
+  end
+
+  describe "page size" do
+    it "keeps the chosen page size when searching again" do
+      get :users, params: { per: "50" }
+
+      per = filter_form("/admin/users").css("input[type=hidden][name=per]")
+      expect(per.map { |input| input["value"] }).to eq(["50"])
+    end
+
+    it "leaves the page size out until one is chosen" do
+      get :users
+
+      expect(filter_form("/admin/users").css("input[name=per]")).to be_empty
+    end
+  end
+
   describe "page position" do
     it "shows where you are in the results in the sticky footer, not the filter bar" do
       create_list(:user, 2)
@@ -68,6 +104,24 @@ RSpec.describe AdminController, type: :controller do
       expect(page.at_css(".table-footer").text.squish).to match(/Displaying/i)
       expect(page.at_css(".filter-form").text.squish).not_to match(/\d+–\d+ of \d+/)
       expect(page.css(".filter-form a[rel=next], .filter-form a[rel=prev]")).to be_empty
+    end
+
+    # Every index whose filter bar used to show the page position. A view still
+    # passing `collection:` to admin/filters/actions fails its strict locals.
+    %i[
+      account_numbers ach applications bank_fees checks contracts disbursements
+      donations emails employee_payments employees events google_workspaces
+      hcb_codes increase_checks invoices ledger ledger_items paypal_transfers
+      pending_ledger raw_transactions recurring_donations reimbursements sponsors
+      stripe_card_personalization_designs stripe_cards users wires wise_transfers
+    ].each do |action|
+      it "##{action} paginates in the table footer, not the filter bar" do
+        get action
+
+        expect(response).to have_http_status(:ok)
+        expect(page.at_css(".table-footer")).to be_present
+        expect(page.css(".filter-form a[rel=next], .filter-form a[rel=prev]")).to be_empty
+      end
     end
   end
 

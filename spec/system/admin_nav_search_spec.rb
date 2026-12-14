@@ -8,27 +8,11 @@ RSpec.describe "Searching the admin sidebar", type: :system do
 
   before do
     Flipper.enable(Admin::SidebarLayout::FLAG, user)
-
-    # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite. Re-calling
-    # `driven_by :cuprite` keeps the session the shared hook already opened, so use a driver of our own.
-    Capybara.register_driver(:cuprite_admin_nav_search) do |app|
-      Capybara::Cuprite::Driver.new(
-        app,
-        window_size: [1400, 900],
-        timeout: 15,
-        process_timeout: 60,
-        js_errors: false,
-        url_whitelist: [/\Ahttp:\/\/127\.0\.0\.1:\d+\//],
-      )
-    end
-    Capybara.current_driver = :cuprite_admin_nav_search
-    allow_any_instance_of(ApplicationController).to receive(:find_current_session)
-      .and_return(create(:user_session, user:, expiration_at: 1.day.from_now, verified: true))
-    allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
+    sign_in(user)
   end
 
   def visible_links
-    all("#admin_nav_links a.dock__item").map { |a| a.find(".flex-grow").text }
+    all("#admin_nav_links a.dock__item").map { |a| a.find(".dock__item-label").text }
   end
 
   it "filters the links, follows the first match on Enter, and clears on Escape" do
@@ -36,6 +20,17 @@ RSpec.describe "Searching the admin sidebar", type: :system do
     # Wait for the lazily loaded nav to replace the skeleton.
     expect(page).to have_css("turbo-frame#admin_nav[complete]")
     all_links = visible_links
+
+    # Enter does nothing until there's a query. The controller clicks the link
+    # synchronously, so count clicks rather than wait on a navigation.
+    page.execute_script(<<~JS)
+      window.navLinkClicks = 0
+      document.addEventListener("click", (event) => {
+        if (event.target.closest("#admin_nav_links a")) window.navLinkClicks++
+      }, true)
+    JS
+    search.send_keys(:enter)
+    expect(page.evaluate_script("window.navLinkClicks")).to eq(0)
 
     search.fill_in(with: "wire")
     expect(page).to have_css("#admin_nav_links a.dock__item", count: 2)

@@ -7,7 +7,7 @@
   same on every page (see components/_admin_filters.scss):
 
     <div class="filter-form__search">
-      render "events/filters/search", form:
+      render "events/filters/search", form:, klass: nil
       render "admin/filters/export", export_count: @count   (optional)
     </div>
     <div class="filter-form__filters"> ...fields, selects... </div>

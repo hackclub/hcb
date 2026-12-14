@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: applications_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/toggle", form:, name: :include_archived, label: "Include archived", checked: @include_archived %>
@@ -29,12 +29,12 @@
         <td class="muted"><%= application.id %></td>
         <td><%= application.created_at.strftime("%Y-%m-%d") %></td>
         <td><%= application.name %></td>
-        <td><div class="flex items-center"><%= user_mention(application.user) %></div></td>
+        <td><%= user_mention(application.user) %></td>
         <td><%= admin_status_badge(application.aasm_state) %></td>
         <td>
           <div class="flex items-center justify-end gap-1">
             <%= link_to "Airtable", airtable_application_path(application), target: "_blank" %>
-            <%= pop_icon_to "external", submission_application_path(application), "aria-label": "View", target: "_blank" %>
+            <%= admin_view_icon submission_application_path(application) %>
           </div>
         </td>
       </tr>

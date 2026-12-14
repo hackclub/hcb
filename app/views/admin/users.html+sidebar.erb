@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: users_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
     <%= render "admin/filters/export", export_count: @count, export_params: @params %>
   </div>
   <div class="filter-form__filters">

@@ -6,8 +6,8 @@
 
 @media (min-width: 72em) {
   .table-container {
-    // Layouts that already scroll horizontally (admin) opt out by setting
-    // `--table-max-width: none` on an ancestor.
+    // The admin layout opts out by setting `--table-max-width: none` on an
+    // ancestor: its wide tables scroll inside `.table-scroll` instead.
     max-width: var(--table-max-width, calc(100vw - 20rem));
   }
 }
@@ -20,7 +20,9 @@
 
 // Scrolls a wide table sideways, so the surrounding `.table-container` doesn't
 // have to. A scroll container would capture the footer's `position: sticky`
-// and stop it sticking to the bottom of the viewport.
+// and stop it sticking to the bottom of the viewport. Also wraps tables outside
+// a `.table-container` in the admin layout, whose `#main` clips sideways
+// overflow.
 .table-container:has(> .table-scroll) {
   overflow: visible;
 }
@@ -405,10 +407,4 @@ html[data-dark='true'] {
 
 .pending_transactions_tags:has(> div) {
   margin-top: 2px;
-}
-
-// Highlights the row under the pointer, for wide tables that are hard to follow
-// across without stripes. Put it on a container of tables.
-.tables--row-hover tbody tr:hover > td {
-  background-color: rgba(200, 200, 200, 0.12);
 }

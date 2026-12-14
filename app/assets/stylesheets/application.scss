@@ -336,6 +336,7 @@ summary {
 @import 'components/stats';
 @import 'components/sub_organizations';
 @import 'components/pinned_transactions';
+@import 'components/admin_pins';
 @import 'components/steps';
 @import 'components/contractor_onboarding_flow';
 @import 'components/tooltips';
@@ -370,6 +371,7 @@ summary {
 @import 'components/wire_tracking';
 @import 'components/admin_tables';
 @import 'components/admin_filters';
+@import 'components/ledger_audit_task';
 
 .turbo-progress-bar {
   height: 0.25rem;

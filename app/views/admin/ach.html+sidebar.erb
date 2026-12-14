@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: ach_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -36,7 +36,7 @@
         <td class="muted"><%= ach.id %></td>
         <td><%= ach.created_at.strftime("%Y-%m-%d") %></td>
         <td>
-          <%= link_to ach_transfer_path(ach), data: admin_popover_data_for(ach) do %>
+          <%= link_to ach_transfer_path(ach), data: admin_popover_data_for(ach, hcb_codes: @hcb_codes) do %>
             <%= ach.event.name %>: <%= ach.recipient_name %>
           <% end %>
         </td>
@@ -49,13 +49,13 @@
         </td>
         <td class="text-right"><%= render_money_amount(ach.amount) %></td>
         <td>
-          <%= admin_status_badge(ach.aasm_state) %>
-          <%= admin_status_badge("Overdue", "error") if ach.pending_expired? %>
+          <%= admin_status_badge(ach.aasm_state, ach.state) %>
+          <%= admin_overdue_badge if ach.pending_expired? %>
         </td>
         <td><%= ach.confirmation_number %></td>
         <td>
           <%= link_to "Process", ach_start_approval_admin_path(ach), class: "btn btn-small", data: admin_process_popover_data(ach) if ach.pending? %>
-          <%= pop_icon_to "external", ach_start_approval_admin_path(ach), "aria-label": "View", target: "_blank", data: admin_process_popover_data(ach) unless ach.pending? %>
+          <%= admin_view_icon ach_start_approval_admin_path(ach), data: admin_process_popover_data(ach) unless ach.pending? %>
         </td>
       </tr>
     <% end %>
