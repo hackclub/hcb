@@ -45,7 +45,7 @@
           <% end %>
         </td>
         <td>
-          <%= link_to invoice_path(invoice), data: admin_popover_data_for(invoice) do %>
+          <%= link_to invoice_path(invoice), data: admin_popover_data_for(invoice, hcb_codes: @hcb_codes) do %>
             <%= invoice.event.name.upcase %>: <%= invoice.sponsor.name %>
           <% end %>
         </td>

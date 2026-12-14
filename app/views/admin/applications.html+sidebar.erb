@@ -29,7 +29,7 @@
         <td><%= application.id %></td>
         <td><%= application.created_at.strftime("%Y-%m-%d") %></td>
         <td><%= application.name %></td>
-        <td><div class="flex items-center"><%= user_mention(application.user) %></div></td>
+        <td><%= user_mention(application.user) %></td>
         <td><%= application.aasm.human_state %></td>
         <td>
           <div class="flex items-center justify-end gap-3">
