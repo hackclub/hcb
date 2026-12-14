@@ -8,7 +8,11 @@ module McpService
 
       tool_name "list_missing_receipts"
       title "List card charges missing receipts"
-      description "Lists your own card charges, across all your organizations, that still need a receipt, newest first. Upload one with upload_receipt."
+      description <<~DESCRIPTION.squish
+        Lists your own card charges, across all your organizations, that still need a receipt from you, newest first.
+        For every transaction missing a receipt in your organizations (not just your card charges),
+        use list_transactions with missing_receipts: true. Upload a receipt with upload_receipt.
+      DESCRIPTION
       input_schema(
         properties: {
           limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "How many to return (default #{DEFAULT_LIMIT})." },

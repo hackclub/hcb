@@ -20,7 +20,7 @@ RSpec.describe "MCP server", type: :request do
     mcp("tools/call", { name:, arguments: }, **options)["result"]
   end
 
-  def create_transaction(amount_cents: -1234, memo: "Test transaction")
+  def create_transaction(amount_cents: -1234, memo: "Test transaction", event: self.event)
     ct = create(:canonical_transaction, amount_cents:, memo:, date: Date.current)
     create(:canonical_event_mapping, event:, canonical_transaction: ct)
     hcb_code = ct.reload.local_hcb_code
@@ -117,6 +117,31 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([recent.public_id])
     end
 
+    it "lists transactions from all of the user's organizations without organization_id" do
+      other_event = create(:event)
+      create(:organizer_position, user:, event: other_event, role: :reader)
+      ours = [create_transaction, create_transaction(event: other_event)]
+      create_transaction(event: create(:event)) # not a member
+
+      result = call_tool("list_transactions")
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(ours.map(&:public_id))
+      expect(result["structuredContent"]).not_to have_key("organization")
+    end
+
+    it "finds every transaction missing a receipt" do
+      missing = create_transaction
+      missing.ledger_item.update_columns(receipt_required: true)
+      receipted = create_transaction
+      receipted.ledger_item.update_columns(receipt_required: true, receipt_count: 1)
+      create_transaction.ledger_item.update_columns(receipt_required: false)
+
+      result = call_tool("list_transactions", { missing_receipts: true })
+
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([missing.public_id])
+    end
+
     it "refuses organizations the user isn't in" do
       result = call_tool("list_transactions", { organization_id: create(:event).public_id })
 
@@ -132,7 +157,17 @@ RSpec.describe "MCP server", type: :request do
       result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
 
       expect(result["isError"]).to be_falsey
-      expect(result["structuredContent"]).to include("id" => hcb_code.public_id, "receipts" => [])
+      expect(result["structuredContent"]).to include("id" => hcb_code.public_id, "has_receipt" => false, "receipts" => [])
+    end
+
+    it "says whether the transaction has a receipt" do
+      hcb_code = create_transaction
+      call_tool("upload_receipt", { transaction_id: hcb_code.public_id, filename: "receipt.png", file_base64: Base64.strict_encode64(file_fixture("receipt.png").binread) })
+
+      result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
+
+      expect(result["structuredContent"]).to include("has_receipt" => true, "missing_receipt" => false, "receipt_count" => 1)
+      expect(result.dig("structuredContent", "receipts").sole).to include("filename" => "receipt.png")
     end
 
     it "reports a missing transaction" do

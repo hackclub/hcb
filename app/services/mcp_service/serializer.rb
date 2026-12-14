@@ -32,6 +32,7 @@ module McpService
         memo: item.memo,
         type: item.humanized_type,
         status: item.status,
+        has_receipt: item.receipt_count.positive?,
         receipt_required: !!item.receipt_required?,
         receipt_count: item.receipt_count,
         missing_receipt: item.missing_receipt?,
