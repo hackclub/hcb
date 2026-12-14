@@ -112,7 +112,7 @@ RSpec.describe "MCP server", type: :request do
       create_transaction(memo: "Old").ledger_item.update_columns(datetime: 1.month.ago)
       recent = create_transaction(memo: "Recent")
 
-      result = call_tool("list_transactions", { organization_id: event.public_id, start_date: 1.week.ago.to_date.iso8601 })
+      result = call_tool("list_transactions", { organization_id: event.public_id, query: { datetime: { "$gte": 1.week.ago.to_date.iso8601 } } })
 
       expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([recent.public_id])
     end
@@ -137,9 +137,16 @@ RSpec.describe "MCP server", type: :request do
       receipted.ledger_item.update_columns(receipt_required: true, receipt_count: 1)
       create_transaction.ledger_item.update_columns(receipt_required: false)
 
-      result = call_tool("list_transactions", { missing_receipts: true })
+      result = call_tool("list_transactions", { query: { receipt_required: true, receipt_count: 0, marked_no_or_lost_receipt_at: nil } })
 
       expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([missing.public_id])
+    end
+
+    it "explains an invalid query" do
+      result = call_tool("list_transactions", { query: { password: "hunter2" } })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("Invalid field name: password")
     end
 
     it "refuses organizations the user isn't in" do
@@ -240,6 +247,14 @@ RSpec.describe "MCP server", type: :request do
       result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: "not base64!" })
 
       expect(result["isError"]).to be(true)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "returns the receipt's validation errors" do
+      result = call_tool("upload_receipt", { filename: "notes.txt", file_base64: Base64.strict_encode64("just some text") })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to match(/File .*content type/i)
       expect(Receipt.count).to eq(0)
     end
 

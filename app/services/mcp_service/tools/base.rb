@@ -14,9 +14,9 @@ module McpService
           error_response("Not found. Check the ID and that you have access to it.")
         rescue Pundit::NotAuthorizedError
           error_response("You don't have permission to do that.")
-        rescue ActiveRecord::RecordInvalid => e
-          error_response(e.record.errors.full_messages.to_sentence)
-        rescue InvalidArgument => e
+        rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
+          error_response(e.record&.errors&.full_messages&.to_sentence.presence || e.message)
+        rescue InvalidArgument, Ledger::Query::Error => e
           error_response(e.message)
         end
 

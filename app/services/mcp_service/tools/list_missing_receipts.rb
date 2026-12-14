@@ -11,7 +11,7 @@ module McpService
       description <<~DESCRIPTION.squish
         Lists your own card charges, across all your organizations, that still need a receipt from you, newest first.
         For every transaction missing a receipt in your organizations (not just your card charges),
-        use list_transactions with missing_receipts: true. Upload a receipt with upload_receipt.
+        use list_transactions with its missing-receipts query. Upload a receipt with upload_receipt.
       DESCRIPTION
       input_schema(
         properties: {
