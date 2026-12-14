@@ -179,7 +179,16 @@ module PopoverHelper
     amount_attribute = %i[amount_cents amount item_amount].find { |attribute| record.has_attribute?(attribute) }
     return label unless amount_attribute
 
-    "#{label} · #{render_money(record[amount_attribute].to_i.abs)}"
+    "#{label} · #{admin_popover_amount(record, record[amount_attribute].to_i.abs)}"
+  end
+
+  # Wires and Wise transfers store their amount in the record's own currency,
+  # so only format as dollars when that's what it is.
+  def admin_popover_amount(record, amount_cents)
+    currency = (record.currency.presence if record.has_attribute?(:currency)) || "USD"
+    return render_money(amount_cents) if currency == "USD"
+
+    "#{Money.from_cents(amount_cents, currency).format} #{currency}"
   end
 
   # Admin tables span every organization, so name it above the popover's title.
