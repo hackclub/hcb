@@ -19,6 +19,8 @@ RSpec.describe PopoverHelper, type: :helper do
       [IncreaseCheck, "Check", "increase_check_process_7", "increase_check_process", usd],
       [Disbursement, "Disbursement", "disbursement_process_7", "disbursement_process", usd],
       [Invoice, "Invoice", "invoice_process_7", "invoice_process", { item_amount: 12_345 }],
+      [CanonicalTransaction, "Transaction", "canonical_transaction_process_7", "transaction", { amount_cents: 12_345 }],
+      [GSuite, "Google Workspace", "g_suite_process_7", "google_workspace_process", { domain: "example.com" }],
     ].each do |klass, label, frame_id, route_segment, attrs|
       it "points the popover at #{klass.name}'s process screen" do
         data = helper.admin_process_popover_data(klass.new(id: 7, **attrs))
@@ -56,6 +58,12 @@ RSpec.describe PopoverHelper, type: :helper do
 
     it "returns nothing for a record with no process screen" do
       expect(helper.admin_process_popover_data(Event.new(id: 1))).to eq({})
+    end
+
+    it "titles a Google Workspace by its domain, since it has no amount" do
+      data = helper.admin_process_popover_data(GSuite.new(id: 7, domain: "example.com"))
+
+      expect(data[:popover_title]).to eq("Google Workspace #7 · example.com")
     end
 
     it "returns nothing when the viewer isn't an admin" do
@@ -162,6 +170,24 @@ RSpec.describe PopoverHelper, type: :helper do
     end
   end
 
+  describe "#recurring_donation_popover_data" do
+    it "opens the donation's own page framed, titled by donor and monthly amount" do
+      allow(helper).to receive(:admin_popovers_enabled?).and_return(true)
+      event = build_stubbed(:event, name: "Bay Area Hacks")
+      donation = RecurringDonation.new(id: 9, url_hash: "abc123", name: "Abbey Grimes", anonymous: true, amount: 25_00)
+      allow(donation).to receive(:event).and_return(event)
+
+      data = helper.admin_popover_data_for(donation)
+
+      expect(data[:modal]).to eq("shared_popover")
+      expect(data[:popover_title]).to eq("Abbey Grimes · $25.00/month")
+      expect(data[:popover_subtitle]).to eq("Bay Area Hacks")
+      expect(data[:popover_frame_id]).to eq("recurring_donation_9")
+      expect(data[:popover_src]).to eq(recurring_donation_path("abc123", frame: true))
+      expect(data[:popover_state_url]).to eq(recurring_donation_path("abc123"))
+    end
+  end
+
   describe "#stripe_card_popover_data" do
     let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
 
@@ -237,4 +263,29 @@ RSpec.describe PopoverHelper, type: :helper do
       expect(data[:popover_frame_id]).to eq(hcb_code.public_id)
     end
   end
+
+  describe "#ledger_audit_popover_data" do
+    it "opens the audit, which walks through its tasks in the frame" do
+      audit = Admin::LedgerAudit.new(id: 3, start: Date.new(2026, 11, 18))
+
+      data = helper.ledger_audit_popover_data(audit)
+
+      expect(data[:popover_src]).to eq(admin_ledger_audit_path(3))
+      expect(data[:popover_frame_id]).to eq("admin_ledger_audit_3")
+      expect(data[:popover_title]).to eq("Ledger audit · Week of Nov 16")
+    end
+  end
+
+  describe "#common_document_popover_data" do
+    it "asks the document page for its frame" do
+      document = Document.new(id: 14, slug: "common-handbook", name: "Handbook")
+
+      data = helper.common_document_popover_data(document)
+
+      expect(data[:popover_src]).to eq(document_path(document, frame: true))
+      expect(data[:popover_frame_id]).to eq("document_14")
+      expect(data[:popover_external_link]).to eq(document_path(document))
+    end
+  end
+
 end

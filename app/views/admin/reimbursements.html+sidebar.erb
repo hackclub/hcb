@@ -1,11 +1,13 @@
 <% title "Reimbursements" %>
 
 <%= form_with local: true, class: "card filter-form", url: reimbursements_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting review", checked: @pending %>
     <%= render "admin/filters/toggle", form:, name: :failed, label: "Payout holding failed", checked: @failed %>
     <%= render "admin/filters/actions", form: %>
@@ -14,7 +16,7 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
@@ -22,26 +24,26 @@
       <th>Organization</th>
       <th>Title</th>
       <th>User</th>
-      <th>Amount</th>
-      <th class="text-right">Status</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
       <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @reports.each do |report| %>
       <tr class="<%= "shade-yellow" if report.reimbursement_requested? %> <%= "shade-orange" if report.id.in?(@unprocessed_wise_report_ids) %> <%= "shade-red" if report.payout_holding&.failed? %>">
-        <td class="w-16"><%= report.id %></td>
+        <td class="w-16 muted"><%= report.id %></td>
         <td class="w-32"><%= report.created_at.strftime("%Y-%m-%d") %></td>
         <td>
           <% if report.event %>
             <%= link_to event_path(report.event) do %>
-              <%= report.event.name.upcase %>
+              <%= report.event.name %>
             <% end %>
           <% else %>
             None
           <% end %>
         </td>
-        <td class="max-w-lg">
+        <td class="max-w-lg wrap">
           <%= link_to reimbursement_report_path(report) do %>
             <%= report.name %>
           <% end %>
@@ -52,9 +54,9 @@
           <% end %>
           <%= report.user.name %> (<%= report.user.id %>)
         </td>
-        <td class="w-24"><%= report.amount.format %></td>
-        <td class="text-right">
-          <%= report.admin_status_text %>
+        <td class="w-24 text-right"><%= report.amount.format %></td>
+        <td>
+          <%= admin_status_badge(report.admin_status_text, report.status_color) %>
           <% if report.reimbursement_requested? %>
             <br>
             <small>
@@ -63,7 +65,7 @@
           <% end %>
         </td>
         <td>
-          <%= pop_icon_to "external", reimbursement_report_path(report), "aria-label": "View" %>
+          <%= admin_view_icon reimbursement_report_path(report) %>
         </td>
       </tr>
     <% end %>
@@ -71,11 +73,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @reports, entry_name: "reports" %>
-  </div>
-  <%= paginate @reports %>
-</div>
+<%= render "admin/table_footer", collection: @reports, entry_name: "reports" %>
 
 </div>

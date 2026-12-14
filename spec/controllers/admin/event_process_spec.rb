@@ -83,6 +83,13 @@ RSpec.describe AdminController, type: :controller do
 
       expect(response).to redirect_to(event_process_admin_path(event))
     end
+
+    it "finds the organization by its slug" do
+      put :event_toggle_approved, params: { id: event.friendly_id }
+
+      expect(response).to redirect_to(event_process_admin_path(event))
+      expect(event.reload).to be_approved
+    end
   end
 
   describe "#event_reject" do
@@ -96,6 +103,13 @@ RSpec.describe AdminController, type: :controller do
       expect(response).to redirect_to("/admin/events?q=hack")
       expect(event.reload).to be_rejected
     end
+
+    it "finds the organization by its slug" do
+      put :event_reject, params: { id: event.friendly_id }
+
+      expect(response).to redirect_to(event_process_admin_path(event))
+      expect(event.reload).to be_rejected
+    end
   end
 
   describe "the organizations table" do
@@ -106,8 +120,8 @@ RSpec.describe AdminController, type: :controller do
 
       modal_id = ActionView::RecordIdentifier.dom_id(event, :event_process_modal)
 
-      # A click opens the modal; the href is the standalone page, so modifier
-      # clicks still open it in a new tab.
+      # The trigger opens the modal. Its href is the standalone page, so a
+      # modifier click still opens the review in a new tab.
       expect(response.body).to include(%(<a data-modal="#{modal_id}" href="#{event_process_admin_path(event)}">Review</a>))
       expect(response.body).to include(%(<dialog id="#{modal_id}"))
       # Lazy, so a page of organizations doesn't fire a request per row.

@@ -63,6 +63,32 @@ RSpec.describe AdminController, type: :controller do
       expect(controller.instance_variable_get(:@raised_series).last).to eq(date: Date.current.iso8601, value: 15_00)
     end
 
+    it "shows all-time transaction volume, as the old admin tools page did" do
+      ct = create(:canonical_transaction, amount_cents: -7_00, date: 1.year.ago)
+      create(:canonical_event_mapping, canonical_transaction: ct, event: create(:event))
+
+      get :index
+
+      expect(controller.instance_variable_get(:@transaction_volume)).to eq(7_00)
+      expect(response.body).to include("in transactions &amp; counting")
+    end
+
+    it "keeps the Airtable and external tools in the sidebar, not on the homepage" do
+      get :index
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("h2").map(&:text)).not_to include("Airtable and external tools")
+      expect(page.at_css("#sidebar turbo-frame#pending_disputed_transactions_airtable[loading=lazy]")).to be_present
+    end
+
+    it "keeps the old Contacts and Plaid bank accounts pages linked" do
+      get :index
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("a[href='#{sponsors_path}']")).to be_present
+      expect(page.at_css("a[href='#{bank_accounts_path}']")).to be_present
+    end
+
     [nil, "myself", "everyone"].each do |saved|
       it "links See all to everyone's activity without changing the saved feed (#{saved.inspect})" do
         request.cookies[:admin_activities] = saved if saved
@@ -110,6 +136,30 @@ RSpec.describe AdminController, type: :controller do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("No recent activity")
       expect(Nokogiri::HTML(response.body).at_css("ul.comments")).to be_nil
+    end
+  end
+end
+
+RSpec.describe StaticPagesController, type: :controller do
+  include SessionSupport
+
+  describe "#admin_tools" do
+    let(:admin) { create(:user, :make_admin) }
+
+    before { create_session(admin, verified: true) }
+
+    it "redirects to the admin homepage with the admin redesign" do
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
+      get :admin_tools
+
+      expect(response).to redirect_to("/admin/home")
+    end
+
+    it "still renders the old admin tools page without it" do
+      get :admin_tools
+
+      expect(response).to have_http_status(:ok)
     end
   end
 end

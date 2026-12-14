@@ -1,0 +1,6 @@
+<%# locals: (document:) %>
+<div class="details m0">
+  <%= render "admin/review_fact", label: "Added by", value: user_mention(document.user) %>
+  <%= render "admin/review_fact", label: "Category", value: document.category.humanize %>
+  <%= render "admin/review_fact", label: "Added", value: format_datetime(document.created_at) %>
+</div>

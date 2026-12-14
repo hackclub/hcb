@@ -1,13 +1,15 @@
 <% title "Wise Transfers" %>
 
 <%= form_with local: true, class: "card filter-form", url: wise_transfers_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
     <%= form.collection_select(:status, WiseTransfer.aasm.states, :name, :human_name, { include_blank: "All statuses", selected: @status }) %>
     <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
     <%= render "admin/filters/actions", form: %>
   </div>
@@ -15,7 +17,7 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-24">ID</th>
@@ -23,7 +25,7 @@
       <th>Event</th>
       <th>Recipient</th>
       <th>Payment</th>
-      <th class="w-32">Amount</th>
+      <th class="w-32 text-right">Amount</th>
       <th>Status</th>
       <th class="w-24">Actions</th>
     </tr>
@@ -31,7 +33,7 @@
   <tbody>
     <% @wise_transfers.each do |wise_transfer| %>
       <tr class="<%= "shade-yellow" if wise_transfer.pending? %> <%= "shade-cyan" if wise_transfer.approved? %>">
-        <td><%= wise_transfer.id %></td>
+        <td class="muted"><%= wise_transfer.id %></td>
         <td><%= wise_transfer.created_at.strftime("%Y-%m-%d") %></td>
         <td><%= wise_transfer.event.name %></td>
         <td><%= wise_transfer.recipient_name %></td>
@@ -42,11 +44,11 @@
             None
           <% end %>
         </td>
-        <td><%= Money.from_cents(wise_transfer.amount_cents, wise_transfer.currency).format %></td>
-        <td><%= wise_transfer.aasm.human_state %></td>
+        <td class="text-right"><%= Money.from_cents(wise_transfer.amount_cents, wise_transfer.currency).format %></td>
+        <td><%= admin_status_badge(wise_transfer.state_text, wise_transfer.status_color) %></td>
         <td>
           <div class="flex items-center gap-2">
-            <%= pop_icon_to "external", ledger_item_path(wise_transfer.ledger_item), "aria-label": "View", data: admin_popover_data_for(wise_transfer, ledger_item: true) %>
+            <%= admin_view_icon ledger_item_path(wise_transfer.ledger_item), data: admin_popover_data_for(wise_transfer, ledger_item: true) %>
             <%= link_to "Process", wise_transfer_process_admin_path(wise_transfer), class: "btn btn-small", data: admin_process_popover_data(wise_transfer) %>
           </div>
         </td>
@@ -56,11 +58,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @wise_transfers, entry_name: "transfers" %>
-  </div>
-  <%= paginate @wise_transfers %>
-</div>
+<%= render "admin/table_footer", collection: @wise_transfers, entry_name: "transfers" %>
 
 </div>

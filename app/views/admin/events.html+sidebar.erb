@@ -15,10 +15,11 @@
 <% end %>
 
 <%= form_with local: true, class: "card filter-form", url: events_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render "admin/filters/export", export_count: @events.total_count %>
   </div>
-  <%= render "admin/filters/events", form:, filters: @event_filters, export_count: @events.total_count %>
+  <%= render "admin/filters/events", form:, filters: @event_filters %>
 <% end %>
 
 <details class="card mt-2 group">
@@ -52,13 +53,12 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-16">ID</th>
       <th class="w-40">Date</th>
       <th>Name</th>
-      <th>Actions</th>
       <%# Wide enough for the lazily loaded amounts, so columns don't jump as they arrive. %>
       <th class="w-[calc(15ch+1rem)] text-right">Balance</th>
       <th class="w-[calc(15ch+1rem)] text-right">Raised</th>
@@ -67,12 +67,13 @@
       <th>Country</th>
       <th>Status</th>
       <th class="text-right">Active teenagers</th>
+      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @events.each do |event| %>
       <tr class="<%= "shade-yellow" if event.pending? || event.unapproved? || event.demo_mode? %> <%= "shade-orange" if event.omit_stats? %>">
-        <td><%= event.id %></td>
+        <td class="muted"><%= event.id %></td>
         <% if event.activated_at? %>
           <td title="Demo org created on <%= event.created_at.strftime("%Y-%m-%d") %> (<%= distance_of_time_in_words(event.created_at, event.activated_at) %> earlier)">
             <div style="display: flex; align-items: center; gap: 5px">
@@ -84,14 +85,8 @@
         <% end %>
         <td>
           <%= link_to event_path(event) do %>
-            <%= event.name.upcase %>
+            <%= event.name %>
           <% end %>
-        </td>
-        <td>
-          <% needs_review = event.pending? || event.unapproved? %>
-          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless needs_review %>
-          <%= render("admin/event_process_link", event:, needs_review:) %>
-          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
         </td>
         <% {
              balance: event_balance_admin_path(event),
@@ -118,16 +113,17 @@
         <td class="text-right">
           <%= @active_teenager_counts[event.id] || 0 %>
         </td>
+        <td>
+          <% needs_review = event.pending? || event.unapproved? %>
+          <%= link_to "Edit", edit_event_path(event, tab: "admin") unless needs_review %>
+          <%= render("admin/event_process_link", event:, needs_review:) %>
+          <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
+        </td>
       </tr>
     <% end %>
   </tbody>
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @events, entry_name: "organizations" %>.
-  </div>
-  <%= paginate @events %>
-</div>
+<%= render layout: "admin/table_footer", locals: { collection: @events, entry_name: "organizations" } do %>.<% end %>
 </div>

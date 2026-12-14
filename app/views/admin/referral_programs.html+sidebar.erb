@@ -48,12 +48,14 @@
           </div>
 
           <% if program.links.any? %>
+            <div class="table-container mx-4 mb-4">
+            <div class="table-scroll">
             <table class="table--autosize w-full m-0">
               <thead>
                 <tr>
                   <th>Link</th>
                   <th>URL</th>
-                  <th class="w-32">Attributions</th>
+                  <th class="w-32 text-right">Attributions</th>
                 </tr>
               </thead>
               <tbody>
@@ -63,12 +65,14 @@
                       <%= link.name %>
                       <div class="muted h5">Created by <%= link.creator.name %></div>
                     </td>
-                    <td><%= link_to referral_link_url(link.slug), referral_link_url(link.slug) %></td>
-                    <td><%= pluralize(link.attributions.count, "attribution") %></td>
+                    <td class="wrap"><%= link_to referral_link_url(link.slug), referral_link_url(link.slug) %></td>
+                    <td class="text-right"><%= pluralize(link.attributions.count, "attribution") %></td>
                   </tr>
                 <% end %>
               </tbody>
             </table>
+            </div>
+            </div>
           <% else %>
             <p class="muted px-4 pb-4 m-0"><small>No links yet.</small></p>
           <% end %>

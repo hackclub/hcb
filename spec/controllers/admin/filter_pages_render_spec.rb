@@ -37,6 +37,40 @@ RSpec.describe AdminController, type: :controller do
           expect(response).to have_http_status(:ok)
         end
       end
+
+      if sidebar
+        it "renders the organization filters once, without the page content, when not given a block" do
+          get :events
+
+          html = Nokogiri::HTML(response.body)
+          form = html.at_css("form.filter-form")
+          expect(form.css(".filter-form__grid").size).to eq(1)
+          expect(form.css("table")).to be_empty
+          expect(form.at_css("select[name='transparent']")).to be_present
+        end
+
+        it "renders the search field without its default margin in the admin filter bars" do
+          get :donations
+
+          search = Nokogiri::HTML(response.body).at_css(".filter-form__search .input-group")
+          expect(search["class"].split).not_to include("my-2")
+        end
+      end
+
+      # A search without a date range submits both dates blank, as does every
+      # bookmarked search from the old form.
+      %i[hcb_codes ach checks wires wise_transfers disbursements].each do |action|
+        it "renders ##{action} with blank dates" do
+          get action, params: { start_date: "", end_date: "" }
+          expect(response).to have_http_status(:ok)
+        end
+
+        it "renders ##{action} with an unparseable date" do
+          get action, params: { start_date: "nope", end_date: "2026-01-01" }
+          expect(response).to have_http_status(:ok)
+          expect(flash[:error]).to eq("Invalid date.")
+        end
+      end
     end
   end
 

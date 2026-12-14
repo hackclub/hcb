@@ -268,6 +268,7 @@ Rails.application.routes.draw do
       # /admin/events, and browsers cache that redirect indefinitely.
       get "home", to: "admin#index"
       get "nav", to: "admin#nav"
+      get "pinned_cards", to: "admin#pinned_cards"
       get "bank_accounts", to: "admin#bank_accounts"
       get "hcb_codes", to: "admin#hcb_codes"
       get "bank_fees", to: "admin#bank_fees"
@@ -699,7 +700,7 @@ Rails.application.routes.draw do
   get "privacy", to: redirect("https://hackclub.com/privacy-and-terms/")
   get "faq", to: redirect("https://help.hcb.hackclub.com")
   get "roles", to: "static_pages#roles"
-  get "admin_tools", to: "static_pages#admin_tools"
+  get "admin_tools", to: "static_pages#admin_tools" # Redirects to the admin homepage with the admin redesign on.
   get "audit", to: "admin#audit"
 
   # Marketing landing pages. Public, server-rendered, largely static. Built so future

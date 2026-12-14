@@ -1,13 +1,15 @@
 <% title "Ledger" %>
 
 <%= form_with local: true, url: ledger_admin_index_path, method: :get, class: "card filter-form" do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
     <%= form.text_field :amount, value: params[:amount], placeholder: "Amount (¢)" %>
     <%= render "admin/filters/user", user: @user %>
     <%= render "admin/filters/event", event: @event %>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="filter-form__filters filter-form__chips">
     <%= render "admin/filters/toggle", form:, name: :unmapped, label: "Unmapped", checked: @unmapped %>
     <%= render "admin/filters/toggle", form:, name: :exclude_top_ups, label: "Exclude top ups", checked: @exclude_top_ups %>
     <%= render "admin/filters/toggle", form:, name: :exclude_spending, label: "Exclude spending", checked: @exclude_spending %>
@@ -19,7 +21,7 @@
 <%= form_with local: true, url: set_event_multiple_transactions_path, method: :post do |form| %>
   <div class="table-container">
   <div class="table-scroll">
-  <table>
+  <table class="table--sticky-actions">
     <thead>
       <tr>
         <th class="w-8"><%# selection checkbox %></th>
@@ -27,9 +29,9 @@
         <th class="w-32">Date</th>
         <th>Memo</th>
         <th>Bank account</th>
-        <th class="w-24">Amount</th>
+        <th class="w-24 text-right">Amount</th>
         <th class="w-64">HCB Code</th>
-        <th class="w-24 text-right">Event</th>
+        <th class="w-24">Event</th>
         <th class="w-24">Actions</th>
       </tr>
     </thead>
@@ -39,16 +41,16 @@
           <td>
             <%= form.check_box ct.id %>
           </td>
-          <td><%= ct.id %></td>
+          <td class="muted"><%= ct.id %></td>
           <td><%= ct.date %></td>
-          <td><%= link_to ct.memo, transaction_path(ct), data: admin_popover_data_for(ct) %></td>
+          <td class="wrap"><%= link_to ct.memo, transaction_path(ct), data: admin_popover_data_for(ct) %></td>
           <td><%= ct.bank_account_name %></td>
-          <td class="nowrap"><%= ct.amount.format %></td>
+          <td class="text-right"><%= ct.amount.format %></td>
           <td><%= ct.hcb_code %></td>
-          <td class="text-right"><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
+          <td><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
           <td>
-            <%= link_to "Process", transaction_admin_path(ct), class: "btn btn-small" unless ct.event.present? %>
-            <%= pop_icon_to "external", transaction_admin_path(ct), "aria-label": "View" if ct.event.present? %>
+            <%= link_to "Process", transaction_admin_path(ct), class: "btn btn-small", data: admin_process_popover_data(ct) unless ct.event.present? %>
+            <%= admin_view_icon transaction_admin_path(ct), data: admin_process_popover_data(ct) if ct.event.present? %>
             <% if !ct.event.present? && ct.memo.include?("BUSBILLPAY") %>
               <br>
               🕐 This ACH should auto-map within 24 hours
@@ -68,12 +70,7 @@
   <% end %>
   </div>
 
-  <div class="table-footer">
-    <div class="flex-grow">
-      <%= page_entries_info @canonical_transactions, entry_name: "transactions" %>
-    </div>
-    <%= paginate @canonical_transactions %>
-  </div>
+  <%= render "admin/table_footer", collection: @canonical_transactions, entry_name: "transactions" %>
   </div>
 
   <div class="flex mt-2 gap-2 items-center justify-end">

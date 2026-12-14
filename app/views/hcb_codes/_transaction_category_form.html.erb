@@ -1,4 +1,4 @@
-<%# locals: (model:, admin_context: false) %>
+<%# locals: (model:, admin_context: false, select_class: nil) %>
 
 <% url = case model
          when CanonicalTransaction
@@ -28,6 +28,6 @@
         ),
         include_blank: "None",
         data: { action: "change->form#submit" },
-        class: "m-0"
+        class: token_list("m-0", select_class)
       ) %>
 <% end %>

@@ -48,6 +48,14 @@
   bottom: 10px;
   z-index: 1;
   min-height: 50px;
+  // On a phone the count and the pagination each take a row, and the
+  // pagination buttons wrap, rather than running off the side of the screen.
+  flex-wrap: wrap;
+  column-gap: 12px;
+
+  nav {
+    flex-wrap: wrap;
+  }
 }
 
 .transaction--fancy {
@@ -399,10 +407,4 @@ html[data-dark='true'] {
 
 .pending_transactions_tags:has(> div) {
   margin-top: 2px;
-}
-
-// Highlights the row under the pointer, for wide tables that are hard to follow
-// across without stripes. Put it on a container of tables.
-.tables--row-hover tbody tr:hover > td {
-  background-color: rgba(200, 200, 200, 0.12);
 }

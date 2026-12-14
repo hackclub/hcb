@@ -47,7 +47,7 @@ RSpec.describe AdminController, type: :controller do
       get :transaction, params: { id: transaction.id }
 
       expect(response).to have_http_status(:ok)
-      expect(page.at_css("h4").text).to eq("Receipts")
+      expect(page.css("h3").map(&:text)).to include("Receipts")
     end
 
     it "#merchant_memo_check" do

@@ -117,46 +117,52 @@ module PopoverHelper
     )
   end
 
-  # Each transfer type an admin can review in a popover: what to call it, and
-  # the route helper for its "Process" screen. Add a type here to give its
-  # table rows a Process popover. Each screen renders itself as a bare turbo
-  # frame inside the popover (see `Admin::ReviewRedirect#render_process_screen`)
-  # and still works as a full page, which is what the pop-out link goes to.
+  # Each record type an admin can review in a popover (transfers, transactions,
+  # Google Workspaces): what to call it, and the route helper for its "Process"
+  # screen. Add a type here to give its table rows a Process popover. Each
+  # screen renders itself as a bare turbo frame inside the popover (see
+  # `Admin::ReviewRedirect#render_process_screen`) and still works as a full
+  # page, which is what the pop-out link goes to.
   ADMIN_PROCESS_SCREENS = {
-    "AchTransfer"    => { label: "ACH transfer", path: :ach_start_approval_admin_path },
-    "Wire"           => { label: "Wire", path: :wire_process_admin_path },
-    "WiseTransfer"   => { label: "Wise transfer", path: :wise_transfer_process_admin_path },
-    "PaypalTransfer" => { label: "PayPal transfer", path: :paypal_transfer_process_admin_path },
-    "IncreaseCheck"  => { label: "Check", path: :increase_check_process_admin_path },
-    "Disbursement"   => { label: "Disbursement", path: :disbursement_process_admin_path },
-    "Invoice"        => { label: "Invoice", path: :invoice_process_admin_path },
+    "AchTransfer"          => { label: "ACH transfer", path: :ach_start_approval_admin_path },
+    "Wire"                 => { label: "Wire", path: :wire_process_admin_path },
+    "WiseTransfer"         => { label: "Wise transfer", path: :wise_transfer_process_admin_path },
+    "PaypalTransfer"       => { label: "PayPal transfer", path: :paypal_transfer_process_admin_path },
+    "IncreaseCheck"        => { label: "Check", path: :increase_check_process_admin_path },
+    "Disbursement"         => { label: "Disbursement", path: :disbursement_process_admin_path },
+    "Invoice"              => { label: "Invoice", path: :invoice_process_admin_path },
+    "CanonicalTransaction" => { label: "Transaction", path: :transaction_admin_path },
+    "GSuite"               => { label: "Google Workspace", path: :google_workspace_process_admin_path },
   }.freeze
   private_constant :ADMIN_PROCESS_SCREENS
 
-  def admin_process_popover_data(transfer)
+  def admin_process_popover_data(record)
     return {} unless admin_popovers_enabled?
 
-    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+    screen = ADMIN_PROCESS_SCREENS[record.class.name]
     return {} if screen.nil?
 
-    path = admin_process_path(transfer)
+    path = admin_process_path(record)
 
     popover_data(
-      title: "#{screen[:label]} ##{transfer.id} · #{admin_process_amount(transfer)}",
-      subtitle: admin_popover_subtitle(transfer),
-      subtitle_url: admin_popover_subtitle_url(transfer),
+      title: "#{screen[:label]} ##{record.id} · #{admin_process_title_detail(record)}",
+      subtitle: admin_popover_subtitle(record),
+      subtitle_url: admin_popover_subtitle_url(record),
       src: path,
-      frame_id: admin_process_frame_id(transfer),
+      frame_id: admin_process_frame_id(record),
       state_url: path,
       external_link: path,
       size: "lg"
     )
   end
 
-  # Wires and Wise transfers carry their own currency; everything else is USD.
-  # Mirrors how the index tables format these amounts.
-  def admin_process_amount(record)
+  # What follows the label in the popover's title: the amount, or the domain for
+  # a Google Workspace, which has none. Wires and Wise transfers carry their own
+  # currency; everything else is USD. Mirrors how the index tables format these.
+  def admin_process_title_detail(record)
     case record
+    when ::GSuite
+      record.domain
     when ::Wire, ::WiseTransfer
       Money.from_cents(record.amount_cents, record.currency).format
     when ::Invoice
@@ -168,17 +174,66 @@ module PopoverHelper
 
   # Also used by the process views themselves, so the frame they render always
   # matches the one the popover creates for it.
-  def admin_process_frame_id(transfer)
-    "#{transfer.class.name.underscore}_process_#{transfer.id}"
+  def admin_process_frame_id(record)
+    "#{record.class.name.underscore}_process_#{record.id}"
   end
 
-  def admin_process_path(transfer)
-    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+  def admin_process_path(record)
+    screen = ADMIN_PROCESS_SCREENS[record.class.name]
     return unless screen
 
     # Invoices param to their friendly_id slug, but invoice_process looks them
     # up with a plain find, so it needs the numeric id.
-    public_send(screen[:path], transfer.is_a?(::Invoice) ? transfer.id : transfer)
+    public_send(screen[:path], record.is_a?(::Invoice) ? record.id : record)
+  end
+
+  def recurring_donation_popover_data(recurring_donation)
+    path = recurring_donation_path(recurring_donation.url_hash)
+    popover_data(
+      title: "#{recurring_donation.name(show_anonymous: true)} · #{render_money(recurring_donation.amount)}/month",
+      src: recurring_donation_path(recurring_donation.url_hash, frame: true),
+      frame_id: dom_id(recurring_donation),
+      state_url: path,
+      external_link: path
+    )
+  end
+
+  # A week's ledger audit, from the audits table. Its frame walks through the
+  # audit's pending tasks, one after another, without leaving the popover.
+  def ledger_audit_popover_data(ledger_audit)
+    path = admin_ledger_audit_path(ledger_audit)
+    popover_data(
+      title: "Ledger audit · #{ledger_audit.week_label}",
+      src: path,
+      frame_id: dom_id(ledger_audit),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  def organizer_position_deletion_request_popover_data(opdr)
+    path = organizer_position_deletion_request_path(opdr)
+    popover_data(
+      title: "Deletion request ##{opdr.id}",
+      subtitle: opdr.event.name,
+      subtitle_url: event_path(opdr.event),
+      src: path,
+      frame_id: dom_id(opdr),
+      state_url: path,
+      external_link: path
+    )
+  end
+
+  # A shared document, from the common documents grid.
+  def common_document_popover_data(document)
+    popover_data(
+      title: document.name,
+      src: document_path(document, frame: true),
+      frame_id: dom_id(document),
+      state_url: document_path(document),
+      external_link: document_path(document)
+    )
   end
 
   def legal_entity_popover_data(legal_entity)
@@ -225,6 +280,7 @@ module PopoverHelper
         when ::Payment then payment_popover_data(record)
         when ::Ledger::Item then record.hcb_code.present? ? ledger_item_popover_data(record) : {}
         when ::LegalEntity then legal_entity_popover_data(record)
+        when ::RecurringDonation then recurring_donation_popover_data(record)
         when ::HcbCode then hcb_code_popover_data(record, title:)
         else
           # These run once per table row, so take the title from the row's own

@@ -1,8 +1,10 @@
 <% title "Payments" %>
 
 <%= form_with local: true, class: "card filter-form", url: admin_payments_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
     <%= form.select :state, Payment.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
     <%= render "admin/filters/actions", form: %>
   </div>
@@ -10,15 +12,15 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-32">Date</th>
       <th>Organization</th>
       <th>Recipient</th>
       <th>Purpose</th>
-      <th class="w-32">Amount</th>
-      <th class="text-right">Status</th>
+      <th class="w-32 text-right">Amount</th>
+      <th>Status</th>
       <th class="w-24">Actions</th>
     </tr>
   </thead>
@@ -31,20 +33,15 @@
           <%= payment.payee.display_name %>
           <div class="muted h5"><%= payment.payee.email %></div>
         </td>
-        <td><%= payment.purpose %></td>
-        <td><%= payment.amount.format %></td>
-        <td class="text-right"><span class="badge ml-0 bg-<%= payment.state_color %>"><%= payment.state_text %></span></td>
-        <td><%= link_to "View", payment_path(payment), data: admin_popover_data_for(payment) %></td>
+        <td class="wrap"><%= payment.purpose %></td>
+        <td class="text-right"><%= payment.amount.format %></td>
+        <td><%= admin_status_badge(payment.state_text, payment.state_color) %></td>
+        <td><%= admin_view_icon payment_path(payment), data: admin_popover_data_for(payment) %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @payments, entry_name: "payments" %>
-  </div>
-  <%= paginate @payments %>
-</div>
+<%= render "admin/table_footer", collection: @payments, entry_name: "payments" %>
 </div>

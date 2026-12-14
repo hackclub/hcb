@@ -1,8 +1,7 @@
 <%# locals: (event:, needs_review:) %>
 <% modal_id = dom_id(event, :event_process_modal) %>
-<%# The href is the full process page, so modifier clicks still open it in a new tab. %>
 <% process_path = event_process_admin_path(event) %>
-
+<%# A real href, so modifier clicks open the full page in a new tab. %>
 <% if needs_review %>
   <%= link_to "Process", process_path, class: "btn", data: { modal: modal_id } %>
 <% else %>

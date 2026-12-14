@@ -94,7 +94,7 @@ RSpec.describe AdminController, type: :controller do
 
     get :account_numbers
 
-    expect(page.at_css("table tbody tr").text).to include("GONE CLUB", "(deleted)")
+    expect(page.at_css("table tbody tr").text).to include("Gone Club", "(deleted)")
   end
 
   it "#stripe_card_personalization_designs puts \"New design\" in the page actions" do

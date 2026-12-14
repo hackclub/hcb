@@ -5,7 +5,7 @@
   <thead>
     <tr>
       <th>Name</th>
-      <th># of organizations</th>
+      <th class="text-right"># of organizations</th>
       <th class="text-right"># of active teenagers</th>
     </tr>
   </thead>
@@ -13,7 +13,7 @@
     <% @leaderboard.each do |user, active_teenagers_count| %>
       <tr>
         <td><%= user_mention user %></td>
-        <td><%= user.managed_events.count %></td>
+        <td class="text-right"><%= user.managed_events.count %></td>
         <td class="text-right"><%= active_teenagers_count %></td>
       </tr>
     <% end %>
