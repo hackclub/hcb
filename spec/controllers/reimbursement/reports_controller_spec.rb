@@ -162,6 +162,28 @@ RSpec.describe Reimbursement::ReportsController do
       expect(response).to have_http_status(:ok)
       expect(header_badges(response.body)).to eq(["Review Requested"])
     end
+
+    # ReceiptPolicy#destroy? doesn't know a report is locked (its unlocked? reads
+    # a `locked` the expense never defines), so the view has to hide the button
+    it "shows a locked report's receipts without a delete button" do
+      creator = create(:user)
+      event = create(:event)
+      report = create(:reimbursement_report, user: creator, event:)
+      expense = report.expenses.create!(value: 12.34, memo: "Lunch", transaction_category_slug: "food-fun")
+      receipt = ::ReceiptService::Create.new(receiptable: expense, uploader: creator, attachments: [file_fixture("receipt.png")], upload_method: :receipts_page).run!.first
+      create_session(creator, verified: true)
+
+      get(:show, params: { id: report.id })
+      card = Nokogiri::HTML5(response.body).at_css("#receipts_for_#{expense.id} #receipt_#{receipt.id}")
+      expect(card.at_css("[aria-label='Delete this receipt']")).to be_present
+
+      report.update!(aasm_state: "submitted")
+
+      get(:show, params: { id: report.id })
+      card = Nokogiri::HTML5(response.body).at_css("#receipts_for_#{expense.id} #receipt_#{receipt.id}")
+      expect(card).to be_present
+      expect(card.at_css("[aria-label='Delete this receipt']")).to be_nil
+    end
   end
 
   describe "#edit" do

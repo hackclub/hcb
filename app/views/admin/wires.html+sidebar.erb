@@ -1,0 +1,65 @@
+<% title "Wires" %>
+
+<%= form_with local: true, class: "card filter-form", url: wires_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :exclude_reimbursements, label: "Exclude reimbursements", checked: @exclude_reimbursements %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th class="w-24">ID</th>
+      <th class="w-32">Date</th>
+      <th>Event</th>
+      <th>Recipient</th>
+      <th>Payment</th>
+      <th>Sent by</th>
+      <th>Sent with Column</th>
+      <th class="w-32 text-right">Amount</th>
+      <th>Status</th>
+      <th class="w-24">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @wires.each do |wire| %>
+      <tr class="<%= "shade-yellow" if wire.pending? %>">
+        <td class="muted"><%= wire.id %></td>
+        <td><%= wire.created_at.strftime("%Y-%m-%d") %></td>
+        <td><%= wire.event.name %></td>
+        <td><%= wire.recipient_name %></td>
+        <td>
+          <% if wire.payment.present? %>
+            <%= render partial: "admin/payment_link", locals: { payout: wire } %>
+          <% else %>
+            None
+          <% end %>
+        </td>
+        <td><%= wire.last_user_change_to(aasm_state: :approved)&.name || "None / unknown" %></td>
+        <td><%= admin_boolean_badge(wire.column_id.present?) %></td>
+        <td class="text-right"><%= Money.from_cents(wire.amount_cents, wire.currency).format %></td>
+        <td><%= admin_status_badge(wire.aasm_state, wire.state) %></td>
+        <td>
+          <div class="flex items-center gap-2">
+            <%= admin_view_icon ledger_item_path(wire.ledger_item), data: admin_popover_data_for(wire, ledger_item: true) %>
+            <%= link_to "Process", wire_process_admin_path(wire), class: "btn btn-small", data: admin_process_popover_data(wire) %>
+          </div>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @wires, entry_name: "transfers" %>
+</div>

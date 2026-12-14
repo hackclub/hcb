@@ -1,0 +1,37 @@
+<%= turbo_frame_tag :admin_details_ach_transfers do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">ACH transfers</h3>
+    <% if @ach_transfers.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Recipient name</th>
+                <th class="text-right">Amount</th>
+                <th>Payment for</th>
+                <th>Scheduled on</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @ach_transfers.each do |ach| %>
+                <tr>
+                  <td><%= ach.recipient_name %></td>
+                  <td class="text-right"><%= render_money ach.amount %></td>
+                  <td class="wrap"><%= ach.payment_for %></td>
+                  <td><%= ach.scheduled_on %></td>
+                  <td><%= admin_view_icon(ledger_item_path(ach.ledger_item), data: { turbo_frame: "_top" }) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @ach_transfers, entry_name: "ACH transfers" %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty">No ACH transfers</p>
+    <% end %>
+  </section>
+<% end %>
