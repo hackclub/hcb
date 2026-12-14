@@ -353,6 +353,32 @@ RSpec.describe AdminController do
       expect(debit.reload.canonical_event_mapping).to be_nil
     end
 
+    it "shows an error when no Wise transfer was picked" do
+      admin = create(:user, :make_admin)
+      outgoing = create(:canonical_transaction, amount_cents: -130_00)
+      create_session(admin, verified: true)
+
+      post :set_wise_transfer, params: { id: outgoing.id, wise_transfer_id: "" }
+
+      expect(response).to redirect_to(transaction_admin_path(outgoing))
+      expect(flash[:error]).to be_present
+    end
+
+    it "lets an unexpected error raise, rather than showing it to the admin as if they could fix it" do
+      admin = create(:user, :make_admin)
+      wise_transfer = create_sent_wise_transfer(event: create(:event), user: admin)
+      outgoing = create(:canonical_transaction, amount_cents: -130_00)
+      create_session(admin, verified: true)
+      allow_any_instance_of(CanonicalPendingTransactionService::Settle).to receive(:run!).and_raise("boom")
+
+      expect {
+        post :set_wise_transfer, params: { id: outgoing.id, wise_transfer_id: wise_transfer.id }
+      }.to raise_error(RuntimeError, "boom")
+
+      expect(wise_transfer.reload).to be_sent
+      expect(outgoing.reload.canonical_event_mapping).to be_nil
+    end
+
     it "refuses an incoming transaction, which can't be the transfer's debit" do
       admin = create(:user, :make_admin)
       wise_transfer = create_sent_wise_transfer(event: create(:event), user: admin)
@@ -831,6 +857,23 @@ RSpec.describe AdminController do
         expect(body).to include("Account closed")
         expect(body).not_to include("Recipient bank rejected it")
       end
+    end
+
+    it "lets an unexpected error raise, and emails nobody about the failure it rolled back" do
+      admin = create(:user, :make_admin)
+      wise_transfer = deposited_wise_transfer
+      returned = wise_refund(amount_cents: 127_50, memo: "WISE INC 4567REFUND")
+      create_session(admin, verified: true)
+      allow_any_instance_of(WiseTransfer).to receive(:cancel_reimbursement).and_raise("boom")
+
+      expect {
+        expect {
+          post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: wise_transfer.id, reason: "Account closed" }
+        }.to raise_error(RuntimeError, "boom")
+      }.not_to have_enqueued_mail(WiseTransferMailer, :notify_failed)
+
+      expect(wise_transfer.reload).to be_deposited
+      expect(returned.reload.hcb_code).not_to eq(wise_transfer.hcb_code)
     end
 
     it "refuses to map an outgoing transaction as a return" do

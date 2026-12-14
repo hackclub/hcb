@@ -8,6 +8,8 @@ class AdminController < Admin::BaseController
 
   RECENT_ACTIVITY_LIMIT = 8
 
+  WISE_MAPPING_ERRORS = [ArgumentError, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound].freeze
+
   before_action :require_admin, only: [:set_wise_transfer, :set_wise_transfer_return]
 
   def index
@@ -1451,7 +1453,7 @@ class AdminController < Admin::BaseController
 
       redirect_to transaction_admin_path(canonical_transaction)
     end
-  rescue => e
+  rescue *WISE_MAPPING_ERRORS => e
     redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
   end
 
@@ -1513,7 +1515,7 @@ class AdminController < Admin::BaseController
 
       redirect_to transaction_admin_path(canonical_transaction)
     end
-  rescue => e
+  rescue *WISE_MAPPING_ERRORS => e
     redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
   end
 

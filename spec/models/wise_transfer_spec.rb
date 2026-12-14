@@ -210,6 +210,19 @@ RSpec.describe WiseTransfer do
       expect(transfer.reload).to be_failed
     end
 
+    it "doesn't email about a failure that gets rolled back" do
+      transfer = create_deposited_transfer
+
+      expect {
+        ActiveRecord::Base.transaction do
+          transfer.mark_failed!("Account closed")
+          raise ActiveRecord::Rollback
+        end
+      }.not_to have_enqueued_mail(WiseTransferMailer, :notify_failed)
+
+      expect(transfer.reload).to be_deposited
+    end
+
     it "tells the sender the transfer was returned when a refund is being mapped" do
       transfer = create_deposited_transfer
 

@@ -200,11 +200,11 @@ class WiseTransfer < ApplicationRecord
 
         if reimbursement_payout_holding.present?
           reimbursement_payout_holding.mark_failed! if reimbursement_payout_holding.may_mark_failed?
-          ReimbursementMailer.with(reimbursement_payout_holding:, reason:, cancelled: false).wise_transfer_failed.deliver_later unless options[:refunded] || cancelling_reimbursement
+          deliver_after_commit(ReimbursementMailer.with(reimbursement_payout_holding:, reason:, cancelled: false).wise_transfer_failed) unless options[:refunded] || cancelling_reimbursement
         elsif payment_attempt.present?
           payment_attempt.mark_failed!(reason:)
         else
-          WiseTransferMailer.with(wise_transfer: self, reason:, returned: options[:refunded].present?).notify_failed.deliver_later
+          deliver_after_commit(WiseTransferMailer.with(wise_transfer: self, reason:, returned: options[:refunded].present?).notify_failed)
         end
         create_activity(key: "wise_transfer.failed", owner: nil)
 
@@ -391,6 +391,14 @@ class WiseTransfer < ApplicationRecord
   end
 
   private
+
+  # Queues an email once every open transaction has committed. A transfer often
+  # fails as one step of a larger transaction (mapping Wise's refund, say), and
+  # if a later step rolls that back, nobody should hear about a failure that
+  # was never recorded.
+  def deliver_after_commit(mail)
+    ActiveRecord.after_all_transactions_commit { mail.deliver_later }
+  end
 
   def assign_ledger
     self.ledger = event&.ledger
