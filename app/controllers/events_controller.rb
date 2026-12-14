@@ -402,7 +402,7 @@ class EventsController < ApplicationController
           @event.plan.mark_inactive!(plan_param) # deactivate old plan and replace it
         end
 
-        # Autosave callers (donation settings and inline header crop) do not edit
+        # The autosave caller (inline header crop) does not edit
         # `description`, so returning early skips the NewMissionStatement prompt
         # and flash redirect intentionally.
         return head :no_content if params[:autosave] == "true"
@@ -1395,19 +1395,10 @@ class EventsController < ApplicationController
 
     @merchant = params[:merchant]
 
-    @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) do
-      merchants_hash = {}
-
-      @event.merchants.each do |merchant|
-        if merchants_hash.key?(merchant[:id])
-          merchants_hash[merchant[:id]][:count] = merchants_hash[merchant[:id]][:count] + 1
-        else
-          merchants_hash[merchant[:id]] = { name: merchant[:name], count: 1 }
-        end
-      end
-
-      merchants_hash.map { |id, merchant| { id:, name: merchant[:name], count: merchant[:count] } }.sort_by { |merchant| merchant[:count] }.reverse!.first(30)
-    end
+    # The filter menu's frame fetches this on every ledger page render, not
+    # when the Merchant tab is opened, so cache it rather than group the
+    # ledger's card charges on every view.
+    @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) { @event.merchants(limit: 30) }
   end
 
   def request_call
@@ -1735,11 +1726,7 @@ class EventsController < ApplicationController
       @users = @event.users.with_attached_profile_picture.order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
     end
 
-    if @merchant
-      merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
-
-      @merchant_name = merchant.present? ? merchant[:name] : "Merchant #{@merchant}"
-    end
+    @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
   end
 
   def _show_pending_transactions
