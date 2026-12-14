@@ -4,7 +4,15 @@ module CanonicalTransactionService
   module Stats
     # Money raised and spent across HCB on each of the last `days` days, for the
     # admin homepage's sparklines.
+    #
+    # Transfers between HCB organizations are left out: they'd add the same
+    # amount to both series though no money entered or left HCB.
     class DailyTotals
+      INTERNAL_TRANSFER_HCB_CODES = [
+        ::TransactionGroupingEngine::Calculate::HcbCode::OUTGOING_DISBURSEMENT_CODE,
+        ::TransactionGroupingEngine::Calculate::HcbCode::INCOMING_DISBURSEMENT_CODE,
+      ].map { |code| "HCB-#{code}-%" }.freeze
+
       def initialize(days:, today: Date.current)
         @today = today
         @dates = ((today - (days - 1).days)..today).to_a
@@ -26,9 +34,10 @@ module CanonicalTransactionService
       # One pass over the period for both series, cached briefly: this is every
       # admin's landing page, and the stats scope joins through to event plans.
       def by_day
-        @by_day ||= Rails.cache.fetch("admin/index/daily_totals/#{@today.iso8601}/#{@dates.size}", expires_in: 10.minutes) do
+        @by_day ||= Rails.cache.fetch("admin/index/daily_totals/v2/#{@today.iso8601}/#{@dates.size}", expires_in: 10.minutes) do
           CanonicalTransaction.included_in_stats
                               .where(date: @dates.first..@today)
+                              .where("canonical_transactions.hcb_code IS NULL OR NOT (canonical_transactions.hcb_code LIKE ANY (ARRAY[?]))", INTERNAL_TRANSFER_HCB_CODES)
                               .group("canonical_transactions.date")
                               .pluck(
                                 Arel.sql("canonical_transactions.date"),
