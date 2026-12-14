@@ -13,7 +13,8 @@
   <%# Cloudflare Turnstile gates the submit button; see the `turnstile` Stimulus controller. %>
   <% turnstile_sitekey = TurnstileService.site_key if TurnstileService.enabled? %>
   <% form_data = { turbo: true, turbo_action: "advance" } %>
-  <% form_data.merge!(controller: "turnstile", turnstile_sitekey_value: turnstile_sitekey, turnstile_action_value: TurnstileService::DONATION_ACTION) if turnstile_sitekey %>
+  <% form_data.merge!(turnstile_sitekey_value: turnstile_sitekey, turnstile_action_value: TurnstileService::DONATION_ACTION) if turnstile_sitekey %>
+  <% form_data[:controller] = [("turnstile" if turnstile_sitekey), ("donation-confirm" if @confirm)].compact.join(" ").presence %>
 
   <%= form_with(model: @monthly ? [@event, @recurring_donation] : donation, local: true, url: (make_donation_donations_path unless @monthly),
                 class: "card mx-auto max-w-96 mb3", data: form_data, html: { autocomplete: "off" }) do |form| %>
@@ -21,9 +22,59 @@
 
     <%= form_errors(donation, nil, "We couldn't start this") %>
 
+    <% confirm_amount_cents = @tier ? @tier.amount_cents : donation.amount %>
+
+    <% if @confirm %>
+      <%# Shown in place of the text inputs when a link prefilled all of them and asked for `confirm`
+          (see DonationPageSetup). The inputs stay in the form, hidden, so their values are still
+          submitted; "Edit" swaps them back in. Everything here came from the URL: plain text only. %>
+      <div class="mb2" data-donation-confirm-target="summary">
+        <h3 class="mt0 mb2">Confirm these details are correct</h3>
+
+        <div class="mb1">
+          <span class="muted block h5">Your name</span>
+          <span class="block break-words"><%= donation.name %></span>
+        </div>
+
+        <div class="mb1">
+          <span class="muted block h5">Your email</span>
+          <span class="block break-words"><%= donation.email %></span>
+        </div>
+
+        <% if donation.message.present? %>
+          <div class="mb1">
+            <span class="muted block h5">Message</span>
+            <span class="block break-words whitespace-pre-line"><%= donation.message %></span>
+          </div>
+        <% end %>
+
+        <div class="mb2">
+          <span class="muted block h5">Donation amount<%= " (USD)" if @international %></span>
+          <span class="block">
+            <%= render_money confirm_amount_cents %>
+            <% if @monthly %>
+              <span class="muted">/ month</span>
+            <% end %>
+          </span>
+        </div>
+
+        <%# Stands in for the goods checkbox, which is hidden with the inputs until "Edit". %>
+        <div class="flex items-center gap-2 mb2">
+          <% if donation.tax_deductible %>
+            <%= inline_icon "bag-remove", size: 24, class: "muted shrink-0", "aria-hidden": true %>
+            <span>I am not receiving goods for this donation</span>
+          <% else %>
+            <%= inline_icon "bag", size: 24, class: "muted shrink-0", "aria-hidden": true %>
+            <span>I am receiving goods for this donation</span>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+
+    <%= tag.div hidden: @confirm, data: ({ donation_confirm_target: "fields" } if @confirm) do %>
     <div class="field mb2">
       <%= form.label :name, "Your name" %>
-      <%= form.text_field :name, required: true, autofocus: !@tier, autocomplete: "off" %>
+      <%= form.text_field :name, required: true, autofocus: !@tier && !@confirm, autocomplete: "off" %>
     </div>
 
     <div class="field mb2">
@@ -40,9 +91,10 @@
       <span class="muted block h5">Optionally include a note.</span>
       <%= form.text_area :message, placeholder: "Keep up the good work!", required: false %>
     </div>
+    <% end %>
 
     <div data-controller="donation-form" data-donation-form-revenue-fee-value="<%= @event.revenue_fee %>">
-      <div class="field <%= "hidden" if @tier %>">
+      <%= tag.div class: ["field", ("hidden" if @tier)], hidden: @confirm, data: ({ donation_confirm_target: "fields" } if @confirm) do %>
         <% if @international %>
           <%= form.label :amount, "Donation amount (USD)" %>
         <% else %>
@@ -62,8 +114,9 @@
             <span class="muted nowrap ml1">/ month</span>
           <% end %>
         </div>
-      </div>
+      <% end %>
 
+      <%= tag.div hidden: @confirm, data: ({ donation_confirm_target: "fields" } if @confirm) do %>
       <div class="field field--checkbox mb0">
         <%= form.check_box :goods, style: "margin-left: 0;", checked: !donation&.tax_deductible %>
         <%= form.label :goods, "I'm receiving goods for this donation.", style: "display: inline; flex-grow: 1;", checked: !donation.tax_deductible %>
@@ -71,6 +124,7 @@
           <%= inline_icon "info", width: 24 %>
         </a>
       </div>
+      <% end %>
 
       <% if @event.config.cover_donation_fees && @event.revenue_fee > 0 %>
         <div class="field field--checkbox mb0">
@@ -117,11 +171,17 @@
       </div>
     <% end %>
 
-    <% if @event.demo_mode? %>
-      <%= form.submit "Continue →", class: "w-100 bg-success mt1", disabled: "true" %>
-    <% else %>
-      <%# The Turnstile controller keeps this disabled until the challenge is solved. %>
-      <%= form.submit "Continue →", class: "w-100 bg-success mt1", disabled: turnstile_sitekey.present?, data: ({ turnstile_target: "submit" } if turnstile_sitekey) %>
-    <% end %>
+    <div class="flex items-center gap-2 mt1">
+      <% if @confirm %>
+        <%# Goes away with the summary once the inputs are showing. %>
+        <button type="button" class="btn bg-muted shrink-0" data-donation-confirm-target="summary" data-action="donation-confirm#edit">Edit</button>
+      <% end %>
+      <% if @event.demo_mode? %>
+        <%= form.submit "Continue →", class: "w-100 bg-success", disabled: "true" %>
+      <% else %>
+        <%# The Turnstile controller keeps this disabled until the challenge is solved. %>
+        <%= form.submit "Continue →", class: "w-100 bg-success", disabled: turnstile_sitekey.present?, data: turnstile_sitekey ? { turnstile_target: "submit" } : {} %>
+      <% end %>
+    </div>
   <% end %>
 <% end %>

@@ -2,7 +2,7 @@
 
 <% disbursement = @disbursement %>
 <% transactions = disbursement.transactions_helper %>
-<%= render layout: "admin/review_screen", locals: { record: disbursement } do %>
+<%= render layout: "admin/review_screen", locals: { record: disbursement, back: ["disbursements", disbursements_admin_index_path] } do %>
   <%= render layout: "admin/review_header", locals: { amount: render_money(disbursement.amount), state_badge: admin_process_state_badge(disbursement) } do %>
     <% if disbursement.local_hcb_code %>
       <code class="text-sm muted"><%= disbursement.local_hcb_code.hcb_code %></code>
