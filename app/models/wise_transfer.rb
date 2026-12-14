@@ -184,10 +184,10 @@ class WiseTransfer < ApplicationRecord
       #   mapped right now, so the user gets a single email about it.
 
       # - Not deposited: nothing was debited, so the pending transaction is
-      #   declined and the money is back straight away. A sent transfer may
-      #   still be debited by Wise, so ops have to confirm it won't be by
-      #   passing `not_debited: true`; a reimbursement is then cancelled on the
-      #   spot, since no refund will ever arrive to do it.
+      #   declined and the money is back straight away. A reimbursement is
+      #   cancelled on the spot, since no refund will ever arrive to do it. A
+      #   sent transfer may still be debited by Wise, so ops have to confirm it
+      #   won't be by passing `not_debited: true`.
       #
       # (AASM passes these options through as a positional hash, not keywords.)
       before do |_reason = nil, options = {}|
@@ -196,8 +196,7 @@ class WiseTransfer < ApplicationRecord
         end
       end
       after do |reason = nil, options = {}|
-        # Only a sent transfer gets here undebited by ops' say-so (see `before`).
-        cancelling_reimbursement = aasm.from_state == :sent && reimbursement_payout_holding.present?
+        cancelling_reimbursement = !debit_mapped? && reimbursement_payout_holding.present?
 
         if reimbursement_payout_holding.present?
           reimbursement_payout_holding.mark_failed! if reimbursement_payout_holding.may_mark_failed?

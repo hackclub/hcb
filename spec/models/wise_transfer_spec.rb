@@ -359,6 +359,22 @@ RSpec.describe WiseTransfer do
         expect(WiseTransferMailer).not_to have_received(:with)
       end
 
+      it "also cancels the report when the transfer fails before it was ever sent" do
+        wise_transfer.update_columns(aasm_state: "approved")
+        reversed = []
+        allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!) { |holding| reversed << holding.id }
+
+        # No confirmation is needed: an unsent transfer can't have been debited.
+        expect { wise_transfer.mark_failed!("Invalid account") }
+          .to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+          .with(params: a_hash_including(cancelled: true, returned: false), args: [])
+          .once
+
+        expect(wise_transfer).to be_failed
+        expect(wise_transfer.canonical_pending_transaction.reload).to be_declined
+        expect(reversed).to eq([payout_holding.id])
+      end
+
       it "tells the reimbursee the transfer failed to send, not that it was returned" do
         allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!)
 
