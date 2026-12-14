@@ -1,8 +1,8 @@
 <% title "Stripe cards" %>
 
 <%= form_with local: true, class: "card filter-form", url: stripe_cards_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
     <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>

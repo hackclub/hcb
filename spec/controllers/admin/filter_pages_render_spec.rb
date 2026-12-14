@@ -38,6 +38,25 @@ RSpec.describe AdminController, type: :controller do
         end
       end
 
+      if sidebar
+        it "renders the organization filters once, without the page content, when not given a block" do
+          get :events
+
+          html = Nokogiri::HTML(response.body)
+          form = html.at_css("form.filter-form")
+          expect(form.css(".filter-form__grid").size).to eq(1)
+          expect(form.css("table")).to be_empty
+          expect(form.at_css("select[name='transparent']")).to be_present
+        end
+
+        it "renders the search field without its default margin in the admin filter bars" do
+          get :donations
+
+          search = Nokogiri::HTML(response.body).at_css(".filter-form__search .input-group")
+          expect(search["class"].split).not_to include("my-2")
+        end
+      end
+
       # A search without a date range submits both dates blank, as does every
       # bookmarked search from the old form.
       %i[hcb_codes ach checks wires wise_transfers disbursements].each do |action|

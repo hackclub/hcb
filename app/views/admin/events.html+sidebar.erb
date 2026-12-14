@@ -15,10 +15,11 @@
 <% end %>
 
 <%= form_with local: true, class: "card filter-form", url: events_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render "admin/filters/export", export_count: @events.total_count %>
   </div>
-  <%= render "admin/filters/events", form:, filters: @event_filters, export_count: @events.total_count %>
+  <%= render "admin/filters/events", form:, filters: @event_filters %>
 <% end %>
 
 <details class="card mt-2 group">

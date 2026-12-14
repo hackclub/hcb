@@ -1,8 +1,8 @@
 <% title "Employees" %>
 
 <%= form_with method: :get, class: "card filter-form" do |form| %>
-  <div class="flex flex-wrap items-center gap-2">
-    <%= render "events/filters/search", form: %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
     <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
