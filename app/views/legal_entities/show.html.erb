@@ -112,7 +112,7 @@
         they're paying: you, or a business you're being paid on behalf of.
       </p>
 
-      <%= link_to "Choose who's being paid", choose_legal_entity_payee_path(@legal_entity.payees.first), class: "btn" %>
+      <%= link_to "Choose who's being paid", choose_legal_entity_payee_path(@legal_entity.managed_payee), class: "btn" %>
     <% elsif @legal_entity.latest_tax_form.present? && !@legal_entity.latest_tax_form.failed? %>
       <p>
         Finish filling in <%= tax_le.person? ? "your" : "#{tax_le.name.presence || "Business"}'s" %>

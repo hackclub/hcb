@@ -490,6 +490,37 @@ RSpec.describe LegalEntity, type: :model do
       expect(payee.reload.email_frozen?).to be(true)
     end
 
+    describe "#managed_payee" do
+      # Payee allows a managed entity only one now; older ones may have more.
+      def legacy_payee(**attributes)
+        build(:payee, event:, legal_entity: managed, **attributes).tap { |extra| extra.save!(validate: false) }
+      end
+
+      it "is its active payee, even when an archived one is newer" do
+        payee.update!(email: "first@example.com")
+        legacy_payee(email: "newer@example.com", archived_at: Time.current)
+
+        expect(managed.managed_payee).to eq(payee)
+        expect(managed.recipient_email).to eq("first@example.com")
+      end
+
+      it "is the payee archived last once none is active" do
+        payee.update_columns(archived_at: 2.days.ago)
+        archived_last = legacy_payee(email: user.email, archived_at: 1.day.ago)
+        legacy_payee(email: "older@example.com", archived_at: 3.days.ago)
+
+        expect(managed.managed_payee).to eq(archived_last)
+      end
+
+      it "is nil for an unmanaged entity" do
+        create(:payee, legal_entity: target)
+
+        expect(target.managed_payee).to be_nil
+        expect(target.recipient_email).to be_nil
+        expect(target.recipient).to be_nil
+      end
+    end
+
     describe "#recipient_legal_entities" do
       it "is the recipient's active, unmanaged entities" do
         business = create(:legal_entity, :business, name: "Acme", users: [user])

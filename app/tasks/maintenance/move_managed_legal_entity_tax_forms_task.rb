@@ -100,7 +100,7 @@ module Maintenance
     def lock_in_link_order!(managed_le, plan)
       recipient = User.find_by(email: plan.email)
       existing = plan.moves.map { |_, destination| destination.legal_entity }
-      existing << own_legal_entities(recipient).find_by(entity_type: :person) if plan.moves.any? { |_, destination| destination.kind == :personal }
+      existing << LegalEntity.active_owned_by(recipient).find_by(entity_type: :person) if plan.moves.any? { |_, destination| destination.kind == :personal }
 
       existing.compact.uniq.sort_by(&:id).each(&:lock!)
       managed_le.lock!
@@ -129,16 +129,10 @@ module Maintenance
       end
     end
 
-    def own_legal_entities(recipient)
-      return LegalEntity.none if recipient.nil?
-
-      recipient.legal_entities.not_archived.where(managing_event_id: nil)
-    end
-
     # Works out every move and the link without writing anything, raising Skip
     # if the managed entity couldn't be linked afterwards.
     def plan_for(managed_le)
-      email = managed_le.payees.first&.email
+      email = managed_le.recipient_email
       raise Skip, "it has no payee email" if email.blank?
 
       # Nil if the recipient has never signed in; apply! creates them a user.
@@ -150,7 +144,7 @@ module Maintenance
       end
 
       # The TIN the recipient's personal entity has, or will once a form gives it one.
-      personal_tin = own_legal_entities(recipient).find_by(entity_type: :person)&.tin_hash
+      personal_tin = LegalEntity.active_owned_by(recipient).find_by(entity_type: :person)&.tin_hash
 
       moves = forms.map do |form|
         destination = destination_for(form, recipient:, managed_le:)
@@ -179,7 +173,7 @@ module Maintenance
     end
 
     def destination_for(form, recipient:, managed_le:)
-      same_tin = own_legal_entities(recipient).where(tin_hash: form.tin_hash).order(:created_at).to_a
+      same_tin = LegalEntity.active_owned_by(recipient).where(tin_hash: form.tin_hash).order(:created_at).to_a
 
       # A form that predates entity-type import says nothing about its type,
       # but an entity of the recipient's with its TIN does. Failing that, it's
@@ -217,7 +211,7 @@ module Maintenance
       when :existing
         destination.legal_entity
       when :personal
-        personal = own_legal_entities(recipient).find_by(entity_type: :person)
+        personal = LegalEntity.active_owned_by(recipient).find_by(entity_type: :person)
         return LegalEntity.create!(name: recipient.full_name, entity_type: :person, tin_hash: destination.tin_hash, users: [recipient]) if personal.nil?
 
         personal.with_lock { personal.update!(tin_hash: destination.tin_hash) if personal.tin_hash.nil? }

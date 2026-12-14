@@ -113,8 +113,7 @@ class PayeesController < ApplicationController
     # entity is how its recipient updates that tax information. Not for a banned
     # one, which can't be linked; its page says it's banned.
     if @payee.legal_entity&.can_link_tax_legal_entity? && !@payee.legal_entity.tin_banned?
-      user = User.find_by(email: @payee.email)
-      @legal_entities = user&.legal_entities&.not_archived&.where(managing_event_id: nil) || []
+      @legal_entities = LegalEntity.active_owned_by(User.find_by(email: @payee.email))
       @supersedes_own_tax_form = @payee.legal_entity.completed_tax_form?
       # Linking discards it (LegalEntity#link_tax_legal_entity!).
       unfinished_form = @payee.legal_entity.latest_tax_form

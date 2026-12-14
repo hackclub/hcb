@@ -177,7 +177,7 @@ module MigratesLegalEntityPayees
   def carry_over_managed_payee!(from_le:, to_le:)
     return if to_le.payees.exists?
 
-    old_payee = from_le.payees.first
+    old_payee = from_le.managed_payee
     to_le.payees.create!(
       event: old_payee.event,
       display_name: old_payee.display_name,

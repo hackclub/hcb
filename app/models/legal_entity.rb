@@ -148,30 +148,50 @@ class LegalEntity < ApplicationRecord
     refresh_pending_contractors_payments!
   end
 
-  # The user being paid through this managed entity: the one whose email its
-  # payee has.
-  def recipient
+  # A user's own legal entities that can be paid through or linked to: active,
+  # and not managed by an organization. Every "the recipient's entities"
+  # lookup goes through here.
+  def self.active_owned_by(user)
+    return none if user.nil?
+
+    user.legal_entities.not_archived.where(managing_event_id: nil)
+  end
+
+  # The payee a managed entity pays its recipient through. Payee allows a
+  # managed entity only one, but older ones may have more, so the order is
+  # fixed: the active one, or once none is, the one archived last. Every lookup
+  # of a managed entity's payee or recipient goes through here, so they all
+  # agree on which payee it is.
+  def managed_payee
     return unless managed?
 
-    email = payees.first&.email
+    payees.order(Arel.sql("payees.archived_at DESC NULLS FIRST"), id: :desc).first
+  end
+
+  # The email of the person being paid through this managed entity.
+  def recipient_email
+    managed_payee&.email
+  end
+
+  # The user being paid through this managed entity: the one with its
+  # payee's email.
+  def recipient
+    email = recipient_email
     User.find_by(email:) if email.present?
   end
 
   # The recipient's own active legal entities a managed entity could take its
   # tax information from.
   def recipient_legal_entities
-    user = recipient
-    return LegalEntity.none if user.nil?
-
-    user.legal_entities.not_archived.where(managing_event_id: nil)
+    LegalEntity.active_owned_by(recipient)
   end
 
   # The active managed entities its organization pays the same recipient
   # through. When a managed entity is replaced (see
   # Admin::LegalEntitiesController#relink), its replacement is among them.
   def sibling_managed_legal_entities
-    email = payees.first&.email
-    return LegalEntity.none unless managed? && email.present?
+    email = recipient_email
+    return LegalEntity.none if email.blank?
 
     LegalEntity.managed
                .not_archived
@@ -261,7 +281,7 @@ class LegalEntity < ApplicationRecord
 
   def emails
     if managed?
-      [payees.first&.email].compact
+      [recipient_email].compact
     else
       users.map(&:email)
     end
@@ -319,10 +339,9 @@ class LegalEntity < ApplicationRecord
 
     # A managed entity is the payee's to link, and only to an entity of theirs.
     # Payees are created after the entity, so this is only checked once one
-    # exists. (Not through the association on a new record: that would cache it
-    # as empty and hide the payee created right after.)
-    payee = Payee.find_by(legal_entity_id: id) if persisted?
-    if payee.present? && !target.users.exists?(email: payee.email)
+    # exists, which needs the entity saved first.
+    email = recipient_email if persisted?
+    if email.present? && !target.users.exists?(email:)
       errors.add(:tax_legal_entity, "must belong to the recipient")
     end
   end

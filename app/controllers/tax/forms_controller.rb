@@ -28,7 +28,7 @@ module Tax
       # A managed entity's tax information comes from the payee's own legal
       # entity (see PayeesController#link_tax_legal_entity), so they file there.
       if @legal_entity.managed?
-        payee = @legal_entity.payees.not_archived.first || @legal_entity.payees.first
+        payee = @legal_entity.managed_payee
 
         if @legal_entity.linked_tax_legal_entity?
           redirect_to legal_entity_path(@legal_entity.tax_legal_entity)

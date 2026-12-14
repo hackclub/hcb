@@ -85,9 +85,9 @@ module Admin
 
       payment = @legal_entity.payments.successful_or_sent.find_by_hashid(params[:payment_id])
       destination = @legal_entity.sibling_managed_legal_entities.find_by_hashid(params[:destination_legal_entity_id])
-      destination_payee = destination&.payees&.not_archived&.first
+      destination_payee = destination&.managed_payee
 
-      if payment.nil? || destination_payee.nil?
+      if payment.nil? || destination_payee.nil? || destination_payee.archived?
         return redirect_to legal_entity_path(@legal_entity), flash: { error: "Choose a sent payment and the managed legal entity that replaced this one." }
       end
 
