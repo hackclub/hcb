@@ -48,6 +48,11 @@ RSpec.describe AuthorizationCoexistence do
         head :ok
       end
 
+      define_method(:pundit_skipped) do
+        skip_authorization
+        head :ok
+      end
+
       define_method(:unchecked) do
         head :ok
       end
@@ -55,7 +60,7 @@ RSpec.describe AuthorizationCoexistence do
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied pundit_allowed action_policy_skipped unchecked].each do |action|
+        %w[action_policy_allowed action_policy_denied pundit_allowed action_policy_skipped pundit_skipped unchecked].each do |action|
           get action, to: "anonymous##{action}"
           post action, to: "anonymous##{action}"
         end
@@ -76,6 +81,12 @@ RSpec.describe AuthorizationCoexistence do
 
     it "accepts Action Policy's skip" do
       get :action_policy_skipped
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "accepts Pundit's skip" do
+      get :pundit_skipped
 
       expect(response).to have_http_status(:ok)
     end
