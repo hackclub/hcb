@@ -23,12 +23,15 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
+  # Pages without a filter bar that render with no setup.
+  other_actions = %i[referral_programs negative_events active_teenagers_leaderboard new_teenagers_leaderboard].freeze
+
   # Rendered both ways: the old pages must keep working while the redesign is flagged.
   { "with the sidebar flag" => true, "without the sidebar flag" => false }.each do |context_name, sidebar|
     context context_name do
       before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar }
 
-      filtered_actions.each do |action|
+      (filtered_actions + other_actions).each do |action|
         it "renders ##{action}" do
           get action
           expect(response).to have_http_status(:ok)
