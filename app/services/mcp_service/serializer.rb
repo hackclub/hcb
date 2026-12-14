@@ -43,6 +43,15 @@ module McpService
       }
     end
 
+    def tag(tag)
+      {
+        id: tag.public_id,
+        label: tag.label,
+        emoji: tag.emoji,
+        color: tag.color
+      }
+    end
+
     def receipt(receipt)
       {
         id: receipt.public_id,

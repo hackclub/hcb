@@ -11,11 +11,12 @@ module McpService
       Tools::GetTransaction,
       Tools::ListMissingReceipts,
       Tools::UploadReceipt,
+      Tools::TagTransactions,
     ].freeze
 
     INSTRUCTIONS = <<~TEXT.squish
-      HCB is Hack Club's fiscal sponsorship platform. These tools read an organization's transactions
-      and upload receipts for them. Start with list_organizations to find an organization's ID.
+      HCB is Hack Club's fiscal sponsorship platform. These tools read an organization's transactions,
+      upload receipts for them, and tag them. Start with list_organizations to find an organization's ID.
       Amounts are in cents; negative amounts are money leaving the organization.
       Transaction IDs look like txn_... and organization IDs like org_...
     TEXT

@@ -67,7 +67,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt")
+    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt", "tag_transactions")
   end
 
   describe "list_organizations" do
@@ -268,6 +268,108 @@ RSpec.describe "MCP server", type: :request do
 
       expect(result["isError"]).to be(true)
       expect(Receipt.count).to eq(0)
+    end
+  end
+
+  describe "tag_transactions" do
+    let!(:tag) { create(:tag, event:, label: "Travel", emoji: "✈️", color: "blue") }
+
+    it "adds a tag, by label, to several transactions" do
+      first, second = create_transaction(memo: "Flight"), create_transaction(memo: "Hotel")
+
+      result = call_tool("tag_transactions", { transaction_ids: [first.public_id, second.public_id], tag: "travel" })
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "tags")).to eq([{ "id" => tag.public_id, "label" => "Travel", "emoji" => "✈️", "color" => "blue" }])
+      expect(result.dig("structuredContent", "transactions").map { |t| t["tags"] }).to eq([["Travel"], ["Travel"]])
+      expect(first.ledger_item.tags).to contain_exactly(tag)
+      expect(second.ledger_item.tags).to contain_exactly(tag)
+    end
+
+    it "adds a tag by ID, and leaves an already tagged transaction tagged once" do
+      hcb_code = create_transaction
+      hcb_code.ledger_item.tags << tag
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id, hcb_code.public_id], tag: tag.public_id })
+
+      expect(result["isError"]).to be_falsey
+      expect(hcb_code.ledger_item.ledger_item_tags.count).to eq(1)
+    end
+
+    it "removes a tag" do
+      hcb_code = create_transaction
+      hcb_code.ledger_item.tags << tag
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id], tag: "Travel", remove: true })
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "transactions").sole["tags"]).to eq([])
+      expect(hcb_code.ledger_item.reload.tags).to be_empty
+      expect(tag.reload).to be_persisted
+    end
+
+    it "creates the tag when given an emoji" do
+      hcb_code = create_transaction
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id], tag: "Food", emoji: "🍕", color: "orange" })
+
+      expect(result["isError"]).to be_falsey
+      created = event.tags.find_by(label: "Food")
+      expect(created).to have_attributes(emoji: "🍕", color: "orange")
+      expect(hcb_code.ledger_item.tags).to contain_exactly(created)
+    end
+
+    it "lists the organization's tags when the label doesn't exist" do
+      hcb_code = create_transaction
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id], tag: "Food" })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to eq("Hack Club HQ has no tag \"Food\". Its tags: ✈️ Travel. Pass an emoji to create it.")
+      expect(event.tags.count).to eq(1)
+    end
+
+    it "returns the new tag's validation errors" do
+      hcb_code = create_transaction
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id], tag: "Food", emoji: "pizza" })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("Emoji must be a single emoji")
+      expect(hcb_code.ledger_item.tags).to be_empty
+    end
+
+    it "refuses another organization's tag" do
+      hcb_code = create_transaction
+      other_tag = create(:tag, event: create(:event), label: "Other")
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id], tag: other_tag.public_id })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
+      expect(hcb_code.ledger_item.tags).to be_empty
+    end
+
+    it "refuses readers" do
+      user.organizer_positions.sole.update!(role: :reader)
+      hcb_code = create_transaction
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id], tag: "Travel" })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
+      expect(hcb_code.ledger_item.tags).to be_empty
+    end
+
+    it "tags nothing when one transaction can't be tagged" do
+      hcb_code = create_transaction
+      other_event = create(:event)
+      other = create_transaction(event: other_event)
+
+      result = call_tool("tag_transactions", { transaction_ids: [hcb_code.public_id, other.public_id], tag: "Travel" })
+
+      expect(result["isError"]).to be(true)
+      expect(hcb_code.ledger_item.tags).to be_empty
     end
   end
 end
