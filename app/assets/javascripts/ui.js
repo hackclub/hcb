@@ -522,6 +522,11 @@ document.addEventListener('turbo:before-stream-render', event => {
           element.reload()
         }
       })
+    } else if (streamElement.action == 'toggle_receipt_bin_pickers') {
+      const visible = streamElement.hasAttribute('visible')
+      document.querySelectorAll('[data-receipt-bin-picker]').forEach(el => {
+        el.hidden = !visible
+      })
     } else if (streamElement.action == 'refresh_suggested_pairings') {
       const turboStreamElements = document.querySelectorAll('turbo-frame')
       turboStreamElements.forEach(element => {

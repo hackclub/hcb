@@ -130,6 +130,17 @@ class ApplicationController < ActionController::Base
   end
   helper_method :safe_per
 
+  # Whether the signed-in user has receipts waiting in their Receipt Bin. The
+  # buttons that open the bin's picker are hidden while it's empty, and
+  # ReceiptsController shows or hides them as receipts move in and out.
+  # Memoized because every ledger row on a page asks.
+  def receipt_bin_has_receipts?
+    return @receipt_bin_has_receipts if defined?(@receipt_bin_has_receipts)
+
+    @receipt_bin_has_receipts = current_user.present? && Receipt.in_receipt_bin.exists?(user: current_user)
+  end
+  helper_method :receipt_bin_has_receipts?
+
   private
 
   def redirect_to_onboarding

@@ -173,7 +173,7 @@
               <%= ledger_item.receipt_count.positive? ? "Upload another receipt" : "Upload receipt" %>
             <% end %>
 
-            <%= link_to my_receipts_upload_path, class: "btn #{"disabled" if local_assigns[:receipt_upload_button_disabled]} bg-primary", style: "font-size: 0.875rem; font-weight: 600; padding: 0.25rem 1rem;", data: { modal: "link_receipt_#{instance}" } do %>
+            <%= link_to my_receipts_upload_path, class: "btn #{"disabled" if local_assigns[:receipt_upload_button_disabled]} bg-primary", style: "font-size: 0.875rem; font-weight: 600; padding: 0.25rem 1rem;", hidden: !receipt_bin_has_receipts?, data: { modal: "link_receipt_#{instance}", receipt_bin_picker: true } do %>
               <%= inline_icon "payment-docs" %>
               <span>Select</span>
             <% end %>
