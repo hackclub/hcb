@@ -499,6 +499,30 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "image validations" do
+    let(:event) { create(:event) }
+
+    def legacy_blob
+      ActiveStorage::Blob.create_and_upload!(io: StringIO.new("RIFF....WEBP"), filename: "logo.webp", content_type: "image/webp", identify: false)
+    end
+
+    it "lets an organization with an image of a type that's no longer accepted change other settings" do
+      # Attached the way it was before the type was restricted: without validating
+      ActiveStorage::Attachment.create!(name: "logo", record: event, blob: legacy_blob)
+      event.reload
+
+      expect(event.update(donation_page_message: "Thanks for supporting us!")).to be(true)
+      expect(event.reload.donation_page_message).to eq("Thanks for supporting us!")
+    end
+
+    it "still rejects a newly uploaded image of the wrong type" do
+      event.logo.attach(legacy_blob)
+
+      expect(event).not_to be_valid
+      expect(event.errors[:logo]).to be_present
+    end
+  end
+
   describe "description validation" do
     it "requires a description when an app-backed event is created" do
       event = build(:event, description: nil)

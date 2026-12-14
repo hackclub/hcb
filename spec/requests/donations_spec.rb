@@ -95,4 +95,42 @@ RSpec.describe "Donations", type: :request do
       create(:donation, event:)
     end
   end
+
+  describe "GET start_donation" do
+    def donation_page
+      Nokogiri::HTML5(response.body)
+    end
+
+    it "is light by default" do
+      get start_donation_donations_path(event.slug)
+
+      expect(response).to have_http_status(:ok)
+      expect(donation_page.at_css("html")["data-dark"]).to eq("false")
+    end
+
+    it "shows the page in dark mode when the link asks for it" do
+      get start_donation_donations_path(event.slug, dark: 1)
+
+      expect(donation_page.at_css("html")["data-dark"]).to eq("true")
+    end
+
+    it "stays in dark mode on later pages once the link has asked for it" do
+      get start_donation_donations_path(event.slug, dark: 1)
+      get start_donation_donations_path(event.slug)
+
+      expect(donation_page.at_css("html")["data-dark"]).to eq("true")
+    end
+
+    it "sets the background color from the link" do
+      get start_donation_donations_path(event.slug, background: "ff0000")
+
+      expect(donation_page.css("style").map(&:text).join).to match(/body\s*{\s*background-color: #ff0000 !important;/)
+    end
+
+    it "ignores a background that isn't a hex color" do
+      get start_donation_donations_path(event.slug, background: "red")
+
+      expect(donation_page.css("style").map(&:text).join).not_to include("background-color: #")
+    end
+  end
 end
