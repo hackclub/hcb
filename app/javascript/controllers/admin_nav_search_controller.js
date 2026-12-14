@@ -3,8 +3,9 @@ import { Controller } from '@hotwired/stimulus'
 // Filters the admin sidebar's links as you type. Matching sections open, and
 // sections, groups and links with no match hide. A query that matches a
 // section's name keeps all of that section's links. Enter follows the first
-// visible link and Escape clears the query. Shift+/ (?) focuses the field
-// from anywhere on the page except another text field.
+// visible link (with an empty query it does nothing) and Escape clears the
+// query. Shift+/ (?) focuses the field from anywhere on the page except
+// another text field.
 //
 // The nav itself loads lazily into a turbo frame, so the filter re-runs
 // whenever that frame finishes loading.
@@ -64,7 +65,7 @@ export default class extends Controller {
   keydown(event) {
     if (event.key == 'Enter') {
       event.preventDefault()
-      this.firstVisibleLink?.click()
+      if (this.query) this.firstVisibleLink?.click()
     } else if (event.key == 'Escape' && this.inputTarget.value) {
       event.preventDefault()
       this.inputTarget.value = ''
@@ -108,7 +109,7 @@ export default class extends Controller {
 
 // The label span, so badge counts don't match a query.
 function label(element) {
-  return element?.querySelector('.flex-grow')?.textContent || ''
+  return element?.querySelector('.dock__item-label')?.textContent || ''
 }
 
 function matches(text, query) {
