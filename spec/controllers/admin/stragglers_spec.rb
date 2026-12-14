@@ -124,14 +124,67 @@ RSpec.describe DocumentsController, type: :controller do
     expect(page.at_css("[data-controller~='file-upload']")).to be_nil
   end
 
-  it "uploads shared documents with the file upload component inside the admin shell with the flag" do
+  it "uploads shared documents with the drop zone form inside the admin shell with the flag" do
     Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
     get :new
 
     expect(response).to have_http_status(:ok)
     expect(page.at_css("main.admin-app")).to be_present
-    expect(page.at_css("[data-controller~='file-upload'] input[type=file][name='document[file]']")).to be_present
+    expect(page.at_css("[data-controller~='new-document'] input[type=file][name='document[file]']")).to be_present
     expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]", "document[event_id]")
+  end
+
+  it "serves the drop zone form into the common documents modal's frame with the flag" do
+    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
+    get :common_index
+
+    expect(page.at_css("a[href='#{new_document_path}'][data-modal='document_form_modal']")).to be_present
+    expect(page.at_css("turbo-frame#document_form[src='#{new_document_path}']")).to be_present
+
+    request.headers["Turbo-Frame"] = "document_form"
+    get :new
+
+    expect(response).to have_http_status(:ok)
+    frame = page.at_css("turbo-frame#document_form")
+    expect(frame.at_css("form[action='#{documents_path}'] input[type=file][name='document[file]']")).to be_present
+    expect(frame.at_css("button[data-action='new-document#remove']").text).to eq("Remove")
+    expect(frame.text).to include("Up to 25 MB")
+    expect(frame.at_css("a[data-modal-close]", text: "Cancel")["href"]).to eq(common_documents_path)
+  end
+
+  describe "a shared document's own pages" do
+    let(:document) do
+      Document.create!(name: "Fiscal sponsorship agreement", user: admin,
+                       file: Rack::Test::UploadedFile.new(Rails.root.join("spec/fixtures/files/receipt.png"), "image/png"))
+    end
+
+    it "stays out of the admin shell without the flag" do
+      get :show, params: { id: document.slug }
+      expect(page.at_css("main.admin-app")).to be_nil
+
+      get :edit, params: { id: document.slug }
+      expect(page.at_css("main.admin-app")).to be_nil
+    end
+
+    it "shows, edits and re-renders a failed update inside the admin shell with the flag" do
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+
+      get :show, params: { id: document.slug }
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("main.admin-app")).to be_present
+      %w[Download Edit Archive Destroy].each { |action| expect(page.at_css("a.btn", text: action)).to be_present }
+
+      get :edit, params: { id: document.slug }
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("main.admin-app")).to be_present
+      expect(page.at_css("input[type=file][name='document[file]']")["required"]).to be_nil
+
+      patch :update, params: { id: document.slug, document: { name: "" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("main.admin-app")).to be_present
+    end
   end
 
   it "keeps an organization's new document page out of the admin shell" do
