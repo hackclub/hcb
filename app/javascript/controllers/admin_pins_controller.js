@@ -8,9 +8,10 @@ const CHANGED_EVENT = 'admin-pins:changed'
 // the page loading them after it shows.
 const COOKIE_NAME = 'admin_pins'
 
-// Old admin tools cards whose sidebar link has a different name.
+// Old admin tools cards whose sidebar link has a different name, and sidebar
+// links that have since been renamed.
 const RENAMED_IDS = {
-  'card-flipper': 'card-feature-flags',
+  'card-feature-flags': 'card-flipper',
   'card-bank-fees': 'card-hcb-fees',
   'card-common-docs': 'card-common-documents',
   'card-cards': 'card-stripe-cards',
