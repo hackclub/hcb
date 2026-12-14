@@ -25,6 +25,23 @@ RSpec.describe AdminController, type: :controller do
       expect(after).to match_array(before)
       expect_one_page_heading("Transaction #{canonical_transaction.id}")
     end
+
+    # Money going out to Wise pays for a transfer; money coming back is one
+    # being refunded, which maps through a different form.
+    it "maps an outgoing transaction to a Wise transfer, and an incoming one to a Wise transfer's return, in both layouts" do
+      outgoing = create(:canonical_transaction, amount_cents: -130_00, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction))
+      incoming = create(:canonical_transaction, amount_cents: 130_00, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction))
+
+      contracts_in_both_layouts(admin) { get :transaction, params: { id: outgoing.id } }.each do |contracts|
+        expect(contracts).to include(["post", set_wise_transfer_path(outgoing), ["wise_transfer_id"]])
+        expect(contracts.map(&:second)).not_to include(set_wise_transfer_return_path(outgoing))
+      end
+
+      contracts_in_both_layouts(admin) { get :transaction, params: { id: incoming.id } }.each do |contracts|
+        expect(contracts).to include(["post", set_wise_transfer_return_path(incoming), %w[reason wise_transfer_id]])
+        expect(contracts.map(&:second)).not_to include(set_wise_transfer_path(incoming))
+      end
+    end
   end
 
   describe "#google_workspace_process" do

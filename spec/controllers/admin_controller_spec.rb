@@ -431,6 +431,26 @@ RSpec.describe AdminController do
       expect(response.body).to include(wise_transfer_return_search_admin_index_path(canonical_transaction_id: returned.id))
     end
 
+    it "suggests the refunded transfer and offers the return search in the redesigned layout too" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      wise_transfer = deposited_wise_transfer(wise_id: "987567568")
+      wise_transfer.mark_failed!("Account closed")
+      returned = wise_refund(amount_cents: 127_50, memo: "WISE INC 7568REFUND")
+
+      create_session(admin, verified: true)
+
+      get :transaction, params: { id: returned.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("admin-app")
+      expect(response.body).to include("Suggested Wise return")
+      expect(response.body).to include("Map as return of Wise transfer ##{wise_transfer.id}")
+      expect(response.body).to include('value="Account closed"')
+      expect(response.body).to include("Map to a Wise transfer return")
+      expect(response.body).to include(wise_transfer_return_search_admin_index_path(canonical_transaction_id: returned.id))
+    end
+
     it "prefills the failure reason when ops already marked the suggested transfer failed" do
       admin = create(:user, :make_admin)
       wise_transfer = deposited_wise_transfer(wise_id: "987567568")

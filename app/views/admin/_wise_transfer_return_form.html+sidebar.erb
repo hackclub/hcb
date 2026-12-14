@@ -1,0 +1,36 @@
+<%# Maps an incoming transaction onto the Wise transfer whose funds it returns. %>
+<%# locals: (canonical_transaction:, wise_transfer:) %>
+<% form_id = "wise-return-#{SecureRandom.hex(4)}" %>
+<% report = wise_transfer&.reimbursement_payout_holding&.report %>
+<% reimbursement_warning = if report
+                             "This will also cancel the associated reimbursement report \"#{report.name}\" and return its payout holding to #{report.event.name}."
+                           elsif wise_transfer.nil?
+                             "If it paid out a reimbursement, the associated reimbursement report will also be cancelled and its payout holding returned to the organization."
+                           end %>
+<% confirm = ["Map this transaction as funds returned from #{wise_transfer ? "Wise transfer ##{wise_transfer.id}" : "the selected Wise transfer"} and mark it as failed?", reimbursement_warning].compact.join(" ") %>
+<%# For the combobox path the warning is added client-side from the picked option (see wise_return_controller.js). %>
+<% confirm = [confirm, wise_transfer&.duplicate_refund_warning].compact.join("\n\n") %>
+
+<%= form_with model: false, local: true, url: set_wise_transfer_return_path(canonical_transaction), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-col gap-3 m0" do |form| %>
+  <% if wise_transfer %>
+    <%= form.hidden_field :wise_transfer_id, value: wise_transfer.id %>
+    <%= form.text_field :reason, id: "#{form_id}-reason", value: wise_transfer.return_reason, placeholder: "Failure reason", required: true, class: "!max-w-full" %>
+    <div class="flex flex-wrap items-center gap-3">
+      <%= button_tag "Map as return of Wise transfer ##{wise_transfer.id}", name: nil, data: { disable_with: false, "turbo-confirm": confirm }, class: "btn bg-success m0" %>
+      <%= link_to "View Wise transfer ##{wise_transfer.id}", wise_transfer_process_admin_path(wise_transfer), target: "_blank" %>
+      <%= link_to "View report", reimbursement_report_path(report), target: "_blank" if report %>
+    </div>
+  <% else %>
+    <div class="flex flex-col gap-2" data-controller="wise-return" data-action="combobox:change->wise-return#pick">
+      <div class="flex flex-wrap items-center gap-2">
+        <%= combobox_tag :wise_transfer_id,
+                         wise_transfer_return_search_admin_index_path(canonical_transaction_id: canonical_transaction.id),
+                         id: "#{form_id}-wise-transfer-id",
+                         placeholder: "Search Wise transfers",
+                         class: "flex-1 !max-w-full !min-w-72" %>
+        <%= form.submit "Set", class: "btn m0", data: { "turbo-confirm": confirm, wise_return_target: "submit" } %>
+      </div>
+      <%= form.text_field :reason, id: "#{form_id}-reason", placeholder: "Failure reason", required: true, class: "!max-w-full", data: { wise_return_target: "input" } %>
+    </div>
+  <% end %>
+<% end %>

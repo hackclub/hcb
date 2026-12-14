@@ -57,6 +57,21 @@
       </section>
     <% end %>
 
+    <% if @suggested_wise_return %>
+      <section class="card flex flex-col gap-3.5 overflow-visible border-success">
+        <h3 class="eyebrow m-0">Suggested Wise return</h3>
+
+        <p class="flex flex-row items-center gap-2 m0">
+          <%= badge_for(@suggested_wise_return.state_text, class: "ml-0 bg-#{@suggested_wise_return.status_color}") %>
+          <%= @suggested_wise_return.admin_dropdown_description %>
+        </p>
+
+        <p class="m0 muted text-sm">Sent at <%= format_datetime @suggested_wise_return.sent_at %></p>
+
+        <%= render "admin/wise_transfer_return_form", canonical_transaction: ct, wise_transfer: @suggested_wise_return %>
+      </section>
+    <% end %>
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <section class="card flex flex-col gap-3.5 overflow-visible <%= "shade-yellow" unless mapped %>">
         <h3 class="eyebrow m-0">Map to an organization</h3>
@@ -74,11 +89,18 @@
       </section>
 
       <section class="card flex flex-col gap-3.5 overflow-visible">
-        <h3 class="eyebrow m-0">Map to a Wise transfer</h3>
+        <%# Money coming in from Wise is a refund of a transfer; money going out pays for one. %>
+        <% if ct.amount_cents.positive? %>
+          <h3 class="eyebrow m-0">Map to a Wise transfer return</h3>
 
-        <%= form_with model: false, local: true, url: set_wise_transfer_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-2 m0" do |form| %>
-          <%= form.collection_select(:wise_transfer_id, @sent_wise_transfers + [ct.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: ct.wise_transfer&.id }, { class: "flex-1 !max-w-full min-w-0" }) %>
-          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn m0" %>
+          <%= render "admin/wise_transfer_return_form", canonical_transaction: ct, wise_transfer: nil %>
+        <% else %>
+          <h3 class="eyebrow m-0">Map to a Wise transfer</h3>
+
+          <%= form_with model: false, local: true, url: set_wise_transfer_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-2 m0" do |form| %>
+            <%= form.collection_select(:wise_transfer_id, @sent_wise_transfers + [ct.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: ct.wise_transfer&.id }, { class: "flex-1 !max-w-full min-w-0" }) %>
+            <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn m0" %>
+          <% end %>
         <% end %>
       </section>
     </div>
