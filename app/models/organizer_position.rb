@@ -93,8 +93,6 @@ class OrganizerPosition < ApplicationRecord
     }
   end
 
-  # Admins hold every role here. Authz::Membership defines the roles
-  # themselves; Authz policies check the admin part with `staff?`.
   def self.role_at_least?(user, event, role)
     return false unless event.present? && role.present?
     return true if user&.admin?

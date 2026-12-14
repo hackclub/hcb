@@ -26,8 +26,7 @@ class ApiAdminContext
     @user.admin_override_pretend? && admin_scope?("read")
   end
 
-  # The wrapped user and what the token allows, for Authz policies
-  # (see Authz.context_from_pundit).
+  # For Authz policies (see Authz.context_from_pundit).
   def principal = @user
   def api_access = Authz::ApiAccess.new(token: @token, resource: @resource)
 

@@ -1,17 +1,12 @@
 # frozen_string_literal: true
 
 module Authz
-  # The one definition of org membership. OrganizerPosition.role_at_least?,
-  # Authz rules and Authz list scopes all use it, so a list can't show an org
-  # that the rules would refuse.
+  # Org roles, for rules and list scopes alike. Staff aren't members; callers
+  # check staff themselves.
   #
-  # reader:  a position of any role on the org or one of its ancestors
-  # member:  a member or manager position on the org itself, or a manager
-  #          position on an ancestor
-  # manager: a manager position on the org or one of its ancestors
-  #
-  # Staff powers aren't membership. Callers check them themselves (Authz
-  # policies with `staff?`), so the v4 API can require a token scope for them.
+  # reader:  any position on the org or an ancestor
+  # member:  a member or manager position on the org, or manager on an ancestor
+  # manager: a manager position on the org or an ancestor
   module Membership
     ROLES = %w[reader member manager].freeze
 
@@ -28,7 +23,6 @@ module Authz
       end
     end
 
-    # The orgs where `user` holds at least `role`, as a relation.
     def self.events_where(user, role)
       role = check_role!(role)
       return ::Event.none if user.nil?

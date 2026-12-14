@@ -2,9 +2,6 @@
 
 require "rails_helper"
 
-# Rules use Authz::Membership.role_at_least? and list scopes use
-# .events_where. If they ever disagree, a page could list an org its rules
-# refuse, or hide one they allow.
 RSpec.describe Authz::Membership do
   let(:parent) { create(:event) }
   let(:child) { create(:event, parent:) }

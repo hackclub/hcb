@@ -46,9 +46,7 @@ module Api
         current_user && ApiAdminContext.new(current_user, current_token, resource: admin_scope_resource)
       end
 
-      # What the token allows, for Authz policies. Pundit policies get the same
-      # through ApiAdminContext. Never nil here: without a token, staff access
-      # is refused rather than checked as on the web.
+      # Never nil, so v4 always checks token scopes for staff access.
       def authz_api_access
         Authz::ApiAccess.new(token: current_token, resource: admin_scope_resource)
       end

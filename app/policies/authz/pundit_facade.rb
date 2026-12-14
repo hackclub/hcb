@@ -1,16 +1,9 @@
 # frozen_string_literal: true
 
 module Authz
-  # Keeps Pundit callers working once a policy moves to Authz:
+  # Keeps Pundit callers working after a policy moves to Authz:
   #
   #   EventPolicy = Authz::PunditFacade.for(Authz::EventPolicy)
-  #
-  # `policy(@event).show?`, `authorize @event` and `EventPolicy.new(user, event)`
-  # then answer from Authz::EventPolicy. Each rule goes through Action Policy's
-  # `apply`, so pre-checks, aliases and `deny!` work as they do there. Rules the
-  # Authz policy doesn't have fall back to Pundit's ApplicationPolicy (false).
-  #
-  # Delete a facade when nothing calls its Pundit name any more.
   module PunditFacade
     def self.for(authz_class)
       Class.new(::ApplicationPolicy) do
@@ -33,8 +26,6 @@ module Authz
       end
     end
 
-    # The rules an Authz policy answers: the predicates it defines, and its
-    # aliases whose target it defines.
     def self.rules(authz_class)
       own = authz_class.public_instance_methods.select { it.end_with?("?") } -
             Authz::ApplicationPolicy.public_instance_methods
