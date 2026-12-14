@@ -101,7 +101,12 @@ class WiseTransfersController < ApplicationController
   def mark_failed
     authorize @wise_transfer
 
-    @wise_transfer.mark_failed!(params[:reason], not_debited: params[:not_debited] == "1")
+    # Locked so a double submit can't fail the transfer, and email about it, twice.
+    @wise_transfer.with_lock do
+      raise ArgumentError, "This Wise transfer has already been marked as failed." if @wise_transfer.failed?
+
+      @wise_transfer.mark_failed!(params[:reason], not_debited: params[:not_debited] == "1")
+    end
 
     redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Marked as failed." }
   rescue ArgumentError => e

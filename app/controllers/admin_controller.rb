@@ -1405,10 +1405,23 @@ class AdminController < Admin::BaseController
 
   def set_wise_transfer
     ActiveRecord::Base.transaction do
-      wise_transfer = WiseTransfer.find(params[:wise_transfer_id])
+      # Locked so a double submit waits here, then finds the transaction already
+      # mapped below instead of settling the transfer twice.
+      wise_transfer = WiseTransfer.lock.find(params[:wise_transfer_id])
+      canonical_transaction = CanonicalTransaction.lock.find(params[:id])
+
+      raise ArgumentError, "Only outgoing transactions can be mapped to a Wise transfer." unless canonical_transaction.amount_cents.negative?
+
+      # One debit pays for one transfer. Mapping it again would settle a second
+      # transfer off the same money, and leave the first with no debit on it.
+      if canonical_transaction.transaction_source_type == WiseTransfer.name
+        raise ArgumentError, "This transaction is already mapped to Wise transfer ##{canonical_transaction.transaction_source_id}."
+      end
+
+      raise ArgumentError, "Wise transfer ##{wise_transfer.id} is #{wise_transfer.aasm_state}, so it isn't waiting for its outgoing transaction." unless wise_transfer.sent?
 
       canonical_transaction = CanonicalTransactionService::SetEvent.new(
-        canonical_transaction_id: params[:id],
+        canonical_transaction_id: canonical_transaction.id,
         event_id: wise_transfer.event.id,
         user: current_user
       ).run
@@ -1441,11 +1454,20 @@ class AdminController < Admin::BaseController
 
   def set_wise_transfer_return
     ActiveRecord::Base.transaction do
-      wise_transfer = WiseTransfer.find(params[:wise_transfer_id])
-      canonical_transaction = CanonicalTransaction.find(params[:id])
+      # Locked so a double submit waits here, then finds the transaction already
+      # mapped below instead of failing the transfer and emailing a second time.
+      wise_transfer = WiseTransfer.lock.find(params[:wise_transfer_id])
+      canonical_transaction = CanonicalTransaction.lock.find(params[:id])
       ledger_item = wise_transfer.settled_ledger_item
 
       raise ArgumentError, "Only incoming transactions can be mapped as a Wise return." unless canonical_transaction.amount_cents.positive?
+
+      # One refund returns one transfer. Mapping it again would fail (and, for a
+      # reimbursement, cancel) a second transfer off the same money, and leave
+      # the first failed with no refund on it.
+      if canonical_transaction.transaction_source_type == WiseTransfer.name
+        raise ArgumentError, "This transaction is already mapped as the return of Wise transfer ##{canonical_transaction.transaction_source_id}."
+      end
 
       # Prevents us from refunding the org twice
       unless wise_transfer.debit_mapped?

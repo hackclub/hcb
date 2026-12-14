@@ -316,6 +316,50 @@ RSpec.describe AdminController do
       expect(canonical_transaction.ledger_item.primary_mapping.mapped_by).to eq(admin)
     end
 
+    it "refuses an incoming transaction, which can't be the transfer's debit" do
+      admin = create(:user, :make_admin)
+      wise_transfer = create_sent_wise_transfer(event: create(:event), user: admin)
+      incoming = create(:canonical_transaction, amount_cents: 130_00)
+      create_session(admin, verified: true)
+
+      post :set_wise_transfer, params: { id: incoming.id, wise_transfer_id: wise_transfer.id }
+
+      expect(flash[:error]).to match(/outgoing/)
+      expect(wise_transfer.reload).to be_sent
+      expect(incoming.reload.canonical_event_mapping).to be_nil
+    end
+
+    it "refuses to move a debit from the transfer it paid for onto another one" do
+      admin = create(:user, :make_admin)
+      first = create_sent_wise_transfer(event: create(:event), user: admin, wise_id: "1111111")
+      second = create_sent_wise_transfer(event: create(:event), user: admin, wise_id: "2222222")
+      debit = create(:canonical_transaction, amount_cents: -130_00)
+      create_session(admin, verified: true)
+      post :set_wise_transfer, params: { id: debit.id, wise_transfer_id: first.id }
+      expect(first.reload).to be_deposited
+
+      post :set_wise_transfer, params: { id: debit.id, wise_transfer_id: second.id }
+
+      expect(flash[:error]).to match(/already mapped to Wise transfer ##{first.id}/)
+      expect(second.reload).to be_sent
+      expect(second.canonical_pending_transaction).not_to be_settled
+      expect(debit.reload.hcb_code).to eq(first.hcb_code)
+    end
+
+    it "refuses a transfer that isn't waiting for its debit" do
+      admin = create(:user, :make_admin)
+      wise_transfer = create_sent_wise_transfer(event: create(:event), user: admin)
+      wise_transfer.mark_failed!("Wise cancelled it", not_debited: true)
+      debit = create(:canonical_transaction, amount_cents: -130_00)
+      create_session(admin, verified: true)
+
+      post :set_wise_transfer, params: { id: debit.id, wise_transfer_id: wise_transfer.id }
+
+      expect(flash[:error]).to match(/is failed, so it isn't waiting/)
+      expect(debit.reload.canonical_event_mapping).to be_nil
+      expect(wise_transfer.reload.canonical_pending_transaction).not_to be_settled
+    end
+
     it "keeps the transfer's HCB code when the transaction is remapped" do
       admin = create(:user, :make_admin)
       event = create(:event)
@@ -758,6 +802,40 @@ RSpec.describe AdminController do
 
       expect(flash[:error]).to match(/outgoing transaction/)
       expect(wise_transfer.reload).to be_sent
+    end
+
+    it "refuses a repeat of the same mapping, so a double submit can't email or cancel twice" do
+      admin = create(:user, :make_admin)
+      wise_transfer = create_sent_wise_transfer(event: create(:event), user: admin)
+      create_session(admin, verified: true)
+      map_outgoing!(wise_transfer)
+      returned = create(:canonical_transaction, amount_cents: 127_50)
+      post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: wise_transfer.id, reason: "Account closed" }
+      expect(flash[:error]).to be_nil
+
+      expect {
+        post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: wise_transfer.id, reason: "Something else" }
+      }.not_to have_enqueued_mail
+
+      expect(flash[:error]).to match(/already mapped as the return of Wise transfer ##{wise_transfer.id}/)
+      expect(wise_transfer.reload.return_reason).to eq("Account closed")
+    end
+
+    it "refuses to move a refund from the transfer it returned onto another one" do
+      admin = create(:user, :make_admin)
+      first = create_sent_wise_transfer(event: create(:event), user: admin, wise_id: "1111111")
+      second = create_sent_wise_transfer(event: create(:event), user: admin, wise_id: "2222222")
+      create_session(admin, verified: true)
+      map_outgoing!(first)
+      map_outgoing!(second)
+      returned = create(:canonical_transaction, amount_cents: 127_50)
+      post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: first.id, reason: "Account closed" }
+
+      post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: second.id, reason: "Account closed" }
+
+      expect(flash[:error]).to match(/already mapped as the return of Wise transfer ##{first.id}/)
+      expect(returned.reload.hcb_code).to eq(first.hcb_code)
+      expect(second.reload).to be_deposited
     end
 
     it "refuses a transfer that failed without being debited, since its funds were already returned" do
