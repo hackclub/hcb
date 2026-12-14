@@ -805,6 +805,12 @@ RSpec.describe EventsController do
         expect(event.reload.donation_thank_you_message).to eq("Thank you!")
       end
 
+      it "doesn't ask the browser to reload the page, which would discard the errors" do
+        page = submit(tab: "donations")
+
+        expect(page.at_css("meta[name='turbo-visit-control']")).to be_nil
+      end
+
       it "falls back to the details tab when the tab is missing or isn't a settings tab" do
         [nil, "bogus", { "x" => "1" }].each do |tab|
           page = submit(tab:)

@@ -2,7 +2,9 @@
 <%# herb:slots client %>
 <%# herb:state (donations_enabled: donations_initially) %>
 
-<% turbo_page_requires_reload unless event.errors.any? %>
+<%# A failed save is rendered in place. Asking for a reload there would have the
+    browser throw the response away, and the errors and unsaved edits with it. %>
+<% turbo_page_requires_reload if event.errors.none? %>
 
 <% disabled = !policy(event).update? %>
 

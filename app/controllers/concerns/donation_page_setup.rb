@@ -66,6 +66,10 @@ module DonationPageSetup
     if params[:dark].present? || cookies[:donation_dark]
       @dark = true
       cookies[:donation_dark] = true
+
+      # The theme was already chosen before this ran (see ThemeDetection), so
+      # choose it again now that the page has asked for dark mode.
+      set_theme
     end
   end
 
