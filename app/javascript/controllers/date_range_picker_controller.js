@@ -904,19 +904,12 @@ export default class extends Controller {
   }
 
   submitFilter() {
-    const form = this.hasFormAnchorValue
-      ? document.getElementById(this.formAnchorValue)?.closest('form')
-      : null
+    const form = this.#anchorForm()
 
     // Inside a filter form, submit the whole form so the other filters'
     // current (possibly unsaved) values go along with the dates.
     if (form) {
-      const setAll = (name, value) =>
-        form
-          .querySelectorAll(`[name="${CSS.escape(name)}"]`)
-          .forEach(input => (input.value = value))
-      setAll(this.nameStartValue, this.#formatDate(this.start))
-      setAll(this.nameEndValue, this.#formatDate(this.end))
+      this.#writeDatesTo(form)
       form.requestSubmit()
       return
     }
@@ -944,19 +937,11 @@ export default class extends Controller {
   // form's own fields would still hold the old dates when its Search button
   // submits. Keep them, and the copy the menu clones next time, in step.
   #syncFormAnchor() {
-    if (!this.hasFormAnchorValue) return
-    const form = document.getElementById(this.formAnchorValue)?.closest('form')
+    const form = this.#anchorForm()
     if (!form || form.contains(this.element)) return
     const start = this.#formatDate(this.start)
     const end = this.#formatDate(this.end)
-    for (const [name, value] of [
-      [this.nameStartValue, start],
-      [this.nameEndValue, end],
-    ]) {
-      form
-        .querySelectorAll(`[name="${CSS.escape(name)}"]`)
-        .forEach(input => (input.value = value))
-    }
+    this.#writeDatesTo(form)
     form
       .querySelectorAll(
         `[data-date-range-picker-form-anchor-value="${CSS.escape(this.formAnchorValue)}"]`
@@ -965,6 +950,26 @@ export default class extends Controller {
         source.setAttribute('data-date-range-picker-initial-start-value', start)
         source.setAttribute('data-date-range-picker-initial-end-value', end)
       })
+  }
+
+  // The filter form this picker belongs to, found through its anchor element
+  // since the menu's copy of the picker sits outside the form.
+  #anchorForm() {
+    if (!this.hasFormAnchorValue) return null
+    return document.getElementById(this.formAnchorValue)?.closest('form')
+  }
+
+  // Writes the current range into every one of the form's start and end
+  // fields.
+  #writeDatesTo(form) {
+    for (const [name, value] of [
+      [this.nameStartValue, this.#formatDate(this.start)],
+      [this.nameEndValue, this.#formatDate(this.end)],
+    ]) {
+      form
+        .querySelectorAll(`[name="${CSS.escape(name)}"]`)
+        .forEach(input => (input.value = value))
+    }
   }
 
   #rangeKey() {

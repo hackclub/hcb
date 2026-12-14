@@ -7,23 +7,7 @@ RSpec.describe "Admin filter bar date range", type: :system do
 
   before do
     Flipper.enable(Admin::SidebarLayout::FLAG, user)
-
-    # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite, so use a
-    # driver of our own with js_errors off (see admin_sidebar_collapse_spec.rb).
-    Capybara.register_driver(:cuprite_admin_date_range) do |app|
-      Capybara::Cuprite::Driver.new(
-        app,
-        window_size: [1400, 900],
-        timeout: 15,
-        process_timeout: 60,
-        js_errors: false,
-        url_whitelist: [/\Ahttp:\/\/127\.0\.0\.1:\d+\//],
-      )
-    end
-    Capybara.current_driver = :cuprite_admin_date_range
-    allow_any_instance_of(ApplicationController).to receive(:find_current_session)
-      .and_return(create(:user_session, user:, expiration_at: 1.day.from_now, verified: true))
-    allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
+    sign_in(user)
   end
 
   it "submits dates typed into the menu with the filter bar's Search button" do
