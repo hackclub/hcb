@@ -145,7 +145,6 @@
         <%= form_with(model: false, local: true, url: mark_failed_wise_transfer_path(transfer), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
           <div class="field">
             <%= form.label :reason, "Failure reason" %>
-            <span class="block text-sm muted leading-snug">Markdown supported.</span>
             <%= form.text_area :reason, rows: 3, required: true %>
           </div>
 
