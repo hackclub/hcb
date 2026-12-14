@@ -27,11 +27,9 @@
     </table>
     </div>
 
-    <div class="table-footer">
-      <div class="flex-grow">
-        <%= pluralize(@topups.size, "top-up") %>
-      </div>
-    </div>
+    <%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+      <%= pluralize(@topups.size, "top-up") %>
+    <% end %>
     </div>
   <% else %>
     <%= blankslate "No top-ups" %>

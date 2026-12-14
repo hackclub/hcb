@@ -31,12 +31,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @messages, entry_name: "emails" %>
-          </div>
-          <%= paginate @messages %>
-        </div>
+        <%= render "admin/table_footer", collection: @messages, entry_name: "emails" %>
       </div>
 
       <% @messages.each do |msg| %>

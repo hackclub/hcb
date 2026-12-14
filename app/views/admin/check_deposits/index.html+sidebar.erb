@@ -40,11 +40,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @check_deposits %>
-  </div>
-  <%= paginate @check_deposits %>
-</div>
+<%= render "admin/table_footer", collection: @check_deposits %>
 
 </div>

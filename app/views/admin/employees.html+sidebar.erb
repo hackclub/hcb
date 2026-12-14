@@ -41,11 +41,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @employees, entry_name: "employees" %>
-  </div>
-  <%= paginate @employees %>
-</div>
+<%= render "admin/table_footer", collection: @employees, entry_name: "employees" %>
 
 </div>

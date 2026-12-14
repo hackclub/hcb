@@ -24,12 +24,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @disbursements, entry_name: "disbursements" %>
-          </div>
-          <%= paginate @disbursements %>
-        </div>
+        <%= render "admin/table_footer", collection: @disbursements, entry_name: "disbursements" %>
       </div>
     <% else %>
       <%= blankslate "No disbursements" %>

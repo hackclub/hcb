@@ -62,10 +62,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @g_suite_accounts, entry_name: "accounts" %>
-  </div>
-  <%= paginate @g_suite_accounts %>
-</div>
+<%= render "admin/table_footer", collection: @g_suite_accounts, entry_name: "accounts" %>
 </div>

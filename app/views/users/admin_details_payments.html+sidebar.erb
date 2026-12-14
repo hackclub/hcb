@@ -28,12 +28,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @payments, entry_name: "payments" %>
-          </div>
-          <%= paginate @payments %>
-        </div>
+        <%= render "admin/table_footer", collection: @payments, entry_name: "payments" %>
       </div>
     <% else %>
       <%= blankslate "No payments received" %>

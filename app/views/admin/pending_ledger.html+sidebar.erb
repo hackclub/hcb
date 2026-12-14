@@ -57,11 +57,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @canonical_pending_transactions, entry_name: "transactions" %>
-  </div>
-  <%= paginate @canonical_pending_transactions %>
-</div>
+<%= render "admin/table_footer", collection: @canonical_pending_transactions, entry_name: "transactions" %>
 
 </div>

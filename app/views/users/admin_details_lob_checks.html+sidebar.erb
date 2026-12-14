@@ -30,12 +30,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @lob_checks, entry_name: "lob checks" %>
-          </div>
-          <%= paginate @lob_checks %>
-        </div>
+        <%= render "admin/table_footer", collection: @lob_checks, entry_name: "lob checks" %>
       </div>
     <% else %>
       <%= blankslate "No lob checks" %>

@@ -28,12 +28,7 @@
           </table>
         </div>
 
-        <div class="table-footer">
-          <div class="flex-grow">
-            <%= page_entries_info @stripe_cards, entry_name: "stripe cards" %>
-          </div>
-          <%= paginate @stripe_cards %>
-        </div>
+        <%= render "admin/table_footer", collection: @stripe_cards, entry_name: "stripe cards" %>
       </div>
     <% else %>
       <%= blankslate "No stripe cards" %>

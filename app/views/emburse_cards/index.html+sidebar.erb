@@ -22,10 +22,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @emburse_cards, entry_name: "emburse cards" %>
-  </div>
-  <%= paginate @emburse_cards %>
-</div>
+<%= render "admin/table_footer", collection: @emburse_cards, entry_name: "emburse cards" %>
 </div>

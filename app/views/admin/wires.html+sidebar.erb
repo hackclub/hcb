@@ -61,10 +61,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @wires, entry_name: "transfers" %>
-  </div>
-  <%= paginate @wires %>
-</div>
+<%= render "admin/table_footer", collection: @wires, entry_name: "transfers" %>
 </div>
