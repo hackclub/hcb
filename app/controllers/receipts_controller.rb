@@ -163,8 +163,8 @@ class ReceiptsController < ApplicationController
       if !authorized
         # Just the flash
       elsif @receiptable.is_a?(Reimbursement::Expense)
-        # An expense's form is part of its receipts frame, not `form_v3`
-        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable }))
+        # An expense's form is part of its receipts frame (see reimbursement/expenses/_receipts)
+        streams.append(turbo_stream.replace("receipts_for_#{@receiptable.id}", partial: "reimbursement/expenses/receipts", locals: { expense: @receiptable, error: "Upload failed. Try again." }))
       elsif replace_upload_form? && params[:upload_method].present?
         # Without an upload_method, the request didn't come from this form, and
         # a re-rendered one would send the blank value back and fail again
@@ -242,8 +242,12 @@ class ReceiptsController < ApplicationController
 
   private
 
-  # The receipts page reloads its own form; everywhere else, create re-renders it
+  # The receipts page reloads its own form, and an expense's form comes back
+  # with its receipts frame (see generate_streams); everywhere else, create
+  # re-renders it
   def replace_upload_form?
+    return false if @receiptable.is_a?(Reimbursement::Expense)
+
     !(@receiptable && %w[receipts_page receipts_page_drag_and_drop].include?(params[:upload_method]))
   end
 
@@ -293,6 +297,28 @@ class ReceiptsController < ApplicationController
 
   def generate_streams
     streams = []
+
+    # Take the receipt's old card out of whatever list showed it (the Receipt
+    # Bin, a picker) before the lists below are re-rendered: a card in those
+    # has the same `receipt_<id>` DOM id, so a remove streamed after the
+    # re-render would delete the card just linked to an expense or ledger item.
+    if @receipt && on_page_of_receipt_hcb_code?
+      streams.append(turbo_stream.append(
+                       :receipts_list,
+                       partial: "receipts/receipt",
+                       locals: { receipt: @receipt, show_delete_button: true, show_receipt_bin_button: true, link_to_file: true }
+                     ))
+    elsif @receipt
+      streams.append(turbo_stream.remove("receipt_#{@receipt.id}"))
+    end
+
+    if @receipt
+      if @frame
+        streams.append(turbo_stream.remove("modal_receipt_#{@receipt.id}"))
+      else
+        streams.append(turbo_stream.remove("receipt_#{@receipt.id}"))
+      end
+    end
 
     if current_user
       streams.append(
@@ -422,24 +448,6 @@ class ReceiptsController < ApplicationController
     # Update the receipt count on the item's ledger row, if it's on the page
     if ledger_item.present?
       streams.append(turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item }))
-    end
-
-    if @receipt && on_page_of_receipt_hcb_code?
-      streams.append(turbo_stream.append(
-                       :receipts_list,
-                       partial: "receipts/receipt",
-                       locals: { receipt: @receipt, show_delete_button: true, show_receipt_bin_button: true, link_to_file: true }
-                     ))
-    elsif @receipt
-      streams.append(turbo_stream.remove("receipt_#{@receipt.id}"))
-    end
-
-    if @receipt
-      if @frame
-        streams.append(turbo_stream.remove("modal_receipt_#{@receipt.id}"))
-      else
-        streams.append(turbo_stream.remove("receipt_#{@receipt.id}"))
-      end
     end
 
     unless params[:upload_method].to_s.delete_suffix("_drag_and_drop") == "transaction_page"
