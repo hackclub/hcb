@@ -12,8 +12,15 @@ RSpec.describe "Modals", type: :system do
   def page_overflow = evaluate_script("getComputedStyle(document.documentElement).overflow")
   def open_modals = evaluate_script("[...document.querySelectorAll('dialog.modal[open]')].map(dialog => dialog.id)")
 
-  # Clicks happen once the modal has finished animating in, where it'll stay
-  def expect_open(selector) = expect(page).to have_css("#{selector}[open]", style: { opacity: "1" })
+  # Clicks happen once the modal has finished animating in, where it'll stay.
+  # Its opacity doesn't transition on the way in, so wait out its scale and
+  # translate too: closing it mid-way reverses them in next to no time.
+  def expect_open(selector)
+    expect(page).to have_css("#{selector}[open]", style: { opacity: "1" })
+    evaluate_async_script(<<~JS, "#{selector}[open]")
+      Promise.allSettled(document.querySelector(arguments[0]).getAnimations().map(a => a.finished)).then(() => arguments[1]())
+    JS
+  end
   # Not just faded out, but closed
   def expect_closed(selector) = expect(page).to have_no_css("#{selector}[open]", visible: :all)
   # What it's animating right now, as CSS transitions
