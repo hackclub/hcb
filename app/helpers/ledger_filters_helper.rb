@@ -14,6 +14,15 @@ module LedgerFiltersHelper
     Ledger::Query::Filters.new(values.transform_values { |value| value.respond_to?(:iso8601) ? value.iso8601 : value }).to_json
   end
 
+  def merchant_ledger_link(event, merchant)
+    filters = Ledger::Query::Filters.new("merchant" => merchant["network_id"])
+    return if filters.empty?
+
+    link_to "See all transactions at #{humanized_merchant_name(merchant)}", event_ledger_path(event, filters: filters.to_json)
+  rescue Ledger::Query::Error
+    nil
+  end
+
   def ledger_filter_form_fields(*filters)
     safe_join(ledger_filters_query(filters.index_with(nil)).map { |key, value| hidden_field_tag(key, value, id: nil) })
   end
