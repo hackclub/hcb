@@ -98,7 +98,7 @@
       </td>
       <td>
         <%= form_with model: false, local: true, url: set_wise_transfer_path(@canonical_transaction), method: :post do |form| %>
-          <%= form.collection_select(:wise_transfer_id, WiseTransfer.sent + [@canonical_transaction.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: @canonical_transaction.wise_transfer&.id }, { style: "width: 300px;" }) %>
+          <%= form.collection_select(:wise_transfer_id, @sent_wise_transfers + [@canonical_transaction.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: @canonical_transaction.wise_transfer&.id }, { style: "width: 300px;" }) %>
           <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn btn-default" %>
         <% end %>
       </td>
@@ -112,7 +112,6 @@
 <% if @canonical_transaction.canonical_event_mapping %>
   <h4>Receipts</h4>
 
-  <% @hcb_code = @canonical_transaction.local_hcb_code %>
   <%# One grid, as on the transaction page: the receipt cards, then the upload form as a tile %>
   <div class="receipts-gallery max-w-[60rem]">
     <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>

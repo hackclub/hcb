@@ -4,7 +4,8 @@ require "rails_helper"
 
 # Smoke coverage for the shared admin filter bar (app/views/admin/filters/*).
 # These pages have no other specs, so a render check is the cheapest guard
-# against a mistyped partial local breaking an admin index.
+# against a mistyped partial local breaking an admin index. Index pages that
+# need no setup are listed here too, filter bar or not.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
@@ -15,6 +16,7 @@ RSpec.describe AdminController, type: :controller do
     google_workspaces bank_fees account_numbers pending_ledger ledger ledger_items
     hcb_codes users emails employees employee_payments contracts applications
     raw_transactions stripe_cards stripe_card_personalization_designs
+    bank_accounts hq_receipts raw_intrafi_transactions unknown_merchants
   ].freeze
 
   let(:admin) { create(:user, :make_admin) }
