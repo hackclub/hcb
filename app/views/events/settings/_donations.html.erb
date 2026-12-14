@@ -75,6 +75,18 @@
           <%= form.text_field :donation_reply_to_email, type: "email", placeholder: "fiona@hackclub.com", class: "w-100 fit", disabled: %>
         </div>
         <%= form.fields_for :config do |config| %>
+          <%# Without a signing key the redirect can't happen, so don't offer it %>
+          <% if Donation::RedirectToken.configured? %>
+            <div class="field">
+              <%= config.label :donation_redirect_url, "Redirect donors to your own page after they donate" %>
+              <%= config.url_field :donation_redirect_url, placeholder: "https://example.com/thank-you", class: "w-100 fit", disabled: %>
+              <span class="muted block h5 mt-1">
+                Optional, for organizations with their own website. Donors are sent here instead of HCB's thank-you page, with a signed <code>donation_token</code> describing their donation.
+                To trust a token, your site must verify it with the keys at <code><%= jwks_donations_url %></code> and check that its <code>aud</code> is <code><%= event.public_id %></code>.
+                Donors using a donation form embedded on another site aren't redirected.
+              </span>
+            </div>
+          <% end %>
           <div class="field field--checkbox">
             <%= config.check_box :anonymous_donations, disabled:, switch: true %>
             <%= config.label :anonymous_donations, "Allow donors to donate anonymously" %>
