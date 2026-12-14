@@ -402,13 +402,13 @@ RSpec.describe LegalEntity, type: :model do
       expect(payee.reload.email_frozen?).to be(true)
     end
 
-    describe "#recipient_legal_entities" do
+    describe "#managed_recipient_legal_entities" do
       it "is the recipient's active, unmanaged entities" do
         business = create(:legal_entity, :business, name: "Acme", users: [user])
         create(:legal_entity, :business, name: "Old", users: [user], archived_at: Time.current)
         create(:user).personal_legal_entity
 
-        expect(managed.recipient_legal_entities).to contain_exactly(target, business)
+        expect(managed.managed_recipient_legal_entities).to contain_exactly(target, business)
       end
     end
 

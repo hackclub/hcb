@@ -1,7 +1,7 @@
 <%# locals: (legal_entity:) %>
 <% if legal_entity.managed? && current_user&.admin? %>
   <% if legal_entity.linked_tax_legal_entity? && !legal_entity.archived? %>
-    <% candidates = legal_entity.recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).reject(&:tin_banned?) %>
+    <% candidates = legal_entity.managed_recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).reject(&:tin_banned?) %>
     <% admin_tool "mt-6" do %>
       <p class="mt-0">
         Linked to <%= link_to legal_entity.tax_legal_entity.name || legal_entity.tax_legal_entity.display_name, legal_entity_path(legal_entity.tax_legal_entity) %>.

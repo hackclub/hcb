@@ -37,7 +37,7 @@ module Admin
         return redirect_to legal_entity_path(@legal_entity), flash: { error: "Only an active managed legal entity that's already linked can be relinked." }
       end
 
-      target = @legal_entity.recipient_legal_entities.find_by_hashid(params[:tax_legal_entity_id])
+      target = @legal_entity.managed_recipient_legal_entities.find_by_hashid(params[:tax_legal_entity_id])
 
       if target.nil?
         return redirect_to legal_entity_path(@legal_entity), flash: { error: "Choose one of the recipient's active legal entities." }

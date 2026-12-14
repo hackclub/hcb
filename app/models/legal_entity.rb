@@ -131,22 +131,22 @@ class LegalEntity < ApplicationRecord
     payees.order(Arel.sql("payees.archived_at DESC NULLS FIRST"), id: :desc).first
   end
 
-  def recipient_email
+  def managed_recipient_email
     managed_payee&.email
   end
 
-  def recipient
-    email = recipient_email
+  def managed_recipient
+    email = managed_recipient_email
     User.find_by(email:) if email.present?
   end
 
-  def recipient_legal_entities
-    LegalEntity.active_owned_by(recipient)
+  def managed_recipient_legal_entities
+    LegalEntity.active_owned_by(managed_recipient)
   end
 
   # Other active managed entities the same event pays the same recipient through.
   def sibling_managed_legal_entities
-    email = recipient_email
+    email = managed_recipient_email
     return LegalEntity.none if email.blank?
 
     LegalEntity.managed
@@ -225,7 +225,7 @@ class LegalEntity < ApplicationRecord
 
   def emails
     if managed?
-      [recipient_email].compact
+      [managed_recipient_email].compact
     else
       users.map(&:email)
     end
@@ -274,7 +274,7 @@ class LegalEntity < ApplicationRecord
     errors.add(:tax_legal_entity, "can't be archived") if target.archived?
 
     # Payees are created after the entity, so skip this until one exists.
-    email = recipient_email if persisted?
+    email = managed_recipient_email if persisted?
     if email.present? && !target.users.exists?(email:)
       errors.add(:tax_legal_entity, "must belong to the recipient")
     end

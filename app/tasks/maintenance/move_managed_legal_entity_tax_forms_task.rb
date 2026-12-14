@@ -82,7 +82,7 @@ module Maintenance
 
     # Raises Skip if the managed entity couldn't be linked afterwards.
     def plan_for(managed_le)
-      email = managed_le.recipient_email
+      email = managed_le.managed_recipient_email
       raise Skip, "it has no payee email" if email.blank?
 
       recipient = User.find_by(email:)
