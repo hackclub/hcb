@@ -1,5 +1,5 @@
 <%# locals: (document:, small: false) %>
-<%# A shared document's actions with the admin redesign: the page header's buttons, or small ones in its popover (documents/frame). %>
+<%# A shared document's actions: the page header's buttons, or small ones in its popover (documents/frame). %>
 <% button = small ? "btn btn-small m0" : "btn" %>
 <%= link_to document_download_path(document), target: :_blank, class: button do %>
   <%= inline_icon "download", **(small ? { size: 20 } : {}) %>

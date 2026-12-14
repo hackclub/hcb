@@ -192,7 +192,8 @@ $admin-row-shades: (
     }
   }
 
-  // Row hover, replacing `.tables--row-hover`'s grey wash.
+  // Highlights the row under the pointer, for wide tables that are hard to
+  // follow across without stripes. Put it on a container of tables.
   .tables--row-hover tbody tr:hover > td {
     background-color: var(--admin-row-hover);
   }

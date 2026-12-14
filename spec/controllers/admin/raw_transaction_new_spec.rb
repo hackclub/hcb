@@ -7,6 +7,7 @@ require "rails_helper"
 # RawCsvTransactionService::Create.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
+  include AdminUiParityHelpers
 
   before do
     admin = create(:user, :make_admin)
@@ -71,6 +72,16 @@ RSpec.describe AdminController, type: :controller do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(%(<option selected="selected" value="FSMAIN">FSMAIN</option>))
       expect(response.body).to include(%(<option value="SVB">SVB</option>))
+    end
+
+    it "posts the four params the controller reads" do
+      get :raw_transaction_new
+
+      expect(form_fields("post", raw_transaction_create_admin_index_path))
+        .to eq(%w[amount date memo unique_bank_identifier])
+      # Was a free-text field with a YYYY-MM-DD placeholder; a date input
+      # submits the same format, which the service already parses.
+      expect(page.at_css("input[name=date]")["type"]).to eq("date")
     end
   end
 end

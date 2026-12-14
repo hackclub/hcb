@@ -2,9 +2,9 @@
 
 require "rails_helper"
 
-# The organizations table opens #event_process in a modal (a lazy turbo frame)
-# and passes its own URL as `return_to` so approving/rejecting lands the admin
-# back on the same page of results.
+# The organizations table opens #event_process in a modal (a lazy turbo frame).
+# Approving or rejecting goes back to the referring page (Admin::ReviewRedirect),
+# so the admin lands on the same page of results.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
@@ -46,59 +46,68 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).not_to include(ActionView::RecordIdentifier.dom_id(event, :event_process_title))
     end
 
-    it "carries return_to through to the action buttons" do
-      get :event_process, params: { id: event.friendly_id, return_to: "/admin/events?page=3" }
-
-      expect(response.body).to include(%(value="/admin/events?page=3"))
-    end
   end
 
   describe "#event_toggle_approved" do
     let(:event) { create(:event, aasm_state: :pending) }
 
-    it "returns to the organizations table when it was opened from there" do
-      put :event_toggle_approved, params: { id: event.id, return_to: "/admin/events?page=3" }
+    it "returns to the organizations table when it was reviewed from there" do
+      request.env["HTTP_REFERER"] = "http://test.host/admin/events?page=3"
+
+      put :event_toggle_approved, params: { id: event.id }
 
       expect(response).to redirect_to("/admin/events?page=3")
       expect(flash[:success]).to be_present
+      expect(event.reload).to be_approved
     end
 
-    it "falls back to the standalone page without return_to" do
+    it "falls back to the standalone page without a referrer" do
       put :event_toggle_approved, params: { id: event.id }
 
       expect(response).to redirect_to(event_process_admin_path(event))
     end
 
-    it "ignores return_to without the sidebar flag" do
+    it "goes to the standalone page without the sidebar flag, as before" do
       Flipper.disable(Admin::SidebarLayout::FLAG)
+      request.env["HTTP_REFERER"] = "http://test.host/admin/events?page=3"
 
-      put :event_toggle_approved, params: { id: event.id, return_to: "/admin/events?page=3" }
+      put :event_toggle_approved, params: { id: event.id }
 
       expect(response).to redirect_to(event_process_admin_path(event))
     end
 
     it "refuses to bounce off-host" do
-      put :event_toggle_approved, params: { id: event.id, return_to: "//evil.example.com" }
+      request.env["HTTP_REFERER"] = "https://evil.example.com/admin/events"
+
+      put :event_toggle_approved, params: { id: event.id }
 
       expect(response).to redirect_to(event_process_admin_path(event))
     end
 
-    it "refuses backslash-prefixed and absolute off-host return paths" do
-      ["/\\evil.example.com", "https://evil.example.com/admin/events", "javascript:alert(1)"].each do |return_to|
-        put :event_toggle_approved, params: { id: event.id, return_to: }
+    it "finds the organization by its slug" do
+      put :event_toggle_approved, params: { id: event.friendly_id }
 
-        expect(response).to redirect_to(event_process_admin_path(event))
-      end
+      expect(response).to redirect_to(event_process_admin_path(event))
+      expect(event.reload).to be_approved
     end
   end
 
   describe "#event_reject" do
     let(:event) { create(:event, aasm_state: :pending) }
 
-    it "returns to the organizations table when it was opened from there" do
-      put :event_reject, params: { id: event.id, return_to: "/admin/events?q=hack" }
+    it "returns to the organizations table when it was reviewed from there" do
+      request.env["HTTP_REFERER"] = "http://test.host/admin/events?q=hack"
+
+      put :event_reject, params: { id: event.id }
 
       expect(response).to redirect_to("/admin/events?q=hack")
+      expect(event.reload).to be_rejected
+    end
+
+    it "finds the organization by its slug" do
+      put :event_reject, params: { id: event.friendly_id }
+
+      expect(response).to redirect_to(event_process_admin_path(event))
       expect(event.reload).to be_rejected
     end
   end
@@ -117,7 +126,7 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).to include(%(<dialog id="#{modal_id}"))
       # Lazy, so a page of organizations doesn't fire a request per row.
       expect(response.body).to include(%(loading="lazy"))
-      expect(response.body).to include(CGI.escapeHTML(event_process_admin_path(event, return_to: "/admin/events")))
+      expect(response.body).to include(%(src="#{event_process_admin_path(event)}"))
     end
   end
 end
