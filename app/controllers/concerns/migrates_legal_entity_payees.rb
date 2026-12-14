@@ -21,6 +21,15 @@ module MigratesLegalEntityPayees
       return
     end
 
+    # A banned managed entity stays banned: linking it would spread its ban onto
+    # the recipient's own entity (it joins that entity's tax identity), and an
+    # admin should decide that, not the recipient.
+    if managed_le.tin_banned?
+      flash[:error] = "Payments from #{managed_le.managing_event.name} to you have been banned. Contact us if you think this is a mistake."
+      redirect_to legal_entity_path(managed_le)
+      return
+    end
+
     linked_le = ActiveRecord::Base.transaction do
       tax_legal_entity = yield
 
@@ -147,7 +156,10 @@ module MigratesLegalEntityPayees
     new_managed_le = LegalEntity.create!(
       name: old_managed_le.name,
       entity_type: old_managed_le.entity_type,
-      managing_event: old_managed_le.managing_event
+      managing_event: old_managed_le.managing_event,
+      # Archived and unlinked, the old entity may no longer share a tax
+      # identity with anything, so a ban on it would otherwise be lost.
+      banned_reason: old_managed_le.effective_banned_reason
     )
     new_managed_le.link_tax_legal_entity!(tax_legal_entity)
 

@@ -169,6 +169,16 @@ RSpec.describe LegalEntitiesController do
       expect(response).to redirect_to(legal_entity_path(new_le))
     end
 
+    it "keeps a ban on the old legal entity, so switching TIN doesn't lift it" do
+      legal_entity.update!(banned_reason: "Fraud")
+
+      post :replace, params: { id: legal_entity.hashid, new_tax_form_id: new_form.hashid }
+
+      new_le = LegalEntity.find_by!(tin_hash: "def", archived_at: nil)
+      expect(new_le.banned_reason).to eq("Fraud")
+      expect(new_le).to be_tin_banned
+    end
+
     it "archives every payee of the archived entity so no organization can pay it again" do
       payee = create(:payee, legal_entity:)
 
@@ -219,6 +229,15 @@ RSpec.describe LegalEntitiesController do
         new_managed = new_form.reload.legal_entity.linked_managed_legal_entities.sole
 
         expect(new_managed.payees.sole).to have_attributes(email: user.email, archived_at: nil)
+      end
+
+      it "keeps a ban on it on its replacement" do
+        managed.update_columns(banned_reason: "Fraud")
+
+        post :replace, params: { id: legal_entity.hashid, new_tax_form_id: new_form.hashid }
+
+        new_managed = new_form.reload.legal_entity.linked_managed_legal_entities.sole
+        expect(new_managed.banned_reason).to eq("Fraud")
       end
     end
 
@@ -276,7 +295,8 @@ RSpec.describe LegalEntitiesController do
     # Goes through the same check as choosing an existing entity
     # (PayeesController#link_tax_legal_entity), and creates nothing if refused.
     it "refuses a banned entity without creating it" do
-      allow_any_instance_of(LegalEntity).to receive(:tin_banned?).and_return(true)
+      # The business being created, not the managed entity (whose own ban is refused before this).
+      allow_any_instance_of(LegalEntity).to receive(:tin_banned?) { |le| !le.managed? }
 
       expect {
         post :create, params: { name: "Acme Inc.", entity_type: "corporation", payee_id: payee.id }

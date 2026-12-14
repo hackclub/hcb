@@ -232,6 +232,14 @@ class LegalEntity < ApplicationRecord
     tax_identification_number.banned?
   end
 
+  # Why this entity can't be paid, if it's banned (#tin_banned?): its own
+  # reason, or that of an entity it shares its tax identity with. An entity
+  # that replaces this one takes it, so a ban isn't lost by replacing the entity
+  # it was on, which may leave that entity's TIN behind.
+  def effective_banned_reason
+    banned_reason.presence || tax_identification_number.legal_entities.where.not(banned_reason: [nil, ""]).pick(:banned_reason)
+  end
+
   def display_name
     person? ? "Personal" : (name.presence || "Business")
   end

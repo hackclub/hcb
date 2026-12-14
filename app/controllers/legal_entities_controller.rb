@@ -50,7 +50,9 @@ class LegalEntitiesController < ApplicationController
         tin_hash: new_tax_form.tin_hash,
         entity_type: new_tax_form.entity_type,
         users: @legal_entity.users,
-        managing_event: @legal_entity.managing_event
+        managing_event: @legal_entity.managing_event,
+        # A new TIN isn't a way out of a ban.
+        banned_reason: @legal_entity.effective_banned_reason
       )
 
       @legal_entity.payout_methods.each do |method|

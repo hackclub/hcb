@@ -519,6 +519,23 @@ RSpec.describe LegalEntity, type: :model do
       end
     end
 
+    describe "#effective_banned_reason" do
+      it "is its own reason, or that of an entity sharing its TIN" do
+        other = create(:legal_entity, :person, tin_hash: "abc", banned_reason: "Fraud")
+        managed.update!(tin_hash: "abc")
+
+        expect(managed.effective_banned_reason).to eq("Fraud")
+
+        managed.update_columns(banned_reason: "Chargebacks")
+        expect(managed.effective_banned_reason).to eq("Chargebacks")
+        expect(other.effective_banned_reason).to eq("Fraud")
+      end
+
+      it "is nil when nothing is banned" do
+        expect(managed.effective_banned_reason).to be_nil
+      end
+    end
+
     describe "#needs_tax_legal_entity?" do
       it "is true for an unlinked managed entity with a payment waiting on a tax form" do
         create(:payment, payee:)

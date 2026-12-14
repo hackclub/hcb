@@ -67,6 +67,16 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(corporation.linked_managed_legal_entities.sole).to have_attributes(entity_type: "corporation", tin_hash: "corporation-tin")
     end
 
+    it "keeps a ban on the managed entity on its replacement" do
+      managed.update_columns(banned_reason: "Fraud")
+
+      post relink_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+      replacement = corporation.linked_managed_legal_entities.sole
+      expect(replacement.banned_reason).to eq("Fraud")
+      expect(replacement).to be_tin_banned
+    end
+
     it "refuses an entity that isn't the recipient's" do
       stranger = create(:user).personal_legal_entity
 

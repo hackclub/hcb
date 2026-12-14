@@ -443,6 +443,35 @@ RSpec.describe PayeesController do
         expect(flash[:error]).to include("Contact us and we'll sort it out")
       end
 
+      context "when the managed entity is banned" do
+        before { managed.update!(banned_reason: "Fraud") }
+
+        it "refuses to link it, so its ban doesn't spread to the recipient's own entity" do
+          post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+
+          expect(managed.reload.tax_legal_entity).to be_nil
+          expect(response).to redirect_to(legal_entity_path(managed))
+          expect(flash[:error]).to include("have been banned")
+          expect(user.personal_legal_entity).not_to be_tin_banned
+        end
+
+        it "refuses to replace it either" do
+          create(:payment, payee:).update_columns(aasm_state: "sent", sent_at: Time.current)
+          business = create(:legal_entity, :business, name: "Acme", users: [user])
+
+          post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+          expect(managed.reload).not_to be_archived
+          expect(business.linked_managed_legal_entities).to be_empty
+        end
+
+        it "doesn't offer the choice" do
+          get :choose_legal_entity, params: { id: payee.hashid }
+
+          expect(response).to redirect_to(legal_entity_path(managed))
+        end
+      end
+
       it "refuses an entity that isn't the recipient's" do
         stranger_le = create(:user).personal_legal_entity
 

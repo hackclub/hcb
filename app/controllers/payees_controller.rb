@@ -110,8 +110,9 @@ class PayeesController < ApplicationController
     authorize @payee
 
     # Also for a managed entity holding a completed form of its own: choosing an
-    # entity is how its recipient updates that tax information.
-    if @payee.legal_entity&.can_link_tax_legal_entity?
+    # entity is how its recipient updates that tax information. Not for a banned
+    # one, which can't be linked; its page says it's banned.
+    if @payee.legal_entity&.can_link_tax_legal_entity? && !@payee.legal_entity.tin_banned?
       user = User.find_by(email: @payee.email)
       @legal_entities = user&.legal_entities&.not_archived&.where(managing_event_id: nil) || []
       @supersedes_own_tax_form = @payee.legal_entity.completed_tax_form?
