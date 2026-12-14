@@ -2,11 +2,7 @@
 
 require "rails_helper"
 
-# Pundit and Action Policy run side by side while policies move to
-# app/policies/authz. Each example checks one setting in
-# config/initializers/action_policy.rb or AuthorizationCoexistence still does its
-# job. If one fails after a gem upgrade, re-check that setting before changing
-# the example.
+# Checks each setting that lets Pundit and Action Policy run side by side.
 RSpec.describe "Pundit and Action Policy side by side" do
   it "runs the gem versions the coexistence settings were written for" do
     expect([Pundit::VERSION, ActionPolicy::VERSION]).to eq(["2.5.2", "0.7.8"]),

@@ -2,8 +2,6 @@
 
 require "rails_helper"
 
-# Controllers accept either gem's authorization check, and treat an Action
-# Policy denial exactly like a Pundit one.
 RSpec.describe AuthorizationCoexistence do
   allowing = Class.new(ActionPolicy::Base) do
     authorize :user, allow_nil: true
