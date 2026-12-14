@@ -8,11 +8,12 @@ module CloudflareBrowserRun
   # fit_to_one_page shrinks a one-page letter until it fits, like wkhtmltopdf's shrink-to-fit did.
   # The letters end with spacer <br>s above their fixed footer, so content that would run into it spills onto a second page instead.
   def self.pdf(html, fit_to_one_page: false)
-    return render(html) unless fit_to_one_page
+    renderer = use_local_chrome? ? method(:render_with_local_chrome) : method(:render)
+    return renderer.call(html) unless fit_to_one_page
 
     pdf = nil
     FIT_SCALES.each do |scale|
-      pdf = render(html, scale:)
+      pdf = renderer.call(html, scale:)
       break if PDF::Reader.new(StringIO.new(pdf)).page_count == 1
     end
     pdf
@@ -32,6 +33,43 @@ module CloudflareBrowserRun
                     }).body
   end
   private_class_method :render
+
+  # In development without Cloudflare credentials, print with a local Chrome instead,
+  # so PDFs can be previewed. Chrome's command line can't set the scale, so the page
+  # is zoomed with CSS, which shrinks it the same way.
+  def self.use_local_chrome?
+    Rails.env.development? && Credentials.fetch(:CLOUDFLARE, :ACCOUNT_ID).blank?
+  end
+  private_class_method :use_local_chrome?
+
+  def self.render_with_local_chrome(html, scale: 1)
+    chrome = local_chrome_path
+    raise "Set CLOUDFLARE__ACCOUNT_ID and CLOUDFLARE__BROWSER_RUN_API_TOKEN, or install Chrome (or set CHROME_PATH), to render PDFs in development" unless chrome
+
+    Dir.mktmpdir do |dir|
+      input = File.join(dir, "document.html")
+      output = File.join(dir, "document.pdf")
+      html = html.dup.force_encoding(Encoding::UTF_8).scrub
+      html << "<style>html { zoom: #{scale}; }</style>" unless scale == 1
+      File.write(input, html)
+      system(chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--print-to-pdf=#{output}", "file://#{input}", out: File::NULL, err: File::NULL)
+      raise "Chrome couldn't render the PDF" unless File.exist?(output)
+
+      File.binread(output)
+    end
+  end
+  private_class_method :render_with_local_chrome
+
+  def self.local_chrome_path
+    candidates = [
+      ENV["CHROME_PATH"],
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      *%w[google-chrome google-chrome-stable chromium chromium-browser].filter_map { |name| `command -v #{name} 2>/dev/null`.strip.presence },
+    ]
+    candidates.compact.find { |path| File.executable?(path) }
+  end
+  private_class_method :local_chrome_path
 
   def self.connection
     Faraday.new(url: "https://api.cloudflare.com") do |f|

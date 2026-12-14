@@ -8,10 +8,12 @@ class DonationsController < ApplicationController
   include Rails::Pagination
   include TurnstileProtection
 
+  helper WaysToGiveHelper
+
   skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code]
-  skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code]
+  skip_before_action :signed_in_user, only: [:start_donation, :ways_to_give, :make_donation, :finish_donation, :finished, :qr_code]
   before_action :set_donation, only: [:show, :update]
-  before_action :set_event, only: [:start_donation, :make_donation, :qr_code, :export, :export_donors]
+  before_action :set_event, only: [:start_donation, :ways_to_give, :make_donation, :qr_code, :export, :export_donors]
   before_action :check_dark_param
   before_action :check_background_param
   before_action :hide_seasonal_decorations
@@ -97,6 +99,15 @@ class DonationsController < ApplicationController
     @hide_flash = true
 
     render "donations/start_donation"
+  end
+
+  def ways_to_give
+    return not_found unless @event.donation_page_available?
+
+    authorize Donation.new(event: @event)
+
+    # "Other ways to give" is a modal on the donation page; this opens it.
+    redirect_to start_donation_donations_path(@event, ways_to_give: true)
   end
 
   def make_donation

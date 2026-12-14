@@ -710,6 +710,7 @@ Rails.application.routes.draw do
       get "start/:event_name", to: "donations#start_donation", as: "start_donation"
       post "start/:event_name", to: "donations#make_donation", as: "make_donation"
       get "start/:event_name/tiers/:tier_id", to: "donation/tiers#start", as: "start_donation_tier"
+      get "start/:event_name/ways_to_give", to: "donations#ways_to_give", as: "ways_to_give"
       get "qr/:event_name.png", to: "donations#qr_code", as: "qr_code"
       get ":event_name/:donation", to: "donations#finish_donation", as: "finish_donation"
       get ":event_name/:donation/finished", to: "donations#finished", as: "finished_donation"
@@ -1103,6 +1104,7 @@ Rails.application.routes.draw do
     resources :documents, only: [:index]
     get "fiscal_sponsorship_letter", to: "documents#fiscal_sponsorship_letter"
     get "verification_letter", to: "documents#verification_letter"
+    get "ways_to_give", to: "documents#ways_to_give"
     resources :invoices, only: [:new, :create, :index]
     resources :tags, only: [:create, :update, :destroy] do
       post :set_index, on: :member

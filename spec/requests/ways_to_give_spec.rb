@@ -1,0 +1,135 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Ways to give", type: :request do
+  let(:event) { create(:event, donation_page_enabled: true) }
+
+  def sign_in_with(user)
+    allow_any_instance_of(SessionsHelper)
+      .to receive(:find_current_session)
+      .and_return(create(:user_session, user:, expiration_at: 1.hour.from_now))
+  end
+
+  def stub_account_number
+    allow_any_instance_of(Event).to receive_messages(account_number: "111122223333", routing_number: "121145349", bic_code: "CLNOUS66")
+  end
+
+  describe "the donation page" do
+    it "lists the other ways to give without bank details" do
+      stub_account_number
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Other ways to give")
+      expect(response.body).to include("The Hack Foundation")
+      expect(response.body).to include("Benevity")
+      expect(response.body).not_to include("111122223333")
+      expect(response.body).not_to include("121145349")
+    end
+  end
+
+  describe "GET /donations/start/:event_name/ways_to_give" do
+    it "opens the other ways to give on the donation page" do
+      get ways_to_give_donations_path(event)
+
+      expect(response).to redirect_to(start_donation_donations_path(event, ways_to_give: true))
+    end
+
+    it "is not found when the donation page is disabled" do
+      event.update!(donation_page_enabled: false)
+
+      get ways_to_give_donations_path(event)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "GET /:event_id/ways_to_give.pdf" do
+    let(:pdf_html) { [] }
+
+    before do
+      stub_account_number
+      allow(CloudflareBrowserRun).to receive(:pdf) { |html, **| pdf_html << html and "%PDF-1.4" }
+    end
+
+    it "includes bank details for managers" do
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("application/pdf")
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(pdf_html.last).to include("111122223333")
+      expect(pdf_html.last).to include("121145349")
+    end
+
+    it "leaves out bank details for readers" do
+      reader = create(:user)
+      create(:organizer_position, event:, user: reader, role: :reader)
+      sign_in_with(reader)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(response).to have_http_status(:ok)
+      expect(pdf_html.last).to include("Ways to give to")
+      expect(pdf_html.last).not_to include("111122223333")
+    end
+
+    it "is not available to people outside the organization" do
+      sign_in_with(create(:user))
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(pdf_html).to be_empty
+    end
+  end
+
+  describe "the Documents tab" do
+    it "lists the Ways to Give PDF" do
+      reader = create(:user)
+      create(:organizer_position, event:, user: reader, role: :reader)
+      sign_in_with(reader)
+
+      get event_documents_path(event)
+
+      expect(response.body).to include("Ways to Give")
+      expect(response.body).to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
+    end
+  end
+
+  describe "the PDF tab in the Share modal" do
+    let(:manager) { create(:user) }
+
+    before do
+      stub_account_number
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+    end
+
+    def account_number(deposit_only:)
+      instance_double(Column::AccountNumber, deposit_only?: deposit_only)
+    end
+
+    it "warns before sharing an account number that can also send money" do
+      allow_any_instance_of(Event).to receive(:column_account_number).and_return(account_number(deposit_only: false))
+
+      get event_donation_overview_path(event)
+
+      expect(response.body).to include("This account number can also send money")
+    end
+
+    it "doesn't warn for a deposit-only account number" do
+      allow_any_instance_of(Event).to receive(:column_account_number).and_return(account_number(deposit_only: true))
+
+      get event_donation_overview_path(event)
+
+      expect(response.body).to include("Download PDF")
+      expect(response.body).not_to include("This account number can also send money")
+    end
+  end
+end

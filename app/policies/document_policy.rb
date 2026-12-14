@@ -46,6 +46,10 @@ class DocumentPolicy < ApplicationPolicy
     !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?) && record.account_number.present?
   end
 
+  def ways_to_give?
+    !(record&.unapproved? || record&.pending?) && record.plan.donations_enabled? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?)
+  end
+
   def toggle_archive?
     user.admin?
   end

@@ -46,6 +46,17 @@
             </li>
           <% end %>
       <% end %>
+      <% if DocumentPolicy.new(current_user, @event).ways_to_give? %>
+        <%= link_to event_ways_to_give_path(event_id: @event.slug, format: "pdf"), id: "ways-to-give" do %>
+          <li class="card card--hover h-100">
+            <div class="overflow-hidden" style="max-height: 250px;">
+              <%= image_tag event_ways_to_give_path(event_id: @event.slug, format: "png"), width: 330, style: "max-width: 100%;", loading: "lazy" %>
+            </div>
+            <strong class="h3 block mt1 leading-[1.125]">Ways to Give</strong>
+            <%= user_mention @event.point_of_contact %>
+          </li>
+        <% end %>
+      <% end %>
       <%= render partial: "documents/document", collection: @active_documents&.general %>
       <%= render partial: "documents/document", collection: @active_common_documents.general %>
     </div>

@@ -1,0 +1,88 @@
+<%# locals: (event:) %>
+
+<%# A row of round buttons under the donation form, one per other way to give. Each
+    opens the modal on its own tab, so the form stays the focus. Hidden when the page
+    is embedded in an iframe. %>
+<%# Online giving is the form itself, so it's left out here (the PDF keeps it). %>
+<% others = ways_to_give(event).reject { |way| way.key == :online }
+                               .sort_by { |way| %i[check bank_transfer invoice arranged].index(way.key) } %>
+
+<% if others.any? %>
+  <%# Pulled up into the form card's bottom margin, so it reads as part of the form %>
+  <div class="-mt-4 px-5 text-center" data-behavior="hide_iframe">
+    <p class="muted text-base font-medium mt-0 mb-3">Other ways to give</p>
+    <div class="flex justify-center gap-4">
+      <% others.each do |way| %>
+        <button type="button" class="group w-20 flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer font-sans text-xs text-muted hover:text-black dark:hover:text-white" data-modal="ways_to_give" data-way="<%= way.key %>">
+          <span class="inline-flex items-center justify-center w-12 h-12 rounded-full transition-transform group-hover:scale-110 <%= way.tint %>"><%= inline_icon way.icon, size: 28 %></span>
+          <%= way.label %>
+        </button>
+      <% end %>
+    </div>
+  </div>
+
+  <%= modal "Other ways to give", id: "ways_to_give", size: :wide, open: params[:ways_to_give].present?, data: { controller: "ways-to-give", action: "modal:open->ways-to-give#open" } do %>
+    <div class="sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
+      <%# A column beside the panel, or a row above it on phones %>
+      <div class="flex sm:flex-col gap-1 mb-3 sm:mb-0" role="tablist" aria-label="Ways to give">
+        <% others.each_with_index do |way, i| %>
+          <button type="button" role="tab" id="ways_to_give_tab_<%= way.key %>" aria-controls="ways_to_give_panel_<%= way.key %>" aria-selected="<%= i.zero? %>" tabindex="<%= i.zero? ? 0 : -1 %>"
+                  class="group flex-1 sm:flex-none flex flex-col sm:flex-row items-center gap-1 sm:gap-3 p-2 rounded-lg border-0 bg-transparent cursor-pointer font-sans font-bold text-xs sm:text-base sm:text-left text-muted hover:text-black dark:hover:text-white aria-selected:!bg-white aria-selected:text-black aria-selected:shadow-border-sm dark:aria-selected:!bg-darkless dark:aria-selected:text-white"
+                  style="--way: <%= way.hex %>"
+                  data-ways-to-give-target="tab" data-way="<%= way.key %>" data-action="ways-to-give#select keydown->ways-to-give#move">
+            <span class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full <%= way.tint %> group-aria-selected:bg-[color:var(--way)] group-aria-selected:text-white"><%= inline_icon way.icon, size: 22 %></span>
+            <%= way.label %>
+          </button>
+        <% end %>
+      </div>
+
+      <div>
+        <% others.each_with_index do |way, i| %>
+          <%= tag.div role: "tabpanel", id: "ways_to_give_panel_#{way.key}", aria: { labelledby: "ways_to_give_tab_#{way.key}" }, hidden: !i.zero?,
+                      class: "bg-white dark:bg-darkless rounded-lg shadow-border-sm p-5 sm:min-h-56",
+                      data: { ways_to_give_target: "panel", way: way.key } do %>
+            <h3 class="mt-0 mb-2 p-0 border-none text-xl font-bold"><%= way.title %></h3>
+            <p class="m-0 text-slate dark:text-smoke/80 leading-relaxed"><%= way.body %></p>
+
+            <% if way.details.any? %>
+              <dl class="flex flex-wrap gap-2 mt-4 mb-0">
+                <% way.details.each do |label, value| %>
+                  <div class="flex-1 min-w-48 rounded-lg bg-snow dark:bg-dark px-3 py-2">
+                    <dt class="muted text-xs"><%= label %></dt>
+                    <dd class="m-0 font-bold">
+                      <%= copy_to_clipboard value, class: "inline-flex items-center gap-1" do %>
+                        <%= value %> <%= inline_icon "copy", size: 16, class: "muted shrink-0" %>
+                      <% end %>
+                    </dd>
+                  </div>
+                <% end %>
+              </dl>
+            <% end %>
+
+            <% if way.items.any? %>
+              <ul class="flex flex-wrap gap-2 list-none p-0 mt-4 mb-0">
+                <% way.items.each do |item| %>
+                  <li class="rounded-full bg-snow dark:bg-dark px-3 py-1 text-sm"><%= item %></li>
+                <% end %>
+              </ul>
+            <% end %>
+
+            <% if way.help %>
+              <%= link_to way.help[:url], target: "_blank", rel: "noopener", class: "inline-flex items-center gap-1 mt-4 text-sm" do %>
+                <%= way.help[:label] %> <%= inline_icon "external", size: 16 %>
+              <% end %>
+            <% end %>
+          <% end %>
+        <% end %>
+
+        <p class="muted text-sm mt-3 mb-0">
+          <% if (contact = ways_to_give_contact(event)) %>
+            Questions? Contact <%= event.name %> at <%= contact %>.
+          <% else %>
+            Questions? Contact <%= event.name %> directly.
+          <% end %>
+        </p>
+      </div>
+    </div>
+  <% end %>
+<% end %>

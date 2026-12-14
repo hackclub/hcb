@@ -21,6 +21,30 @@ RSpec.describe "Donations", type: :request do
     }
   end
 
+  describe "GET start_donation" do
+    before { event.update!(donation_page_enabled: true) }
+
+    it "shows the form first, then the other ways to give" do
+      allow(TurnstileService).to receive(:enabled?).and_return(false)
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      body = response.body
+      expect(body).to include("Continue →")
+      expect(body).to include("Other ways to give")
+      expect(body.index("Continue →")).to be < body.index("Other ways to give")
+    end
+
+    it "is not found when the donation page is disabled" do
+      event.update!(donation_page_enabled: false)
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "POST make_donation" do
     it "rejects an email Stripe would refuse before reaching Stripe" do
       expect(StripeService::Customer).not_to receive(:create)
