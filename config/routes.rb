@@ -854,6 +854,9 @@ Rails.application.routes.draw do
 
         get "stripe_terminal_connection_token", to: "stripe_terminal#connection_token"
 
+        # Model Context Protocol server (Streamable HTTP): see McpService::Server
+        match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
+
         match "*path" => "application#not_found", via: [:get, :post]
       end
     end
