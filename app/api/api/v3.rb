@@ -968,7 +968,7 @@ module Api
     rescue_from ActiveRecord::RecordNotFound do
       error!({ message: "Not found." }, 404)
     end
-    rescue_from Pundit::NotAuthorizedError do
+    rescue_from Pundit::NotAuthorizedError, ActionPolicy::Unauthorized do
       error!({ message: "Not authorized." }, 403)
     end
     rescue_from :all do |e|

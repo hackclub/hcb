@@ -107,7 +107,7 @@ class ReceiptsController < ApplicationController
       if @receiptable
         authorize @receiptable, :upload?, policy_class: ReceiptablePolicy
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       raise unless @hcb_code && HcbCode.find_signed(params[:s], purpose: :receipt_upload) == @hcb_code
     end
     authorized = true
