@@ -8,19 +8,8 @@
 
 <% disabled = !policy(event).update? %>
 
-<%= form_with model: event,
-              local: true,
-              class: frame ? "" : "card",
-              data: {
-                controller: "autosave",
-                action: "input->autosave#queue change->autosave#queue submit->autosave#submitted turbo:submit-end->autosave#submitEnded",
-                autosave_unsaved_value: event.errors.any?
-              } do |form| %>
-  <% if event.errors.any? %>
-    <div data-autosave-target="errors">
-      <%= form_errors event, "organization" %>
-    </div>
-  <% end %>
+<%= form_with(model: event, local: true, class: frame ? "" : "card") do |form| %>
+  <%= form_errors event, "organization" %>
   <%= form.hidden_field :tab, value: "donations" %>
   <% unless event.unapproved? %>
     <div>
@@ -98,12 +87,7 @@
           <% end %>
         <% end %>
       </div>
-      <div class="flex items-center gap-3 flex-wrap">
-        <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
-        <% unless disabled %>
-          <span class="muted text-sm" role="status" data-autosave-target="status"><% if event.errors.any? %>Not saved yet<% else %>Changes save automatically<% end %></span>
-        <% end %>
-      </div>
+      <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
     </div>
   <% end %>
 <% end %>

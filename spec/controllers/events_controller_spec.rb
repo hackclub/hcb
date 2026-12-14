@@ -665,23 +665,6 @@ RSpec.describe EventsController do
       page = Nokogiri::HTML5(response.body)
       expect(page.at_css("meta[name='turbo-visit-control']")).to be_nil
       expect(page.at_css("textarea[name='event[donation_page_message]']").text).to eq("Please give!")
-      expect(page.at_css("form[data-autosave-unsaved-value='true']")).to be_present
-    end
-
-    it "autosaves donation settings without redirecting" do
-      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!" } })
-
-      expect(response).to have_http_status(:no_content)
-      expect(event.reload.donation_page_message).to eq("Please give!")
-      expect(flash[:success]).to be_nil
-    end
-
-    it "explains why an autosave was refused" do
-      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!", donation_thank_you_message: "a" * 501 } })
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["errors"]).to eq(["Donation thank you message is too long (maximum is 500 characters)"])
-      expect(event.reload.donation_page_message).to be_nil
     end
 
     it "saves where the donation page header image sits" do

@@ -402,7 +402,7 @@ class EventsController < ApplicationController
           @event.plan.mark_inactive!(plan_param) # deactivate old plan and replace it
         end
 
-        # Autosave callers (donation settings and inline header crop) do not edit
+        # The autosave caller (inline header crop) does not edit
         # `description`, so returning early skips the NewMissionStatement prompt
         # and flash redirect intentionally.
         return head :no_content if params[:autosave] == "true"
