@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe AdminReviewHelper, type: :helper do
+  describe "#admin_process_state_badge" do
+    # Built, not created: the badge only reads the record's state.
+    [
+      [Wire.new(aasm_state: "pending"), "Pending review", "bg-pending"],
+      [Wire.new(aasm_state: "rejected"), "Rejected", "bg-error"],
+      [Wire.new(aasm_state: "failed"), "Failed", "bg-error"],
+      [Wire.new(aasm_state: "approved"), "Approved", "bg-muted"],
+      [AchTransfer.new(aasm_state: "deposited"), "Deposited", "bg-muted"],
+      [IncreaseCheck.new(aasm_state: "pending"), "Pending review", "bg-pending"],
+      [PaypalTransfer.new(aasm_state: "failed"), "Failed", "bg-error"],
+    ].each do |record, label, color|
+      it "labels a #{record.aasm_state} #{record.class.name} #{label.inspect}" do
+        badge = Capybara.string(helper.admin_process_state_badge(record))
+
+        expect(badge).to have_css("span.badge.#{color}", text: label, exact_text: true)
+      end
+    end
+
+    it "uses a disbursement's own state text" do
+      disbursement = Disbursement.new(aasm_state: "reviewing")
+
+      badge = Capybara.string(helper.admin_process_state_badge(disbursement))
+
+      expect(badge).to have_css("span.badge.bg-pending", text: disbursement.state_text, exact_text: true)
+    end
+
+    it "uses an invoice's own state text and colour" do
+      invoice = Invoice.new(aasm_state: "void_v2", due_date: 1.week.from_now)
+
+      badge = Capybara.string(helper.admin_process_state_badge(invoice))
+
+      expect(badge).to have_css("span.badge.bg-error", text: "Voided", exact_text: true)
+    end
+  end
+
+  describe "#admin_recipient_address" do
+    it "joins the address parts that are present" do
+      wire = Wire.new(address_line1: "123 Main St", address_line2: "", address_city: "Berlin", address_state: "Berlin", address_postal_code: "10115", recipient_country: :DE)
+
+      expect(helper.admin_recipient_address(wire)).to eq("123 Main St, Berlin, Berlin, 10115, DE")
+    end
+  end
+end

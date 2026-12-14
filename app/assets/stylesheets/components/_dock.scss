@@ -64,15 +64,18 @@ summary.dock__item {
   transition: transform 0.125s;
 }
 
-// The admin nav stacks many sections, so it closes them up tighter.
-@media (min-width: 48em) {
-  #admin_nav details.dock[open] {
-    padding-bottom: 0.5rem;
+// The admin sidebar nav. Its icons sit flush, and since it stacks many
+// sections it closes them up tighter.
+.dock--admin {
+  .dock__item > svg:first-child {
+    padding: 0;
   }
-}
 
-details.dock.hidden {
-  display: none;
+  @media (min-width: 48em) {
+    details.dock[open] {
+      padding-bottom: 0.5rem;
+    }
+  }
 }
 
 .dock__section {

@@ -41,7 +41,7 @@
         <td class="muted"><%= donation.id %></td>
         <td><%= donation.created_at.strftime("%Y-%m-%d") %></td>
         <td>
-          <%= link_to donation_path(donation), data: admin_popover_data_for(donation) do %>
+          <%= link_to donation_path(donation), data: admin_popover_data_for(donation, hcb_codes: @hcb_codes) do %>
             <%= donation.event.name %>: <%= donation.name(show_anonymous: true) %>
           <% end %>
         </td>

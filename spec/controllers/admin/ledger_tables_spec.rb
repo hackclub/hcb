@@ -31,15 +31,53 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
-  describe "creation forms submit the params the controller reads" do
-    it "manual raw transaction posts the same four params" do
-      get :raw_transaction_new
+  describe "pages without a filter form" do
+    it "#transaction" do
+      transaction = create(:canonical_transaction, transaction_source: create(:raw_csv_transaction))
 
-      expect(form_fields("post", raw_transaction_create_admin_index_path))
-        .to eq(%w[amount date memo unique_bank_identifier])
-      # Was a free-text field with a YYYY-MM-DD placeholder; a date input
-      # submits the same format, which the service already parses.
-      expect(page.at_css("input[name=date]")["type"]).to eq("date")
+      get :transaction, params: { id: transaction.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(form_fields("post", set_wise_transfer_path(transaction))).to eq(%w[wise_transfer_id])
+    end
+
+    it "#transaction shows a mapped transaction's receipts" do
+      transaction = create(:canonical_transaction, transaction_source: create(:raw_csv_transaction), event: create(:event))
+
+      get :transaction, params: { id: transaction.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("h4").text).to eq("Receipts")
+    end
+
+    it "#merchant_memo_check" do
+      allow(YellowPages::Merchant).to receive(:merchants).and_return({ "123456" => { name: "Hack Club Cafe" } })
+
+      get :merchant_memo_check
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Hack Club Cafe")
+    end
+  end
+end
+
+[
+  Admin::ColumnStatementsController,
+  Admin::LedgerAuditsController,
+  Admin::LedgerAudits::TasksController,
+].each do |controller_class|
+  RSpec.describe controller_class, type: :controller do
+    include SessionSupport
+    render_views
+
+    it "renders #index with the sidebar flag" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+
+      get :index
+
+      expect(response).to have_http_status(:ok)
     end
   end
 end

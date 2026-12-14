@@ -6,8 +6,10 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
 
   # With the admin redesign, the OPDR list and a request render inside the
   # admin shell; otherwise they keep the regular app layout.
+  ADMIN_SHELL_ACTIONS = %w[index show].freeze
+
   layout :opdr_layout
-  before_action :set_admin_sidebar_variant, only: [:index, :show]
+  before_action :set_admin_sidebar_variant, only: ADMIN_SHELL_ACTIONS
 
   def index
     authorize OrganizerPositionDeletionRequest
@@ -113,7 +115,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   end
 
   def opdr_layout
-    action_name.in?(%w[index show]) && admin_redesign? ? "admin" : "application"
+    action_name.in?(ADMIN_SHELL_ACTIONS) && admin_redesign? ? "admin" : "application"
   end
 
   def set_admin_sidebar_variant

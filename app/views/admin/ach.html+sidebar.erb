@@ -34,7 +34,7 @@
         <td class="muted"><%= ach.id %></td>
         <td><%= ach.created_at.strftime("%Y-%m-%d") %></td>
         <td>
-          <%= link_to ach_transfer_path(ach), data: admin_popover_data_for(ach) do %>
+          <%= link_to ach_transfer_path(ach), data: admin_popover_data_for(ach, hcb_codes: @hcb_codes) do %>
             <%= ach.event.name %>: <%= ach.recipient_name %>
           <% end %>
         </td>

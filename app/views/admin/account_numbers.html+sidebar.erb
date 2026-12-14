@@ -1,6 +1,6 @@
 <% title "Account Numbers" %>
 
-<%= form_with method: :get, class: "card filter-form" do |form| %>
+<%= form_with local: true, class: "card filter-form", url: account_numbers_admin_index_path, method: :get do |form| %>
   <div class="flex flex-wrap items-center gap-2">
     <%= render "events/filters/search", form: %>
     <%= render "admin/filters/event", event: @event %>
@@ -22,12 +22,11 @@
     </tr>
   </thead>
   <tbody>
-    <% events_by_id = Event.with_deleted.where(id: @account_numbers.map(&:event_id)).index_by(&:id) %>
     <% @account_numbers.each do |an| %>
       <tr>
         <td class="muted"><%= an.id %></td>
         <td>
-          <% event = events_by_id[an.event_id] %>
+          <% event = @events_by_id[an.event_id] %>
           <%= link_to event_path(event) do %>
             <%= event.name %>
           <% end %>

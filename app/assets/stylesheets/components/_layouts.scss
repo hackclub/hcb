@@ -93,6 +93,9 @@
 
 // The admin sidebar wears faint amber hazard stripes along its top that fade
 // into the normal sidebar background, marking it as staff-only.
+$admin-hazard-amber: #d97706;
+$admin-hazard-amber-dark: #f5b942;
+
 .admin-app .sidebar {
   &::before {
     content: '';
@@ -102,7 +105,7 @@
     pointer-events: none;
     background: repeating-linear-gradient(
       -45deg,
-      rgba(#d97706, 0.07) 0 10px,
+      rgba($admin-hazard-amber, 0.07) 0 10px,
       transparent 10px 20px
     );
     mask-image: linear-gradient(to bottom, #000, transparent);
@@ -111,7 +114,7 @@
     [data-dark='true'] & {
       background: repeating-linear-gradient(
         -45deg,
-        rgba(#f5b942, 0.12) 0 10px,
+        rgba($admin-hazard-amber-dark, 0.12) 0 10px,
         transparent 10px 20px
       );
     }
@@ -124,10 +127,10 @@
 
   // Give the page search a solid fill so the stripes don't show through it.
   #admin_nav_search {
-    background-color: #fff;
+    background-color: $white;
 
     [data-dark='true'] & {
-      background-color: #252429;
+      background-color: $darkless;
     }
   }
 }
@@ -163,14 +166,15 @@ html[data-dark='true'] .admin-app :not(pre) > code {
 
 @media (min-width: 1024px) {
   .admin-app--sidebar-collapsed {
+    // `.sidebar` pins `left` at 0 on desktop, so slide it out by its own width.
     .sidebar {
-      left: -18rem !important;
+      transform: translateX(-100%);
       // Hidden from tabbing and assistive tech once it has slid away.
       visibility: hidden;
     }
 
     &.admin-app--sidebar-peek .sidebar {
-      left: 0 !important;
+      transform: none;
       visibility: visible;
     }
 
@@ -208,12 +212,12 @@ html[data-dark='true'] .admin-app :not(pre) > code {
     .admin-app--sidebar-collapsed {
       .sidebar {
         transition:
-          left 0.3s,
+          transform 0.3s,
           visibility 0s 0.3s;
       }
 
       &.admin-app--sidebar-peek .sidebar {
-        transition: left 0.3s;
+        transition: transform 0.3s;
       }
     }
   }
@@ -234,6 +238,7 @@ html[data-dark='true'] .admin-app :not(pre) > code {
 }
 
 .admin-app__collapse {
+  @apply p-0.5 rounded-lg border-none bg-transparent text-muted cursor-pointer;
   transition: background 0.2s;
 
   &:hover {

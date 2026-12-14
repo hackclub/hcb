@@ -90,16 +90,12 @@ export default class extends Controller {
     }
   }
 
+  // The server renders the same state; .admin-pin styles it.
   renderPin(icon) {
-    const pinned = this.pinnedIds.includes(icon.dataset.adminPinsIdParam)
-    icon.setAttribute('color', pinned ? 'orange' : 'var(--muted)')
-    icon.style.fill = 'currentColor'
     icon.setAttribute(
-      'aria-label',
-      pinned ? 'Unpin from the admin homepage' : 'Pin to the admin homepage'
+      'aria-pressed',
+      this.pinnedIds.includes(icon.dataset.adminPinsIdParam)
     )
-    icon.classList.toggle('opacity-100', pinned)
-    icon.classList.toggle('opacity-0', !pinned)
   }
 
   migrateRenamedIds() {
