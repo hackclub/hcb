@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: wires_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -46,9 +46,9 @@
           <% end %>
         </td>
         <td><%= wire.last_user_change_to(aasm_state: :approved)&.name || "None / unknown" %></td>
-        <td><%= admin_status_badge(wire.column_id.present? ? "Yes" : "No", wire.column_id.present? ? "success" : "muted") %></td>
+        <td><%= admin_boolean_badge(wire.column_id.present?) %></td>
         <td class="text-right"><%= Money.from_cents(wire.amount_cents, wire.currency).format %></td>
-        <td><%= admin_status_badge(wire.aasm_state) %></td>
+        <td><%= admin_status_badge(wire.aasm_state, wire.state) %></td>
         <td>
           <div class="flex items-center gap-2">
             <%= pop_icon_to "external", ledger_item_path(wire.ledger_item), "aria-label": "View", data: admin_popover_data_for(wire, ledger_item: true) %>

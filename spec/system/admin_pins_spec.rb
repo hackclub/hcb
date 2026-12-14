@@ -9,22 +9,8 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
   let(:pinned_grid) { "turbo-frame#admin_pinned_cards .admin-pinned-grid" }
 
   before do
-    # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite. Re-calling
-    # `driven_by :cuprite` keeps the session the shared hook already opened, so use a driver of our own.
-    Capybara.register_driver(:cuprite_admin_pins) do |app|
-      Capybara::Cuprite::Driver.new(
-        app,
-        window_size: [1400, 900],
-        timeout: 15,
-        process_timeout: 60,
-        js_errors: false,
-        url_whitelist: [/\Ahttp:\/\/127\.0\.0\.1:\d+\//],
-      )
-    end
-    Capybara.current_driver = :cuprite_admin_pins
     Flipper.enable(Admin::SidebarLayout::FLAG, user)
-    allow_any_instance_of(ApplicationController).to receive(:find_current_session)
-      .and_return(create(:user_session, user:, expiration_at: 1.day.from_now, verified: true))
+    sign_in(user)
     # The async badges would otherwise call Airtable and other external services
     allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
   end
@@ -63,7 +49,7 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
 
     sidebar_pin("card-pending-ledger").click
     expect(page).to have_current_path(admin_index_path) # the click didn't follow the link
-    expect(sidebar_pin("card-pending-ledger")[:color]).to eq("orange")
+    expect(sidebar_pin("card-pending-ledger")["aria-pressed"]).to eq("true")
     expect(page).to have_css("#{pinned_grid} #pinned-card-pending-ledger")
 
     sidebar_pin("card-feature-flags").click
@@ -75,11 +61,11 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     # Unpinning from the homepage updates the sidebar too
     unpin_tile("card-pending-ledger")
     expect(page).to have_no_css("#{pinned_grid} #pinned-card-pending-ledger")
-    expect(sidebar_pin("card-pending-ledger")[:color]).to eq("var(--muted)")
+    expect(sidebar_pin("card-pending-ledger")["aria-pressed"]).to eq("false")
 
     # Pins are kept across pages, and the sidebar shows them anywhere
     visit events_admin_index_path
-    expect(sidebar_pin("card-feature-flags")[:color]).to eq("orange")
+    expect(sidebar_pin("card-feature-flags")["aria-pressed"]).to eq("true")
     sidebar_pin("card-feature-flags").click
 
     visit admin_index_path
@@ -88,6 +74,38 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
 
     unpin_tile("card-pvsa")
     expect(page).to have_css("main section[data-admin-pins-target=pinnedSection]", visible: :hidden)
+  end
+
+  it "pins and unpins from the keyboard" do
+    visit admin_index_path
+    expect(page).to have_css("#sidebar turbo-frame#admin_nav[complete]", visible: :all)
+    open_sidebar_section("Ledger")
+
+    pin = sidebar_pin("card-pending-ledger")
+    expect(pin[:role]).to eq("button")
+    expect(pin[:tabindex]).to eq("0")
+    expect(pin["aria-hidden"]).to be_nil
+    expect(pin["aria-label"]).to eq("Pin to the admin homepage")
+    expect(pin["aria-pressed"]).to eq("false")
+
+    # Tab from the link onto its pin; the pin shows once focused
+    find("#sidebar a.dock__item", text: "Pending Ledger").execute_script("this.focus()")
+    page.driver.browser.keyboard.type(:Tab)
+    expect(page.evaluate_script("document.activeElement.dataset.adminPinsIdParam")).to eq("card-pending-ledger")
+    page.document.synchronize do # once its opacity transition ends
+      opacity = page.evaluate_script("getComputedStyle(document.activeElement).opacity")
+      raise Capybara::ExpectationNotMet, "focused pin not shown (opacity #{opacity})" unless opacity == "1"
+    end
+
+    page.driver.browser.keyboard.type(:Enter)
+    expect(page).to have_css("#{pinned_grid} #pinned-card-pending-ledger")
+    expect(page).to have_current_path(admin_index_path) # Enter didn't follow the link
+    expect(sidebar_pin("card-pending-ledger")["aria-pressed"]).to eq("true")
+
+    page.driver.browser.keyboard.type(:Space)
+    expect(page).to have_css("main section[data-admin-pins-target=pinnedSection]", visible: :hidden)
+    expect(sidebar_pin("card-pending-ledger")["aria-pressed"]).to eq("false")
+    expect(page).to have_current_path(admin_index_path)
   end
 
   it "keeps pins made on the old admin tools cards, including renamed ones" do
@@ -104,7 +122,7 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
 
     expect(page).to have_css("#{pinned_grid} #pinned-card-ledger")
     expect(pinned_card_ids).to eq(%w[card-feature-flags card-ledger])
-    expect(sidebar_pin("card-feature-flags")[:color]).to eq("orange")
+    expect(sidebar_pin("card-feature-flags")["aria-pressed"]).to eq("true")
   end
 
   it "no longer shows admin tools on the user home page" do

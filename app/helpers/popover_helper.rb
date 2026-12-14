@@ -117,13 +117,12 @@ module PopoverHelper
     )
   end
 
-  # The admin "Process" screens. Each one renders itself as a bare turbo frame
-  # when requested inside the popover (see `render(layout: !turbo_frame_request?)`),
-  # and still works as a full page — which is what the popover's pop-out link
-  # goes to.
-  # Each transfer type an admin can review in a popover: what to call it, and
-  # the route helper for its process screen. Add a type here to give its table
-  # rows a Process popover.
+  # Each record type an admin can review in a popover (transfers, transactions,
+  # Google Workspaces): what to call it, and the route helper for its "Process"
+  # screen. Add a type here to give its table rows a Process popover. Each
+  # screen renders itself as a bare turbo frame inside the popover (see
+  # `Admin::ReviewRedirect#render_process_screen`) and still works as a full
+  # page, which is what the pop-out link goes to.
   ADMIN_PROCESS_SCREENS = {
     "AchTransfer"          => { label: "ACH transfer", path: :ach_start_approval_admin_path },
     "Wire"                 => { label: "Wire", path: :wire_process_admin_path },
@@ -137,20 +136,20 @@ module PopoverHelper
   }.freeze
   private_constant :ADMIN_PROCESS_SCREENS
 
-  def admin_process_popover_data(transfer)
+  def admin_process_popover_data(record)
     return {} unless admin_popovers_enabled?
 
-    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+    screen = ADMIN_PROCESS_SCREENS[record.class.name]
     return {} if screen.nil?
 
-    path = admin_process_path(transfer)
+    path = admin_process_path(record)
 
     popover_data(
-      title: "#{screen[:label]} ##{transfer.id} · #{admin_process_title_detail(transfer)}",
-      subtitle: admin_popover_subtitle(transfer),
-      subtitle_url: admin_popover_subtitle_url(transfer),
+      title: "#{screen[:label]} ##{record.id} · #{admin_process_title_detail(record)}",
+      subtitle: admin_popover_subtitle(record),
+      subtitle_url: admin_popover_subtitle_url(record),
       src: path,
-      frame_id: admin_process_frame_id(transfer),
+      frame_id: admin_process_frame_id(record),
       state_url: path,
       external_link: path,
       size: "lg"
@@ -175,17 +174,17 @@ module PopoverHelper
 
   # Also used by the process views themselves, so the frame they render always
   # matches the one the popover creates for it.
-  def admin_process_frame_id(transfer)
-    "#{transfer.class.name.underscore}_process_#{transfer.id}"
+  def admin_process_frame_id(record)
+    "#{record.class.name.underscore}_process_#{record.id}"
   end
 
-  def admin_process_path(transfer)
-    screen = ADMIN_PROCESS_SCREENS[transfer.class.name]
+  def admin_process_path(record)
+    screen = ADMIN_PROCESS_SCREENS[record.class.name]
     return unless screen
 
     # Invoices param to their friendly_id slug, but invoice_process looks them
     # up with a plain find, so it needs the numeric id.
-    public_send(screen[:path], transfer.is_a?(::Invoice) ? transfer.id : transfer)
+    public_send(screen[:path], record.is_a?(::Invoice) ? record.id : record)
   end
 
   def recurring_donation_popover_data(recurring_donation)
@@ -226,8 +225,10 @@ module PopoverHelper
   # `ledger_item: true` opens the record's ledger item rather than its HCB code,
   # for rows whose link goes to the ledger item. `external_link:` points the
   # popover's full-page link somewhere other than the HCB code, for rows whose
-  # link goes to a page of their own.
-  def admin_popover_data_for(record, title: nil, ledger_item: false, external_link: nil)
+  # link goes to a page of their own. `hcb_codes:` is the page's HcbCodes
+  # indexed by code (see AdminController#admin_popover_hcb_codes), so a table
+  # doesn't look one up per row.
+  def admin_popover_data_for(record, title: nil, ledger_item: false, external_link: nil, hcb_codes: nil)
     return {} unless admin_popovers_enabled? && record
 
     item = record.try(:ledger_item) if ledger_item
@@ -247,7 +248,7 @@ module PopoverHelper
           # These run once per table row, so take the title from the row's own
           # columns rather than HcbCode#pretty_title (which sums its transactions),
           # and never create a missing HcbCode on a GET.
-          hcb_code = admin_popover_hcb_code(record)
+          hcb_code = admin_popover_hcb_code(record, hcb_codes)
           hcb_code.present? ? hcb_code_popover_data(hcb_code, title: title || admin_popover_title(record)) : {}
         end
       end
@@ -263,12 +264,14 @@ module PopoverHelper
 
   # The record's HcbCode if one exists, without `local_hcb_code`'s
   # find_or_create_by. Uses the association where the model has one, so callers
-  # can preload it.
-  def admin_popover_hcb_code(record)
+  # can preload it, or reads it from `hcb_codes` when the caller loaded them.
+  def admin_popover_hcb_code(record, hcb_codes = nil)
     return record.local_hcb_code if record.class.reflect_on_association(:local_hcb_code)
 
     code = record.is_a?(::Disbursement) ? record.outgoing_hcb_code : record.try(:hcb_code)
-    ::HcbCode.find_by(hcb_code: code) if code.is_a?(String)
+    return unless code.is_a?(String)
+
+    hcb_codes ? hcb_codes[code] : ::HcbCode.find_by(hcb_code: code)
   end
 
   def admin_popover_title(record)

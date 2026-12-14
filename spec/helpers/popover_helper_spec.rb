@@ -120,12 +120,23 @@ RSpec.describe PopoverHelper, type: :helper do
       item = Ledger::Item.new
       allow(item).to receive(:hcb_code).and_return(HcbCode.new(hcb_code: "HCB-100-1"))
       allow(wire).to receive(:ledger_item).and_return(item)
-      allow(helper).to receive(:ledger_item_popover_data).with(item, title: "Venue deposit · $1,234.00")
-                                                         .and_return({ popover_title: "Venue deposit · $1,234.00", popover_external_link: "/ledger_items/1" })
+      allow(helper).to receive(:ledger_item_popover_data).and_return({ modal: "shared_popover" })
+      allow(helper).to receive(:hcb_code_popover_data)
 
-      data = helper.admin_popover_data_for(wire, ledger_item: true)
+      helper.admin_popover_data_for(wire, ledger_item: true)
 
-      expect(data[:popover_external_link]).to eq("/ledger_items/1")
+      expect(helper).to have_received(:ledger_item_popover_data).with(item, title: "Venue deposit · $1,234.00")
+      expect(helper).not_to have_received(:hcb_code_popover_data)
+    end
+
+    it "takes the HCB code from a preloaded `hcb_codes:` lookup instead of querying" do
+      wire = build_stubbed(:wire, memo: "Venue deposit", amount_cents: 1_234_00)
+      hcb_codes = { wire.hcb_code => create(:hcb_code, hcb_code: wire.hcb_code) }
+      allow(HcbCode).to receive(:find_by).and_call_original
+
+      expect(helper.admin_popover_data_for(wire, hcb_codes:)[:popover_title]).to eq("Venue deposit · $1,234.00")
+      expect(helper.admin_popover_data_for(build_stubbed(:wire), hcb_codes:)).to eq({})
+      expect(HcbCode).not_to have_received(:find_by)
     end
 
     it "points the full-page link at the row's own page when asked" do

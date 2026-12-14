@@ -1,14 +1,14 @@
 <%# locals: (nav:, skeleton: false) %>
 
-<nav class="dock flex font-medium">
+<nav class="dock dock--admin flex font-medium">
   <% nav.groups.each do |group| %>
     <span class="mx-1 dock__section" data-nav-group-header><%= group.name %></span>
 
     <% group.sections.each do |section| %>
       <%= tag.details class: "dock", open: section.active? do %>
         <summary class="dock__item">
-          <%= inline_icon section.icon, size: 32, style: "padding: 0" %>
-          <span class="flex-grow"><%= section.name %></span>
+          <%= inline_icon section.icon, size: 32 %>
+          <span class="dock__item-label flex-grow"><%= section.name %></span>
           <% if skeleton %>
             <span class="badge bg-muted h-fit invisible">0</span>
           <% else %>
@@ -22,7 +22,7 @@
         <% section.items.each do |item| %>
           <%= link_to item.path, class: "dock__item group", 'aria-current': item.active? ? "page" : "false" do %>
             <span class="dock__item-label flex-grow"><%= item.name %></span>
-            <%= admin_pin_icon item.pin_id, size: 20, class: "dock__pin shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" %>
+            <%= admin_sidebar_pin_icon item.pin_id %>
             <% if item.task_count? %>
               <% if skeleton %>
                 <span class="badge bg-muted h-fit ml-auto invisible">0</span>

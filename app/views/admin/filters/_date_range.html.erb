@@ -1,7 +1,7 @@
 <%# locals: (start_date:, end_date:) %>
 <% anchor_id = "date-range-#{SecureRandom.hex(4)}" %>
-<%# Blank or unparseable dates (a hand-edited URL, an old bookmark) read as no range. %>
-<% range = [start_date, end_date].map { |date| date.presence&.to_date rescue nil } %>
+<%# Dates or nil: AdminController#filter_date_range has already dropped blank and unparseable ones. %>
+<% range = [start_date, end_date] %>
 <div data-controller="menu" class="<%= token_list("filter-form__date inline-flex items-center", "filter-form__date--active": range.all?) %>" id="<%= anchor_id %>">
   <button type="button" class="btn" data-menu-target="toggle" data-action="menu#toggle">
     <%= inline_icon "calendar", size: 20, class: "max-w-[unset]" %>

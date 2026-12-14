@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: donations_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= form.text_field :ip_address, value: params[:ip_address], placeholder: "IP Address" %>
@@ -35,7 +35,6 @@
       <th>FeeReimbursementId</th>
       <th>IP Address</th>
       <th>User Agent</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -44,23 +43,21 @@
         <td class="muted"><%= donation.id %></td>
         <td><%= donation.created_at.strftime("%Y-%m-%d") %></td>
         <td>
-          <%= link_to donation_path(donation), data: admin_popover_data_for(donation) do %>
+          <%= link_to donation_path(donation), data: admin_popover_data_for(donation, hcb_codes: @hcb_codes) do %>
             <%= donation.event.name %>: <%= donation.name(show_anonymous: true) %>
           <% end %>
         </td>
-        <td><%= admin_status_badge(donation.anonymous? ? "Yes" : "No", donation.anonymous? ? "success" : "muted") %></td>
-        <td><%= admin_status_badge(donation.tax_deductible? ? "Yes" : "No", donation.tax_deductible? ? "success" : "muted") %></td>
+        <td><%= admin_boolean_badge(donation.anonymous?) %></td>
+        <td><%= admin_boolean_badge(donation.tax_deductible?) %></td>
         <td class="text-right"><%= render_money_amount(donation.amount) %></td>
         <td>
-          <%= admin_status_badge(donation.aasm_state) %>
-          <%= admin_status_badge("Overdue", "error") if donation.pending_expired? %>
+          <%= admin_status_badge(donation.aasm_state, donation.state) %>
+          <%= admin_overdue_badge if donation.pending_expired? %>
         </td>
         <td><%= donation.payout_id %></td>
         <td><%= donation.fee_reimbursement_id %></td>
         <td><%= donation.ip_address %></td>
         <td class="wrap"><%= donation.user_agent %></td>
-        <td>
-        </td>
       </tr>
     <% end %>
   </tbody>

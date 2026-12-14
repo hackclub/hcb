@@ -54,6 +54,8 @@
       <%= form.email_field :organizer_email, placeholder: "orpheus@hackclub.com", value: params[:organizer_email] %>
     </div>
 
+    <%# The contract fields restyle organizer_position_invites/_admin_signee_check
+        for this layout: keep the param names and options in step with it. %>
     <div class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-4 gap-y-3.5">
       <div class="field">
         <%= form.label :is_signee, "Contract" %>
@@ -117,7 +119,10 @@
   <div class="flex flex-wrap items-center gap-3">
     <%# button_tag, not form.submit: `.bg-success` ties on specificity with the
         dark-mode `input[type=submit]` rule and loses on source order. %>
-    <%= button_tag "Create organization", name: nil, class: "btn bg-success" %>
-    <%= link_to "Cancel", events_admin_index_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
+    <%# Auditors can see the form but not create organizations. %>
+    <% if admin_signed_in? %>
+      <%= button_tag "Create organization", name: nil, class: "btn bg-success" %>
+    <% end %>
+    <%= render "admin/form_cancel", path: events_admin_index_path %>
   </div>
 <% end %>
