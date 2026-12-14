@@ -12,6 +12,7 @@ module SetLedgerFilters
   ].freeze
 
   included do
+    rescue_from Ledger::Query::Error, with: :render_invalid_filters
     helper_method :ledger_filters, :ledger_filters_frame
 
     private
@@ -118,7 +119,7 @@ module SetLedgerFilters
     end
 
     def parse_ledger_filters
-      Ledger::Query::Filters.new(JSON.parse(params[:filters].to_s.presence || "{}").merge(separate_filter_params))
+      Ledger::Query::Filters.new(JSON.parse(params[:filters].to_s.presence || "{}")).merge(separate_filter_params)
     rescue JSON::ParserError, Ledger::Query::Error
       nil
     end

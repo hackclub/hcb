@@ -288,7 +288,7 @@ RSpec.describe EventsController do
         small.update_columns(amount_cents: -1_000, ct_count: 1)
         large.update_columns(amount_cents: -90_000, ct_count: 1)
 
-        get(:ledger, params: { event_id: event.slug, filters: { maximum_amount: 50_000 }.to_json })
+        get(:ledger, params: { event_id: event.slug, filters: { maximum_amount: { amount_cents: { "$lte": 50_000, "$gte": -50_000 } } }.to_json })
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Small purchase")
@@ -311,7 +311,7 @@ RSpec.describe EventsController do
         end
         Ledger::Item::Tag.create!(ledger_item: tagged, tag:)
 
-        get(:ledger, params: { event_id: event.slug, filters: { tag: tag.id }.to_json })
+        get(:ledger, params: { event_id: event.slug, filters: { tag: { tag: { "$eq": tag.id } } }.to_json })
 
         page = Nokogiri::HTML5(response.body)
         expect(page.at_css(".filter-menu__chips").text).to include("Hardware")
@@ -331,17 +331,17 @@ RSpec.describe EventsController do
       it "links each merchant to the ledger with the current filters kept" do
         allow_any_instance_of(Event).to receive(:merchants).and_return([{ id: "MID-DIGIKEY", name: "Digikey" }])
 
-        get(:merchants_filter, params: { event_id: event.slug, ledger: true, filters: { direction: "expenses" }.to_json })
+        get(:merchants_filter, params: { event_id: event.slug, ledger: true, filters: { direction: { amount_cents: { "$lt": 0 } } }.to_json })
 
         link = Nokogiri::HTML5(response.body).at_css("a.menu__action")
         query = Rack::Utils.parse_query(URI(link["href"]).query)
-        expect(JSON.parse(query["filters"])).to eq({ "direction" => "expenses", "merchant" => "MID-DIGIKEY" })
+        expect(JSON.parse(query["filters"])).to eq({ "direction" => { "amount_cents" => { "$lt" => 0 } }, "merchant" => { "merchant" => { "$eq" => "MID-DIGIKEY" } } })
       end
 
       it "drops a tag that isn't the organization's instead of applying it without a chip" do
         other_tag = create(:tag, event: create(:event))
 
-        get(:ledger, params: { event_id: event.slug, filters: { tag: other_tag.id }.to_json })
+        get(:ledger, params: { event_id: event.slug, filters: { tag: { tag: { "$eq": other_tag.id } } }.to_json })
 
         expect(response).to have_http_status(:ok)
         expect(Nokogiri::HTML5(response.body).at_css(".filter-menu__chips")).to be_nil

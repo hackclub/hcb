@@ -11,11 +11,11 @@ module LedgerFiltersHelper
   end
 
   def ledger_filters_param(**values)
-    Ledger::Query::Filters.new(values.transform_values { |value| value.respond_to?(:iso8601) ? value.iso8601 : value }).to_json
+    Ledger::Query::Filters.from_values(values.transform_values { |value| value.respond_to?(:iso8601) ? value.iso8601 : value }).to_json
   end
 
   def merchant_ledger_link(event, merchant)
-    filters = Ledger::Query::Filters.new("merchant" => merchant["network_id"])
+    filters = Ledger::Query::Filters.from_values("merchant" => merchant["network_id"])
     return if filters.empty?
 
     link_to "See all transactions at #{humanized_merchant_name(merchant)}", event_ledger_path(event, filters: filters.to_json)
