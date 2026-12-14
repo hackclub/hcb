@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus'
+import { isDesktop } from '../breakpoints'
 
 // Filters the admin sidebar's links as you type. Matching sections open, and
 // sections, groups and links with no match hide. A query that matches a
@@ -82,9 +83,11 @@ export default class extends Controller {
     // Leave open modals alone
     if (document.querySelector('dialog[open]')) return
     // Below desktop widths the sidebar is a drawer that's usually closed.
-    if (!window.matchMedia('(min-width: 1024px)').matches) return
+    if (!isDesktop()) return
 
     event.preventDefault()
+    // Lets a collapsed sidebar peek open so the field can take focus.
+    this.dispatch('reveal')
     this.inputTarget.focus()
     this.inputTarget.select()
   }

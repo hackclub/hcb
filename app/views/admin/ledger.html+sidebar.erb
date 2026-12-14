@@ -12,12 +12,13 @@
     <%= render "admin/filters/toggle", form:, name: :exclude_top_ups, label: "Exclude top ups", checked: @exclude_top_ups %>
     <%= render "admin/filters/toggle", form:, name: :exclude_spending, label: "Exclude spending", checked: @exclude_spending %>
     <%= render "admin/filters/toggle", form:, name: :mapped_by_human, label: "Mapped by human", checked: @mapped_by_human %>
-    <%= render "admin/filters/actions", form:, collection: @canonical_transactions %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
 <%= form_with local: true, url: set_event_multiple_transactions_path, method: :post do |form| %>
   <div class="table-container">
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -65,6 +66,7 @@
   <% if @canonical_transactions.empty? %>
     <%= blankslate "No transactions match your search parameters" %>
   <% end %>
+  </div>
 
   <div class="table-footer">
     <div class="flex-grow">

@@ -60,12 +60,32 @@ RSpec.describe AdminController, type: :controller do
   end
 
   describe "page position" do
-    it "shows where you are in the results above the table" do
+    it "shows where you are in the results in the sticky footer, not the filter bar" do
       create_list(:user, 2)
 
       get :users
 
-      expect(page.at_css(".filter-form").text.squish).to match(/1–\d+ of \d+/)
+      expect(page.at_css(".table-footer").text.squish).to match(/Displaying/i)
+      expect(page.at_css(".filter-form").text.squish).not_to match(/\d+–\d+ of \d+/)
+      expect(page.css(".filter-form a[rel=next], .filter-form a[rel=prev]")).to be_empty
+    end
+
+    # Every index whose filter bar used to show the page position. A view still
+    # passing `collection:` to admin/filters/actions fails its strict locals.
+    %i[
+      account_numbers ach applications bank_fees checks contracts disbursements
+      donations emails employee_payments employees events google_workspaces
+      hcb_codes increase_checks invoices ledger ledger_items paypal_transfers
+      pending_ledger raw_transactions recurring_donations reimbursements sponsors
+      stripe_card_personalization_designs stripe_cards users wires wise_transfers
+    ].each do |action|
+      it "##{action} paginates in the table footer, not the filter bar" do
+        get action
+
+        expect(response).to have_http_status(:ok)
+        expect(page.at_css(".table-footer")).to be_present
+        expect(page.css(".filter-form a[rel=next], .filter-form a[rel=prev]")).to be_empty
+      end
     end
   end
 
