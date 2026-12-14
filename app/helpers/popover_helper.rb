@@ -193,7 +193,7 @@ module PopoverHelper
     popover_data(
       title: "#{recurring_donation.name(show_anonymous: true)} · #{render_money(recurring_donation.amount)}/month",
       src: recurring_donation_path(recurring_donation.url_hash, frame: true),
-      frame_id: "recurring_donation_#{recurring_donation.id}",
+      frame_id: dom_id(recurring_donation),
       state_url: path,
       external_link: path
     )
