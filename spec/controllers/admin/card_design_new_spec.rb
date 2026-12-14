@@ -18,6 +18,14 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).to include(%(name="color"))
       expect(response.body).to include(%(name="logo"))
     end
+
+    it "refills the name and color sent back after a failed create, escaping the name" do
+      get :stripe_card_personalization_design_new, params: { name: %("><script>alert(1)</script>), color: "white" }
+
+      expect(response.body).to include(%(value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"))
+      expect(response.body).not_to include("<script>alert(1)</script>")
+      expect(response.body).to include(%(<option selected="selected" value="white">))
+    end
   end
 
   describe "#stripe_card_personalization_design_create" do
