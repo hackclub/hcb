@@ -37,10 +37,11 @@
 }
 
 .app-begin__logos {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
+  gap: 0.95rem 1.55rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -428,8 +429,7 @@ html[data-dark='true'] {
   }
 
   .app-begin__logos {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem 0.9rem;
+    gap: 0.9rem 1.15rem;
   }
 
   .app-begin__quotes,
