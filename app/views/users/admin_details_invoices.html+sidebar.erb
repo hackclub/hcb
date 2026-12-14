@@ -19,7 +19,7 @@
                   <td class="muted"><%= invoice.id %></td>
                   <td class="text-right"><%= render_money invoice.total %></td>
                   <td><%= admin_status_badge(invoice.state_text) %></td>
-                  <td><%= admin_view_link(ledger_item_path(invoice.ledger_item), data: { turbo_frame: "_top" }) %></td>
+                  <td><%= admin_view_icon(ledger_item_path(invoice.ledger_item), data: { turbo_frame: "_top" }) %></td>
                 </tr>
               <% end %>
             </tbody>

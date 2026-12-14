@@ -21,7 +21,7 @@
                   <td class="text-right"><%= render_money ach.amount %></td>
                   <td class="wrap"><%= ach.payment_for %></td>
                   <td><%= ach.scheduled_on %></td>
-                  <td><%= admin_view_link(ledger_item_path(ach.ledger_item), data: { turbo_frame: "_top" }) %></td>
+                  <td><%= admin_view_icon(ledger_item_path(ach.ledger_item), data: { turbo_frame: "_top" }) %></td>
                 </tr>
               <% end %>
             </tbody>
