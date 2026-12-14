@@ -1,16 +1,23 @@
-<%# locals: (legal_entity:, mismatched:, show_tin:) %>
+<%# locals: (legal_entity:, mismatched:, show_tin:, linked: false) %>
+<%# linked: shown on the page of a managed entity that takes its tax information from
+    legal_entity, so "this legal entity" would mean the wrong one. %>
+<% subject = linked ? (legal_entity.person? ? "your personal legal entity" : (legal_entity.name.presence || "that business")) : "this legal entity" %>
 
 <% previous_tax_form = legal_entity.latest_usable_tax_form %>
 <% if legal_entity.mismatched_tax_form.present? %>
   <p>
     You submitted a W8/W9 with a different TIN (SSN, EIN, or foreign TIN) than your previous
-    tax form for this legal entity (<%= masked_tin_tag previous_tax_form, viewable: show_tin %>).
+    tax form for <%= subject %> (<%= masked_tin_tag previous_tax_form, viewable: show_tin %>).
     Choose an option to continue:
   </p>
 <% else %>
   <p>
     The tax form you submitted is for a <%= mismatched.entity_type %>, but
-    <%= legal_entity.person? ? "this is your personal legal entity" : "#{legal_entity.name.presence || "this"} is a business legal entity" %>.
+    <% if legal_entity.person? %>
+      <%= linked ? "it's for your personal legal entity" : "this is your personal legal entity" %>.
+    <% else %>
+      <%= legal_entity.name.presence || "this" %> is a business legal entity.
+    <% end %>
     Choose an option to continue:
   </p>
 <% end %>

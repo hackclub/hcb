@@ -34,8 +34,20 @@ module MigratesLegalEntityPayees
 
     redirect_after_linking(linked_le)
   rescue ActiveRecord::RecordInvalid => e
-    flash[:error] = e.record.errors.full_messages.to_sentence
+    flash[:error] = link_refused_message(e.record, managed_le)
     redirect_to choose_legal_entity_payee_path(payee)
+  end
+
+  # What a recipient is told when a link is refused. Errors on a business they
+  # were adding (its name, say) are theirs to fix, and the base errors raised
+  # while linking are already written for them; the link's own validations
+  # (LegalEntity#tax_legal_entity_constraints) are written for us, and mean
+  # something needs looking into.
+  def link_refused_message(record, managed_le)
+    return record.errors.messages_for(:base).to_sentence if record.errors.attribute_names == [:base]
+    return record.errors.full_messages.to_sentence unless record.managed?
+
+    "We couldn't use that legal entity for payments from #{managed_le.managing_event.name}. Contact us and we'll sort it out."
   end
 
   # Links a managed entity to the entity it takes its tax information from,

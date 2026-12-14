@@ -8,6 +8,9 @@
 <% tax_form_required = @legal_entity.tax_form_required? %>
 <% payable = @legal_entity.payable?(requires_tax_form: tax_form_required) %>
 <% mismatched = @legal_entity.mismatched_tax_form || @legal_entity.entity_type_mismatched_tax_form if @legal_entity.completed_tax_form? %>
+<%# Only here for the tax information it lends managed entities, whose payments go to the
+    payout method their organization entered, so a payout method here is optional. %>
+<% payout_method_optional = !@legal_entity.managed? && !@legal_entity.tax_form_required_by_own_payments? && @legal_entity.linked_managed_legal_entities.not_archived.exists? %>
 
 <%= render "legal_entities/linked_managed_legal_entities", legal_entity: @legal_entity %>
 
@@ -37,9 +40,16 @@
 
       <p>You can see all of your payments in the <%= link_to "Pay tab", my_pay_path(legal_entity_id: @legal_entity.id) %>.</p>
     <% else %>
-      <p>
-        You're almost there - just add a payout method below!
-      </p>
+      <% if payout_method_optional %>
+        <p>
+          Your tax information is all set. You only need a payout method here if organizations
+          will pay you directly, without entering your payout details for you.
+        </p>
+      <% else %>
+        <p>
+          You're almost there - just add a payout method below!
+        </p>
+      <% end %>
     <% end %>
 
     <%= render "users/payout_methods_list", user: current_user, legal_entity: @legal_entity %>
@@ -51,7 +61,7 @@
     <hr>
 
     <%= render "legal_entities/mismatched_tax_form_lead_in", legal_entity: @legal_entity %>
-    <%= render "legal_entities/mismatched_tax_form", legal_entity: tax_le, mismatched:, show_tin: %>
+    <%= render "legal_entities/mismatched_tax_form", legal_entity: tax_le, mismatched:, show_tin:, linked: @legal_entity.linked_tax_legal_entity? %>
   <% elsif completed_tax_form.present? && !@legal_entity.linked_tax_legal_entity? %>
     <hr>
 
@@ -74,8 +84,15 @@
     </p>
   <% when :not_archived %>
     <% own_active_entities = @legal_entity.users.include?(current_user) ? current_user.legal_entities.reject(&:archived?) : nil %>
+    <%# A managed entity that was replaced (relinked, or with the entity it took its tax information from). %>
+    <% replacement = @legal_entity.sibling_managed_legal_entities.first if @legal_entity.managed? %>
 
-    <% if own_active_entities.present? %>
+    <% if replacement.present? && policy(replacement).show? %>
+      <p>
+        This legal entity has been archived. Payments from <%= @legal_entity.managing_event.name %>
+        now go through <%= link_to "its replacement", legal_entity_path(replacement) %>.
+      </p>
+    <% elsif own_active_entities.present? %>
       <p>This legal entity has been archived. Your active legal entities are:</p>
 
       <div class="grid grid-cols-2 gap-4">
@@ -105,8 +122,8 @@
       <%= link_to "Go to tax form", tax_form_path(@legal_entity.latest_tax_form), class: "btn" %>
     <% else %>
       <p>
-        Before <%= tax_le.person? ? "you" : (tax_le.name.presence || "Business") %>
-        can receive <%= tax_le.person? ? "this payment" : "it" %>, we'll need your tax information. This information is stored
+        Before <%= tax_le.person? ? "you" : (tax_le.name.presence || "your business") %>
+        can receive <%= tax_le.person? ? "this payment" : "payments" %>, we'll need your tax information. This information is stored
         securely and used to send you tax forms at the end of the year if your total payments
         exceed IRS reporting requirements.
       </p>
@@ -115,7 +132,7 @@
     <% end %>
   <% when :form_not_mismatched %>
     <%= render "legal_entities/mismatched_tax_form_lead_in", legal_entity: @legal_entity %>
-    <%= render "legal_entities/mismatched_tax_form", legal_entity: tax_le, mismatched:, show_tin: %>
+    <%= render "legal_entities/mismatched_tax_form", legal_entity: tax_le, mismatched:, show_tin:, linked: @legal_entity.linked_tax_legal_entity? %>
   <% when :form_verified %>
     <%= render "legal_entities/linked_tax_legal_entity", legal_entity: @legal_entity %>
     <% if @legal_entity.latest_completed_tax_form.taxbandits_tin_match_failed? %>
@@ -136,7 +153,15 @@
       </p>
 
       <% if @legal_entity.managed? %>
-        <p>Once your submission is verified, you'll be able to receive payments from any organization on HCB.</p>
+        <p>Once your submission is verified, you'll be able to receive payments from <%= @legal_entity.managing_event.name %>.</p>
+      <% elsif payout_method_optional %>
+        <p>
+          Once your submission is verified, payments reported under this tax information can go out.
+          You only need a payout method here if organizations will pay you directly, without entering
+          your payout details for you.
+        </p>
+
+        <%= render "users/payout_methods_list", user: current_user, legal_entity: @legal_entity %>
       <% else %>
         <p>
           While we process your submission, <%= @legal_entity.default_payout_method.present? ? "review your" : "add a" %>

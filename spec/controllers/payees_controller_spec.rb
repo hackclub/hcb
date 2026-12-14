@@ -95,6 +95,30 @@ RSpec.describe PayeesController do
       expect(response.body).not_to include("Select Orpheus")
       expect(response.body).to include("No recipients match")
     end
+
+    it "says which business a linked managed recipient is paid as" do
+      recipient = create(:user)
+      business = create(:legal_entity, :business, name: "Acme LLC", users: [recipient])
+      managed = create(:legal_entity, :person, managing_event: event)
+      create(:payee, event:, legal_entity: managed, display_name: "Heidi", email: recipient.email)
+      managed.link_tax_legal_entity!(business)
+
+      get :index, params: { event_id: event.slug }
+
+      expect(response.body).to include("Paid to <strong>Acme LLC</strong> (business)")
+      expect(response.body).to include("Select Heidi, paid to Acme LLC")
+    end
+
+    # Its name and type are only what the organizer typed in.
+    it "doesn't say a managed recipient the recipient hasn't linked is paid as a business" do
+      managed = create(:legal_entity, :business, managing_event: event, name: "Orpheus Co")
+      create(:payee, event:, legal_entity: managed, display_name: "Orpheus Co", email: "orpheus@hackclub.com")
+
+      get :index, params: { event_id: event.slug }
+
+      expect(response.body).to include("Orpheus Co")
+      expect(response.body).not_to include("Paid to")
+    end
   end
 
   describe "GET #check_email" do
@@ -243,6 +267,33 @@ RSpec.describe PayeesController do
         expect(response.body).to include(link_tax_legal_entity_payee_path(payee))
         expect(response.body).to include("replaced by the tax information of whoever you choose")
       end
+
+      it "says a banned entity is banned instead of offering it" do
+        create(:legal_entity, :business, name: "Acme", users: [user], banned_reason: "Fraud")
+
+        get :choose_legal_entity, params: { id: payee.hashid }
+
+        expect(response.body).to include("This legal entity is banned from receiving payments.")
+        expect(response.body).not_to include("It&#39;s for Acme")
+      end
+
+      it "shows anyone but the recipient the page without letting them choose" do
+        create_session(create(:user, :make_auditor), verified: true)
+
+        get :choose_legal_entity, params: { id: payee.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("can choose who's being paid")
+        expect(response.body).not_to include(link_tax_legal_entity_payee_path(payee))
+      end
+
+      it "warns that a tax form started on the managed entity will be discarded" do
+        create(:tax_form, :manual, legal_entity: managed, source: :manual)
+
+        get :choose_legal_entity, params: { id: payee.hashid }
+
+        expect(response.body).to include("You started a tax form for payments from")
+      end
     end
 
     describe "PATCH #update" do
@@ -389,7 +440,7 @@ RSpec.describe PayeesController do
         expect(managed.tax_legal_entity).to be_nil
         expect(business.linked_managed_legal_entities).to be_empty
         expect(sent.reload.legal_entity).to eq(managed)
-        expect(flash[:error]).to include("must belong to the recipient")
+        expect(flash[:error]).to include("Contact us and we'll sort it out")
       end
 
       it "refuses an entity that isn't the recipient's" do

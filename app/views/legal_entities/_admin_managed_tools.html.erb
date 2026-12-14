@@ -3,7 +3,8 @@
     See Admin::LegalEntitiesController#relink and #move_payment. %>
 <% if legal_entity.managed? && current_user&.admin? %>
   <% if legal_entity.linked_tax_legal_entity? && !legal_entity.archived? %>
-    <% candidates = legal_entity.recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).to_a %>
+    <%# Banned ones would only be refused by #relink. %>
+    <% candidates = legal_entity.recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).reject(&:tin_banned?) %>
     <% admin_tool "mt-6" do %>
       <p class="mt-0">
         Linked to <%= link_to legal_entity.tax_legal_entity.name || legal_entity.tax_legal_entity.display_name, legal_entity_path(legal_entity.tax_legal_entity) %>.
@@ -12,11 +13,11 @@
       </p>
 
       <% if candidates.empty? %>
-        <p class="mb-0 muted">The recipient has no other active legal entities to relink to.</p>
+        <p class="mb-0 muted">The recipient has no other active, unbanned legal entities to relink to.</p>
       <% else %>
         <%= form_with url: relink_admin_legal_entity_path(legal_entity.hashid), method: :post, class: "flex items-center gap-2", data: { turbo_confirm: "Archive this managed legal entity and replace it with one linked to the chosen entity? This can't be undone." } do |form| %>
           <% options = candidates.map { |le| ["#{le.name || le.display_name} (#{le.entity_type.humanize})", le.hashid] } %>
-          <%= form.select :tax_legal_entity_id, options %>
+          <%= form.select :tax_legal_entity_id, options, {}, aria: { label: "Legal entity to relink to" } %>
           <%= form.submit "Relink", class: "btn btn-small" %>
         <% end %>
       <% end %>
@@ -24,7 +25,7 @@
   <% elsif legal_entity.archived? %>
     <% sent_payments = legal_entity.payments.successful_or_sent.order(created_at: :desc).to_a %>
     <% destinations = legal_entity.sibling_managed_legal_entities.includes(:tax_legal_entity).to_a %>
-    <% destination_options = destinations.map { |le| ["#{le.name || le.display_name} (tax info from #{le.tax_legal_entity&.name || "itself"})", le.hashid] } %>
+    <% destination_options = destinations.map { |le| ["#{le.name || le.display_name} (#{le.tax_legal_entity ? "tax info from #{le.tax_legal_entity.name}" : "not linked"})", le.hashid] } %>
     <% if sent_payments.any? && destinations.any? %>
       <% admin_tool "mt-6" do %>
         <p class="mt-0">
@@ -36,7 +37,7 @@
           <%= form_with url: move_payment_admin_legal_entity_path(legal_entity.hashid), method: :post, class: "flex items-center gap-2 mb-2", data: { turbo_confirm: "Move the payment for \"#{payment.purpose}\"? It'll be reported under the chosen entity's tax information." } do |form| %>
             <%= form.hidden_field :payment_id, value: payment.hashid %>
             <span class="flex-1"><%= payment.purpose %> &middot; <%= render_money payment.amount %> &middot; <%= payment.aasm_state.humanize %></span>
-            <%= form.select :destination_legal_entity_id, destination_options %>
+            <%= form.select :destination_legal_entity_id, destination_options, {}, aria: { label: "Managed legal entity to move \"#{payment.purpose}\" to" } %>
             <%= form.submit "Move", class: "btn btn-small" %>
           <% end %>
         <% end %>

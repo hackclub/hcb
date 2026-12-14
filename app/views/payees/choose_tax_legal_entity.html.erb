@@ -1,12 +1,20 @@
 <% title "Who is #{@payee.event.name} paying?" %>
 <% event_name = @payee.event.name %>
-<% these_payments = @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments" %>
 <% nothing_pending = @payments.empty? && @payroll_positions.empty? %>
+<% these_payments = if @payments.empty? && @payroll_positions.any?
+                      @payroll_positions.one? ? "payments under this contract" : "payments under these contracts"
+                    else
+                      @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments"
+                    end %>
+<% cant_change = "You won't be able to change this yourself. If it's wrong, contact us." %>
+<%# Only the recipient may choose (PayeePolicy#link_tax_legal_entity?); anyone else who can
+    see this page (an auditor, say) sees it read-only. %>
+<% can_choose = policy(@payee).link_tax_legal_entity? %>
 
 <h1>Who is <%= event_name %> paying?</h1>
 
 <p>
-  <%= event_name %> is paying you as <strong><%= @payee.display_name %></strong>
+  <%= event_name %> added you as a recipient named <strong><%= @payee.display_name %></strong>
   (<%= @payee.email %>). They entered the payout details on your behalf, so
   <% if nothing_pending %>
     their payments will go to the payout method they set up.
@@ -14,14 +22,6 @@
     <%= these_payments %> will go to the payout method they set up:
   <% end %>
 </p>
-
-<% if @supersedes_own_tax_form %>
-  <p>
-    The tax information you already filed for payments from <%= event_name %> will be
-    replaced by the tax information of whoever you choose. Payments that already went
-    out stay reported under the tax information they were sent with.
-  </p>
-<% end %>
 
 <% unless nothing_pending %>
   <div class="card p-0 mb-4">
@@ -45,6 +45,20 @@
   </div>
 <% end %>
 
+<% if @supersedes_own_tax_form %>
+  <p>
+    The tax information you already filed for payments from <%= event_name %> will be
+    replaced by the tax information of whoever you choose. Payments that already went
+    out stay reported under the tax information they were sent with.
+  </p>
+<% elsif @discards_unfinished_form %>
+  <p>
+    You started a tax form for payments from <%= event_name %>. Once you choose, it'll be
+    discarded, and you'll fill in tax information for whoever you choose instead, unless
+    it's already on file.
+  </p>
+<% end %>
+
 <p>
   HCB reports payments to the IRS under the tax information of whoever is being paid,
   so choose who <%= these_payments == "this payment" ? "it's" : "they're" %> for.
@@ -56,28 +70,40 @@
 <%= render "application/callout", type: "warning", title: "You can't change this yourself later", footer: :questions, class: "mb-4" do %>
   We'll report <%= these_payments %>, and any future payments <%= event_name %> sends to
   <%= @payee.display_name %>, under the tax information of who you choose.
-  If you choose a business, <%= event_name %> will see its name.
+  If you choose a business, <%= event_name %> will see its name and whether it's a corporation.
   If you pick the wrong one, contact us and we'll fix it.
 <% end %>
 
-<% if @legal_entities.empty? %>
-  <% admin_tool "px-2 py-1" do %>
-    <p>The user being paid doesn't have any legal entities yet - they must log in first!</p>
-  <% end %>
+<% if !can_choose %>
+  <p class="muted">Only <%= @payee.email %> can choose who's being paid.</p>
 <% else %>
-  <div class="grid grid-cols-3 gap-5">
+  <% if @legal_entities.empty? %>
+    <p>
+      You don't have a legal entity to choose yet. Add the business you're being paid on
+      behalf of, or contact us to be paid personally.
+    </p>
+    <% admin_tool "px-2 py-1 mb-4" do %>
+      <p class="m-0">The user being paid doesn't have any legal entities yet - they must log in first!</p>
+    <% end %>
+  <% end %>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
     <% @legal_entities.each do |le| %>
       <div class="card">
         <p class="text-lg font-bold my-0"><%= le.person? ? "Yourself" : le.name %></p>
         <p class="text-muted my-0"><%= le.person? ? le.name : le.entity_type.humanize %></p>
+        <% if le.completed_tax_form? %>
+          <p class="text-sm muted my-0">Tax information on file</p>
+        <% end %>
 
-        <div class="tooltipped" aria-label="<%= le.tin_banned? ? "This legal entity is banned" : nil %>">
+        <% if le.tin_banned? %>
+          <p class="mt-5 mb-0 muted">This legal entity is banned from receiving payments.</p>
+        <% else %>
           <%= button_to le.person? ? "It's for me" : "It's for #{le.name}", link_tax_legal_entity_payee_path(@payee),
             class: "btn mt-5 w-full",
             params: { legal_entity_id: le.id },
-            disabled: le.tin_banned?,
-            form: { data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under #{le.person? ? "your" : "#{le.name}'s"} tax information. This can't be changed later." } } %>
-        </div>
+            form: { data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under #{le.person? ? "your" : "#{le.name}'s"} tax information. #{cant_change}" } } %>
+        <% end %>
       </div>
     <% end %>
 
@@ -91,8 +117,8 @@
 
     <p>
       Enter the business that <%= event_name %> is paying.
-      <%= these_payments.capitalize %> will be reported under its tax information,
-      and you can't change this later.
+      <%= these_payments.upcase_first %> will be reported under its tax information.
+      <%= cant_change %>
     </p>
 
     <%= form_with url: legal_entities_path, method: :post do |form| %>
@@ -119,7 +145,7 @@
       </div>
 
       <%= form.submit "Add and choose",
-            data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under this business's tax information. This can't be changed later." } %>
+            data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under this business's tax information. #{cant_change}" } %>
     <% end %>
   <% end %>
 <% end %>

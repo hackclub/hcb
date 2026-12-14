@@ -115,6 +115,9 @@ class PayeesController < ApplicationController
       user = User.find_by(email: @payee.email)
       @legal_entities = user&.legal_entities&.not_archived&.where(managing_event_id: nil) || []
       @supersedes_own_tax_form = @payee.legal_entity.completed_tax_form?
+      # Linking discards it (LegalEntity#link_tax_legal_entity!).
+      unfinished_form = @payee.legal_entity.latest_tax_form
+      @discards_unfinished_form = unfinished_form.present? && (unfinished_form.pending? || unfinished_form.sent?)
       @payments = @payee.payments.pending_or_under_review.order(created_at: :desc)
       @payroll_positions = @payee.payroll_positions.onboarding.order(created_at: :desc)
 

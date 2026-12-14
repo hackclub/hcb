@@ -34,12 +34,14 @@
       </div>
       <% @payees.each do |payee| %>
         <div class="btn btn--list-item border-t rounded-none relative <%= "!bg-blue-100" if params[:payee_id].to_s == payee.hashid %>">
-          <%= link_to "", new_recipient_transfer_path(destination, @event, payee_id: payee.hashid), class: "absolute inset-0", data: { turbo_frame: "_top" }, "aria-label": "Select #{payee.display_name}" %>
+          <% business = payee_business_entity(payee) %>
+          <% select_label = business&.name.present? ? "Select #{payee.display_name}, paid to #{business.name}" : "Select #{payee.display_name}" %>
+          <%= link_to "", new_recipient_transfer_path(destination, @event, payee_id: payee.hashid), class: "absolute inset-0", data: { turbo_frame: "_top" }, "aria-label": select_label %>
           <%= avatar_for_email payee.email, size: 40, class: "rounded-full w-10 h-10 shrink-0" %>
           <div class="flex-1 min-w-0">
             <p class="font-medium truncate"><%= payee.display_name %></p>
             <%# A business recipient's legal name is spelled out by payees/paid_as. %>
-            <% legal_name = payee.legal_entity&.name.presence unless payee_business_entity(payee) %>
+            <% legal_name = payee.legal_entity&.name.presence unless business %>
             <% legal_name = nil if legal_name == payee.display_name %>
             <p class="text-sm muted truncate"><%= "#{legal_name} • " if legal_name %><%= payee.email %></p>
             <%= render "payees/paid_as", payee: %>

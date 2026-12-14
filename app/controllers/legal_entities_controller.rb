@@ -12,6 +12,15 @@ class LegalEntitiesController < ApplicationController
   def replace
     authorize @legal_entity
 
+    # A linked managed entity's tax forms are its linked entity's (tax_forms
+    # reads through the link), and so is switching their TIN: that's done on
+    # the linked entity, whose replacement takes this one along.
+    if @legal_entity.linked_tax_legal_entity?
+      flash[:error] = "Update this tax information on #{@legal_entity.tax_legal_entity.name.presence || "the legal entity it comes from"} instead."
+      redirect_to legal_entity_path(@legal_entity.tax_legal_entity)
+      return
+    end
+
     new_tax_form = @legal_entity.tax_forms.find_by_hashid!(params[:new_tax_form_id])
     authorize new_tax_form, :switch_legal_entity?
 

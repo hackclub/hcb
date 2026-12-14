@@ -38,6 +38,47 @@ RSpec.describe LegalEntitiesController do
       expect(response.body).to include("your own tax information")
       expect(response.body).not_to include("your personal legal entity")
     end
+
+    it "doesn't push a payout method on the recipient's own entity when it's only lending its tax information" do
+      get :show, params: { id: user.personal_legal_entity.hashid }
+
+      expect(response.body).to include("You only need a payout method here if organizations")
+      expect(response.body).not_to include("just add a payout method below")
+    end
+
+    it "points an archived managed entity to the one that replaced it" do
+      replacement = create(:legal_entity, :person, managing_event: event)
+      create(:payee, event:, legal_entity: replacement, email: user.email)
+      managed.archive!
+
+      get :show, params: { id: managed.hashid }
+
+      expect(response.body).to include("now go through")
+      expect(response.body).to include(legal_entity_path(replacement))
+    end
+  end
+
+  describe "POST #replace on a linked managed entity" do
+    let(:event) { create(:event) }
+    let(:managed) { create(:legal_entity, :person, managing_event: event) }
+
+    before do
+      create(:payee, event:, legal_entity: managed, email: user.email)
+      managed.link_tax_legal_entity!(user.personal_legal_entity)
+    end
+
+    # Its tax_forms are its linked entity's, so a form from there is found; the
+    # switch belongs on that entity, not on the managed one.
+    it "sends the recipient to the entity its tax information comes from, changing nothing" do
+      personal_form = create(:tax_form, :completed, legal_entity: user.personal_legal_entity, entity_type: :person)
+
+      post :replace, params: { id: managed.hashid, new_tax_form_id: personal_form.hashid }
+
+      expect(response).to redirect_to(legal_entity_path(user.personal_legal_entity))
+      expect(flash[:error]).to include("Update this tax information on")
+      expect(managed.reload).not_to be_archived
+      expect(personal_form.reload.legal_entity).to eq(user.personal_legal_entity)
+    end
   end
 
   describe "POST #create_from_tax_form" do
