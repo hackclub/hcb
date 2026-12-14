@@ -83,6 +83,31 @@ RSpec.describe "My activities", type: :request do
       expect(stream_inside_frame).to eq(signed_name(user, "activities"))
     end
 
+    describe "with scope=everyone (the admin homepage's See all)" do
+      it "shows an auditor everyone's activity without changing their saved feed" do
+        auditor = create(:user, :make_auditor)
+        sign_in_with(auditor)
+        cookies[:admin_activities] = "myself"
+        create_list(:user, 26).each { |user| PublicActivity::Activity.create!(trackable: user, key: "user.create") }
+
+        get my_activities_path(scope: "everyone")
+
+        expect(stream_inside_frame).to eq(signed_name(auditor, "admin_activities"))
+        expect(response.cookies).not_to have_key("admin_activities")
+        next_page = Nokogiri::HTML(response.body).at_css("turbo-frame#activities-2")
+        expect(next_page["src"]).to include("page=2").and end_with("&scope=everyone")
+      end
+
+      it "is ignored for non-admins" do
+        user = create(:user)
+        sign_in_with(user)
+
+        get my_activities_path(scope: "everyone")
+
+        expect(stream_inside_frame).to eq(signed_name(user, "activities"))
+      end
+    end
+
     it "only subscribes from the first page so lazy-loaded pages don't double up" do
       user = create(:user)
       sign_in_with(user)
