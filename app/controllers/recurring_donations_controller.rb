@@ -2,6 +2,7 @@
 
 class RecurringDonationsController < ApplicationController
   include SetEvent
+  include DonationRedirect
   include TurnstileProtection
 
   before_action :set_event, only: [:create, :pay, :finished]
@@ -32,6 +33,7 @@ class RecurringDonationsController < ApplicationController
     authorize @recurring_donation
 
     if @recurring_donation.save
+      remember_donor_for_redirect(@recurring_donation)
       redirect_to pay_event_recurring_donation_path(@event, @recurring_donation)
     else
       @monthly = true
@@ -46,7 +48,10 @@ class RecurringDonationsController < ApplicationController
     return redirect_to start_donation_donations_path(@event) unless @recurring_donation&.incomplete?
   end
 
-  def finished; end
+  def finished
+    # An organization can send its donors to its own page instead of this one
+    redirect_donor_to_organization(@recurring_donation)
+  end
 
   def show
     # Handle the Stripe redirect after the user changes their payment method.
@@ -56,11 +61,11 @@ class RecurringDonationsController < ApplicationController
         if @recurring_donation.canceled?
           # A card form loaded before the donation was canceled can still be
           # submitted, but there's no subscription left to put the card on.
-          redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { error: "This donation has been canceled, so your payment details weren't updated." }
+          return redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { error: "This donation has been canceled, so your payment details weren't updated." }
         else
           # This is just a UI change— the actual update is handled asynchronously in `StripeController#handle_setup_intent_succeeded`
           @recurring_donation.update(last4: setup_intent.payment_method.card.last4)
-          redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { success: "Your payment details have been updated." }
+          return redirect_to recurring_donation_path(@recurring_donation.url_hash), flash: { success: "Your payment details have been updated." }
         end
       end
     end
@@ -68,6 +73,11 @@ class RecurringDonationsController < ApplicationController
     @event = @recurring_donation.event
 
     @placeholder_amount = "%.2f" % (DonationService::SuggestedAmount.new(@event, monthly: true).run / 100.0)
+
+    # The admin recurring donations table opens this page in a popover
+    # (PopoverHelper#recurring_donation_popover_data). The frame shows the
+    # donor's email, so it's admin-only; everyone else gets the normal page.
+    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && current_user&.admin?
   end
 
   def edit

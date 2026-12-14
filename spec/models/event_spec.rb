@@ -499,6 +499,30 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "image validations" do
+    let(:event) { create(:event) }
+
+    def legacy_blob
+      ActiveStorage::Blob.create_and_upload!(io: StringIO.new("RIFF....WEBP"), filename: "logo.webp", content_type: "image/webp", identify: false)
+    end
+
+    it "lets an organization with an image of a type that's no longer accepted change other settings" do
+      # Attached the way it was before the type was restricted: without validating
+      ActiveStorage::Attachment.create!(name: "logo", record: event, blob: legacy_blob)
+      event.reload
+
+      expect(event.update(donation_page_message: "Thanks for supporting us!")).to be(true)
+      expect(event.reload.donation_page_message).to eq("Thanks for supporting us!")
+    end
+
+    it "still rejects a newly uploaded image of the wrong type" do
+      event.logo.attach(legacy_blob)
+
+      expect(event).not_to be_valid
+      expect(event.errors[:logo]).to be_present
+    end
+  end
+
   describe "description validation" do
     it "requires a description when an app-backed event is created" do
       event = build(:event, description: nil)
@@ -554,6 +578,44 @@ RSpec.describe Event, type: :model do
       event = build(:event, name: "Café's Club!")
 
       expect(event.statement_descriptor).to eq("HCB* Cafes Club")
+    end
+  end
+
+  describe "donation header image position" do
+    def header_image
+      { io: File.open(Rails.root.join("spec/fixtures/files/receipt.png")), filename: "header.png", content_type: "image/png" }
+    end
+
+    it "starts a new image centered" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 3)
+
+      event.update!(donation_header_image: header_image)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50, donation_header_image_focal_y: 50, donation_header_image_zoom: 1)
+    end
+
+    it "keeps a position chosen along with the new image and resets unspecified axes" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 3)
+
+      event.update!(donation_header_image: header_image, donation_header_image_focal_y: 25)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50, donation_header_image_focal_y: 25, donation_header_image_zoom: 1)
+    end
+
+    it "keeps an explicitly submitted crop value even when it matches the previous banner's value" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 1.5)
+
+      event.update!(donation_header_image: header_image, donation_header_image_focal_x: 10, donation_header_image_zoom: 1.5)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 10, donation_header_image_focal_y: 50, donation_header_image_zoom: 1.5)
+    end
+
+    it "keeps the position when something else changes" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_zoom: 3)
+
+      event.update!(donation_page_message: "Please give!")
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 10, donation_header_image_zoom: 3)
     end
   end
 

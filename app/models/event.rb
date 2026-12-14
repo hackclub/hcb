@@ -12,6 +12,9 @@
 #  deleted_at                                   :datetime
 #  demo_mode                                    :boolean          default(FALSE), not null
 #  description                                  :text
+#  donation_header_image_focal_x                :float            default(50.0), not null
+#  donation_header_image_focal_y                :float            default(50.0), not null
+#  donation_header_image_zoom                   :float            default(1.0), not null
 #  donation_page_enabled                        :boolean          default(TRUE)
 #  donation_page_message                        :text
 #  donation_reply_to_email                      :text
@@ -85,7 +88,8 @@ class Event < ApplicationRecord
 
   validates_email_format_of :donation_reply_to_email, allow_nil: true, allow_blank: true
   normalizes :donation_reply_to_email, with: ->(donation_reply_to_email) { donation_reply_to_email.strip.downcase }
-  validates :donation_thank_you_message, length: { maximum: 500 }
+  MAX_DONATION_THANK_YOU_MESSAGE_LENGTH = 500
+  validates :donation_thank_you_message, length: { maximum: MAX_DONATION_THANK_YOU_MESSAGE_LENGTH }
   MAX_SHORT_NAME_LENGTH = 16
   validates :short_name, length: { maximum: MAX_SHORT_NAME_LENGTH }, allow_blank: true
 
@@ -533,20 +537,44 @@ class Event < ApplicationRecord
 
   has_many :grants
 
+  # Images are only checked when they're uploaded. Some organizations still have
+  # one from before its type was restricted (HEIC, WebP, ...), and checking it
+  # on every save would reject all of their other changes.
   has_one_attached :donation_header_image
-  validates :donation_header_image, content_type: [:png, :jpeg]
+  validates :donation_header_image, content_type: [:png, :jpeg], if: -> { attachment_changes["donation_header_image"].present? }
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
 
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y = 50.0
+  DONATION_HEADER_IMAGE_DEFAULT_ZOOM = 1.0
+  DONATION_HEADER_IMAGE_MAX_ZOOM = 4
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS = {
+    donation_header_image_focal_x: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X,
+    donation_header_image_focal_y: DONATION_HEADER_IMAGE_DEFAULT_FOCAL_Y,
+    donation_header_image_zoom: DONATION_HEADER_IMAGE_DEFAULT_ZOOM
+  }.freeze
+  validates :donation_header_image_focal_x, :donation_header_image_focal_y, numericality: { in: 0..100 }
+  validates :donation_header_image_zoom, numericality: { in: DONATION_HEADER_IMAGE_DEFAULT_ZOOM..DONATION_HEADER_IMAGE_MAX_ZOOM }
+  before_save :reset_donation_header_image_crop, if: -> { attachment_changes["donation_header_image"].present? }
+  after_save :clear_assigned_donation_header_image_crop_attrs
+
+  DONATION_HEADER_IMAGE_CROP_DEFAULTS.each_key do |attr|
+    define_method(:"#{attr}=") do |value|
+      (@assigned_donation_header_image_crop_attrs ||= Set.new) << attr
+      super(value)
+    end
+  end
+
   has_one_attached :background_image
-  validates :background_image, content_type: [:png, :jpeg, :gif]
+  validates :background_image, content_type: [:png, :jpeg, :gif], if: -> { attachment_changes["background_image"].present? }
   validates :background_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["background_image"].present? }
 
   has_one_attached :logo
-  validates :logo, content_type: [:png, :jpeg]
+  validates :logo, content_type: [:png, :jpeg], if: -> { attachment_changes["logo"].present? }
   validates :logo, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["logo"].present? }
 
   has_one_attached :stripe_card_logo
-  validates :stripe_card_logo, content_type: [:png, :jpeg]
+  validates :stripe_card_logo, content_type: [:png, :jpeg], if: -> { attachment_changes["stripe_card_logo"].present? }
   validates :stripe_card_logo, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["stripe_card_logo"].present? }
 
   include HasMetrics
@@ -866,6 +894,7 @@ class Event < ApplicationRecord
 
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
 
@@ -1103,6 +1132,19 @@ class Event < ApplicationRecord
   end
 
   private
+
+  def reset_donation_header_image_crop
+    assigned = @assigned_donation_header_image_crop_attrs || Set.new
+    DONATION_HEADER_IMAGE_CROP_DEFAULTS.each do |attr, default|
+      next if assigned.include?(attr) || attribute_changed?(attr)
+
+      self[attr] = default
+    end
+  end
+
+  def clear_assigned_donation_header_image_crop_attrs
+    @assigned_donation_header_image_crop_attrs = nil
+  end
 
   def point_of_contact_is_admin
     return unless point_of_contact_changed?
