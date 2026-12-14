@@ -1,5 +1,7 @@
 #tooltip-container {
-  position: absolute;
+  // Fixed, so it stays with the sticky nav when the page scrolls under it;
+  // ui.js places it in viewport coordinates and re-places it on scroll.
+  position: fixed;
   padding: 0.25rem 0.75rem;
   color: map-get($palette, white);
   user-select: none;
