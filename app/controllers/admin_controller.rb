@@ -1685,7 +1685,11 @@ class AdminController < Admin::BaseController
   end
 
   def merchant_memo_check
-    @data = YellowPages::Merchant.merchants.map do |network_id, merchant|
+    merchants = YellowPages::Merchant.merchants
+    # The redesign pages the list, so it only looks up one page's memos.
+    merchants = @merchants = Kaminari.paginate_array(merchants.to_a).page(params[:page]).per(safe_per(50)) if admin_sidebar_layout?
+
+    @data = merchants.map do |network_id, merchant|
       {
         yp_name: merchant[:name],
         yp_network_id: network_id,
