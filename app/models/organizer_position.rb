@@ -93,24 +93,13 @@ class OrganizerPosition < ApplicationRecord
     }
   end
 
+  # Admins hold every role here. Authz::Membership defines the roles
+  # themselves; Authz policies check the admin part with `staff?`.
   def self.role_at_least?(user, event, role)
     return false unless event.present? && role.present?
     return true if user&.admin?
 
-    if role.to_s == "reader"
-      return event.ancestor_organizer_positions.reader_access.where(user:).exists?
-    end
-
-    if role.to_s == "member"
-      # Only check direct organizer positions, unless the user is a manager of an ancestor
-      return event.organizer_positions.member_access.where(user:).exists? || event.ancestor_organizer_positions.manager_access.where(user:).exists?
-    end
-
-    if role.to_s == "manager"
-      return event.ancestor_organizer_positions.manager_access.where(user:).exists?
-    end
-
-    false
+    Authz::Membership.role_at_least?(user, event, role)
   end
 
   private
