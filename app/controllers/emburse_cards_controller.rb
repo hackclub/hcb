@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class EmburseCardsController < ApplicationController
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :index
   before_action :set_emburse_card, only: :show
   skip_before_action :signed_in_user
 
