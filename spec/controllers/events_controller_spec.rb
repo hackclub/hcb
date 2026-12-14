@@ -508,6 +508,18 @@ RSpec.describe EventsController do
       expect(page.css("#donations_settings strong").map(&:text)).to include("HCB* Assemble")
     end
 
+    it "points to the donation page for changing the header image" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "donations" })
+      page = Nokogiri::HTML5(response.body)
+
+      link = page.at_css("#donations_settings a[href='#{start_donation_donations_path(event)}']")
+      expect(link).to be_present
+      expect(link.parent.text).to include("header image")
+    end
+
     it "lists managers as reimbursement reviewers, letting parent organization managers be opted in" do
       manager = create(:user, full_name: "Morgan Manager")
       other_manager = create(:user, full_name: "Avery Lee")
