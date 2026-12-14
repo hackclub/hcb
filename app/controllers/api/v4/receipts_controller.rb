@@ -7,10 +7,10 @@ module Api
         if params[:transaction_id].present?
           @hcb_code = HcbCode.find_by_public_id!(params[:transaction_id])
           authorize @hcb_code, :show?
-          @receipts = @hcb_code.receipts.includes(:user)
+          @receipts = @hcb_code.receipts.with_attached_file.includes(user: { profile_picture_attachment: :blob })
         else
           skip_authorization
-          @receipts = Receipt.in_receipt_bin.includes(:user).where(user: current_user)
+          @receipts = Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: current_user)
         end
       end
 

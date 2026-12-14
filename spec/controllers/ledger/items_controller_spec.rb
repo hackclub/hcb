@@ -387,6 +387,33 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       expect(response.body).not_to include("Cancel transfer")
     end
 
+    it "lets an admin reverse a deposited ACH transfer and come back here" do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:, column_id: "acht_original")
+      ach_transfer.update_column(:aasm_state, "deposited")
+      ach_item = ach_transfer.reload.ledger_item
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_item.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include(%(action="#{reverse_ach_transfer_path(ach_transfer)}"))
+      expect(response.body).to include(%(name="redirect_to")).and include(%(value="#{ledger_item_path(ach_item)}"))
+    end
+
+    it "hides the reverse button from an auditor" do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:, column_id: "acht_original")
+      ach_transfer.update_column(:aasm_state, "deposited")
+      ach_item = ach_transfer.reload.ledger_item
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :show, params: { id: ach_item.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+    end
+
     it "renders a fee reimbursement group with the reimbursements topped up that week" do
       create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
       allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)

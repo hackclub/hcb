@@ -12,7 +12,8 @@ import { USDollar, USDollarNoCents } from '../../common/money'
 import { useDarkMode } from './utils'
 
 // Node kinds come from BreakdownEngine::MoneyFlow: income → hub → expense, plus a
-// balance node on whichever side makes the two sides add up.
+// balance node on whichever side makes the two sides add up. Internal transfers
+// go on to a further column of the organizations they went to.
 // Green/red passes contrast on both card surfaces, but its colorblind separation is
 // only at the floor, so sides must also stay distinguishable by position and labels.
 const COLORS = {
@@ -20,6 +21,7 @@ const COLORS = {
   hub: '#8492a6',
   balance: '#8492a6',
   expense: '#ec3750',
+  destination: '#ec3750',
 }
 
 const NODE_WIDTH = 8
@@ -58,16 +60,30 @@ function useWidth(ref) {
   return width
 }
 
+// Each node's column, as sankeyLeft places it: one past its furthest source
+function columnsOf(data) {
+  const columns = data.nodes.map(() => 0)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const { source, target } of data.links) {
+      if (columns[target] < columns[source] + 1) {
+        columns[target] = columns[source] + 1
+        changed = true
+      }
+    }
+  }
+  return columns
+}
+
 function layout(data, width) {
   const compact = width < COMPACT_WIDTH
 
-  const sources = new Set(data.links.map(link => link.source))
-  const targets = new Set(data.links.map(link => link.target))
-  const tallestColumn = Math.max(
-    data.nodes.filter((_, i) => !targets.has(i)).length,
-    data.nodes.filter((_, i) => !sources.has(i)).length,
-    1
-  )
+  const nodesPerColumn = {}
+  for (const column of columnsOf(data)) {
+    nodesPerColumn[column] = (nodesPerColumn[column] ?? 0) + 1
+  }
+  const tallestColumn = Math.max(...Object.values(nodesPerColumn), 1)
   const nodesBottom = Math.max(320, tallestColumn * ROW_HEIGHT) - 8
   const height = nodesBottom + 20
   const labelMargin = compact ? 80 : width < 720 ? 104 : 128
@@ -169,25 +185,39 @@ NodeLabel.propTypes = {
 }
 
 const TOOLTIP_EDGE_GAP = 4
+const TOOLTIP_CURSOR_GAP = 12
 
-function FlowTooltip({ hovered, hub, containerWidth }) {
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max))
+
+function FlowTooltip({ hovered, hub, containerWidth, containerHeight }) {
   const ref = useRef(null)
-  const [tooltipWidth, setTooltipWidth] = useState(0)
+  const [size, setSize] = useState({ width: 0, height: 0 })
 
   // Measured before paint so the tooltip can be kept inside the card, which clips overflow
   useLayoutEffect(() => {
-    if (ref.current) setTooltipWidth(ref.current.offsetWidth)
+    if (ref.current) {
+      setSize({
+        width: ref.current.offsetWidth,
+        height: ref.current.offsetHeight,
+      })
+    }
   }, [hovered?.item, containerWidth])
 
   if (!hovered) return null
 
   const { item, x, y } = hovered
-  const left = Math.max(
+  const left = clamp(
+    x - size.width / 2,
     TOOLTIP_EDGE_GAP,
-    Math.min(
-      x - tooltipWidth / 2,
-      containerWidth - tooltipWidth - TOOLTIP_EDGE_GAP
-    )
+    containerWidth - size.width - TOOLTIP_EDGE_GAP
+  )
+  // Above the cursor when there's room, otherwise below it: a long "Other"
+  // breakdown over a node near the top would be cut off by the card
+  const above = y - TOOLTIP_CURSOR_GAP - size.height
+  const top = clamp(
+    above >= TOOLTIP_EDGE_GAP ? above : y + TOOLTIP_CURSOR_GAP,
+    TOOLTIP_EDGE_GAP,
+    containerHeight - size.height - TOOLTIP_EDGE_GAP
   )
   const isLink = item.source !== undefined
   const title = isLink ? `${item.source.name} → ${item.target.name}` : item.name
@@ -200,8 +230,7 @@ function FlowTooltip({ hovered, hub, containerWidth }) {
       style={{
         position: 'absolute',
         left,
-        top: y,
-        transform: 'translateY(calc(-100% - 12px))',
+        top,
         pointerEvents: 'none',
         width: 'max-content',
         maxWidth: containerWidth - TOOLTIP_EDGE_GAP * 2,
@@ -230,10 +259,13 @@ function FlowTooltip({ hovered, hub, containerWidth }) {
           }}
         >
           <tbody>
+            {/* Tighter than the page's table rows, so a long list stays short enough to fit */}
             {item.breakdown.map(({ name, value }) => (
-              <tr key={name}>
-                <td style={{ paddingRight: '1rem', opacity: 0.8 }}>{name}</td>
-                <td style={{ textAlign: 'right' }}>{USDollar.format(value)}</td>
+              <tr key={name} style={{ border: 0 }}>
+                <td style={{ padding: '0 1rem 0 0', opacity: 0.8 }}>{name}</td>
+                <td style={{ padding: 0, textAlign: 'right' }}>
+                  {USDollar.format(value)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -251,6 +283,7 @@ FlowTooltip.propTypes = {
   }),
   hub: PropTypes.object,
   containerWidth: PropTypes.number.isRequired,
+  containerHeight: PropTypes.number.isRequired,
 }
 
 export default function MoneyFlow({ data }) {
@@ -364,7 +397,12 @@ export default function MoneyFlow({ data }) {
         </svg>
       )}
 
-      <FlowTooltip hovered={hovered} hub={graph?.hub} containerWidth={width} />
+      <FlowTooltip
+        hovered={hovered}
+        hub={graph?.hub}
+        containerWidth={width}
+        containerHeight={graph?.height ?? 0}
+      />
 
       <table className="sr-only">
         <caption>Money flow</caption>
@@ -394,7 +432,13 @@ MoneyFlow.propTypes = {
     nodes: PropTypes.arrayOf(
       PropTypes.shape({
         name: PropTypes.string,
-        kind: PropTypes.oneOf(['income', 'hub', 'expense', 'balance']),
+        kind: PropTypes.oneOf([
+          'income',
+          'hub',
+          'expense',
+          'balance',
+          'destination',
+        ]),
         breakdown: PropTypes.arrayOf(
           PropTypes.shape({ name: PropTypes.string, value: PropTypes.number })
         ),
