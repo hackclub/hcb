@@ -28,7 +28,11 @@
     <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
   </summary>
 
-  <%= form_with(url: request_balance_export_admin_index_path, method: :post, class: "fields mt-4 pt-4 border-0 border-t border-solid border-smoke dark:border-slate") do |form| %>
+  <%# One date for both exports, so the second button switches endpoint with
+      `formaction`. The form's default CSRF token is only good for its own
+      action, which would refuse the canonical export when Turbo isn't there
+      to send the page's X-CSRF-Token header, so it carries the session's. %>
+  <%= form_with(url: request_balance_export_admin_index_path, method: :post, authenticity_token: form_authenticity_token, class: "fields mt-4 pt-4 border-0 border-t border-solid border-smoke dark:border-slate") do |form| %>
     <div class="flex flex-wrap items-end gap-3">
       <div class="field mb-0">
         <%= form.label :end_date, "As of" %>
@@ -51,10 +55,11 @@
       <th class="w-40">Date</th>
       <th>Name</th>
       <th>Actions</th>
-      <th class="text-right">Balance</th>
-      <th class="text-right">Raised</th>
-      <th class="text-right">Raised (YTD)</th>
-      <th class="text-right">Raised (Last Year)</th>
+      <%# Wide enough for the lazily loaded amounts, so columns don't jump as they arrive. %>
+      <th class="w-[calc(15ch+1rem)] text-right">Balance</th>
+      <th class="w-[calc(15ch+1rem)] text-right">Raised</th>
+      <th class="w-[calc(15ch+1rem)] text-right">Raised (YTD)</th>
+      <th class="w-[calc(15ch+1rem)] text-right">Raised (Last Year)</th>
       <th>Country</th>
       <th>Status</th>
       <th class="text-right">Active teenagers</th>
@@ -83,26 +88,18 @@
           <%= render("admin/event_process_link", event:) %>
           <%= render(partial: "admin/event_groups_link", locals: { event: }) %>
         </td>
-        <td class="w-[calc(15ch+1rem)] text-right">
-          <%= turbo_frame_tag :balance, src: event_balance_admin_path(event), loading: "lazy" do %>
-            <span class="muted">–</span>
-          <% end %>
-        </td>
-        <td class="w-[calc(15ch+1rem)] text-right">
-          <%= turbo_frame_tag :raised, src: event_raised_admin_path(event), loading: "lazy" do %>
-            <span class="muted">–</span>
-          <% end %>
-        </td>
-        <td class="w-[calc(15ch+1rem)] text-right">
-          <%= turbo_frame_tag :raised_ytd, src: event_raised_admin_path(event, period: "ytd"), loading: "lazy" do %>
-            <span class="muted">–</span>
-          <% end %>
-        </td>
-        <td class="w-[calc(15ch+1rem)] text-right">
-          <%= turbo_frame_tag :raised_last_year, src: event_raised_admin_path(event, period: "last_year"), loading: "lazy" do %>
-            <span class="muted">–</span>
-          <% end %>
-        </td>
+        <% {
+             balance: event_balance_admin_path(event),
+             raised: event_raised_admin_path(event),
+             raised_ytd: event_raised_admin_path(event, period: "ytd"),
+             raised_last_year: event_raised_admin_path(event, period: "last_year"),
+           }.each do |frame_id, src| %>
+          <td class="text-right">
+            <%= turbo_frame_tag frame_id, src:, loading: "lazy" do %>
+              <span class="muted">–</span>
+            <% end %>
+          </td>
+        <% end %>
         <td>
           <%= event.country %>
         </td>
