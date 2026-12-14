@@ -1,10 +1,9 @@
-<%# locals: (title:, value:, series:, trend:, format: "money") %>
+<%# locals: (title:, value:, series:, trend:) %>
 <%# Mirrors the event homepage balance chart (events/home/_balance). `trend` is "up" (green) or "down" (red). %>
 <div class="card card--breakdown p-0 flex-1 flex flex-col"
      style="pointer-events: none;"
      data-controller="sparkline"
-     data-sparkline-data-value="<%= series.to_json %>"
-     data-sparkline-format-value="<%= format %>">
+     data-sparkline-data-value="<%= series.to_json %>">
   <h3 class="m-0 p-4 pb-0" style="margin-bottom: -4px">
     <%= title %> <span data-sparkline-target="period">in the last 30 days</span>
   </h3>

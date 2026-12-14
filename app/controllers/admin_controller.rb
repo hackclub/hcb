@@ -10,28 +10,9 @@ class AdminController < Admin::BaseController
     # /admin used to redirect here; keep that for admins without the redesign.
     return redirect_to events_admin_index_path unless admin_sidebar_layout?
 
-    today = Date.current
-    start_date = today - 29.days
-    days = (start_date..today).to_a
-
-    # One pass over the month for both series, cached briefly: this page is every
-    # admin's landing page, and the stats scope joins through to event plans.
-    by_day = Rails.cache.fetch("admin/index/daily_totals/#{today.iso8601}", expires_in: 10.minutes) do
-      CanonicalTransaction.included_in_stats
-                          .where(date: start_date..today)
-                          .group("canonical_transactions.date")
-                          .pluck(
-                            Arel.sql("canonical_transactions.date"),
-                            Arel.sql("COALESCE(SUM(canonical_transactions.amount_cents) FILTER (WHERE canonical_transactions.amount_cents > 0), 0)"),
-                            Arel.sql("COALESCE(SUM(canonical_transactions.amount_cents) FILTER (WHERE canonical_transactions.amount_cents < 0), 0)")
-                          )
-                          .to_h { |date, raised, spent| [date, [raised, spent]] }
-    end
-
-    # Amounts are signed (incoming positive, outgoing negative); expose spending
-    # as a positive magnitude for display, matching Event#total_spent_cents.
-    @raised_series = days.map { |date| { date: date.iso8601, value: by_day.dig(date, 0).to_i } }
-    @spent_series = days.map { |date| { date: date.iso8601, value: by_day.dig(date, 1).to_i.abs } }
+    totals = CanonicalTransactionService::Stats::DailyTotals.new(days: 30).run
+    @raised_series = totals[:raised]
+    @spent_series = totals[:spent]
 
     @raised_total = @raised_series.sum { |point| point[:value] }
     @spent_total = @spent_series.sum { |point| point[:value] }
@@ -97,6 +78,7 @@ class AdminController < Admin::BaseController
     # other
     @canonical_pending_transactions = CanonicalPendingTransaction.unmapped.where(amount_cents: @canonical_transaction.amount_cents)
     @ahoy_events = Ahoy::Event.where("name in (?) and (properties->'canonical_transaction'->>'id')::int = ?", [::SystemEventService::Write::SettledTransactionMapped::NAME, ::SystemEventService::Write::SettledTransactionCreated::NAME], @canonical_transaction.id).order("time desc")
+    @sent_wise_transfers = WiseTransfer.sent # for the Wise transfer mapping dropdown
 
     if @canonical_transaction.memo.include?("WISE INC") || @canonical_transaction.memo.include?("WISE LTD") || @canonical_transaction.memo.include?("WISE US")
       potential_wise_transfers = WiseTransfer.sent.where(usd_amount_cents: -@canonical_transaction.amount_cents)
@@ -225,9 +207,9 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::ToggleApproved.new(@event).run
 
-    redirect_to event_process_return_path, flash: { success: "Successfully marked as #{state}" }
+    redirect_after_review event_process_admin_path(@event), flash: { success: "Successfully marked as #{state}" }
   rescue => e
-    redirect_to event_process_return_path, flash: { error: e.message }
+    redirect_after_review event_process_admin_path(@event), flash: { error: e.message }
   end
 
   def event_reject
@@ -235,9 +217,9 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::Reject.new(@event).run
 
-    redirect_to event_process_return_path, flash: { success: "Event has been #{state}" }
+    redirect_after_review event_process_admin_path(@event), flash: { success: "Event has been #{state}" }
   rescue => e
-    redirect_to event_process_return_path, flash: { error: e.message }
+    redirect_after_review event_process_admin_path(@event), flash: { error: e.message }
   end
 
   def bank_fees
@@ -564,8 +546,7 @@ class AdminController < Admin::BaseController
     @per = safe_per(20)
     @q = params[:q].presence
     @pending = params[:pending] == "1" ? true : nil
-    @start_date = params[:start_date].presence
-    @end_date = params[:end_date].presence
+    @start_date, @end_date = filter_date_range
     @exclude_reimbursements = params[:exclude_reimbursements] == "1" ? true : nil
 
     @event_id = params[:event_id].presence
@@ -598,25 +579,15 @@ class AdminController < Admin::BaseController
     relation = relation.pending if @pending
     relation = relation.where.missing(:reimbursement_payout_holding) if @exclude_reimbursements
 
-    begin
-      if @start_date.present?
-        start_date = Date.strptime(@start_date, "%Y-%m-%d")
-        relation = relation.where("ach_transfers.created_at >= ?", start_date.beginning_of_day)
-      end
-      if @end_date.present?
-        end_date = Date.strptime(@end_date, "%Y-%m-%d")
-        relation = relation.where("ach_transfers.created_at <= ?", end_date.end_of_day)
-      end
-    rescue Date::Error
-      flash.now[:error] = "Invalid date."
-      @start_date = @end_date = nil
-    end
+    relation = relation.where("ach_transfers.created_at >= ?", @start_date.beginning_of_day) if @start_date
+    relation = relation.where("ach_transfers.created_at <= ?", @end_date.end_of_day) if @end_date
 
     @count = relation.count
     @ach_transfers = relation.page(@page).per(@per).order(
       Arel.sql("ach_transfers.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
+    @hcb_codes = admin_popover_hcb_codes(@ach_transfers, &:hcb_code)
 
   end
 
@@ -796,8 +767,7 @@ class AdminController < Admin::BaseController
     @per = safe_per(20)
     @q = params[:q].presence
     @in_transit = params[:in_transit] == "1" ? true : nil
-    @start_date = params[:start_date].presence
-    @end_date = params[:end_date].presence
+    @start_date, @end_date = filter_date_range
 
     @event_id = params[:event_id].presence
 
@@ -828,25 +798,15 @@ class AdminController < Admin::BaseController
 
     relation = relation.in_transit if @in_transit
 
-    begin
-      if @start_date.present?
-        start_date = Date.strptime(@start_date, "%Y-%m-%d")
-        relation = relation.where("checks.created_at >= ?", start_date.beginning_of_day)
-      end
-      if @end_date.present?
-        end_date = Date.strptime(@end_date, "%Y-%m-%d")
-        relation = relation.where("checks.created_at <= ?", end_date.end_of_day)
-      end
-    rescue Date::Error
-      flash.now[:error] = "Invalid date."
-      @start_date = @end_date = nil
-    end
+    relation = relation.where("checks.created_at >= ?", @start_date.beginning_of_day) if @start_date
+    relation = relation.where("checks.created_at <= ?", @end_date.end_of_day) if @end_date
 
     @count = relation.count
     @checks = relation.includes(:event).page(@page).per(@per).order(
       Arel.sql("aasm_state = 'pending' DESC"),
       "created_at desc"
     )
+    @hcb_codes = admin_popover_hcb_codes(@checks, &:hcb_code)
 
   end
 
@@ -905,8 +865,7 @@ class AdminController < Admin::BaseController
     @page = params[:page] || 1
     @per = safe_per(20)
     @q = params[:q].presence
-    @start_date = params[:start_date].presence
-    @end_date = params[:end_date].presence
+    @start_date, @end_date = filter_date_range
     @exclude_reimbursements = params[:exclude_reimbursements] == "1" ? true : nil
 
     @event = Event.find_by(id: params[:event_id]) if params[:event_id].present?
@@ -918,19 +877,8 @@ class AdminController < Admin::BaseController
     @wires = @wires.where(event_id: @event.id) if @event
     @wires = @wires.where.missing(:reimbursement_payout_holding) if @exclude_reimbursements
 
-    begin
-      if @start_date.present?
-        start_date = Date.strptime(@start_date, "%Y-%m-%d")
-        @wires = @wires.where("wires.created_at >= ?", start_date.beginning_of_day)
-      end
-      if @end_date.present?
-        end_date = Date.strptime(@end_date, "%Y-%m-%d")
-        @wires = @wires.where("wires.created_at <= ?", end_date.end_of_day)
-      end
-    rescue Date::Error
-      flash.now[:error] = "Invalid date."
-      @start_date = @end_date = nil
-    end
+    @wires = @wires.where("wires.created_at >= ?", @start_date.beginning_of_day) if @start_date
+    @wires = @wires.where("wires.created_at <= ?", @end_date.end_of_day) if @end_date
 
     @wires = @wires.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("wires.aasm_state = 'pending' DESC"),
@@ -945,8 +893,7 @@ class AdminController < Admin::BaseController
     @q = params[:q].presence
     @event_id = params[:event_id].presence
     @status = WiseTransfer.aasm.states.collect(&:name).include?(params[:status]&.to_sym) ? params[:status] : nil
-    @start_date = params[:start_date].presence
-    @end_date = params[:end_date].presence
+    @start_date, @end_date = filter_date_range
     @exclude_reimbursements = params[:exclude_reimbursements] == "1" ? true : nil
 
     @event = Event.find_by(id: params[:event_id]) if params[:event_id].present?
@@ -959,19 +906,8 @@ class AdminController < Admin::BaseController
     @wise_transfers = @wise_transfers.where(aasm_state: @status) if @status
     @wise_transfers = @wise_transfers.where.missing(:reimbursement_payout_holding) if @exclude_reimbursements
 
-    begin
-      if @start_date.present?
-        start_date = Date.strptime(@start_date, "%Y-%m-%d")
-        @wise_transfers = @wise_transfers.where("wise_transfers.created_at >= ?", start_date.beginning_of_day)
-      end
-      if @end_date.present?
-        end_date = Date.strptime(@end_date, "%Y-%m-%d")
-        @wise_transfers = @wise_transfers.where("wise_transfers.created_at <= ?", end_date.end_of_day)
-      end
-    rescue Date::Error
-      flash.now[:error] = "Invalid date."
-      @start_date = @end_date = nil
-    end
+    @wise_transfers = @wise_transfers.where("wise_transfers.created_at >= ?", @start_date.beginning_of_day) if @start_date
+    @wise_transfers = @wise_transfers.where("wise_transfers.created_at <= ?", @end_date.end_of_day) if @end_date
 
     @wise_transfers = @wise_transfers.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("wise_transfers.aasm_state = 'pending' DESC"),
@@ -1079,6 +1015,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
     @donations = relation.page(@page).per(@per).order("created_at desc")
+    @hcb_codes = admin_popover_hcb_codes(@donations, &:hcb_code)
 
   end
 
@@ -1121,8 +1058,7 @@ class AdminController < Admin::BaseController
     @reviewing = params[:reviewing] == "1" ? true : nil
     @pending = params[:pending] == "1" ? true : nil
     @processing = params[:processing] == "1" ? true : nil
-    @start_date = params[:start_date].presence
-    @end_date = params[:end_date].presence
+    @start_date, @end_date = filter_date_range
 
     @event_id = params[:event_id].presence
 
@@ -1147,25 +1083,15 @@ class AdminController < Admin::BaseController
     relation = relation.pending if @pending
     relation = relation.reviewing if @reviewing
     relation = relation.processing if @processing
-    begin
-      if @start_date.present?
-        start_date = Date.strptime(@start_date, "%Y-%m-%d")
-        relation = relation.where("disbursements.created_at >= ?", start_date.beginning_of_day)
-      end
-      if @end_date.present?
-        end_date = Date.strptime(@end_date, "%Y-%m-%d")
-        relation = relation.where("disbursements.created_at <= ?", end_date.end_of_day)
-      end
-    rescue Date::Error
-      flash.now[:error] = "Invalid date."
-      @start_date = @end_date = nil
-    end
+    relation = relation.where("disbursements.created_at >= ?", @start_date.beginning_of_day) if @start_date
+    relation = relation.where("disbursements.created_at <= ?", @end_date.end_of_day) if @end_date
 
     @count = relation.count
     @disbursements = relation.page(@page).per(@per).order(
       Arel.sql("aasm_state = 'reviewing' DESC"),
       "created_at desc"
     )
+    @hcb_codes = admin_popover_hcb_codes(@disbursements, &:outgoing_hcb_code)
 
   end
 
@@ -1179,8 +1105,7 @@ class AdminController < Admin::BaseController
     @per = safe_per(20)
     @q = @params[:q].presence
     @has_receipt = @params[:has_receipt]
-    @start_date = @params[:start_date].presence
-    @end_date = @params[:end_date].presence
+    @start_date, @end_date = filter_date_range
 
     relation = HcbCode
 
@@ -1189,12 +1114,8 @@ class AdminController < Admin::BaseController
     relation = relation.has_receipt_or_marked_no_or_lost if @has_receipt == "yes"
     relation = relation.lost_receipt if @has_receipt == "lost"
 
-    begin
-      relation = relation.where("hcb_codes.created_at >= ?", Date.strptime(@start_date, "%Y-%m-%d").beginning_of_day) if @start_date.present?
-      relation = relation.where("hcb_codes.created_at <= ?", Date.strptime(@end_date, "%Y-%m-%d").end_of_day) if @end_date.present?
-    rescue Date::Error
-      flash[:error] = "Invalid date."
-    end
+    relation = relation.where("hcb_codes.created_at >= ?", @start_date.beginning_of_day) if @start_date
+    relation = relation.where("hcb_codes.created_at <= ?", @end_date.end_of_day) if @end_date
 
     @count = relation.count
     @hcb_codes = relation.order("hcb_codes.created_at desc")
@@ -1257,6 +1178,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
     @invoices = relation.includes(:event, :sponsor).page(@page).per(@per).order(created_at: :desc)
+    @hcb_codes = admin_popover_hcb_codes(@invoices, &:hcb_code)
 
   end
 
@@ -1623,6 +1545,8 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
     @account_numbers = relation.page(@page).per(@per).order("events.id desc")
+    # Including deleted organizations, which `includes(:event)` leaves out.
+    @events_by_id = Event.with_deleted.where(id: @account_numbers.map(&:event_id)).index_by(&:id) if admin_sidebar_layout?
 
   end
 
@@ -1725,10 +1649,16 @@ class AdminController < Admin::BaseController
   end
 
   def active_teenagers_leaderboard
+    return unless admin_sidebar_layout?
+
+    @leaderboard = User.admin.map { |user| [user, user.managed_active_teenagers_count] }.sort_by { |_, count| -count }
   end
 
   def new_teenagers_leaderboard
     @link_creators = User.where(id: Referral::Link.select(:creator_id).map(&:creator_id).uniq).includes(:referral_links)
+    return unless admin_sidebar_layout?
+
+    @leaderboard = @link_creators.map { |user| [user, user.new_teenagers_from_referrals_count] }.sort_by { |_, count| -count }
   end
 
   def contracts
@@ -1750,12 +1680,21 @@ class AdminController < Admin::BaseController
 
   private
 
-  # Sends the admin back to the organizations table they reviewed from, filters
-  # intact. ApplicationController has already reduced return_to to a same-host
-  # URL (or nil), so anything else falls back to the process page. Only the
-  # redesign sends return_to.
-  def event_process_return_path
-    (url_from(params[:return_to]) if admin_sidebar_layout?) || event_process_admin_path(@event)
+  # The filter bar's date range as Dates, nil where a date was left blank. An
+  # unparseable date (a hand-edited URL) drops the whole range.
+  def filter_date_range
+    [params[:start_date], params[:end_date]].map { |date| Date.strptime(date, "%Y-%m-%d") if date.is_a?(String) && date.present? }
+  rescue Date::Error
+    flash.now[:error] = "Invalid date."
+    [nil, nil]
+  end
+
+  # The page's HcbCodes in one query, for `admin_popover_data_for(record,
+  # hcb_codes: @hcb_codes)`. Only the sidebar tables show popovers.
+  def admin_popover_hcb_codes(records, &code)
+    return {} unless admin_sidebar_layout?
+
+    HcbCode.where(hcb_code: records.map(&code)).index_by(&:hcb_code)
   end
 
   def cache_event_metric(metric_name, &block)
@@ -1791,6 +1730,14 @@ class AdminController < Admin::BaseController
     end
     @activity_since_date = params[:activity_since]
     @sort_by = params[:sort_by].presence || "date_desc"
+    # The values admin/filters/_events shows, so the partial doesn't read the ivars.
+    @event_filters = {
+      transparent: @transparent, omitted: @omitted, demo_mode: @demo_mode, active: @active, hidden: @hidden,
+      funded: @funded, organized_by: @organized_by, country: @country, point_of_contact: @point_of_contact,
+      activity_since: @activity_since_date, plan: @plan, tagged_with: @tagged_with, risk_level: @risk_level,
+      sort_by: @sort_by, pending: @pending, unapproved: @unapproved, approved: @approved, rejected: @rejected,
+      engaged: @engaged,
+    }
 
     relation = events
 
