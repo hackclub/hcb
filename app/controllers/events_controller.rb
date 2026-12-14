@@ -61,7 +61,7 @@ class EventsController < ApplicationController
   def show
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -181,7 +181,7 @@ class EventsController < ApplicationController
 
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -194,7 +194,7 @@ class EventsController < ApplicationController
   def transactions_list
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -1431,7 +1431,7 @@ class EventsController < ApplicationController
     # balance is computed over the whole ledger, not the filtered page.
     @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
     @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     return head :not_found
   end
 
