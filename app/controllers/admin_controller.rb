@@ -103,6 +103,8 @@ class AdminController < Admin::BaseController
 
   def event_process
     @event = Event.friendly.find(params[:id])
+
+    render_process_screen
   end
 
   def event_new
@@ -191,9 +193,9 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::ToggleApproved.new(@event).run
 
-    redirect_to event_process_admin_path(@event), flash: { success: "Successfully marked as #{state}" }
+    redirect_after_review event_process_admin_path(@event), flash: { success: "Successfully marked as #{state}" }
   rescue => e
-    redirect_to event_process_admin_path(@event), flash: { error: e.message }
+    redirect_after_review event_process_admin_path(@event), flash: { error: e.message }
   end
 
   def event_reject
@@ -201,9 +203,9 @@ class AdminController < Admin::BaseController
 
     state = ::EventService::Reject.new(@event).run
 
-    redirect_to event_process_admin_path(@event), flash: { success: "Event has been #{state}" }
+    redirect_after_review event_process_admin_path(@event), flash: { success: "Event has been #{state}" }
   rescue => e
-    redirect_to event_process_admin_path(@event), flash: { error: e.message }
+    redirect_after_review event_process_admin_path(@event), flash: { error: e.message }
   end
 
   def bank_fees
