@@ -1691,10 +1691,16 @@ class AdminController < Admin::BaseController
   end
 
   def active_teenagers_leaderboard
+    return unless admin_sidebar_layout?
+
+    @leaderboard = User.admin.map { |user| [user, user.managed_active_teenagers_count] }.sort_by { |_, count| -count }
   end
 
   def new_teenagers_leaderboard
     @link_creators = User.where(id: Referral::Link.select(:creator_id).map(&:creator_id).uniq).includes(:referral_links)
+    return unless admin_sidebar_layout?
+
+    @leaderboard = @link_creators.map { |user| [user, user.new_teenagers_from_referrals_count] }.sort_by { |_, count| -count }
   end
 
   def contracts
@@ -1749,6 +1755,14 @@ class AdminController < Admin::BaseController
     end
     @activity_since_date = params[:activity_since]
     @sort_by = params[:sort_by].presence || "date_desc"
+    # The values admin/filters/_events shows, so the partial doesn't read the ivars.
+    @event_filters = {
+      transparent: @transparent, omitted: @omitted, demo_mode: @demo_mode, active: @active, hidden: @hidden,
+      funded: @funded, organized_by: @organized_by, country: @country, point_of_contact: @point_of_contact,
+      activity_since: @activity_since_date, plan: @plan, tagged_with: @tagged_with, risk_level: @risk_level,
+      sort_by: @sort_by, pending: @pending, unapproved: @unapproved, approved: @approved, rejected: @rejected,
+      engaged: @engaged,
+    }
 
     relation = events
 
