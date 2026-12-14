@@ -88,20 +88,50 @@ RSpec.describe Admin::SidebarNav do
         instance = described_class.new(
           name: "Dinosaurs",
           items: [
-            Admin::Nav::Item.new(name: "Orpheus", path: "/", count: ->{ 11 }),
-            Admin::Nav::Item.new(name: "Littlefoot", path: "/", count: ->{ 22 }),
-            Admin::Nav::Item.new(name: "Barney", path: "/")
+            Admin::SidebarNav::Item.new(name: "Orpheus", path: "/", count: ->{ 11 }),
+            Admin::SidebarNav::Item.new(name: "Littlefoot", path: "/", count: ->{ 22 }),
+            Admin::SidebarNav::Item.new(name: "Barney", path: "/")
           ]
         )
 
         expect(instance.task_sum).to eq(33)
       end
 
+      it "leaves totals, which aren't tasks, out of the sum" do
+        instance = described_class.new(
+          name: "Dinosaurs",
+          items: [
+            Admin::SidebarNav::Item.new(name: "Orpheus", path: "/", count: ->{ 11 }),
+            Admin::SidebarNav::Item.new(name: "Barney", path: "/", total: ->{ 400 })
+          ]
+        )
+
+        expect(instance.task_sum).to eq(11)
+      end
+
+      it "caches totals across page loads, but not task counts" do
+        cache = ActiveSupport::Cache::MemoryStore.new
+        allow(Rails).to receive(:cache).and_return(cache)
+        totals = 0
+        counts = 0
+        build = -> {
+          [
+            Admin::SidebarNav::Item.new(name: "Barney", path: "/barney", total: -> { totals += 1 }),
+            Admin::SidebarNav::Item.new(name: "Orpheus", path: "/orpheus", count: -> { counts += 1 })
+          ]
+        }
+
+        2.times { build.call.each { |item| [item.total, item.count] } }
+
+        expect(totals).to eq(1)
+        expect(counts).to eq(2)
+      end
+
       it "returns zero when no items have task counts" do
         instance = described_class.new(
           name: "Dinosaurs",
           items: [
-            Admin::Nav::Item.new(name: "Barney", path: "/")
+            Admin::SidebarNav::Item.new(name: "Barney", path: "/")
           ]
         )
 
@@ -149,6 +179,19 @@ RSpec.describe Admin::SidebarNav do
       expect(counted).to include("ACH Transfers", "Wires", "Checks")
     end
 
+    it "keeps the counts the old admin tools cards showed" do
+      items = described_class.new(page_title: nil).sections.flat_map(&:items).index_by(&:name)
+
+      expect(items.values_at("OPDRs", "HCB Fees", "Bank Accounts", "Raw Transactions")).to all(be_task_count)
+      expect(items.values_at("Pending Ledger", "Recurring Donations", "Organizations", "Emails", "Contracts", "Account Numbers")).to all(be_total)
+    end
+
+    it "highlights OPDRs on a deletion request" do
+      nav = described_class.new(page_title: "Deletion request")
+
+      expect(nav.sections.flat_map(&:items).find(&:active?)&.name).to eq("OPDRs")
+    end
+
     it "highlights leaderboards by their full page title" do
       %w[Active New].each do |kind|
         nav = described_class.new(page_title: "#{kind} Teenagers Leaderboard")
@@ -156,6 +199,15 @@ RSpec.describe Admin::SidebarNav do
         expect(nav.active_section&.name).to eq("Leaderboards")
         expect(nav.sections.flat_map(&:items).select(&:active?).map(&:name)).to eq(["#{kind} Teenagers"])
       end
+    end
+  end
+
+  describe "#pinnable_items" do
+    it "gives every sidebar link its own pin id" do
+      pin_ids = described_class.new(page_title: "").pinnable_items.map(&:pin_id)
+
+      expect(pin_ids).to include("card-ledger", "card-feature-flags", "card-receipts")
+      expect(pin_ids).to eq(pin_ids.uniq)
     end
   end
 end
