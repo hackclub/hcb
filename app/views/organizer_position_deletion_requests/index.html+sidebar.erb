@@ -22,7 +22,7 @@
         <td><%= user_mention opdr.organizer_position.user %></td>
         <td><%= opdr.assignee.present? ? user_mention(opdr.assignee) : "None" %></td>
         <td><%= admin_status_badge(opdr.status, opdr.status_badge_type) %></td>
-        <td><%= link_to (opdr.under_review? || opdr.assigned? ? "Process" : "View"), opdr, class: "btn btn-small" %></td>
+        <td><%= link_to (opdr.pending? ? "Process" : "View"), opdr, class: "btn btn-small", data: organizer_position_deletion_request_popover_data(opdr) %></td>
       </tr>
     <% end %>
   </tbody>

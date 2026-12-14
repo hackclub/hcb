@@ -207,7 +207,18 @@ $admin-row-shades: (
     }
   }
 
-  // Pinned actions column.
+  // An actions column with nothing in any row is hidden, rather than pinned
+  // over the table for nothing.
+  .table--sticky-actions:not(
+    :has(> tbody > tr > td:last-child:not([colspan]) > *)
+  ) {
+    > thead > tr > th:last-child,
+    > tbody > tr > td:last-child:not([colspan]) {
+      display: none;
+    }
+  }
+
+  // Pinned actions column (hidden above when no row has an action).
   .table--sticky-actions {
     > thead > tr > th:last-child,
     > tbody > tr > td:last-child:not([colspan]) {

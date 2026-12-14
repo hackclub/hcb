@@ -115,7 +115,10 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   end
 
   def opdr_layout
-    action_name.in?(ADMIN_SHELL_ACTIONS) && admin_redesign? ? "admin" : "application"
+    return "application" unless action_name.in?(ADMIN_SHELL_ACTIONS) && admin_redesign?
+
+    # A request opened in the OPDR table's popover only needs its frame.
+    action_name == "show" && turbo_frame_request? ? false : "admin"
   end
 
   def set_admin_sidebar_variant

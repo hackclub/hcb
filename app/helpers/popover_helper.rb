@@ -198,6 +198,44 @@ module PopoverHelper
     )
   end
 
+  # A week's ledger audit, from the audits table. Its frame walks through the
+  # audit's pending tasks, one after another, without leaving the popover.
+  def ledger_audit_popover_data(ledger_audit)
+    path = admin_ledger_audit_path(ledger_audit)
+    popover_data(
+      title: "Ledger audit · #{ledger_audit.week_label}",
+      src: path,
+      frame_id: dom_id(ledger_audit),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  def organizer_position_deletion_request_popover_data(opdr)
+    path = organizer_position_deletion_request_path(opdr)
+    popover_data(
+      title: "Deletion request ##{opdr.id}",
+      subtitle: opdr.event.name,
+      subtitle_url: event_path(opdr.event),
+      src: path,
+      frame_id: dom_id(opdr),
+      state_url: path,
+      external_link: path
+    )
+  end
+
+  # A shared document, from the common documents grid.
+  def common_document_popover_data(document)
+    popover_data(
+      title: document.name,
+      src: document_path(document, frame: true),
+      frame_id: dom_id(document),
+      state_url: document_path(document),
+      external_link: document_path(document)
+    )
+  end
+
   def legal_entity_popover_data(legal_entity)
     popover_data(
       title: "Payment information for #{legal_entity.name.presence || legal_entity.display_name}",

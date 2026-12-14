@@ -24,11 +24,7 @@
       <section class="card flex flex-col gap-3.5 overflow-visible">
         <h3 class="eyebrow m-0">Document</h3>
 
-        <div class="details m-0">
-          <%= render "admin/review_fact", label: "Added by", value: user_mention(@document.user) %>
-          <%= render "admin/review_fact", label: "Category", value: @document.category.humanize %>
-          <%= render "admin/review_fact", label: "Added", value: format_datetime(@document.created_at) %>
-        </div>
+        <%= render "documents/admin_facts", document: @document %>
       </section>
 
       <% if @downloads.any? %>
@@ -36,14 +32,7 @@
           <section class="card flex flex-col gap-3.5 overflow-visible">
             <h3 class="eyebrow m-0">Download history</h3>
 
-            <ul class="list-reset m-0 flex flex-col gap-2 text-sm">
-              <% @downloads.each do |download| %>
-                <li class="flex items-center justify-between gap-2">
-                  <%= user_mention download.user %>
-                  <span class="muted"><%= format_datetime download.created_at %></span>
-                </li>
-              <% end %>
-            </ul>
+            <%= render "documents/download_list", downloads: @downloads %>
 
             <%= paginate @downloads %>
           </section>

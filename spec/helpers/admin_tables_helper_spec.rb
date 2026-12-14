@@ -19,6 +19,19 @@ RSpec.describe AdminTablesHelper, type: :helper do
 
       expect(link).to include('class="pop ')
       expect(link).to include('aria-label="View"')
+      expect(link).to include('target="_blank"')
+    end
+  end
+
+  describe "#admin_view_icon" do
+    it "is the View pop icon, opening in a new tab" do
+      icon = helper.admin_view_icon("/x", data: { modal: "shared_popover" })
+
+      expect(icon).to include('href="/x"')
+      expect(icon).to include('class="pop ')
+      expect(icon).to include('aria-label="View"')
+      expect(icon).to include('target="_blank"')
+      expect(icon).to include('data-modal="shared_popover"')
     end
   end
 

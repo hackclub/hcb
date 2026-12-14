@@ -32,7 +32,7 @@
         <td><%= card.name %></td>
         <td><%= admin_status_badge(card.status_text, card.status_badge_type) %></td>
         <td><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
-        <td><%= pop_icon_to "external", card, "aria-label": "View", data: admin_popover_data_for(card) %></td>
+        <td><%= admin_view_icon card, data: admin_popover_data_for(card) %></td>
       </tr>
     <% end %>
   </tbody>

@@ -43,7 +43,7 @@
           <%= admin_overdue_badge if check.pending_expired? %>
         </td>
         <td>
-          <%= pop_icon_to "external", check_path(check), "aria-label": "View", data: admin_popover_data_for(check, hcb_codes: @hcb_codes) %>
+          <%= admin_view_icon check_path(check), data: admin_popover_data_for(check, hcb_codes: @hcb_codes) %>
         </td>
       </tr>
     <% end %>
