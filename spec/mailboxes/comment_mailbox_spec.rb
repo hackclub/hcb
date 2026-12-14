@@ -53,6 +53,6 @@ RSpec.describe CommentMailbox, type: :mailbox do
       m.body "hello"
     end
 
-    expect { expect(process(mail)).to have_bounced }.not_to change { commentable.comments.count }
+    expect { expect(process(mail)).to have_bounced }.not_to(change { commentable.comments.count })
   end
 end
