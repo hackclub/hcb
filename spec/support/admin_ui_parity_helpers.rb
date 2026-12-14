@@ -46,6 +46,13 @@ module AdminUiParityHelpers
     matches.flat_map(&:last).uniq.sort
   end
 
+  # The layout titles the page with an h2; a screen must not add its own h1.
+  def expect_one_page_heading(text)
+    headings = page.css("#main h1, #main h2").map { |h| h.text.squish }
+    expect(headings).to include(text)
+    expect(page.css("#main h1")).to be_empty
+  end
+
   def filter_form(action)
     page.css("form").find { |f| f["action"] == action && f["method"].to_s.downcase == "get" } ||
       raise("no GET filter form for #{action}")

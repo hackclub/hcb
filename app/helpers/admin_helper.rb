@@ -72,80 +72,48 @@ module AdminHelper
     @admin_pinned_ids ||= cookies[:admin_pins].to_s.split(",").uniq
   end
 
-  # The pinned cards, in the order they were pinned.
-  def admin_pinned_cards(nav = Admin::Nav.new(page_title: nil))
-    return [] if admin_pinned_ids.empty?
+  # The pinned cards, in the order they were pinned. Defaults to the pins
+  # cookie's ids; the pinned_cards action passes the ids the page asked for.
+  def admin_pinned_cards(ids = admin_pinned_ids)
+    ids = ids.uniq
+    return [] if ids.empty?
 
-    cards = admin_pinnable_cards(nav)
-    admin_pinned_ids.filter_map { |id| cards[id] }
+    cards = admin_pinnable_cards
+    ids.filter_map { |id| cards[id] }
   end
 
-  # A tool from admin_extra_tool_sections as a link in a collapsed sidebar
-  # section. Its badge loads lazily, so it only runs once the section opens.
-  def admin_sidebar_tool_link(card)
-    badge = if card[:async_badge].present?
-              turbo_frame_tag card[:async_badge], src: admin_task_size_path(task_name: card[:async_badge]), loading: :lazy, class: "ml-auto" do
-                badge_for "⏳", class: "bg-muted h-fit"
-              end
-            end
-
-    link_to card[:path], class: "dock__item group" do
-      safe_join([
-        content_tag(:span, card[:name], class: "dock__item-label flex-grow"),
-        admin_pin_icon(card[:id], size: 20, class: "dock__pin shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"),
-        badge
-      ].compact)
-    end
-  end
-
-  # A row in the admin homepage's Pinned card: the link's icon, its name, and
-  # its count, badged like the sidebar's. The pin replaces the badge on hover, to unpin.
-  def admin_pinned_tile(card)
+  # The badge on a pinned tile (admin/index/_pinned_tile): the card's count,
+  # badged like the sidebar's, or its async badge.
+  def admin_pinned_tile_badge(card)
     count = card[:badge].respond_to?(:call) ? card[:badge].call : card[:badge]
-    badge = if !count.nil?
-              badge_for count, class: "h-fit shrink-0 #{card[:subtle_badge] || count == 0 ? "bg-muted" : "bg-success"}"
-            elsif card[:async_badge].present?
-              turbo_frame_tag card[:async_badge], src: admin_task_size_path(task_name: card[:async_badge]), class: "shrink-0" do
-                badge_for "⏳", class: "bg-muted h-fit"
-              end
-            end
-
-    content_tag(:div, id: "pinned-#{card[:id]}", class: "group") do
-      link_to card[:path], class: "link-reset flex items-center gap-3 p-2 rounded-lg transition-colors hover:text-inherit focus-visible:text-inherit hover:bg-black/5 dark:hover:bg-white/5 focus-visible:bg-black/5 dark:focus-visible:bg-white/5" do
-        safe_join([
-          content_tag(:span, inline_icon(card[:icon] || "link", size: 28, style: "padding: 0"),
-                      class: "flex items-center justify-center shrink-0 w-10 h-10 rounded-lg bg-gray-100 dark:bg-neutral-700 text-muted"),
-          content_tag(:span, card[:name], class: "flex-1 min-w-0 truncate font-medium"),
-          # On hover the pin takes the badge's place, so it needs no space of its own.
-          content_tag(:span, class: "relative shrink-0 flex items-center justify-end min-w-5 h-6") do
-            safe_join([
-              (content_tag(:span, badge, class: "flex transition-opacity group-hover:opacity-0 group-focus-within:opacity-0") if badge),
-              content_tag(:span, admin_pin_icon(card[:id], size: 20),
-                          class: "absolute right-0 top-1/2 -translate-y-1/2 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100")
-            ].compact)
-          end
-        ].compact)
+    if !count.nil?
+      badge_for count, class: "h-fit shrink-0 #{card[:subtle_badge] || count == 0 ? "bg-muted" : "bg-success"}"
+    elsif card[:async_badge].present?
+      turbo_frame_tag card[:async_badge], src: admin_task_size_path(task_name: card[:async_badge]), class: "shrink-0" do
+        badge_for "⏳", class: "bg-muted h-fit"
       end
     end
   end
 
-  # The pin toggle on admin sidebar links and tools. It sits inside
-  # the link, so its click is prevented from following it. Rendered in its
-  # current state, matching the admin-pins controller's renderPin.
+  # The pin toggle on admin sidebar links and admin tool cards. It sits inside
+  # the link, so its click (or Enter/Space, as it's focusable) is prevented from
+  # following it. The server renders its state in aria-pressed, which the
+  # admin-pins controller keeps up to date; .admin-pin styles both states.
   def admin_pin_icon(id, **options)
-    pinned = admin_pinned_ids.include?(id)
-    classes = options.delete(:class).to_s.split
-    classes = classes.map { |klass| klass == "opacity-0" ? "opacity-100" : klass } if pinned
-    style = ["fill: currentColor", options.delete(:style)].compact.join("; ")
-
-    inline_icon("pin", size: 24, **options,
-                       class: classes.join(" "),
-                       color: pinned ? "orange" : "var(--muted)",
-                       style:,
+    inline_icon("pin", size: 24, **options.except(:class),
+                       class: class_names("admin-pin", options[:class]),
+                       tabindex: 0,
+                       role: "button",
+                       "aria-pressed" => admin_pinned_ids.include?(id).to_s,
+                       # A string key, as inline_icon only skips aria-hidden for one.
+                       "aria-label" => "Pin to the admin homepage",
                        "data-admin-pins-target": "pin",
                        "data-admin-pins-id-param": id,
-                       "data-action": "click->admin-pins#pin:prevent:stop",
-                       role: "button",
-                       "aria-label": pinned ? "Unpin from the admin homepage" : "Pin to the admin homepage")
+                       "data-action": "click->admin-pins#pin:prevent:stop keydown.enter->admin-pins#pin:prevent:stop keydown.space->admin-pins#pin:prevent:stop")
+  end
+
+  # The pin toggle on an admin sidebar link, shown on the link's hover or focus.
+  def admin_sidebar_pin_icon(id)
+    admin_pin_icon(id, size: 20, class: "shrink-0 transition-opacity opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")
   end
 end

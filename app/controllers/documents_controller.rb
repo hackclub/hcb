@@ -31,8 +31,8 @@ class DocumentsController < ApplicationController
     @document = Document.new(event: @event.presence)
     authorize @document
 
-    # Also loaded into the modal on the common documents list, which only needs the form's frame
-    render :admin_new, layout: (turbo_frame_request? ? false : "admin") if @document.common?
+    # Also loaded into the modal on the common documents list, which takes the form's frame from the page
+    render :admin_new, layout: "admin" if @document.common?
   end
 
   def create

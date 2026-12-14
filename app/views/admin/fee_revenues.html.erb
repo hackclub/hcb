@@ -1,13 +1,21 @@
 <% title "Fee Revenues" %>
 
-<div class="mb3">
-  <h3>Uncharged Fee Balance: <%= render_money @total_pending_fees %></h3>
+<% content_for(:admin_actions) do %>
+  <span class="badge bg-muted ml-0 text-base">Uncharged fee balance: <%= render_money @total_pending_fees %></span>
+<% end %>
 
-  <details>
-    <summary>View breakdown by organization (<%= @uncharged_fees_events.count %> organizations)</summary>
+<details class="card group">
+  <summary class="flex items-center gap-3 list-none [&::-webkit-details-marker]:hidden">
+    <div class="flex-1 min-w-0">
+      <div class="font-semibold">Uncharged fees by organization</div>
+      <div class="text-sm muted leading-snug"><%= pluralize(@uncharged_fees_events.count, "organization") %> with fees not yet charged.</div>
+    </div>
+    <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
+  </summary>
 
-    <div class="table-container">
-    <table class="mt2">
+  <div class="table-container mt-4">
+  <div class="table-scroll">
+    <table>
       <thead>
         <tr>
           <th>Organization</th>
@@ -23,11 +31,9 @@
         <% end %>
       </tbody>
     </table>
-    </div>
-  </details>
-</div>
-
-<hr class="mb3">
+  </div>
+  </div>
+</details>
 
 <div class="table-container">
 <div class="table-scroll">
@@ -59,11 +65,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @fee_revenues, entry_name: "fee revenues" %>
-  </div>
-  <%= paginate @fee_revenues %>
-</div>
+<%= render "admin/table_footer", collection: @fee_revenues, entry_name: "fee revenues" %>
 
 </div>

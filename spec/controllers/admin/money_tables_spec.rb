@@ -64,6 +64,54 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
+  describe "row popovers" do
+    # Each row's popover needs its HcbCode. The action loads the page's in one
+    # query, so the popover helper shouldn't query per row. (The table's other
+    # per-row lookups, like `pending_expired?`, predate the redesign.)
+    it "#disbursements doesn't look up an HCB code per row" do
+      create_list(:disbursement, 3).each { |disbursement| HcbCode.find_or_create_by!(hcb_code: disbursement.outgoing_hcb_code) }
+      helper_queries = 0
+      counter = lambda do |*, payload|
+        helper_queries += 1 if payload[:sql].include?('FROM "hcb_codes"') && caller.any? { |line| line.include?("app/helpers/popover_helper.rb") }
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get :disbursements }
+
+      expect(page.css("a[href^='/disbursements/'][data-popover-src]").size).to eq(3)
+      expect(helper_queries).to eq(0)
+    end
+  end
+
+  it "#account_numbers still lists an account number whose organization was deleted" do
+    event = create(:event, name: "Gone Club")
+    allow(ColumnService).to receive(:post).and_return({ "id" => "acno_1", "account_number" => "123456789012", "routing_number" => "121145349", "bic" => "CLNOUS66" })
+    Column::AccountNumber.create!(event:)
+    event.destroy!
+
+    get :account_numbers
+
+    expect(page.at_css("table tbody tr").text).to include("Gone Club", "(deleted)")
+  end
+
+  it "#stripe_card_personalization_designs puts \"New design\" in the page actions" do
+    get :stripe_card_personalization_designs
+
+    link = page.at_css("a[href='#{stripe_card_personalization_design_new_admin_index_path}']")
+    expect(link.text.squish).to eq("New design")
+    expect(link.ancestors("h2")).to be_empty
+  end
+
+  describe "pages without a filter form" do
+    it "#fee_revenues" do
+      create(:ledger_item, linked_object: create(:fee_revenue))
+
+      get :fee_revenues
+
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("table tbody tr")).to be_present
+    end
+  end
+
   describe "creation forms submit the params the controller reads" do
     it "card design upload is still multipart with the same params" do
       get :stripe_card_personalization_design_new
@@ -72,5 +120,44 @@ RSpec.describe AdminController, type: :controller do
       expect(form["enctype"]).to eq("multipart/form-data")
       expect(form_fields("post", stripe_card_personalization_design_create_admin_index_path)).to eq(%w[color logo name])
     end
+  end
+end
+
+RSpec.describe Admin::CheckDepositsController, type: :controller do
+  include SessionSupport
+  include AdminUiParityHelpers
+  render_views
+
+  let(:check_deposit) do
+    CheckDeposit.create!(
+      event: create(:event),
+      created_by: create(:user),
+      amount_cents: 25_00,
+      front: { io: file_fixture("receipt.png").open, filename: "front.png", content_type: "image/png" },
+      back: { io: file_fixture("receipt.png").open, filename: "back.png", content_type: "image/png" }
+    ).tap { |deposit| deposit.update!(status: :manual_submission_required) }
+  end
+
+  before do
+    admin = create(:user, :make_admin)
+    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+    create_session(admin, verified: true)
+  end
+
+  it "#index links a deposit awaiting manual submission to its process page" do
+    check_deposit
+
+    get :index
+
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css("a[href='#{admin_check_deposit_path(check_deposit)}']").text).to eq("Process")
+  end
+
+  it "#show submits and rejects with the params the controller reads" do
+    get :show, params: { id: check_deposit.id }
+
+    expect(response).to have_http_status(:ok)
+    expect(form_fields("post", submit_admin_check_deposit_path(check_deposit.id))).to eq(%w[column_id])
+    expect(form_fields("post", reject_admin_check_deposit_path(check_deposit.id))).to eq(%w[reason])
   end
 end

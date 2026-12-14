@@ -1,5 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 
+import { humanSize } from '../common/human_size'
+
 // The new document forms. Picking a file fills in the document's name, unless
 // it was typed by hand. The admin form (documents/_admin_form) also has a drop
 // zone, which shows the picked file and takes dropped ones.
@@ -58,6 +60,13 @@ export default class extends Controller {
     this.fileChanged()
   }
 
+  // The drop zone's "Remove" button clears the picked file.
+  remove(event) {
+    event.preventDefault()
+    this.fileTarget.value = ''
+    this.showFile(undefined)
+  }
+
   showFile(file) {
     if (!this.hasChosenTarget) return
 
@@ -67,12 +76,6 @@ export default class extends Controller {
     if (!file) return
 
     this.fileNameTarget.textContent = file.name
-    this.fileSizeTarget.textContent = this.formatSize(file.size)
-  }
-
-  formatSize(bytes) {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    this.fileSizeTarget.textContent = humanSize(file.size)
   }
 }

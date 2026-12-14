@@ -10,11 +10,21 @@ RSpec.describe AdminController, type: :controller do
   before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "the layout" do
-    it "links to Flipper and the receipts inbox" do
+    it "links to Flipper and the receipts inbox under Resources" do
       get :events
 
-      hrefs = page.css("a").map { |a| a["href"] }
-      expect(hrefs).to include(flipper_path, my_inbox_path)
+      group = page.css("#admin_nav_links > .dock").find { |dock| dock.at_css("[data-nav-group-header]")&.text == "Resources" }
+      # Direct links only: the tool sections below them are collapsible <details>.
+      resources = group.xpath("./a[contains(@class, 'dock__item')]").map { |a| [a["href"], a.at_css(".dock__item-label").text] }
+      expect(resources).to eq([[flipper_path, "Feature Flags"], [my_inbox_path, "Receipts"]])
+    end
+
+    it "loads application.js without the admin bundle, which repeats it" do
+      get :events
+
+      scripts = page.css("script[src]").map { |script| script["src"] }
+      expect(scripts).to include(a_string_matching(/\/application(-\h+)?\.js/))
+      expect(scripts).not_to include(a_string_matching(/\/admin(-\h+)?\.js/))
     end
 
     it "loads the nav for the current page title" do

@@ -1,9 +1,10 @@
 <% title "Card Designs" %>
 
-<h2 class="flex">
-  <span class="flex-grow">Common Designs</span>
-  <%= render "admin/form_modal_link", label: "New Design", title: "Create a card design", src: stripe_card_personalization_design_new_admin_index_path, frame_id: "stripe_card_personalization_design_new" %>
-</h2>
+<% content_for(:admin_actions) do %>
+  <%= render "admin/form_modal_link", label: "New design", title: "Create a card design", src: stripe_card_personalization_design_new_admin_index_path, frame_id: "stripe_card_personalization_design_new", klass: "btn bg-primary" %>
+<% end %>
+
+<h2>Common Designs</h2>
 
 <article class="mixed-grid grid--spacious mt2">
   <% @common_designs.each do |design| %>
@@ -17,7 +18,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: stripe_card_personalization_designs_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -80,11 +81,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @designs, entry_name: "event design" %>
-  </div>
-  <%= paginate @designs %>
-</div>
+<%= render "admin/table_footer", collection: @designs, entry_name: "event design" %>
 
 </div>

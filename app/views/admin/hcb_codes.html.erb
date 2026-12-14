@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: hcb_codes_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
     <%= render "admin/filters/export", export_count: @count, export_params: @params %>
   </div>
   <div class="filter-form__filters">
@@ -26,7 +26,6 @@
       <th>Canonical TXs</th>
       <th>Comments</th>
       <th>Receipts</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -34,11 +33,9 @@
       <tr>
         <td>
           <%= hcb_code.created_at.strftime("%Y-%m-%d") %>
-          <% if hcb_code.has_pending_expired? %>
-            <%= admin_status_badge("Overdue", "error") %>
-          <% end %>
+          <%= admin_overdue_badge if hcb_code.has_pending_expired? %>
         </td>
-        <td class="wrap"><%= link_to hcb_code.memo, url_for(hcb_code), data: admin_popover_data_for(hcb_code) %></td>
+        <td class="wrap"><%= link_to hcb_code.memo, url_for(hcb_code), data: admin_popover_data_for(hcb_code, title: hcb_code.memo) %></td>
         <td><%= link_to hcb_code.event&.name, hcb_code.event %></td>
         <td>
           <% if hcb_code.stripe_card? && hcb_code.card&.user %>
@@ -74,18 +71,11 @@
             <%= r.id %>
           <% end %>
         </td>
-        <td>
-        </td>
       </tr>
     <% end %>
   </tbody>
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @hcb_codes, entry_name: "HCB codes" %>
-  </div>
-  <%= paginate @hcb_codes %>
-</div>
+<%= render "admin/table_footer", collection: @hcb_codes, entry_name: "HCB codes" %>
 </div>

@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: emails_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= form.text_field :to, value: params[:to], placeholder: "Email address (to)" %>
@@ -48,12 +48,7 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @messages, entry_name: "email".pluralize(@count) %>
-  </div>
-  <%= paginate @messages %>
-</div>
+<%= render "admin/table_footer", collection: @messages, entry_name: "email".pluralize(@count) %>
 
 </div>
 

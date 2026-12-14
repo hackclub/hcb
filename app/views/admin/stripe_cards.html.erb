@@ -1,8 +1,8 @@
 <% title "Stripe cards" %>
 
-<%= form_with method: :get, class: "card filter-form" do |form| %>
+<%= form_with local: true, class: "card filter-form", url: stripe_cards_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
     <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
@@ -32,18 +32,13 @@
         <td><%= card.name %></td>
         <td><%= admin_status_badge(card.status_text, card.status_badge_type) %></td>
         <td><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
-        <td><%= pop_icon_to "external", card, "aria-label": "View", target: "_blank", data: admin_popover_data_for(card) %></td>
+        <td><%= admin_view_icon card, data: admin_popover_data_for(card) %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @cards, entry_name: "cards" %>
-  </div>
-  <%= paginate @cards %>
-</div>
+<%= render "admin/table_footer", collection: @cards, entry_name: "cards" %>
 
 </div>

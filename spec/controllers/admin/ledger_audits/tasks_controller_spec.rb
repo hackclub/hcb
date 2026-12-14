@@ -19,13 +19,13 @@ RSpec.describe Admin::LedgerAudits::TasksController, type: :controller do
 
     [false, true].each do |framed|
       context(framed ? "in a Turbo Frame" : "as a page") do
-        before { request.headers["Turbo-Frame"] = "ledger_audit_task_#{task.id}" if framed }
+        before { request.headers["Turbo-Frame"] = "admin_ledger_audit_task_#{task.id}" if framed }
 
         it "shows it" do
           get :show, params: { id: task.id }
 
           expect(response).to have_http_status(:ok)
-          expect(page.at_css("turbo-frame#ledger_audit_task_#{task.id}")).to be_present
+          expect(page.at_css("turbo-frame#admin_ledger_audit_task_#{task.id}")).to be_present
         end
 
         it "goes back to the flagged list once reviewed" do

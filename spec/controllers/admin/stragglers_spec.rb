@@ -22,12 +22,6 @@ RSpec.describe AdminController, type: :controller do
     form_contracts.map { |method, action, _| [method, action] }
   end
 
-  def expect_one_page_heading(text)
-    headings = page.css("#main h1, #main h2").map { |h| h.text.squish }
-    expect(headings).to include(text)
-    expect(page.css("#main h1")).to be_empty
-  end
-
   describe "#transaction" do
     let(:canonical_transaction) { create(:canonical_transaction, memo: "WISE INC 1234", transaction_source: create(:raw_csv_transaction)) }
 
@@ -151,6 +145,23 @@ RSpec.describe DocumentsController, type: :controller do
     expect(form_fields("post", documents_path)).to include("document[file]", "document[name]", "document[category]", "document[event_id]")
   end
 
+  it "serves the drop zone form into the common documents modal's frame" do
+    get :common_index
+
+    expect(page.at_css("a[href='#{new_document_path}'][data-modal='document_form_modal']")).to be_present
+    expect(page.at_css("turbo-frame#document_form[src='#{new_document_path}']")).to be_present
+
+    request.headers["Turbo-Frame"] = "document_form"
+    get :new
+
+    expect(response).to have_http_status(:ok)
+    frame = page.at_css("turbo-frame#document_form")
+    expect(frame.at_css("form[action='#{documents_path}'] input[type=file][name='document[file]']")).to be_present
+    expect(frame.at_css("button[data-action='new-document#remove']").text).to eq("Remove")
+    expect(frame.text).to include("Up to 25 MB")
+    expect(frame.at_css("a[data-modal-close]", text: "Cancel")["href"]).to eq(common_documents_path)
+  end
+
   describe "a shared document's own pages" do
     let(:document) do
       Document.create!(name: "Fiscal sponsorship agreement", user: admin,
@@ -161,6 +172,7 @@ RSpec.describe DocumentsController, type: :controller do
       get :show, params: { id: document.slug }
       expect(response).to have_http_status(:ok)
       expect(page.at_css("main.admin-app")).to be_present
+      %w[Download Edit Archive Destroy].each { |action| expect(page.at_css("a.btn", text: action)).to be_present }
 
       get :edit, params: { id: document.slug }
       expect(response).to have_http_status(:ok)

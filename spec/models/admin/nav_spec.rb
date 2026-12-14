@@ -3,6 +3,27 @@
 require "rails_helper"
 
 RSpec.describe Admin::Nav do
+  describe "#home" do
+    let(:helpers) { Rails.application.routes.url_helpers }
+
+    it "links to the homepage" do
+      home = described_class.new(page_title: "").home
+
+      expect([home.name, home.path, home.icon]).to eq(["Home", helpers.home_admin_index_path, "home"])
+    end
+
+    it "is current on the homepage, at either of its paths" do
+      ["/admin", "/admin/", "/admin/home"].each do |current_path|
+        expect(described_class.new(page_title: nil, current_path:).home).to be_active
+      end
+    end
+
+    it "isn't current on other pages" do
+      expect(described_class.new(page_title: "Organizations", current_path: helpers.events_admin_index_path).home).not_to be_active
+      expect(described_class.new(page_title: "").home).not_to be_active
+    end
+  end
+
   describe "#sections" do
     it "returns a list of sections" do
       instance = described_class.new(page_title: "")
@@ -43,6 +64,21 @@ RSpec.describe Admin::Nav do
       item = instance.sections.flat_map(&:items).find { |i| i.name == "Ledger Items" }
 
       expect(item.count).to eq(1)
+    end
+  end
+
+  describe "#resources" do
+    it "lists the static links with their icons" do
+      instance = described_class.new(page_title: "")
+      helpers = Rails.application.routes.url_helpers
+
+      expected = [
+        ["Feature Flags", helpers.flipper_path, "flag"],
+        ["Receipts", helpers.my_inbox_path, "receipt"]
+      ]
+
+      expect(instance.resources.map { |item| [item.name, item.path, item.icon] }).to eq(expected)
+      expect(instance.resources).to all(have_attributes(task_count?: false))
     end
   end
 

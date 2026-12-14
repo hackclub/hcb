@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: contracts_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= form.select :type, Contract.subclasses.map { |subclass| [subclass.name.demodulize.underscore.humanize, subclass.name] }, { include_blank: "All contract types", selected: @type } %>
@@ -65,7 +65,7 @@
           <%= link_to "DocuSeal", contract.docuseal_submission_url if contract.sent_with_docuseal? %>
           <%= link_to "Document", contract.document if contract.document.present? %>
         </td>
-        <td class="text-nowrap">
+        <td>
           <% contract.parties.not_hcb.pending.order(role: :desc).each do |party| %>
             <%= link_to "Resend to #{party.role}", resend_contract_party_path(party), data: { turbo_method: :post } %><br>
           <% end %>
@@ -77,11 +77,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @contracts, entry_name: "contracts" %>
-  </div>
-  <%= paginate @contracts %>
-</div>
+<%= render "admin/table_footer", collection: @contracts, entry_name: "contracts" %>
 
 </div>

@@ -1,32 +1,22 @@
 <%# A shared document's own page, inside the admin shell (DocumentsController#show). %>
 <% title @document.name %>
 
-<% if (@document.user == current_user) || auditor_signed_in? %>
-  <% content_for(:admin_actions) do %>
-    <%= link_to document_download_path(@document), target: :_blank, class: "btn" do %>
-      <%= inline_icon "download" %>
-      Download
-    <% end %>
-    <%= link_to "Edit", edit_document_path(@document), class: "btn bg-info" %>
-    <% if @document.archived? %>
-      <%= link_to "Unarchive", document_toggle_path(@document), data: { turbo_method: :post, turbo_confirm: "This will unarchive the document. Are you sure?" }, class: "btn bg-muted" %>
-    <% else %>
-      <%= link_to "Archive", document_toggle_path(@document), data: { turbo_method: :post, turbo_confirm: "This will archive the document. Are you sure?", turbo_confirm_danger: true }, class: "btn bg-muted" %>
-    <% end %>
-    <%= link_to "Destroy", @document, data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "btn btn--destroy" %>
-  <% end %>
+<%# Only admins reach this page (DocumentsController#show sends everyone else to the download), so the
+    actions don't need the organization view's owner-or-auditor check. %>
+<% content_for(:admin_actions) do %>
+  <%= render "documents/actions", document: @document %>
 <% end %>
 
 <div class="flex flex-col gap-4">
   <% if @document.archived? %>
-    <p class="m0 muted">
+    <p class="m-0 muted">
       Archived by <%= user_mention @document.archived_by %> on <%= format_date @document.archived_at %>.
       It shows under Archived on the documents page.
     </p>
   <% end %>
 
   <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start">
-    <div class="card flex items-center justify-center w-fit m0">
+    <div class="card flex items-center justify-center w-fit m-0">
       <%= render "documents/preview", document: @document %>
     </div>
 
@@ -34,11 +24,7 @@
       <section class="card flex flex-col gap-3.5 overflow-visible">
         <h3 class="eyebrow m-0">Document</h3>
 
-        <div class="details m0">
-          <%= render "admin/review_fact", label: "Added by", value: user_mention(@document.user) %>
-          <%= render "admin/review_fact", label: "Category", value: @document.category.humanize %>
-          <%= render "admin/review_fact", label: "Added", value: format_datetime(@document.created_at) %>
-        </div>
+        <%= render "documents/admin_facts", document: @document %>
       </section>
 
       <% if @downloads.any? %>
@@ -46,14 +32,7 @@
           <section class="card flex flex-col gap-3.5 overflow-visible">
             <h3 class="eyebrow m-0">Download history</h3>
 
-            <ul class="list-reset m0 flex flex-col gap-2 text-sm">
-              <% @downloads.each do |download| %>
-                <li class="flex items-center justify-between gap-2">
-                  <%= user_mention download.user %>
-                  <span class="muted"><%= format_datetime download.created_at %></span>
-                </li>
-              <% end %>
-            </ul>
+            <%= render "documents/download_list", downloads: @downloads %>
 
             <%= paginate @downloads %>
           </section>

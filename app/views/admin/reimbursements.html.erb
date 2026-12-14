@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: reimbursements_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -65,7 +65,7 @@
           <% end %>
         </td>
         <td>
-          <%= pop_icon_to "external", reimbursement_report_path(report), "aria-label": "View", target: "_blank" %>
+          <%= admin_view_icon reimbursement_report_path(report) %>
         </td>
       </tr>
     <% end %>
@@ -73,11 +73,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @reports, entry_name: "reports" %>
-  </div>
-  <%= paginate @reports %>
-</div>
+<%= render "admin/table_footer", collection: @reports, entry_name: "reports" %>
 
 </div>

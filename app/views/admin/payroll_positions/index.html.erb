@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: admin_payroll_positions_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= form.select :state, Payroll::Position.aasm.states_for_select, { include_blank: "All states", selected: @state } %>
@@ -47,10 +47,5 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @positions, entry_name: "contractors" %>
-  </div>
-  <%= paginate @positions %>
-</div>
+<%= render "admin/table_footer", collection: @positions, entry_name: "contractors" %>
 </div>

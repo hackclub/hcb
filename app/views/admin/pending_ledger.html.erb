@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: pending_ledger_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -25,7 +25,6 @@
       <th>HCB Code</th>
       <th>Event</th>
       <th>Category</th>
-      <th>Actions</th>
     </tr>
   </thead>
   <tbody>
@@ -34,9 +33,7 @@
         <td class="muted"><%= cpt.id %></td>
         <td>
           <%= cpt.date %>
-          <% if cpt.pending_expired? %>
-            <%= admin_status_badge("Overdue", "error") %>
-          <% end %>
+          <%= admin_overdue_badge if cpt.pending_expired? %>
         </td>
         <td class="wrap">
           <% if cpt.event %>
@@ -54,21 +51,12 @@
                 locals: { model: cpt, admin_context: true, select_class: "min-w-44" }
               ) %>
         </td>
-        <td>
-          <%#= link_to "Process", transaction_admin_path(cpt) unless cpt.event.present? %>
-          <%#= link_to "View", transaction_admin_path(cpt) if cpt.event.present? %>
-        </td>
       </tr>
     <% end %>
   </tbody>
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @canonical_pending_transactions, entry_name: "transactions" %>
-  </div>
-  <%= paginate @canonical_pending_transactions %>
-</div>
+<%= render "admin/table_footer", collection: @canonical_pending_transactions, entry_name: "transactions" %>
 
 </div>

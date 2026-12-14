@@ -2,7 +2,7 @@
 
 <%= form_with local: true, class: "card filter-form", url: google_workspaces_admin_index_path, method: :get do |form| %>
   <div class="filter-form__search">
-    <%= render "events/filters/search", form: %>
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
   <div class="filter-form__filters">
     <%= render "admin/filters/event", event: @event %>
@@ -60,7 +60,7 @@
           <% elsif g_suite.dkim_key.nil? %>
             <%= link_to("DKIM", google_workspace_process_admin_path(g_suite), class: "btn", data: admin_process_popover_data(g_suite)) %>
           <% else %>
-            <%= pop_icon_to "external", google_workspace_process_admin_path(g_suite), "aria-label": "View", target: "_blank", data: admin_process_popover_data(g_suite) %>
+            <%= admin_view_icon google_workspace_process_admin_path(g_suite), data: admin_process_popover_data(g_suite) %>
           <% end %>
         </td>
       </tr>
@@ -69,11 +69,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @g_suites, entry_name: "Google Workspaces" %>
-  </div>
-  <%= paginate @g_suites %>
-</div>
+<%= render "admin/table_footer", collection: @g_suites, entry_name: "Google Workspaces" %>
 
 </div>

@@ -75,7 +75,7 @@
               Approving generates a verification key for this domain and emails the organizer to let them know they can start setting up their DNS records.
             </span>
             <%= form_with(model: false, local: true, url: google_workspace_approve_admin_path(g_suite), method: :post, data: { turbo_frame: "_top" }, class: "m0") do |form| %>
-              <%= form.submit "Approve", class: "btn bg-success w-full m0" %>
+              <%= button_tag "Approve", name: nil, class: "btn bg-success w-full m0" %>
             <% end %>
           <% elsif g_suite.configuring? %>
             <p class="m0 text-sm muted">Nothing to do at the moment. The user now needs to configure their MX records.</p>

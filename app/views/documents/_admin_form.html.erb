@@ -2,7 +2,7 @@
 <%# The admin form for common documents: only shared documents reach it (`@document.common?` in DocumentsController).
     Also served into the modal on the common documents list (admin/_form_modal_link), so it posts to
     the whole page rather than the frame. %>
-<%= turbo_frame_tag "document_new" do %>
+<%= turbo_frame_tag "document_form" do %>
 <%= form_with(model: document, local: true, class: "fields flex flex-col gap-4", data: { controller: "new-document", turbo_frame: "_top" }) do |form| %>
   <%= form_errors document %>
 
@@ -28,13 +28,17 @@
         <div class="flex flex-col items-center gap-1.5" data-new-document-target="empty">
           <%= inline_icon "cloud-upload", size: 36, class: "muted" %>
           <span class="font-medium"><%= document.new_record? ? "Choose a file" : "Replace the file" %> <span class="muted font-normal">or drag it here</span></span>
-          <span class="text-sm muted">Up to 25 MB</span>
+          <span class="text-sm muted">Up to <%= number_to_human_size(Document::MAX_FILE_SIZE) %></span>
         </div>
 
         <div class="hidden flex-col items-center gap-1.5" data-new-document-target="chosen">
           <%= inline_icon "docs", size: 36, class: "text-blue" %>
           <span class="font-medium break-all" data-new-document-target="fileName"></span>
-          <span class="text-sm muted"><span data-new-document-target="fileSize"></span> · <span class="text-blue">Choose another</span></span>
+          <span class="text-sm muted">
+            <span data-new-document-target="fileSize"></span> ·
+            <span class="text-blue">Choose another</span> ·
+            <button type="button" class="link-button no-underline hover:underline text-blue" data-action="new-document#remove">Remove</button>
+          </span>
         </div>
       </label>
     </div>
@@ -57,7 +61,10 @@
 
   <div class="flex flex-wrap items-center gap-3">
     <%= form.submit document.new_record? ? "Create document" : "Save document", class: "btn bg-success" %>
-    <%= link_to "Cancel", document.new_record? ? common_documents_path : document_path(document), class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: (turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" }) %>
+    <%# In the modal, Cancel just closes it. %>
+    <% cancel_path = document.new_record? ? common_documents_path : document_path(document) %>
+    <% cancel_data = turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" } %>
+    <%= link_to "Cancel", cancel_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: cancel_data %>
   </div>
 <% end %>
 <% end %>

@@ -36,10 +36,10 @@
             <%= donation.event.name %>: <%= donation.name(show_anonymous: true) %>
           <% end %>
         </td>
-        <td><%= admin_status_badge(donation.anonymous? ? "Yes" : "No", donation.anonymous? ? "success" : "muted") %></td>
-        <td><%= admin_status_badge(donation.tax_deductible? ? "Yes" : "No", donation.tax_deductible? ? "success" : "muted") %></td>
+        <td><%= admin_boolean_badge(donation.anonymous?) %></td>
+        <td><%= admin_boolean_badge(donation.tax_deductible?) %></td>
         <td class="text-right"><strong><%= render_money(donation.amount) %></strong>/month</td>
-        <td><%= admin_status_badge(donation.stripe_status) %></td>
+        <td><%= admin_status_badge(donation.stripe_status, donation.status_badge_color) %></td>
         <td><%= link_to "Cancel", cancel_recurring_donation_path(donation.url_hash), class: "btn btn-small", data: { turbo_method: :post, turbo_confirm: "Are you sure you'd like to cancel this donation to #{donation.event.name}?", turbo_confirm_danger: true } if !donation.canceled? %></td>
       </tr>
     <% end %>
@@ -47,11 +47,6 @@
 </table>
 </div>
 
-<div class="table-footer">
-  <div class="flex-grow">
-    <%= page_entries_info @donations, entry_name: "donations" %>
-  </div>
-  <%= paginate @donations %>
-</div>
+<%= render "admin/table_footer", collection: @donations, entry_name: "donations" %>
 
 </div>

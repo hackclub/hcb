@@ -5,13 +5,14 @@
 //
 //   form.card.filter-form
 //     .filter-form__search    the free-text search, growing to fill the row,
-//                             then Clear / Export / Search (admin/filters/actions)
+//                             then an optional Export (admin/filters/export)
 //     .filter-form__grid      (optional) labelled selects, for pages with many
 //     .filter-form__filters   every other control as a compact chip: text
 //                             fields, selects, comboboxes, dates, toggles
 //
-// A page with no free-text search starts with `.filter-form__filters` and ends
-// that row with the actions instead. Sections are split by a hairline.
+// Clear / Search (admin/filters/actions) end the bar's last row, so a page with
+// no free-text search starts with `.filter-form__filters`. Sections are split
+// by a hairline.
 //
 // A filter that's set (a ticked toggle, a select off its blank option, a typed
 // field, a chosen organization or date range) is tinted blue, so the bar reads
@@ -78,7 +79,6 @@ $filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
       min-width: 12rem;
       max-width: none;
       height: var(--filter-height);
-      margin: 0;
       // The same bordered field as HCB's other searches, in the fields' border.
       background-color: var(--filter-chip-bg);
       border: 1px solid var(--filter-chip-border);
@@ -165,7 +165,6 @@ $filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
   .filter-form .filter-form__filters,
   .filter-form .filter-form__grid {
     input[type='text']:not(.combobox__input, .input-group input),
-    input[type='number'],
     input[type='date'],
     select,
     .combobox__field {
@@ -175,7 +174,6 @@ $filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
     }
 
     input[type='text']:not(.combobox__input, .input-group input),
-    input[type='number'],
     input[type='date'] {
       padding-left: 0.625rem;
       padding-right: 0.625rem;
@@ -186,8 +184,7 @@ $filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
         .combobox__input,
         .input-group input,
         :placeholder-shown
-      ),
-    input[type='number']:not(:placeholder-shown) {
+      ) {
       @extend %filter-chip-active;
     }
 
@@ -243,8 +240,7 @@ $filter-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
   }
 
   .filter-form .filter-form__filters {
-    input[type='text']:not(.combobox__input, .input-group input),
-    input[type='number'] {
+    input[type='text']:not(.combobox__input, .input-group input) {
       flex: 0 1 11rem;
       width: 11rem;
       min-width: 8rem;

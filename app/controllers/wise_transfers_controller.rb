@@ -3,6 +3,7 @@
 class WiseTransfersController < ApplicationController
   include SetEvent
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
   include Admin::PaymentApprovable
 
   before_action :set_event, only: %i[new create]
@@ -88,7 +89,7 @@ class WiseTransfersController < ApplicationController
       return redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.record.errors.full_messages.to_sentence }
     end
 
-    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer)
+    redirect_after_review wise_transfer_process_admin_path(@wise_transfer)
   end
 
   def reject

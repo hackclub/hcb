@@ -7,21 +7,7 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
   let(:main) { find("main.admin-app") }
 
   before do
-    # Admin layout pages throw "Identifier 'BK' has already been declared" under Cuprite. Re-calling
-    # `driven_by :cuprite` keeps the session the shared hook already opened, so use a driver of our own.
-    Capybara.register_driver(:cuprite_admin_sidebar) do |app|
-      Capybara::Cuprite::Driver.new(
-        app,
-        window_size: [1400, 900],
-        timeout: 15,
-        process_timeout: 60,
-        js_errors: false,
-        url_whitelist: [/\Ahttp:\/\/127\.0\.0\.1:\d+\//],
-      )
-    end
-    Capybara.current_driver = :cuprite_admin_sidebar
-    allow_any_instance_of(ApplicationController).to receive(:find_current_session)
-      .and_return(create(:user_session, user:, expiration_at: 1.day.from_now, verified: true))
+    sign_in(user)
     allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
   end
 
@@ -40,6 +26,20 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
   end
 
   def leave_sidebar = move_mouse(x: 900)
+
+  # Shortens the controller's peek delays (ms) on the current page, so the specs that wait them out stay quick.
+  def set_delays(peek: 150, unpeek: 50)
+    page.execute_script(<<~JS, peek, unpeek)
+      const main = document.querySelector("main.admin-app")
+      main.dataset.adminSidebarPeekDelayValue = arguments[0]
+      main.dataset.adminSidebarUnpeekDelayValue = arguments[1]
+    JS
+  end
+
+  # Sleeps past the controller's `peek` or `unpeek` delay, as set on the page, to check nothing happened after it.
+  def wait_past_delay(name)
+    sleep((main["data-admin-sidebar-#{name}-delay-value"].to_i + 100) / 1000.0)
+  end
 
   it "collapses, peeks on hover, and remembers the choice across pages" do
     visit events_admin_index_path
@@ -139,16 +139,19 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
   it "doesn't peek when the pointer only sweeps past the edge" do
     page.driver.set_cookie("admin_sidebar_collapsed", "1")
     visit events_admin_index_path
+    set_delays
 
     hover_left_edge
     leave_sidebar
-    sleep 0.5 # longer than the peek delay
+    wait_past_delay(:peek)
 
     expect(main[:class]).not_to include("admin-app--sidebar-peek")
   end
 
   it "toggles with the backtick key, except while typing" do
     visit events_admin_index_path
+    # The nav frame finishing its load clears any tooltip, so let it land before hovering.
+    expect(page).to have_css("turbo-frame#admin_nav[complete]", visible: :all)
 
     find("[data-admin-sidebar-target=collapseButton]").hover
     expect(page).to have_css("#tooltip-container.active", text: "Hide sidebar")
@@ -199,11 +202,12 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     JS
     expect(page).to have_css("main.admin-app--sidebar-peek")
     expect(page).to have_css("input[data-admin-nav-search-target=input]:focus")
+    set_delays
 
     # Stays out while the search has focus, even with the pointer over the page or out of the window.
     leave_sidebar
     page.execute_script("document.documentElement.dispatchEvent(new MouseEvent('mouseleave'))")
-    sleep 0.5 # past UNPEEK_DELAY
+    wait_past_delay(:unpeek)
     expect(page).to have_css("main.admin-app--sidebar-peek")
 
     page.execute_script("document.activeElement.blur()")
@@ -248,10 +252,11 @@ RSpec.describe "Collapsing the admin sidebar", type: :system do
     page.driver.set_cookie("admin_sidebar_collapsed", "1")
     page.driver.resize(800, 900)
     visit events_admin_index_path
+    set_delays
 
     expect(page).to have_no_css(".admin-app__expand", visible: true)
     hover_left_edge
-    sleep 0.5 # longer than the peek delay
+    wait_past_delay(:peek)
     expect(main[:class]).not_to include("admin-app--sidebar-peek")
   end
 end

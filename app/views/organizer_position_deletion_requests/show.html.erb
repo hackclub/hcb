@@ -5,11 +5,12 @@
 
 <% opdr = @opdr %>
 <% position = opdr.organizer_position %>
-<% open_request = opdr.under_review? || opdr.assigned? %>
+<% missing_receipts_count = opdr.organizer_missing_receipts.count %>
+<% active_cards_count = opdr.organizer_active_cards.count %>
 
 <%# Laid out like the admin process screens, and also loaded into the OPDR table's popover
     (PopoverHelper#organizer_position_deletion_request_popover_data). %>
-<%= turbo_frame_tag "organizer_position_deletion_request_#{opdr.id}", target: "_top" do %>
+<%= turbo_frame_tag dom_id(opdr), target: "_top" do %>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <span class="flex items-center gap-2 text-[1.75rem] font-bold leading-[1.1] min-w-0">
@@ -49,11 +50,11 @@
 
           <ul class="list-reset m0 flex flex-col gap-2 text-sm">
             <li class="flex items-center gap-2">
-              <%= admin_status_badge(opdr.organizer_missing_receipts.any? ? pluralize(opdr.organizer_missing_receipts.count, "missing receipt") : "No missing receipts", opdr.organizer_missing_receipts.any? ? "warning" : "success") %>
+              <%= admin_status_badge(missing_receipts_count.positive? ? pluralize(missing_receipts_count, "missing receipt") : "No missing receipts", missing_receipts_count.positive? ? "warning" : "success") %>
               <span class="muted">on Stripe cards</span>
             </li>
             <li class="flex items-center gap-2">
-              <%= admin_status_badge(opdr.organizer_active_cards.any? ? pluralize(opdr.organizer_active_cards.count, "active card") : "No active cards", opdr.organizer_active_cards.any? ? "warning" : "success") %>
+              <%= admin_status_badge(active_cards_count.positive? ? pluralize(active_cards_count, "active card") : "No active cards", active_cards_count.positive? ? "warning" : "success") %>
             </li>
           </ul>
 
@@ -79,7 +80,7 @@
             <p class="m0 text-sm muted">Closed by <%= user_mention opdr.closed_by %>.</p>
           <% end %>
 
-          <% if position.deleted_at.nil? && open_request %>
+          <% if position.deleted_at.nil? && opdr.pending? %>
             <%= link_to "Delete organizer",
                         organizer_path(position.id),
                         data: {
@@ -96,7 +97,7 @@
                         class: "btn bg-error w-full m0" %>
           <% end %>
 
-          <% if open_request %>
+          <% if opdr.pending? %>
             <%= link_to "Close request",
                         organizer_position_deletion_request_close_path(opdr.id),
                         data: {

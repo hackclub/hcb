@@ -4,7 +4,9 @@ module ApplicationHelper
   include ActionView::Helpers
   include LocalTimeHelper
 
+  include ActivitiesHelper
   include AdminHelper
+  include AdminReviewHelper
   include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
