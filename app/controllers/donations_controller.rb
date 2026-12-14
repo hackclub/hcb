@@ -8,8 +8,8 @@ class DonationsController < ApplicationController
   include Rails::Pagination
   include TurnstileProtection
 
-  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code]
-  skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code]
+  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code, :jwks]
+  skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code, :jwks]
   before_action :set_donation, only: [:show, :update]
   before_action :set_event, only: [:start_donation, :make_donation, :qr_code, :export, :export_donors]
   before_action :check_dark_param
@@ -152,6 +152,16 @@ class DonationsController < ApplicationController
   def finished
     @donation = Donation.find_by!(url_hash: params[:donation])
     @event = @donation.event
+
+    # An organization can send its donors to its own page instead of this one
+    if (redirect_url = Donation::RedirectToken.new(@donation).redirect_url)
+      redirect_to redirect_url, allow_other_host: true
+    end
+  end
+
+  # The public key that organizations verify their donation redirect tokens with
+  def jwks
+    render json: Donation::RedirectToken.jwks
   end
 
   def qr_code

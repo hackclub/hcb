@@ -719,6 +719,7 @@ Rails.application.routes.draw do
 
   resources :donations, only: [:show, :update] do
     collection do
+      get "jwks", to: "donations#jwks", defaults: { format: :json }
       get "start/:event_name", to: "donations#start_donation", as: "start_donation"
       post "start/:event_name", to: "donations#make_donation", as: "make_donation"
       get "start/:event_name/tiers/:tier_id", to: "donation/tiers#start", as: "start_donation_tier"

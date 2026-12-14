@@ -53,6 +53,13 @@
           <%= form.text_field :donation_reply_to_email, type: "email", placeholder: "fiona@hackclub.com", class: "w-100 fit", disabled: %>
         </div>
         <%= form.fields_for :config do |config| %>
+          <div class="field">
+            <%= config.label :donation_redirect_url, "Redirect donors to your own page after they donate" %>
+            <%= config.url_field :donation_redirect_url, placeholder: "https://example.com/thank-you", class: "w-100 fit", disabled: %>
+            <span class="muted block h5 mt-1">
+              Optional. Donors are sent here instead of HCB's thank-you page, with a signed <code>donation_token</code> describing their donation that your site can verify.
+            </span>
+          </div>
           <div class="field field--checkbox">
             <%= config.check_box :anonymous_donations, disabled:, switch: true %>
             <%= config.label :anonymous_donations, "Allow donors to donate anonymously" %>

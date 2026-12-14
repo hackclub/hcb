@@ -46,7 +46,12 @@ class RecurringDonationsController < ApplicationController
     return redirect_to start_donation_donations_path(@event) unless @recurring_donation&.incomplete?
   end
 
-  def finished; end
+  def finished
+    # An organization can send its donors to its own page instead of this one
+    if (redirect_url = Donation::RedirectToken.new(@recurring_donation, client_secret: params[:payment_intent_client_secret]).redirect_url)
+      redirect_to redirect_url, allow_other_host: true
+    end
+  end
 
   def show
     # Handle the Stripe redirect after the user changes their payment method.

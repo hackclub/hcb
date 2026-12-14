@@ -736,6 +736,16 @@ RSpec.describe EventsController do
       expect(parent.reimbursement_reviewers).to contain_exactly(parent_position.user)
     end
 
+    it "lets an organizer set where donors go after donating" do
+      event = create(:event, aasm_state: "approved")
+      sign_in_organizer_of(event)
+
+      patch(:update, params: { id: event.slug, event: { tab: "donations", config_attributes: { id: event.config.id, donation_redirect_url: "https://example.com/thanks" } } })
+
+      expect(response).to have_http_status(:found)
+      expect(event.config.reload.donation_redirect_url).to eq("https://example.com/thanks")
+    end
+
     context "when the update is invalid" do
       render_views
 

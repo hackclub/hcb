@@ -39,4 +39,60 @@ RSpec.describe "Donations", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
   end
+
+  describe "GET finished" do
+    include DonationSupport
+
+    let(:donation) do
+      stub_donation_payment_intent_creation
+      create(:donation, event:, aasm_state: "in_transit")
+    end
+
+    it "shows HCB's thank-you page" do
+      get finished_donation_donations_path(event, donation.url_hash)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Thanks for donating!")
+    end
+
+    context "when the organization redirects its donors" do
+      before { event.config.update!(donation_redirect_url: "https://example.com/thanks") }
+
+      it "sends the donor to the organization's page with a signed token" do
+        get finished_donation_donations_path(event, donation.url_hash)
+
+        expect(response).to have_http_status(:found)
+        expect(response.location).to start_with("https://example.com/thanks?donation_token=")
+      end
+
+      it "shows HCB's thank-you page when the donation wasn't paid" do
+        donation.update!(aasm_state: "failed")
+
+        get finished_donation_donations_path(event, donation.url_hash)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Thanks for donating!")
+      end
+    end
+  end
+
+  describe "GET jwks" do
+    it "publishes the key that verifies a redirect token, without signing in" do
+      get "/donations/jwks"
+
+      expect(response).to have_http_status(:ok)
+      keys = response.parsed_body.fetch("keys")
+      expect(keys.sole).to include("kty" => "EC", "crv" => "P-256")
+      expect(keys.sole).not_to include("d")
+
+      token = Donation::RedirectToken.new(donation_for_token).token
+      expect { JWT.decode(token, nil, true, algorithms: ["ES256"], jwks: { keys: }) }.not_to raise_error
+    end
+
+    def donation_for_token
+      extend DonationSupport
+      stub_donation_payment_intent_creation
+      create(:donation, event:)
+    end
+  end
 end

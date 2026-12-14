@@ -126,4 +126,36 @@ RSpec.describe "Recurring donations", type: :request do
       expect(response.body).not_to include("jane@example.com")
     end
   end
+
+  describe "GET finished" do
+    before { recurring_donation.update!(stripe_client_secret: "pi_test_secret_abc") }
+
+    def finish(**params)
+      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation, **params)
+    end
+
+    it "shows HCB's page" do
+      finish
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("has been started")
+    end
+
+    context "when the organization redirects its donors" do
+      before { recurring_donation.event.config.update!(donation_redirect_url: "https://example.com/thanks") }
+
+      it "sends the donor Stripe returned to the organization's page" do
+        finish(payment_intent_client_secret: "pi_test_secret_abc")
+
+        expect(response).to have_http_status(:found)
+        expect(response.location).to start_with("https://example.com/thanks?donation_token=")
+      end
+
+      it "shows HCB's page to anyone else who opens the link" do
+        finish
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
 end

@@ -1607,6 +1607,7 @@ class EventsController < ApplicationController
           :id,
           :anonymous_donations,
           :cover_donation_fees,
+          :donation_redirect_url,
           :contact_email,
           :generate_monthly_announcement,
           :subevent_plan,
@@ -1678,6 +1679,7 @@ class EventsController < ApplicationController
         :id,
         :anonymous_donations,
         :cover_donation_fees,
+        :donation_redirect_url,
         :contact_email,
         :generate_monthly_announcement
       ]
