@@ -5,6 +5,26 @@ class AdminController < Admin::BaseController
   include Admin::TransferApprovable
   include ComboboxSearchable
 
+  RECENT_ACTIVITY_LIMIT = 8
+
+  def index
+    # /admin used to redirect here; keep that for admins without the redesign.
+    return redirect_to events_admin_index_path unless admin_sidebar_layout?
+
+    totals = CanonicalTransactionService::Stats::DailyTotals.new(days: 30).run
+    @raised_series = totals[:raised]
+    @spent_series = totals[:spent]
+
+    @raised_total = @raised_series.sum { |point| point[:value] }
+    @spent_total = @spent_series.sum { |point| point[:value] }
+
+    # Ordered by id rather than created_at, which isn't indexed on this table.
+    # Fetches more than the card shows, so activities whose record is gone
+    # don't leave it short.
+    recent = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(RECENT_ACTIVITY_LIMIT * 4)
+    @activities = helpers.renderable_activities(recent).first(RECENT_ACTIVITY_LIMIT)
+  end
+
   def nav
     nav_class = admin_sidebar_layout? ? Admin::SidebarNav : Admin::Nav
     @nav = nav_class.new(page_title: params[:title])

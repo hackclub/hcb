@@ -67,9 +67,25 @@ module Admin
 
     end
 
-    def initialize(page_title:)
+    # `current_path` marks Home as the current page, since the homepage has no
+    # title to match.
+    def initialize(page_title:, current_path: nil)
       @page_title = page_title
+      @current_path = current_path
     end
+
+    # The link above the groups. The homepage is served at both /admin and
+    # /admin/home.
+    def home
+      Item.new(
+        name: "Home",
+        path: home_admin_index_path,
+        icon: "home",
+        active: current_path&.chomp("/").in?([admin_index_path, home_admin_index_path])
+      )
+    end
+
+    memo_wise(:home)
 
     def groups
       [
@@ -123,7 +139,7 @@ module Admin
 
     private
 
-    attr_reader(:page_title)
+    attr_reader(:page_title, :current_path)
 
     def normalize_string(str)
       str.to_s.downcase.gsub(" ", "")
