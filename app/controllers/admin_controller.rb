@@ -270,7 +270,7 @@ class AdminController < Admin::BaseController
 
     @q = params[:q].presence
 
-    @cards = StripeCard.includes(stripe_cardholder: :user).page(@page).per(@per).order("stripe_cards.created_at desc")
+    @cards = StripeCard.includes(:event, :card_grant, stripe_cardholder: :user).page(@page).per(@per).order("stripe_cards.created_at desc")
 
     @cards = @cards.joins(stripe_cardholder: :user).where("users.full_name ILIKE :query OR users.email ILIKE :query OR stripe_cards.last4 ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%") if @q
   end
@@ -577,6 +577,7 @@ class AdminController < Admin::BaseController
       Arel.sql("ach_transfers.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
+    @hcb_codes = admin_popover_hcb_codes(@ach_transfers, &:hcb_code)
 
   end
 
@@ -805,6 +806,7 @@ class AdminController < Admin::BaseController
       Arel.sql("aasm_state = 'pending' DESC"),
       "created_at desc"
     )
+    @hcb_codes = admin_popover_hcb_codes(@checks, &:hcb_code)
 
   end
 
@@ -816,7 +818,7 @@ class AdminController < Admin::BaseController
     relation = IncreaseCheck.all
     relation = relation.where.missing(:reimbursement_payout_holding) if @exclude_reimbursements
 
-    @checks = relation.includes(:event).page(@page).per(@per).order(
+    @checks = relation.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("increase_checks.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -844,7 +846,7 @@ class AdminController < Admin::BaseController
 
     @paypal_transfers.where(event_id: @event_id) if @event_id
 
-    @paypal_transfers = @paypal_transfers.page(@page).per(@per).order(
+    @paypal_transfers = @paypal_transfers.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -887,7 +889,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wires = @wires.includes(:event).page(@page).per(@per).order(
+    @wires = @wires.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("wires.aasm_state = 'pending' DESC"),
       "created_at desc"
     )
@@ -928,7 +930,7 @@ class AdminController < Admin::BaseController
       @start_date = @end_date = nil
     end
 
-    @wise_transfers = @wise_transfers.includes(:event).page(@page).per(@per).order(
+    @wise_transfers = @wise_transfers.includes(:event, ledger_item: [:hcb_code, :primary_ledger]).page(@page).per(@per).order(
       Arel.sql("wise_transfers.aasm_state = 'pending' DESC"),
       Arel.sql("wise_transfers.aasm_state = 'approved' DESC"),
       "created_at desc"
@@ -1030,6 +1032,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
     @donations = relation.page(@page).per(@per).order("created_at desc")
+    @hcb_codes = admin_popover_hcb_codes(@donations, &:hcb_code)
 
   end
 
@@ -1117,6 +1120,7 @@ class AdminController < Admin::BaseController
       Arel.sql("aasm_state = 'reviewing' DESC"),
       "created_at desc"
     )
+    @hcb_codes = admin_popover_hcb_codes(@disbursements, &:outgoing_hcb_code)
 
   end
 
@@ -1210,6 +1214,7 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
     @invoices = relation.includes(:event, :sponsor).page(@page).per(@per).order(created_at: :desc)
+    @hcb_codes = admin_popover_hcb_codes(@invoices, &:hcb_code)
 
   end
 
@@ -1573,6 +1578,8 @@ class AdminController < Admin::BaseController
 
     @count = relation.count
     @account_numbers = relation.page(@page).per(@per).order("events.id desc")
+    # Including deleted organizations, which `includes(:event)` leaves out.
+    @events_by_id = Event.with_deleted.where(id: @account_numbers.map(&:event_id)).index_by(&:id) if admin_sidebar_layout?
 
   end
 
@@ -1699,6 +1706,14 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  # The page's HcbCodes in one query, for `admin_popover_data_for(record,
+  # hcb_codes: @hcb_codes)`. Only the sidebar tables show popovers.
+  def admin_popover_hcb_codes(records, &code)
+    return {} unless admin_sidebar_layout?
+
+    HcbCode.where(hcb_code: records.map(&code)).index_by(&:hcb_code)
+  end
 
   def cache_event_metric(metric_name, &block)
     @event = Event.friendly.find(params[:id])
