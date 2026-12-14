@@ -8,9 +8,15 @@ class Donation
   #
   # The key is shared by every organization, so a site must check that `aud`
   # is its own organization's ID before believing a token.
+  #
+  # Deciding which browser gets redirected is the controllers' job: see the
+  # DonationRedirect concern.
   class RedirectToken
     ALGORITHM = "ES256"
     PARAM = "donation_token"
+    # Fixed, and not built from the app's URL settings, because sites compare
+    # it exactly: it can never change once tokens are in use.
+    ISSUER = "https://hcb.hackclub.com"
     EXPIRES_IN = 1.hour
     UTM_PARAMS = %i[utm_source utm_medium utm_campaign utm_term utm_content].freeze
 
@@ -21,90 +27,122 @@ class Donation
 
       # The public half of the signing key, as a JWK Set.
       def jwks
-        { keys: [jwk&.export].compact }
+        { keys: [jwk&.export&.merge(alg: ALGORITHM, use: "sig")].compact }
       end
 
       def jwk
-        return @jwk if defined?(@jwk)
+        pem = signing_key_pem
 
-        @jwk = signing_key && JWT::JWK.new(signing_key)
-      end
-
-      def reset!
-        remove_instance_variable(:@jwk) if defined?(@jwk)
+        JWT::JWK.new(OpenSSL::PKey.read(pem)) if pem.present?
+      rescue OpenSSL::PKey::PKeyError => e
+        # A key that can't be read must not take the thank-you page down with it
+        Rails.error.report(e)
+        nil
       end
 
       private
 
-      def signing_key
+      def signing_key_pem
         pem = Credentials.fetch(:DONATION_REDIRECT_SIGNING_KEY)
         # Secrets stored on a single line have their newlines escaped
-        return OpenSSL::PKey.read(pem.gsub('\n', "\n")) if pem.present?
+        return pem.gsub('\n', "\n") if pem.present?
 
-        # Without a key, production leaves donors on HCB's thank-you page.
-        # Elsewhere a throwaway key keeps the feature usable.
-        OpenSSL::PKey::EC.generate("prime256v1") unless Rails.env.production?
+        # Without a key, donors stay on HCB's thank-you page. Development and
+        # test get one of their own, kept in a file so that every process
+        # signs with, and publishes, the same key.
+        local_signing_key_pem if Rails.env.local?
+      end
+
+      def local_signing_key_pem
+        path = Rails.root.join("tmp", "donation_redirect_signing_key.#{Rails.env}.pem")
+
+        begin
+          File.write(path, OpenSSL::PKey::EC.generate("prime256v1").to_pem, mode: "wx") unless path.exist?
+        rescue Errno::EEXIST
+          # Another process got there first; use its key
+        end
+
+        path.read
       end
 
     end
 
     # @param donation [Donation, RecurringDonation]
-    # @param client_secret [String, nil] the PaymentIntent secret Stripe hands
-    #   back when it returns the donor to us. Needed for a monthly donation.
-    def initialize(donation, client_secret: nil)
+    def initialize(donation)
       @donation = donation
       @event = donation.event
-      @client_secret = client_secret.to_s
     end
 
     # Where to send the donor, or nil when they should see HCB's thank-you page.
+    # Nothing here may break that page, so any failure means no redirect.
     def redirect_url
       destination = @event.config.donation_redirect_url
-      return if destination.blank? || !self.class.configured? || !paid?
+      return if destination.blank? || jwk.nil? || !paid?
 
       uri = URI.parse(destination)
-      uri.query = URI.encode_www_form(URI.decode_www_form(uri.query.to_s) << [PARAM, token])
+      query = URI.decode_www_form(uri.query.to_s).reject { |name, _| name == PARAM }
+      uri.query = URI.encode_www_form(query << [PARAM, token])
       uri.to_s
-    rescue URI::InvalidURIError
+    rescue => e
+      Rails.error.report(e)
       nil
     end
 
     def token
-      JWT.encode(payload, self.class.jwk.signing_key, ALGORITHM, { kid: self.class.jwk.kid })
+      JWT.encode(payload, jwk.signing_key, ALGORITHM, { typ: "JWT", kid: jwk.kid })
     end
 
     def payload
       now = Time.current
 
       {
-        iss: Rails.application.routes.url_helpers.root_url,
+        iss: ISSUER,
         aud: @event.public_id,
         iat: now.to_i,
         exp: (now + EXPIRES_IN).to_i,
-        # The same donation always gets the same `jti`, so a site can tell a
-        # reloaded redirect from a second donation.
+        # Not a one-time value: the same donation always gets the same `jti`,
+        # so a site can recognize a donation it has already counted.
         jti: monthly? ? "recurring_donor_#{@donation.hashid}" : @donation.public_id,
         organization_id: @event.public_id,
         donation_id: (@donation.public_id unless monthly?),
         # The ID this donation has in HCB's transactions API. A monthly
         # donation has none yet: its first charge is recorded later, and
         # carries `recurring_donor_id` when it is.
-        transaction_id: (@donation.local_hcb_code.public_id unless monthly?),
+        transaction_id: (transaction_id unless monthly?),
         recurring_donor_id: (@donation.hashid if monthly?),
+        # What the donor paid, including any fee they chose to cover
         amount_cents: @donation.amount,
         monthly: monthly?,
         goods: !@donation.tax_deductible?,
         fee_covered: @donation.fee_covered?,
-        name: @donation.name(show_anonymous: true),
+        # The token travels in a URL, which ends up in logs and browser
+        # history, so a donor who asked not to be named isn't.
+        name: (@donation.name(show_anonymous: true) unless @donation.anonymous?),
         anonymous: @donation.anonymous?,
-        **UTM_PARAMS.index_with { |param| @donation.try(param).presence }
+        **utm_params
       }
     end
 
     private
 
+    def jwk
+      @jwk ||= self.class.jwk
+    end
+
     def monthly?
       @donation.is_a?(RecurringDonation)
+    end
+
+    def transaction_id
+      @donation.local_hcb_code.public_id
+    rescue ActiveRecord::RecordNotUnique
+      # Stripe's webhook created the transaction at the same moment
+      HcbCode.find_by!(hcb_code: @donation.hcb_code).public_id
+    end
+
+    # Monthly donations don't record UTM parameters
+    def utm_params
+      UTM_PARAMS.index_with { |param| monthly? ? nil : @donation.public_send(param).presence }
     end
 
     # The donor lands here straight from paying, usually before Stripe's webhook
@@ -113,22 +151,17 @@ class Donation
     # keeps an unpaid donation from being signed.
     def paid?
       if monthly?
-        returning_from_payment? && (@donation.active? || @donation.stripe_subscription.status == "active")
+        # The subscription only turns active once Stripe has processed the
+        # first invoice, which can trail the payment itself.
+        @donation.active? || payment_succeeded?
       else
-        @donation.in_transit? || @donation.deposited? || (@donation.pending? && @donation.remote_donation.status == "succeeded")
+        @donation.in_transit? || @donation.deposited? || (@donation.pending? && payment_succeeded?)
       end
-    rescue Stripe::StripeError
-      false
     end
 
-    # A monthly donation's "finished" page is addressed by an ID that can be
-    # guessed, unlike a one-time donation's. Only the donor's own browser gets
-    # the payment's secret back from Stripe, so require it before signing
-    # someone's name and donation.
-    def returning_from_payment?
-      secret = @donation.stripe_client_secret.to_s
-
-      secret.present? && ActiveSupport::SecurityUtils.secure_compare(secret, @client_secret)
+    def payment_succeeded?
+      @donation.stripe_payment_intent_id.present? &&
+        StripeService::PaymentIntent.retrieve(id: @donation.stripe_payment_intent_id).status == "succeeded"
     end
 
   end

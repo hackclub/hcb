@@ -23,6 +23,19 @@ RSpec.describe Event::Configuration, type: :model do
       end
     end
 
+    it "doesn't allow plain HTTP to localhost in production" do
+      allow(Rails.env).to receive(:production?).and_return(true)
+      config.donation_redirect_url = "http://localhost:3000/thanks"
+
+      expect(config).not_to be_valid
+    end
+
+    it "rejects a link that's too long" do
+      config.donation_redirect_url = "https://example.com/#{"a" * 2000}"
+
+      expect(config).not_to be_valid
+    end
+
     it "treats a blank value as no redirect" do
       config.update!(donation_redirect_url: "  ")
 

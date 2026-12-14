@@ -5,6 +5,7 @@ require "csv"
 class DonationsController < ApplicationController
   include SetEvent
   include DonationPageSetup
+  include DonationRedirect
   include Rails::Pagination
   include TurnstileProtection
 
@@ -123,6 +124,7 @@ class DonationsController < ApplicationController
     authorize @donation
 
     if @donation.save
+      remember_donor_for_redirect(@donation)
       redirect_to finish_donation_donations_path(@event, @donation.url_hash, background: @background)
     else
       @top_donors = []
@@ -154,13 +156,12 @@ class DonationsController < ApplicationController
     @event = @donation.event
 
     # An organization can send its donors to its own page instead of this one
-    if (redirect_url = Donation::RedirectToken.new(@donation).redirect_url)
-      redirect_to redirect_url, allow_other_host: true
-    end
+    redirect_donor_to_organization(@donation)
   end
 
   # The public key that organizations verify their donation redirect tokens with
   def jwks
+    expires_in 1.hour, public: true
     render json: Donation::RedirectToken.jwks
   end
 
