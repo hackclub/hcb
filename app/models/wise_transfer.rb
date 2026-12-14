@@ -173,16 +173,35 @@ class WiseTransfer < ApplicationRecord
 
     event :mark_failed do
       transitions from: [:pending, :approved, :sent, :deposited], to: :failed
-      # A failed reimbursement transfer leaves its payout holding failed in the
-      # clearinghouse: the report is only cancelled once Wise's refund is mapped
-      # back to this transfer (see #cancel_reimbursement_for_refund). Pass
-      # `refunded: true` when that's about to happen, so the user gets a single
-      # email about the cancellation.
-      # (AASM passes `refunded:` through as a positional hash, not a keyword.)
+      # Failing a transfer hands the money back in one of two ways, depending on
+      # whether Wise's debit has been mapped to it (which is what `deposited`
+      # means):
+      #
+      # - Deposited: the debit stays on the ledger, and the money only comes
+      #   back once Wise's refund is mapped onto the transfer. A reimbursement's
+      #   payout holding stays failed in the clearinghouse until then (see
+      #   #cancel_reimbursement). Pass `refunded: true` when the refund is being
+      #   mapped right now, so the user gets a single email about it.
+
+      # - Not deposited: nothing was debited, so the pending transaction is
+      #   declined and the money is back straight away. A sent transfer may
+      #   still be debited by Wise, so ops have to confirm it won't be by
+      #   passing `not_debited: true`; a reimbursement is then cancelled on the
+      #   spot, since no refund will ever arrive to do it.
+      #
+      # (AASM passes these options through as a positional hash, not keywords.)
+      before do |_reason = nil, options = {}|
+        if sent? && !options[:not_debited]
+          raise ArgumentError, "Wise transfer ##{id} has been sent. Confirm that Wise hasn't debited us and won't, or map its outgoing transaction first and wait for the refund."
+        end
+      end
       after do |reason = nil, options = {}|
+        # Only a sent transfer gets here undebited by ops' say-so (see `before`).
+        cancelling_reimbursement = aasm.from_state == :sent && reimbursement_payout_holding.present?
+
         if reimbursement_payout_holding.present?
           reimbursement_payout_holding.mark_failed! if reimbursement_payout_holding.may_mark_failed?
-          ReimbursementMailer.with(reimbursement_payout_holding:, reason:, cancelled: false).wise_transfer_failed.deliver_later unless options[:refunded]
+          ReimbursementMailer.with(reimbursement_payout_holding:, reason:, cancelled: false).wise_transfer_failed.deliver_later unless options[:refunded] || cancelling_reimbursement
         elsif payment_attempt.present?
           payment_attempt.mark_failed!(reason:)
         else
@@ -192,6 +211,8 @@ class WiseTransfer < ApplicationRecord
 
         update(return_reason: reason)
         canonical_pending_transaction.decline! unless canonical_pending_transaction.settled?
+
+        cancel_reimbursement(reason, returned: false) if cancelling_reimbursement
       end
     end
   end
@@ -342,7 +363,11 @@ class WiseTransfer < ApplicationRecord
     mark_rejected!
   end
 
-  def cancel_reimbursement_for_refund(reason)
+  def debit_mapped?
+    canonical_pending_transaction&.settled? || false
+  end
+
+  def cancel_reimbursement(reason, returned:)
     payout_holding = reimbursement_payout_holding
     return if payout_holding.nil?
 
@@ -356,13 +381,13 @@ class WiseTransfer < ApplicationRecord
         Rails.error.handle do
           report.comments.create!(
             user: User.system_user,
-            content: "This reimbursement report via a Wise transfer was cancelled because the transfer was returned: #{reason}\n\n" \
+            content: "This reimbursement report via a Wise transfer was cancelled because the transfer #{returned ? "was returned" : "failed to send"}: #{reason}\n\n" \
                      "The funds will be returned to #{report.event.name} within 1 business day. To reimburse these expenses again please create a new reimbursement report."
           )
         end
       end
 
-      ReimbursementMailer.with(reimbursement_payout_holding: payout_holding, reason:, cancelled:).wise_transfer_failed.deliver_later
+      ReimbursementMailer.with(reimbursement_payout_holding: payout_holding, reason:, cancelled:, returned:).wise_transfer_failed.deliver_later
     end
   end
 

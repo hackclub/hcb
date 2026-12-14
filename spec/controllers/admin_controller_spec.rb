@@ -530,7 +530,7 @@ RSpec.describe AdminController do
       expect(option["duplicate_refund_warning"]).to include("transaction ##{first_refund.id}")
     end
 
-    it "searches every deposited or failed transfer by ID, Wise ID, or recipient" do
+    it "searches every transfer with a mapped debit by ID, Wise ID, or recipient" do
       old = deposited_wise_transfer(wise_id: "99887766", usd_amount_cents: 900_00).tap { |t| t.update!(sent_at: 2.years.ago) }
       other = deposited_wise_transfer(wise_id: "1111111", usd_amount_cents: 900_00)
       sent = create_sent_wise_transfer(event: create(:event), user: create(:user), wise_id: "22887766")
@@ -539,6 +539,14 @@ RSpec.describe AdminController do
       expect(search(memo: "WISE INC REFUND", q: "##{other.id}")).to include(other.id)
       expect(search(memo: "WISE INC REFUND", q: "fiona")).to contain_exactly(old.id, other.id)
       expect(search(memo: "WISE INC REFUND", q: "##{sent.id}")).not_to include(sent.id)
+    end
+
+    it "leaves out transfers that failed without being debited" do
+      undebited = create_sent_wise_transfer(event: create(:event), user: create(:user), wise_id: "66664101")
+      undebited.mark_failed!("Wise cancelled it", not_debited: true)
+
+      expect(search(memo: "WISE INC 4101REFUND")).to be_empty
+      expect(search(memo: "WISE INC REFUND", q: "##{undebited.id}")).to be_empty
     end
   end
 
@@ -750,6 +758,21 @@ RSpec.describe AdminController do
 
       expect(flash[:error]).to match(/outgoing transaction/)
       expect(wise_transfer.reload).to be_sent
+    end
+
+    it "refuses a transfer that failed without being debited, since its funds were already returned" do
+      admin = create(:user, :make_admin)
+      event = create(:event)
+      wise_transfer = create_sent_wise_transfer(event:, user: admin)
+      wise_transfer.mark_failed!("Wise cancelled it", not_debited: true)
+      create_session(admin, verified: true)
+      returned = create(:canonical_transaction, amount_cents: 130_00)
+
+      post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: wise_transfer.id }
+
+      expect(flash[:error]).to match(/already has its money back/)
+      expect(returned.reload.hcb_code).not_to eq(wise_transfer.hcb_code)
+      expect(returned.canonical_event_mapping).to be_nil
     end
   end
 

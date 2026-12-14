@@ -1446,7 +1446,13 @@ class AdminController < Admin::BaseController
       ledger_item = wise_transfer.settled_ledger_item
 
       raise ArgumentError, "Only incoming transactions can be mapped as a Wise return." unless canonical_transaction.amount_cents.positive?
-      raise ArgumentError, "Map the outgoing transaction to Wise transfer ##{wise_transfer.id} first." unless wise_transfer.deposited? || wise_transfer.failed?
+
+      # Prevents us from refunding the org twice
+      unless wise_transfer.debit_mapped?
+        raise ArgumentError, "Wise transfer ##{wise_transfer.id} was marked failed without being debited, so #{wise_transfer.event.name} already has its money back." if wise_transfer.failed?
+
+        raise ArgumentError, "Map the outgoing transaction to Wise transfer ##{wise_transfer.id} first."
+      end
       raise ArgumentError, "Wise transfer ##{wise_transfer.id} has no ledger item." if ledger_item.nil?
       raise ArgumentError, "Enter a failure reason." if params[:reason].blank? && wise_transfer.return_reason.blank?
 
@@ -1478,7 +1484,7 @@ class AdminController < Admin::BaseController
         wise_transfer.update!(return_reason: reason)
       end
 
-      wise_transfer.cancel_reimbursement_for_refund(reason)
+      wise_transfer.cancel_reimbursement(reason, returned: true)
 
       redirect_to transaction_admin_path(canonical_transaction)
     end
@@ -1770,7 +1776,10 @@ class AdminController < Admin::BaseController
   private
 
   def returnable_wise_transfers(amount_cents: nil)
-    wise_transfers = WiseTransfer.where(aasm_state: [:deposited, :failed]).where.not(usd_amount_cents: nil).includes(:event)
+    # Only transfers whose debit has been mapped: a refund has nothing to net
+    # against on one that failed before being debited.
+    debit_mapped = CanonicalPendingTransaction.joins(:canonical_pending_settled_mappings).where.not(wise_transfer_id: nil).select(:wise_transfer_id)
+    wise_transfers = WiseTransfer.where(aasm_state: [:deposited, :failed], id: debit_mapped).where.not(usd_amount_cents: nil).includes(:event)
     wise_transfers = wise_transfers.order(Arel.sql("ABS(wise_transfers.usd_amount_cents - #{amount_cents.to_i})")) if amount_cents
     wise_transfers.order(sent_at: :desc, id: :desc)
   end

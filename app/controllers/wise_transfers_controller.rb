@@ -101,9 +101,11 @@ class WiseTransfersController < ApplicationController
   def mark_failed
     authorize @wise_transfer
 
-    @wise_transfer.mark_failed!(params[:reason])
+    @wise_transfer.mark_failed!(params[:reason], not_debited: params[:not_debited] == "1")
 
     redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Marked as failed." }
+  rescue ArgumentError => e
+    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.message }
   end
 
   def generate_quote

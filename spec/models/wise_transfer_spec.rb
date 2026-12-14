@@ -127,7 +127,7 @@ RSpec.describe WiseTransfer do
       expect(transfer.return_reason).to eq("Account closed")
     end
 
-    describe "#cancel_reimbursement_for_refund" do
+    describe "#cancel_reimbursement" do
       it "cancels the reimbursement report, returning the funds" do
         transfer = create_deposited_transfer
         payout_holding = attach_payout_holding(transfer)
@@ -136,7 +136,7 @@ RSpec.describe WiseTransfer do
         allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!) { |holding| reversed << holding.id }
 
         expect {
-          transfer.cancel_reimbursement_for_refund("Account closed")
+          transfer.cancel_reimbursement("Account closed", returned: true)
         }.to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
           .with(params: a_hash_including(reason: "Account closed", cancelled: true), args: [])
 
@@ -156,7 +156,7 @@ RSpec.describe WiseTransfer do
         payout_holding.update_columns(aasm_state: "reversed")
 
         expect {
-          transfer.cancel_reimbursement_for_refund("Account closed")
+          transfer.cancel_reimbursement("Account closed", returned: true)
         }.not_to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
 
         expect(payout_holding.report.comments).to be_empty
@@ -166,7 +166,7 @@ RSpec.describe WiseTransfer do
         transfer = create_deposited_transfer
 
         expect {
-          transfer.cancel_reimbursement_for_refund("Account closed")
+          transfer.cancel_reimbursement("Account closed", returned: true)
         }.not_to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
       end
     end
@@ -178,7 +178,7 @@ RSpec.describe WiseTransfer do
       allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!).and_raise(ArgumentError, "must have settled expense payouts")
 
       expect {
-        transfer.cancel_reimbursement_for_refund("Account closed")
+        transfer.cancel_reimbursement("Account closed", returned: true)
       }.to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
         .with(params: a_hash_including(cancelled: false), args: [])
 
@@ -314,50 +314,77 @@ RSpec.describe WiseTransfer do
       )
     end
 
+    it "refuses a sent transfer until ops confirm Wise won't debit us" do
+      wise_transfer = create_sent_wise_transfer(event: create(:event))
+
+      expect { wise_transfer.mark_failed!("Beneficiary account is closed") }
+        .to raise_error(ArgumentError, /hasn't debited us/)
+
+      expect(wise_transfer.reload).to be_sent
+      expect(wise_transfer.canonical_pending_transaction).not_to be_declined
+    end
+
     context "when the transfer pays out a reimbursement report" do
+      include ActiveJob::TestHelper
+
       # Payout holdings live on the reimbursement clearinghouse event, which
       # must exist for their pending transaction to be created.
       let(:clearinghouse) { create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING) }
       let(:wise_transfer) { create_sent_wise_transfer(event: clearinghouse) }
+      let!(:system_user) { create(:user, id: User::SYSTEM_USER_ID) }
       let!(:payout_holding) do
         Reimbursement::PayoutHolding.create!(
-          report: create(:reimbursement_report),
+          report: create(:reimbursement_report, aasm_state: :reimbursed),
           wise_transfer:,
           amount_cents: 130_00,
           aasm_state: :sent
         )
       end
 
-      it "fails the payout holding so the report can be reversed, and notifies the reimbursee" do
+      it "cancels the report straight away, since no refund will arrive to do it" do
         allow(WiseTransferMailer).to receive(:with).and_call_original
+        reversed = []
+        allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!) { |holding| reversed << holding.id }
 
-        expect { wise_transfer.mark_failed!("The recipient's account details were invalid") }
+        expect { wise_transfer.mark_failed!("The recipient's account details were invalid", not_debited: true) }
           .to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
-          # Marking it failed never cancels the report; only a mapped refund does.
-          .with(params: { reimbursement_payout_holding: payout_holding, reason: "The recipient's account details were invalid", cancelled: false }, args: [])
+          .with(params: { reimbursement_payout_holding: payout_holding, reason: "The recipient's account details were invalid", cancelled: true, returned: false }, args: [])
           .once
 
         expect(wise_transfer).to be_failed
         expect(wise_transfer.return_reason).to eq("The recipient's account details were invalid")
         expect(wise_transfer.canonical_pending_transaction.reload).to be_declined
-        expect(payout_holding.reload).to be_failed
-        expect(payout_holding).to be_may_mark_reversed
+        expect(reversed).to eq([payout_holding.id])
+        expect(payout_holding.report.comments.sole.content).to include("cancelled because the transfer failed to send: The recipient's account details were invalid")
         expect(WiseTransferMailer).not_to have_received(:with)
+      end
+
+      it "tells the reimbursee the transfer failed to send, not that it was returned" do
+        allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!)
+
+        perform_enqueued_jobs { wise_transfer.mark_failed!("Invalid account", not_debited: true) }
+
+        mail = ActionMailer::Base.deliveries.last
+        body = (mail.html_part || mail).body.to_s
+        expect(body).to include("failed to send.")
+        expect(body).not_to include("was returned")
+        expect(body).to include("We've cancelled this reimbursement report")
       end
     end
 
     context "when the transfer is not a reimbursement payout" do
       let(:wise_transfer) { create_sent_wise_transfer(event: create(:event)) }
 
-      it "notifies the sender instead" do
+      it "returns the funds and notifies the sender instead" do
         allow(ReimbursementMailer).to receive(:with).and_call_original
 
-        expect { wise_transfer.mark_failed!("Beneficiary account is closed") }
+        expect { wise_transfer.mark_failed!("Beneficiary account is closed", not_debited: true) }
           .to have_enqueued_mail(WiseTransferMailer, :notify_failed)
           .with(params: { wise_transfer:, reason: "Beneficiary account is closed", returned: false }, args: [])
           .once
 
         expect(wise_transfer).to be_failed
+        expect(wise_transfer.canonical_pending_transaction.reload).to be_declined
         expect(ReimbursementMailer).not_to have_received(:with)
       end
     end
@@ -395,7 +422,7 @@ RSpec.describe WiseTransfer do
     it "records an activity without an owner when the transfer fails" do
       wise_transfer = create_wise_transfer(aasm_state: :sent)
 
-      PublicActivity.with_tracking { wise_transfer.mark_failed!("Beneficiary account is closed") }
+      PublicActivity.with_tracking { wise_transfer.mark_failed!("Beneficiary account is closed", not_debited: true) }
 
       activity = PublicActivity::Activity.find_by!(trackable: wise_transfer, key: "wise_transfer.failed")
       expect(activity.owner).to be_nil

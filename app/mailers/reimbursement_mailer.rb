@@ -60,6 +60,8 @@ class ReimbursementMailer < ApplicationMailer
     @report = @payout_holding.report
     @reason = params[:reason]
     @cancelled = params[:cancelled]
+    # Whether the money came back from Wise, as opposed to never having left.
+    @returned = @cancelled && params.fetch(:returned, true)
 
     subject = if @cancelled
                 "[Reimbursements] #{@report.name} was cancelled"

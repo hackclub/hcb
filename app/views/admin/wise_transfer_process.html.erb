@@ -166,8 +166,8 @@
     <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wise_transfer %>
 
     <% if @wise_transfer.pending? %>
-      <fieldset class="px-6 py-3">
-        <legend class="py-0 px-2">Approve</legend>
+      <fieldset class="px-6 py-4 mb-4 rounded-lg border border-solid border-smoke">
+        <legend class="py-0 px-2 bold">Approve</legend>
         <p>For this approval check, you're only looking at the transfer purpose and documentation. The balance check will be done after it is approved.</p>
         <%= form_with(model: false, local: true, url: approve_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <% if @wise_transfer.payment.present? %>
@@ -177,12 +177,12 @@
         <% end %>
       </fieldset>
 
-      <fieldset class="px-6 py-3">
-        <legend class="py-0 px-2">Reject</legend>
+      <fieldset class="px-6 py-4 mb-4 rounded-lg border border-solid border-smoke">
+        <legend class="py-0 px-2 bold">Reject</legend>
         <small class="mb-5 mt-0 block">This requires you to communicate to the organizer about the reason why.</small>
         <%= form_with(model: false, local: true, url: reject_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <div class="mb-2">
-            <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
+            <%= form.label "Reject with a comment", class: "bold mb1" %>
             <%= form.text_area :comment, class: "w-[400px]", placeholder: "(Markdown supported)" %>
           </div>
           <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>
@@ -190,12 +190,11 @@
 
       </fieldset>
     <% elsif @wise_transfer.approved? %>
-      <fieldset class="px-6 py-3">
-        <legend class="py-0 px-2">Metadata</legend>
+      <fieldset class="px-6 py-4 mb-4 rounded-lg border border-solid border-smoke">
+        <legend class="py-0 px-2 bold">Metadata</legend>
 
         <div class="field mb-3">
           <label class="bold mb1">Transaction category</label>
-          <br>
           <%= render(
                 partial: "hcb_codes/transaction_category_form",
                 locals: { model: @wise_transfer.local_hcb_code.ct || @wise_transfer.local_hcb_code.pt }
@@ -204,7 +203,7 @@
 
         <%= form_with(model: @wise_transfer, local: true, url: wise_transfer_path(@wise_transfer), method: :patch) do |form| %>
           <div class="mb-2">
-            <%= form.label(:wise_recipient_id, "Wise recipient ID", class: "bold mb1") %> <br>
+            <%= form.label(:wise_recipient_id, "Wise recipient ID", class: "bold mb1") %>
             <%= form.text_field(
                   :wise_recipient_id,
                   class: "w-[400px]",
@@ -223,15 +222,15 @@
 
       <%# The balance covers any amount up to what's available plus what this transfer already holds. %>
       <fieldset
-        class="px-6 py-3"
+        class="px-6 py-4 mb-4 rounded-lg border border-solid border-smoke"
         data-controller="amount-limit"
         data-amount-limit-max-value="<%= @wise_transfer.event.balance_available_v2_cents + @wise_transfer.quoted_usd_amount_cents.to_i %>"
         data-amount-limit-state-value="balance_limit">
-        <legend class="py-0 px-2">Send</legend>
+        <legend class="py-0 px-2 bold">Send</legend>
 
         <%= form_with(model: @wise_transfer, local: true, url: wise_transfer_path(@wise_transfer), method: :patch) do |form| %>
           <div class="mb-2">
-            <%= form.label :usd_amount, "Amount (USD)", class: "bold mb1" %> <br>
+            <%= form.label :usd_amount, "Amount (USD)", class: "bold mb1" %>
             $ <%= form.number_field :usd_amount,
               placeholder: "500.00",
               step: 0.01,
@@ -264,7 +263,7 @@
 
         <%= form_with(model: @wise_transfer, local: true, url: mark_sent_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <div class="mb-2">
-            <%= form.label :wise_id, "Wise ID / URL", class: "bold mb1" %> <br>
+            <%= form.label :wise_id, "Wise ID / URL", class: "bold mb1" %>
             <%= form.text_field :wise_id, class: "w-[400px]", placeholder: "https://wise.com/transactions/activities/by-resource/TRANSFER/XXXXXXXX", disabled: @wise_transfer.usd_amount_cents.nil?, data: { controller: "strip-prefix", action: "paste->strip-prefix#paste", strip_prefix_prefix_value: "https://wise.com/transactions/activities/by-resource/TRANSFER/" } %>
           </div>
           <%= form.submit "💸 Mark transfer as sent", disabled: @wise_transfer.usd_amount_cents.nil?, class: "mb-0" %>
@@ -272,13 +271,13 @@
 
       </fieldset>
 
-      <fieldset class="px-6 py-3">
-        <legend class="py-0 px-2">Reject</legend>
+      <fieldset class="px-6 py-4 mb-4 rounded-lg border border-solid border-smoke">
+        <legend class="py-0 px-2 bold">Reject</legend>
         <small class="mb-5 mt-0 block">This requires you to communicate to the organizer about the reason why.</small>
 
         <%= form_with(model: false, local: true, url: reject_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <div class="mb-2">
-            <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
+            <%= form.label "Reject with a comment", class: "bold mb1" %>
             <%= form.text_area :comment, class: "w-[400px]", placeholder: "(Markdown supported)" %>
           </div>
           <%= form.submit "Reject", data: { turbo_confirm: "Mark as rejected? This requires you to communicate to the organizer about the reason why.", turbo_confirm_danger: true } %>
@@ -287,24 +286,38 @@
       </fieldset>
 
     <% else %>
-      <p>This Wise transfer <%= @wise_transfer.failed? ? "" : "is " %><b><%= @wise_transfer.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wise_transfer.failed? ? @wise_transfer.return_reason.present? ? " with the following failure reason: #{@wise_transfer.return_reason}" : " for an unknown reason" : "" %></p>
+      <p class="mb-4">This Wise transfer <%= @wise_transfer.failed? ? "" : "is " %><b><%= @wise_transfer.aasm.current_state.to_s.humanize(capitalize: false) %></b><%= @wise_transfer.failed? ? @wise_transfer.return_reason.present? ? " with the following failure reason: #{@wise_transfer.return_reason}" : " for an unknown reason" : "" %></p>
 
-      <em class="muted">No available actions</em>
+      <% unless @wise_transfer.may_mark_failed? %>
+        <em class="muted">No available actions</em>
+      <% end %>
     <% end %>
 
     <% if @wise_transfer.may_mark_failed? %>
-      <fieldset class="px-6 py-3">
-        <legend class="py-0 px-2">Fail</legend>
-        <% failed_report_warning = nil %>
-        <% if @wise_transfer.reimbursement_payout_holding.present? %>
-          <% failed_report_warning = "Warning: Please do not cancel the associated reimbursement report unless we have received a refund from Wise, or you would like to return the reimbursement payout holding back to the organization. Mapping Wise's refund to this transfer cancels the report automatically." %>
+      <fieldset class="px-6 py-4 mb-4 rounded-lg border border-solid border-smoke">
+        <legend class="py-0 px-2 bold">Fail</legend>
+        <% reimbursement = @wise_transfer.reimbursement_payout_holding.present? %>
+        <% if @wise_transfer.sent? %>
+          <%# Wise's debit hasn't been mapped yet, so failing it returns the money now. %>
+          <% failed_warning = reimbursement ? "This cancels the reimbursement report and returns the funds to the organization right away." : "This returns the funds to the organization right away." %>
+          <small class="mb-3 mt-0 block">
+            We haven't received a debit from Wise for this transfer, so if you mark it failed, <%= reimbursement ? "the reimbursement report will be cancelled and the organization" : "the organization will be" %end> <b>refunded immediately</b>.
+            If we end up receiving a debit (and later a refund), map this to HCB Clearinghouse and balance there.
+          </small>
+        <% elsif reimbursement %>
+          <% failed_warning = "Warning: Please do not cancel the associated reimbursement report unless we have received a refund from Wise, or you would like to return the reimbursement payout holding back to the organization. Mapping Wise's refund to this transfer cancels the report automatically." %>
         <% end %>
         <%= form_with(model: false, local: true, url: mark_failed_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <div class="mb-2">
-            <%= form.label "Failure reason", class: "bold mb1" %> <br>
+            <%= form.label "Failure reason", class: "bold mb1" %>
             <%= form.text_area :reason, class: "w-[400px]", placeholder: "Failure reason", required: true %>
           </div>
-          <%= form.submit "Mark failed", data: { turbo_confirm: ["Mark as failed?", failed_report_warning].compact.join(" "), turbo_confirm_danger: true } %>
+          <% if @wise_transfer.sent? %>
+            <%= form.hidden_field :not_debited, value: "1" %>
+            <%= form.submit "Mark failed (with immediate refund)", data: { turbo_confirm: ["Mark as failed (without debit)?", failed_warning].compact.join(" "), turbo_confirm_danger: true } %>
+          <% else %>
+            <%= form.submit "Mark failed", data: { turbo_confirm: ["Mark as failed?", failed_warning].compact.join(" "), turbo_confirm_danger: true } %>
+          <% end %>
         <% end %>
       </fieldset>
     <% end %>
