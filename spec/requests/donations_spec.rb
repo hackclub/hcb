@@ -81,7 +81,7 @@ RSpec.describe "Donations", type: :request do
       let(:prefill) { { name: "Jane Smith", email: "jane@example.com", amount: 2000 } }
 
       def summary
-        donation_page.at_css("[data-donation-confirm-target='summary']")
+        donation_page.at_css("div[data-donation-confirm-target='summary']")
       end
 
       def field(name)
@@ -93,7 +93,7 @@ RSpec.describe "Donations", type: :request do
 
         expect(response).to have_http_status(:ok)
         expect(summary.text).to include("Confirm these details are correct", "Jane Smith", "jane@example.com", "$20.00", "Go team")
-        expect(summary.at_css("button[data-action='donation-confirm#edit']").text).to eq("Edit")
+        expect(donation_page.at_css("button[data-action='donation-confirm#edit'][data-donation-confirm-target='summary']").text).to eq("Edit")
         expect(donation_page.at_css("form")["data-controller"].split).to include("donation-confirm", "turnstile")
       end
 
@@ -116,6 +116,19 @@ RSpec.describe "Donations", type: :request do
         submit = donation_page.at_css("input[type=submit][data-turnstile-target='submit']")
         expect(submit["disabled"]).to be_present
         expect(donation_page.at_css("[data-turnstile-target='widget']")).to be_present
+      end
+
+      it "states whether the donor is receiving goods instead of showing the checkbox" do
+        get start_donation_donations_path(event.slug, confirm: 1, **prefill)
+
+        expect(summary.text).to include("I am not receiving goods for this donation")
+        expect(field(:goods)["checked"]).to be_nil
+        expect(field(:goods).ancestors("[data-donation-confirm-target='fields'][hidden]")).not_to be_empty
+
+        get start_donation_donations_path(event.slug, confirm: 1, goods: true, **prefill)
+
+        expect(summary.text).to include("I am receiving goods for this donation")
+        expect(field(:goods)["checked"]).to be_present
       end
 
       it "leaves out the message when there isn't one" do
