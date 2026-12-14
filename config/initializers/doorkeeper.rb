@@ -235,9 +235,7 @@ Doorkeeper.configure do
   #
   # force_ssl_in_redirect_uri !Rails.env.development?
   #
-  # Loopback addresses are allowed over http too: MCP clients such as Claude
-  # Code sign in through a local callback server (RFC 8252).
-  force_ssl_in_redirect_uri { |uri| !uri.host.in?(%w[localhost 127.0.0.1 [::1]]) }
+  force_ssl_in_redirect_uri { |uri| uri.host != "localhost" }
 
   # Specify what redirect URI's you want to block during Application creation.
   # Any redirect URI is allowed by default.
@@ -499,11 +497,14 @@ Doorkeeper.configure do
   # realm "Doorkeeper"
 end
 
-# RFC 8252 7.3: a loopback callback may use any port, since native apps listen
-# on whichever port is free. Doorkeeper does this for loopback IP addresses but
-# not for "localhost", which MCP clients such as Claude Code use.
-Doorkeeper::OAuth::Helpers::URIChecker.singleton_class.prepend(Module.new do
-  def loopback_uri?(uri)
-    uri.host == "localhost" || super
+# The shared MCP application takes any well-formed callback instead of a
+# registered list, so MCP clients never need registering (see McpService::OauthApplication).
+Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
+  private
+
+  def validate_redirect_uri
+    return super unless client&.uid == McpService::OauthApplication::UID
+
+    McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
   end
 end)

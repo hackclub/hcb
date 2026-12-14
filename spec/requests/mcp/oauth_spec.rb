@@ -40,26 +40,32 @@ RSpec.describe "MCP sign-in", type: :request do
   end
 
   describe "registration" do
-    it "hands every client the one shared application" do
+    it "hands every client the one shared application, storing nothing" do
       first = register(["http://localhost:54321/callback"])
-      second = register(["http://127.0.0.1:8080/oauth/callback", "https://claude.ai/api/mcp/auth_callback"])
+      second = register(["https://some-new-client.example/oauth/callback", "cursor://anysphere.cursor-mcp/oauth/callback"])
 
       expect(response).to have_http_status(:created)
       expect([first["client_id"], second["client_id"]]).to all(eq("hcb-mcp"))
       expect(Doorkeeper::Application.count).to eq(1)
       expect(Doorkeeper::Application.sole).to have_attributes(confidential: false, scopes: Doorkeeper::OAuth::Scopes.from_string("mcp"))
-      # Loopback callbacks are kept without their port
-      expect(Doorkeeper::Application.sole.redirect_uri.split).to contain_exactly(
-        *McpService::OauthApplication::HOSTED_REDIRECT_URIS, "http://localhost/callback", "http://127.0.0.1/oauth/callback"
-      )
+      expect(Doorkeeper::Application.sole.redirect_uri.split).to eq(McpService::OauthApplication::REVIEWED_REDIRECT_URIS)
     end
 
-    it "refuses callbacks that aren't on this computer or a known client" do
-      body = register(["https://evil.example/callback"])
+    it "refuses callbacks that aren't https, loopback, or an app's own scheme" do
+      ["http://example.com/callback", "javascript:alert(1)", "data:text/html,hi", "https://example.com/callback#fragment"].each do |uri|
+        body = register([uri])
+
+        expect(response).to have_http_status(:bad_request), uri
+        expect(body["error"]).to eq("invalid_redirect_uri")
+      end
+    end
+
+    it "refuses blocked hosts" do
+      stub_const("McpService::OauthApplication::BLOCKED_REDIRECT_HOSTS", ["evil.example"])
+
+      register(["https://evil.example/callback"])
 
       expect(response).to have_http_status(:bad_request)
-      expect(body["error"]).to eq("invalid_redirect_uri")
-      expect(Doorkeeper::Application.count).to eq(0)
     end
   end
 
@@ -90,6 +96,25 @@ RSpec.describe "MCP sign-in", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Connect an AI app to your HCB account?", "an app on this computer")
+    end
+
+    it "takes callbacks that were never registered, warning about ones HCB hasn't reviewed" do
+      get "/api/v4/oauth/authorize", params: authorize_params.merge(redirect_uri: "https://some-new-client.example/callback")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("some-new-client.example", "HCB hasn't reviewed this app")
+
+      get "/api/v4/oauth/authorize", params: authorize_params.merge(redirect_uri: "https://claude.ai/api/mcp/auth_callback")
+
+      expect(response.body).to include("claude.ai")
+      expect(response.body).not_to include("HCB hasn't reviewed this app")
+    end
+
+    it "refuses callbacks that aren't allowed" do
+      post "/api/v4/oauth/authorize", params: authorize_params.merge(redirect_uri: "http://example.com/callback")
+
+      expect(response).not_to have_http_status(:redirect)
+      expect(Doorkeeper::AccessGrant.count).to eq(0)
     end
 
     it "issues a token that works on /mcp" do
