@@ -160,8 +160,8 @@ end
 
 group :development, :test do
   gem "erb_lint", require: false
-  gem "rubocop"
-  gem "rubocop-rails", "~> 2.30"
+  gem "rubocop", require: false
+  gem "rubocop-rails", "~> 2.30", require: false
   gem "relaxed-rubocop"
   gem "brakeman" # static security vulnerability scanner
 
