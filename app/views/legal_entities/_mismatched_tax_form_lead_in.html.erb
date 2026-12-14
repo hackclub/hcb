@@ -1,6 +1,4 @@
 <%# locals: (legal_entity:) %>
-<%# The mismatch explained below is on the entity a linked managed entity takes its tax
-    information from, and its options act on that entity, not the one this page is for. %>
 <% if legal_entity.linked_tax_legal_entity? %>
   <p>
     Payments from <%= legal_entity.managing_event.name %> are reported under

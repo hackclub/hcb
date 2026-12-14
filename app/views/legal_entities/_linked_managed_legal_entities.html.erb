@@ -1,6 +1,4 @@
 <%# locals: (legal_entity:) %>
-<%# Payments from organizations that entered the recipient's payout details are reported
-    under this entity's tax information, but go to the payout method the organization entered. %>
 <% linked = legal_entity.managed? ? [] : legal_entity.linked_managed_legal_entities.not_archived.includes(:managing_event).to_a %>
 <% if linked.any? %>
   <% event_names = linked.map { |le| le.managing_event.name }.uniq %>

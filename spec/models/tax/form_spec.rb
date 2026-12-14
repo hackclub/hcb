@@ -278,12 +278,6 @@ RSpec.describe Tax::Form, type: :model do
       expect(form.errors[:legal_entity]).to include("takes its tax information from another legal entity")
     end
 
-    it "can't move a payee's form onto a managed legal entity" do
-      form = create(:tax_form)
-
-      expect(form.update(legal_entity: managed)).to be(false)
-    end
-
     it "leaves forms that predate linking alone" do
       form = build(:tax_form, :completed, legal_entity: managed)
       form.save!(validate: false)

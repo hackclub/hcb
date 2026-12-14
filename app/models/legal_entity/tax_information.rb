@@ -1,21 +1,9 @@
 # frozen_string_literal: true
 
 class LegalEntity
-  # Every reader of a legal entity's tax information, in one place.
-  #
-  # A managed entity linked to another (see LegalEntity#tax_legal_entity) has no
-  # tax information of its own: it uses the linked entity's. So each reader here
-  # is written once, as a private own_<reader> that reads this entity's own rows,
-  # and TAX_READERS generates the public <reader> that answers from #tax_entity
-  # (the linked entity, or this one when it isn't linked). Callers never need to
-  # know whether an entity is linked.
-  #
-  # The own_* readers are private: only code that genuinely means this row's own
-  # data, regardless of any link (link validation, discarding forms started before
-  # linking), calls them, and only from inside the model.
-  #
-  # Add a new tax reader here as an own_* method and list it in TAX_READERS;
-  # spec/models/legal_entity/tax_information_spec.rb pins the list.
+  # A linked managed entity uses its linked entity's tax information. Each reader
+  # is written as a private own_<reader>, and TAX_READERS generates a public
+  # <reader> that answers from #tax_entity.
   module TaxInformation
     extend ActiveSupport::Concern
 
@@ -44,8 +32,6 @@ class LegalEntity
       end
     end
 
-    # The legal entity whose tax information this one uses: the linked entity for
-    # a linked managed entity, otherwise itself.
     def tax_entity
       tax_legal_entity || self
     end
@@ -54,8 +40,6 @@ class LegalEntity
       tax_legal_entity_id.present?
     end
 
-    # Before a linked entity has a TIN, its tax identity is just itself plus the
-    # managed entities linked to it; Tax::IdentificationNumber handles that case.
     def tax_identification_number = Tax::IdentificationNumber.new(tin_hash: tax_entity.tin_hash, legal_entity: tax_entity)
 
     # Whether tax info has ever been completed. Distinct from latest_tax_form, which
@@ -69,16 +53,13 @@ class LegalEntity
     # demonstrates the recipient can access them, as IRS Publication 1179 requires.
     # We record the time along with when they consented/refused so we know
     # who hasn't seen the page yet. If electronic_consent is null, they haven't
-    # said yes or no yet. Like the readers, it's recorded on #tax_entity.
+    # said yes or no yet.
     def record_electronic_consent!(consented)
       tax_entity.update!(electronic_consent: consented, electronic_consent_at: Time.current)
     end
 
-    # For a managed entity about to be linked to `target`: an answer the
-    # recipient gave on this entity itself (before linking existed, or before
-    # they linked) would be hidden by the link, as consent is then read from
-    # `target`. So it's carried over, unless the recipient already answered on
-    # `target`, whose answer stands.
+    # Carries an answer given on this managed entity over to `target`, unless
+    # `target` already has one.
     def hand_over_electronic_consent!(target)
       return if own_electronic_consent.nil? || !target[:electronic_consent].nil?
 

@@ -1,60 +1,20 @@
 # frozen_string_literal: true
 
 module Maintenance
-  # Before managed legal entities could take their tax information from the
-  # recipient's own legal entity (LegalEntity#tax_legal_entity), a recipient
-  # paid through a managed entity filed their tax form on that managed entity.
-  # This moves each such form onto the recipient's own active legal entity with
-  # the same TIN, creating that entity if the recipient doesn't have one, then
-  # links the managed entity to it. A recipient who has never signed in gets a
-  # user for their payee email, as Tax1099ImportService does, so their forms
-  # have somewhere to go.
+  # Moves tax forms recipients filed on managed legal entities onto the
+  # recipient's own legal entity with the same TIN (creating it, and a user, if
+  # needed), then links the managed entity to it. Organization-entered forms,
+  # forms without a TIN, and discarded forms stay put. Forms filed before the
+  # payee's email last changed are discarded.
   #
-  # Linking gives the managed entity its new entity's type. An active one that
-  # has sent payments and would change type is archived and replaced with a
-  # linked one instead, so those payments keep the type they were sent under
-  # (MigratesLegalEntityPayees#link_or_replace_managed_legal_entity!).
-  #
-  # Forms the organization entered (source: manual) never belong on the
-  # recipient's entity, and forms with no TIN (never completed, or completed
-  # before TINs were imported) can't be matched to one, so both stay put, as do
-  # discarded forms.
-  #
-  # A form the recipient filed before the organization changed the payee's
-  # email was filed by whoever had the old address, which may not be the
-  # recipient at all. Such a form is bad data: it's discarded, never moved, so
-  # nobody else's TIN ends up on the recipient's entity. This happens first,
-  # whether or not the managed entity can then be linked.
-  #
-  # Each managed entity is all or nothing, decided before anything is written:
-  # where each form goes and whether the managed entity can then be linked are
-  # worked out first, and if it can't be linked, nothing moves. A managed entity
-  # stripped of its forms but not linked would have no tax information at all
-  # (or a form with another TIN left behind as its mismatch). That's the case when:
-  # - it has no payee email;
-  # - a personal form's TIN isn't the one on the recipient's personal entity (a
-  #   user has only one active personal entity, so there's nowhere to put it);
-  # - a completed form that can't move (one the organization entered, or one
-  #   with no TIN) stays on it;
-  # - it has a TIN and none of its completed forms has that TIN;
-  # - it's archived, has sent payments, and linking would change its type (it
-  #   can't take the new type, and an archived entity isn't replaced).
-  # Each skip is logged with its reason.
-  #
-  # Locks are taken in the order every live path that links or replaces takes
-  # them (LegalEntity#link_tax_legal_entity!): the unmanaged entities first,
-  # then the managed entity, then its payees. Planning needs no locks, so the
-  # plan is made, those locks taken, and the plan made again: if anything it
-  # depends on changed in between (the recipient linked it themselves, say),
-  # the managed entity is skipped.
+  # Each managed entity is all or nothing: if it can't be linked afterwards, no
+  # forms move. Skips are logged with a reason.
   class MoveManagedLegalEntityTaxFormsTask < MaintenanceTasks::Task
     include MigratesLegalEntityPayees
 
     class Skip < StandardError; end
 
-    # Where a form goes: an entity the recipient already has (:existing), their
-    # personal entity, given the form's TIN if it has none yet or created if
-    # they have none (:personal), or a new entity of theirs (:new).
+    # kind: :existing, :personal (found or created), or :new.
     Destination = Data.define(:kind, :entity_type, :tin_hash, :legal_entity)
 
     Plan = Data.define(:email, :moves, :link_destination)
@@ -66,9 +26,7 @@ module Maintenance
     end
 
     def process(managed_le)
-      # Committed on its own, so the discards stand whether or not the managed
-      # entity can then be linked. Locks only the managed entity, then the
-      # forms, which is the order linking takes them in too.
+      # Committed separately, so discards stand even if linking is skipped.
       ActiveRecord::Base.transaction(requires_new: true) do
         managed_le.lock!
         discard_forms_filed_before_email_change!(managed_le)
@@ -76,8 +34,7 @@ module Maintenance
 
       plan = plan_for(managed_le)
 
-      # A savepoint, so a failure undoes this entity's moves even inside an
-      # outer transaction.
+      # Re-plan under lock in case anything changed.
       ActiveRecord::Base.transaction(requires_new: true) do
         lock_in_link_order!(managed_le, plan)
 
@@ -92,11 +49,7 @@ module Maintenance
 
     private
 
-    # Every row the plan writes to that someone else could be changing, in the
-    # order linking takes them: the recipient's existing entities it moves forms
-    # onto or links to (by id, so two of these never wait on each other), then
-    # the managed entity, then its payees. Each lock reloads its row, so the
-    # plan is then checked against what's committed.
+    # Same lock order as LegalEntity#link_tax_legal_entity!.
     def lock_in_link_order!(managed_le, plan)
       recipient = User.find_by(email: plan.email)
       existing = plan.moves.map { |_, destination| destination.legal_entity }
@@ -111,8 +64,6 @@ module Maintenance
       Tax::Form.not_discarded.where.not(source: :manual).where.not(tin_hash: nil)
     end
 
-    # Forms the recipient filed (not the organization) before the last time the
-    # organization changed any of the managed entity's payees' emails.
     def discard_forms_filed_before_email_change!(managed_le)
       email_changed_at = PaperTrail::Version.where(item_type: "Payee", item_id: managed_le.payees.select(:id), event: "update")
                                             .where("object_changes -> 'email' IS NOT NULL")
@@ -129,13 +80,11 @@ module Maintenance
       end
     end
 
-    # Works out every move and the link without writing anything, raising Skip
-    # if the managed entity couldn't be linked afterwards.
+    # Raises Skip if the managed entity couldn't be linked afterwards.
     def plan_for(managed_le)
       email = managed_le.recipient_email
       raise Skip, "it has no payee email" if email.blank?
 
-      # Nil if the recipient has never signed in; apply! creates them a user.
       recipient = User.find_by(email:)
       forms = movable_forms.where(legal_entity: managed_le).order(:created_at).to_a
 
@@ -143,7 +92,6 @@ module Maintenance
         raise Skip, "a completed form that can't move (entered by the organization, or with no TIN) stays on it"
       end
 
-      # The TIN the recipient's personal entity has, or will once a form gives it one.
       personal_tin = LegalEntity.active_owned_by(recipient).find_by(entity_type: :person)&.tin_hash
 
       moves = forms.map do |form|
@@ -157,8 +105,7 @@ module Maintenance
         [form, destination]
       end
 
-      # A managed entity with a TIN keeps it, so it links to where a form with
-      # that TIN goes; one without links to where its latest form goes.
+      # Link to where the latest completed form (with its TIN, if it has one) goes.
       completed = moves.select { |form, _| form.completed? }
       completed = completed.select { |form, _| form.tin_hash == managed_le.tin_hash } if managed_le.tin_hash.present?
       _, link_destination = completed.max_by { |form, _| [form.completed_at, form.created_at] }
@@ -175,9 +122,7 @@ module Maintenance
     def destination_for(form, recipient:, managed_le:)
       same_tin = LegalEntity.active_owned_by(recipient).where(tin_hash: form.tin_hash).order(:created_at).to_a
 
-      # A form that predates entity-type import says nothing about its type,
-      # but an entity of the recipient's with its TIN does. Failing that, it's
-      # the type the organization gave the managed entity.
+      # Typeless forms take the type of a matching entity, else the managed entity's.
       if form.entity_type.nil?
         if same_tin.any?
           existing = same_tin.one? ? same_tin.sole : (same_tin.find { |le| le.entity_type == managed_le.entity_type } || same_tin.first)
@@ -198,7 +143,6 @@ module Maintenance
     def apply!(managed_le, plan)
       recipient = User.find_or_create_by!(email: plan.email)
 
-      # Forms going to the same place share the one entity created for them.
       legal_entities = Hash.new { |hash, destination| hash[destination] = legal_entity_for!(destination, recipient:, managed_le:) }
 
       plan.moves.each { |form, destination| form.update!(legal_entity: legal_entities[destination]) }
@@ -215,12 +159,10 @@ module Maintenance
         return LegalEntity.create!(name: recipient.full_name, entity_type: :person, tin_hash: destination.tin_hash, users: [recipient]) if personal.nil?
 
         personal.with_lock { personal.update!(tin_hash: destination.tin_hash) if personal.tin_hash.nil? }
-        # Planned against a personal entity with no TIN, which got one since.
         raise Skip, "the recipient's personal legal entity was given another TIN" if personal.tin_hash != destination.tin_hash
 
         personal
       when :new
-        # The organization's name for them is the only name we have.
         LegalEntity.create!(name: managed_le.name, entity_type: destination.entity_type, tin_hash: destination.tin_hash, users: [recipient])
       end
     end

@@ -7,8 +7,6 @@
                       @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments"
                     end %>
 <% cant_change = "You won't be able to change this yourself. If it's wrong, contact us." %>
-<%# Only the recipient may choose (PayeePolicy#link_tax_legal_entity?); anyone else who can
-    see this page (an auditor, say) sees it read-only. %>
 <% can_choose = policy(@payee).link_tax_legal_entity? %>
 
 <h1>Who is <%= event_name %> paying?</h1>

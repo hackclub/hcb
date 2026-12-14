@@ -3,13 +3,11 @@
 <h1>Payment information for <%= @legal_entity.name %></h1>
 
 <% show_tin = policy(@legal_entity).show_masked_tin? %>
-<%# A linked managed entity's tax information (and every tax form action) lives on the entity it's linked to. %>
 <% tax_le = @legal_entity.tax_entity %>
 <% tax_form_required = @legal_entity.tax_form_required? %>
 <% payable = @legal_entity.payable?(requires_tax_form: tax_form_required) %>
 <% mismatched = @legal_entity.mismatched_tax_form || @legal_entity.entity_type_mismatched_tax_form if @legal_entity.completed_tax_form? %>
-<%# Only here for the tax information it lends managed entities, whose payments go to the
-    payout method their organization entered, so a payout method here is optional. %>
+<%# Payments to linked managed entities use their organization's payout method. %>
 <% payout_method_optional = !@legal_entity.managed? && !@legal_entity.tax_form_required_by_own_payments? && @legal_entity.linked_managed_legal_entities.not_archived.exists? %>
 
 <%= render "legal_entities/linked_managed_legal_entities", legal_entity: @legal_entity %>
@@ -84,7 +82,6 @@
     </p>
   <% when :not_archived %>
     <% own_active_entities = @legal_entity.users.include?(current_user) ? current_user.legal_entities.reject(&:archived?) : nil %>
-    <%# A managed entity that was replaced (relinked, or with the entity it took its tax information from). %>
     <% replacement = @legal_entity.sibling_managed_legal_entities.first if @legal_entity.managed? %>
 
     <% if replacement.present? && policy(replacement).show? %>

@@ -319,16 +319,8 @@ module Tax
       end
     end
 
-    # A managed legal entity's tax information comes from the payee's own legal
-    # entity once they link it (LegalEntity#tax_legal_entity), so the payee's own
-    # forms (TaxBandits, Tax1099 imports) live there. The only forms a managed
-    # entity holds are ones the organization entered for the payee, which stay
-    # on it so they never reach the payee's own entity. A linked managed entity
-    # holds none: they'd be ignored in favor of the linked entity's.
-    #
-    # Checked only when a form is created or moved, so forms that predate linking
-    # stay where they are. One such form may still move between managed entities:
-    # LegalEntitiesController#replace carries it onto the entity's successor.
+    # Managed entities only hold forms their organization entered, and linked
+    # ones hold none. Forms already on a managed entity may move to its replacement.
     def legal_entity_can_hold_form
       return if legal_entity.nil? || !legal_entity.managed?
 

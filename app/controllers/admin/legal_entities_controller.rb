@@ -4,8 +4,6 @@ module Admin
   class LegalEntitiesController < Admin::BaseController
     include MigratesLegalEntityPayees
 
-    # These change whose tax information payments are reported under, so
-    # they're limited to admins; auditors only get read access to the admin area.
     before_action :require_admin, only: [:relink, :move_payment]
     before_action :set_legal_entity, only: [:relink, :move_payment]
 
@@ -32,12 +30,8 @@ module Admin
       @legal_entities = relation.order(created_at: :desc).page(@page).per(@per)
     end
 
-    # For a recipient who linked a managed entity to the wrong one of their legal
-    # entities. The link itself never changes: payments may already have gone out
-    # under it, reported with that entity's tax information. So the managed entity
-    # is archived and replaced with one linked to the right entity, which takes
-    # over everything still pending. A payment that went out under the wrong link
-    # can then be moved across with #move_payment.
+    # Links are fixed, so relinking archives the managed entity and replaces it
+    # with one linked to the chosen entity. Sent payments stay on the old one.
     def relink
       unless @legal_entity.managed? && @legal_entity.linked_tax_legal_entity? && !@legal_entity.archived?
         return redirect_to legal_entity_path(@legal_entity), flash: { error: "Only an active managed legal entity that's already linked can be relinked." }
@@ -58,8 +52,7 @@ module Admin
       end
 
       new_le = ActiveRecord::Base.transaction do
-        # In LegalEntity#link_tax_legal_entity!'s lock order; then checked again,
-        # as it may have been archived (with the entity it was linked to) since.
+        # Same lock order as LegalEntity#link_tax_legal_entity!.
         target.lock!
         @legal_entity.lock!
         if @legal_entity.archived?
@@ -75,9 +68,7 @@ module Admin
       redirect_to legal_entity_path(@legal_entity), flash: { error: e.record.errors.full_messages.to_sentence }
     end
 
-    # Moves a payment that went out under an archived managed entity onto the
-    # managed entity that replaced it, for when it was sent under the wrong one:
-    # it's then reported with the replacement's tax information instead.
+    # Moves a sent payment from an archived managed entity onto its replacement.
     def move_payment
       unless @legal_entity.managed? && @legal_entity.archived?
         return redirect_to legal_entity_path(@legal_entity), flash: { error: "Payments can only be moved off an archived managed legal entity." }
@@ -93,7 +84,6 @@ module Admin
 
       payment.with_lock do
         payment.payee = destination_payee
-        # Whether it needs a tax form depends on the entity type it's reported under.
         payment.update_requires_tax_form
       end
 

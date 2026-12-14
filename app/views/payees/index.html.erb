@@ -40,7 +40,6 @@
           <%= avatar_for_email payee.email, size: 40, class: "rounded-full w-10 h-10 shrink-0" %>
           <div class="flex-1 min-w-0">
             <p class="font-medium truncate"><%= payee.display_name %></p>
-            <%# A business recipient's legal name is spelled out by payees/paid_as. %>
             <% legal_name = payee.legal_entity&.name.presence unless business %>
             <% legal_name = nil if legal_name == payee.display_name %>
             <p class="text-sm muted truncate"><%= "#{legal_name} • " if legal_name %><%= payee.email %></p>

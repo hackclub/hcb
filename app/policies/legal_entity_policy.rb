@@ -20,13 +20,11 @@ class LegalEntityPolicy < ApplicationPolicy
   end
 
   # Nobody but the taxpayer may see their TIN, not even the last four digits, and
-  # not even an admin or an auditor. A linked managed entity's TIN is its linked
-  # entity's, so it's that entity's members who may see it.
+  # not even an admin or an auditor.
   def show_masked_tin?
     record.tax_entity.emails.include?(user.email)
   end
 
-  # Whether a managed entity may take its tax information from this one.
   def link_as_tax_legal_entity?
     member? && !record.managed? && !record.archived?
   end

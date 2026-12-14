@@ -1,9 +1,6 @@
 <%# locals: (legal_entity:) %>
-<%# Fixing a managed entity linked to the wrong one of its recipient's legal entities.
-    See Admin::LegalEntitiesController#relink and #move_payment. %>
 <% if legal_entity.managed? && current_user&.admin? %>
   <% if legal_entity.linked_tax_legal_entity? && !legal_entity.archived? %>
-    <%# Banned ones would only be refused by #relink. %>
     <% candidates = legal_entity.recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).reject(&:tin_banned?) %>
     <% admin_tool "mt-6" do %>
       <p class="mt-0">

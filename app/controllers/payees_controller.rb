@@ -50,10 +50,7 @@ class PayeesController < ApplicationController
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
     authorize payee
 
-    # Locked (which reloads it and its legal entity) before validating, so a
-    # recipient linking its legal entity at the same moment either freezes its
-    # email first (email_frozen?) or sees the new one and is refused
-    # (LegalEntity#link_tax_legal_entity! locks the payee too).
+    # Locked so the email can't change while the recipient is linking.
     if payee.with_lock { payee.update(payee_params) }
       flash[:success] = "Recipient updated."
 
@@ -109,13 +106,9 @@ class PayeesController < ApplicationController
   def choose_legal_entity
     authorize @payee
 
-    # Also for a managed entity holding a completed form of its own: choosing an
-    # entity is how its recipient updates that tax information. Not for a banned
-    # one, which can't be linked; its page says it's banned.
     if @payee.legal_entity&.can_link_tax_legal_entity? && !@payee.legal_entity.tin_banned?
       @legal_entities = LegalEntity.active_owned_by(User.find_by(email: @payee.email))
       @supersedes_own_tax_form = @payee.legal_entity.completed_tax_form?
-      # Linking discards it (LegalEntity#link_tax_legal_entity!).
       unfinished_form = @payee.legal_entity.latest_tax_form
       @discards_unfinished_form = unfinished_form.present? && (unfinished_form.pending? || unfinished_form.sent?)
       @payments = @payee.payments.pending_or_under_review.order(created_at: :desc)
@@ -134,9 +127,6 @@ class PayeesController < ApplicationController
     @legal_entities = user&.legal_entities || []
   end
 
-  # For a payee whose payout details an event entered (a managed legal entity):
-  # the payee picks which of their own legal entities the payments are for, and
-  # the managed entity takes its tax information from that entity from then on.
   def link_tax_legal_entity
     authorize @payee
 

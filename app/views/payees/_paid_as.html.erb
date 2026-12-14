@@ -1,7 +1,4 @@
 <%# locals: (payee:) %>
-<%# Organizers pick recipients by the name they gave them; this makes clear when
-    the payment is legally to a business (e.g. "Acme Inc.") rather than that person.
-    Left out when the business goes by the name the organizer gave it. %>
 <% business = payee_business_entity(payee) %>
 <% if business && !business.name.to_s.strip.casecmp?(payee.display_name.to_s.strip) %>
   <% kind = business.corporation? ? "corporation" : "business" %>

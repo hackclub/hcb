@@ -12,9 +12,6 @@ class LegalEntitiesController < ApplicationController
   def replace
     authorize @legal_entity
 
-    # A linked managed entity's tax forms are its linked entity's (tax_forms
-    # reads through the link), and so is switching their TIN: that's done on
-    # the linked entity, whose replacement takes this one along.
     if @legal_entity.linked_tax_legal_entity?
       flash[:error] = "Update this tax information on #{@legal_entity.tax_legal_entity.name.presence || "the legal entity it comes from"} instead."
       redirect_to legal_entity_path(@legal_entity.tax_legal_entity)
@@ -35,12 +32,9 @@ class LegalEntitiesController < ApplicationController
     new_le = nil
 
     ActiveRecord::Base.transaction do
-      # Locked first, so a managed entity being linked to it at the same time
-      # (LegalEntity#link_tax_legal_entity!, which locks it first too) is either
-      # collected below or sees it archived and is refused.
       @legal_entity.lock!
 
-      # Archiving the entity archives these too, so collect them first.
+      # Collected before archive!, which archives them too.
       linked_managed_les = @legal_entity.linked_managed_legal_entities.not_archived.to_a
 
       @legal_entity.archive!
@@ -51,7 +45,6 @@ class LegalEntitiesController < ApplicationController
         entity_type: new_tax_form.entity_type,
         users: @legal_entity.users,
         managing_event: @legal_entity.managing_event,
-        # A new TIN isn't a way out of a ban.
         banned_reason: @legal_entity.effective_banned_reason
       )
 
@@ -69,11 +62,7 @@ class LegalEntitiesController < ApplicationController
 
       carry_over_managed_payee!(from_le: @legal_entity, to_le: new_le) if new_le.managed?
 
-      # The managed entities that took their tax information from the old entity
-      # can't keep using it (it's archived, and so are they now), and they can't
-      # switch entities either, as their TIN is fixed. Each is replaced with a new
-      # managed entity linked to the new one, the same way a managed entity of
-      # its own is replaced above.
+      # Linked managed entities are replaced with ones linked to the new entity.
       linked_managed_les.each do |old_managed_le|
         replace_managed_legal_entity!(old_managed_le, tax_legal_entity: new_le)
       end
@@ -122,8 +111,7 @@ class LegalEntitiesController < ApplicationController
 
     payee = Payee.find(params[:payee_id]) if params[:payee_id].present?
 
-    # A managed payee (payout details entered by an event) keeps its managed
-    # legal entity; the new entity becomes the one it takes tax information from.
+    # A managed payee keeps its managed entity and links it to the new one.
     if payee&.managed?
       authorize payee, :link_tax_legal_entity?
 

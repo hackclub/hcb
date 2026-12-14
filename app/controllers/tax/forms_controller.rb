@@ -25,8 +25,7 @@ module Tax
       @legal_entity = LegalEntity.find_by_hashid!(params[:legal_entity_id])
       authorize @legal_entity, policy_class: Tax::FormPolicy
 
-      # A managed entity's tax information comes from the payee's own legal
-      # entity (see PayeesController#link_tax_legal_entity), so they file there.
+      # Payees file on the entity they link, never on the managed entity.
       if @legal_entity.managed?
         payee = @legal_entity.managed_payee
 
@@ -118,10 +117,7 @@ module Tax
       end
     end
 
-    # The entity the form was filed for, unless it was only filed for the
-    # payments of a managed entity linked to it: that entity's page is the one
-    # that shows those payments' status (and its payout details are the event's,
-    # so the form's own entity would wrongly ask for a payout method).
+    # If the form was only needed by a linked managed entity, go to that one.
     def legal_entity_after_form
       le = @form.legal_entity
       return le if le.tax_form_required_by_own_payments?
@@ -134,8 +130,6 @@ module Tax
       @legal_entity = @form.legal_entity
     end
 
-    # Includes the positions of managed entities that take their tax information
-    # from this form's entity: this form was what they were waiting on.
     def pending_payroll_position
       @pending_payroll_position ||= Payroll::Position.onboarding
                                                      .joins(:payee)

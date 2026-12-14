@@ -9,12 +9,8 @@ module PayeesHelper
     end
   end
 
-  # The business that payments to this payee are actually sent to, when it isn't
-  # the person themselves: the payee's own business legal entity, or the one a
-  # managed payee's legal entity takes its tax information from. Nil for
-  # individuals and for payees that don't have a legal entity yet, and for a
-  # managed payee the recipient hasn't linked: its name and type are only what
-  # the organization typed in, not something the recipient told us.
+  # The business a payee is paid as, if any. An unlinked managed entity's type
+  # is only what the organizer typed in, so it's ignored.
   def payee_business_entity(payee)
     legal_entity = payee.legal_entity
     return if legal_entity.nil? || (legal_entity.managed? && !legal_entity.linked_tax_legal_entity?)

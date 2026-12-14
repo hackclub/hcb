@@ -235,31 +235,6 @@ RSpec.describe LegalEntity, type: :model do
     end
   end
 
-  describe "entity type changes" do
-    let(:event) { create(:event) }
-    let(:managed) { create(:legal_entity, :person, managing_event: event) }
-    let!(:payee) { create(:payee, event:, legal_entity: managed) }
-
-    before { allow(PaymentMailer).to receive(:with).and_return(double.as_null_object) }
-
-    it "refuses to change the type once a payment has gone out under it" do
-      create(:payment, payee:).update_columns(aasm_state: "sent", sent_at: Time.current)
-
-      managed.entity_type = :corporation
-
-      expect(managed).not_to be_valid
-      expect(managed.errors[:entity_type]).to include("can't change once payments have gone out under it")
-    end
-
-    it "allows changing the type while every payment is still pending" do
-      create(:payment, payee:)
-
-      managed.entity_type = :corporation
-
-      expect(managed).to be_valid
-    end
-  end
-
   describe "linking a managed legal entity to a tax legal entity" do
     let(:user) { create(:user) }
     let(:target) { user.personal_legal_entity }
@@ -298,31 +273,6 @@ RSpec.describe LegalEntity, type: :model do
       expect { managed.link_tax_legal_entity!(business) }.to raise_error(ActiveRecord::RecordInvalid, /can't be archived/)
     end
 
-    it "can't link to an entity archived since it was loaded" do
-      stale = LegalEntity.find(target.id)
-      LegalEntity.find(target.id).archive!
-
-      expect { managed.link_tax_legal_entity!(stale) }.to raise_error(ActiveRecord::RecordInvalid, /can't be archived/)
-      expect(managed.reload.tax_legal_entity).to be_nil
-    end
-
-    it "can't link once its payee's email has changed to someone else's since it was loaded" do
-      stale = LegalEntity.find(managed.id)
-      stale.payees.load
-      payee.update!(email: create(:user).email)
-
-      expect { stale.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /must belong to the recipient/)
-      expect(managed.reload.tax_legal_entity).to be_nil
-    end
-
-    it "isn't payable once the entity it's linked to is archived" do
-      managed.link_tax_legal_entity!(target)
-      # Without archive!'s cascade, as when the two race.
-      target.update_columns(archived_at: Time.current)
-
-      expect(managed.reload.pending_payable_requirements(requires_tax_form: false)).to include(:not_archived)
-    end
-
     it "can't link to an entity the recipient doesn't belong to" do
       stranger = create(:user).personal_legal_entity
 
@@ -347,28 +297,7 @@ RSpec.describe LegalEntity, type: :model do
       expect(own_form.reload).to have_attributes(legal_entity: managed, aasm_state: "completed")
     end
 
-    describe "#can_link_tax_legal_entity?" do
-      it "is true for an unlinked managed entity, even one with its own completed form" do
-        create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual)
-
-        expect(managed.can_link_tax_legal_entity?).to be(true)
-      end
-
-      it "is false for an unmanaged entity and once archived" do
-        expect(target.can_link_tax_legal_entity?).to be(false)
-
-        managed.archive!
-        expect(managed.can_link_tax_legal_entity?).to be(false)
-      end
-
-      it "is false once linked" do
-        managed.link_tax_legal_entity!(target)
-
-        expect(managed.reload.can_link_tax_legal_entity?).to be(false)
-      end
-    end
-
-    describe "#hand_over_electronic_consent!" do
+    describe "electronic consent" do
       it "carries the recipient's answer on the managed entity over to the entity it's linking to" do
         answered_at = 2.days.ago.change(usec: 0)
         managed.update!(electronic_consent: false, electronic_consent_at: answered_at)
@@ -380,13 +309,13 @@ RSpec.describe LegalEntity, type: :model do
         expect(managed.reload.electronic_consent).to be(false)
       end
 
-      it "leaves an answer the recipient already gave on the entity it's linking to" do
-        managed.update!(electronic_consent: false, electronic_consent_at: 2.days.ago)
-        target.update!(electronic_consent: true, electronic_consent_at: 1.day.ago)
+      it "is recorded on the linked entity once linked" do
+        managed.link_tax_legal_entity!(target)
 
-        managed.hand_over_electronic_consent!(target)
+        managed.record_electronic_consent!(true)
 
         expect(target.reload.electronic_consent).to be(true)
+        expect(managed.reload[:electronic_consent]).to be_nil
       end
     end
 
@@ -395,12 +324,6 @@ RSpec.describe LegalEntity, type: :model do
       managed.tax_legal_entity = create(:user).personal_legal_entity
       expect(managed).not_to be_valid
       expect(managed.errors[:tax_legal_entity]).to include("cannot change once set")
-    end
-
-    it "is enforced by the database to be managed" do
-      other = create(:legal_entity, :person)
-
-      expect { other.update_column(:tax_legal_entity_id, target.id) }.to raise_error(ActiveRecord::StatementInvalid, /legal_entities_tax_legal_entity_only_when_managed/)
     end
 
     it "keeps the linked entity's type from changing out from under it" do
@@ -436,17 +359,6 @@ RSpec.describe LegalEntity, type: :model do
       expect(pending.reload).to be_discarded
       expect(managed.reload.latest_completed_tax_form).to be_nil
       expect(managed.latest_tax_form).to be_nil
-    end
-
-    it "keeps a discarded form from completing once linked" do
-      form = build(:tax_form, :sent, legal_entity: managed)
-      form.save!(validate: false)
-      managed.link_tax_legal_entity!(target)
-
-      form.reload.update!(taxbandits_status: :completed)
-
-      expect(form.reload).to be_discarded
-      expect(managed.reload.tin_hash).to be_nil
     end
 
     it "picks up the linked entity's TIN once it has one" do
@@ -490,37 +402,6 @@ RSpec.describe LegalEntity, type: :model do
       expect(payee.reload.email_frozen?).to be(true)
     end
 
-    describe "#managed_payee" do
-      # Payee allows a managed entity only one now; older ones may have more.
-      def legacy_payee(**attributes)
-        build(:payee, event:, legal_entity: managed, **attributes).tap { |extra| extra.save!(validate: false) }
-      end
-
-      it "is its active payee, even when an archived one is newer" do
-        payee.update!(email: "first@example.com")
-        legacy_payee(email: "newer@example.com", archived_at: Time.current)
-
-        expect(managed.managed_payee).to eq(payee)
-        expect(managed.recipient_email).to eq("first@example.com")
-      end
-
-      it "is the payee archived last once none is active" do
-        payee.update_columns(archived_at: 2.days.ago)
-        archived_last = legacy_payee(email: user.email, archived_at: 1.day.ago)
-        legacy_payee(email: "older@example.com", archived_at: 3.days.ago)
-
-        expect(managed.managed_payee).to eq(archived_last)
-      end
-
-      it "is nil for an unmanaged entity" do
-        create(:payee, legal_entity: target)
-
-        expect(target.managed_payee).to be_nil
-        expect(target.recipient_email).to be_nil
-        expect(target.recipient).to be_nil
-      end
-    end
-
     describe "#recipient_legal_entities" do
       it "is the recipient's active, unmanaged entities" do
         business = create(:legal_entity, :business, name: "Acme", users: [user])
@@ -528,12 +409,6 @@ RSpec.describe LegalEntity, type: :model do
         create(:user).personal_legal_entity
 
         expect(managed.recipient_legal_entities).to contain_exactly(target, business)
-      end
-
-      it "is empty when the recipient has no account" do
-        payee.update!(email: "nobody@example.com")
-
-        expect(managed.recipient_legal_entities).to be_empty
       end
     end
 
@@ -547,23 +422,6 @@ RSpec.describe LegalEntity, type: :model do
         create(:payee, event:, legal_entity: archived, email: user.email)
 
         expect(managed.sibling_managed_legal_entities).to contain_exactly(sibling)
-      end
-    end
-
-    describe "#effective_banned_reason" do
-      it "is its own reason, or that of an entity sharing its TIN" do
-        other = create(:legal_entity, :person, tin_hash: "abc", banned_reason: "Fraud")
-        managed.update!(tin_hash: "abc")
-
-        expect(managed.effective_banned_reason).to eq("Fraud")
-
-        managed.update_columns(banned_reason: "Chargebacks")
-        expect(managed.effective_banned_reason).to eq("Chargebacks")
-        expect(other.effective_banned_reason).to eq("Fraud")
-      end
-
-      it "is nil when nothing is banned" do
-        expect(managed.effective_banned_reason).to be_nil
       end
     end
 

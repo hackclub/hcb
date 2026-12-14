@@ -14,9 +14,7 @@ module LegalEntitiesHelper
     tag.code(masked.presence || "hidden", class: "whitespace-nowrap fs-exclude")
   end
 
-  # Whose tax information a recipient's payments are reported under, in words
-  # they'd use: "your own tax information" or "Acme Inc.'s tax information".
-  # Given a viewer who isn't that person (an admin, say), it names them instead.
+  # "your own tax information" or "Acme Inc.'s tax information".
   def tax_information_label(legal_entity, viewer: nil)
     if legal_entity.person?
       return "your own tax information" if viewer.nil? || legal_entity.users.include?(viewer)

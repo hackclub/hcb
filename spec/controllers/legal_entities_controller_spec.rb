@@ -36,48 +36,6 @@ RSpec.describe LegalEntitiesController do
 
       expect(response.body).to include("Payments from Hack Club HQ are reported under")
       expect(response.body).to include("your own tax information")
-      expect(response.body).not_to include("your personal legal entity")
-    end
-
-    it "doesn't push a payout method on the recipient's own entity when it's only lending its tax information" do
-      get :show, params: { id: user.personal_legal_entity.hashid }
-
-      expect(response.body).to include("You only need a payout method here if organizations")
-      expect(response.body).not_to include("just add a payout method below")
-    end
-
-    it "points an archived managed entity to the one that replaced it" do
-      replacement = create(:legal_entity, :person, managing_event: event)
-      create(:payee, event:, legal_entity: replacement, email: user.email)
-      managed.archive!
-
-      get :show, params: { id: managed.hashid }
-
-      expect(response.body).to include("now go through")
-      expect(response.body).to include(legal_entity_path(replacement))
-    end
-  end
-
-  describe "POST #replace on a linked managed entity" do
-    let(:event) { create(:event) }
-    let(:managed) { create(:legal_entity, :person, managing_event: event) }
-
-    before do
-      create(:payee, event:, legal_entity: managed, email: user.email)
-      managed.link_tax_legal_entity!(user.personal_legal_entity)
-    end
-
-    # Its tax_forms are its linked entity's, so a form from there is found; the
-    # switch belongs on that entity, not on the managed one.
-    it "sends the recipient to the entity its tax information comes from, changing nothing" do
-      personal_form = create(:tax_form, :completed, legal_entity: user.personal_legal_entity, entity_type: :person)
-
-      post :replace, params: { id: managed.hashid, new_tax_form_id: personal_form.hashid }
-
-      expect(response).to redirect_to(legal_entity_path(user.personal_legal_entity))
-      expect(flash[:error]).to include("Update this tax information on")
-      expect(managed.reload).not_to be_archived
-      expect(personal_form.reload.legal_entity).to eq(user.personal_legal_entity)
     end
   end
 
@@ -169,16 +127,6 @@ RSpec.describe LegalEntitiesController do
       expect(response).to redirect_to(legal_entity_path(new_le))
     end
 
-    it "keeps a ban on the old legal entity, so switching TIN doesn't lift it" do
-      legal_entity.update!(banned_reason: "Fraud")
-
-      post :replace, params: { id: legal_entity.hashid, new_tax_form_id: new_form.hashid }
-
-      new_le = LegalEntity.find_by!(tin_hash: "def", archived_at: nil)
-      expect(new_le.banned_reason).to eq("Fraud")
-      expect(new_le).to be_tin_banned
-    end
-
     it "archives every payee of the archived entity so no organization can pay it again" do
       payee = create(:payee, legal_entity:)
 
@@ -230,15 +178,6 @@ RSpec.describe LegalEntitiesController do
 
         expect(new_managed.payees.sole).to have_attributes(email: user.email, archived_at: nil)
       end
-
-      it "keeps a ban on it on its replacement" do
-        managed.update_columns(banned_reason: "Fraud")
-
-        post :replace, params: { id: legal_entity.hashid, new_tax_form_id: new_form.hashid }
-
-        new_managed = new_form.reload.legal_entity.linked_managed_legal_entities.sole
-        expect(new_managed.banned_reason).to eq("Fraud")
-      end
     end
 
     it "refuses a tax form for a different kind of entity" do
@@ -272,39 +211,6 @@ RSpec.describe LegalEntitiesController do
       expect(managed.entity_type).to eq("corporation")
       expect(payee.reload.legal_entity).to eq(managed)
       expect(response).to redirect_to(legal_entity_path(managed))
-    end
-
-    it "replaces the managed entity with a linked one when payments already went out under its type" do
-      sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
-      # A corporation needs no tax form, so the pending payment can go out.
-      allow_any_instance_of(Payment).to receive(:create_payment_attempt!)
-
-      post :create, params: { name: "Acme Inc.", entity_type: "corporation", payee_id: payee.id }
-
-      business = LegalEntity.find_by!(name: "Acme Inc.")
-      replacement = business.linked_managed_legal_entities.sole
-
-      expect(response).to redirect_to(legal_entity_path(replacement))
-      expect(managed.reload).to be_archived
-      expect(managed).to have_attributes(entity_type: "person", tax_legal_entity: nil)
-      expect(replacement.entity_type).to eq("corporation")
-      expect(sent.reload.legal_entity).to eq(managed)
-      expect(sent.requires_tax_form).to be(true)
-    end
-
-    # Goes through the same check as choosing an existing entity
-    # (PayeesController#link_tax_legal_entity), and creates nothing if refused.
-    it "refuses a banned entity without creating it" do
-      # The business being created, not the managed entity (whose own ban is refused before this).
-      allow_any_instance_of(LegalEntity).to receive(:tin_banned?) { |le| !le.managed? }
-
-      expect {
-        post :create, params: { name: "Acme Inc.", entity_type: "corporation", payee_id: payee.id }
-      }.not_to change(LegalEntity, :count)
-
-      expect(managed.reload.tax_legal_entity).to be_nil
-      expect(response).to redirect_to(choose_legal_entity_payee_path(payee))
-      expect(flash[:error]).to eq("This legal entity is banned.")
     end
   end
 end

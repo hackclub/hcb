@@ -1,6 +1,4 @@
 <%# locals: (legal_entity:, mismatched:, show_tin:, linked: false) %>
-<%# linked: shown on the page of a managed entity that takes its tax information from
-    legal_entity, so "this legal entity" would mean the wrong one. %>
 <% subject = linked ? (legal_entity.person? ? "your personal legal entity" : (legal_entity.name.presence || "that business")) : "this legal entity" %>
 
 <% previous_tax_form = legal_entity.latest_usable_tax_form %>
