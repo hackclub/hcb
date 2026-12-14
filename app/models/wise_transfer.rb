@@ -148,10 +148,10 @@ class WiseTransfer < ApplicationRecord
     end
 
     event :mark_rejected do
-      after do
+      after do |rejected_by = nil|
         canonical_pending_transaction.decline!
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
-        create_activity(key: "wise_transfer.rejected")
+        create_activity(key: "wise_transfer.rejected", owner: rejected_by)
       end
       transitions from: [:pending, :approved], to: :rejected
     end
@@ -172,7 +172,7 @@ class WiseTransfer < ApplicationRecord
     end
 
     event :mark_failed do
-      transitions from: [:pending, :approved, :sent, :deposited], to: :failed
+      transitions from: [:sent, :deposited], to: :failed
       # Failing a transfer hands the money back in one of two ways, depending on
       # whether Wise's debit has been mapped to it (which is what `deposited`
       # means):
@@ -182,12 +182,12 @@ class WiseTransfer < ApplicationRecord
       #   payout holding stays failed in the clearinghouse until then (see
       #   #cancel_reimbursement). Pass `refunded: true` when the refund is being
       #   mapped right now, so the user gets a single email about it.
-
-      # - Not deposited: nothing was debited, so the pending transaction is
-      #   declined and the money is back straight away. A reimbursement is
-      #   cancelled on the spot, since no refund will ever arrive to do it. A
-      #   sent transfer may still be debited by Wise, so ops have to confirm it
-      #   won't be by passing `not_debited: true`.
+      #
+      # - Sent: nothing has been debited, so the pending transaction is declined
+      #   and the money is back straight away. A reimbursement is cancelled on
+      #   the spot, since no refund will ever arrive to do it. Wise may still
+      #   debit a sent transfer, so ops have to confirm it won't by passing
+      #   `not_debited: true`.
       #
       # (AASM passes these options through as a positional hash, not keywords.)
       before do |_reason = nil, options = {}|

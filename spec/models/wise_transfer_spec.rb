@@ -220,6 +220,26 @@ RSpec.describe WiseTransfer do
     end
   end
 
+  describe "rejecting and failing" do
+    it "can reject, but not fail, a transfer that hasn't been sent yet" do
+      ["pending", "approved"].each do |aasm_state|
+        instance = build_instance(aasm_state:)
+
+        expect(instance.may_mark_failed?).to be(false), "a #{aasm_state} wise transfer shouldn't be failable"
+        expect(instance.may_mark_rejected?).to be(true), "a #{aasm_state} wise transfer should be rejectable"
+      end
+    end
+
+    it "can fail, but not reject, a transfer once it's been sent" do
+      ["sent", "deposited"].each do |aasm_state|
+        instance = build_instance(aasm_state:)
+
+        expect(instance.may_mark_failed?).to be(true), "a #{aasm_state} wise transfer should be failable"
+        expect(instance.may_mark_rejected?).to be(false), "a #{aasm_state} wise transfer shouldn't be rejectable"
+      end
+    end
+  end
+
   describe "#wise_recipient_id" do
     it "is optional" do
       instance = build_instance(wise_recipient_id: nil)
@@ -359,22 +379,6 @@ RSpec.describe WiseTransfer do
         expect(WiseTransferMailer).not_to have_received(:with)
       end
 
-      it "also cancels the report when the transfer fails before it was ever sent" do
-        wise_transfer.update_columns(aasm_state: "approved")
-        reversed = []
-        allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!) { |holding| reversed << holding.id }
-
-        # No confirmation is needed: an unsent transfer can't have been debited.
-        expect { wise_transfer.mark_failed!("Invalid account") }
-          .to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
-          .with(params: a_hash_including(cancelled: true, returned: false), args: [])
-          .once
-
-        expect(wise_transfer).to be_failed
-        expect(wise_transfer.canonical_pending_transaction.reload).to be_declined
-        expect(reversed).to eq([payout_holding.id])
-      end
-
       it "tells the reimbursee the transfer failed to send, not that it was returned" do
         allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!)
 
@@ -433,6 +437,25 @@ RSpec.describe WiseTransfer do
       PublicActivity.with_tracking { wise_transfer.mark_rejected! }
 
       expect(PublicActivity::Activity.where(trackable: wise_transfer, key: "wise_transfer.rejected")).to exist
+    end
+
+    it "records the admin who rejected the transfer as the activity's owner" do
+      wise_transfer = create_wise_transfer(aasm_state: :pending)
+      admin = create(:user, :make_admin)
+
+      PublicActivity.with_tracking { wise_transfer.mark_rejected!(admin) }
+
+      activity = PublicActivity::Activity.find_by!(trackable: wise_transfer, key: "wise_transfer.rejected")
+      expect(activity.owner).to eq(admin)
+    end
+
+    it "records a rejection with no actor without an owner, rather than as the sender's" do
+      wise_transfer = create_wise_transfer(aasm_state: :pending)
+
+      PublicActivity.with_tracking { wise_transfer.mark_rejected! }
+
+      activity = PublicActivity::Activity.find_by!(trackable: wise_transfer, key: "wise_transfer.rejected")
+      expect(activity.owner).to be_nil
     end
 
     it "records an activity without an owner when the transfer fails" do

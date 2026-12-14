@@ -304,9 +304,6 @@
             We haven't received a debit from Wise for this transfer, so if you mark it failed, <%= reimbursement ? "the reimbursement report will be cancelled and the organization" : "the organization will be" %> <b>refunded immediately</b>.
             If we end up receiving a debit (and later a refund), map this to HCB Clearinghouse and balance there.
           </small>
-        <% elsif reimbursement && !@wise_transfer.debit_mapped? %>
-          <%# Never sent, so nothing was debited: the report is cancelled right away. %>
-          <% failed_warning = "This cancels the reimbursement report and returns the funds to the organization right away." %>
         <% elsif reimbursement %>
           <% failed_warning = "Warning: Please do not cancel the associated reimbursement report unless we have received a refund from Wise, or you would like to return the reimbursement payout holding back to the organization. Mapping Wise's refund to this transfer cancels the report automatically." %>
         <% end %>
