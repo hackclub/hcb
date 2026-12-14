@@ -93,6 +93,9 @@
 
 // The admin sidebar wears faint amber hazard stripes along its top that fade
 // into the normal sidebar background, marking it as staff-only.
+$admin-hazard-amber: #d97706;
+$admin-hazard-amber-dark: #f5b942;
+
 .admin-app .sidebar {
   &::before {
     content: '';
@@ -102,7 +105,7 @@
     pointer-events: none;
     background: repeating-linear-gradient(
       -45deg,
-      rgba(#d97706, 0.07) 0 10px,
+      rgba($admin-hazard-amber, 0.07) 0 10px,
       transparent 10px 20px
     );
     mask-image: linear-gradient(to bottom, #000, transparent);
@@ -111,7 +114,7 @@
     [data-dark='true'] & {
       background: repeating-linear-gradient(
         -45deg,
-        rgba(#f5b942, 0.12) 0 10px,
+        rgba($admin-hazard-amber-dark, 0.12) 0 10px,
         transparent 10px 20px
       );
     }
@@ -124,10 +127,10 @@
 
   // Give the page search a solid fill so the stripes don't show through it.
   #admin_nav_search {
-    background-color: #fff;
+    background-color: $white;
 
     [data-dark='true'] & {
-      background-color: #252429;
+      background-color: $darkless;
     }
   }
 }
