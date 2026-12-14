@@ -5,6 +5,10 @@ class AdminController < Admin::BaseController
   include Admin::TransferApprovable
   include ComboboxSearchable
 
+  # Approving, rejecting and creating organizations are decisions, so they're
+  # limited to admins; auditors only get read access to the admin area.
+  before_action :require_admin, only: [:event_toggle_approved, :event_reject, :event_create, :event_create_from_airtable]
+
   def nav
     @nav = Admin::Nav.new(page_title: params[:title])
 
@@ -1676,6 +1680,12 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  def require_admin
+    return if admin_signed_in?
+
+    redirect_back fallback_location: events_admin_index_path, flash: { error: "Only admins can approve, reject or create organizations." }
+  end
 
   def cache_event_metric(metric_name, &block)
     @event = Event.friendly.find(params[:id])
