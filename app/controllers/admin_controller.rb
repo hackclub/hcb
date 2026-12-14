@@ -3,6 +3,7 @@
 class AdminController < Admin::BaseController
   include Admin::PaymentApprovable
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
   include ComboboxSearchable
 
   def index

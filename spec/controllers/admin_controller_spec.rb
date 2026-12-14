@@ -268,7 +268,7 @@ RSpec.describe AdminController do
       get :fee_revenues
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Uncharged Fee Balance: $12.00")
+      expect(response.body).to include("Uncharged fee balance: $12.00")
       expect(response.body).to include("Fronted Org", "Settled Org")
     end
   end
