@@ -127,6 +127,64 @@ RSpec.describe CardGrant, type: :model do
     end
   end
 
+  describe "returned funds" do
+    let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+    let(:sender) { create(:user) }
+
+    before do
+      create(:organizer_position, event:, user: sender)
+      allow_any_instance_of(CardGrant).to receive(:send_email)
+      allow(event.ledger).to receive(:fronted_fee_balance_cents).and_return(0)
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+    end
+
+    def settle_transfers
+      Disbursement.where(event:).find_each do |disbursement|
+        create(:canonical_transaction, memo: disbursement.outgoing_disbursement.short_code_memo, amount_cents: -disbursement.amount)
+        create(:canonical_transaction, memo: disbursement.incoming_disbursement.short_code_memo, amount_cents: disbursement.amount)
+      end
+      EventMappingEngine::Map::HcbCodes::Short.new.run
+      PendingEventMappingEngine::Settle::IncomingDisbursementHcbCode.new.run
+      PendingEventMappingEngine::Settle::OutgoingDisbursementHcbCode.new.run
+    end
+
+    {
+      "withdrawn"                           => [->(grant) { grant.withdraw!(amount_cents: 300_00) }, 700_00],
+      "canceled"                            => [->(grant) { grant.cancel! }, 0],
+      "expired"                             => [->(grant) { grant.expire! }, 0],
+      "converted to a reimbursement report" => [->(grant) { grant.convert_to_reimbursement_report! }, 0]
+    }.each do |returned, (return_funds, spent_cents)|
+      it "refunds the grant's expense when its funds are #{returned}" do
+        grant = create(:card_grant, event:, amount_cents: 1_000_00, sent_by: sender, stripe_card: nil)
+        return_funds.call(grant)
+        settle_transfers
+        statement = Event::StatementOfActivity.new(event, start_date_param: "1970-01-01")
+
+        expect(event.ledger.revenue_cents).to eq(1_000_00)
+        expect(event.ledger.expenses_cents).to eq(spent_cents)
+        expect(event.ledger.revenue_cents - event.ledger.expenses_cents).to eq(event.ledger.available_balance_cents)
+        expect(event.total_raised).to eq(1_000_00)
+        expect(event.total_spent_cents).to eq(spent_cents)
+        expect(statement.total_revenue).to eq(1_000_00)
+        expect(statement.total_expense).to eq(-spent_cents)
+        expect(statement.total_revenue + statement.total_expense).to eq(statement.net_asset_change)
+      end
+    end
+
+    it "only refunds within a statement's date range" do
+      grant = create(:card_grant, event:, amount_cents: 1_000_00, sent_by: sender, stripe_card: nil)
+      grant.cancel!
+      settle_transfers
+      CanonicalTransaction.where(memo: grant.withdrawal_disbursements.first.incoming_disbursement.short_code_memo).update_all(date: 1.month.from_now)
+
+      before_return = Event::StatementOfActivity.new(event, start_date_param: "1970-01-01", end_date_param: Date.current)
+      return_only = Event::StatementOfActivity.new(event, start_date_param: 1.week.from_now, end_date_param: 2.months.from_now)
+
+      expect([before_return.total_revenue, before_return.total_expense]).to eq([1_000_00, -1_000_00])
+      expect([return_only.total_revenue, return_only.total_expense]).to eq([0, 1_000_00])
+    end
+  end
+
   describe "expiration_at validation" do
     before do
       allow_any_instance_of(CardGrant).to receive(:transfer_money)

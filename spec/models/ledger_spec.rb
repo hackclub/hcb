@@ -518,6 +518,32 @@ RSpec.describe Ledger, type: :model do
       expect(ledger.expenses_cents).to eq(700)
     end
 
+    def return_grant_funds(incoming, state: :deposited)
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      grant = create(:card_grant, event:)
+      disbursement = create(:disbursement, state, event:, source_event: event, source_subledger: grant.subledger, amount: incoming.amount_cents)
+      incoming.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: disbursement.id)
+    end
+
+    it "takes returned card grant funds off expenses, whatever they're categorized as" do
+      add_item(2500)
+      add_item(-1000, category_slug: "grants")
+      return_grant_funds(add_item(400, category_slug: "donations"))
+
+      expect(ledger.revenue_cents).to eq(2500)
+      expect(ledger.expenses_cents).to eq(600)
+      expect(ledger.revenue_cents - ledger.expenses_cents).to eq(ledger.available_balance_cents)
+    end
+
+    it "counts rejected and errored card grant returns as revenue" do
+      add_item(-1000)
+      return_grant_funds(add_item(400), state: :rejected)
+      return_grant_funds(add_item(200), state: :errored)
+
+      expect(ledger.revenue_cents).to eq(600)
+      expect(ledger.expenses_cents).to eq(1000)
+    end
+
     it "only takes repayments within the date range off revenue" do
       add_item(2500)
       repay_by_marking(add_item(-500), repaying: add_item(500, datetime: 2.days.ago))
@@ -527,14 +553,14 @@ RSpec.describe Ledger, type: :model do
       expect(ledger.revenue_cents(end_date: Date.yesterday.end_of_day)).to eq(0)
     end
 
-    it "totals repayments once per date range" do
+    it "totals expense refunds once per date range" do
       repay_by_marking(add_item(-500), repaying: add_item(500))
 
       expect(ledger).to receive(:query_items).once.and_call_original
-      2.times { ledger.repayments_received_cents }
+      2.times { ledger.expense_refunds_cents }
 
       expect(ledger).to receive(:query_items).once.and_call_original
-      2.times { ledger.repayments_received_cents(start_date: Date.current.beginning_of_day) }
+      2.times { ledger.expense_refunds_cents(start_date: Date.current.beginning_of_day) }
     end
 
     it "filters revenue by datetime when given a date range" do

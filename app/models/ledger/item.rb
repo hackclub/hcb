@@ -147,6 +147,10 @@ class Ledger
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
 
+    def self.expense_refunds
+      where(id: Repayment.received_ledger_items.select(:id)).or(where(id: CardGrant.returned_ledger_items.select(:id)))
+    end
+
     def status_text
       status.humanize
     end

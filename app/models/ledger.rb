@@ -71,17 +71,18 @@ class Ledger < ApplicationRecord
                 .to_h { |date, balance_cents| [date, balance_cents.to_i] }
   end
 
-  # Repayments pay an expense back, so they come off expenses rather than
-  # counting as revenue, the same way Event::StatementOfActivity does it.
+  # Expense refunds (repayments and returned card grant funds) come off
+  # expenses rather than counting as revenue, the same way
+  # Event::StatementOfActivity does it.
   monetize def revenue_cents(start_date: nil, end_date: nil)
-    query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
+    query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - expense_refunds_cents(start_date:, end_date:)
   end
 
-  # Money in that paid an expense back (see Repayment.received_ledger_items).
+  # Money in that refunded an expense (see Ledger::Item.expense_refunds).
   # Memoized per date range, since both revenue_cents and expenses_cents take
   # it off their totals.
-  monetize memo_wise def repayments_received_cents(start_date: nil, end_date: nil)
-    query_items(start_date:, end_date:, amount: { "$gt": 0 }).where(id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
+  monetize memo_wise def expense_refunds_cents(start_date: nil, end_date: nil)
+    query_items(start_date:, end_date:, amount: { "$gt": 0 }).where(id: Ledger::Item.expense_refunds.select(:id)).sum(:amount_cents)
   end
 
   # The fiscal sponsorship fee accrues as revenue arrives but only lands on the
@@ -90,8 +91,8 @@ class Ledger < ApplicationRecord
   # "Fiscal sponsorship" row, and the same amount available_balance_cents holds
   # back, which keeps revenue - expenses == available balance. A negative fee
   # balance is a fee credit, not an expense, hence the floor at zero.
-  # Repayments received come off expenses, mirroring revenue_cents.
-  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - repayments_received_cents + [fronted_fee_balance_cents, 0].max
+  # Expense refunds come off expenses, mirroring revenue_cents.
+  monetize def expenses_cents = query_items(amount: { "$lt": 0 }).sum(:amount_cents).abs - expense_refunds_cents + [fronted_fee_balance_cents, 0].max
 
   # A negative fee balance is a fee credit. Credits are not spendable, so
   # they never add to the available balance.

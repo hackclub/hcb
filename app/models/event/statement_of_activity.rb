@@ -86,18 +86,18 @@ class Event
       transactions.sum(:amount_cents)
     end
 
-    # Repayments pay an expense back, so they lower expenses rather than count
-    # as revenue.
+    # Expense refunds (repayments and returned card grant funds) lower
+    # expenses rather than count as revenue.
     memo_wise def total_revenue
-      transactions.where("amount_cents > 0").sum(:amount_cents) - repayments_received - intra_org_transfer_amounts.select(&:positive?).sum
+      transactions.where("amount_cents > 0").sum(:amount_cents) - expense_refunds - intra_org_transfer_amounts.select(&:positive?).sum
     end
 
     memo_wise def total_expense
-      transactions.where("amount_cents < 0").sum(:amount_cents) + repayments_received - intra_org_transfer_amounts.select(&:negative?).sum
+      transactions.where("amount_cents < 0").sum(:amount_cents) + expense_refunds - intra_org_transfer_amounts.select(&:negative?).sum
     end
 
-    memo_wise def repayments_received
-      transactions.where("amount_cents > 0").where(ledger_item_id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
+    memo_wise def expense_refunds
+      transactions.where("amount_cents > 0").where(ledger_item_id: Ledger::Item.expense_refunds.select(:id)).sum(:amount_cents)
     end
 
     memo_wise def xlsx
@@ -218,7 +218,7 @@ class Event
     # Transfers in the statement with both organizations in it, by id: those
     # categorized as internal transfers, and payments. A repayment is left out,
     # whatever its category, since its sides then report the repaid expense:
-    # repayments_received already takes its incoming side out of revenue.
+    # expense_refunds already takes its incoming side out of revenue.
     memo_wise def intra_organization_disbursements
       event_ids = events.map(&:id)
       disbursement_transactions = transactions.where("canonical_transactions.hcb_code ~ ?", "^HCB-(500|550)-\\d+$")

@@ -107,6 +107,12 @@ class CardGrant < ApplicationRecord
   # before the ledger exists.
   monetize :balance_cents, disable_validation: true
 
+  def self.returned_ledger_items
+    returns = Disbursement.where(source_subledger_id: select(:subledger_id), destination_subledger_id: nil)
+                          .where.not(aasm_state: ["rejected", "errored"])
+    Ledger::Item.where(linked_object_type: "Disbursement::Incoming", linked_object_id: returns.select(:id))
+  end
+
   serialize :merchant_lock, coder: CommaSeparatedCoder # convert comma-separated merchant list to an array
   serialize :category_lock, coder: CommaSeparatedCoder
   serialize :banned_merchants, coder: CommaSeparatedCoder
