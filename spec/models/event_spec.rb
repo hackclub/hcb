@@ -42,6 +42,7 @@ RSpec.describe Event, type: :model do
                                       { id: "1", name: "Corner Bakery", count: 2 },
                                       { id: "2", name: "Hardware Co", count: 1 }
                                     ])
+      expect(event.merchants(limit: 1)).to eq([{ id: "1", name: "Corner Bakery", count: 2 }])
     end
 
     it "includes declined charges and card grant ledgers, and skips other organizations" do

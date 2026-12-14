@@ -1082,11 +1082,12 @@ class Event < ApplicationRecord
   # organization's and its card grants'), every status included, so the list
   # matches what the ledger's merchant filter can match. Names come from
   # YellowPages, falling back to what Stripe called the merchant on one of its
-  # charges.
-  def merchants
+  # charges. limit applies in SQL, so only the merchants returned get named.
+  def merchants(limit: nil)
     rows = BreakdownEngine.card_charge_items(self, statuses: nil)
                           .group("card_charges.merchant_network_id")
                           .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
+                          .limit(limit)
                           .pluck("card_charges.merchant_network_id", Arel.sql("COUNT(*)"), Arel.sql("MAX(card_charges.id)"))
 
     names = rows.to_h { |network_id, _, _| [network_id, YellowPages::Merchant.lookup(network_id:).name] }
