@@ -51,7 +51,7 @@
 
         <%= form_with model: false, local: true, url: set_wise_transfer_path(ct), data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-3 m0", method: :post do |form| %>
           <%= form.hidden_field :wise_transfer_id, value: @suggested_wise_mapping.id %>
-          <%= form.submit "Map to Wise transfer ##{@suggested_wise_mapping.id}", data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }, class: "btn bg-success m0" %>
+          <%= button_tag "Map to Wise transfer ##{@suggested_wise_mapping.id}", name: nil, data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }, class: "btn bg-success m0" %>
           <%= link_to "View Wise transfer ##{@suggested_wise_mapping.id}", wise_transfer_process_admin_path(@suggested_wise_mapping), target: "_blank" %>
         <% end %>
       </section>
