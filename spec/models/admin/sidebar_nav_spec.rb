@@ -74,7 +74,7 @@ RSpec.describe Admin::SidebarNav do
 
       expected = [
         ["Feature Flags", helpers.flipper_path, "flag"],
-        ["Receipts", helpers.my_inbox_path, "receipt"]
+        ["Blazer", helpers.blazer_path, "analytics"]
       ]
 
       expect(instance.resources.map { |item| [item.name, item.path, item.icon] }).to eq(expected)
@@ -206,7 +206,7 @@ RSpec.describe Admin::SidebarNav do
     it "gives every sidebar link its own pin id" do
       pin_ids = described_class.new(page_title: "").pinnable_items.map(&:pin_id)
 
-      expect(pin_ids).to include("card-ledger", "card-feature-flags", "card-receipts")
+      expect(pin_ids).to include("card-ledger", "card-feature-flags", "card-blazer")
       expect(pin_ids).to eq(pin_ids.uniq)
     end
   end

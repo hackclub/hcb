@@ -147,7 +147,7 @@ module Admin
     def resources
       [
         make_item(name: "Feature Flags", path: flipper_path, icon: "flag"),
-        make_item(name: "Receipts", path: my_inbox_path, icon: "receipt")
+        make_item(name: "Blazer", path: blazer_path, icon: "analytics")
       ]
     end
 

@@ -6,7 +6,11 @@ class AdminController < Admin::BaseController
   include Admin::ReviewRedirect
   include ComboboxSearchable
 
-  RECENT_ACTIVITY_LIMIT = 8
+  RECENT_ACTIVITY_LIMIT = 3
+  HOMEPAGE_LIST_LIMIT = 5
+  # What a task count reports when its service can't be reached: invalidly
+  # high, so the ops team notices and reports it.
+  TASK_SIZE_UNAVAILABLE = 9999
 
   def index
     # /admin used to redirect here; keep that for admins without the redesign.
@@ -30,6 +34,18 @@ class AdminController < Admin::BaseController
     # don't leave it short.
     recent = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(RECENT_ACTIVITY_LIMIT * 4)
     @activities = helpers.renderable_activities(recent).first(RECENT_ACTIVITY_LIMIT)
+
+    # The latest money in and out across HCB, as the sparklines count it.
+    recent_transactions = CanonicalTransaction.included_in_stats.includes(:local_hcb_code).order(date: :desc, id: :desc).limit(HOMEPAGE_LIST_LIMIT)
+    @recent_revenue = recent_transactions.revenue.to_a
+    @recent_expenses = recent_transactions.expense.to_a
+
+    # Recently active users, from their own (not impersonated) sessions. Reads
+    # more sessions than it shows, as one user often has several.
+    sessions = User::Session.not_impersonated.where.not(last_seen_at: nil).order(last_seen_at: :desc).limit(HOMEPAGE_LIST_LIMIT * 10).pluck(:user_id, :last_seen_at)
+    last_seen = sessions.uniq(&:first).first(HOMEPAGE_LIST_LIMIT).to_h
+    users = User.where(id: last_seen.keys).index_by(&:id)
+    @recently_active_users = last_seen.filter_map { |user_id, seen_at| [users[user_id], seen_at] if users[user_id] }
   end
 
   # The sidebar links and admin tools pinned to the homepage, in the order
@@ -59,11 +75,14 @@ class AdminController < Admin::BaseController
     respond_to do |format|
       format.json { render json: { elapsed:, size: } }
       format.html do
-        color = size == 0 ? "muted" : "accent"
+        badge = if admin_sidebar_layout? && size == TASK_SIZE_UNAVAILABLE
+                  # The redesign says so rather than showing the sentinel count.
+                  helpers.tag.span "?", class: "badge bg-muted h-fit tooltipped tooltipped--w", "aria-label": "Couldn't load this count"
+                else
+                  helpers.badge_for size, class: "bg-#{size == 0 ? "muted" : "accent"}"
+                end
 
-        render html: helpers.turbo_frame_tag(params[:task_name]) {
-          helpers.badge_for size, class: "bg-#{color}"
-        }
+        render html: helpers.turbo_frame_tag(params[:task_name]) { badge }
       end
     end
   end
@@ -1824,7 +1843,7 @@ class AdminController < Admin::BaseController
     task.size
   rescue => e
     Rails.error.report(e)
-    9999 # return something invalidly high to get the ops team to report it
+    TASK_SIZE_UNAVAILABLE
   end
 
   def pending_identity_vault_verifications_task_size
@@ -1836,7 +1855,7 @@ class AdminController < Admin::BaseController
     client.get("https://identity.hackclub.com/api/v1/hcb").body["pending"] || 0
   rescue => e
     Rails.error.report(e)
-    9999 # return something invalidly high to get the ops team to report it
+    TASK_SIZE_UNAVAILABLE
   end
 
   def hackathons_task_size
@@ -1852,7 +1871,7 @@ class AdminController < Admin::BaseController
     hackathons.dig("status", "pending", "meta", "count") || 0
   rescue => e
     Rails.error.report(e)
-    9999
+    TASK_SIZE_UNAVAILABLE
   end
 
   def pending_task(task_name)
