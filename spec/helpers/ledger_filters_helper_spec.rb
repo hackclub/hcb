@@ -7,11 +7,13 @@ RSpec.describe LedgerFiltersHelper do
     param = helper.ledger_filters_param(direction: "revenue", start: Date.new(2026, 1, 1), end: Date.new(2026, 11, 30), merchant: nil)
 
     expect(JSON.parse(param)).to eq(
-      "direction" => { "amount_cents" => { "$gt" => 0 } },
-      "start" => { "datetime" => { "$gte" => "2026-01-01" } },
-      "end" => { "datetime" => { "$lt" => "2026-12-01" } }
+      "$and" => [
+        { "amount_cents" => { "$gt" => 0 } },
+        { "datetime" => { "$gte" => "2026-01-01" } },
+        { "datetime" => { "$lt" => "2026-12-01" } }
+      ]
     )
-    filters = Ledger::Query::Filters.new(JSON.parse(param))
+    filters = Ledger::Query::Filters.parse(JSON.parse(param))
     expect([filters[:direction], filters[:start], filters[:end]]).to eq(["revenue", "2026-01-01", "2026-11-30"])
   end
 

@@ -6,7 +6,7 @@
   <%= form_with(model: false, local: true, method: :get, class: "flex-auto") do |form| %>
       <%= render "events/filters/search", form:, klass: "" %>
     <% if @filters.any? %>
-      <%= form.hidden_field :filters, value: @filters.to_json %>
+      <%= form.hidden_field :query, value: @filters.to_json %>
     <% end %>
   <% end %>
 

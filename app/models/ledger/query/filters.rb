@@ -31,12 +31,20 @@ class Ledger
 
       NAMES = %w[tag user category merchant type direction start end minimum_amount maximum_amount missing_receipts].freeze
 
-      attr_reader :clauses
+      attr_reader :values, :query
 
-      delegate :any?, :empty?, :keys, to: :clauses
+      delegate :keys, to: :values
 
-      def self.from_values(values)
-        new(values.stringify_keys.compact.to_h { |filter, value| [filter, clause(filter, value)] })
+      def self.parse(query)
+        raise Ledger::Query::Error.new("Query must be an object") unless query.is_a?(Hash)
+
+        clauses = query.keys == ["$and"] && query["$and"].is_a?(Array) ? query["$and"] : [query]
+        values = clauses.each_with_object({}) do |clause, recognized|
+          filter, value = recognize(clause)
+          recognized[filter] = value if filter
+        end
+
+        new(values, query:)
       end
 
       def self.clause(filter, value)
@@ -65,41 +73,77 @@ class Ledger
         end
       end
 
-      def initialize(clauses)
-        raise Ledger::Query::Error.new("Filters must be an object") unless clauses.is_a?(Hash)
+      def initialize(values, query: nil)
+        raise Ledger::Query::Error.new("Filters must be an object") unless values.is_a?(Hash)
 
-        @clauses = clauses.stringify_keys.compact.each do |filter, clause|
-          raise Ledger::Query::Error.new("Unknown filter: #{filter}") unless NAMES.include?(filter)
-          raise Ledger::Query::Error.new("Invalid #{filter} filter") unless clause.is_a?(Hash)
-        end
+        @values = values.stringify_keys.compact
+        @query = query || { "$and" => @values.map { |filter, value| self.class.clause(filter, value) } }
       end
 
       def [](filter)
-        filter = filter.to_s
-        clause = clauses[filter]
-        value = clause && value_of(filter, clause)
-        value if !value.nil? && self.class.clause(filter, value) == clause
-      rescue Ledger::Query::Error, Date::Error, TypeError
-        nil
+        values[filter.to_s]
+      end
+
+      def any?
+        query.present? && query != { "$and" => [] }
+      end
+
+      def empty?
+        !any?
       end
 
       def merge(changes)
-        self.class.new(clauses.merge(changes.to_h { |filter, value| [filter.to_s, value.nil? ? nil : self.class.clause(filter.to_s, value)] }))
+        return self if changes.empty?
+
+        self.class.new(values.merge(changes.stringify_keys))
       end
 
       def except(*filters)
-        self.class.new(clauses.except(*filters.map(&:to_s)))
+        filters = filters.map(&:to_s) & values.keys
+        return self if filters.empty?
+
+        self.class.new(values.except(*filters))
       end
 
       def as_json(*)
-        clauses
+        query
       end
 
       def to_query(search: nil)
         search_clauses = search.present? ? [{ "memo" => { "$search" => search.to_s } }] : []
 
-        Ledger::Query.new({ "$and" => [*search_clauses, *clauses.values, VISIBLE] })
+        Ledger::Query.new({ "$and" => [*search_clauses, query, VISIBLE] })
       end
+
+      def self.recognize(clause)
+        return unless clause.is_a?(Hash)
+
+        NAMES.each do |filter|
+          value = value_of(filter, clause)
+          return [filter, value] if !value.nil? && clause(filter, value) == clause
+        rescue Ledger::Query::Error, Date::Error, TypeError
+          next
+        end
+
+        nil
+      end
+      private_class_method :recognize
+
+      def self.value_of(filter, clause)
+        case filter
+        when "tag" then clause.dig("tag", "$eq")
+        when "user" then clause.dig("author", "$eq")
+        when "category", "merchant" then clause.dig(filter, "$eq")
+        when "type" then TYPES.key(clause["linked_object_type"])
+        when "direction" then clause.dig("amount_cents", "$gt") ? "revenue" : "expenses"
+        when "start" then clause.dig("datetime", "$gte")
+        when "end" then Date.iso8601(clause.dig("datetime", "$lt").to_s).prev_day.iso8601
+        when "minimum_amount" then clause.dig("$or", 0, "amount_cents", "$gte")
+        when "maximum_amount" then clause.dig("amount_cents", "$lte")
+        when "missing_receipts" then true
+        end
+      end
+      private_class_method :value_of
 
       def self.validate!(filter, value)
         valid = case filter
@@ -116,23 +160,6 @@ class Ledger
         raise Ledger::Query::Error.new("Invalid #{filter} filter") unless valid
       end
       private_class_method :validate!
-
-      private
-
-      def value_of(filter, clause)
-        case filter
-        when "tag" then clause.dig("tag", "$eq")
-        when "user" then clause.dig("author", "$eq")
-        when "category", "merchant" then clause.dig(filter, "$eq")
-        when "type" then TYPES.key(clause["linked_object_type"])
-        when "direction" then clause.dig("amount_cents", "$gt") ? "revenue" : "expenses"
-        when "start" then clause.dig("datetime", "$gte")
-        when "end" then Date.iso8601(clause.dig("datetime", "$lt").to_s).prev_day.iso8601
-        when "minimum_amount" then clause.dig("$or", 0, "amount_cents", "$gte")
-        when "maximum_amount" then clause.dig("amount_cents", "$lte")
-        when "missing_receipts" then true
-        end
-      end
 
     end
 

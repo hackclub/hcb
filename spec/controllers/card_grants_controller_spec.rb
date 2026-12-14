@@ -479,10 +479,10 @@ RSpec.describe CardGrantsController do
       create(:organizer_position, user:, event:)
       create_session(user, verified: true)
 
-      get(:index, params: { event_id: event.friendly_id, filters: { direction: { amount_cents: { "$lt": 0 } } }.to_json })
+      get(:index, params: { event_id: event.friendly_id, query: { "$and": [{ amount_cents: { "$lt": 0 } }] }.to_json })
 
       frame = response.parsed_body.at_css("turbo-frame#card_grant_transaction_overview")
-      expect(frame["src"]).to eq(event_card_grant_transaction_overview_path(event, filters: { direction: { amount_cents: { "$lt": 0 } } }.to_json))
+      expect(frame["src"]).to eq(event_card_grant_transaction_overview_path(event, query: { "$and": [{ amount_cents: { "$lt": 0 } }] }.to_json))
     end
   end
 
@@ -493,7 +493,7 @@ RSpec.describe CardGrantsController do
       create(:organizer_position, user:, event:)
       create_session(user, verified: true)
 
-      get(:transaction_index, params: { event_id: event.friendly_id, filters: { minimum_amount: { "$or": [{ amount_cents: { "$gte": 1_250 } }, { amount_cents: { "$lte": -1_250 } }] } }.to_json })
+      get(:transaction_index, params: { event_id: event.friendly_id, query: { "$and": [{ "$or": [{ amount_cents: { "$gte": 1_250 } }, { amount_cents: { "$lte": -1_250 } }] }] }.to_json })
 
       expect(response).to have_http_status(:ok)
       chip = response.parsed_body.at_css(".filter-menu__chips .badge")

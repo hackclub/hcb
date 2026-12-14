@@ -8,7 +8,7 @@ module SetLedgerFilters
   # rather than filtering one.
   FILTER_PARAMS = %i[
     tag user type start end minimum_amount maximum_amount
-    missing_receipts merchant direction category filters
+    missing_receipts merchant direction category query
   ].freeze
 
   included do
@@ -119,13 +119,13 @@ module SetLedgerFilters
     end
 
     def parse_ledger_filters
-      Ledger::Query::Filters.new(JSON.parse(params[:filters].to_s.presence || "{}")).merge(separate_filter_params)
+      Ledger::Query::Filters.parse(JSON.parse(params[:query].to_s.presence || "{}")).merge(separate_filter_params)
     rescue JSON::ParserError, Ledger::Query::Error
       nil
     end
 
     def separate_filter_params
-      params.to_unsafe_h.slice(*(FILTER_PARAMS - [:filters])).to_h do |filter, value|
+      params.to_unsafe_h.slice(*(FILTER_PARAMS - [:query])).to_h do |filter, value|
         value = value.presence
         value = case filter
                 when "tag" then value && @event.tags.find_by(label: value)&.id
