@@ -15,11 +15,11 @@ module Authz
     # :read is auditors and admins, :write is admins. v4 ignores "pretend not
     # to be admin" and needs the matching token scope, like ApiAdminContext.
     def staff?(access)
+      raise ArgumentError, access unless access.in?(%i[read write])
       return false if user.nil?
 
-      level = { read: "read", write: "write" }.fetch(access)
       has_role = access == :write ? user.admin?(override_pretend: api.present?) : user.auditor?(override_pretend: api.present?)
-      has_role && (api.nil? || api.admin_scope?(level))
+      has_role && (api.nil? || api.admin_scope?(access))
     end
 
     # Admins hold every role, as in OrganizerPosition.role_at_least?.
