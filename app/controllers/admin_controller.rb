@@ -1144,7 +1144,9 @@ class AdminController < Admin::BaseController
       relation = relation.where("hcb_codes.created_at >= ?", Date.strptime(@start_date, "%Y-%m-%d").beginning_of_day) if @start_date.present?
       relation = relation.where("hcb_codes.created_at <= ?", Date.strptime(@end_date, "%Y-%m-%d").end_of_day) if @end_date.present?
     rescue Date::Error
-      flash[:error] = "Invalid date."
+      flash.now[:error] = "Invalid date."
+      # The view formats these as dates, so don't hand it strings it can't parse.
+      @start_date = @end_date = nil
     end
 
     @count = relation.count
