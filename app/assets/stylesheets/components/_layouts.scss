@@ -173,14 +173,15 @@ html[data-dark='true'] .admin-app :not(pre) > code {
 
 @media (min-width: 1024px) {
   .admin-app--sidebar-collapsed {
+    // `.sidebar` pins `left` at 0 on desktop, so slide it out by its own width.
     .sidebar {
-      left: -18rem !important;
+      transform: translateX(-100%);
       // Hidden from tabbing and assistive tech once it has slid away.
       visibility: hidden;
     }
 
     &.admin-app--sidebar-peek .sidebar {
-      left: 0 !important;
+      transform: none;
       visibility: visible;
     }
 
@@ -218,12 +219,12 @@ html[data-dark='true'] .admin-app :not(pre) > code {
     .admin-app--sidebar-collapsed {
       .sidebar {
         transition:
-          left 0.3s,
+          transform 0.3s,
           visibility 0s 0.3s;
       }
 
       &.admin-app--sidebar-peek .sidebar {
-        transition: left 0.3s;
+        transition: transform 0.3s;
       }
     }
   }
@@ -244,6 +245,7 @@ html[data-dark='true'] .admin-app :not(pre) > code {
 }
 
 .admin-app__collapse {
+  @apply p-0.5 rounded-lg border-none bg-transparent text-muted cursor-pointer;
   transition: background 0.2s;
 
   &:hover {

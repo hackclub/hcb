@@ -1,8 +1,6 @@
 <%# The reject-with-a-reason card shared by the admin process screens. %>
 <%# locals: (url:, noun: "transfer") %>
-<section class="card flex flex-col gap-3.5 overflow-visible">
-  <h3 class="eyebrow m-0">Reject</h3>
-
+<%= render layout: "admin/review_card", locals: { title: "Reject" } do %>
   <%= form_with(model: false, local: true, url:, method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
     <div class="field">
       <%= form.label :comment, "Reason" %>
@@ -15,4 +13,4 @@
             data: { turbo_confirm: "Reject this #{noun}? The organizer will see your reason.", turbo_confirm_danger: true } %>
     </div>
   <% end %>
-</section>
+<% end %>

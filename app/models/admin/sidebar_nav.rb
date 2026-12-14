@@ -42,11 +42,12 @@ module Admin
     end
 
     class Item
-      attr_reader(:name, :path)
+      attr_reader(:name, :path, :icon)
 
-      def initialize(name:, path:, count: nil, active: false)
+      def initialize(name:, path:, count: nil, active: false, icon: nil)
         @name = name
         @path = path
+        @icon = icon
         @count_lambda = count
         @active = active
       end
@@ -66,9 +67,25 @@ module Admin
 
     end
 
-    def initialize(page_title:)
+    # `current_path` marks Home as the current page, since the homepage has no
+    # title to match.
+    def initialize(page_title:, current_path: nil)
       @page_title = page_title
+      @current_path = current_path
     end
+
+    # The link above the groups. The homepage is served at both /admin and
+    # /admin/home.
+    def home
+      Item.new(
+        name: "Home",
+        path: home_admin_index_path,
+        icon: "home",
+        active: current_path&.chomp("/").in?([admin_index_path, home_admin_index_path])
+      )
+    end
+
+    memo_wise(:home)
 
     def groups
       [
@@ -103,6 +120,17 @@ module Admin
 
     memo_wise(:sections)
 
+    # The links under "Resources", rendered by the layout rather than the lazy
+    # nav frame since they have no counts.
+    def resources
+      [
+        make_item(name: "Feature Flags", path: flipper_path, icon: "flag"),
+        make_item(name: "Receipts", path: my_inbox_path, icon: "receipt")
+      ]
+    end
+
+    memo_wise(:resources)
+
     def active_section
       sections.find(&:active?)
     end
@@ -111,7 +139,7 @@ module Admin
 
     private
 
-    attr_reader(:page_title)
+    attr_reader(:page_title, :current_path)
 
     def normalize_string(str)
       str.to_s.downcase.gsub(" ", "")

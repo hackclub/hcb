@@ -77,7 +77,7 @@
         <h3 class="eyebrow m-0">Map to a Wise transfer</h3>
 
         <%= form_with model: false, local: true, url: set_wise_transfer_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-2 m0" do |form| %>
-          <%= form.collection_select(:wise_transfer_id, WiseTransfer.sent + [ct.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: ct.wise_transfer&.id }, { class: "flex-1 !max-w-full min-w-0" }) %>
+          <%= form.collection_select(:wise_transfer_id, @sent_wise_transfers + [ct.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: ct.wise_transfer&.id }, { class: "flex-1 !max-w-full min-w-0" }) %>
           <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn m0" %>
         <% end %>
       </section>

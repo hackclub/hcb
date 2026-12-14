@@ -3,23 +3,26 @@
   <head>
     <%= render "layouts/head", title_suffix: "HCB Admin", admin: true %>
     <%= stylesheet_link_tag "application", media: "all", "data-turbo-track": "reload" %>
-    <%= javascript_include_tag "admin", "data-turbo-track": "reload", defer: true %>
   </head>
   <body class="bg-snow overflow-x-hidden min-h-screen max-w-[100vw]">
     <%# ui.js renders every .tooltipped element's tooltip into this. %>
     <div id="tooltip-container"></div>
     <a class="skip-to-main" href="#main" data-turbo="false">Skip to content</a>
     <% title = content_for?(:title) ? yield(:title) : nil %>
-    <% nav = Admin::SidebarNav.new(page_title: title) %>
+    <% nav = Admin::SidebarNav.new(page_title: title, current_path: request.path) %>
 
     <% sidebar_collapsed = cookies[:admin_sidebar_collapsed] == "1" %>
+    <%# The collapse button's label, which admin_sidebar_controller swaps as the sidebar toggles. %>
+    <% collapse_labels = { collapsed: "Keep sidebar open", expanded: "Hide sidebar" } %>
     <main
       class="app admin-app flex flex-col lg:flex-row gap-0 w-full <%= "admin-app--sidebar-collapsed" if sidebar_collapsed %>"
       data-controller="admin-sidebar"
-      data-action="keydown@window->admin-sidebar#shortcut admin-nav-search:reveal->admin-sidebar#reveal turbo:before-cache@document->admin-sidebar#hide keydown.esc@window->admin-sidebar#dismiss"
+      data-action="keydown@window->admin-sidebar#shortcut admin-nav-search:reveal->admin-sidebar#peek turbo:before-cache@document->admin-sidebar#hide"
       data-admin-sidebar-collapsed-class="admin-app--sidebar-collapsed"
       data-admin-sidebar-peek-class="admin-app--sidebar-peek"
-      data-admin-sidebar-instant-class="admin-app--sidebar-instant">
+      data-admin-sidebar-instant-class="admin-app--sidebar-instant"
+      data-admin-sidebar-collapsed-label-value="<%= collapse_labels[:collapsed] %>"
+      data-admin-sidebar-expanded-label-value="<%= collapse_labels[:expanded] %>">
       <%# While the sidebar is collapsed on desktop, hovering this strip along the window's left edge peeks it. %>
       <div class="admin-app__sidebar-edge" data-action="mouseenter->admin-sidebar#peekSoon mouseleave->admin-sidebar#cancelPeek" aria-hidden="true"></div>
       <button
@@ -60,10 +63,10 @@
               <span class="admin-app__badge">HCB Admin</span>
               <button
                 type="button"
-                class="admin-app__collapse hidden lg:inline-flex ml-auto p-0.5 rounded-lg border-none bg-transparent text-muted cursor-pointer tooltipped tooltipped--w"
+                class="admin-app__collapse hidden lg:inline-flex ml-auto tooltipped tooltipped--w"
                 data-admin-sidebar-target="collapseButton"
                 data-action="admin-sidebar#toggle"
-                aria-label="<%= sidebar_collapsed ? "Keep sidebar open" : "Hide sidebar" %>"
+                aria-label="<%= collapse_labels[sidebar_collapsed ? :collapsed : :expanded] %>"
                 aria-keyshortcuts="`"
                 aria-controls="sidebar"
                 aria-expanded="<%= !sidebar_collapsed %>">
@@ -79,10 +82,10 @@
                   data: { admin_nav_search_target: "input", action: "input->admin-nav-search#filter keydown->admin-nav-search#keydown" } %>
 
             <div id="admin_nav_links" data-admin-nav-search-target="nav">
-              <div class="dock flex mt-2">
-                <%= link_to home_admin_index_path, class: "dock__item", 'aria-current': controller_name == "admin" && action_name == "index" ? "page" : "false" do %>
-                  <%= inline_icon "home", size: 32, style: "padding: 0" %>
-                  <span class="flex-grow">Home</span>
+              <div class="dock dock--admin flex mt-2">
+                <%= link_to nav.home.path, class: "dock__item", 'aria-current': nav.home.active? ? "page" : "false" do %>
+                  <%= inline_icon nav.home.icon, size: 32 %>
+                  <span class="dock__item-label flex-grow"><%= nav.home.name %></span>
                 <% end %>
               </div>
 
@@ -90,15 +93,13 @@
                 <%= render partial: "admin/nav", locals: { nav:, skeleton: true } %>
               <% end %>
 
-              <div class="dock flex">
+              <div class="dock dock--admin flex">
                 <span class="mx-1 dock__section" data-nav-group-header>Resources</span>
-                <%= link_to flipper_path, class: "dock__item" do %>
-                  <%= inline_icon "flag", size: 32, style: "padding: 0" %>
-                  <span class="flex-grow">Feature Flags</span>
-                <% end %>
-                <%= link_to my_inbox_path, class: "dock__item" do %>
-                  <%= inline_icon "receipt", size: 32, style: "padding: 0" %>
-                  <span class="flex-grow">Receipts</span>
+                <% nav.resources.each do |item| %>
+                  <%= link_to item.path, class: "dock__item" do %>
+                    <%= inline_icon item.icon, size: 32 %>
+                    <span class="dock__item-label flex-grow"><%= item.name %></span>
+                  <% end %>
                 <% end %>
               </div>
 
