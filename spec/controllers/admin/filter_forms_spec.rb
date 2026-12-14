@@ -59,6 +59,42 @@ RSpec.describe AdminController, type: :controller do
     end
   end
 
+  describe "date range" do
+    it "filters by the parsed range" do
+      create(:hcb_code, code_type: ::TransactionGroupingEngine::Calculate::HcbCode::UNKNOWN_CODE, created_at: Time.zone.local(2025, 12, 15))
+      create(:hcb_code, code_type: ::TransactionGroupingEngine::Calculate::HcbCode::UNKNOWN_CODE, created_at: Time.zone.local(2025, 11, 15))
+
+      get :hcb_codes, params: { start_date: "2025-12-01", end_date: "2025-12-31" }
+
+      dates = page.css("tbody tr td:first-child").map { |td| td.text.squish }
+      expect(dates).to eq(["2025-12-15"])
+    end
+
+    it "drops a range with an unparseable date instead of showing it" do
+      get :hcb_codes, params: { start_date: "nope", end_date: "2025-12-31" }
+
+      expect(flash[:error]).to eq("Invalid date.")
+      picker = page.at_css("[data-controller=date-range-picker]")
+      expect(picker["data-date-range-picker-initial-start-value"]).to be_blank
+      expect(picker["data-date-range-picker-initial-end-value"]).to be_blank
+    end
+  end
+
+  describe "page size" do
+    it "keeps the chosen page size when searching again" do
+      get :users, params: { per: "50" }
+
+      per = filter_form("/admin/users").css("input[type=hidden][name=per]")
+      expect(per.map { |input| input["value"] }).to eq(["50"])
+    end
+
+    it "leaves the page size out until one is chosen" do
+      get :users
+
+      expect(filter_form("/admin/users").css("input[name=per]")).to be_empty
+    end
+  end
+
   describe "page position" do
     it "shows where you are in the results in the sticky footer, not the filter bar" do
       create_list(:user, 2)

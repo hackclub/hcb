@@ -44,6 +44,7 @@ RSpec.describe AdminController, type: :controller do
         it "renders ##{action} with an unparseable date" do
           get action, params: { start_date: "nope", end_date: "2026-01-01" }
           expect(response).to have_http_status(:ok)
+          expect(flash[:error]).to eq("Invalid date.")
         end
       end
     end
