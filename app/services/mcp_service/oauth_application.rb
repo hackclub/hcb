@@ -23,6 +23,10 @@ module McpService
       https://chatgpt.com/connector_platform_oauth_redirect
     ].freeze
 
+    # ChatGPT gives each connector its own callback unless the server returns
+    # an `iss` parameter on its sign-in redirects (RFC 9207), which Doorkeeper doesn't.
+    REVIEWED_REDIRECT_URI_PATTERN = /\Ahttps:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]+\z/
+
     # Hosts to refuse callbacks to, to shut out a client that's being abused.
     BLOCKED_REDIRECT_HOSTS = %w[].freeze
 
@@ -63,12 +67,11 @@ module McpService
     end
 
     def reviewed_redirect_uri?(value)
-      REVIEWED_REDIRECT_URIS.include?(value)
+      REVIEWED_REDIRECT_URIS.include?(value) || REVIEWED_REDIRECT_URI_PATTERN.match?(value.to_s)
     end
 
     def loopback?(uri)
       uri.scheme == "http" && LOOPBACK_HOSTS.include?(uri.host)
     end
-
   end
 end

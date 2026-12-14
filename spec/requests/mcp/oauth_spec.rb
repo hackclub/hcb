@@ -108,6 +108,12 @@ RSpec.describe "MCP sign-in", type: :request do
 
       expect(response.body).to include("claude.ai")
       expect(response.body).not_to include("HCB hasn't reviewed this app")
+
+      get "/api/v4/oauth/authorize", params: authorize_params.merge(redirect_uri: "https://chatgpt.com/connector/oauth/7w3Jz-sX6b1y")
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("chatgpt.com")
+      expect(response.body).not_to include("HCB hasn't reviewed this app")
     end
 
     it "refuses callbacks that aren't allowed" do
