@@ -75,6 +75,13 @@ RSpec.describe AdminController, type: :controller do
       link = Nokogiri::HTML(response.body).at_css("a[data-popover-src][href='#{hcb_code_path(hcb_code)}']")
       expect(link["data-popover-title"]).to eq(hcb_code.memo)
     end
+
+    it "renders with an error instead of raising on dates it can't parse" do
+      get :hcb_codes, params: { start_date: "foo", end_date: "2025-13-45" }
+
+      expect(response).to have_http_status(:ok)
+      expect(flash.now[:error]).to eq("Invalid date.")
+    end
   end
 end
 

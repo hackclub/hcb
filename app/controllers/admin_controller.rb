@@ -6,6 +6,8 @@ class AdminController < Admin::BaseController
   include Admin::ReviewRedirect
   include ComboboxSearchable
 
+  RECENT_ACTIVITY_LIMIT = 8
+
   def index
     totals = CanonicalTransactionService::Stats::DailyTotals.new(days: 30).run
     @raised_series = totals[:raised]
@@ -21,7 +23,10 @@ class AdminController < Admin::BaseController
     end
 
     # Ordered by id rather than created_at, which isn't indexed on this table.
-    @activities = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(8)
+    # Fetches more than the card shows, so activities whose record is gone
+    # don't leave it short.
+    recent = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(RECENT_ACTIVITY_LIMIT * 4)
+    @activities = helpers.renderable_activities(recent).first(RECENT_ACTIVITY_LIMIT)
   end
 
   # The sidebar links and admin tools pinned to the homepage, in the order
