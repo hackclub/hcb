@@ -1,37 +1,38 @@
 <% title "Emburse transactions" %>
 
-<h1>Emburse transactions</h1>
-
-<%= paginate @all_et %>
-<table>
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
   <thead>
     <tr>
-      <th>Date/Time</th>
+      <th>Date</th>
       <th>Emburse ID</th>
-      <th>Amount</th>
+      <th class="text-right">Amount</th>
       <th>State</th>
-      <th class="text-right">Associated project</th>
-      <th><%# process or edit button %></th>
+      <th>Organization</th>
+      <th>Actions</th>
     </tr>
   </thead>
-
   <tbody>
     <% @emburse_transactions.each do |emburse_transaction| %>
       <tr class="<%= "shade-yellow" if emburse_transaction.under_review? %>">
         <td><%= format_datetime emburse_transaction.created_at %></td>
         <td><%= link_to emburse_transaction.emburse_id, emburse_transaction.emburse_path %></td>
-        <td><%= render_money emburse_transaction.amount %></td>
-        <td class="flex items-center">
-          <%= status_badge emburse_transaction.status_badge_type %>
-          <%= emburse_transaction.state.to_s.humanize %>
+        <td class="text-right"><%= render_money emburse_transaction.amount %></td>
+        <td><%= admin_status_badge(emburse_transaction.state.to_s.humanize, emburse_transaction.status_badge_type) %></td>
+        <td>
+          <% if emburse_transaction.event.nil? %>
+            <span class="muted">Unset</span>
+          <% else %>
+            <%= link_to emburse_transaction.event.name, emburse_transaction.event %>
+          <% end %>
         </td>
-        <% if emburse_transaction.event.nil? %>
-          <td class="text-right">Unset</td>
-        <% else %>
-          <td class="text-right"><%= link_to emburse_transaction.event.name, emburse_transaction.event %></td>
-        <% end %>
-        <td><%= link_to emburse_transaction.under_review? ? "Process" : "Edit", edit_emburse_transaction_path(emburse_transaction), class: "h5 btn bg-info" %></td>
+        <td><%= link_to emburse_transaction.under_review? ? "Process" : "Edit", edit_emburse_transaction_path(emburse_transaction), class: "btn btn-small bg-info" %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
+
+<%= render "admin/table_footer", collection: @all_et, entry_name: "emburse transactions" %>
+</div>

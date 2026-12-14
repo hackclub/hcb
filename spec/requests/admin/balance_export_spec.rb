@@ -11,7 +11,6 @@ RSpec.describe "Admin balance exports", type: :request do
   before do
     admin_session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(admin_session)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
   end
 
   around do |example|

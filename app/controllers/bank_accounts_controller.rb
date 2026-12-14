@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 class BankAccountsController < ApplicationController
-  include Admin::SidebarShell
+  include Admin::Shell
 
-  admin_sidebar_shell only: :new
+  admin_shell only: :new
   before_action :set_link_vars, only: [:new, :reauthenticate]
 
   def new

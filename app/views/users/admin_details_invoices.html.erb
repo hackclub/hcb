@@ -1,26 +1,35 @@
 <%= turbo_frame_tag :admin_details_invoices do %>
-  <h3 class="mb2 mt1">Invoices</h3>
-  <% if @invoices.present? %>
-    <div class="overflow-x-auto">
-      <table>
-        <tr>
-          <th>ID</th>
-          <th>Amount</th>
-          <th class="text-right">Status</th>
-          <th><%# view link %></th>
-        </tr>
-        <% @invoices.each do |invoice| %>
-          <tr>
-            <td><%= invoice.id %></td>
-            <td><%= render_money invoice.total %></td>
-            <td class="text-right"><%= invoice.state_text %></td>
-            <td><%= pop_icon_to "external", ledger_item_path(invoice.ledger_item), "aria-label": "View", target: "_blank", data: { turbo_frame: "_top" } %></td>
-          </tr>
-        <% end %>
-      </table>
-    </div>
-    <%= paginate @invoices %>
-  <% else %>
-    <%= blankslate "No invoices" %>
-  <% end %>
+  <section class="flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Invoices</h3>
+    <% if @invoices.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th class="text-right">Amount</th>
+                <th>Status</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @invoices.each do |invoice| %>
+                <tr>
+                  <td class="muted"><%= invoice.id %></td>
+                  <td class="text-right"><%= render_money invoice.total %></td>
+                  <td><%= admin_status_badge(invoice.state_text) %></td>
+                  <td><%= admin_view_icon(ledger_item_path(invoice.ledger_item), data: { turbo_frame: "_top" }) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @invoices, entry_name: "invoices" %>
+      </div>
+    <% else %>
+      <%= blankslate "No invoices" %>
+    <% end %>
+  </section>
 <% end %>

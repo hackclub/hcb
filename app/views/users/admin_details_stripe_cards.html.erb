@@ -1,40 +1,37 @@
 <%= turbo_frame_tag :admin_details_stripe_cards do %>
-  <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Stripe cards</h3>
+  <section class="flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Stripe cards</h3>
     <% if @stripe_cards.present? %>
-      <div class="overflow-x-auto">
-        <table>
-          <tr>
-            <th>Last 4</th>
-            <th>Card type</th>
-            <th>Status</th>
-            <th class="text-right">Expires on</th>
-            <th><%# view link %></th>
-          </tr>
-          <% @stripe_cards.each do |card| %>
-            <tr>
-              <td><%= card.last4 %></td>
-              <td><%= card.card_type %></td>
-              <td class="inline-flex items-center w-100">
-                <% if card.status_text  == "Active" %>
-                  Active
-                <% elsif card.status_text == "Frozen" %>
-                  <%= inline_icon "freeze", size: 25 %> Frozen
-                <% elsif card.status_text == "Canceled" %>
-                  <%= inline_icon "forbidden", size: 25 %> Canceled
-                <% elsif card.status_text == "Inactive" %>
-                  Inactive
-                <% end %>
-              </td>
-              <td class="text-right <%= "primary bold" if card.expired? %>"><%= Date.parse("#{card.stripe_exp_month}/#{card.stripe_exp_year}").strftime("%m/%y") %></td>
-              <td><%= pop_icon_to "external", stripe_card_path(card), "aria-label": "View", target: "_blank", data: { turbo_frame: "_top" } %></td>
-            </tr>
-          <% end %>
-        </table>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Last 4</th>
+                <th>Card type</th>
+                <th>Status</th>
+                <th>Expires on</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @stripe_cards.each do |card| %>
+                <tr>
+                  <td><%= card.last4 %></td>
+                  <td><%= card.card_type.to_s.humanize %></td>
+                  <td><%= admin_status_badge(card.status_text) %></td>
+                  <td class="<%= "primary bold" if card.expired? %>"><%= Date.parse("#{card.stripe_exp_month}/#{card.stripe_exp_year}").strftime("%m/%y") %></td>
+                  <td><%= admin_view_icon(stripe_card_path(card), data: { turbo_frame: "_top" }) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @stripe_cards, entry_name: "stripe cards" %>
       </div>
-      <%= paginate @stripe_cards %>
     <% else %>
       <%= blankslate "No stripe cards" %>
     <% end %>
-  <% end %>
+  </section>
 <% end %>

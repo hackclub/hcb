@@ -66,9 +66,8 @@ end
     include SessionSupport
     render_views
 
-    it "renders #index with the sidebar flag" do
+    it "renders #index" do
       admin = create(:user, :make_admin)
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
 
       get :index

@@ -140,7 +140,6 @@ RSpec.describe Admin::CheckDepositsController, type: :controller do
 
   before do
     admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     create_session(admin, verified: true)
   end
 

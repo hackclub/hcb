@@ -2,10 +2,10 @@
 
 class UsersController < ApplicationController
   include TurnstileProtection
-  include Admin::SidebarShell
+  include Admin::Shell
 
   # A user's admin settings and the admin details frames on it.
-  admin_sidebar_shell only: [
+  admin_shell only: [
     :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
     :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
     :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts, :admin_details_payments,
@@ -277,6 +277,9 @@ class UsersController < ApplicationController
 
   def edit_admin
     authorize @user
+    # An admin pretending not to be one isn't an auditor, so this renders
+    # outside the admin shell; they only get the toggle to stop pretending.
+    return render :edit_admin_pretending unless auditor_signed_in?
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
   end
