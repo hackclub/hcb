@@ -90,6 +90,13 @@ RSpec.describe AdminController, type: :controller do
         expect(response).to redirect_to(event_process_admin_path(event))
       end
     end
+
+    it "finds the organization by its slug" do
+      put :event_toggle_approved, params: { id: event.friendly_id }
+
+      expect(response).to redirect_to(event_process_admin_path(event))
+      expect(event.reload).to be_approved
+    end
   end
 
   describe "#event_reject" do
@@ -99,6 +106,13 @@ RSpec.describe AdminController, type: :controller do
       put :event_reject, params: { id: event.id, return_to: "/admin/events?q=hack" }
 
       expect(response).to redirect_to("/admin/events?q=hack")
+      expect(event.reload).to be_rejected
+    end
+
+    it "finds the organization by its slug" do
+      put :event_reject, params: { id: event.friendly_id }
+
+      expect(response).to redirect_to(event_process_admin_path(event))
       expect(event.reload).to be_rejected
     end
   end
