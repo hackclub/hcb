@@ -59,7 +59,7 @@
           <% if disbursement.reviewing? %>
             <%= link_to "Process", disbursement_process_admin_path(disbursement), class: "btn btn-small", data: admin_process_popover_data(disbursement) %>
           <% else %>
-            <%= pop_icon_to "external", disbursement_process_admin_path(disbursement), "aria-label": "View" %>
+            <%= pop_icon_to "external", disbursement_process_admin_path(disbursement), "aria-label": "View", data: admin_process_popover_data(disbursement) %>
           <% end %>
         </td>
       </tr>
