@@ -48,6 +48,8 @@
           </div>
 
           <% if program.links.any? %>
+            <div class="table-container mx-4 mb-4">
+            <div class="table-scroll">
             <table class="table--autosize w-full m-0">
               <thead>
                 <tr>
@@ -69,6 +71,8 @@
                 <% end %>
               </tbody>
             </table>
+            </div>
+            </div>
           <% else %>
             <p class="muted px-4 pb-4 m-0"><small>No links yet.</small></p>
           <% end %>

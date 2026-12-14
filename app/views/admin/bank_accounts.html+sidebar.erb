@@ -1,10 +1,11 @@
 <% title "Bank Accounts" %>
 
-<p class="mb2">
-  Displaying <%= pluralize(@count, "Bank Account") %>.
-</p>
-
-<%= link_to "Link new bank account", new_bank_account_path, class: "btn btn-default mb2" %>
+<% content_for(:admin_actions) do %>
+  <%= link_to new_bank_account_path, class: "btn" do %>
+    <%= inline_icon "plus" %>
+    Link new bank account
+  <% end %>
+<% end %>
 
 <div class="table-container">
 <div class="table-scroll">
@@ -37,5 +38,11 @@
     <% end %>
   </tbody>
 </table>
+</div>
+
+<div class="table-footer">
+  <div class="flex-grow">
+    <%= pluralize(@count, "bank account") %>
+  </div>
 </div>
 </div>
