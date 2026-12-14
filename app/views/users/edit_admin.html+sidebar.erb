@@ -10,7 +10,7 @@
     Emails
   <% end %>
   <% if admin_signed_in? && !current_session&.impersonated? %>
-    <%= link_to impersonate_user_path(@user.id), class: "btn bg-error", data: { turbo_confirm: "Impersonate #{@user.name}? You'll act as them until you stop.", turbo_method: :post } do %>
+    <%= link_to impersonate_user_path(@user.id), class: "btn !bg-red !text-white hover:brightness-110", data: { turbo_confirm: "Impersonate #{@user.name}? You'll act as them until you stop.", turbo_method: :post } do %>
       <%= inline_icon "person" %>
       Impersonate
     <% end %>

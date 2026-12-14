@@ -198,7 +198,7 @@ RSpec.describe UsersController, type: :controller do
       expect(admin_shell?).to be(false)
       frame = page.at_css("turbo-frame#user_admin_#{user.id}")
       expect(frame).to be_present
-      expect(frame.at_css("a.btn.bg-error[href='#{impersonate_user_path(user.id)}']")).to be_present
+      expect(frame.at_css("a.btn[href='#{impersonate_user_path(user.id)}']")).to be_present
       expect(frame.at_css("input[name='user[locked]']")).to be_present
     end
 
