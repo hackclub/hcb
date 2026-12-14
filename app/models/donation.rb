@@ -282,7 +282,8 @@ class Donation < ApplicationRecord
 
   def canonical_pending_transactions
     @canonical_pending_transactions ||= begin
-      return [] unless raw_pending_donation_transaction.present?
+      # A relation (not `[]`) so callers can `find_each` over it, e.g. when refunding.
+      return ::CanonicalPendingTransaction.none unless raw_pending_donation_transaction.present?
 
       ::CanonicalPendingTransaction.where(raw_pending_donation_transaction_id: raw_pending_donation_transaction.id)
     end

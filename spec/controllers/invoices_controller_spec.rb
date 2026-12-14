@@ -181,7 +181,7 @@ describe InvoicesController do
 
       context "when the invoice has settled" do
         before do
-          allow_any_instance_of(Invoice).to receive_messages(canonical_transactions: double(any?: true), canonical_pending_transactions: CanonicalPendingTransaction.none)
+          allow_any_instance_of(Invoice).to receive(:canonical_transactions).and_return(double(any?: true))
           allow(StripeService::Refund).to receive(:create)
         end
 
@@ -199,7 +199,7 @@ describe InvoicesController do
           expect { post :refund, params: { id: invoice.id, amount: "12.34" } }
             .to have_enqueued_job(Invoice::RefundJob).with(invoice, 12_34, admin)
 
-          allow_any_instance_of(Invoice).to receive_messages(canonical_transactions: double(any?: true), canonical_pending_transactions: CanonicalPendingTransaction.none)
+          allow_any_instance_of(Invoice).to receive(:canonical_transactions).and_return(double(any?: true))
           allow(StripeService::Refund).to receive(:create)
 
           Invoice::RefundJob.perform_now(invoice, 12_34, admin)

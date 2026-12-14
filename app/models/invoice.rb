@@ -384,7 +384,8 @@ class Invoice < ApplicationRecord
   has_hcb_code TransactionGroupingEngine::Calculate::HcbCode::INVOICE_CODE
 
   def canonical_pending_transactions
-    return [] unless raw_pending_invoice_transaction
+    # A relation (not `[]`) so callers can `find_each` over it, e.g. when refunding.
+    return ::CanonicalPendingTransaction.none unless raw_pending_invoice_transaction
 
     @canonical_pending_transactions ||= ::CanonicalPendingTransaction.where(raw_pending_invoice_transaction_id: raw_pending_invoice_transaction)
   end

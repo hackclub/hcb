@@ -22,7 +22,7 @@ describe DonationsController do
 
     context "when the donation has settled" do
       before do
-        allow_any_instance_of(Donation).to receive_messages(canonical_transactions: double(any?: true, each: nil), canonical_pending_transactions: CanonicalPendingTransaction.none)
+        allow_any_instance_of(Donation).to receive(:canonical_transactions).and_return(double(any?: true, each: nil))
         allow(StripeService::Refund).to receive(:create)
       end
 
@@ -50,7 +50,7 @@ describe DonationsController do
         expect { post :refund, params: { id: donation.id, amount: "5.00" } }
           .to have_enqueued_job(Donation::RefundJob).with(donation, 5_00, admin)
 
-        allow_any_instance_of(Donation).to receive_messages(canonical_transactions: double(any?: true, each: nil), canonical_pending_transactions: CanonicalPendingTransaction.none)
+        allow_any_instance_of(Donation).to receive(:canonical_transactions).and_return(double(any?: true, each: nil))
         allow(StripeService::Refund).to receive(:create)
 
         Donation::RefundJob.perform_now(donation, 5_00, admin)
