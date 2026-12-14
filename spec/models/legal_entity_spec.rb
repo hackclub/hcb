@@ -336,10 +336,58 @@ RSpec.describe LegalEntity, type: :model do
       expect { managed.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /different TIN/)
     end
 
-    it "can't link when the organization entered a completed form for it" do
-      create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual)
+    it "links over a completed form of its own, whose tax information the linked entity's then supersedes" do
+      own_form = create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual)
+      target_form = create(:tax_form, :completed, legal_entity: target)
 
-      expect { managed.link_tax_legal_entity!(target) }.to raise_error(ActiveRecord::RecordInvalid, /own completed tax form/)
+      managed.link_tax_legal_entity!(target)
+
+      expect(managed.reload.tax_legal_entity).to eq(target)
+      expect(managed.latest_completed_tax_form).to eq(target_form)
+      expect(own_form.reload).to have_attributes(legal_entity: managed, aasm_state: "completed")
+    end
+
+    describe "#can_link_tax_legal_entity?" do
+      it "is true for an unlinked managed entity, even one with its own completed form" do
+        create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual)
+
+        expect(managed.can_link_tax_legal_entity?).to be(true)
+      end
+
+      it "is false for an unmanaged entity and once archived" do
+        expect(target.can_link_tax_legal_entity?).to be(false)
+
+        managed.archive!
+        expect(managed.can_link_tax_legal_entity?).to be(false)
+      end
+
+      it "is false once linked" do
+        managed.link_tax_legal_entity!(target)
+
+        expect(managed.reload.can_link_tax_legal_entity?).to be(false)
+      end
+    end
+
+    describe "#hand_over_electronic_consent!" do
+      it "carries the recipient's answer on the managed entity over to the entity it's linking to" do
+        answered_at = 2.days.ago.change(usec: 0)
+        managed.update!(electronic_consent: false, electronic_consent_at: answered_at)
+
+        managed.hand_over_electronic_consent!(target)
+        managed.link_tax_legal_entity!(target)
+
+        expect(target.reload).to have_attributes(electronic_consent: false, electronic_consent_at: answered_at)
+        expect(managed.reload.electronic_consent).to be(false)
+      end
+
+      it "leaves an answer the recipient already gave on the entity it's linking to" do
+        managed.update!(electronic_consent: false, electronic_consent_at: 2.days.ago)
+        target.update!(electronic_consent: true, electronic_consent_at: 1.day.ago)
+
+        managed.hand_over_electronic_consent!(target)
+
+        expect(target.reload.electronic_consent).to be(true)
+      end
     end
 
     it "can't change once set" do

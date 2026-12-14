@@ -232,6 +232,17 @@ RSpec.describe PayeesController do
 
         expect(response).to redirect_to(legal_entity_path(managed))
       end
+
+      # Where "Start new tax form" on such an entity ends up (Tax::FormsController#create).
+      it "still asks when the managed entity has a completed form of its own, saying it'll be replaced" do
+        create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual)
+
+        get :choose_legal_entity, params: { id: payee.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(link_tax_legal_entity_payee_path(payee))
+        expect(response.body).to include("replaced by the tax information of whoever you choose")
+      end
     end
 
     describe "PATCH #update" do
@@ -307,6 +318,60 @@ RSpec.describe PayeesController do
           expect(managed.reload.tax_legal_entity).to eq(user.personal_legal_entity)
           expect(managed).not_to be_archived
         end
+      end
+
+      context "when the managed entity has a completed form of its own" do
+        it "links in place over it when its TIN is the chosen entity's" do
+          managed.update!(tin_hash: "abc")
+          user.personal_legal_entity.update!(tin_hash: "abc")
+          create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual, tin_hash: "abc")
+
+          post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+
+          expect(managed.reload.tax_legal_entity).to eq(user.personal_legal_entity)
+          expect(managed).not_to be_archived
+        end
+
+        it "replaces it with a linked one when its TIN isn't the chosen entity's, leaving its sent payments under the old TIN" do
+          managed.update!(tin_hash: "abc")
+          own_form = create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual, tin_hash: "abc")
+          sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+
+          post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+
+          replacement = user.personal_legal_entity.linked_managed_legal_entities.sole
+          expect(response).to redirect_to(legal_entity_path(replacement))
+          expect(managed.reload).to be_archived
+          expect(managed).to have_attributes(tin_hash: "abc", tax_legal_entity: nil)
+          expect(own_form.reload.legal_entity).to eq(managed)
+          expect(sent.reload.legal_entity).to eq(managed)
+          expect(Payment.find_by!(purpose: "Stickers for the hackathon").legal_entity).to eq(replacement)
+        end
+      end
+
+      it "carries the recipient's electronic consent answer over to the entity they choose" do
+        managed.update!(electronic_consent: false, electronic_consent_at: 1.day.ago)
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+
+        expect(user.personal_legal_entity.reload.electronic_consent).to be(false)
+      end
+
+      # As when two tabs submit at once: both pass the checks made before
+      # locking, and the second must not replace what the first linked.
+      it "refuses to replace a managed entity that was linked after the checks before locking" do
+        create(:payment, payee:).update_columns(aasm_state: "sent", sent_at: Time.current)
+        managed.link_tax_legal_entity!(user.personal_legal_entity)
+        business = create(:legal_entity, :business, name: "Acme", users: [user])
+        allow_any_instance_of(LegalEntity).to receive(:can_link_tax_legal_entity?).and_return(true)
+        allow_any_instance_of(PayeePolicy).to receive(:link_tax_legal_entity?).and_return(true)
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+        expect(managed.reload.tax_legal_entity).to eq(user.personal_legal_entity)
+        expect(managed).not_to be_archived
+        expect(business.linked_managed_legal_entities).to be_empty
+        expect(flash[:error]).to include("already takes its tax information")
       end
 
       it "refuses an entity that isn't the recipient's" do

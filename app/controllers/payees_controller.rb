@@ -109,9 +109,12 @@ class PayeesController < ApplicationController
   def choose_legal_entity
     authorize @payee
 
-    if @payee.legal_entity&.needs_tax_legal_entity?
+    # Also for a managed entity holding a completed form of its own: choosing an
+    # entity is how its recipient updates that tax information.
+    if @payee.legal_entity&.can_link_tax_legal_entity?
       user = User.find_by(email: @payee.email)
-      @legal_entities = user&.legal_entities&.not_archived || []
+      @legal_entities = user&.legal_entities&.not_archived&.where(managing_event_id: nil) || []
+      @supersedes_own_tax_form = @payee.legal_entity.completed_tax_form?
       @payments = @payee.payments.pending_or_under_review.order(created_at: :desc)
       @payroll_positions = @payee.payroll_positions.onboarding.order(created_at: :desc)
 

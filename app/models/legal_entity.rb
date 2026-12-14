@@ -103,7 +103,15 @@ class LegalEntity < ApplicationRecord
   # entity it defers its tax information to. A managed entity with its own
   # completed form (e.g. one the event uploaded) doesn't need one.
   def needs_tax_legal_entity?
-    managed? && !linked_tax_legal_entity? && !archived? && tax_form_required? && !completed_tax_form?
+    can_link_tax_legal_entity? && tax_form_required? && !completed_tax_form?
+  end
+
+  # Whether the payee of this managed entity may choose the legal entity it
+  # defers its tax information to, needed or not. One with its own completed
+  # form may still link (to update that tax information, say): the linked
+  # entity's tax information supersedes its own forms.
+  def can_link_tax_legal_entity?
+    managed? && !linked_tax_legal_entity? && !archived?
   end
 
   # Links this managed entity to the unmanaged entity whose tax information it
@@ -116,7 +124,8 @@ class LegalEntity < ApplicationRecord
   # A form the payee started on the managed entity itself before linking is
   # discarded: from now on, its tax information is read from the linked entity,
   # so finishing that form would only give the managed entity a TIN of its own
-  # that disagrees with the link.
+  # that disagrees with the link. Its completed forms stay where they are, but
+  # are superseded: every tax read goes through the linked entity.
   #
   # Locks, each of which reloads what the link's validations check, in the
   # order every path that changes these rows takes them (the entity linked to,
@@ -299,10 +308,6 @@ class LegalEntity < ApplicationRecord
     return unless tax_legal_entity_id_changed?
 
     errors.add(:tax_legal_entity, "can't be archived") if target.archived?
-
-    if own_tax_forms.completed.not_discarded.exists?
-      errors.add(:tax_legal_entity, "can't be linked to a legal entity that has its own completed tax form")
-    end
 
     # A managed entity is the payee's to link, and only to an entity of theirs.
     # Payees are created after the entity, so this is only checked once one

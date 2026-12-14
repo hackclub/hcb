@@ -74,6 +74,17 @@ class LegalEntity
       tax_entity.update!(electronic_consent: consented, electronic_consent_at: Time.current)
     end
 
+    # For a managed entity about to be linked to `target`: an answer the
+    # recipient gave on this entity itself (before linking existed, or before
+    # they linked) would be hidden by the link, as consent is then read from
+    # `target`. So it's carried over, unless the recipient already answered on
+    # `target`, whose answer stands.
+    def hand_over_electronic_consent!(target)
+      return if own_electronic_consent.nil? || !target[:electronic_consent].nil?
+
+      target.update!(electronic_consent: own_electronic_consent, electronic_consent_at: own_electronic_consent_at)
+    end
+
     private
 
     def own_requires_tax_verification?

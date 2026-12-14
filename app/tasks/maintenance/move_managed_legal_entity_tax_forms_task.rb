@@ -17,7 +17,14 @@ module Maintenance
   #
   # Forms the organization entered (source: manual) never belong on the
   # recipient's entity, and forms with no TIN (never completed, or completed
-  # before TINs were imported) can't be matched to one, so both stay put.
+  # before TINs were imported) can't be matched to one, so both stay put, as do
+  # discarded forms.
+  #
+  # A form the recipient filed before the organization changed the payee's
+  # email was filed by whoever had the old address, which may not be the
+  # recipient at all. Such a form is bad data: it's discarded, never moved, so
+  # nobody else's TIN ends up on the recipient's entity. This happens first,
+  # whether or not the managed entity can then be linked.
   #
   # Each managed entity is all or nothing, decided before anything is written:
   # where each form goes and whether the managed entity can then be linked are
@@ -52,21 +59,44 @@ module Maintenance
     end
 
     def process(managed_le)
-      # A savepoint, so a failure while applying undoes this entity's changes
-      # even inside an outer transaction.
+      # A savepoint, so a failure undoes this entity's changes even inside an
+      # outer transaction.
       ActiveRecord::Base.transaction(requires_new: true) do
         managed_le.lock!
 
-        apply!(managed_le, plan_for(managed_le))
+        discard_forms_filed_before_email_change!(managed_le)
+
+        plan = plan_for(managed_le)
+        # Its own savepoint, so a Skip while applying undoes the moves but not
+        # the discards above.
+        ActiveRecord::Base.transaction(requires_new: true) { apply!(managed_le, plan) }
+      rescue Skip => e
+        Rails.logger.info("#{self.class.name}: left managed legal entity #{managed_le.hashid} unlinked: #{e.message}")
       end
-    rescue Skip => e
-      Rails.logger.info("#{self.class.name}: left managed legal entity #{managed_le.hashid} as it is: #{e.message}")
     end
 
     private
 
     def movable_forms
-      Tax::Form.where.not(source: :manual).where.not(tin_hash: nil)
+      Tax::Form.not_discarded.where.not(source: :manual).where.not(tin_hash: nil)
+    end
+
+    # Forms the recipient filed (not the organization) before the last time the
+    # organization changed any of the managed entity's payees' emails.
+    def discard_forms_filed_before_email_change!(managed_le)
+      email_changed_at = PaperTrail::Version.where(item_type: "Payee", item_id: managed_le.payees.select(:id), event: "update")
+                                            .where("object_changes -> 'email' IS NOT NULL")
+                                            .maximum(:created_at)
+      return if email_changed_at.nil?
+
+      Tax::Form.where(legal_entity: managed_le)
+               .not_discarded
+               .where.not(source: :manual)
+               .where(created_at: ...email_changed_at)
+               .find_each do |form|
+        form.mark_discarded!
+        Rails.logger.info("#{self.class.name}: discarded form #{form.public_id} on managed legal entity #{managed_le.hashid}: filed before its payee's email changed")
+      end
     end
 
     def own_legal_entities(recipient)

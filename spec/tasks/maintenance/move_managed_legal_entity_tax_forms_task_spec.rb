@@ -280,6 +280,91 @@ RSpec.describe Maintenance::MoveManagedLegalEntityTaxFormsTask do
     expect(managed.tax_legal_entity).to eq(personal)
   end
 
+  it "leaves a discarded form where it is, and doesn't create an entity for its TIN" do
+    personal
+    form = form_on(managed, :completed, tin_hash: "abc")
+    discarded = form_on(managed, :completed, tin_hash: "zzz", aasm_state: :discarded)
+
+    process
+
+    expect(form.reload.legal_entity).to eq(personal)
+    expect(discarded.reload.legal_entity).to eq(managed)
+    expect(managed.tax_legal_entity).to eq(personal)
+    expect(LegalEntity.where(tin_hash: "zzz")).to be_empty
+  end
+
+  it "isn't held up by a discarded personal form with another TIN" do
+    personal
+    form_on(managed, :completed, tin_hash: "abc")
+    form_on(managed, :completed, tin_hash: "zzz", entity_type: :person, aasm_state: :discarded)
+
+    process
+
+    expect(managed.tax_legal_entity).to eq(personal)
+  end
+
+  it "carries the recipient's electronic consent answer over to the entity it links to" do
+    personal
+    form_on(managed, :completed, tin_hash: "abc")
+    managed.update!(electronic_consent: true, electronic_consent_at: 1.day.ago)
+
+    process
+
+    expect(personal.reload.electronic_consent).to be(true)
+    expect(managed.electronic_consent).to be(true)
+  end
+
+  context "when the organization changed the payee's email after a form was filed", versioning: true do
+    it "discards that form rather than moving it, as whoever had the old address filed it" do
+      personal
+      stale = form_on(managed, :completed, tin_hash: "zzz", created_at: 2.days.ago)
+      payee.update!(email: recipient.email.sub("@", "+typo@"))
+      payee.update!(email: recipient.email)
+
+      process
+
+      expect(stale.reload).to be_discarded
+      expect(stale.legal_entity).to eq(managed)
+      expect(LegalEntity.where(tin_hash: "zzz")).to be_empty
+    end
+
+    it "still moves a form filed after the change" do
+      personal
+      stale = form_on(managed, :completed, tin_hash: "zzz", created_at: 2.days.ago)
+      payee.update!(email: recipient.email.sub("@", "+typo@"))
+      payee.update!(email: recipient.email)
+      form = form_on(managed, :completed, tin_hash: "abc")
+
+      process
+
+      expect(stale.reload).to be_discarded
+      expect(form.reload.legal_entity).to eq(personal)
+      expect(managed.tax_legal_entity).to eq(personal)
+    end
+
+    it "discards that form even when the managed entity then can't be linked" do
+      stale = form_on(managed, :completed, tin_hash: "abc", created_at: 2.days.ago)
+      payee.update!(email: recipient.email.sub("@", "+typo@"))
+      payee.update!(email: recipient.email)
+
+      process
+
+      expect(stale.reload).to be_discarded
+      expect(managed.tax_legal_entity).to be_nil
+    end
+
+    it "leaves a form the organization entered" do
+      personal
+      manual = form_on(managed, :completed, :manual, source: :manual, tin_hash: "abc", created_at: 2.days.ago)
+      payee.update!(email: recipient.email.sub("@", "+typo@"))
+      payee.update!(email: recipient.email)
+
+      described_class.process(managed)
+
+      expect(manual.reload).not_to be_discarded
+    end
+  end
+
   describe ".collection" do
     it "includes unlinked managed entities holding a form with a TIN that isn't the organization's" do
       form_on(managed, :completed, tin_hash: "abc")

@@ -1,34 +1,49 @@
 <% title "Who is #{@payee.event.name} paying?" %>
 <% event_name = @payee.event.name %>
 <% these_payments = @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments" %>
+<% nothing_pending = @payments.empty? && @payroll_positions.empty? %>
 
 <h1>Who is <%= event_name %> paying?</h1>
 
 <p>
   <%= event_name %> is paying you as <strong><%= @payee.display_name %></strong>
   (<%= @payee.email %>). They entered the payout details on your behalf, so
-  <%= these_payments %> will go to the payout method they set up:
+  <% if nothing_pending %>
+    their payments will go to the payout method they set up.
+  <% else %>
+    <%= these_payments %> will go to the payout method they set up:
+  <% end %>
 </p>
 
-<div class="card p-0 mb-4">
-  <% @payments.each do |payment| %>
-    <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" unless payment == @payments.first %>">
-      <div class="min-w-0">
-        <p class="font-medium m-0 truncate"><%= payment.purpose %></p>
-        <p class="text-sm muted m-0">Payment from <%= event_name %> &middot; <%= format_date payment.created_at %></p>
+<% if @supersedes_own_tax_form %>
+  <p>
+    The tax information you already filed for payments from <%= event_name %> will be
+    replaced by the tax information of whoever you choose. Payments that already went
+    out stay reported under the tax information they were sent with.
+  </p>
+<% end %>
+
+<% unless nothing_pending %>
+  <div class="card p-0 mb-4">
+    <% @payments.each do |payment| %>
+      <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" unless payment == @payments.first %>">
+        <div class="min-w-0">
+          <p class="font-medium m-0 truncate"><%= payment.purpose %></p>
+          <p class="text-sm muted m-0">Payment from <%= event_name %> &middot; <%= format_date payment.created_at %></p>
+        </div>
+        <span class="font-medium shrink-0"><%= render_money payment.amount %></span>
       </div>
-      <span class="font-medium shrink-0"><%= render_money payment.amount %></span>
-    </div>
-  <% end %>
-  <% @payroll_positions.each do |position| %>
-    <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" if @payments.any? || position != @payroll_positions.first %>">
-      <div class="min-w-0">
-        <p class="font-medium m-0 truncate"><%= position.title %></p>
-        <p class="text-sm muted m-0">Contract with <%= event_name %> &middot; <%= format_date position.start_date %> to <%= format_date position.end_date %></p>
+    <% end %>
+    <% @payroll_positions.each do |position| %>
+      <div class="flex items-center justify-between gap-4 px-5 py-3 <%= "border-t" if @payments.any? || position != @payroll_positions.first %>">
+        <div class="min-w-0">
+          <p class="font-medium m-0 truncate"><%= position.title %></p>
+          <p class="text-sm muted m-0">Contract with <%= event_name %> &middot; <%= format_date position.start_date %> to <%= format_date position.end_date %></p>
+        </div>
       </div>
-    </div>
-  <% end %>
-</div>
+    <% end %>
+  </div>
+<% end %>
 
 <p>
   HCB reports payments to the IRS under the tax information of whoever is being paid,

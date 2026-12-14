@@ -16,7 +16,7 @@ module MigratesLegalEntityPayees
   def link_payee_to_tax_legal_entity(payee)
     managed_le = payee.legal_entity
 
-    unless managed_le.needs_tax_legal_entity?
+    unless managed_le.can_link_tax_legal_entity?
       redirect_to legal_entity_path(managed_le)
       return
     end
@@ -39,11 +39,17 @@ module MigratesLegalEntityPayees
   end
 
   # Links a managed entity to the entity it takes its tax information from,
-  # and returns the managed entity that ends up linked. Linking gives it that
-  # entity's type, which decides whether its payments need a tax form; payments
-  # that already went out keep the type they were sent under (LegalEntity
-  # won't change its type once it has any), so a managed entity with sent
-  # payments whose type would change is replaced instead of linked in place.
+  # and returns the managed entity that ends up linked.
+  #
+  # Linking gives it that entity's type, which decides whether its payments
+  # need a tax form; payments that already went out keep the type they were
+  # sent under (LegalEntity won't change its type once it has any). And a
+  # managed entity that already has a TIN of its own (from a form filed on it
+  # before linking) keeps it (LegalEntity won't change its TIN). So a managed
+  # entity with sent payments whose type would change, or with a TIN other than
+  # the entity linked to, is replaced instead of linked in place: the old one
+  # keeps its sent payments under the type and TIN they went out with, and the
+  # linked entity's tax information supersedes the old one's forms.
   def link_or_replace_managed_legal_entity!(managed_le, tax_legal_entity:)
     ActiveRecord::Base.transaction do
       # Locked (in LegalEntity#link_tax_legal_entity!'s order) before deciding,
@@ -51,15 +57,26 @@ module MigratesLegalEntityPayees
       tax_legal_entity.lock!
       managed_le.lock!
 
-      unless managed_le.entity_type != tax_legal_entity.entity_type && managed_le.payments.successful_or_sent.exists?
+      # Checked by callers too, but before these locks: a link made in the
+      # meantime (from another tab, say) is fixed, and replacing would undo it.
+      if managed_le.linked_tax_legal_entity?
+        managed_le.errors.add(:base, "This legal entity already takes its tax information from another legal entity.")
+        raise ActiveRecord::RecordInvalid, managed_le
+      end
+
+      managed_le.hand_over_electronic_consent!(tax_legal_entity)
+
+      type_would_change = managed_le.entity_type != tax_legal_entity.entity_type && managed_le.payments.successful_or_sent.exists?
+      tin_would_change = managed_le.tin_hash.present? && managed_le.tin_hash != tax_legal_entity.tin_hash
+
+      unless type_would_change || tin_would_change
         managed_le.link_tax_legal_entity!(tax_legal_entity)
         next managed_le
       end
 
-      # Replacing skips the link's own validations on the old entity, so the
-      # one about its TIN is checked here: it can't be traded for another.
-      if managed_le.tin_hash.present? && managed_le.tin_hash != tax_legal_entity.tin_hash
-        managed_le.errors.add(:tax_legal_entity, "has a different TIN than this legal entity")
+      # Replacing an archived entity would bring it back as an active one.
+      if managed_le.archived?
+        managed_le.errors.add(:base, "This legal entity was archived, so it can't be linked to another one.")
         raise ActiveRecord::RecordInvalid, managed_le
       end
 
