@@ -48,7 +48,6 @@ RSpec.describe "MCP sign-in", type: :request do
       expect([first["client_id"], second["client_id"]]).to all(eq("hcb-mcp"))
       expect(Doorkeeper::Application.count).to eq(1)
       expect(Doorkeeper::Application.sole).to have_attributes(confidential: false, scopes: Doorkeeper::OAuth::Scopes.from_string("mcp"))
-      expect(Doorkeeper::Application.sole.redirect_uri.split).to eq(McpService::OauthApplication::REVIEWED_REDIRECT_URIS)
     end
 
     it "refuses callbacks that aren't https, loopback, or an app's own scheme" do
@@ -98,22 +97,11 @@ RSpec.describe "MCP sign-in", type: :request do
       expect(response.body).to include("Connect an AI app to your HCB account?", "an app on this computer")
     end
 
-    it "takes callbacks that were never registered, warning about ones HCB hasn't reviewed" do
+    it "takes callbacks that were never registered, saying where the user is sent" do
       get "/api/v4/oauth/authorize", params: authorize_params.merge(redirect_uri: "https://some-new-client.example/callback")
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("some-new-client.example", "HCB hasn't reviewed this app")
-
-      get "/api/v4/oauth/authorize", params: authorize_params.merge(redirect_uri: "https://claude.ai/api/mcp/auth_callback")
-
-      expect(response.body).to include("claude.ai")
-      expect(response.body).not_to include("HCB hasn't reviewed this app")
-
-      get "/api/v4/oauth/authorize", params: authorize_params.merge(redirect_uri: "https://chatgpt.com/connector/oauth/7w3Jz-sX6b1y")
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("chatgpt.com")
-      expect(response.body).not_to include("HCB hasn't reviewed this app")
+      expect(response.body).to include("some-new-client.example", "Only connect if you started this there and trust it")
     end
 
     it "refuses callbacks that aren't allowed" do

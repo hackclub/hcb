@@ -10,22 +10,11 @@ module McpService
   #
   # That's as open as dynamic client registration always is: anyone can start a
   # sign-in that sends the code to their own callback. The consent screen is the
-  # defense, so it shows where the user is being sent and warns about callbacks
-  # HCB hasn't reviewed. PKCE binds each code to the client instance that asked
-  # for it.
+  # defense, so it shows where the user is being sent. PKCE binds each code to
+  # the client instance that asked for it.
   module OauthApplication
     UID = "hcb-mcp"
     NAME = "HCB MCP"
-
-    # Callbacks of hosted MCP clients HCB has reviewed.
-    REVIEWED_REDIRECT_URIS = %w[
-      https://claude.ai/api/mcp/auth_callback
-      https://chatgpt.com/connector_platform_oauth_redirect
-    ].freeze
-
-    # ChatGPT gives each connector its own callback unless the server returns
-    # an `iss` parameter on its sign-in redirects (RFC 9207), which Doorkeeper doesn't.
-    REVIEWED_REDIRECT_URI_PATTERN = /\Ahttps:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]+\z/
 
     # Hosts to refuse callbacks to, to shut out a client that's being abused.
     BLOCKED_REDIRECT_HOSTS = %w[].freeze
@@ -41,7 +30,7 @@ module McpService
       Doorkeeper::Application.create_with(
         name: NAME,
         # Doorkeeper requires one; allowed_redirect_uri? decides which callbacks work.
-        redirect_uri: REVIEWED_REDIRECT_URIS.join("\n"),
+        redirect_uri: "http://localhost/",
         scopes: McpController::SCOPE,
         confidential: false,
         owner: User.system_user
@@ -66,12 +55,9 @@ module McpService
       false
     end
 
-    def reviewed_redirect_uri?(value)
-      REVIEWED_REDIRECT_URIS.include?(value) || REVIEWED_REDIRECT_URI_PATTERN.match?(value.to_s)
-    end
-
     def loopback?(uri)
       uri.scheme == "http" && LOOPBACK_HOSTS.include?(uri.host)
     end
+
   end
 end
