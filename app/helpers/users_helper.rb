@@ -433,5 +433,4 @@ module UsersHelper
     colors = ["ec3750", "ff8c37", "f1c40f", "33d6a6", "5bc0de", "338eda"]
     colors[id.to_i % colors.length] || colors.last
   end
-
 end
