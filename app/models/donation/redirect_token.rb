@@ -56,10 +56,19 @@ class Donation
       def local_signing_key_pem
         path = Rails.root.join("tmp", "donation_redirect_signing_key.#{Rails.env}.pem")
 
-        begin
-          File.write(path, OpenSSL::PKey::EC.generate("prime256v1").to_pem, mode: "wx") unless path.exist?
-        rescue Errno::EEXIST
-          # Another process got there first; use its key
+        unless path.exist?
+          # Written elsewhere and then linked into place, so that a process
+          # starting alongside this one sees a whole key or none, never half.
+          draft = Pathname.new("#{path}.#{Process.pid}.#{SecureRandom.hex(4)}")
+          draft.write(OpenSSL::PKey::EC.generate("prime256v1").to_pem)
+
+          begin
+            File.link(draft, path)
+          rescue Errno::EEXIST
+            # Another process got there first; use its key
+          ensure
+            draft.delete
+          end
         end
 
         path.read
