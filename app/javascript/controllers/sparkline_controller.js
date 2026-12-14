@@ -1,14 +1,15 @@
 import { Controller } from '@hotwired/stimulus'
 import sparkline from '@fnando/sparkline'
 
+import { USDollar } from '../common/money'
+
 // Draws a small sparkline from inline data (no fetch). Each datapoint is
 // `{ date: "YYYY-MM-DD", value: <number> }`. On hover, the headline swaps to
-// that day's value and the period label swaps to "on <date>", restoring on
-// mouse-out. `format` controls the value rendering ("money" = cents → currency,
-// else a plain count).
+// that day's value (cents, shown as dollars) and the period label swaps to
+// "on <date>", restoring on mouse-out.
 export default class extends Controller {
   static targets = ['graph', 'value', 'period']
-  static values = { data: Array, format: { type: String, default: 'money' } }
+  static values = { data: Array }
 
   connect() {
     this.draw = this.draw.bind(this)
@@ -60,15 +61,8 @@ export default class extends Controller {
     }
   }
 
-  format(value) {
-    if (this.formatValue === 'money') {
-      return (value / 100).toLocaleString('en-US', {
-        style: 'currency',
-        currency: 'USD',
-      })
-    }
-
-    return value.toLocaleString('en-US')
+  format(cents) {
+    return USDollar.format(cents / 100)
   }
 
   formatDate(date) {
