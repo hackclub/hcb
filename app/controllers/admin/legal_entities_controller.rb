@@ -96,11 +96,5 @@ module Admin
       @legal_entity = LegalEntity.find_by_hashid!(params[:id])
     end
 
-    def require_admin
-      return if admin_signed_in?
-
-      redirect_to root_path, flash: { error: "Only admins can do that." }
-    end
-
   end
 end
