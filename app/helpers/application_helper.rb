@@ -4,8 +4,10 @@ module ApplicationHelper
   include ActionView::Helpers
   include LocalTimeHelper
 
+  include ActivitiesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
   include EmburseCardsHelper
@@ -179,7 +181,8 @@ module ApplicationHelper
   end
 
   def relative_timestamp(time, **options)
-    content_tag :span, "#{options[:prefix]}#{time_ago_in_words time} ago#{options[:suffix]}", options.merge(title: time)
+    relative = time > 1.minute.ago ? "just now" : "#{time_ago_in_words time} ago"
+    content_tag :span, "#{options[:prefix]}#{relative}#{options[:suffix]}", options.merge(title: time)
   end
 
   def inline_icon(filename, **options)
@@ -238,19 +241,6 @@ module ApplicationHelper
 
   def help_phone
     phone_to "+18442372290", "+1 (844) 237 2290", class: "nowrap"
-  end
-
-  def format_date(date)
-    if date.nil?
-      Rails.error.unexpected "Hey! date is nil here"
-      return nil
-    end
-
-    local_time(date, "%b %e, %Y")
-  end
-
-  def format_datetime(datetime)
-    local_time(datetime, "%b %e, %Y, %l:%M %p")
   end
 
   def home_action_size

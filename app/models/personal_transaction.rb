@@ -45,6 +45,16 @@ class PersonalTransaction < ApplicationRecord
     ledger_item.no_or_lost_receipt! if ledger_item.missing_receipt?
   end
 
+  # The repaid charge's category, which the invoice's transactions take on so
+  # the repayment reduces that spending instead of counting as a donation. It
+  # comes from the charge's settled transaction, which a user may have
+  # recategorized since it settled, or failing that its pending one.
+  def repaid_category
+    [*ledger_item.canonical_transactions.order(:id), *ledger_item.canonical_pending_transactions.order(:id)]
+      .filter_map(&:category)
+      .first
+  end
+
   private
 
   def ledger_item_is_linked_to_a_card_charge
