@@ -67,7 +67,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt")
+    expect(names).to contain_exactly("list_organizations", "list_team_members", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt")
   end
 
   describe "list_organizations" do
@@ -80,6 +80,42 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "organizations")).to contain_exactly(
         hash_including("id" => event.public_id, "name" => "Hack Club HQ", "role" => "manager")
       )
+    end
+  end
+
+  describe "list_team_members" do
+    it "lists the organization's team" do
+      teammate = create(:user, full_name: "Orpheus Caesar", email: "orpheus@hackclub.com")
+      create(:organizer_position, user: teammate, event:, role: :manager, is_signee: true)
+      reader = create(:organizer_position, user: create(:user), event:, role: :reader)
+      create(:organizer_position, user: create(:user), event: create(:event)) # another organization
+
+      result = call_tool("list_team_members", { organization_id: event.public_id })
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "organization", "id")).to eq(event.public_id)
+      expect(result.dig("structuredContent", "members")).to contain_exactly(
+        hash_including("user_id" => teammate.public_id, "name" => "Orpheus Caesar", "email" => "orpheus@hackclub.com", "role" => "manager", "signee" => true),
+        hash_including("id" => reader.public_id, "role" => "reader", "signee" => false),
+        hash_including("user_id" => user.public_id, "role" => "manager", "signee" => false)
+      )
+    end
+
+    it "leaves out removed members" do
+      removed = create(:organizer_position, user: create(:user), event:)
+      removed.destroy
+
+      result = call_tool("list_team_members", { organization_id: event.slug })
+
+      expect(result.dig("structuredContent", "members").map { |member| member["id"] }).to eq([OrganizerPosition.find_by(user:, event:).public_id])
+    end
+
+    it "refuses organizations the user isn't on" do
+      other_event = create(:event)
+
+      result = call_tool("list_team_members", { organization_id: other_event.public_id })
+
+      expect(result["isError"]).to be(true)
     end
   end
 

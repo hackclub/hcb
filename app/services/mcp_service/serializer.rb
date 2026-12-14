@@ -43,6 +43,22 @@ module McpService
       }
     end
 
+    # Members' emails are shown, as on the organization's team page and in the
+    # v4 API: anyone who can read the organization shares it with every member.
+    def team_member(position)
+      user = position.user
+
+      {
+        id: position.public_id,
+        user_id: user.public_id,
+        name: user.name,
+        email: user.email,
+        role: position.role,
+        signee: position.is_signee,
+        joined_at: position.created_at.iso8601
+      }
+    end
+
     def receipt(receipt)
       {
         id: receipt.public_id,

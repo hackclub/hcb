@@ -7,6 +7,7 @@ module McpService
   module Server
     TOOLS = [
       Tools::ListOrganizations,
+      Tools::ListTeamMembers,
       Tools::ListTransactions,
       Tools::GetTransaction,
       Tools::ListMissingReceipts,
@@ -15,7 +16,7 @@ module McpService
 
     INSTRUCTIONS = <<~TEXT.squish
       HCB is Hack Club's fiscal sponsorship platform. These tools read an organization's transactions
-      and upload receipts for them. Start with list_organizations to find an organization's ID.
+      and team, and upload receipts for transactions. Start with list_organizations to find an organization's ID.
       Amounts are in cents; negative amounts are money leaving the organization.
       Transaction IDs look like txn_... and organization IDs like org_...
     TEXT
