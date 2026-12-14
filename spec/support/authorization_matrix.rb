@@ -118,10 +118,8 @@ module AuthorizationMatrix
 
     # The [rule, record] pairs either gem checked while the block ran.
     def authz_checks(&)
-      AuthorizationMatrix::PunditTracker.calls.clear
-      ActionPolicy::Testing::AuthorizeTracker.tracking(&)
-      AuthorizationMatrix::PunditTracker.calls.dup +
-        ActionPolicy::Testing::AuthorizeTracker.calls.map { [it.rule, it.policy.record] }
+      pundit = AuthorizationMatrix::PunditTracker.tracking { ActionPolicy::Testing::AuthorizeTracker.tracking(&) }
+      pundit + ActionPolicy::Testing::AuthorizeTracker.calls.map { [it.rule, it.policy.record] }
     end
 
     # What happened to the last request: :allowed, :denied or :not_found.
@@ -240,10 +238,16 @@ end
 module AuthorizationMatrix
   # Records Pundit's `authorize` calls, like Action Policy's AuthorizeTracker.
   module PunditTracker
-    def self.calls = Thread.current[:authz_pundit_calls] ||= []
+    def self.tracking
+      Thread.current[:authz_pundit_calls] = []
+      yield
+      Thread.current[:authz_pundit_calls]
+    ensure
+      Thread.current[:authz_pundit_calls] = nil
+    end
 
     def authorize(record, query:, policy_class:)
-      PunditTracker.calls << [query.to_sym, record.is_a?(Array) ? record.last : record]
+      Thread.current[:authz_pundit_calls]&.push([query.to_sym, record.is_a?(Array) ? record.last : record])
       super
     end
   end

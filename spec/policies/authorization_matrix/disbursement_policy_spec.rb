@@ -9,25 +9,33 @@ RSpec.describe DisbursementPolicy, type: :policy do
   describe "sending from the org" do
     from_org = ->(event, user) { build(:disbursement, source_event: event, event: authz_managed_org(user)) }
 
-    rule_matrix :create?, record: from_org,
-                          web: %i[manager parent_manager admin],
-                          v4: %i[manager parent_manager]
+    describe "create?" do
+      rule_matrix :create?, record: from_org,
+                            web: %i[manager parent_manager admin],
+                            v4: %i[manager parent_manager]
+    end
 
-    rule_matrix :new?, record: from_org,
-                       web: %i[reader member manager parent_reader parent_member parent_manager auditor admin],
-                       v4: %i[reader member manager parent_reader parent_member parent_manager]
+    describe "new?" do
+      rule_matrix :new?, record: from_org,
+                         web: %i[reader member manager parent_reader parent_member parent_manager auditor admin],
+                         v4: %i[reader member manager parent_reader parent_member parent_manager]
+    end
   end
 
   describe "sending into the org" do
     into_org = ->(event, user) { build(:disbursement, source_event: authz_managed_org(user), event:) }
 
-    rule_matrix :create?, record: into_org,
-                          web: %i[manager parent_manager admin],
-                          v4: %i[manager parent_manager]
+    describe "create?" do
+      rule_matrix :create?, record: into_org,
+                            web: %i[manager parent_manager admin],
+                            v4: %i[manager parent_manager]
+    end
 
-    rule_matrix :repay?, record: into_org,
-                         web: %i[reader member manager parent_reader parent_member parent_manager admin],
-                         v4: %i[reader member manager parent_reader parent_member parent_manager]
+    describe "repay?" do
+      rule_matrix :repay?, record: into_org,
+                           web: %i[reader member manager parent_reader parent_member parent_manager admin],
+                           v4: %i[reader member manager parent_reader parent_member parent_manager]
+    end
   end
 
   describe "sending into a transparent org" do
