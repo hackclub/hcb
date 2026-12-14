@@ -2,14 +2,14 @@
 
 <div class="table-container">
 <div class="table-scroll">
-<table>
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>Event</th>
       <th>Submitted by</th>
       <th>Target organizer</th>
       <th>Assignee</th>
-      <th class="text-right">Status</th>
+      <th>Status</th>
       <th><%# process or view button %></th>
     </tr>
   </thead>
@@ -21,10 +21,7 @@
         <td><%= user_mention opdr.submitted_by %></td>
         <td><%= user_mention opdr.organizer_position.user %></td>
         <td><%= opdr.assignee.present? ? user_mention(opdr.assignee) : "None" %></td>
-        <td class="text-right">
-          <%= status_badge opdr.status_badge_type %>
-          <%= opdr.status.to_s.humanize %>
-        </td>
+        <td><%= admin_status_badge(opdr.status, opdr.status_badge_type) %></td>
         <td><%= link_to (opdr.under_review? || opdr.assigned? ? "Process" : "View"), opdr, class: "btn btn-small" %></td>
       </tr>
     <% end %>

@@ -6,6 +6,7 @@ module ApplicationHelper
 
   include ActivitiesHelper
   include AdminReviewHelper
+  include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
   include DateFormatHelper

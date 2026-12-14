@@ -17,7 +17,7 @@
           <%= merchant[:network_id] %>
           <span class="h6 muted"><%= merchant[:total_transactions] %></span>
         </td>
-        <td>
+        <td class="wrap">
           <ul>
              <% merchant[:memos].reverse.first(10).each do |memo| %>
               <li>

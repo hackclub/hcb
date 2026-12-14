@@ -16,19 +16,19 @@
       <th>Date</th>
       <th>Status</th>
       <th>HCB Code</th>
-      <th>Amount</th>
-      <th class="text-right">Event</th>
+      <th class="text-right">Amount</th>
+      <th>Event</th>
     </tr>
   </thead>
   <tbody>
     <% @bank_fees.each do |bank_fee| %>
       <tr>
-        <td><%= bank_fee.id %></td>
+        <td class="muted"><%= bank_fee.id %></td>
         <td><%= bank_fee.created_at.strftime("%Y-%m-%d") %></td>
-        <td><%= bank_fee.aasm_state %></td>
+        <td><%= admin_status_badge(bank_fee.aasm_state, bank_fee.state) %></td>
         <td><%= bank_fee.hcb_code %></td>
-        <td><%= bank_fee.amount %></td>
-        <td class="text-right"><%= bank_fee.event_id %></td>
+        <td class="text-right"><%= bank_fee.amount %></td>
+        <td><%= bank_fee.event_id %></td>
       </tr>
     <% end %>
   </tbody>
