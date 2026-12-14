@@ -793,6 +793,49 @@ RSpec.describe EventsController do
       expect(parent.reimbursement_reviewers).to contain_exactly(parent_position.user)
     end
 
+    it "lets an organizer set where donors go after donating" do
+      event = create(:event, aasm_state: "approved")
+      sign_in_organizer_of(event)
+
+      patch(:update, params: { id: event.slug, event: { tab: "donations", config_attributes: { id: event.config.id, donation_redirect_url: "https://example.com/thanks" } } })
+
+      expect(response).to have_http_status(:found)
+      expect(event.config.reload.donation_redirect_url).to eq("https://example.com/thanks")
+    end
+
+    context "with the donation redirect setting" do
+      render_views
+
+      let(:event) { create(:event, aasm_state: "approved") }
+
+      before { sign_in_organizer_of(event) }
+
+      def donation_settings
+        get(:edit, params: { id: event.slug, tab: "donations" })
+        Nokogiri::HTML5(response.body)
+      end
+
+      it "tells the organization what its site needs to verify a token" do
+        field = donation_settings.at_css("input[name='event[config_attributes][donation_redirect_url]']")
+
+        expect(field).to be_present
+        expect(field.parent.text).to include("/donations/jwks").and include(event.public_id)
+      end
+
+      it "isn't offered while there's no signing key, since it couldn't do anything" do
+        allow(Donation::RedirectToken).to receive(:configured?).and_return(false)
+
+        expect(donation_settings.at_css("input[name='event[config_attributes][donation_redirect_url]']")).to be_nil
+      end
+
+      it "names the field in its error" do
+        patch(:update, params: { id: event.slug, event: { tab: "donations", config_attributes: { id: event.config.id, donation_redirect_url: "http://example.com" } } })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Nokogiri::HTML5(response.body).at_css(".error-card").text).to include("Donation redirect URL must be a link that starts with https://")
+      end
+    end
+
     context "when the update is invalid" do
       render_views
 
