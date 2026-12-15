@@ -9,6 +9,8 @@ RSpec.describe "Event::ApplicationsController", type: :request do
 
       expect(response).to have_http_status(:ok)
       page = Nokogiri::HTML(response.body)
+      trust_links = page.css(".app-begin__facts a").pluck("href")
+      expect(trust_links).to eq(["https://the.hackfoundation.org", funders_path, "https://hackclub.com/fiscal-sponsorship"])
       form = page.at_css("form[action='#{applications_path}']")
       choices = form.css("input[type=radio][name=teen_led][required]")
       expect(form.css("label").map { |label| label.text.strip }).to eq(["Over 18", "18 or under"])
