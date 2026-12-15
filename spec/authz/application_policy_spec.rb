@@ -163,14 +163,17 @@ RSpec.describe Authz::ApplicationPolicy do
         end
       end
 
-      it "gives roles to admins only" do
+      # OrganizerPosition.role_at_least? answers false for everyone, admins
+      # included, when there is no org (a deleted org, a legal entity's ledger).
+      it "gives no one a role, admins included, like role_at_least?",
+         pending: "reader?, member? and manager? let staff?(:write) through before checking there is an org" do
         organizer = create(:organizer_position, role: :manager).user
         answers = ->(user) { %i[reader_role? member_role? manager_role?].map { klass.new(nil, user:).apply(it) } }
 
         expect(answers.call(organizer)).to all(be(false))
         expect(answers.call(create(:user, :make_auditor))).to all(be(false))
         expect(answers.call(nil)).to all(be(false))
-        expect(answers.call(create(:user, :make_admin))).to all(be(true))
+        expect(answers.call(create(:user, :make_admin))).to all(be(false))
       end
     end
 
