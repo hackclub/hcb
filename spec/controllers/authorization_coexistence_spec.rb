@@ -36,6 +36,18 @@ RSpec.describe AuthorizationCoexistence do
         head :ok
       end
 
+      define_method(:action_policy_denied_and_rescued) do
+        authorize! :thing, to: :show?, with: denying
+        head :ok
+      rescue Authz::NotAuthorized
+        head :accepted
+      end
+
+      define_method(:action_policy_lookup) do
+        authorize! Event.new, to: :show?
+        head :ok
+      end
+
       define_method(:pundit_allowed) do
         authorize :thing, :show?, policy_class: pundit_allowing
         head :ok
@@ -58,7 +70,7 @@ RSpec.describe AuthorizationCoexistence do
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied pundit_allowed action_policy_skipped pundit_skipped unchecked].each do |action|
+        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup pundit_allowed action_policy_skipped pundit_skipped unchecked].each do |action|
           get action, to: "anonymous##{action}"
           post action, to: "anonymous##{action}"
         end
@@ -107,9 +119,25 @@ RSpec.describe AuthorizationCoexistence do
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
     end
 
-    it "looks up Action Policy policies in Authz only" do
-      expect(controller.authorization_namespace).to eq(Authz)
-      expect(controller.authorization_strict_namespace).to be(true)
+    it "counts a denial the action rescues as a check" do
+      get :action_policy_denied_and_rescued
+
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it "finds a record's policy in Authz" do
+      stub_const("Authz::EventPolicy", Class.new(allowing))
+
+      get :action_policy_lookup
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "never uses the record's Pundit policy" do
+      expect(defined?(EventPolicy)).to be_truthy
+      hide_const("Authz::EventPolicy")
+
+      expect { get :action_policy_lookup }.to raise_error(ActionPolicy::NotFound)
     end
   end
 
@@ -127,6 +155,18 @@ RSpec.describe AuthorizationCoexistence do
         head :ok
       end
 
+      define_method(:action_policy_denied_and_rescued) do
+        authorize! :thing, to: :show?, with: denying
+        head :ok
+      rescue Authz::NotAuthorized
+        head :accepted
+      end
+
+      define_method(:action_policy_lookup) do
+        authorize! Event.new, to: :show?
+        head :ok
+      end
+
       define_method(:unchecked) do
         head :ok
       end
@@ -134,7 +174,7 @@ RSpec.describe AuthorizationCoexistence do
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied unchecked].each do |action|
+        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup unchecked].each do |action|
           get action, to: "api/v4/application##{action}"
         end
       end
@@ -151,6 +191,27 @@ RSpec.describe AuthorizationCoexistence do
 
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+
+    it "counts a denial the action rescues as a check" do
+      get :action_policy_denied_and_rescued
+
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it "finds a record's policy in Authz" do
+      stub_const("Authz::EventPolicy", Class.new(allowing))
+
+      get :action_policy_lookup
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "never uses the record's Pundit policy" do
+      expect(defined?(EventPolicy)).to be_truthy
+      hide_const("Authz::EventPolicy")
+
+      expect { get :action_policy_lookup }.to raise_error(ActionPolicy::NotFound)
     end
 
     it "still requires a check" do

@@ -45,9 +45,56 @@ RSpec.describe "Pundit and Action Policy side by side" do
 
     it "never falls back to a Pundit policy outside Authz" do
       expect(defined?(EventPolicy)).to be_truthy
+      hide_const("Authz::EventPolicy")
 
       expect { ActionPolicy.lookup(Event.new, namespace: Authz, strict_namespace: true) }
         .to raise_error(ActionPolicy::NotFound)
+    end
+
+    it "stays in Authz when the caller gives no namespace or another one" do
+      hide_const("Authz::EventPolicy")
+
+      expect { ActionPolicy.lookup(Event.new) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(Event.new, namespace: Api) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(:event) }.to raise_error(ActionPolicy::NotFound)
+
+      authz_event_policy = Class.new(ActionPolicy::Base)
+      stub_const("Authz::EventPolicy", authz_event_policy)
+
+      expect(ActionPolicy.lookup(Event.new)).to eq(authz_event_policy)
+      expect(ActionPolicy.lookup(:event)).to eq(authz_event_policy)
+    end
+
+    it "keeps a namespace inside Authz, without falling back to a broader policy" do
+      authz_event_policy = Class.new(ActionPolicy::Base)
+      stub_const("Authz::EventPolicy", authz_event_policy)
+      stub_const("Authz::Narrow", Module.new)
+
+      expect { ActionPolicy.lookup(Event.new, namespace: Authz::Narrow) }.to raise_error(ActionPolicy::NotFound)
+
+      narrow_event_policy = Class.new(ActionPolicy::Base)
+      stub_const("Authz::Narrow::EventPolicy", narrow_event_policy)
+
+      expect(ActionPolicy.lookup(Event.new, namespace: Authz::Narrow)).to eq(narrow_event_policy)
+    end
+
+    it "stays in Authz for a check inside a policy" do
+      outer = Class.new(ActionPolicy::Base) do
+        authorize :user, allow_nil: true
+
+        def show? = allowed_to?(:show?, Event.new)
+      end
+      hide_const("Authz::EventPolicy")
+
+      expect { outer.new(nil, user: nil).apply(:show?) }.to raise_error(ActionPolicy::NotFound)
+
+      stub_const("Authz::EventPolicy", Class.new(ActionPolicy::Base) do
+        authorize :user, allow_nil: true
+
+        def show? = true
+      end)
+
+      expect(outer.new(nil, user: nil).apply(:show?)).to be(true)
     end
   end
 
