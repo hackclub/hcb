@@ -29,13 +29,13 @@
     <% if last %>
       <div class="flex flex-col min-w-0">
         <dt class="muted text-xs truncate"><%= last.created_at.strftime("%b %-d") %></dt>
-        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money last.amount_cents %>"><%= short_money.(last.amount_cents) %></dd>
+        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money last.amount_cents %>"><%= short_money.call(last.amount_cents) %></dd>
       </div>
     <% end %>
     <% if history.many? %>
       <div class="flex flex-col min-w-0">
         <dt class="muted text-xs truncate" title="Average of the last <%= history.size %> collections">Avg / wk</dt>
-        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money average_cents %>"><%= short_money.(average_cents) %></dd>
+        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money average_cents %>"><%= short_money.call(average_cents) %></dd>
       </div>
     <% end %>
   </dl>
