@@ -54,11 +54,12 @@ module BreakdownEngine
 
   # Card spending: pending and settled card charges, joined to their charge
   # for its merchant. Refunds are card charges too, so sums net them out.
-  def self.card_charge_items(event, start_date: nil, end_date: nil)
+  # statuses: nil takes every card charge item, declined ones included.
+  def self.card_charge_items(event, start_date: nil, end_date: nil, statuses: %w[pending settled])
     ledger_items(event, start_date:, end_date:, conditions: [
-                   { linked_object_type: "CardCharge" },
-                   { status: { "$in": %w[pending settled] } }
-                 ]).joins("INNER JOIN card_charges ON card_charges.id = ledger_items.linked_object_id")
+      { linked_object_type: "CardCharge" },
+      ({ status: { "$in": statuses } } if statuses)
+    ].compact).joins("INNER JOIN card_charges ON card_charges.id = ledger_items.linked_object_id")
   end
 
 end

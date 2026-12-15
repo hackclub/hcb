@@ -1,3 +1,5 @@
+<%# locals: (payments:, show_stats:, footer: nil) %>
+
 <% if show_stats %>
   <div class="statset mt3 mb3">
     <div class="stat stat--small">
@@ -27,6 +29,7 @@
 
 <% if payments.blank? %>
   <%= blankslate "No payments found!" %>
+  <%= footer %>
 <% else %>
   <article class="table-container">
     <table>
@@ -66,5 +69,6 @@
         <% end %>
       </tbody>
     </table>
+    <%= footer %>
   </article>
 <% end %>

@@ -1,0 +1,23 @@
+<%# locals: (title:, value:, series:, trend:) %>
+<%# Mirrors the event homepage balance chart (events/home/_balance). `trend` is "up" (green) or "down" (red). %>
+<div class="card card--breakdown p-0 flex-1 flex flex-col"
+     style="pointer-events: none;"
+     data-controller="sparkline"
+     data-sparkline-data-value="<%= series.to_json %>">
+  <h3 class="m-0 p-4 pb-0" style="margin-bottom: -4px">
+    <%= title %> <span data-sparkline-target="period">in the last 30 days</span>
+  </h3>
+  <div class="flex flex-grow flex-col" style="gap: 8px; position: relative;">
+    <div class="p-4 pt-2 flex flex-col">
+      <span class="stat__value tracking-tight tabular-nums !text-4xl lg:!text-5xl" data-sparkline-target="value"><%= value %></span>
+    </div>
+    <div class="flex-grow"></div>
+    <div style="height: 180px; z-index: 1">
+      <svg data-sparkline-target="graph"
+           class="balance-chart sparkline sparkline--filled sparkline--<%= trend %> w-full absolute"
+           style="bottom: -2px; left: -4px; width: calc(100% + 8px)"
+           height="180"
+           stroke-width="4"></svg>
+    </div>
+  </div>
+</div>

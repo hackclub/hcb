@@ -60,6 +60,9 @@ class StaticPagesController < ApplicationController
       return
     end
 
+    # With the admin redesign, these tools live on the admin homepage.
+    return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
+
     @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
   end
 

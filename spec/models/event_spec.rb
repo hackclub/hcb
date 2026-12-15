@@ -13,6 +13,58 @@ RSpec.describe Event, type: :model do
     expect(event).to be_approved
   end
 
+  describe "#merchants and #merchant_name" do
+    let(:event) { create(:event) }
+
+    before do
+      allow(YellowPages::Merchant).to receive(:lookup).and_return(double(name: nil))
+    end
+
+    def card_charge(network_id:, name: "CORNER BAKERY", ledger: event.ledger, status: "settled")
+      raw = create(:raw_pending_stripe_transaction)
+      raw.update_columns(stripe_transaction: raw.stripe_transaction.merge("merchant_data" => { "name" => name, "network_id" => network_id, "category" => "bakeries" }))
+      charge = raw.card_charge
+      charge.update_columns(merchant_network_id: network_id)
+
+      item = create(:ledger_item)
+      Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
+      item.update_columns(amount_cents: -10_00, ct_count: 1, status:, linked_object_type: "CardCharge", linked_object_id: charge.id)
+      item
+    end
+
+    it "lists each merchant once, most charged first, named by YellowPages or else by Stripe" do
+      allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "2").and_return(double(name: "Hardware Co"))
+      card_charge(network_id: "1")
+      card_charge(network_id: "1")
+      card_charge(network_id: "2", name: "HARDWARE STORE")
+
+      expect(event.merchants).to eq([
+                                      { id: "1", name: "Corner Bakery", count: 2 },
+                                      { id: "2", name: "Hardware Co", count: 1 }
+                                    ])
+      expect(event.merchants(limit: 1)).to eq([{ id: "1", name: "Corner Bakery", count: 2 }])
+    end
+
+    it "includes declined charges and card grant ledgers, and skips other organizations" do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      card_grant = create(:card_grant, event:, stripe_card: nil)
+      card_charge(network_id: "1", status: "declined")
+      card_charge(network_id: "2", ledger: card_grant.ledger, name: "GRANT SHOP")
+      card_charge(network_id: "3", ledger: create(:event).ledger)
+
+      expect(event.merchants.map { |merchant| merchant[:id] }).to contain_exactly("1", "2")
+    end
+
+    it "names one merchant without loading the rest" do
+      card_charge(network_id: "1")
+      allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "9").and_return(double(name: "Known Co"))
+
+      expect(event.merchant_name("1")).to eq("Corner Bakery")
+      expect(event.merchant_name("9")).to eq("Known Co")
+      expect(event.merchant_name("nope")).to be_nil
+    end
+  end
+
   describe "#organizer_contact_emails" do
     let(:manager) { create(:user) }
     let(:member) { create(:user) }
@@ -499,6 +551,30 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  describe "image validations" do
+    let(:event) { create(:event) }
+
+    def legacy_blob
+      ActiveStorage::Blob.create_and_upload!(io: StringIO.new("RIFF....WEBP"), filename: "logo.webp", content_type: "image/webp", identify: false)
+    end
+
+    it "lets an organization with an image of a type that's no longer accepted change other settings" do
+      # Attached the way it was before the type was restricted: without validating
+      ActiveStorage::Attachment.create!(name: "logo", record: event, blob: legacy_blob)
+      event.reload
+
+      expect(event.update(donation_page_message: "Thanks for supporting us!")).to be(true)
+      expect(event.reload.donation_page_message).to eq("Thanks for supporting us!")
+    end
+
+    it "still rejects a newly uploaded image of the wrong type" do
+      event.logo.attach(legacy_blob)
+
+      expect(event).not_to be_valid
+      expect(event.errors[:logo]).to be_present
+    end
+  end
+
   describe "description validation" do
     it "requires a description when an app-backed event is created" do
       event = build(:event, description: nil)
@@ -554,6 +630,44 @@ RSpec.describe Event, type: :model do
       event = build(:event, name: "Café's Club!")
 
       expect(event.statement_descriptor).to eq("HCB* Cafes Club")
+    end
+  end
+
+  describe "donation header image position" do
+    def header_image
+      { io: File.open(Rails.root.join("spec/fixtures/files/receipt.png")), filename: "header.png", content_type: "image/png" }
+    end
+
+    it "starts a new image centered" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 3)
+
+      event.update!(donation_header_image: header_image)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50, donation_header_image_focal_y: 50, donation_header_image_zoom: 1)
+    end
+
+    it "keeps a position chosen along with the new image and resets unspecified axes" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 3)
+
+      event.update!(donation_header_image: header_image, donation_header_image_focal_y: 25)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 50, donation_header_image_focal_y: 25, donation_header_image_zoom: 1)
+    end
+
+    it "keeps an explicitly submitted crop value even when it matches the previous banner's value" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_focal_y: 90, donation_header_image_zoom: 1.5)
+
+      event.update!(donation_header_image: header_image, donation_header_image_focal_x: 10, donation_header_image_zoom: 1.5)
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 10, donation_header_image_focal_y: 50, donation_header_image_zoom: 1.5)
+    end
+
+    it "keeps the position when something else changes" do
+      event = create(:event, donation_header_image_focal_x: 10, donation_header_image_zoom: 3)
+
+      event.update!(donation_page_message: "Please give!")
+
+      expect(event.reload).to have_attributes(donation_header_image_focal_x: 10, donation_header_image_zoom: 3)
     end
   end
 
