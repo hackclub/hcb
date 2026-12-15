@@ -591,12 +591,16 @@ class AdminController < Admin::BaseController
                                    .select(:id)
                                    .pluck(:id)
 
+    pending_states = Reimbursement::Report::PENDING_STATES.map { |state| Reimbursement::Report.connection.quote(state) }.join(", ")
+
     @count = relation.count
+    # Pending reports come first, oldest request first. The CASE is NULL for
+    # closed reports, so they fall through to the newest-first keys below.
     @reports = relation.page(@page).per(@per).order(
       @unprocessed_wise_report_ids.any? ? Arel.sql("CASE WHEN reimbursement_reports.id IN (#{@unprocessed_wise_report_ids.join(',')}) THEN 1 ELSE 0 END DESC") : nil,
       Arel.sql("reimbursement_reports.aasm_state = 'reimbursement_requested' DESC"),
-      Arel.sql("reimbursement_reports.aasm_state IN ('draft', 'submitted', 'reimbursement_requested') DESC"),
-      Arel.sql("CASE WHEN reimbursement_reports.aasm_state IN ('draft', 'submitted', 'reimbursement_requested') THEN reimbursement_reports.reimbursement_requested_at END ASC NULLS LAST"),
+      Arel.sql("reimbursement_reports.aasm_state IN (#{pending_states}) DESC"),
+      Arel.sql("CASE WHEN reimbursement_reports.aasm_state IN (#{pending_states}) THEN reimbursement_reports.reimbursement_requested_at END ASC NULLS LAST"),
       Arel.sql("reimbursement_reports.reimbursement_requested_at DESC NULLS LAST"),
       Arel.sql("reimbursement_reports.created_at DESC")
     )

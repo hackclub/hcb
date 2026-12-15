@@ -237,6 +237,28 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#reimbursements" do
+    it "shows pending reports oldest first, then closed reports newest first" do
+      admin = create(:user, :make_admin)
+      report = ->(state, requested_days_ago) do
+        create(:reimbursement_report, inviter: admin).tap do |r|
+          r.update_columns(aasm_state: state, reimbursement_requested_at: requested_days_ago.days.ago)
+        end
+      end
+
+      closed_old = report.call("reimbursed", 10)
+      open_new = report.call("submitted", 1)
+      closed_new = report.call("reimbursement_approved", 2)
+      open_old = report.call("submitted", 3)
+
+      create_session(admin, verified: true)
+
+      get :reimbursements
+
+      expect(controller.instance_variable_get(:@reports).to_a).to eq([open_old, open_new, closed_new, closed_old])
+    end
+  end
+
   describe "#fee_revenues" do
     render_views
 
