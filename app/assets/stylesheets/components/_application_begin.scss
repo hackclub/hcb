@@ -161,9 +161,22 @@
   }
 }
 
-.app-begin__logos {
+.app-begin__funders {
   grid-area: 2 / 1;
-  margin: 1.25rem -10px 0;
+  margin-top: 1.25rem;
+}
+
+.app-begin__funders h2 {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+  margin-bottom: 0.5rem;
+}
+
+.app-begin__logos {
+  margin-inline: -10px;
   row-gap: 0.375rem;
 
   li {
@@ -259,6 +272,15 @@
   svg {
     color: var(--check);
   }
+}
+
+.app-begin__options small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--copy);
+  text-wrap: balance;
 }
 
 .app-begin__options {
@@ -552,8 +574,11 @@
     padding-top: 0;
   }
 
-  .app-begin__logos {
+  .app-begin__funders {
     margin-top: 1rem;
+  }
+
+  .app-begin__logos {
     row-gap: 0;
   }
 
@@ -612,7 +637,7 @@
     margin-top: -2rem;
   }
 
-  .app-begin__logos {
+  .app-begin__funders {
     margin-block: 2rem;
   }
 
@@ -663,7 +688,7 @@
   }
 
   .app-begin__pitch {
-    padding: 0.5rem 0 6.5rem;
+    padding: 0.5rem 0 6rem;
 
     p {
       font-size: 1rem;
@@ -672,13 +697,15 @@
     }
 
     &::after {
-      height: 9rem;
+      height: 8.5rem;
       background-position: 12% bottom;
     }
   }
 
   .app-begin__card {
+    --pad: 16px;
     font-size: 0.875rem;
+    line-height: 1.4;
 
     h2 {
       font-size: min(1.7rem, 18cqi);
@@ -745,17 +772,13 @@
     display: none;
   }
 
-  .app-begin__card {
-    --pad: 16px;
-  }
-
   .app-begin__options {
-    grid-template-columns: 0.9fr 1.1fr;
+    grid-template-columns: 1fr;
 
     label {
       font-size: 0.875rem;
-      gap: 0.25rem;
-      padding-inline: 0;
+      justify-content: flex-start;
+      padding-inline: 0.625rem;
     }
   }
 

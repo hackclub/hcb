@@ -49,7 +49,7 @@
 <div class="app-begin__landscape">
   <div class="app-begin__container app-begin__intro">
     <div class="app-begin__pitch">
-      <h1>Your funders already work with <span>HCB.</span></h1>
+      <h1>Your funders already work with <span>HCB</span>.</h1>
       <p>
         Teams on HCB raise <strong>$40M+ a year</strong>, with single grants up to <strong>$5M</strong>.
       </p>
@@ -59,14 +59,14 @@
       <div class="app-begin__card-heading flex flex-wrap items-center justify-between gap-2">
         <h2 id="application-title"><%= application ? "Continue your application" : "Apply for HCB" %></h2>
         <% unless application %>
-          <span class="flex items-center gap-1 whitespace-nowrap"><%= inline_icon "clock", size: 20 %> 5 min</span>
+          <span class="flex items-center gap-1 whitespace-nowrap"><%= inline_icon "clock", size: 20 %> ~5 min to apply</span>
         <% end %>
       </div>
       <p class="app-begin__subtitle">
         <% if application&.name.present? %>
           <%= application.name %>
         <% else %>
-          <span class="whitespace-nowrap">501(c)(3)</span> fiscal sponsorship by Hack Club
+          <span class="whitespace-nowrap">501(c)(3)</span> fiscal sponsorship: raise and spend money without forming your own nonprofit.
         <% end %>
       </p>
 
@@ -128,7 +128,7 @@
                 <%= inline_icon "down-caret", size: 22 %>
               </summary>
               <p>
-                Jasmine co-founded <%= link_to "Reboot", "https://joinreboot.org", target: "_blank", rel: "noopener noreferrer" %>, funded by <%= link_to "Ford", "https://www.fordfoundation.org", target: "_blank", rel: "noopener noreferrer" %> and <%= link_to "Omidyar", "https://omidyar.com", target: "_blank", rel: "noopener noreferrer" %>.
+                Jasmine co-founded <%= link_to "Reboot", "https://joinreboot.org", target: "_blank", rel: "noopener noreferrer" %>, funded by <%= link_to "Ford Foundation", "https://www.fordfoundation.org", target: "_blank", rel: "noopener noreferrer" %> and <%= link_to "Omidyar Network", "https://omidyar.com", target: "_blank", rel: "noopener noreferrer" %>.
                 She’s written for <%= link_to "The New York Times", "https://www.nytimes.com/2026/04/30/opinion/ai-labor-work-force-silicon-valley.html", target: "_blank", rel: "noopener noreferrer" %> and appeared on <%= link_to "The Ezra Klein Show", "https://www.nytimes.com/2026/08/04/opinion/ezra-klein-podcast-jasmine-sun.html", target: "_blank", rel: "noopener noreferrer" %>.
               </p>
             </details>
@@ -157,15 +157,18 @@
       </figure>
     </section>
 
-    <ul class="app-begin__logos flex flex-wrap list-none p-0" aria-label="Funders whose grants have reached teams on HCB">
-      <% proof_logos.each do |funder| %>
-        <li>
-          <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "flex items-center justify-center rounded" do %>
-            <%= image_tag funder[:src], alt: funder[:name], height: funder[:height], class: "max-w-full object-contain", decoding: "async" %>
-          <% end %>
-        </li>
-      <% end %>
-    </ul>
+    <section class="app-begin__funders">
+      <h2>Grants to HCB teams have come from</h2>
+      <ul class="app-begin__logos flex flex-wrap list-none p-0">
+        <% proof_logos.each do |funder| %>
+          <li>
+            <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "flex items-center justify-center rounded" do %>
+              <%= image_tag funder[:src], alt: funder[:name], height: funder[:height], class: "max-w-full object-contain", decoding: "async" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
   </div>
 </div>
 
