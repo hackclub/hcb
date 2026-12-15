@@ -707,6 +707,12 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.first-guide) {
+    scroll-behavior: smooth;
+  }
+}
+
 .first-guide {
   --section: clamp(36px, 5vw, 60px);
   display: grid;
