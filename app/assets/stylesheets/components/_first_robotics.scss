@@ -505,6 +505,10 @@
     font-weight: 500;
     text-wrap: pretty;
   }
+  #questions h3 {
+    margin: 32px 0 12px;
+    color: var(--accent);
+  }
   details {
     border-top: 1px solid var(--edge);
     p {
