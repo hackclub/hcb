@@ -10,7 +10,7 @@
     <p class="my-0">This fee is imposed by Wise to process your transaction. <%= link_to "Learn more about Wise on HCB →", "https://help.hcb.hackclub.com/article/65-wise" %></p>
   <% else %>
     <div class="receipts-gallery">
-      <%= render "receipts/list_v2", receipts: expense.receipts, list_id: dom_id(expense, :receipts_list), show_delete_button: !expense.report.locked?, turbo_for_deletion: true %>
+      <%= render "receipts/list_v2", receipts: expense.receipts_for_display, list_id: dom_id(expense, :receipts_list), show_delete_button: !expense.report.locked?, turbo_for_deletion: true %>
       <% if policy(expense).update? %>
         <%= render partial: "receipts/form_v3", locals: {
               receiptable: expense,

@@ -185,6 +185,12 @@ class Receipt < ApplicationRecord
     Rails.application.routes.url_helpers.rails_blob_url(file)
   end
 
+  # Whether an AI-suggested pairing put it on its transaction. Uses the
+  # pairings when they're already loaded, so a list of receipts needn't query for each.
+  def matched_with_ai?
+    suggested_pairings.loaded? ? suggested_pairings.any?(&:accepted?) : suggested_pairings.accepted.any?
+  end
+
   # Memoized because views call this several times per receipt, and each call
   # looks up (or generates) the variant / preview record.
   memo_wise def preview(resize: "1024x1024", only_path: true)
