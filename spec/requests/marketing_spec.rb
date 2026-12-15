@@ -6,8 +6,7 @@ require "rails_helper"
 #
 # Intent/context that isn't obvious from the code or copy:
 # - It lives outside the authenticated app shell: it skips the global sign-in requirement
-#   and Pundit authorization, and renders with the lightweight "marketing" layout. It's
-#   light-mode only — the funder audience doesn't need dark mode, so it's deferred.
+#   and Pundit authorization, and renders with the lightweight "marketing" layout.
 # - Unlike the rest of the app (which sends a noindex X-Robots-Tag), this page is
 #   *deliberately* indexable — it's public marketing meant to be found in search.
 # - "HCB by Hack Club": Hack Club (legally The Hack Foundation) is the 501(c)(3); HCB is the
@@ -18,7 +17,31 @@ RSpec.describe "Funders landing page", type: :request do
       get funders_path
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Deploy your capital as grants")
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("h1").text).to eq("Fund projects without starting a foundation.")
+      expect(page.at_css(".ais-hero .ais-button")["href"]).to eq("#talk-to-us")
+      expect(page.at_css("#reporting .ais-ledger__mode-badge").text).to eq("Read-only access")
+    end
+
+    it "links to each visible guide section with and without the FAQ" do
+      [false, true].each do |show_faq|
+        Flipper.enable(MarketingController::COMPARISON_FAQ_FLAG) if show_faq
+        get funders_path
+
+        page = Nokogiri::HTML(response.body)
+        sections = page.css(".ais-content > section").map { |section| "##{section['id']}" }
+        expect(page.css(".ais-index a").map { |link| link["href"] }).to eq(sections)
+        expect(sections.include?("#questions")).to eq(show_faq)
+      end
+    end
+
+    it "shows an accurate, read-only example grant plan before JavaScript loads" do
+      get funders_path
+
+      page = Nokogiri::HTML(response.body)
+      amounts = page.css(".grant-planner input[readonly]").map { |field| field["value"].delete("$,").to_i }
+      expect(amounts.sum).to eq(100_000)
+      expect(page.at_css(".grant-planner output").text).to eq("$100,000")
     end
 
     # The final CTA's inquiry form has name, email and a *required* message. Funders who
@@ -104,13 +127,18 @@ RSpec.describe "Funders landing page", type: :request do
     end
   end
 
-  # The "Where it lands" Ghostty tile is always shown.
-  describe "Ghostty content" do
-    it "shows the Ghostty tile" do
+  describe "project stories" do
+    it "shows Ghostty and only shows Public Grids after approval" do
       get funders_path
 
       expect(response.body).to include("ghostty.org")
       expect(response.body).to include("Ghostty")
+      expect(response.body).not_to include("Public Grids")
+
+      Flipper.enable(MarketingController::PUBLIC_GRIDS_FLAG)
+      get funders_path
+
+      expect(response.body).to include("Public Grids")
     end
   end
 

@@ -1,4 +1,4 @@
-// The two AI safety guides share a type scale, page grid and paper treatment.
+// The AI safety and funder guides share a type scale, page grid and paper treatment.
 @font-face {
   font-family: 'Inter';
   font-weight: 100 900;
@@ -1173,6 +1173,7 @@
     }
 
     &__org,
+    &__mode-badge.badge,
     &__heading {
       color: $smoke;
     }
