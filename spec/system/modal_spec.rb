@@ -22,7 +22,6 @@ RSpec.describe "Modals", type: :system do
     JS
   end
 
-
   # Not just faded out, but closed
   def expect_closed(selector) = expect(page).to have_no_css("#{selector}[open]", visible: :all)
   # What it's animating right now, as CSS transitions
