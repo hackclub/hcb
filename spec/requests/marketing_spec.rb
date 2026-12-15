@@ -20,6 +20,7 @@ RSpec.describe "Funders landing page", type: :request do
       page = Nokogiri::HTML(response.body)
       expect(page.at_css("h1").text).to eq("Fund one project or an entire program.")
       expect(page.at_css(".ais-hero .ais-button")["href"]).to eq("#talk-to-us")
+      expect(page.at_css(".ais-hero .ais-button + .ais-crosslink a")["href"]).to eq("https://hackclub.com/fiscal-sponsorship")
       expect(page.at_css("#reporting .ais-ledger__mode-badge").text).to eq("Read-only access")
     end
 

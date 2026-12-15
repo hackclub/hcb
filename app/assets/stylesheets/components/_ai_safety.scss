@@ -303,10 +303,21 @@
       line-height: 1.55;
     }
   }
-  .mk-ais__qualifier {
+  .mk-ais__qualifier,
+  .ais-crosslink {
+    display: block;
     margin-top: 12px;
     font-size: var(--small);
     line-height: 1.45;
+  }
+  .ais-crosslink a {
+    display: inline-block;
+    white-space: nowrap;
+    text-decoration: none;
+    font-weight: 600;
+    &:hover {
+      text-decoration: underline;
+    }
   }
   .mk-ais__reply {
     margin-top: 24px;

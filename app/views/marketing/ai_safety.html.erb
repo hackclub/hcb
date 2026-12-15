@@ -83,11 +83,14 @@
           <h1>Fund AI safety research through a 501(c)(3).</h1>
           <p>The Hack Foundation reviews each project, signs the grant agreement, and gives you a live view of spending.</p>
           <a class="ais-button plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger">Request due-diligence packet</a>
+          <p class="ais-crosslink">Receiving a grant? <a href="<%= team_path %>">For research teams <span aria-hidden="true">→</span></a></p>
         <% else %>
           <h1 class="ais-research-title">Accept research grants without forming a nonprofit.</h1>
-          <p>HCB helps AI safety researchers and teams accept funding, run payroll, and pay for compute.</p>
+          <p>HCB helps AI safety researchers and teams accept funding, run payroll, and pay for compute.
+            <span class="mk-ais__qualifier">For committed grants or grants in final diligence.</span>
+          </p>
           <a href="#talk-to-us" class="ais-button plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
-          <p class="mk-ais__qualifier">For committed grants or grants in final diligence.</p>
+          <p class="ais-crosslink" id="grantmakers">Funding AI safety research? <a class="plausible-event-name=AIS+Grantmakers+CTA" href="<%= grantmaker_path %>">For grantmakers <span aria-hidden="true">→</span></a></p>
         <% end %>
         <p class="mk-ais__reply">
           <span aria-hidden="true">
@@ -154,8 +157,8 @@
     </nav>
 
     <div class="ais-content">
-      <%= render("marketing/ai_safety_research", grantmaker_path:) unless grantmaker %>
-      <%= render("marketing/ai_safety_grantmakers", team_path:, packet_path:, featured_funders:) if grantmaker || markdown %>
+      <%= render("marketing/ai_safety_research") unless grantmaker %>
+      <%= render("marketing/ai_safety_grantmakers", packet_path:, featured_funders:) if grantmaker || markdown %>
       <% if markdown && !grantmaker %>
         <section id="due-diligence">
           <h2>Due-diligence packet</h2>

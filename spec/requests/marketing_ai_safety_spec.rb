@@ -208,12 +208,14 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path(ref: "newsletter_1")
       path = page.at_css(".marketing-footer a[href*=grantmakers]")["href"]
       expect(path).to eq("/for/ai-safety/grantmakers?ref=newsletter_1")
-      expect(page.at_css("#grantmakers a")["href"]).to eq(path)
+      expect(page.at_css(".ais-hero .ais-button + #grantmakers a")["href"]).to eq(path)
+      expect(page.css(".ais-content .ais-crosslink")).to be_empty
 
       get path
       packet_href = "/for/ai-safety/grantmakers?ref=newsletter_1&request=diligence#talk-to-us"
       expect(page.at_css(".marketing-footer a[href^='/for/ai-safety?']")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
-      expect(page.at_css("#oversight .ais-crosslink a")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
+      expect(page.at_css(".ais-hero .ais-button + .ais-crosslink a")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
+      expect(page.css(".ais-content .ais-crosslink")).to be_empty
       expect(page.at_css(".ais-packet").text).to include("Form W-9", "Audited financial statements")
       packet_links = page.css(".ais-packet li a").to_a
       expect(packet_links.size).to eq(5)

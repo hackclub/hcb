@@ -1,4 +1,4 @@
-<%# locals: (team_path:, packet_path:, featured_funders:) %>
+<%# locals: (packet_path:, featured_funders:) %>
 <section id="oversight">
   <h2>Grant oversight</h2>
   <ol class="ais-timeline">
@@ -15,7 +15,6 @@
       <p>We screen global payouts against OFAC lists, enforce receipt collection, pause spending outside the project’s mission, and commission an independent audit every year.</p>
     </li>
   </ol>
-  <p class="ais-crosslink">Receiving a grant? <a href="<%= team_path %>">See the research team guide</a></p>
   <%= render "marketing/guide_funders", logos: featured_funders %>
 </section>
 
