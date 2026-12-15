@@ -93,7 +93,9 @@ module Reimbursement
     attribute :name, :string, default: -> { "Expenses from #{Time.now.strftime("%B %e, %Y")}" }
 
     scope :search, ->(q) { joins("LEFT JOIN users AS u2 on u2.id = reimbursement_reports.user_id").where("u2.full_name ILIKE :query OR u2.email ILIKE :query OR reimbursement_reports.name ILIKE :query", query: "%#{User.sanitize_sql_like(q)}%") }
-    scope :pending, -> { where(aasm_state: ["draft", "submitted", "reimbursement_requested"]) }
+    PENDING_STATES = %w[draft submitted reimbursement_requested].freeze
+
+    scope :pending, -> { where(aasm_state: PENDING_STATES) }
     scope :to_calculate_total, -> { where.not(aasm_state: ["rejected"]) }
     scope :visible, -> { joins(:user).where.not(user: { full_name: nil }, invited_by_id: nil) }
     # view https://github.com/hackclub/hcb/issues/8486 for context behind this scope
@@ -330,6 +332,13 @@ module Reimbursement
 
     def comment_mailer_subject
       return "New comment on #{self.name}."
+    end
+
+    # The expenses as the report's page lists them, with what each card renders already loaded.
+    def expenses_for_display
+      @expenses_for_display ||= Reimbursement::Expense.preload_receipts_for_display(
+        expenses.order(created_at: :asc).includes(:approved_by, :event).to_a
+      )
     end
 
     def initial_draft?

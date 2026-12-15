@@ -2,7 +2,7 @@
 
 <% transfer = @paypal_transfer %>
 <% hcb_code = transfer.local_hcb_code %>
-<%= render layout: "admin/review_screen", locals: { record: transfer } do %>
+<%= render layout: "admin/review_screen", locals: { record: transfer, back: ["PayPal transfers", paypal_transfers_admin_index_path] } do %>
   <%= render layout: "admin/review_header", locals: { amount: render_money(transfer.amount), state_badge: admin_process_state_badge(transfer), event: transfer.event } do %>
     <% transaction_popover = admin_popover_data_for(transfer) %>
     <%= link_to hcb_code_path(transfer.hcb_code), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>

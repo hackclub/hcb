@@ -48,6 +48,17 @@ RSpec.describe AdminController, type: :controller do
     { address_line1: "24 New Hampshire", address_city: "Irvine", address_state: "CA", address_postal_code: "92602", recipient_country: "US" }
   end
 
+  # The index each screen's back link returns to; transactions and Google
+  # Workspaces never had one.
+  back_paths = {
+    ach_start_approval: :ach_admin_index_path,
+    disbursement_process: :disbursements_admin_index_path,
+    wire_process: :wires_admin_index_path,
+    wise_transfer_process: :wise_transfers_admin_index_path,
+    paypal_transfer_process: :paypal_transfers_admin_index_path,
+    increase_check_process: :increase_checks_admin_index_path,
+  }.freeze
+
   {
     ach_start_approval: :ach_transfer,
     disbursement_process: :disbursement,
@@ -78,6 +89,19 @@ RSpec.describe AdminController, type: :controller do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(%(id="#{frame_id}"))
         expect(response.body).not_to include("HCB Admin")
+        expect(response.body).not_to include("Back to ")
+      end
+
+      if back_paths.key?(action)
+        it "links back to its table above the title when standalone" do
+          transfer = build_transfer(kind)
+
+          get action, params: { id: transfer.id }
+
+          back = Nokogiri::HTML(response.body).css("a").find { |a| a.text.include?("Back to") }
+          expect(back&.[]("href")).to eq(send(back_paths[action]))
+          expect(response.body.index("Back to")).to be < response.body.index("<h2")
+        end
       end
 
       # A form that submits inside the popover's frame gets a redirect with no

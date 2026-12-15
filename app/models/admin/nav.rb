@@ -149,8 +149,8 @@ module Admin
     # nav frame since they have no counts.
     def resources
       [
-        make_item(name: "Feature Flags", path: flipper_path, icon: "flag"),
-        make_item(name: "Receipts", path: my_inbox_path, icon: "receipt")
+        make_item(name: "Flipper", path: flipper_path, icon: "flag"),
+        make_item(name: "Blazer", path: blazer_path, icon: "analytics")
       ]
     end
 
@@ -194,7 +194,7 @@ module Admin
 
     def spending
       Section.new(
-        name: "Spending",
+        name: "Expenses",
         icon: "door-leave",
         items: [
           make_item(
@@ -292,7 +292,7 @@ module Admin
 
     def incoming_money
       Section.new(
-        name: "Incoming",
+        name: "Revenue",
         icon: "door-enter",
         items: [
           make_item(

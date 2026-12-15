@@ -36,7 +36,7 @@
       <tr class="<%= "shade-yellow" if wire.pending? %>">
         <td class="muted"><%= wire.id %></td>
         <td><%= wire.created_at.strftime("%Y-%m-%d") %></td>
-        <td><%= wire.event.name %></td>
+        <td><%= link_to wire.event.name, wire.event %></td>
         <td><%= wire.recipient_name %></td>
         <td>
           <% if wire.payment.present? %>

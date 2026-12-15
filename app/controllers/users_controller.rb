@@ -282,6 +282,11 @@ class UsersController < ApplicationController
     return render :edit_admin_pretending unless auditor_signed_in?
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
+    # Permissions show beside the settings, rather than in the details frame.
+    @permissions_overview = User::PermissionsOverview.new(user: @user)
+
+    # Admin tables open this in a popover, which only needs its frame.
+    render layout: false if turbo_frame_request?
   end
 
   def audit_log
@@ -291,7 +296,6 @@ class UsersController < ApplicationController
   def admin_details
     authorize @user
 
-    @permissions_overview = User::PermissionsOverview.new(user: @user)
     @applications = @user.applications.not_archived
   end
 

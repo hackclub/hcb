@@ -6,7 +6,12 @@ class AdminController < Admin::BaseController
   include Admin::ReviewRedirect
   include ComboboxSearchable
 
-  RECENT_ACTIVITY_LIMIT = 8
+  RECENT_ACTIVITY_LIMIT = 3
+  HOMEPAGE_LIST_LIMIT = 5
+  FEE_REVENUE_HISTORY_LIMIT = 12
+  # What a task count reports when its service can't be reached: invalidly
+  # high, so the ops team notices and reports it.
+  TASK_SIZE_UNAVAILABLE = 9999
 
   def index
     totals = CanonicalTransactionService::Stats::DailyTotals.new(days: 30).run
@@ -22,11 +27,33 @@ class AdminController < Admin::BaseController
       CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
     end
 
+    # What the next weekly charge collects: each organization's fee balance, as
+    # `BankFeeService::Create` charges it, and how many organizations owe one.
+    @upcoming_fees = Rails.cache.fetch("admin/index/upcoming_fees", expires_in: 10.minutes) do
+      balances = Event.where(id: Event.event_ids_with_pending_fees.map { |row| row["event_id"] }).find_each.map(&:fee_balance_v2_cents)
+      { amount_cents: balances.sum, events_count: balances.count(&:positive?) }
+    end
+    @next_fee_charge_on = Date.current.next_occurring(:monday)
+    # The latest weekly collections, oldest first, for the card's trend.
+    @fee_revenue_history = FeeRevenue.where.not(amount_cents: nil).order(id: :desc).limit(FEE_REVENUE_HISTORY_LIMIT).to_a.reverse
+
     # Ordered by id rather than created_at, which isn't indexed on this table.
     # Fetches more than the card shows, so activities whose record is gone
     # don't leave it short.
     recent = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(RECENT_ACTIVITY_LIMIT * 4)
     @activities = helpers.renderable_activities(recent).first(RECENT_ACTIVITY_LIMIT)
+
+    # The latest money in and out across HCB, as the sparklines count it.
+    recent_transactions = CanonicalTransaction.included_in_stats.includes(:local_hcb_code).order(date: :desc, id: :desc).limit(HOMEPAGE_LIST_LIMIT)
+    @recent_revenue = recent_transactions.revenue.to_a
+    @recent_expenses = recent_transactions.expense.to_a
+
+    # Recently active users, from their own (not impersonated) sessions. Reads
+    # more sessions than it shows, as one user often has several.
+    sessions = User::Session.not_impersonated.where.not(last_seen_at: nil).order(last_seen_at: :desc).limit(HOMEPAGE_LIST_LIMIT * 10).pluck(:user_id, :last_seen_at)
+    last_seen = sessions.uniq(&:first).first(HOMEPAGE_LIST_LIMIT).to_h
+    users = User.where(id: last_seen.keys).index_by(&:id)
+    @recently_active_users = last_seen.filter_map { |user_id, seen_at| [users[user_id], seen_at] if users[user_id] }
   end
 
   # The sidebar links and admin tools pinned to the homepage, in the order
@@ -53,11 +80,14 @@ class AdminController < Admin::BaseController
     respond_to do |format|
       format.json { render json: { elapsed:, size: } }
       format.html do
-        color = size == 0 ? "muted" : "accent"
+        badge = if size == TASK_SIZE_UNAVAILABLE
+                  # Says so rather than showing the sentinel count.
+                  helpers.tag.span "?", class: "badge bg-muted h-fit tooltipped tooltipped--w", "aria-label": "Couldn't load this count"
+                else
+                  helpers.badge_for size, class: "bg-#{size == 0 ? "muted" : "accent"}"
+                end
 
-        render html: helpers.turbo_frame_tag(params[:task_name]) {
-          helpers.badge_for size, class: "bg-#{color}"
-        }
+        render html: helpers.turbo_frame_tag(params[:task_name]) { badge }
       end
     end
   end
@@ -621,11 +651,19 @@ class AdminController < Admin::BaseController
                                    .select(:id)
                                    .pluck(:id)
 
+    reports = Reimbursement::Report.arel_table
+    pending = reports[:aasm_state].in(Reimbursement::Report::PENDING_STATES)
+    pending_requested_at = Arel::Nodes::Case.new.when(pending).then(reports[:reimbursement_requested_at])
+
     @count = relation.count
+    # Pending reports come first, oldest request first. The CASE is NULL for
+    # closed reports, so they fall through to the newest-first keys below.
     @reports = relation.page(@page).per(@per).order(
       @unprocessed_wise_report_ids.any? ? Arel.sql("CASE WHEN reimbursement_reports.id IN (#{@unprocessed_wise_report_ids.join(',')}) THEN 1 ELSE 0 END DESC") : nil,
       Arel.sql("reimbursement_reports.aasm_state = 'reimbursement_requested' DESC"),
-      Arel.sql("reimbursement_reports.reimbursement_requested_at ASC NULLS LAST"),
+      pending.desc,
+      pending_requested_at.asc.nulls_last,
+      Arel.sql("reimbursement_reports.reimbursement_requested_at DESC NULLS LAST"),
       Arel.sql("reimbursement_reports.created_at DESC")
     )
 
@@ -667,7 +705,10 @@ class AdminController < Admin::BaseController
   end
 
   def stripe_card_personalization_design_create
-    return unless params[:logo].present?
+    if params[:logo].blank?
+      return redirect_to stripe_card_personalization_design_new_admin_index_path(name: params[:name], color: params[:color]),
+                         flash: { error: "A PNG logo is required." }
+    end
 
     ::StripeCardService::PersonalizationDesign::Create.new(
       file: params[:logo],
@@ -677,6 +718,10 @@ class AdminController < Admin::BaseController
     ).run
 
     redirect_to stripe_card_personalization_designs_admin_index_path, flash: { success: "Successfully created #{params[:name]}" }
+  rescue => e
+    Rails.error.report(e)
+    redirect_to stripe_card_personalization_design_new_admin_index_path(name: params[:name], color: params[:color]),
+                flash: { error: e.message }
   end
 
   def ach_start_approval
@@ -1187,7 +1232,12 @@ class AdminController < Admin::BaseController
   end
 
   def invoice_mark_paid
-    @invoice = Invoice.open.find(params[:id])
+    @invoice = Invoice.find(params[:id])
+
+    unless @invoice.open?
+      return redirect_to invoice_process_admin_path(@invoice),
+                         flash: { error: "Only open invoices can be marked paid. This one is #{@invoice.status.to_s.humanize(capitalize: false)}." }
+    end
 
     ::InvoiceService::MarkPaid.new(
       invoice_id: @invoice.id,
@@ -1196,7 +1246,13 @@ class AdminController < Admin::BaseController
       user: current_user
     ).run
 
-    redirect_after_review invoices_admin_index_path, flash: { success: "Success" }
+    redirect_after_review invoices_admin_index_path, flash: { success: "Marked invoice #{@invoice.number} as paid" }
+  rescue ActiveRecord::RecordNotFound, Governance::Admin::Transfer::ApprovalAttempt::DeniedError
+    # Let the 404 and Admin::TransferApprovable's quiet denial redirect handle these.
+    raise
+  rescue => e
+    Rails.error.report(e)
+    redirect_to invoice_process_admin_path(@invoice), flash: { error: e.message }
   end
 
   def sponsors
@@ -1321,9 +1377,9 @@ class AdminController < Admin::BaseController
       Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
     end
 
-    redirect_to transaction_admin_path(@canonical_transaction)
+    redirect_after_mapping(@canonical_transaction)
   rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
+    redirect_after_mapping(params[:id], error: e.message)
   end
 
   def set_event_multiple_transactions
@@ -1381,10 +1437,10 @@ class AdminController < Admin::BaseController
 
       wise_transfer.mark_deposited!
 
-      redirect_to transaction_admin_path(canonical_transaction)
+      redirect_after_mapping(canonical_transaction)
     end
   rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
+    redirect_after_mapping(params[:id], error: e.message)
   end
 
   def audit
@@ -1678,6 +1734,33 @@ class AdminController < Admin::BaseController
 
   private
 
+  # A transaction is mapped from a popover over the ledger (or whichever list
+  # opened it), so go back to that list, ready for the next one, instead of
+  # leaving it for the full process page. When mapping from the process page
+  # itself, stay on it.
+  def redirect_after_mapping(canonical_transaction, error: nil)
+    flash[:error] = error if error
+
+    process_path = transaction_admin_path(canonical_transaction)
+    list = mapping_popover_origin
+    return redirect_to(process_path) if list.nil? || list.path == process_path
+    # The open popover lives in the URL, so a failed mapping reopens it.
+    return redirect_to(list.to_s) if error
+
+    list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
+    event = canonical_transaction.event
+    flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
+    redirect_to list.to_s
+  end
+
+  # The page on this site the request was made from.
+  def mapping_popover_origin
+    referrer = url_from(request.referrer)
+    URI.parse(referrer) if referrer
+  rescue URI::InvalidURIError
+    nil
+  end
+
   # The filter bar's date range as Dates, nil where a date was left blank. An
   # unparseable date (a hand-edited URL) drops the whole range.
   def filter_date_range
@@ -1811,7 +1894,7 @@ class AdminController < Admin::BaseController
     task.size
   rescue => e
     Rails.error.report(e)
-    9999 # return something invalidly high to get the ops team to report it
+    TASK_SIZE_UNAVAILABLE
   end
 
   def pending_identity_vault_verifications_task_size
@@ -1823,7 +1906,7 @@ class AdminController < Admin::BaseController
     client.get("https://identity.hackclub.com/api/v1/hcb").body["pending"] || 0
   rescue => e
     Rails.error.report(e)
-    9999 # return something invalidly high to get the ops team to report it
+    TASK_SIZE_UNAVAILABLE
   end
 
   def hackathons_task_size
@@ -1839,7 +1922,7 @@ class AdminController < Admin::BaseController
     hackathons.dig("status", "pending", "meta", "count") || 0
   rescue => e
     Rails.error.report(e)
-    9999
+    TASK_SIZE_UNAVAILABLE
   end
 
   def pending_task(task_name)

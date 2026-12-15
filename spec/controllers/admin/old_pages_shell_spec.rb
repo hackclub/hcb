@@ -164,8 +164,20 @@ RSpec.describe UsersController, type: :controller do
       expect(user_forms(doc, user).map(&:second)).to include(update_admin_transfer_limit_user_path(user))
     end
 
-    it "renders your own admin settings in the admin shell, with the pretend toggle" do
+    it "renders just its frame, with the actions and a red Impersonate, for the admin popover" do
+      request.headers["Turbo-Frame"] = "user_admin_#{user.id}"
 
+      get :edit_admin, params: { id: user.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(admin_shell?).to be(false)
+      frame = page.at_css("turbo-frame#user_admin_#{user.id}")
+      expect(frame).to be_present
+      expect(frame.at_css("a.btn[href='#{impersonate_user_path(user.id)}']")).to be_present
+      expect(frame.at_css("input[name='user[locked]']")).to be_present
+    end
+
+    it "renders your own admin settings in the admin shell, with the pretend toggle" do
       get :edit_admin, params: { id: admin.id }
 
       expect(response).to have_http_status(:ok)
@@ -187,7 +199,6 @@ RSpec.describe UsersController, type: :controller do
     end
 
     it "keeps the other settings pages out of the admin shell" do
-
       get :edit, params: { id: user.id }
 
       expect(response).to have_http_status(:ok)
@@ -326,7 +337,6 @@ RSpec.describe AdminController, type: :controller do
 
   describe "#fee_revenues" do
     it "shows the uncharged balance as a header action" do
-
       get :fee_revenues
 
       expect(page.at_css("#main > div:first-child .badge").text).to include("Uncharged fee balance")

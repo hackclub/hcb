@@ -9,7 +9,7 @@ module AdminHelper
   def admin_extra_tool_sections
     [
       {
-        title: "Airtable and external tools", icon: "external", cards: [
+        title: "Airtable and external tools", pinned_label: "Airtable", icon: "external", cards: [
           { name: "Applications (Airtable)", path: link_to_airtable_task(:bank_applications), async_badge: :pending_bank_applications_airtable },
           { name: "Disputes", path: link_to_airtable_task(:disputed_transactions), async_badge: :pending_disputed_transactions_airtable },
           { name: "Feedback", path: link_to_airtable_task(:feedback), async_badge: :pending_feedback_airtable },
@@ -48,8 +48,9 @@ module AdminHelper
   # Everything that can be pinned to the admin homepage, by pin id: the
   # sidebar's links, then the tools that aren't in the sidebar.
   def admin_pinnable_cards(nav = Admin::Nav.new(page_title: nil))
-    # Section links have no icon of their own, so pinned tiles show their section's.
-    section_icons = nav.sections.flat_map { |section| section.items.map { |item| [item, section.icon] } }.to_h
+    # Pinned tiles name the sidebar section a link sits in, so links from
+    # different places stay distinguishable.
+    section_names = nav.sections.flat_map { |section| section.items.map { |item| [item, section.name] } }.to_h
 
     sidebar = nav.pinnable_items.map do |item|
       badge = if item.task_count?
@@ -60,10 +61,14 @@ module AdminHelper
                 {}
               end
 
-      { id: item.pin_id, name: item.name, path: item.path, icon: item.icon || section_icons[item], **badge }
+      { id: item.pin_id, name: item.name, path: item.path, section: section_names.fetch(item, "Resources"), **badge }
     end
 
-    (sidebar + admin_extra_tool_sections.flat_map { |section| section[:cards] }).index_by { |card| card[:id] }
+    tools = admin_extra_tool_sections.flat_map do |section|
+      section[:cards].map { |card| card.merge(section: section[:pinned_label] || section[:title]) }
+    end
+
+    (sidebar + tools).index_by { |card| card[:id] }
   end
 
   # The pinned ids, which the admin-pins controller mirrors from localStorage

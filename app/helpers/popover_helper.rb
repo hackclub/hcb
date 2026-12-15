@@ -187,6 +187,27 @@ module PopoverHelper
     public_send(screen[:path], record.is_a?(::Invoice) ? record.id : record)
   end
 
+  # A user's admin settings, from admin tables. Its two columns get the wide
+  # popover.
+  def user_admin_popover_data(user)
+    return {} unless user && admin_popovers_enabled?
+
+    path = admin_user_path(user)
+    popover_data(
+      title: user.name,
+      subtitle: user.email,
+      src: path,
+      frame_id: user_admin_frame_id(user),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  def user_admin_frame_id(user)
+    "user_admin_#{user.id}"
+  end
+
   def recurring_donation_popover_data(recurring_donation)
     path = recurring_donation_path(recurring_donation.url_hash)
     popover_data(

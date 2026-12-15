@@ -51,11 +51,11 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     expect(sidebar_pin("card-pending-ledger")["aria-pressed"]).to eq("true")
     expect(page).to have_css("#{pinned_grid} #pinned-card-pending-ledger")
 
-    sidebar_pin("card-feature-flags").click
+    sidebar_pin("card-flipper").click
     open_sidebar_section("Old tools")
     sidebar_pin("card-pvsa").click # a tool outside the sidebar's nav
     expect(page).to have_css("#{pinned_grid} #pinned-card-pvsa")
-    expect(pinned_card_ids).to eq(%w[card-pending-ledger card-feature-flags card-pvsa])
+    expect(pinned_card_ids).to eq(%w[card-pending-ledger card-flipper card-pvsa])
 
     # Unpinning from the homepage updates the sidebar too
     unpin_tile("card-pending-ledger")
@@ -64,8 +64,8 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
 
     # Pins are kept across pages, and the sidebar shows them anywhere
     visit events_admin_index_path
-    expect(sidebar_pin("card-feature-flags")["aria-pressed"]).to eq("true")
-    sidebar_pin("card-feature-flags").click
+    expect(sidebar_pin("card-flipper")["aria-pressed"]).to eq("true")
+    sidebar_pin("card-flipper").click
 
     visit admin_index_path
     expect(page).to have_css("#{pinned_grid} #pinned-card-pvsa")
@@ -112,7 +112,7 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     # Alpine's $persist stored pins under this key, JSON-encoded.
     page.execute_script(<<~JS)
       localStorage.setItem("_x_pinned_cards", JSON.stringify([
-        { id: "card-flipper", old_grid_id: "other-grid" },
+        { id: "card-common-docs", old_grid_id: "other-grid" },
         { id: "card-ledger", old_grid_id: "task-grid" },
         { id: "card-removed-since", old_grid_id: "other-grid" },
       ]))
@@ -120,13 +120,57 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     refresh
 
     expect(page).to have_css("#{pinned_grid} #pinned-card-ledger")
-    expect(pinned_card_ids).to eq(%w[card-feature-flags card-ledger])
-    expect(sidebar_pin("card-feature-flags")["aria-pressed"]).to eq("true")
+    expect(pinned_card_ids).to eq(%w[card-common-documents card-ledger])
+    expect(sidebar_pin("card-common-documents")["aria-pressed"]).to eq("true")
+  end
+
+  it "moves pins on renamed sidebar links over" do
+    visit admin_index_path
+    page.execute_script(%(localStorage.setItem("_x_pinned_cards", JSON.stringify([{ id: "card-feature-flags" }]))))
+    refresh
+
+    expect(page).to have_css("#{pinned_grid} #pinned-card-flipper")
+    expect(sidebar_pin("card-flipper")["aria-pressed"]).to eq("true")
   end
 
   it "no longer shows admin tools on the user home page" do
     visit root_path
     expect(page).to have_no_css("[data-admin-pins-target]", visible: :all)
     expect(page).to have_no_css("turbo-frame#admin_tools", visible: :all)
+  end
+
+  describe "in the user sidebar" do
+    def pin_on_admin_homepage
+      visit admin_index_path
+      page.execute_script(%(localStorage.setItem("_x_pinned_cards", JSON.stringify([{ id: "card-pending-ledger" }, { id: "card-flipper" }]))))
+      refresh # the controller mirrors the pins into the cookie
+      expect(page).to have_css("#{pinned_grid} #pinned-card-flipper")
+    end
+
+    it "lists the pinned pages under Admin, in its admin box" do
+      pin_on_admin_homepage
+
+      visit root_path
+      expect(all("nav.dock a[data-admin-pin]").map { |link| link["data-admin-pin"] }).to eq(%w[card-pending-ledger card-flipper])
+      # One admin box holds the Admin link and its pins
+      expect(page).to have_css("nav.dock .admin-tools > a[href='#{home_admin_index_path}'] ~ a[data-admin-pin]")
+      expect(page).to have_css("nav.dock .admin-tools", count: 1)
+      expect(page).to have_link("Pending Ledger", href: pending_ledger_admin_index_path)
+    end
+
+    it "keeps the box on the Admin link alone without pins" do
+      visit root_path
+      expect(page).to have_css("nav.dock a.admin-tools")
+      expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
+    end
+
+    it "hides them from someone who is no longer an auditor" do
+      pin_on_admin_homepage
+      user.update!(access_level: :user)
+
+      visit root_path
+      expect(page).to have_css("nav.dock")
+      expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
+    end
   end
 end

@@ -10,7 +10,7 @@ RSpec.describe AdminController, type: :controller do
   let!(:admin) { create(:user, :make_admin) }
   before { create_session(admin, verified: true) }
 
-  # Exactly what the redesigned form submits.
+  # Exactly what the form submits.
   def form_params(**overrides)
     {
       name: "Scrapyard Vermont",

@@ -38,7 +38,7 @@ RSpec.describe "Searching the admin sidebar", type: :system do
     expect(page).to have_no_text("Organizations & People")
 
     # Matching a section name keeps its links.
-    search.fill_in(with: "spending")
+    search.fill_in(with: "expenses")
     expect(visible_links).to include("ACH Transfers", "Checks", "Payments")
 
     search.fill_in(with: "zzz")
