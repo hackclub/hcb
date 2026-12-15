@@ -27,6 +27,7 @@
   <section class="first-hero">
     <div class="mk-container">
       <div>
+        <div class="first-hero__alumni">Built by FIRST alumni</div>
         <h1>Fund your FIRST Robotics season.</h1>
         <p>FRC, FTC, and FLL teams use HCB to accept tax-deductible donations, invoice sponsors, and buy parts with team debit cards. Hack Club handles the bookkeeping and tax filings.</p>
         <%= link_to "Apply for HCB", apply_path(ref: params[:ref]), class: "marketing-btn" %>
@@ -53,12 +54,15 @@
   </section>
 
   <%= render "marketing/first_features" %>
+  <%= render "marketing/first_dashboard" %>
 
   <div class="mk-container first-guide">
     <nav aria-label="On this page" data-controller="guide-index" data-action="scroll@window->guide-index#update resize@window->guide-index#update hashchange@window->guide-index#revealAnswer">
       <a href="#sponsors">Fiscal sponsorship</a>
+      <a href="#fundraising">Fundraising</a>
       <a href="#spending">Team spending</a>
-      <a href="#reporting">Sponsor reports</a>
+      <a href="#mobile">HCB Mobile</a>
+      <a href="#reporting">Teams on HCB</a>
       <a href="#questions">Common questions</a>
       <a href="#talk-to-us">Contact</a>
     </nav>
@@ -82,6 +86,19 @@
         </figure>
       </section>
 
+      <section id="fundraising" class="first-showcase">
+        <div>
+          <h2>Turn your pit banner into a fundraiser</h2>
+          <p>Add your team photo, tell supporters what you’re building, and set a fundraising goal. HCB gives you a link and a QR code to print on your banner.</p>
+          <p>Visitors can make a one-time gift or give monthly. HCB tracks your progress and emails tax receipts.</p>
+          <a class="first-showcase__qr" href="https://hcb.hackclub.com/donations/start/the-panther-project">
+            <%= image_tag "marketing/first/panther-qr.png", width: 90, height: 90, alt: "" %>
+            <span>Open The Panther Project’s donation page&nbsp;&rarr;</span>
+          </a>
+        </div>
+        <%= image_tag "marketing/first/panther-fundraiser.jpg", class: "first-showcase__fundraiser", alt: "The Panther Project’s HCB donation page with a team photo, $25,000 goal, and monthly giving option", width: 760, height: 1125, loading: "lazy" %>
+      </section>
+
       <section id="spending">
         <h2>Give students a budget they can spend</h2>
         <p>Set a $300 allowance for the mechanical lead and $150 for the programming lead. Both can order what they need from the team balance without a parent fronting the money.</p>
@@ -99,14 +116,38 @@
         </figure>
       </section>
 
+      <section id="mobile" class="first-showcase">
+        <div>
+          <h2>Take HCB to competition</h2>
+          <p>Check the team balance from the stands. On a hardware store run, snap a photo of the receipt and attach it to the purchase before you leave.</p>
+          <p>If a card goes missing in the pit, freeze it from your phone. When it turns up in the toolbox, unfreeze it.</p>
+          <div class="first-showcase__stores">
+            <a href="https://apps.apple.com/us/app/hcb-by-hack-club/id6465424810">App Store &rarr;</a>
+            <a href="https://play.google.com/store/apps/details?id=com.hackclub.hcb">Google Play &rarr;</a>
+          </div>
+        </div>
+        <%# Original HCB Mobile App Store screenshots. %>
+        <div class="first-showcase__phones">
+          <div><%= image_tag "marketing/first/mobile-balance.jpg", alt: "Balance and recent transactions in HCB Mobile", loading: "lazy" %></div>
+          <div><%= image_tag "marketing/first/mobile-receipt.jpg", alt: "A card purchase with its attached receipt in HCB Mobile", loading: "lazy" %></div>
+        </div>
+      </section>
+
       <section id="reporting">
-        <h2>Show sponsors what they helped build</h2>
+        <h2>See how FIRST teams spend their funds</h2>
+        <p>These teams turned on Transparency Mode so sponsors and families can follow along. Open a team’s dashboard to explore its finances without signing in.</p>
+        <div class="first-public-teams">
+          <% first_robotics_teams.first(3).each do |team| %>
+            <a href="https://hcb.hackclub.com/<%= team[:slug] %>">
+              <%= image_tag "marketing/first/#{team[:logo]}", width: 40, height: 40, alt: "", loading: "lazy" %>
+              <span><%= team[:name] %> <small><%= team[:number] %></small></span>
+              <span aria-hidden="true">&rarr;</span>
+            </a>
+          <% end %>
+        </div>
+        <h3>Show sponsors what they helped build</h3>
         <p>Tag purchases by sponsor or subsystem and attach a photo of each receipt. When a sponsor asks what their $500 paid for, filter by their tag to pull up the motor controllers, belts, and bearings.</p>
-        <aside>
-          <strong>The Prototypes · FRC 2854</strong>
-          <p>The Prototypes have raised <strong>over $68,000</strong> on HCB. They turned on Transparency Mode so anyone can follow the money, from workplace donations to storage bills.</p>
-          <a href="https://hcb.hackclub.com/prototypes">Explore The Prototypes’ transactions &rarr;</a>
-        </aside>
+        <p><a href="https://hcb.hackclub.com/prototypes">The Prototypes (FRC 2854)</a> have raised over $68,000 on HCB. Their dashboard shows everything from workplace donations to storage bills.</p>
       </section>
 
       <section id="questions">
@@ -183,7 +224,8 @@
       </section>
 
       <section id="talk-to-us">
-        <h2>Ready to fund your team?</h2>
+        <h2>Talk to the people behind HCB</h2>
+        <p>FIRST alumni helped build HCB. Whether you’re applying for your first grant or sorting out a payment before regionals, our team responds within 24 hours on weekdays.</p>
         <p>Have a grant deadline coming up? Email <%= mail_to "hcb@hackclub.com" %> with the sponsor’s requirements. You can also share the <a href="https://cdn.hackclub.com/019db175-6a20-7153-87bb-6f1e5de96a83/Hack_Club_Bank_for_FIRST_Teams.pdf">team overview (PDF)</a> with your coach.</p>
         <%= link_to "Apply for HCB", apply_path(ref: params[:ref]), class: "marketing-btn" %>
       </section>

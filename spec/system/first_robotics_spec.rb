@@ -37,6 +37,19 @@ RSpec.describe "FIRST Robotics landing page", type: :system do
     current_window.resize_to(*original_size)
   end
 
+  it "walks through a real team's balance, transactions and spending" do
+    visit first_robotics_path
+
+    within(".first-dashboard") do
+      expect(page).to have_css("img[alt*='balance chart']")
+      find("label", text: "Transactions").click
+      expect(page).to have_css("img[alt*='transaction history']")
+      find("label", text: "Spending").click
+      expect(page).to have_css("img[alt*='spending charts']")
+      expect(page).to have_no_css("img[alt*='balance chart']")
+    end
+  end
+
   it "calculates a fundraising goal that covers the fee on incoming funds" do
     visit first_robotics_path
 
