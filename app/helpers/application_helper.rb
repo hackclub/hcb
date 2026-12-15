@@ -4,8 +4,12 @@ module ApplicationHelper
   include ActionView::Helpers
   include LocalTimeHelper
 
+  include ActivitiesHelper
+  include AdminReviewHelper
+  include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
   include EmburseCardsHelper
@@ -241,19 +245,6 @@ module ApplicationHelper
     phone_to "+18442372290", "+1 (844) 237 2290", class: "nowrap"
   end
 
-  def format_date(date)
-    if date.nil?
-      Rails.error.unexpected "Hey! date is nil here"
-      return nil
-    end
-
-    local_time(date, "%b %e, %Y")
-  end
-
-  def format_datetime(datetime)
-    local_time(datetime, "%b %e, %Y, %l:%M %p")
-  end
-
   def home_action_size
     @home_size.to_i > 48 ? 36 : 28
   end
@@ -401,6 +392,24 @@ module ApplicationHelper
 
     # The link is safe, render it like normal
     capture { link_to(name, uri.to_s, *options) }
+  end
+
+  # Sanitizes a URL that we've stored (or that a third party handed us) before
+  # it's used as an `href`. Returns nil for anything that isn't a plain http(s)
+  # URL, so a stored `javascript:` link can never make it into the page.
+  #
+  # Prefer `ugc_link_to` when you're linking user-generated content; this is for
+  # the block form of `link_to`, which `ugc_link_to` doesn't support.
+  def external_url(url)
+    uri = begin
+      URI.parse(url.to_s)
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    return nil unless uri&.scheme&.downcase&.in?(%w[http https]) && uri.host.present?
+
+    ERB::Util.html_escape(uri.to_s)
   end
 
   def dropdown_button(button_class: "bg-success", template: ->(value) { value }, **options)

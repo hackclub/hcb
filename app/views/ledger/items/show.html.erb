@@ -29,7 +29,7 @@
           Date
         </strong>
         <span>
-          <%= @item.datetime.strftime("%b %e, %Y") %>
+          <%= format_date @item.datetime %>
         </span>
       </div>
       <% if @item.hcb_code.present? %>
@@ -85,6 +85,10 @@
   <%= render partial: "ledger/items/transactions", locals: { ledger_item: @item } %>
 
   <%= render partial: "ledger/items/linked_object", locals: { ledger_item: @item } %>
+
+  <div class="flex justify-end align-middle flex-wrap hcb_code_actions" style="gap: 12px">
+    <%= render partial: "ledger/items/pin_button", locals: { ledger_item: @item } %>
+  </div>
 
   <% if @item.accepts_receipts? %>
     <h3 class="section-title">Receipts</h3>

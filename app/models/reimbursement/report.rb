@@ -334,6 +334,13 @@ module Reimbursement
       return "New comment on #{self.name}."
     end
 
+    # The expenses as the report's page lists them, with what each card renders already loaded.
+    def expenses_for_display
+      @expenses_for_display ||= Reimbursement::Expense.preload_receipts_for_display(
+        expenses.order(created_at: :asc).includes(:approved_by, :event).to_a
+      )
+    end
+
     def initial_draft?
       draft? && submitted_at.nil?
     end

@@ -85,6 +85,7 @@ class Receipt < ApplicationRecord
   end
 
   validates :file, attached: true, content_type: /(\Aimage\/.*\z|application\/pdf|text\/csv)/
+  validate :csv_uploaded_by_auditor, on: :create
   MAX_FILE_SIZE = 50.megabytes
   validates :file, size: { less_than_or_equal_to: MAX_FILE_SIZE }, if: -> { attachment_changes["file"].present? }
   validates :file, content_type: "application/pdf", if: :lost_receipt_statement?
@@ -128,12 +129,11 @@ class Receipt < ApplicationRecord
   SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS = %w[quick_expense email_receipt_bin].freeze
 
   after_create_commit do
-    # Queue async job to extract text from newly upload receipt
-    # and to suggest pairings
+    # Queue async job to suggest pairings for the newly uploaded receipt. It
+    # extracts the receipt's text itself, so extraction isn't queued separately
+    # (see https://github.com/hackclub/hcb/issues/7123).
     unless Receipt::SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS.include?(upload_method.to_s) || lost_receipt_statement?
       # certain interfaces run suggestions synchronously
-      # Receipt::ExtractTextualContentJob.perform_later(self)
-      # see https://github.com/hackclub/hcb/issues/7123
       Receipt::SuggestPairingsJob.perform_later(self)
     end
   end
@@ -170,7 +170,8 @@ class Receipt < ApplicationRecord
     payment_page: 23,
     contractor_invoice: 24,
     payment_page_drag_and_drop: 25,
-    lost_receipt_statement: 26
+    lost_receipt_statement: 26,
+    mcp: 27
   }
 
   enum :textual_content_source, {
@@ -182,6 +183,12 @@ class Receipt < ApplicationRecord
 
   def url
     Rails.application.routes.url_helpers.rails_blob_url(file)
+  end
+
+  # Whether an AI-suggested pairing put it on its transaction. Uses the
+  # pairings when they're already loaded, so a list of receipts needn't query for each.
+  def matched_with_ai?
+    suggested_pairings.loaded? ? suggested_pairings.any?(&:accepted?) : suggested_pairings.accepted.any?
   end
 
   # Memoized because views call this several times per receipt, and each call
@@ -289,6 +296,13 @@ class Receipt < ApplicationRecord
   end
 
   private
+
+  def csv_uploaded_by_auditor
+    return unless file.attached? && file.content_type == "text/csv"
+    return if duplicate? || user&.auditor?
+
+    errors.add(:file, "cannot be a CSV.")
+  end
 
   def previous_receiptable
     return unless saved_change_to_receiptable_id? || saved_change_to_receiptable_type?

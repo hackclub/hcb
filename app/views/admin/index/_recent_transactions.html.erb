@@ -1,0 +1,29 @@
+<%# locals: (title:, transactions:, see_all_path:) %>
+<%# The latest transactions across HCB in one direction (revenue or expenses). %>
+<div class="card p-0 flex flex-col">
+  <div class="flex items-center gap-2 p-4 pb-2">
+    <h3 class="m-0 flex-1"><%= title %></h3>
+    <%= link_to see_all_path, class: "flex items-center shrink-0 no-underline muted" do %>
+      See all
+      <%= inline_icon "view-forward" %>
+    <% end %>
+  </div>
+
+  <% if transactions.any? %>
+    <ul class="list-reset my-0 px-2 pb-2">
+      <% transactions.each do |ct| %>
+        <li>
+          <%= link_to transaction_path(ct), data: admin_popover_data_for(ct), class: "link-reset flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5" do %>
+            <span class="flex-1 min-w-0 flex flex-col">
+              <span class="truncate font-medium"><%= ct.memo %></span>
+              <span class="truncate text-xs muted"><%= safe_join([ct.event&.name, format_date(ct.date, tooltip: nil)].compact, " · ") %></span>
+            </span>
+            <span class="shrink-0 tabular-nums <%= ct.amount_cents.positive? ? "success" : "" %>"><%= render_money ct.amount_cents %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted px-4 pb-4 pt-2 my-0">Nothing yet</p>
+  <% end %>
+</div>
