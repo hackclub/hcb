@@ -1,0 +1,20 @@
+<%# locals: (card:) %>
+<%# A row in the admin homepage's Pinned card: the link's name, the sidebar section it's in, and its count. The pin replaces the badge on hover or focus, to unpin. %>
+<% badge = admin_pinned_tile_badge(card) %>
+<div id="pinned-<%= card[:id] %>" class="group">
+  <%= link_to card[:path], class: "link-reset flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:text-inherit focus-visible:text-inherit hover:bg-black/5 dark:hover:bg-white/5 focus-visible:bg-black/5 dark:focus-visible:bg-white/5" do %>
+    <span class="flex-1 min-w-0 flex flex-col">
+      <span class="truncate font-medium"><%= card[:name] %></span>
+      <span class="truncate text-xs muted"><%= card[:section] %></span>
+    </span>
+    <%# The pin takes the badge's place, so it needs no space of its own. %>
+    <span class="relative shrink-0 flex items-center justify-end min-w-5 h-6">
+      <% if badge %>
+        <span class="flex transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"><%= badge %></span>
+      <% end %>
+      <span class="absolute right-0 top-1/2 -translate-y-1/2 flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <%= admin_pin_icon card[:id], size: 20 %>
+      </span>
+    </span>
+  <% end %>
+</div>
