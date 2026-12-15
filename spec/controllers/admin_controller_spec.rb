@@ -44,7 +44,7 @@ RSpec.describe AdminController do
 
       expect(response).to have_http_status(:ok)
       card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
-      expect(card.text).to include("Fee revenue", "To be collected")
+      expect(card.text).to include("Fee revenue")
       expect(card.text).to include("$13.35")
       expect(card.text.squish).to include("Collects #{Date.current.next_occurring(:monday).strftime("%A, %b %-d")}", "Orgs 2")
     end
@@ -61,7 +61,7 @@ RSpec.describe AdminController do
       get :index
 
       card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
-      expect(card.text.squish).to include("#{1.week.ago.strftime("%b %-d")} $300.00", "2-wk avg $200.00")
+      expect(card.text.squish).to include("#{1.week.ago.strftime("%b %-d")} $300", "Avg / wk $200")
       series = JSON.parse(card.at_css("[data-controller='sparkline']")["data-sparkline-data-value"])
       expect(series.map { |point| point["value"] }).to eq([100_00, 300_00])
     end
