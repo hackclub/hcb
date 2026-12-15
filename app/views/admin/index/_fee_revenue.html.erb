@@ -1,10 +1,9 @@
-<%# locals: (amount_cents:, week_start:, last_fee_revenue:) %>
-<%# Fees created so far this week, before the payments and waivers the weekly charge nets out. %>
+<%# locals: (amount_cents:, charge_on:, last_fee_revenue:) %>
 <div id="fee-revenue-this-week" class="card flex flex-wrap items-center gap-x-6 gap-y-2">
   <div class="flex-1 min-w-0">
     <h3 class="m-0">Fee revenue this week</h3>
     <p class="muted text-sm my-0">
-      Fees accrued since <%= week_start.strftime("%A, %B %-d") %><% if last_fee_revenue&.amount_cents %>
+      Collected by the weekly charge on <%= charge_on.strftime("%A, %B %-d") %><% if last_fee_revenue&.amount_cents %>
         · Last weekly charge: <%= render_money last_fee_revenue.amount_cents %>
       <% end %>
     </p>

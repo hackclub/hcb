@@ -29,17 +29,16 @@ RSpec.describe AdminController do
   describe "#index" do
     render_views
 
-    it "shows the fees accrued this week in the admin redesign" do
+    it "shows what the next weekly charge collects in the admin redesign" do
       admin = create(:user, :make_admin)
       Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
 
       create(:fee, amount_cents_as_decimal: 1234.5)
       create(:fee, amount_cents_as_decimal: 100)
-      # Accrued in an earlier week, though touched since.
-      create(:fee, amount_cents_as_decimal: 999_00).update_columns(created_at: 2.weeks.ago)
-      expected = Fee.where(created_at: Time.current.beginning_of_week..).sum(:amount_cents_as_decimal).ceil
-      expect(expected).to eq(1335)
+      # Already paid, so nothing is left to collect.
+      paid = create(:fee, amount_cents_as_decimal: 999_00).event
+      create(:canonical_event_mapping, event: paid, canonical_transaction: create(:canonical_transaction, amount_cents: -999_00), fee: create(:fee, reason: :hack_club_fee, amount_cents_as_decimal: 0))
 
       get :index
 

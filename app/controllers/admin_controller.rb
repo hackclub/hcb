@@ -29,13 +29,11 @@ class AdminController < Admin::BaseController
       CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
     end
 
-    # Fees created since Monday; the weekly charge also nets out payments and waivers.
-    # `created_at` isn't indexed but `updated_at` is, and is never the earlier, so it narrows the scan.
-    week_start = Time.current.beginning_of_week
-    @fee_revenue_this_week = Rails.cache.fetch("admin/index/fee_revenue_this_week/#{week_start.to_date}", expires_in: 10.minutes) do
-      Fee.where(updated_at: week_start.., created_at: week_start..).sum(:amount_cents_as_decimal).ceil
+    # What the next weekly charge collects: each organization's fee balance, as `BankFeeService::Create` charges it.
+    @upcoming_fee_revenue = Rails.cache.fetch("admin/index/upcoming_fee_revenue", expires_in: 10.minutes) do
+      Event.where(id: Event.event_ids_with_pending_fees.map { |row| row["event_id"] }).find_each.sum(&:fee_balance_v2_cents)
     end
-    @fee_revenue_week_start = week_start.to_date
+    @next_fee_charge_on = Date.current.next_occurring(:monday)
     @last_fee_revenue = FeeRevenue.order(:id).last
 
     # Ordered by id rather than created_at, which isn't indexed on this table.
