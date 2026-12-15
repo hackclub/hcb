@@ -654,7 +654,7 @@
 
 @media (max-width: 599.98px) {
   .app-begin__header {
-    padding-block: 1rem;
+    padding-block: 0.75rem;
     font-size: 0.875rem;
   }
 
@@ -663,16 +663,16 @@
   }
 
   .app-begin__pitch {
-    padding: 0.875rem 0 7.5rem;
+    padding: 0.5rem 0 6.5rem;
 
     p {
       font-size: 1rem;
       line-height: 1.45;
-      margin-top: 1.1rem;
+      margin-top: 0.75rem;
     }
 
     &::after {
-      height: 10rem;
+      height: 9rem;
       background-position: 12% bottom;
     }
   }
@@ -691,8 +691,8 @@
   }
 
   .app-begin__eligibility {
-    margin-block: 1rem;
-    padding-bottom: 1rem;
+    margin-block: 0.75rem;
+    padding-bottom: 0.75rem;
   }
 
   .app-begin__options label {
@@ -703,7 +703,7 @@
   }
 
   .app-begin__form {
-    padding-bottom: 1.25rem;
+    padding-bottom: 1rem;
   }
 
   .app-begin__submit {
@@ -713,7 +713,7 @@
   }
 
   .app-begin__contact summary {
-    padding-block: 0.875rem;
+    padding-block: 0.625rem;
   }
 
   .app-begin__logos {
