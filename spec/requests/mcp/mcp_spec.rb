@@ -230,7 +230,7 @@ RSpec.describe "MCP server", type: :request do
       result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id, filename: "receipt.png", file_base64: })
 
       expect(result["isError"]).to be_falsey
-      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "api")
+      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
       expect(Receipt.sole.file.content_type).to eq("image/png")
       expect(result.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.public_id)
     end
