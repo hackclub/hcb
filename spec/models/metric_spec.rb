@@ -3,6 +3,16 @@
 require "rails_helper"
 
 RSpec.describe Metric do
+  describe ".queue_for_later_from" do
+    it "populates this year's metric for the subject in the background" do
+      user = create(:user)
+      metric = Metric::User::TotalSpent.create!(subject: user, year: Metric.year)
+
+      expect { Metric::User::TotalSpent.queue_for_later_from(user) }
+        .to have_enqueued_job(Metric::PopulateJob).on_queue("metrics").with(metric)
+    end
+  end
+
   describe "#sum_by_geocoded_location" do
     let(:metric) { Metric::User::SpendingByLocation.new }
 
