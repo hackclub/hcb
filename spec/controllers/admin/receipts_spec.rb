@@ -50,6 +50,29 @@ RSpec.describe AdminController, type: :controller do
       end
     end
 
+    it "opens the uploader and an attached ledger item in popovers in the sidebar layout" do
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      ledger_item = create(:canonical_transaction, memo: "COFFEE SHOP").local_hcb_code.reload.ledger_item
+      coffee.update!(receiptable: ledger_item)
+
+      get :receipts
+
+      page = Nokogiri::HTML(response.body)
+      uploader = page.at_css("a[href='#{admin_user_path(admin)}'][data-popover-src]")
+      expect(uploader["data-popover-frame-id"]).to eq("user_admin_#{admin.id}")
+      attached = page.at_css("a[href='#{ledger_item_path(ledger_item)}']")
+      expect(attached["data-popover-frame-id"]).to eq(ledger_item.public_id)
+    end
+
+    # A user's admin settings only render as a popover frame in the redesign.
+    it "links the uploader without a popover in the old layout" do
+      get :receipts
+
+      uploader = Nokogiri::HTML(response.body).at_css("tbody a[href='#{admin_user_path(admin)}']")
+      expect(uploader).to be_present
+      expect(uploader["data-popover-src"]).to be_nil
+    end
+
     it "treats LIKE wildcards in the search literally" do
       get :receipts, params: { q: "%" }
 
