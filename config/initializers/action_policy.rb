@@ -8,7 +8,10 @@ ActionPolicy.enforce_predicate_rules_naming = true
 # Skip Pundit's `policy_class` hook, and let STI subclasses use their parent's
 # policy.
 sti_parent_lookup = lambda do |record, namespace: nil, strict_namespace: false, **|
-  klass = record.is_a?(Module) ? record : record.class
+  klass = if record.is_a?(ActiveRecord::Relation) then record.model
+          elsif record.is_a?(Module) then record
+          else record.class
+          end
   next unless klass.is_a?(Class) && klass < ActiveRecord::Base
 
   parents = klass.ancestors.grep(Class).drop(1).take_while { it != ApplicationRecord }
