@@ -11,7 +11,6 @@
   --action: #d82946;
   --accent: var(--action);
   --check: #188563;
-  --highlight: #{rgba($yellow, 0.65)};
   --active: #fff5f6;
   --tint: #f6f9fc;
   --gutter: clamp(16px, 5vw, 24px);
@@ -29,7 +28,6 @@
     --radio: #99afc7;
     --accent: #ff8295;
     --check: #52d6ad;
-    --highlight: #{rgba($yellow, 0.3)};
     --active: #392c41;
     --tint: #1e334e;
   }
@@ -134,20 +132,7 @@
     text-wrap: balance;
 
     span {
-      isolation: isolate;
-      position: relative;
-      white-space: nowrap;
-
-      &::before {
-        content: '';
-        position: absolute;
-        z-index: -1;
-        inset: 50% -0.04em auto -0.06em;
-        height: 0.68em;
-        transform: translateY(-44%) rotate(-1deg) skewX(-4deg);
-        border-radius: 0.05em 0.08em 0.04em 0.07em;
-        background: var(--highlight);
-      }
+      color: var(--accent);
     }
   }
 
@@ -403,17 +388,29 @@
 .app-begin__contact {
   margin-inline: calc(-1 * var(--pad));
   inline-size: auto;
-  padding-inline: var(--pad);
   border-top: 1px solid var(--line);
   background: var(--tint);
   border-radius: 0 0 var(--radius) var(--radius);
   font-size: 0.875rem;
 
+  &:not([open]) summary {
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
   summary {
-    padding-block: 1rem;
+    padding: 1rem var(--pad);
+    cursor: pointer;
     text-wrap: balance;
     color: var(--ink);
     font-weight: 500;
+
+    &:hover {
+      background: color-mix(in srgb, var(--line) 50%, var(--tint));
+    }
+
+    &:focus-visible {
+      @include focus-ring(inset);
+    }
 
     svg:first-child {
       color: #de820d;
@@ -426,7 +423,7 @@
   }
 
   p {
-    padding-bottom: 1.25rem;
+    padding: 0 var(--pad) 1.25rem;
   }
 }
 
@@ -442,10 +439,6 @@
 
     &::-webkit-details-marker {
       display: none;
-    }
-
-    &:hover {
-      color: var(--accent);
     }
   }
 
@@ -475,6 +468,10 @@
     width: fit-content;
     color: var(--ink);
     font-size: 1rem;
+
+    &:hover {
+      color: var(--accent);
+    }
   }
 
   .app-begin__raised {
