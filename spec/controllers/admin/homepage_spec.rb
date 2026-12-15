@@ -14,7 +14,7 @@ RSpec.describe AdminController, type: :controller do
     item = create(:ledger_item)
     Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
     # After mapping, which refreshes the item's cached columns.
-    item.update_columns(amount_cents:, memo:, datetime:, linked_object_type:, status: "settled")
+    item.update_columns(amount_cents:, memo:, datetime:, linked_object_type:, status: "settled", ct_count: 1)
     item
   end
 

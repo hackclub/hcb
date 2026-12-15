@@ -7,7 +7,7 @@ RSpec.describe Ledger::DailyTotals do
     item = create(:ledger_item)
     Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
     # After mapping, which refreshes the item's cached columns.
-    item.update_columns(amount_cents:, datetime: date.to_time(:utc) + 12.hours, status:, linked_object_type:)
+    item.update_columns(amount_cents:, datetime: date.to_time(:utc) + 12.hours, status:, linked_object_type:, ct_count: 1)
     item
   end
 

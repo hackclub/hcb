@@ -27,7 +27,7 @@ class AdminController < Admin::BaseController
     # All-time volume, as the old admin tools page showed. Cached since it sums
     # the whole table.
     @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
-      Ledger::Item.included_in_stats.settled.sum("abs(ledger_items.amount_cents)")
+      Ledger::Query.new({ status: "settled" }).execute(ledgers: Ledger::Stats.ledgers).unscope(:order).sum("ABS(ledger_items.amount_cents)")
     end
 
     # What the next weekly charge collects: each organization's fee balance, as
@@ -46,14 +46,9 @@ class AdminController < Admin::BaseController
     recent = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(RECENT_ACTIVITY_LIMIT * 4)
     @activities = helpers.renderable_activities(recent).first(RECENT_ACTIVITY_LIMIT)
 
-    # The latest money in and out across HCB, as the sparklines count it:
-    # settled ledger items, no transfers between organizations, and neither
-    # card refunds nor repayments as revenue.
-    recent_transactions = Ledger::Item.included_in_stats.settled.not_internal_transfer
-                                      .preload(:hcb_code, primary_ledger: [:event, { card_grant: :event }])
-                                      .order(datetime: :desc, id: :desc).limit(HOMEPAGE_LIST_LIMIT)
-    @recent_revenue = recent_transactions.revenue.to_a
-    @recent_expenses = recent_transactions.expense.to_a
+    # The latest money in and out across HCB, as the sparklines count it.
+    @recent_revenue = Ledger::Stats.revenue.limit(HOMEPAGE_LIST_LIMIT).to_a
+    @recent_expenses = Ledger::Stats.expenses.limit(HOMEPAGE_LIST_LIMIT).to_a
 
     # Recently active users, from their own (not impersonated) sessions. Reads
     # more sessions than it shows, as one user often has several.
