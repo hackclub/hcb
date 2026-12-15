@@ -14,7 +14,7 @@
     <nav class="marketing-footer__cols" aria-label="Footer">
       <div>
         <h3>Guides</h3>
-        <%= link_to "For funders", funders_path, aria: { current: ("page" if current_page?(funders_path)) } %>
+        <%= link_to "For funders", funders_path(ref: @ref), aria: { current: ("page" if current_page?(funders_path)) } %>
         <%= link_to "AI safety teams", ai_safety_path(ref: @ref), aria: { current: ("page" if current_page?(ai_safety_path)) } %>
         <%= link_to "AI safety grantmakers", ai_safety_grantmakers_path(ref: @ref), aria: { current: ("page" if current_page?(ai_safety_grantmakers_path)) } %>
       </div>
