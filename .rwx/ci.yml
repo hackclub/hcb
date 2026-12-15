@@ -311,12 +311,21 @@ tasks:
       repository: ${{ init.repository }}
       ref: main
       path: main-checkout
+      # Kept so new-migrations can read main's committed tree.
+      preserve-git-dir: true
 
   - key: new-migrations
     use: [code, main-code]
-    filter: [db/migrate, main-checkout/db/migrate]
+    filter: [db/migrate, main-checkout/.git]
     run: |
-      versions=$(comm -13 <(ls main-checkout/db/migrate | sort) <(ls db/migrate | sort) | sed -E 's#^([0-9]+)_.*#\1#' | sort -r | tr '\n' ' ')
+      test -d db/migrate || { echo "db/migrate is missing" >&2; exit 1; }
+      # Read main's migrations from its committed tree rather than its working
+      # tree: a CLI run's local patch is applied to every clone that resolves to
+      # the patch's base commit, so when a branch sits on main's tip the patch
+      # lands in main-checkout too and the working trees compare equal.
+      main_versions=$(git -C main-checkout ls-tree --name-only HEAD db/migrate/ | sed 's#.*/##' | sort)
+      test -n "$main_versions" || { echo "main-checkout has no db/migrate at HEAD" >&2; exit 1; }
+      versions=$(comm -13 <(printf '%s\n' "$main_versions") <(ls db/migrate | sort) | sed -E 's#^([0-9]+)_.*#\1#' | sort -r | tr '\n' ' ')
       echo "New migrations: ${versions:-none}"
       printf '%s' "${versions:-none}" > "$RWX_VALUES/versions"
     outputs:
