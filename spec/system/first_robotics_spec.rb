@@ -12,6 +12,8 @@ RSpec.describe "FIRST Robotics landing page", type: :system do
     expect(page).to have_no_text("REV Robotics")
     find("label", text: "Donations").click
     expect(page).to have_text("Send us to regionals!")
+    find("label", text: "Tap to Pay").click
+    expect(page).to have_text("Team donation")
     find("label", text: "Reimbursements").click
     expect(page).to have_text("Regional travel")
     expect(page).to have_css("output", text: "$10,000")
@@ -23,7 +25,7 @@ RSpec.describe "FIRST Robotics landing page", type: :system do
     visit first_robotics_path
 
     within(".first-tour") do
-      expect(all("label").map(&:text)).to eq(%w[Cards Invoices Donations Expenses])
+      expect(all("label").map(&:text)).to eq(["Cards", "Invoices", "Donations", "Tap to Pay", "Expenses"])
       expect(page.evaluate_script("Array.from(document.querySelectorAll('.first-tour label'), e => e.offsetTop)").uniq.size).to eq(1)
       height = page.evaluate_script("document.querySelector('.first-tour').offsetHeight")
       find("label", text: "Expenses").click

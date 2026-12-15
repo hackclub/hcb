@@ -553,13 +553,14 @@
 }
 
 .first-tour {
+  $features: card, payment-docs, like, phone, receipt;
   padding-block: clamp(36px, 5vw, 64px);
   border-bottom: 1px solid var(--edge);
 
   &__choices {
     display: grid;
     position: relative;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(length($features), minmax(0, 1fr));
 
     &::after {
       content: '';
@@ -620,7 +621,6 @@
       font-size: 1.125rem;
     }
   }
-  $features: card, payment-docs, like, receipt;
   @each $feature in $features {
     &__choices:has(input[value='#{$feature}']:checked) {
       --offset: #{(index($features, $feature) - 1) * 100%};
@@ -666,6 +666,71 @@
       font-size: 0.8125rem;
       color: var(--copy);
       display: block;
+    }
+  }
+  &__tap {
+    position: relative;
+    width: min(100%, 320px);
+    height: 230px;
+    font-size: 0.875rem;
+    color: white;
+  }
+  &__phone {
+    position: absolute;
+    left: 6%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 144px;
+    height: 100%;
+    background: linear-gradient(155deg, #362631, #17171a 65%);
+    border: 5px solid #09090b;
+    border-radius: 25px;
+    box-shadow: 0 0 0 2px #797980, 0 10px 22px #0003;
+
+    &::before {
+      content: '';
+      width: 46px;
+      height: 12px;
+      margin: 5px 0 16px;
+      border-radius: 10px;
+      background: black;
+    }
+    svg {
+      box-sizing: content-box;
+      padding: 10px;
+      border: 2px solid;
+      border-radius: 50%;
+      color: #ff8394;
+    }
+    strong {
+      font-size: 1.75rem;
+      letter-spacing: -0.04em;
+      margin-top: 8px;
+    }
+    small {
+      margin-top: 8px;
+      color: #c2c2c5;
+    }
+  }
+  &__contactless {
+    position: absolute;
+    top: 14%;
+    right: 1%;
+    width: 51%;
+    aspect-ratio: 1.59;
+    transform: rotate(13deg);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: linear-gradient(125deg, #537cef, #223398);
+    box-shadow: inset 0 1px #ffffff50, 0 8px 20px #0004;
+    font: 0.82rem $mono;
+
+    svg {
+      align-self: end;
     }
   }
   &__card {
@@ -747,7 +812,7 @@
       margin-top: 12px;
     }
   }
-  @media (max-width: 840px) {
+  @media (max-width: 1080px) {
     h2 {
       margin-bottom: 12px;
     }
@@ -761,8 +826,11 @@
       flex-direction: column;
       gap: 4px;
       padding: 10px 0;
-      font-size: clamp(0.7rem, 3.2vw, 0.875rem);
+      font-size: clamp(0.68rem, 3.1vw, 0.875rem);
+      white-space: nowrap;
     }
+  }
+  @media (max-width: 840px) {
     &__panel {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr;

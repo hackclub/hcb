@@ -2,7 +2,8 @@
 <% features = [
      ["card", "Team cards", "Cards", "Put a team card in your build lead’s pocket", "Give teammates virtual cards for online orders or physical cards for hardware store runs. Set individual limits and snap receipts at checkout."],
      ["payment-docs", "Sponsor invoices", "Invoices", "Give sponsors an easy way to pay", "Send a sponsor an invoice in your team’s name. They can pay by card, ACH, or wire. See which sponsors have paid and who still needs a reminder."],
-     ["like", "Donations", "Donations", "Turn a pit visit into a monthly gift", "Collect one-time or monthly gifts with a QR code on your pit banner, or use Tap to Pay on your phone. HCB emails the tax receipts."],
+     ["like", "Donations", "Donations", "Turn a pit visit into a monthly gift", "Add a QR code to your pit banner. Visitors can see your fundraising goal, give once or monthly, and get a tax receipt by email."],
+     ["phone", "Tap to Pay", "Tap to Pay", "Take donations right at a robot demo", "Enter the gift amount in HCB Mobile. A supporter taps their contactless card, phone, or watch against your phone, and the money goes to your team. No card reader needed."],
      ["receipt", "Reimbursements", "Expenses", "Pay parents and mentors back", "A parent booked the hotel for regionals? They can submit receipts online. Once a manager approves, HCB pays them by direct deposit or mailed check."]
    ] %>
 <section class="first-tour">
@@ -49,6 +50,19 @@
                 <progress value="2400" max="3000" aria-label="Progress toward regionals"></progress>
                 <div>Robotics alumni <b>$25 monthly</b></div>
                 <div>Team supporters <b>$100 once</b></div>
+              </div>
+            <% elsif icon == "phone" %>
+              <div class="first-tour__tap">
+                <div class="first-tour__phone">
+                  <%= inline_icon "contactless", size: 38 %>
+                  <strong>$25.00</strong>
+                  <span>Tap to Pay</span>
+                  <small>Team donation</small>
+                </div>
+                <div class="first-tour__contactless" aria-hidden="true">
+                  <%= inline_icon "contactless", size: 26 %>
+                  •••• 2048
+                </div>
               </div>
             <% elsif icon == "receipt" %>
               <div class="first-tour__sheet">
