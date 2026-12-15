@@ -7,7 +7,7 @@ Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (s
 - **Pending hold lifecycle:** Every rail creates a negative `CanonicalPendingTransaction` when the transfer is created (usually `after_create`; `Disbursement`'s comes from `DisbursementService::Create`, and scheduled ACH creates its hold on send day). Terminal states reached **before** money leaves (rejected, cancelled, failed to send) must `decline!` that CPT. States reached after money left (e.g. ACH and wire `mark_failed` returns) do not decline it, because the return arrives as its own transaction; check which case a new state is. Front only guaranteed settlement (Column book transfers; never bounceable rails).
 - **Units & currency at boundaries:** Verify every model's unit and currency before arithmetic or limit checks:
   - ACH, check, disbursement: `amount` (integer USD cents).
-  - `Wire`: `amount_cents` is in the foreign `currency`. `usd_amount_cents` is a method, not a column: until the wire settles it converts through `MoneyService` (an outbound exchange-rate call), so do not call it in loops, on request paths without care, or from the real-time card authorization path.
+  - `Wire`: `amount_cents` is in the foreign `currency`. `usd_amount_cents` is a method, not a column: it uses the HCB code's amount once the wire has a pending or settled transaction, and before that (e.g. while a new wire is being built) converts through `MoneyService`, an outbound exchange-rate call.
   - `PaypalTransfer`: `amount_cents` (integer USD cents).
   - `WiseTransfer`: local `amount_cents`, `quoted_usd_amount_cents`, and admin-entered `usd_amount_cents`.
   - `DisbursementService::Create`: takes a dollar string.
@@ -25,7 +25,7 @@ Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (s
 ## Governance Approval Limits & Entry-Point Parity
 - **Admin transfer approval limits (`app/models/governance/admin/transfer/`):** A rolling window (`Limit::WINDOW_DURATION`). Decisions run under `limit.with_lock` and commit **separately before** the send. Required order: authorize → sudo → all input/eligibility validation & guards → governance approval → send (never burn limits on invalid requests).
 - **Amount:** Pass USD cents of the outgoing amount. If a change lets a transfer's amount or destination change after approval, verify that a fresh approval (and limit check) is required.
-- **Context & errors:** Every entry point that approves transfers must set the governance request context, and must handle `MissingApprovalLimitError` explicitly.
+- **Context & errors:** New approval entry points outside the controllers that already include `SetGovernanceRequestContext` (jobs, console helpers, API) must decide deliberately what request context they pass, and handle the governance errors they can raise.
 - **Entry-point parity:** Web controllers, `AdminController`, API v4, `create_transfer`, nightly jobs, and console helpers must consistently enforce sudo, governance, payability, and frozen-org checks (invariants belong in models/services, not only one controller).
 
 ## Payees, Legal Entities, Tax, Payout Methods & Contracts

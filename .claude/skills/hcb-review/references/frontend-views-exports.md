@@ -8,7 +8,7 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 - **Small conventions (`P3`, mention at most once):** prefer `.presence` over `present? ? x : nil`; sentence case in UI copy; an empty `<th>` gets a comment saying what the column is for.
 
 ## Herb / ReActionView & Helpers
-- **Template validation is test-only:** `config/initializers/reactionview.rb` validates (`:raise`) only in test, so views with no spec coverage ship unvalidated; `.herb.yml` enables only an opt-in rule set. Read changed `.html.erb` templates closely for syntax/structure and unsafe output.
+- **Render-time validation is test-only:** CI's Herb lint parses every view (`parser-no-errors`), so broken tag structure is caught, but `.herb.yml` enables only an opt-in rule set and `config/initializers/reactionview.rb` validates at render time (`:raise`) only in test. Views with no spec coverage get no render-time check, so read changed `.html.erb` templates closely for semantic problems and unsafe output.
 - **Client state is not server validation:** In reactive views, hidden sections still submit their inputs and still enforce `required`; only `disabled` (e.g. on a `<fieldset>`) excludes them. Never trust which form section was visible client-side.
 - **Reactive-view constraints (`dev-docs/guides/herb_views.md`):** Do not read reactive state inside helper calls; pass literal hashes to `tag.*`/`content_tag`/`link_to`; use literal defaults when an action sets a literal; reactive state does not reach inside an open `<dialog>` modal. Keep gem and npm `reactionview` versions locked together.
 - **Two JS pipelines & helpers:** Sprockets (`app/assets/javascripts/`: jQuery, `jquery_ujs`, `global.js`, `ui.js`) coexists with Webpack (`app/javascript/`: Turbo, Stimulus, React). ESLint and Prettier cover only `app/javascript/`, so read Sprockets JS changes manually. With `include_all_helpers = false`, new helper modules only reach other controllers' views if included in `ApplicationHelper` or the target controller.
@@ -26,7 +26,7 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 
 ## CSS, Tailwind & Dark Mode
 - **Global stylesheet blast radius:** `application.scss` and component partials style bare HTML elements (`*`, `a`, `h1`–`h4`, `label`, `select`, `input`, `fieldset`) with no visual regression testing in CI. Treat changes to bare-element rules as high blast-radius (`P1` only when they break a named core flow).
-- **Tailwind constraints:** `preflight: false`; `container`, `border`, and `bg-black` are blocklisted; content globs scan `*.html.erb`, helpers, JS and stylesheets only, so classes that appear only inside `.turbo_stream.erb`, `.pdf.erb`, or dynamic string interpolation are **purged**.
+- **Tailwind constraints:** `preflight: false`; `container`, `border`, and `bg-black` are blocklisted; content globs scan `*.html.erb` views, helpers, `.js` files and plain `.css` stylesheets only (read `tailwind.config.*` for the exact list), so classes that appear only inside `.scss`, `.turbo_stream.erb`, `.pdf.erb`, `.text.erb`, or dynamic string interpolation are **purged**.
 - **Dark mode & separate bundles:** `app/assets/stylesheets/_dark.scss` (`html[data-dark='true']`) and Tailwind (`[data-dark="true"]`) override light colors; new colors need dark counterparts. `admin.scss` and `mailer.scss` are separate bundles; PDFs render with `layout: false` (no app CSS).
 
 ## XSS, CSP & Client Storage

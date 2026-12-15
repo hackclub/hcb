@@ -36,11 +36,11 @@ A blocking finding must name the exact line, the request/job/webhook/deploy that
 
 Do not spend review budget on checks enforced by `.github/workflows/ci.yml`:
 - The RSpec suite (sharded). Do not re-derive what an existing spec already covers; do check whether *new* behavior has specs.
-- Formatting and lint: RuboCop (including HCB's custom cops in `lib/rubocop/cop/hcb/`, e.g. `HCB/TurboMethod` and `HCB/TurboConfirm`), ERB Lint, Herb lint, and ESLint/Prettier over `app/javascript/` (Prettier also covers stylesheets).
+- Formatting and lint: RuboCop (including HCB's custom cops in `lib/rubocop/cop/hcb/`, e.g. `Hcb/TurboMethod` and `Hcb/TurboConfirm`), ERB Lint, Herb lint (including `parser-no-errors` on every view, which catches broken template structure), and ESLint/Prettier over `app/javascript/` (Prettier also covers stylesheets).
 - Static Brakeman signatures, `zeitwerk:check`, `annotaterb --frozen`, and reversibility of migrations added in the PR.
 - Untouched pre-existing code outside the PR's scope, unless the PR breaks or interacts unsafely with it.
 
-CI does **not** catch: N+1 queries (`strict_loading` violations only log; Bullet is development-only), lint on Sprockets JS in `app/assets/javascripts/`, RuboCop on `db/` (migrations are excluded), production-only middleware and rate limits, behavior of migrations beyond rollback, or template validation on views no spec renders.
+CI does **not** catch: N+1 queries (`strict_loading` violations only log; Bullet is development-only), lint on Sprockets JS in `app/assets/javascripts/`, RuboCop on `db/` (migrations are excluded), production-only middleware and rate limits, behavior of migrations beyond rollback, or ReActionView's render-time template validation on views no spec renders.
 
 ## Evidence & Falsification Standard
 
