@@ -255,6 +255,19 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "attached_to")).to eq("receipt_bin")
     end
 
+    it "takes files over the transport's default 4 MiB cap" do
+      large_file = file_fixture("receipt.png").binread + ("\0" * 5.megabytes)
+
+      result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: Base64.strict_encode64(large_file) })
+
+      expect(result["isError"]).to be_falsey
+      expect(Receipt.sole.file.byte_size).to eq(large_file.bytesize)
+    end
+
+    it "lets a receipt at HCB's size limit through the transport" do
+      expect(McpController::MAX_REQUEST_BYTES).to be > (Receipt::MAX_FILE_SIZE * 4 / 3)
+    end
+
     it "rejects invalid base64" do
       result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: "not base64!" })
 
