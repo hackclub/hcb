@@ -42,15 +42,6 @@ class CanonicalTransaction < ApplicationRecord
   pg_search_scope :search_memo, against: [:memo, :friendly_memo, :custom_memo, :hcb_code], using: { tsearch: { any_word: true, prefix: true, dictionary: "english" } }, ranked_by: "canonical_transactions.date"
   pg_search_scope :pg_text_search, lambda { |query, options_hash| { query: }.merge(options_hash) }
 
-  CARD_HCB_CODE_PATTERNS = [
-    ::TransactionGroupingEngine::Calculate::HcbCode::STRIPE_CARD_CODE,
-    ::TransactionGroupingEngine::Calculate::HcbCode::STRIPE_FORCE_CAPTURE_CODE,
-  ].map { |code| "HCB-#{code}-%" }.freeze
-  INTERNAL_TRANSFER_HCB_CODE_PATTERNS = [
-    ::TransactionGroupingEngine::Calculate::HcbCode::OUTGOING_DISBURSEMENT_CODE,
-    ::TransactionGroupingEngine::Calculate::HcbCode::INCOMING_DISBURSEMENT_CODE,
-  ].map { |code| "HCB-#{code}-%" }.freeze
-
   scope :unmapped, -> { includes(:canonical_event_mapping).where(canonical_event_mappings: { canonical_transaction_id: nil }) }
   scope :mapped, -> { includes(:canonical_event_mapping).where.not(canonical_event_mappings: { canonical_transaction_id: nil }) }
   scope :missing_or_unknown_hcb_code, -> { where("hcb_code is null or hcb_code ilike 'HCB-000%'") }
@@ -67,12 +58,6 @@ class CanonicalTransaction < ApplicationRecord
 
   scope :revenue, -> { where("amount_cents > 0") }
   scope :expense, -> { where("amount_cents < 0") }
-
-  # Money back on a card charge (a merchant's refund): an expense undone, not
-  # money raised.
-  scope :not_card_refund, -> { where("canonical_transactions.hcb_code IS NULL OR canonical_transactions.amount_cents <= 0 OR NOT (canonical_transactions.hcb_code LIKE ANY (ARRAY[?]))", CARD_HCB_CODE_PATTERNS) }
-  # Transfers between HCB organizations: no money enters or leaves HCB.
-  scope :not_internal_transfer, -> { where("canonical_transactions.hcb_code IS NULL OR NOT (canonical_transactions.hcb_code LIKE ANY (ARRAY[?]))", INTERNAL_TRANSFER_HCB_CODE_PATTERNS) }
 
   scope :increase_transaction, -> { joins("INNER JOIN raw_increase_transactions ON transaction_source_type = 'RawIncreaseTransaction' AND raw_increase_transactions.id = transaction_source_id") }
   scope :stripe_transaction,   -> { joins("INNER JOIN raw_stripe_transactions   ON transaction_source_type = 'RawStripeTransaction'   AND raw_stripe_transactions.id   = transaction_source_id") }

@@ -10,6 +10,14 @@ RSpec.describe AdminController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
+  def ledger_item(amount_cents, event:, memo: "Bake sale", datetime: Time.current, linked_object_type: nil)
+    item = create(:ledger_item)
+    Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+    # After mapping, which refreshes the item's cached columns.
+    item.update_columns(amount_cents:, memo:, datetime:, linked_object_type:, status: "settled")
+    item
+  end
+
   describe "#index with the sidebar flag off" do
     it "still redirects to the organizations table" do
       get :index
@@ -51,10 +59,7 @@ RSpec.describe AdminController, type: :controller do
 
     it "totals raised and spent over the last 30 days" do
       event = create(:event)
-      [12_00, -5_00, 3_00].each do |amount_cents|
-        ct = create(:canonical_transaction, amount_cents:, date: Date.current)
-        create(:canonical_event_mapping, canonical_transaction: ct, event:)
-      end
+      [12_00, -5_00, 3_00].each { |amount_cents| ledger_item(amount_cents, event:) }
 
       get :index
 
@@ -64,8 +69,7 @@ RSpec.describe AdminController, type: :controller do
     end
 
     it "shows all-time transaction volume, as the old admin tools page did" do
-      ct = create(:canonical_transaction, amount_cents: -7_00, date: 1.year.ago)
-      create(:canonical_event_mapping, canonical_transaction: ct, event: create(:event))
+      ledger_item(-7_00, event: create(:event), datetime: 1.year.ago)
 
       get :index
 
@@ -131,8 +135,7 @@ RSpec.describe AdminController, type: :controller do
     it "lists the latest revenue and expenses across HCB" do
       event = create(:event, name: "Orpheus Hacks")
       { "Bake sale" => 40_00, "Pizza" => -12_00, "Old pizza" => -3_00 }.each_with_index do |(memo, amount_cents), i|
-        ct = create(:canonical_transaction, memo:, amount_cents:, date: Date.current - i)
-        create(:canonical_event_mapping, canonical_transaction: ct, event:)
+        ledger_item(amount_cents, event:, memo:, datetime: i.days.ago)
       end
 
       get :index
@@ -142,25 +145,24 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).to include("Recent revenue", "Recent expenses", "Orpheus Hacks")
     end
 
-    it "keeps card refunds and transfers between organizations out of the lists" do
+    it "keeps card refunds, repayments and transfers between organizations out of the lists" do
       event = create(:event)
-      {
-        "Bake sale"     => [40_00, nil],
-        "AMAZON refund" => [21_76, "HCB-600-1"],
-        "Transfer in"   => [50_00, "HCB-550-1"],
-        "Pizza"         => [-12_00, "HCB-600-2"],
-        "Transfer out"  => [-50_00, "HCB-500-1"],
-      }.each do |memo, (amount_cents, hcb_code)|
-        ct = create(:canonical_transaction, memo:, amount_cents:)
-        create(:canonical_event_mapping, canonical_transaction: ct, event:)
-        ct.update_columns(hcb_code:) if hcb_code # after mapping, which recalculates it
-      end
+      ledger_item(40_00, event:, memo: "Bake sale")
+      ledger_item(21_76, event:, memo: "AMAZON refund", linked_object_type: "CardCharge")
+      ledger_item(50_00, event:, memo: "Transfer in", linked_object_type: "Disbursement::Incoming")
+      ledger_item(-12_00, event:, memo: "Pizza", linked_object_type: "CardCharge")
+      ledger_item(-50_00, event:, memo: "Transfer out", linked_object_type: "Disbursement::Outgoing")
+      repaying = ledger_item(9_00, event:, memo: "Paid back")
+      allow(Repayment).to receive(:received_ledger_items).and_return(Ledger::Item.where(id: repaying.id))
 
       get :index
 
       expect(controller.instance_variable_get(:@recent_revenue).map(&:memo)).to eq(["Bake sale"])
       expect(controller.instance_variable_get(:@recent_expenses).map(&:memo)).to eq(["Pizza"])
-      expect(Nokogiri::HTML(response.body).at_xpath("//a[contains(., 'Pizza')]//span[contains(@class, 'tabular-nums')]")["class"]).to include("error")
+
+      pizza = Nokogiri::HTML(response.body).at_xpath("//a[contains(., 'Pizza')]")
+      expect(pizza["href"]).to eq(ledger_item_path(controller.instance_variable_get(:@recent_expenses).first))
+      expect(pizza.at_css(".tabular-nums")["class"]).to include("error")
     end
 
     it "lists recently active users once each, newest first, ignoring impersonated sessions" do

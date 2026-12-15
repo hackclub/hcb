@@ -17,7 +17,7 @@ class AdminController < Admin::BaseController
     # /admin used to redirect here; keep that for admins without the redesign.
     return redirect_to events_admin_index_path unless admin_sidebar_layout?
 
-    totals = CanonicalTransactionService::Stats::DailyTotals.new(days: 30).run
+    totals = Ledger::DailyTotals.new(days: 30).run
     @raised_series = totals[:raised]
     @spent_series = totals[:spent]
 
@@ -27,7 +27,7 @@ class AdminController < Admin::BaseController
     # All-time volume, as the old admin tools page showed. Cached since it sums
     # the whole table.
     @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
-      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+      Ledger::Item.included_in_stats.settled.sum("abs(ledger_items.amount_cents)")
     end
 
     # What the next weekly charge collects: each organization's fee balance, as
@@ -47,9 +47,12 @@ class AdminController < Admin::BaseController
     @activities = helpers.renderable_activities(recent).first(RECENT_ACTIVITY_LIMIT)
 
     # The latest money in and out across HCB, as the sparklines count it:
-    # no transfers between organizations, and card refunds aren't revenue.
-    recent_transactions = CanonicalTransaction.included_in_stats.not_internal_transfer.includes(:local_hcb_code).order(date: :desc, id: :desc).limit(HOMEPAGE_LIST_LIMIT)
-    @recent_revenue = recent_transactions.revenue.not_card_refund.to_a
+    # settled ledger items, no transfers between organizations, and neither
+    # card refunds nor repayments as revenue.
+    recent_transactions = Ledger::Item.included_in_stats.settled.not_internal_transfer
+                                      .preload(:hcb_code, primary_ledger: [:event, { card_grant: :event }])
+                                      .order(datetime: :desc, id: :desc).limit(HOMEPAGE_LIST_LIMIT)
+    @recent_revenue = recent_transactions.revenue.to_a
     @recent_expenses = recent_transactions.expense.to_a
 
     # Recently active users, from their own (not impersonated) sessions. Reads

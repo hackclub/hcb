@@ -147,6 +147,31 @@ class Ledger
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
 
+    INTERNAL_TRANSFER_TYPES = %w[Disbursement::Incoming Disbursement::Outgoing].freeze
+
+    # Items on the primary ledger of an organization (or of one of its card
+    # grants) whose plan counts toward HCB's stats. The Ledger counterpart of
+    # CanonicalTransaction.included_in_stats.
+    scope :included_in_stats, -> {
+      joins(<<~SQL.squish).where.not(stats_plans: { type: Event::Plan.that(:omit_stats).collect(&:name) })
+        INNER JOIN ledger_mappings stats_mappings ON stats_mappings.ledger_item_id = ledger_items.id AND stats_mappings.on_primary_ledger
+        INNER JOIN ledgers stats_ledgers ON stats_ledgers.id = stats_mappings.ledger_id
+        LEFT JOIN card_grants stats_card_grants ON stats_card_grants.id = stats_ledgers.card_grant_id
+        INNER JOIN event_plans stats_plans ON stats_plans.event_id = COALESCE(stats_ledgers.event_id, stats_card_grants.event_id) AND stats_plans.aasm_state = 'active'
+      SQL
+    }
+    # Transfers between HCB organizations: no money enters or leaves HCB.
+    scope :not_internal_transfer, -> { where("ledger_items.linked_object_type IS NULL OR ledger_items.linked_object_type NOT IN (?)", INTERNAL_TRANSFER_TYPES) }
+    # Money in that undoes an expense rather than raising anything: a
+    # merchant's refund on a card charge, or a repayment (as Ledger#revenue_cents
+    # treats it).
+    scope :expense_offset, -> {
+      where("ledger_items.amount_cents > 0")
+        .merge(where(linked_object_type: "CardCharge").or(where(id: Repayment.received_ledger_items.select(:id))))
+    }
+    scope :revenue, -> { where("ledger_items.amount_cents > 0").where.not(id: expense_offset.select(:id)) }
+    scope :expense, -> { where("ledger_items.amount_cents < 0") }
+
     def status_text
       status.humanize
     end
