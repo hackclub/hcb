@@ -21,6 +21,8 @@
           trend: "down" %>
   </div>
 
+  <%= render "admin/index/fee_revenue", amount_cents: @fee_revenue_this_week, week_start: @fee_revenue_week_start, last_fee_revenue: @last_fee_revenue %>
+
   <%= render "admin/index/pinned_cards" %>
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">

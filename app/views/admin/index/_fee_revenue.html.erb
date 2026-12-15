@@ -1,0 +1,17 @@
+<%# locals: (amount_cents:, week_start:, last_fee_revenue:) %>
+<%# Fees accrued so far this week, which next Monday's weekly charge collects. %>
+<div id="fee-revenue-this-week" class="card flex flex-wrap items-center gap-x-6 gap-y-2">
+  <div class="flex-1 min-w-0">
+    <h3 class="m-0">Fee revenue this week</h3>
+    <p class="muted text-sm my-0">
+      Fees accrued since <%= week_start.strftime("%A, %B %-d") %><% if last_fee_revenue&.amount_cents %>
+        · Last weekly charge: <%= render_money last_fee_revenue.amount_cents %>
+      <% end %>
+    </p>
+  </div>
+  <span class="stat__value tracking-tight tabular-nums !text-3xl"><%= render_money amount_cents %></span>
+  <%= link_to fee_revenues_admin_index_path, class: "flex items-center shrink-0 no-underline muted" do %>
+    See all
+    <%= inline_icon "view-forward" %>
+  <% end %>
+</div>
