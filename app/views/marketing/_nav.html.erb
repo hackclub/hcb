@@ -13,15 +13,17 @@
       </a>
     <% end %>
 
-    <nav class="marketing-nav__links" aria-label="Primary">
-      <% if content_for?(:nav_links) %>
-        <%= yield :nav_links %>
-      <% else %>
-        <% marketing_nav_links.each do |label, path| %>
-          <%= link_to label, path, aria: { current: (current_page?(path) ? "page" : nil) } %>
+    <% unless @compact_nav %>
+      <nav class="marketing-nav__links" aria-label="Primary">
+        <% if content_for?(:nav_links) %>
+          <%= yield :nav_links %>
+        <% else %>
+          <% marketing_nav_links.each do |label, path| %>
+            <%= link_to label, path, aria: { current: (current_page?(path) ? "page" : nil) } %>
+          <% end %>
         <% end %>
-      <% end %>
-    </nav>
+      </nav>
+    <% end %>
 
     <div class="marketing-nav__actions">
       <% if signed_in? %>
