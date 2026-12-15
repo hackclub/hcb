@@ -173,14 +173,16 @@ RSpec.describe Authz::ApplicationPolicy do
         end
       end
 
-      it "gives roles to admins only" do
+      # FOR NOW, like OrganizerPosition.role_at_least?: not even admins. Once
+      # admins come out of role checks, this stays true for everyone.
+      it "gives nobody a role" do
         organizer = create(:organizer_position, role: :manager).user
         answers = ->(user) { %i[reader_role? member_role? manager_role?].map { klass.new(nil, user:).apply(it) } }
 
         expect(answers.call(organizer)).to all(be(false))
         expect(answers.call(create(:user, :make_auditor))).to all(be(false))
         expect(answers.call(nil)).to all(be(false))
-        expect(answers.call(create(:user, :make_admin))).to all(be(true))
+        expect(answers.call(create(:user, :make_admin))).to all(be(false))
       end
     end
 
