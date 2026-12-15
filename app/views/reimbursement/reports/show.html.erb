@@ -93,7 +93,8 @@
   <% end %>
 <% end %>
 
-<%= modal @report.closed? ? "Report settings" : "Edit report", id: "edit", class: "lg:max-w-[450px]" do %>
+<%# The admin organization picker drops its results below the form, so on screens tall enough not to need scrolling the modal lets them overflow. %>
+<%= modal @report.closed? ? "Report settings" : "Edit report", id: "edit", class: token_list("lg:max-w-[450px]", "[@media(min-height:720px)]:!overflow-visible": admin_signed_in? && !@report.closed?) do %>
   <%= render "reimbursement/reports/edit_form" %>
 <% end %>
 

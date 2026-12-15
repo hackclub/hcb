@@ -531,6 +531,19 @@ RSpec.describe AdminController do
       expect(option).to include("value" => event.id.to_s, "sublabel" => event.slug)
     end
 
+    it "leaves out demo-mode organizations when asked to" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+      real = create(:event, name: "Hack Club HQ")
+      demo = create(:event, name: "Hack Club HQ Demo", demo_mode: true)
+
+      get(:event_search, params: { q: "Hack Club HQ" }, format: :json)
+      expect(JSON.parse(response.body).pluck("value")).to include(real.id.to_s, demo.id.to_s)
+
+      get(:event_search, params: { q: "Hack Club HQ", demo_mode: "false" }, format: :json)
+      expect(JSON.parse(response.body).pluck("value")).to contain_exactly(real.id.to_s)
+    end
+
     it "badges options with the ID for an admin, leaving the label plain" do
       admin = create(:user, :make_admin)
       create_session(admin, verified: true)

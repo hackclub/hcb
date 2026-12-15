@@ -238,20 +238,63 @@ RSpec.describe Reimbursement::ReportsController do
     end
 
     context "when the report is not backed by a card grant" do
-      it "leaves the organization select enabled" do
+      it "gives an admin a search picker rather than a list of every organization" do
         admin = create(:user, :make_admin)
-        event = create(:event)
+        event = create(:event, name: "Current Org")
+        create(:event, name: "Unrelated Org")
         report = create(:reimbursement_report, user: admin, event:)
 
         create_session(admin, verified: true)
 
         get(:edit, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        page = Nokogiri::HTML5(response.body)
+        picker = page.at_css(".combobox")
 
         expect(response).to have_http_status(:ok)
-        expect(select_tag).to be_present
-        expect(select_tag).not_to include("disabled")
+        expect(page.at_css('select[name="reimbursement_report[event_id]"]')).to be_nil
+        expect(picker["data-combobox-url-value"]).to eq(event_search_admin_index_path(demo_mode: false))
+        expect(picker["data-combobox-label-value"]).to eq("Current Org")
+        expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
+        expect(response.body).not_to include("Unrelated Org")
         expect(response.body).not_to include("backed by a card grant")
+      end
+
+      it "lists a manager's own organizations in an enabled select" do
+        manager = create(:user)
+        event = create(:event, name: "Current Org")
+        other_event = create(:event, name: "Other Org")
+        create(:event, name: "Unrelated Org")
+        create(:organizer_position, user: manager, event:, role: :manager)
+        create(:organizer_position, user: manager, event: other_event, role: :manager)
+        report = create(:reimbursement_report, user: manager, event:)
+
+        create_session(manager, verified: true)
+
+        get(:edit, params: { id: report.id })
+        select_tag = Nokogiri::HTML5(response.body).at_css('select[name="reimbursement_report[event_id]"]')
+
+        expect(response).to have_http_status(:ok)
+        expect(select_tag["disabled"]).to be_nil
+        expect(select_tag.css("option").map(&:text)).to contain_exactly("Current Org", "Other Org")
+        expect(select_tag.at_css("option[selected]").text).to eq("Current Org")
+      end
+
+      it "shows a submitter who cannot move the report only its organization, disabled" do
+        submitter = create(:user)
+        event = create(:event, name: "Current Org")
+        other_event = create(:event, name: "Other Org")
+        create(:organizer_position, user: submitter, event:, role: :member)
+        create(:organizer_position, user: submitter, event: other_event, role: :member)
+        report = create(:reimbursement_report, user: submitter, event:)
+
+        create_session(submitter, verified: true)
+
+        get(:edit, params: { id: report.id })
+        select_tag = Nokogiri::HTML5(response.body).at_css('select[name="reimbursement_report[event_id]"]')
+
+        expect(response).to have_http_status(:ok)
+        expect(select_tag["disabled"]).to be_present
+        expect(select_tag.css("option").map(&:text)).to eq(["Current Org"])
       end
     end
 
