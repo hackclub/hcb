@@ -11,6 +11,7 @@
   --action: #d82946;
   --accent: var(--action);
   --check: #188563;
+  --highlight: #{rgba($yellow, 0.65)};
   --active: #fff5f6;
   --tint: #f6f9fc;
   --gutter: clamp(16px, 5vw, 24px);
@@ -28,6 +29,7 @@
     --radio: #99afc7;
     --accent: #ff8295;
     --check: #52d6ad;
+    --highlight: #{rgba($yellow, 0.3)};
     --active: #392c41;
     --tint: #1e334e;
   }
@@ -132,16 +134,19 @@
     text-wrap: balance;
 
     span {
+      isolation: isolate;
       position: relative;
       white-space: nowrap;
 
-      &::after {
+      &::before {
         content: '';
         position: absolute;
-        inset: auto 0 -0.03em -0.05em;
-        height: 0.18em;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 146 14' preserveAspectRatio='none'%3E%3Cpath fill='%23ec3750' d='M2 10C34 2 101 -2 138 3Q149 5 144 7C107 5 49 7 5 14Q-2 14 2 10Z'/%3E%3C/svg%3E");
-        background-size: 100% 100%;
+        z-index: -1;
+        inset: 50% -0.04em auto -0.06em;
+        height: 0.68em;
+        transform: translateY(-44%) rotate(-1deg) skewX(-4deg);
+        border-radius: 0.05em 0.08em 0.04em 0.07em;
+        background: var(--highlight);
       }
     }
   }
