@@ -45,6 +45,21 @@ RSpec.describe DisbursementPolicy, type: :policy do
     rule_matrix :create?, record: ->(event, user) { build(:disbursement, source_event: authz_managed_org(user), event:) },
                           org: -> { authz_org(transparent: true) },
                           web: signed_in, v4: signed_in
+
+    # Anyone can repay a transparent org, signed in or not.
+    describe "repay?" do
+      rule_matrix :repay?, record: ->(event, user) { build(:disbursement, source_event: authz_managed_org(user), event:) },
+                           org: -> { authz_org(transparent: true) },
+                           web: AuthorizationMatrix::PERSONAS, v4: AuthorizationMatrix::PERSONAS
+    end
+  end
+
+  # Public isn't enough: a frozen org doesn't take transfers from outsiders.
+  describe "sending into a transparent but frozen org" do
+    rule_matrix :create?, record: ->(event, user) { build(:disbursement, source_event: authz_managed_org(user), event:) },
+                          org: -> { authz_org(transparent: true, financially_frozen: true) },
+                          web: %i[manager parent_manager admin],
+                          v4: %i[manager parent_manager]
   end
 
   # A plan with unrestricted disbursements lets its managers send into any org,
