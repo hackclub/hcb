@@ -21,7 +21,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
     Authz::PunditFacade.for(authz)
   end
 
-  let(:setup) { AuthzEquivalence::Setup.new(records: ->(event, _user) { { "the org" => event } }, org: nil) }
+  let(:setup) { AuthzEquivalence::Setup.new(records: ->(event, _user) { { "the org" => event } }) }
 
   def differences(current, persona, surface: :web)
     authz_equivalence_differences(legacy, current, persona:, surface:, setup:)
@@ -60,6 +60,47 @@ RSpec.describe AuthzEquivalence, type: :policy do
     end
 
     expect(differences(current, :reader).map(&:authz)).to eq(["raises ArgumentError"])
+  end
+
+  it "reports a rule that raises the same way on both sides, as nothing was compared" do
+    legacy.define_method(:destroy?) { raise NoMethodError }
+    current = facade_for do
+      define_method(:show?) { reader? }
+      define_method(:update?) { manager? }
+      define_method(:destroy?) { raise NoMethodError }
+      define_method(:membership_event) { record }
+    end
+
+    expect(differences(current, :reader)).to contain_exactly(
+      AuthzEquivalence::Difference.new(record: "the org", rule: :destroy?, pundit: "raises NoMethodError", authz: "raises NoMethodError")
+    )
+  end
+
+  it "accepts a raise on both sides when the setup expects it" do
+    legacy.define_method(:destroy?) { raise NoMethodError }
+    current = facade_for do
+      define_method(:show?) { reader? }
+      define_method(:update?) { manager? }
+      define_method(:destroy?) { raise NoMethodError }
+      define_method(:membership_event) { record }
+    end
+    expecting = AuthzEquivalence::Setup.new(records: setup.records, raises: { destroy?: "the org has no such thing" })
+
+    expect(authz_equivalence_differences(legacy, current, persona: :reader, surface: :web, setup: expecting)).to be_empty
+  end
+
+  it "flags a rule that no persona is allowed, or that nobody is denied" do
+    legacy.define_method(:nobody?) { false }
+    legacy.define_method(:everybody?) { true }
+
+    expect(authz_equivalence_uncovered(legacy, setup:).keys).to contain_exactly(:nobody?, :everybody?)
+  end
+
+  it "skips a rule the setup opts out of the coverage check" do
+    legacy.define_method(:nobody?) { false }
+    opted_out = AuthzEquivalence::Setup.new(records: setup.records, uncovered: { nobody?: "no one may, today" })
+
+    expect(authz_equivalence_uncovered(legacy, setup: opted_out)).to be_empty
   end
 
   it "reports a rule the Authz policy doesn't define, which then denies" do

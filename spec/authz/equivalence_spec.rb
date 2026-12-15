@@ -20,6 +20,11 @@ RSpec.describe "Authz policies answer like their Pundit versions", type: :policy
         expect(missing).to be_empty, "#{current.name} doesn't answer #{missing.join(", ")}"
       end
 
+      it "has records where each of its rules allows someone and denies someone" do
+        uncovered = authz_equivalence_uncovered(legacy)
+        expect(uncovered).to be_empty, "add records that reach these rules (or list them in uncovered:): #{uncovered.map { |rule, seen| "#{rule} only #{seen.join(", ")}" }.join("; ")}"
+      end
+
       AuthzEquivalence::SURFACES.each_key do |surface|
         AuthorizationMatrix::PERSONAS.each do |persona|
           it "#{surface}: #{persona.to_s.tr("_", " ")}" do
