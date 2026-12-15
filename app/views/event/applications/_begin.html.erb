@@ -2,171 +2,200 @@
 
 <% proof_logos = [
      { name: "Coefficient Giving", src: "applications/funders/coefficient-giving.svg", height: 18, url: "https://coefficientgiving.org" },
-     { name: "Survival and Flourishing Fund", src: "applications/funders/sff.svg", height: 25, url: "https://survivalandflourishing.fund" },
-     { name: "Longview Philanthropy", src: "applications/funders/longview-philanthropy.svg", height: 22, url: "https://www.longview.org" },
-     { name: "BlueDot Impact", src: "applications/funders/bluedot-impact.svg", height: 18, url: "https://bluedot.org" },
-     { name: "Future of Life Institute", src: "applications/funders/future-of-life-institute.svg", height: 26, url: "https://futureoflife.org" },
-     { name: "Schmidt Sciences", src: "applications/funders/schmidt-sciences.svg", height: 23, url: "https://www.schmidtsciences.org" },
-     { name: "Renaissance Philanthropy", src: "applications/funders/renaissance-philanthropy.png", height: 25, url: "https://www.renaissancephilanthropy.org" },
-     { name: "Gates Foundation", src: "applications/funders/gates-foundation.svg", height: 25, url: "https://www.gatesfoundation.org" },
-     { name: "Alfred P. Sloan Foundation", src: "applications/funders/sloan-foundation.png", height: 20, url: "https://sloan.org" },
-     { name: "Omidyar Network", src: "applications/funders/omidyar-network.png", height: 19, url: "https://omidyar.com" },
-     { name: "Founders Pledge", src: "applications/funders/founders-pledge.svg", height: 23, url: "https://www.founderspledge.com" },
-     { name: "Goldman Sachs Philanthropy Fund", src: "applications/funders/goldman-sachs.svg", height: 26, url: "https://pwm.gs.com/nam/en-us/what-we-do/philanthropic-strategy" },
-     { name: "Ford Foundation", src: "applications/funders/ford-foundation.png", height: 17, url: "https://www.fordfoundation.org" }
+     { name: "Longview Philanthropy", src: "applications/funders/longview-philanthropy.svg", height: 25, url: "https://www.longview.org" },
+     { name: "Gates Foundation", src: "applications/funders/gates-foundation.svg", height: 30, url: "https://www.gatesfoundation.org" },
+     { name: "Ford Foundation", src: "applications/funders/ford-foundation.png", height: 16, url: "https://www.fordfoundation.org" },
+     { name: "BlueDot Impact", src: "applications/funders/bluedot-impact.svg", height: 17, url: "https://bluedot.org" },
+     { name: "Renaissance Philanthropy", src: "applications/funders/renaissance-philanthropy.png", height: 28, url: "https://www.renaissancephilanthropy.org" },
+     { name: "Alfred P. Sloan Foundation", src: "applications/funders/sloan-foundation.png", height: 21, url: "https://sloan.org" },
+     { name: "Omidyar Network", src: "applications/funders/omidyar-network.png", height: 20, url: "https://omidyar.com" },
+     { name: "Survival and Flourishing Fund", src: "applications/funders/sff.svg", height: 29, url: "https://survivalandflourishing.fund" },
+     { name: "Schmidt Sciences", src: "applications/funders/schmidt-sciences.svg", height: 29, url: "https://www.schmidtsciences.org" },
+     { name: "Goldman Sachs Philanthropy Fund", src: "applications/funders/goldman-sachs.svg", height: 33, url: "https://pwm.gs.com/nam/en-us/what-we-do/philanthropic-strategy" },
+     { name: "Founders Pledge", src: "applications/funders/founders-pledge.svg", height: 27, url: "https://www.founderspledge.com" },
+     { name: "Future of Life Institute", src: "applications/funders/future-of-life-institute.svg", height: 33, url: "https://futureoflife.org" }
    ] %>
 <% form_id = application.present? ? "edit_application_#{application.id}" : "create_application" %>
 <% submit_url = application.present? ? application_path(application, return_to: project_info_application_path(application)) : applications_path %>
 
-<div class="app-begin">
-  <section class="app-begin__proof" aria-label="Why teams raise on HCB">
-    <h1 class="app-begin__title border-0 p-0">
-      <% if application.present? && application.created_at < 1.hour.ago %>
-        Continue your application
-      <% else %>
-        Your funders already know and work with us
+<% content_for :head do %>
+  <link rel="preload" as="font" type="font/woff2" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Bold.woff2" crossorigin>
+<% end %>
+
+<% content_for :apply_header do %>
+  <header class="app-begin__header app-begin__container flex flex-wrap items-center justify-between gap-4">
+    <div class="app-begin__brand flex items-center gap-2">
+      <%= link_to root_path, class: "flex items-center gap-2", aria: { label: "HCB home" } do %>
+        <%= image_tag "logo-production.svg", width: 36, height: 36, alt: "", class: "logo" %>
+        <%= image_tag "logo-production-dark.svg", width: 36, height: 36, alt: "", class: "logo-dark" %>
+        HCB
       <% end %>
-    </h1>
+      <span>by Hack Club</span>
+    </div>
+    <div class="app-begin__account ml-auto flex flex-wrap items-center justify-end gap-3">
+      <% if current_user %>
+        <%= link_to "My applications", applications_path %>
+      <% else %>
+        <span>Already started?</span>
+        <%= link_to "Sign in", auth_users_path(return_to: apply_path(ref: @referral_code), require_reload: true, purpose: "application") %>
+      <% end %>
+    </div>
+  </header>
+  <div class="app-begin__container">
+    <%= render "application/flash" unless @hide_flash %>
+  </div>
+<% end %>
 
-    <p class="app-begin__subhead">
-      Teams on HCB raise $40M+ a year, with single grants up to $5M.
-    </p>
+<div class="app-begin__landscape">
+  <div class="app-begin__container app-begin__intro">
+    <div class="app-begin__pitch">
+      <h1>Your funders already work with <span>HCB.</span></h1>
+      <p>
+        Teams on HCB raise <strong>$40M+ a year</strong>, with single grants up to <strong>$5M</strong>.
+      </p>
+    </div>
 
-    <div class="app-begin__logos-wrap">
-      <ul class="app-begin__logos" aria-label="Foundations and donor-advised funds whose grants have reached teams on HCB">
-        <% proof_logos.each do |funder| %>
-          <li>
-            <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", class: "app-begin__logo-link", title: funder[:name], aria: { label: funder[:name] } do %>
-              <%= image_tag funder[:src], alt: funder[:name], style: "height: #{funder[:height]}px;", decoding: "async" %>
-            <% end %>
-          </li>
+    <section class="app-begin__card" aria-labelledby="application-title">
+      <div class="app-begin__card-heading flex flex-wrap items-center justify-between gap-2">
+        <h2 id="application-title"><%= application ? "Continue your application" : "Apply for HCB" %></h2>
+        <% unless application %>
+          <span class="flex items-center gap-1 whitespace-nowrap"><%= inline_icon "clock", size: 20 %> 5 min</span>
         <% end %>
-      </ul>
-    </div>
-
-    <div class="app-begin__quotes">
-      <figure class="app-begin__quote">
-        <blockquote>
-          “HCB’s platform has made it possible to scale Reboot’s team and operations in a way that would be otherwise impossible. The platform is extremely transparent and easy to use; and the team is incredibly kind and responsive.”
-        </blockquote>
-        <figcaption>
-          <%= image_tag "applications/quotes/jasmine-sun.webp", alt: "Jasmine Sun", width: 40, height: 40, class: "app-begin__avatar", decoding: "async" %>
-          <div class="app-begin__quote-meta">
-            <div class="app-begin__author-row">
-              <strong>Jasmine Sun</strong>
-              <%= link_to "$400K+ raised on HCB", "https://hcb.hackclub.com/reboot", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised" %>
-            </div>
-            <span class="app-begin__role">
-              Co-founder of <%= link_to "Reboot", "https://joinreboot.org", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %> (<%= link_to "Ford", "https://www.fordfoundation.org", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %>, <%= link_to "Omidyar", "https://omidyar.com", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %>) · Author of <%= link_to "“Silicon Valley Is Bracing for a Permanent Underclass”", "https://www.nytimes.com/2026/04/30/opinion/ai-labor-work-force-silicon-valley.html", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %> (NYT) · Guest on <%= link_to "The Ezra Klein Show", "https://www.nytimes.com/2026/08/04/opinion/ezra-klein-podcast-jasmine-sun.html", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %>
-            </span>
-          </div>
-        </figcaption>
-      </figure>
-
-      <figure class="app-begin__quote">
-        <blockquote>
-          “HCB has been an excellent fiscal sponsor that we now routinely suggest to others. Their platform, and especially their amazingly, weirdly speedy team, has made our work a breeze. Cannot recommend enough.”
-        </blockquote>
-        <figcaption>
-          <%= image_tag "applications/quotes/richard-littauer.webp", alt: "Richard Littauer", width: 40, height: 40, class: "app-begin__avatar", decoding: "async" %>
-          <div class="app-begin__quote-meta">
-            <div class="app-begin__author-row">
-              <strong>Richard Littauer</strong>
-              <%= link_to "$1.1M+ raised on HCB", "https://hcb.hackclub.com/curioss", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised" %>
-            </div>
-            <span class="app-begin__role">
-              Co-organizer of <%= link_to "CURIOSS", "https://curioss.org", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %> (<%= link_to "Alfred P. Sloan Foundation", "https://sloan.org", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %>) · Host of <%= link_to "Sustain OSS", "https://sustainoss.org", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %>
-            </span>
-          </div>
-        </figcaption>
-      </figure>
-    </div>
-
-    <div class="app-begin__facts">
-      <p>
-        <strong>5 years of clean audits.</strong> Five consecutive unmodified CPA audits (FY2021–FY2025), ready for any foundation’s due diligence.
-      </p>
-      <p>
-        <strong>Take any check, any size.</strong> Receive single grants up to $50M+ via foundations, DAFs, wires, and stock without tipping IRS limits.
-      </p>
-      <p>
-        <strong>Start raising this week.</strong> Onboard in days instead of waiting months for a <span class="whitespace-nowrap">501(c)(3)</span>, with grant agreements turned around fast.
-      </p>
-    </div>
-  </section>
-
-  <aside class="app-begin__action">
-    <div class="card card--outline app-begin__card">
-      <h2 class="app-begin__card-title">
-        <% if application.present? %>
-          Continue your application
+      </div>
+      <p class="app-begin__subtitle">
+        <% if application&.name.present? %>
+          <%= application.name %>
         <% else %>
-          Start your application
+          <span class="whitespace-nowrap">501(c)(3)</span> fiscal sponsorship by Hack Club
         <% end %>
-      </h2>
-      <p class="app-begin__card-sub">
-        Takes about 5 minutes.
       </p>
 
       <div class="app-begin__eligibility">
-        <p class="app-begin__eligibility-title">Who we work with</p>
-        <ul>
+        <h3>Who can apply?</h3>
+        <ul class="flex flex-col list-none gap-3 p-0">
           <li>
-            <strong>Any IRS-eligible charitable mission</strong> with either a <strong>$50K+ annual budget</strong> or a <strong>partner funder intro</strong> (e.g. Coefficient Giving, Argosy, Gates Foundation).
+            <%= inline_icon "check-circle-fill", size: 23 %>
+            <span><strong>IRS-eligible charitable projects</strong> with a $50K+ annual budget or an introduction from a partner funder.</span>
           </li>
           <li>
-            <strong>Youth-led or youth-serving:</strong> led by teens or college students, or serving youth (e.g. robotics teams).
+            <%= inline_icon "check-circle-fill", size: 23 %>
+            <span><strong>Youth-serving projects</strong> and teams led by teens or college students.</span>
           </li>
         </ul>
       </div>
 
-      <%= form_with model: application || false, url: submit_url, method: application.present? ? :patch : :post, id: form_id do |form| %>
+      <%= form_with model: application || false, url: submit_url, method: application ? :patch : :post, id: form_id, class: "app-begin__form flex flex-col" do |form| %>
         <%= form.hidden_field(:referral_code, value: @referral_code) if @referral_code.present? %>
-
-        <%# Unanswered until there's an application; one whose teen_led is still nil starts as an adult's. %>
+        <%# Existing applications with no recorded choice continue on the adult path. %>
         <%= render "event/applications/teen_led_field", form:, initial_teen_led: application.nil? ? "" : application.teen_led?.to_s %>
 
-        <% if application.present? %>
-          <button type="submit" class="btn bg-blue app-begin__submit">
-            Continue application →
-          </button>
-        <% else %>
-          <button type="submit" class="btn bg-blue app-begin__submit" id="start_application">
-            Start application →
-          </button>
+        <%= form.button type: "submit", id: application ? nil : "start_application", class: "app-begin__submit flex items-center justify-center gap-2" do %>
+          <%= application ? "Continue application" : "Start application" %>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12h16m-6-6 6 6-6 6" />
+          </svg>
         <% end %>
       <% end %>
-    </div>
 
-    <div class="card card--sunken app-begin__fast-track">
-      <h3>Have $50K+ committed or a grant ready to wire?</h3>
-      <p>
-        Groups raising $50K+ and every funder get a dedicated contact person and 48–72 hour onboarding. Email <%= mail_to "hcb@hackclub.com", class: "app-begin__inline-link" %> (or <%= mail_to "aisafety@hackclub.com", class: "app-begin__inline-link" %> for AI safety teams) or call <%= link_to "+1 (844) 237-2290", "tel:+18442372290", class: "app-begin__inline-link text-nowrap" %>.
-      </p>
-    </div>
+      <% if application %>
+        <%= button_to archive_application_path(application), class: "app-begin__archive flex items-center gap-1", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?", turbo_confirm_danger: true } do %>
+          <%= inline_icon "archive", size: 20 %> Archive application
+        <% end %>
+      <% end %>
 
-    <div class="app-begin__meta">
-      <p>
-        HCB is a <%= link_to "fiscal sponsor", "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %> operated by The Hack Foundation (EIN 81-2908499), not a bank. Funds are held with <%= link_to "Column N.A.", "https://column.com", target: "_blank", rel: "noopener noreferrer", class: "app-begin__inline-link" %>, Member FDIC. We do not provide direct funding.
-      </p>
-      <div class="app-begin__links">
-        <%= link_to "Form 990s & audits →", "https://the.hackfoundation.org", target: "_blank", rel: "noopener noreferrer" %>
-        <%= link_to "For funders →", funders_path %>
-        <%= link_to "AI safety →", ai_safety_path %>
-      </div>
-    </div>
-  </aside>
+      <details class="app-begin__contact">
+        <summary class="flex items-center gap-2">
+          <%= inline_icon "bolt", size: 24 %>
+          <span>$50K+ committed or a grant ready to wire?</span>
+          <%= inline_icon "down-caret", size: 24 %>
+        </summary>
+        <p>
+          Teams raising $50K+ and all funders get a dedicated contact and can get set up in <span class="whitespace-nowrap">48–72 hours</span>.
+          Email <%= mail_to "hcb@hackclub.com" %> or call <%= link_to "+1 (844) 237-2290", "tel:+18442372290", class: "whitespace-nowrap" %>. AI safety teams can reach us at <%= mail_to "aisafety@hackclub.com" %>.
+        </p>
+      </details>
+    </section>
+
+    <section class="app-begin__quotes" aria-label="From teams on HCB">
+      <figure>
+        <blockquote>HCB’s platform has made it possible to scale Reboot’s team and operations in a way that would be otherwise impossible. The platform is extremely transparent and easy to use; and the team is incredibly kind and responsive.</blockquote>
+        <figcaption class="flex items-start gap-3">
+          <%= image_tag "applications/quotes/jasmine-sun.webp", alt: "", width: 42, height: 42, class: "rounded-full object-cover" %>
+          <div>
+            <details>
+              <summary class="flex items-center gap-1">
+                <strong><span class="sr-only">About </span>Jasmine Sun</strong>
+                <%= inline_icon "down-caret", size: 22 %>
+              </summary>
+              <p>
+                Jasmine co-founded <%= link_to "Reboot", "https://joinreboot.org", target: "_blank", rel: "noopener noreferrer" %>, funded by <%= link_to "Ford", "https://www.fordfoundation.org", target: "_blank", rel: "noopener noreferrer" %> and <%= link_to "Omidyar", "https://omidyar.com", target: "_blank", rel: "noopener noreferrer" %>.
+                She’s written for <%= link_to "The New York Times", "https://www.nytimes.com/2026/04/30/opinion/ai-labor-work-force-silicon-valley.html", target: "_blank", rel: "noopener noreferrer" %> and appeared on <%= link_to "The Ezra Klein Show", "https://www.nytimes.com/2026/08/04/opinion/ezra-klein-podcast-jasmine-sun.html", target: "_blank", rel: "noopener noreferrer" %>.
+              </p>
+            </details>
+            <%= link_to "Reboot raised $400K+ ↗", "https://hcb.hackclub.com/reboot", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised" %>
+          </div>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <blockquote>HCB has been an excellent fiscal sponsor that we now routinely suggest to others. Their platform, and especially their amazingly, weirdly speedy team, has made our work a breeze. Cannot recommend enough.</blockquote>
+        <figcaption class="flex items-start gap-3">
+          <%= image_tag "applications/quotes/richard-littauer.webp", alt: "", width: 42, height: 42, class: "rounded-full object-cover" %>
+          <div>
+            <details>
+              <summary class="flex items-center gap-1">
+                <strong><span class="sr-only">About </span>Richard Littauer</strong>
+                <%= inline_icon "down-caret", size: 22 %>
+              </summary>
+              <p>
+                Richard co-organizes <%= link_to "CURIOSS", "https://curioss.org", target: "_blank", rel: "noopener noreferrer" %>, funded by the <%= link_to "Alfred P. Sloan Foundation", "https://sloan.org", target: "_blank", rel: "noopener noreferrer" %>, and hosts <%= link_to "Sustain OSS", "https://sustainoss.org", target: "_blank", rel: "noopener noreferrer" %>.
+              </p>
+            </details>
+            <%= link_to "CURIOSS raised $1.1M+ ↗", "https://hcb.hackclub.com/curioss", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised" %>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+
+    <ul class="app-begin__logos flex flex-wrap list-none p-0" aria-label="Funders whose grants have reached teams on HCB">
+      <% proof_logos.each do |funder| %>
+        <li>
+          <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "flex items-center justify-center rounded" do %>
+            <%= image_tag funder[:src], alt: funder[:name], height: funder[:height], class: "max-w-full object-contain", decoding: "async" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </div>
 </div>
 
-<% if current_user.present? %>
-  <% content_for :footer do %>
-    <div class="flex items-center justify-start gap-4">
-      <%= responsive_link_to applications_path, text: "Back to dashboard", icon: "view-back", class: "btn bg-muted" %>
-
-      <% if application.present? %>
-        <%= mobile_button_to archive_application_path(application), text: "Archive application", icon: "delete", class: "btn btn--destroy", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?", turbo_confirm_danger: true } %>
-      <% end %>
+<div class="app-begin__container">
+  <section class="app-begin__facts" aria-label="How HCB works">
+    <div>
+      <%= inline_icon "badge-check", size: 32 %>
+      <h2>Five years of clean audits</h2>
+      <p>Independent CPAs gave The Hack Foundation a clean audit every year from FY2021 through FY2025.</p>
     </div>
-    <span></span>
-  <% end %>
-<% end %>
+    <div>
+      <%= inline_icon "bank-account", size: 32 %>
+      <h2>Capacity for $50M+ grants</h2>
+      <p>HCB can accept grants from foundations and donor-advised funds, including wires and stock, within IRS public support limits.</p>
+    </div>
+    <div>
+      <%= inline_icon "bolt", size: 32 %>
+      <h2>Start raising in days</h2>
+      <p>Hack Club can sign grant agreements for your project while you focus on your work. You don’t need your own <span class="whitespace-nowrap">501(c)(3)</span>.</p>
+    </div>
+  </section>
+
+  <footer class="app-begin__footer">
+    <p>
+      HCB is a <%= link_to "fiscal sponsor", "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer" %> operated by The Hack Foundation (EIN 81-2908499), not a bank. Funds are held with <%= link_to "Column N.A.", "https://column.com", target: "_blank", rel: "noopener noreferrer" %>, Member FDIC. We do not provide direct funding.
+    </p>
+    <nav class="flex gap-x-6 gap-y-3 flex-wrap" aria-label="Resources">
+      <%= link_to "Form 990s & audits ↗", "https://the.hackfoundation.org", target: "_blank", rel: "noopener noreferrer" %>
+      <%= link_to "For funders", funders_path %>
+      <%= link_to "AI safety", ai_safety_path %>
+    </nav>
+  </footer>
+</div>

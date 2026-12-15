@@ -3,6 +3,41 @@
 require "rails_helper"
 
 RSpec.describe "Event::ApplicationsController", type: :request do
+  describe "GET /applications/new" do
+    it "asks for an age before starting and keeps the referral for either sign-in path" do
+      get new_application_path(ref: "arts&tech")
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      form = page.at_css("form[action='#{applications_path}']")
+      choices = form.css("input[type=radio][name=teen_led][required]")
+      expect(choices.pluck("value")).to contain_exactly("true", "false")
+      expect(choices.none? { |choice| choice.key?("checked") }).to be(true)
+      expect(form.at_css("input[name=referral_code]")["value"]).to eq("arts&tech")
+
+      sign_in = auth_users_path(return_to: apply_path(ref: "arts&tech"), require_reload: true, purpose: "application")
+      expect(page.at_css("a[href='#{sign_in}']")).to be_present
+    end
+  end
+
+  describe "GET /applications/:id" do
+    it "resumes a draft with the saved choice and returns to the same project's details" do
+      application = create(:event_application, teen_led: true)
+      session = create(:user_session, user: application.user, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      get application_path(application)
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      action = application_path(application, return_to: project_info_application_path(application))
+      form = page.at_css("form[action='#{action}']")
+      expect(form.at_css("input[name='_method']")["value"]).to eq("patch")
+      expect(form.at_css("input[name='event_application[teen_led]'][checked]")["value"]).to eq("true")
+      expect(page.at_css("form[action='#{archive_application_path(application)}']")).to be_present
+    end
+  end
+
   describe "POST /applications" do
     context "when signed out" do
       def return_to_from_redirect
