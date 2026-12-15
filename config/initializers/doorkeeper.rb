@@ -310,6 +310,12 @@ Doorkeeper.configure do
   #
   grant_flows %w[authorization_code client_credentials device_code]
 
+  # The shared MCP application has no secret and only signs in through the
+  # consent screen, so it can't use the device or client credentials flows.
+  allow_grant_flow_for_client do |grant_flow, client|
+    client.uid != McpService::OauthApplication::UID || grant_flow.to_s == "authorization_code"
+  end
+
   # Allows to customize OAuth grant flows that +each+ application support.
   # You can configure a custom block (or use a class respond to `#call`) that must
   # return `true` in case Application instance supports requested OAuth grant flow
