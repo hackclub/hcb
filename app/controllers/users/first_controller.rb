@@ -18,7 +18,7 @@ module Users
 
         The service includes non-profit status, debit cards, and online donations. It also makes it easier to receive grants.
 
-        Here's a website with more information: https://hackclub.com/fiscal-sponsorship/first/. Seems like it'd be good fit for our team!
+        Here's a website with more information: #{first_robotics_url}. Seems like it'd be good fit for our team!
       EMAIL
 
       @advisor_email_subject = "Booster club for our robotics team"

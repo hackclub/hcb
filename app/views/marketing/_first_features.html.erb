@@ -1,0 +1,66 @@
+<%# locals: () %>
+<% features = [
+     ["card", "Team cards", "Put a team card in your build lead’s pocket", "Issue a virtual card for online orders and a physical card for hardware store runs. Set a spending limit for each teammate and snap a photo of the receipt right at checkout."],
+     ["payment-docs", "Sponsor invoices", "Give sponsors an easy way to pay", "Send a sponsor an invoice in your team’s name. They can pay by card, ACH, or wire. See which sponsors have paid and who still needs a reminder."],
+     ["like", "Donations", "Turn a pit visit into a monthly gift", "Put a QR code on your pit banner. Visitors can see your travel goal and give once or monthly. You can also take donations with Tap to Pay on your phone. HCB sends the tax receipts."],
+     ["receipt", "Reimbursements", "Pay parents and mentors back", "A parent booked the hotel for regionals? They can submit receipts online. Once a manager approves, HCB pays them by direct deposit or mailed check."]
+   ] %>
+<section class="first-tour">
+  <div class="mk-container">
+    <h2 id="first-tour-title">How teams use HCB</h2>
+    <div class="first-tour__choices" role="radiogroup" aria-labelledby="first-tour-title">
+      <% features.each_with_index do |(icon, title, *), index| %>
+        <label>
+          <%= radio_button_tag "first-feature", icon, index.zero?, class: "mk-vh", aria: { describedby: "first-#{icon}" } %>
+          <%= inline_icon icon, size: 24 %>
+          <%= title %>
+        </label>
+      <% end %>
+      <% features.each do |icon, title, headline, description| %>
+        <div class="first-tour__panel first-tour__panel--<%= icon %>">
+          <div>
+            <h3><%= headline %></h3>
+            <p id="first-<%= icon %>"><%= description %></p>
+          </div>
+          <div class="first-tour__stage" aria-label="Example of <%= title.downcase %>" role="group">
+            <% if icon == "card" %>
+              <div class="first-tour__card" style="background-image: <%= GeoPattern.generate("HCB-243").to_data_uri %>">
+                <strong><%= inline_icon "bank-icon", size: 26 %> HCB</strong>
+                <span>•••• &nbsp;•••• &nbsp;•••• &nbsp;3641</span>
+                Alex Rivera
+              </div>
+              <div class="first-tour__purchase">
+                <%= inline_icon "card", size: 24 %>
+                <div><strong>REV Robotics</strong><small>Drivetrain · Receipt attached</small></div>
+                <strong>−$128.00</strong>
+              </div>
+            <% elsif icon == "payment-docs" %>
+              <div class="first-tour__sheet">
+                <strong>Invoice #0042 <span>Paid</span></strong>
+                <small>To Northside Machine Shop</small>
+                <div>Drivetrain sponsorship <b>$500</b></div>
+                <div>Payment received <b>ACH</b></div>
+              </div>
+            <% elsif icon == "like" %>
+              <div class="first-tour__sheet">
+                <strong>Send us to regionals!</strong>
+                <small>$2,400 raised of $3,000</small>
+                <progress value="2400" max="3000" aria-label="Progress toward regionals"></progress>
+                <div>Robotics alumni <b>$25 monthly</b></div>
+                <div>Team supporters <b>$100 once</b></div>
+              </div>
+            <% elsif icon == "receipt" %>
+              <div class="first-tour__sheet">
+                <strong>Regional travel <span>Approved</span></strong>
+                <small>Reimbursement for Jordan Lee</small>
+                <div>Hotel · 2 nights <b>$280.00</b></div>
+                <div>Parking <b>$32.00</b></div>
+                <div>Direct deposit <b>$312.00</b></div>
+              </div>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</section>
