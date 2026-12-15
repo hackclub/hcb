@@ -82,6 +82,83 @@ $admin-row-shades: (
     scroll-timeline: --admin-table-x inline;
   }
 
+  // admin_table_scrollbar_controller swaps a wide table's own scrollbar, at
+  // the bottom of the table, for a copy that sticks to the bottom of the
+  // viewport above the footer, so it's there without scrolling to the end.
+  .table-scroll--sticky-scrollbar {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .table-scrollbar {
+    position: sticky;
+    bottom: var(--table-scrollbar-offset, 0px);
+    z-index: 2;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background-color: var(--admin-table-bg);
+    // Takes over the footer's top edge and shadow, so the pair reads as one
+    // bar floating over the rows.
+    box-shadow:
+      0 -1px 0 var(--table-border),
+      0 -8px 16px -8px var(--admin-table-edge-shadow);
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:not([hidden]) + .table-footer {
+      box-shadow: none;
+    }
+
+    // Styled, so it's always drawn: an overlay scrollbar (macOS's default)
+    // only appears mid-scroll, which would defeat the point.
+    &::-webkit-scrollbar {
+      height: 0.75rem;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background-color: color-mix(
+        in srgb,
+        var(--admin-table-head-text) 45%,
+        transparent
+      );
+      background-clip: padding-box;
+      border: 3px solid transparent;
+      border-radius: 999px;
+
+      &:hover {
+        background-color: color-mix(
+          in srgb,
+          var(--admin-table-head-text) 70%,
+          transparent
+        );
+      }
+    }
+
+    // Firefox has no ::-webkit-scrollbar.
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(
+          in srgb,
+          var(--admin-table-head-text) 45%,
+          transparent
+        )
+        transparent;
+    }
+  }
+
+  .table-scrollbar__track {
+    height: 1px;
+  }
+
   table {
     font-size: 0.875rem;
   }
