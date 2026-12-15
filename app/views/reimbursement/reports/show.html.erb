@@ -164,7 +164,7 @@
     <%= MarkdownService.instance.render(@report.invite_message) %>
     <section class="card__banner card__banner--bottom card__darker pt2 pb2">
       <p class="muted mt0 mb0">
-        Message from <%= @report.event.name %>
+        Message from <%= @report.event&.name || @report.inviter&.name || "HCB" %>
       </p>
     </section>
   </article>
@@ -189,7 +189,7 @@
       </p>
       <% if @report.maximum_amount_cents %>
         <p>
-          <%= @event.name %> has restricted this report to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
+          <%= @event ? "#{@event.name} has restricted this report" : "This report has been restricted" %> to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
         </p>
       <% end %>
 

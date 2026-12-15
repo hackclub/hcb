@@ -42,7 +42,7 @@ module SetLedgerFilters
     # transaction engines. Anonymous readers get the unfiltered page.
     #
     # Runs before the filters are resolved, because resolving them is most of the
-    # cost: `Event#merchants` alone loads every transaction for the organization.
+    # cost.
     def reject_disabled_filters
       @ledger_filters_disabled = !signed_in?
       return unless @ledger_filters_disabled
@@ -123,15 +123,7 @@ module SetLedgerFilters
 
       @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user].present?
 
-      if @merchant
-        event_card_charge_ids = Ledger::Item
-                                .where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id), linked_object_type: "CardCharge")
-                                .select(:linked_object_id)
-        @merchant_name =
-          YellowPages::Merchant.lookup(network_id: @merchant).name.presence ||
-          CardCharge.where(merchant_network_id: @merchant, id: event_card_charge_ids).first&.merchant_data&.dig("name").presence ||
-          "Merchant #{@merchant}"
-      end
+      @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
 
     def ledger_query

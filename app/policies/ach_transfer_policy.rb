@@ -41,6 +41,10 @@ class AchTransferPolicy < ApplicationPolicy
     user&.admin?
   end
 
+  def reverse?
+    user&.admin?
+  end
+
   private
 
   def user_who_can_transfer?
