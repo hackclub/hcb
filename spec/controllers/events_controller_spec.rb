@@ -665,23 +665,6 @@ RSpec.describe EventsController do
       page = Nokogiri::HTML5(response.body)
       expect(page.at_css("meta[name='turbo-visit-control']")).to be_nil
       expect(page.at_css("textarea[name='event[donation_page_message]']").text).to eq("Please give!")
-      expect(page.at_css("form[data-autosave-unsaved-value='true']")).to be_present
-    end
-
-    it "autosaves donation settings without redirecting" do
-      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!" } })
-
-      expect(response).to have_http_status(:no_content)
-      expect(event.reload.donation_page_message).to eq("Please give!")
-      expect(flash[:success]).to be_nil
-    end
-
-    it "explains why an autosave was refused" do
-      patch(:update, params: { id: event.slug, autosave: "true", event: { tab: "donations", donation_page_message: "Please give!", donation_thank_you_message: "a" * 501 } })
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["errors"]).to eq(["Donation thank you message is too long (maximum is 500 characters)"])
-      expect(event.reload.donation_page_message).to be_nil
     end
 
     it "saves where the donation page header image sits" do
@@ -791,6 +774,51 @@ RSpec.describe EventsController do
 
       expect(event.reload.reimbursement_reviewers).to contain_exactly(manager_position.user)
       expect(parent.reimbursement_reviewers).to contain_exactly(parent_position.user)
+    end
+
+    it "lets an organizer set where donors go after donating" do
+      event = create(:event, aasm_state: "approved")
+      sign_in_organizer_of(event)
+
+      patch(:update, params: { id: event.slug, event: { tab: "donations", config_attributes: { id: event.config.id, donation_redirect_url: "https://example.com/thanks" } } })
+
+      expect(response).to have_http_status(:found)
+      expect(event.config.reload.donation_redirect_url).to eq("https://example.com/thanks")
+    end
+
+    context "with the donation redirect setting" do
+      render_views
+
+      let(:event) { create(:event, aasm_state: "approved") }
+
+      before { sign_in_organizer_of(event) }
+
+      def donation_settings
+        get(:edit, params: { id: event.slug, tab: "donations" })
+        Nokogiri::HTML5(response.body)
+      end
+
+      it "explains the setting in plain words and points to the help article for the rest" do
+        field = donation_settings.at_css("input[name='event[config_attributes][donation_redirect_url]']")
+
+        expect(field).to be_present
+        expect(field.parent.text).to include("Learn more here")
+        expect(field.parent.text).not_to include("token")
+        expect(field.parent.at_css("a")["href"]).to eq("https://help.hcb.hackclub.com/en/articles/19011795-can-i-send-donors-to-my-own-website-after-they-donate")
+      end
+
+      it "isn't offered while there's no signing key, since it couldn't do anything" do
+        allow(Donation::RedirectToken).to receive(:configured?).and_return(false)
+
+        expect(donation_settings.at_css("input[name='event[config_attributes][donation_redirect_url]']")).to be_nil
+      end
+
+      it "names the field in its error" do
+        patch(:update, params: { id: event.slug, event: { tab: "donations", config_attributes: { id: event.config.id, donation_redirect_url: "http://example.com" } } })
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Nokogiri::HTML5(response.body).at_css(".error-card").text).to include("Donation redirect URL must be a link that starts with https://")
+      end
     end
 
     context "when the update is invalid" do

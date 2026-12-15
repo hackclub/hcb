@@ -89,6 +89,7 @@ FriendlyId.defaults do |config|
     donations
     partner_donations
     api
+    mcp
     partnered_signups
     twilio
     stripe

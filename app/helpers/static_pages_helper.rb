@@ -89,6 +89,15 @@ module StaticPagesHelper
     ids.filter_map { |id| cards[id] }
   end
 
+  # The pinned cards to list under "Admin" in the signed-in user's sidebar
+  # (users/_nav). The pins cookie outlives admin access and the flag, so both
+  # are checked here.
+  def users_nav_admin_pins
+    return [] unless Admin::SidebarLayout.enabled_for?(current_user) && auditor_signed_in?
+
+    admin_pinned_cards
+  end
+
   # The badge on a pinned tile (admin/index/_pinned_tile): the card's count,
   # badged like the sidebar's, or its async badge.
   def admin_pinned_tile_badge(card)
