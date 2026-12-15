@@ -46,7 +46,7 @@
         <% end %>
 
         <%= render layout: "ledger/items/mobile_subtitle", locals: { datetime: item.datetime, author: (item.author if show_author) } do %>
-          <%= render "ledger/items/status", ledger_item: item unless item.settled? %>
+          <%= render "ledger/items/status", ledger_item: item %>
         <% end %>
 
         <%= render "ledger/items/tags", item: %>
