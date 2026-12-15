@@ -57,7 +57,7 @@ module BreakdownEngine
       end
       expenses = consolidate(cents_by_category, other_label: "Other spending")
 
-      totals = { money_in_cents: income_totals.values.sum, money_out_cents: }
+      totals = { money_in_cents:, money_out_cents: }
 
       return { nodes: [], links: [], **totals } if income.empty? && expenses.empty?
 
@@ -86,6 +86,10 @@ module BreakdownEngine
 
     def money_out(*conditions)
       items(*conditions).where("ledger_items.amount_cents < 0")
+    end
+
+    def money_in_cents
+      @money_in_cents ||= income_totals.values.sum
     end
 
     def money_out_cents
