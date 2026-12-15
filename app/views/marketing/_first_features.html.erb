@@ -26,11 +26,8 @@
           </div>
           <div class="first-tour__stage" aria-label="Example of <%= title.downcase %>" role="group">
             <% if icon == "card" %>
-              <div class="first-tour__card" style="background-image: <%= GeoPattern.generate("HCB-243").to_data_uri %>">
-                <strong><%= inline_icon "bank-icon", size: 26 %> HCB</strong>
-                <span>•••• &nbsp;•••• &nbsp;•••• &nbsp;3641</span>
-                Alex Rivera
-              </div>
+              <%# Rendered from stripe_cards/_card with sample data. %>
+              <%= image_tag "marketing/first/team-card.png", class: "first-tour__card", alt: "Alex Rivera’s active HCB card ending in 3641" %>
               <div class="first-tour__purchase">
                 <%= inline_icon "card", size: 24 %>
                 <div><strong>REV Robotics</strong><small>Drivetrain · Receipt attached</small></div>
@@ -54,15 +51,10 @@
             <% elsif icon == "phone" %>
               <div class="first-tour__tap">
                 <div class="first-tour__phone">
-                  <%= inline_icon "contactless", size: 38 %>
-                  <strong>$25.00</strong>
-                  <span>Tap to Pay</span>
-                  <small>Team donation</small>
+                  <%# HCB Mobile’s New Donation screen from https://apps.apple.com/us/app/id6465424810 %>
+                  <%= image_tag "marketing/first/tap-screen.jpg", alt: "HCB Mobile’s New Donation screen with $500 entered" %>
                 </div>
-                <div class="first-tour__contactless" aria-hidden="true">
-                  <%= inline_icon "contactless", size: 26 %>
-                  •••• 2048
-                </div>
+                <%= image_tag "marketing/first/team-card.png", class: "first-tour__contactless", alt: "" %>
               </div>
             <% elsif icon == "receipt" %>
               <div class="first-tour__sheet">

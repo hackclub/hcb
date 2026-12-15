@@ -670,92 +670,43 @@
   }
   &__tap {
     position: relative;
-    width: min(100%, 320px);
-    height: 230px;
-    font-size: 0.875rem;
-    color: white;
+    width: min(100%, 356px);
+    height: 274px;
   }
   &__phone {
     position: absolute;
-    left: 6%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 144px;
+    left: 3%;
     height: 100%;
-    background: linear-gradient(155deg, #362631, #17171a 65%);
-    border: 5px solid #09090b;
-    border-radius: 25px;
-    box-shadow: 0 0 0 2px #797980, 0 10px 22px #0003;
+    aspect-ratio: 185 / 381;
+    overflow: hidden;
+    border-radius: 22% / 11%;
+    box-shadow: 0 10px 20px #0003;
 
-    &::before {
-      content: '';
-      width: 46px;
-      height: 12px;
-      margin: 5px 0 16px;
-      border-radius: 10px;
-      background: black;
+    // Frame the device within the original App Store artwork.
+    img {
+      position: absolute;
+      width: 150%;
+      max-width: none;
+      left: -25%;
+      top: -45%;
     }
-    svg {
-      box-sizing: content-box;
-      padding: 10px;
-      border: 2px solid;
-      border-radius: 50%;
-      color: #ff8394;
-    }
-    strong {
-      font-size: 1.75rem;
-      letter-spacing: -0.04em;
-      margin-top: 8px;
-    }
-    small {
-      margin-top: 8px;
-      color: #c2c2c5;
-    }
+  }
+  &__contactless,
+  &__card {
+    height: auto;
+    border-radius: 4% / 6%;
+    box-shadow: 0 12px 24px #19070b33;
   }
   &__contactless {
     position: absolute;
-    top: 14%;
-    right: 1%;
-    width: 51%;
-    aspect-ratio: 1.59;
-    transform: rotate(13deg);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 10px 14px;
-    border-radius: 10px;
-    background: linear-gradient(125deg, #537cef, #223398);
-    box-shadow: inset 0 1px #ffffff50, 0 8px 20px #0004;
-    font: 0.82rem $mono;
-
-    svg {
-      align-self: end;
-    }
+    top: 38%;
+    right: 2%;
+    width: 63%;
+    transform: rotate(10deg);
   }
   &__card {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
     width: min(74%, 285px);
-    aspect-ratio: 1.59;
-    transform: rotate(-8deg);
-    padding: 16px 20px 32px;
-    background-color: #95304d;
-    box-shadow: 0 12px 24px #19070b33;
-    border-radius: 14px;
-    color: white;
-    font-weight: 600;
-    strong {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 1.2rem;
-    }
-    span {
-      font: 1rem $mono;
-      margin-block: 16px 4px;
-    }
+    transform: rotate(-6deg);
   }
   &__purchase,
   &__sheet {
@@ -773,7 +724,7 @@
     display: flex;
     gap: 10px;
     align-items: center;
-    margin-top: -12px;
+    margin-top: -4px;
     padding: 14px 18px;
     svg {
       color: var(--accent);
@@ -845,6 +796,9 @@
         font-size: 1rem;
       }
     }
+    &__tap {
+      height: 232px;
+    }
     &__stage {
       grid-row: 1;
       align-self: stretch;
@@ -866,10 +820,6 @@
     }
     &__card {
       width: 86%;
-      padding: 12px 14px 30px;
-    }
-    &__card span {
-      font-size: 0.85rem;
     }
     &__stage small {
       font-size: 0.73rem;

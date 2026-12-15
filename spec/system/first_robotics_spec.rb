@@ -13,7 +13,7 @@ RSpec.describe "FIRST Robotics landing page", type: :system do
     find("label", text: "Donations").click
     expect(page).to have_text("Send us to regionals!")
     find("label", text: "Tap to Pay").click
-    expect(page).to have_text("Team donation")
+    expect(page).to have_css(".first-tour__phone img[alt*='New Donation']")
     find("label", text: "Reimbursements").click
     expect(page).to have_text("Regional travel")
     expect(page).to have_css("output", text: "$10,000")
