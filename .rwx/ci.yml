@@ -28,11 +28,12 @@ on:
         status-checks:
           name: CI
   # Cache-rebuild events carry only the commit SHA, so this trigger cannot tell
-  # which repository it is running in and stays pinned to public hcb. On
-  # hcb-private, RWX also schedules rebuilds (the definition opts in): they pass
-  # while its main matches hcb's and fail at `code` whenever main carries an
-  # unsynced commit. That failure is expected; do not add the token here.
-  # RWX support has been asked to disable rebuilds for hcb-private.
+  # which repository it is running in and stays pinned to public hcb. RWX
+  # schedules a rebuild on every repository whose definition declares this
+  # trigger, so hcb-private gets one too: for now it fails at
+  # `code.clone.git-clone` with `not our ref` whenever hcb-private's main
+  # carries an unsynced commit. That failure is expected. Never point this
+  # trigger at hcb-private: a public-repo run has no `github` context.
   cache-rebuild:
     init:
       commit-sha: ${{ event.git.sha }}
