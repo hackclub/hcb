@@ -51,6 +51,10 @@ RSpec.describe Authz::Membership do
     expect(OrganizerPosition.role_at_least?(admin, child, :manager)).to be(true)
   end
 
+  it "knows every OrganizerPosition role, so a new one gets its rules decided here" do
+    expect(described_class::ROLES).to eq(OrganizerPosition.roles.keys)
+  end
+
   it "refuses an unknown role" do
     expect { described_class.role_at_least?(nil, child, :owner) }.to raise_error(ArgumentError, /unknown role/)
   end
