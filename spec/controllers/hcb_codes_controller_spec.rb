@@ -19,6 +19,19 @@ RSpec.describe HcbCodesController, type: :controller do
       link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
       expect(link["href"]).to include("s=#{secret}")
     end
+
+    it "lets a signed-in user the policy refuses upload with the secret" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+      create_session(create(:user), verified: true)
+
+      get :attach_receipt, params: { id: hcb_code.hashid, s: hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day) }
+
+      expect(response).to be_successful
+      input = Nokogiri::HTML.fragment(response.body).at_css("input[type=file]")
+      expect(input["disabled"]).to be_nil
+    end
   end
 
   describe "GET #show" do
@@ -219,6 +232,54 @@ RSpec.describe HcbCodesController, type: :controller do
 
         expect(response.body).not_to include("Mark as repaid")
       end
+    end
+  end
+
+  describe "Reverse transfer button" do
+    let(:event) { create(:event, :with_positive_balance) }
+    let(:ach_transfer) { create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited) }
+
+    before { create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true) }
+
+    it "is shown to an admin on a deposited transfer" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include(%(action="#{reverse_ach_transfer_path(ach_transfer)}"))
+      expect(response.body).to include("Duplicate of another transfer")
+    end
+
+    it "is hidden from an auditor" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+    end
+
+    it "is hidden while the transfer is in transit" do
+      ach_transfer.update!(aasm_state: :in_transit)
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+    end
+
+    it "links to the reversal once one was sent" do
+      ach_transfer.update!(reversal_column_id: "acht_reversal")
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_transfer.local_hcb_code.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
+      expect(response.body).to include("https://dashboard.column.com/app/transfers/edit/ach/acht_reversal")
+      expect(response.body).to include("reversal sent to Column")
     end
   end
 

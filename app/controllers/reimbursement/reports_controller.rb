@@ -119,6 +119,14 @@ module Reimbursement
       render :wise_transfer_breakdown, layout: false
     end
 
+    # The "Add payout information" modal's contents, fetched when it opens:
+    # every payout method's edit form is far too much to put in each report page.
+    def payout_methods
+      authorize @report
+
+      render :payout_methods, layout: false
+    end
+
     def start
       unless @event.public_reimbursement_page_available?
         return not_found
@@ -130,11 +138,17 @@ module Reimbursement
 
       new_currency = @report.payout_method.currency
 
-      @report.convert_report_currency!(new_currency)
+      begin
+        @report.convert_report_currency!(new_currency)
 
-      flash[:success] = "Report successfully updated to #{new_currency}."
-    rescue ActiveRecord::RecordInvalid => e
-      flash[:error] = e.message
+        flash[:success] = "Report successfully updated to #{new_currency}."
+      rescue ActiveRecord::RecordInvalid => e
+        flash[:error] = e.message
+      end
+
+      # Without this the response was an empty 204: the report changed, but the
+      # page kept showing the old currency and its "Switch to" button.
+      redirect_to @report
     end
 
     def update_payout_method
@@ -309,7 +323,7 @@ module Reimbursement
               approved_at: Time.now
             )
           end
-          @report.mark_reimbursement_approved!
+          @report.mark_reimbursement_approved!(approved_by: current_user)
         end
         flash[:success] = "Reimbursement has been approved; the team & report creator will be notified."
       rescue => e
@@ -396,7 +410,7 @@ module Reimbursement
       authorize @report
 
       begin
-        @report.mark_rejected!
+        @report.mark_rejected!(rejected_by: current_user)
         flash[:success] = "Rejected & closed the report; no further changes can be made."
       rescue => e
         flash[:error] = e.message
@@ -442,7 +456,7 @@ module Reimbursement
         flash[:error] = "This report can't be reversed yet."
       else
         begin
-          @report.payout_holding.reverse!
+          @report.payout_holding.reverse!(reversed_by: current_user)
           flash[:success] = "Reversed the report."
         rescue => e
           flash[:error] = e.message

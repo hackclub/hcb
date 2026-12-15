@@ -7,7 +7,7 @@ module Reimbursement
     end
 
     def create?
-      !record.event.demo_mode && (record.event.public_reimbursement_page_available? || admin || OrganizerPosition.role_at_least?(user, record.event, :member))
+      record.event.present? && !record.event.demo_mode && (record.event.public_reimbursement_page_available? || admin || OrganizerPosition.role_at_least?(user, record.event, :member))
     end
 
     def show?
@@ -20,6 +20,11 @@ module Reimbursement
 
     def wise_transfer_breakdown?
       show?
+    end
+
+    # The reimbursee's payout methods, bank details included.
+    def payout_methods?
+      admin || creator
     end
 
     def edit?
@@ -72,7 +77,7 @@ module Reimbursement
     end
 
     def convert_to_wise_transfer?
-      admin && !record.event.financially_frozen?
+      admin && record.event.present? && !record.event.financially_frozen?
     end
 
     def request_changes?

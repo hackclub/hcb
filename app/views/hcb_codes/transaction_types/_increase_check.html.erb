@@ -75,6 +75,13 @@
       <%= @hcb_code.increase_check.recipient_name %>
     </p>
 
+    <% if @hcb_code.increase_check.recipient_company.present? %>
+      <p>
+        <strong>Company</strong>
+        <%= @hcb_code.increase_check.recipient_company %>
+      </p>
+    <% end %>
+
     <p>
       <strong>Addressed to</strong>
       <%= @hcb_code.increase_check.address %>

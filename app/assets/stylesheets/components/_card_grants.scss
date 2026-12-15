@@ -394,6 +394,10 @@ $grant-hairline: rgba(200, 200, 200, 0.35);
   @include grant-hairline(top);
   transition: background-color 0.125s ease-in-out;
 
+  &:focus-visible {
+    @include focus-ring(inset);
+  }
+
   &:hover,
   &:focus-visible {
     color: map-get($palette, slate);
@@ -819,10 +823,10 @@ $grant-upload-height: 11.5rem;
   cursor: pointer;
   transition: background-color 0.125s ease-in-out;
 
-  // Some rows are links: beat the global `a:hover, a:focus` slate, which is
-  // near-invisible in dark mode and sticks after a modal trigger is clicked.
+  // Some rows are links: beat the global `a:hover, a:focus-visible` slate,
+  // which is near-invisible in dark mode.
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: inherit;
   }
 
@@ -836,8 +840,7 @@ $grant-upload-height: 11.5rem;
   }
 
   &:focus-visible {
-    outline: 2px solid map-get($palette, info);
-    outline-offset: -2px;
+    @include focus-ring(inset);
   }
 
   &:hover:not(:disabled) .grant-action__arrow,

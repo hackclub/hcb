@@ -164,7 +164,7 @@
     <%= MarkdownService.instance.render(@report.invite_message) %>
     <section class="card__banner card__banner--bottom card__darker pt2 pb2">
       <p class="muted mt0 mb0">
-        Message from <%= @report.event.name %>
+        Message from <%= @report.event&.name || @report.inviter&.name || "HCB" %>
       </p>
     </section>
   </article>
@@ -189,7 +189,7 @@
       </p>
       <% if @report.maximum_amount_cents %>
         <p>
-          <%= @event.name %> has restricted this report to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
+          <%= @event ? "#{@event.name} has restricted this report" : "This report has been restricted" %> to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
         </p>
       <% end %>
 
@@ -266,7 +266,7 @@
   <%= render partial: "reimbursement/reports/blankslate", locals: { report: @report } %>
 </div>
 
-<% if @report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && @report.expenses.select { |e| e.type == Reimbursement::Expense::Fee.name }.empty? %>
+<% if @report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && @report.expenses_for_display.none?(&:is_fee?) %>
   <%= render "application/callout",
       type: "info",
       icon: "wise",
@@ -309,8 +309,13 @@
 
 <%= render partial: "reimbursement/reports/conversation" %>
 
-<%= modal "Add payout information", id: "edit_payout" do %>
-  <%= render "users/payout_methods_list", user: @report.user, legal_entity: @report.user.personal_legal_entity %>
+<% if policy(@report).payout_methods? %>
+  <%= modal "Add payout information", id: "edit_payout" do %>
+    <%# Loaded when the modal opens: each payout method's edit form is too heavy to send with every report %>
+    <%= turbo_frame_tag :report_payout_methods, src: reimbursement_report_payout_methods_path(@report), loading: :lazy, target: "_top" do %>
+      <p class="muted mt0 mb0">Loading…</p>
+    <% end %>
+  <% end %>
 <% end %>
 
 <%= modal "Wire transfer requirements", id: "wire_requirements" do %>

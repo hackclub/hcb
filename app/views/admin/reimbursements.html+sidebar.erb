@@ -1,0 +1,78 @@
+<% title "Reimbursements" %>
+
+<%= form_with local: true, class: "card filter-form", url: reimbursements_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :pending, label: "Awaiting review", checked: @pending %>
+    <%= render "admin/filters/toggle", form:, name: :failed, label: "Payout holding failed", checked: @failed %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Date</th>
+      <th>Organization</th>
+      <th>Title</th>
+      <th>User</th>
+      <th class="text-right">Amount</th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @reports.each do |report| %>
+      <tr class="<%= "shade-yellow" if report.reimbursement_requested? %> <%= "shade-orange" if report.id.in?(@unprocessed_wise_report_ids) %> <%= "shade-red" if report.payout_holding&.failed? %>">
+        <td class="w-16 muted"><%= report.id %></td>
+        <td class="w-32"><%= report.created_at.strftime("%Y-%m-%d") %></td>
+        <td>
+          <% if report.event %>
+            <%= link_to event_path(report.event) do %>
+              <%= report.event.name %>
+            <% end %>
+          <% else %>
+            None
+          <% end %>
+        </td>
+        <td class="max-w-lg wrap">
+          <%= link_to reimbursement_report_path(report) do %>
+            <%= report.name %>
+          <% end %>
+        </td>
+        <td>
+          <% if report.user.admin_comments? %>
+            <span class="tooltipped tooltipped--e" aria-label="This user has admin comments on their profile">📌</span>
+          <% end %>
+          <%= report.user.name %> (<%= report.user.id %>)
+        </td>
+        <td class="w-24 text-right"><%= report.amount.format %></td>
+        <td>
+          <%= admin_status_badge(report.admin_status_text, report.status_color) %>
+          <% if report.reimbursement_requested? %>
+            <br>
+            <small>
+              since <%= format_date report.reimbursement_requested_at %>
+            </small>
+          <% end %>
+        </td>
+        <td>
+          <%= admin_view_icon reimbursement_report_path(report) %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @reports, entry_name: "reports" %>
+
+</div>
