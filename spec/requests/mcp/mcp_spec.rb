@@ -235,6 +235,18 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.public_id)
     end
 
+    it "keeps the file out of the logs" do
+      logged_params = nil
+      subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged_params = event.payload[:params] }
+
+      call_tool("upload_receipt", { filename: "receipt.png", file_base64: })
+
+      expect(logged_params.dig("params", "arguments", "file_base64")).to eq("[FILTERED]")
+      expect(logged_params.dig("params", "arguments", "filename")).to eq("receipt.png")
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
+
     it "sends a receipt with no transaction to the receipt bin" do
       result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: "data:image/png;base64,#{file_base64}" })
 
