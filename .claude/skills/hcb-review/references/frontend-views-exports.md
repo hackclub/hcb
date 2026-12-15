@@ -35,7 +35,7 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 - **Markdown (`app/services/markdown_service.rb`, `app/services/markdown_scrubber.rb`):** Rendered Markdown goes through `MarkdownScrubber`. Flag new Markdown or rich-text rendering that bypasses the scrubber, and any widening of its allowed tags, attributes or URL protocols.
 
 ## CSV & PDF Exports
-- **CSV formula injection (`app/lib/safe_csv.rb`):** Sanitization is opt-in. Flag new or changed CSV output of user-controlled strings that does not go through `SafeCsv`. Changes to `SafeCsv` itself need specs covering formula prefixes and leading whitespace/control characters.
+- **CSV formula injection (`app/lib/safe_csv.rb`):** Sanitization is opt-in. Flag new or changed CSV output of user-controlled strings that does not go through `SafeCsv`. Changes to `SafeCsv` itself need specs for every formula-trigger case it is meant to block.
 - **Export redaction parity (`app/controllers/exports_controller.rb`, `app/models/export/**`, `app/services/**/export/**`):** CSV, JSON, and Ledger exports redact independently on `public_only: !organizer_signed_in?`; any new exported field must be gated across all formats. Signed-in GET exports must ignore `params[:email]`.
 - **PDFs (`render_pdf`):** Rendered synchronously via an external headless Chrome. Unescaped output in `.pdf.erb` enables HTML injection and document forgery on signed letters, pay stubs, and statements.
 
