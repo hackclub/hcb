@@ -43,7 +43,7 @@
     <%= render "events/mission_statement", event: disbursement.source_event, label: "From #{disbursement.source_event.name}" %>
     <%= render "events/mission_statement", event: disbursement.destination_event, label: "To #{disbursement.destination_event.name}" %>
 
-    <%# Receipts and comments live on the transfer's transaction, as on its transaction page %>
+    <%# Receipts live on the transfer's transaction, as on its transaction page %>
     <% hcb_code = disbursement.local_hcb_code %>
     <% if hcb_code.accepts_receipts? %>
       <%= render layout: "admin/review_card", locals: { title: "Receipts" } do %>
@@ -60,8 +60,8 @@
     <% end %>
 
     <%= render layout: "admin/review_card", locals: { title: "Comments" } do %>
-      <%= render "comments/list", comments: hcb_code.all_comments, viewing_commentable: hcb_code %>
-      <%= render "comments/form", commentable: hcb_code %>
+      <%= render "comments/list", comments: disbursement.all_comments, viewing_commentable: disbursement %>
+      <%= render "comments/form", commentable: disbursement %>
     <% end %>
   </div>
 
