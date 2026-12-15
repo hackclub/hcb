@@ -3,6 +3,8 @@ on:
     init:
       commit-sha: ${{ event.git.sha }}
       pull-request: true
+      # `visibility` selects packages/clone-<visibility>.yml, so only `public`
+      # and `private` are supported (GitHub's `internal` is not).
       # From an hcb-private checkout, pass:
       #   --init repository=https://github.com/hackclub/hcb-private.git --init visibility=private
       repository: https://github.com/hackclub/hcb.git
