@@ -58,4 +58,13 @@ RSpec.describe "AI safety example ledger", type: :system do
       expect(page).to have_css("tr.ais-ledger__row", count: 12)
     end
   end
+
+  it "opens a deep-linked FAQ item on load and hashchange" do
+    visit "about:blank"
+    visit ai_safety_path(anchor: "how-fast")
+    expect(page).to have_css("details#how-fast[open]")
+
+    page.execute_script("window.location.hash = '#cost'")
+    expect(page).to have_css("details#cost[open]")
+  end
 end

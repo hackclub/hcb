@@ -1,6 +1,7 @@
 import { Controller } from '@hotwired/stimulus'
 
-// Highlight the section crossing the sticky index as the reader scrolls.
+// Highlight the section crossing the sticky index as the reader scrolls,
+// and expand any deep-linked FAQ item on load or hashchange.
 export default class extends Controller {
   connect() {
     this.sections = Array.from(this.element.querySelectorAll('a'), link => ({
@@ -8,6 +9,16 @@ export default class extends Controller {
       heading: document.querySelector(link.hash + ' h2'),
     }))
     this.update()
+    this.revealAnswer()
+  }
+
+  revealAnswer() {
+    const id = window.location.hash.slice(1)
+    if (!id) return
+    const target = document.getElementById(id)
+    if (target?.matches('#questions details')) {
+      target.open = true
+    }
   }
 
   update() {

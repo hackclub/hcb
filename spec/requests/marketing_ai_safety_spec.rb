@@ -19,7 +19,8 @@ RSpec.describe "AI safety landing page", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for AI safety")
-      expect(page.at_css("h1").text.squish).to eq("Fiscal sponsorship for AI safety research")
+      expect(page.at_css("h1").text.squish).to eq("Accept research grants without forming a nonprofit.")
+      expect(page.at_css(".mk-ais__qualifier").text.squish).to eq("For committed grants or grants in final diligence.")
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(page.at_css("title").text.scan(" – HCB").size).to eq(1)
     end
@@ -46,7 +47,7 @@ RSpec.describe "AI safety landing page", type: :request do
 
       get ai_safety_path
 
-      expect(page.at_css("#foundation").text.squish).to include("$150M+ moved on HCB across 8,200+ organizations")
+      expect(page.at_css("#foundation .ais-stats").text.squish).to eq("$150M+ moved on HCB across 8,200+ organizations.")
     end
 
     it "keeps the fee explanation brief on both guides" do
@@ -299,11 +300,11 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(response.media_type).to eq("text/markdown")
       expect(response.headers["X-Robots-Tag"]).to be_nil
       expect(response.body).to include(
-        "# Fiscal sponsorship for AI safety research",
+        "# Accept research grants without forming a nonprofit.",
         "## Fees",
         "### Are there any other fees?",
         "## Getting sponsored",
-        "## Running your project",
+        "## You choose the research questions, methods, and publications.",
         "## Grant oversight",
         "## Funding a program",
         "## Due-diligence packet",

@@ -98,9 +98,10 @@
           <p>The Hack Foundation reviews each project, signs the grant agreement, and gives you a live view of spending.</p>
           <a class="ais-button plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger">Request due-diligence packet</a>
         <% else %>
-          <h1 class="ais-research-title">Fiscal sponsorship for AI safety research</h1>
-          <p>Accept grants without forming a nonprofit. We help independent researchers and teams get set up in days.</p>
+          <h1 class="ais-research-title">Accept research grants without forming a nonprofit.</h1>
+          <p>HCB helps independent researchers and teams accept funding, run payroll, and pay for compute.</p>
           <a href="#talk-to-us" class="ais-button plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
+          <p class="mk-ais__qualifier">For committed grants or grants in final diligence.</p>
         <% end %>
         <p class="mk-ais__reply">
           <span aria-hidden="true">
@@ -152,7 +153,7 @@
   <% end %>
 
   <div class="ais-wrap ais-guide">
-    <nav aria-label="On this page" class="ais-index" data-controller="guide-index" data-action="scroll@window->guide-index#update resize@window->guide-index#update">
+    <nav aria-label="On this page" class="ais-index" data-controller="guide-index" data-action="scroll@window->guide-index#update resize@window->guide-index#update hashchange@window->guide-index#revealAnswer">
       <% if grantmaker %>
         <a href="#oversight">Grant oversight</a>
         <a href="#programs">Funding a program</a>
@@ -193,14 +194,14 @@
       <section id="foundation">
         <h2>The foundation</h2>
         <p>HCB is a program of The Hack Foundation, also known as Hack Club, a 501(c)(3) public charity. HCB has sponsored organizations since <%= @stats[:founded] %>, including AI safety research, policy, and event teams since 2023. US donors can deduct eligible gifts.</p>
+        <% unless @stats[:organizations] == "0" || @stats[:moved] == "$0" %>
+          <p class="ais-stats"><strong class="ais-stats__num"><%= @stats[:moved] %></strong> moved on HCB across <strong class="ais-stats__num"><%= @stats[:organizations] %></strong> organizations.</p>
+        <% end %>
         <ul class="ais-links">
           <li><a href="https://projects.propublica.org/nonprofits/organizations/812908499">Public filings for EIN 81-2908499 <%= inline_icon "external-arrow", size: 16 %></a></li>
           <li><a href="https://hcb.hackclub.com/hq">Hack Club HQ public ledger <%= inline_icon "external-arrow", size: 16 %></a></li>
           <li><a href="https://github.com/hackclub/hcb">Open-source platform on GitHub <%= inline_icon "external-arrow", size: 16 %></a></li>
         </ul>
-        <% unless @stats[:organizations] == "0" || @stats[:moved] == "$0" %>
-          <p><strong><%= @stats[:moved] %></strong> moved on HCB across <strong><%= @stats[:organizations] %></strong> organizations.</p>
-        <% end %>
         <p>Want to talk to a peer before deciding? Ask us to introduce you to a funded AI safety team lead on HCB.</p>
         <%= render "marketing/ai_safety_funders", logos: other_funders, caption: "Other funders of teams on HCB" %>
       </section>

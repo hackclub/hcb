@@ -339,6 +339,11 @@
       line-height: 1.55;
     }
   }
+  .mk-ais__qualifier {
+    margin-top: 12px;
+    font-size: var(--small);
+    line-height: 1.45;
+  }
   .mk-ais__reply {
     margin-top: 24px;
     display: flex;
@@ -1518,6 +1523,22 @@
 @media (prefers-color-scheme: dark) {
   .marketing:has(.mk-ais) .modal-backdrop {
     background-color: $backdrop-dark;
+  }
+}
+.ais-stats {
+  margin-block: 24px;
+  padding-block: 20px;
+  border-block: 1px solid var(--edge);
+  color: var(--copy);
+  font-size: var(--lead);
+  line-height: 1.4;
+  &__num {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
   }
 }
 .ais-links {
