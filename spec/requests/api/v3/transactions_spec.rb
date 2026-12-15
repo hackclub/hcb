@@ -105,8 +105,10 @@ RSpec.describe "Api::V3 transactions", type: :request do
   end
 
   describe "GET /organizations/:id/card_charges" do
+    let(:stripe_card) { create(:stripe_card, :with_stripe_id, event:) }
+
     def stripe_transaction(authorization:)
-      raw = build(:raw_stripe_transaction)
+      raw = build(:raw_stripe_transaction, stripe_card:)
       raw.stripe_transaction = raw.stripe_transaction.merge("authorization" => authorization).compact
       raw.save!
 
@@ -116,9 +118,7 @@ RSpec.describe "Api::V3 transactions", type: :request do
         transaction_source: raw,
         hashed_transactions: [create(:hashed_transaction, raw_stripe_transaction: raw)]
       )
-      create(:canonical_event_mapping, event:, canonical_transaction: ct)
-
-      ct.reload
+      ct.reload # mapped to the card's event when it was created
     end
 
     before do

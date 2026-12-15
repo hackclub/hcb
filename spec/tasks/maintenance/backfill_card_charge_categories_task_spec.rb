@@ -14,15 +14,21 @@ RSpec.describe Maintenance::BackfillCardChargeCategoriesTask do
     create(:canonical_transaction, transaction_source: raw_stripe_transaction, **attrs)
   end
 
+  # Transactions settle with the charge's category now, so the ones this task
+  # exists for have to be made by hand.
+  def settle_uncategorized(raw_stripe_transaction)
+    settle(raw_stripe_transaction).tap { |ct| ct.reload.category_mapping&.destroy! }
+  end
+
   def stripe_transaction(*traits)
     create(:raw_stripe_transaction, *traits, stripe_authorization_id: "iauth_backfill", stripe_card:)
   end
 
   it "collects uncategorized transactions on card charges" do
     categorized_capture = settle(stripe_transaction, category_slug: "rent")
-    late_capture = settle(stripe_transaction)
+    late_capture = settle_uncategorized(stripe_transaction)
     categorized_refund = settle(stripe_transaction(:refund), category_slug: "rent")
-    uncategorized_refund = settle(stripe_transaction(:refund))
+    uncategorized_refund = settle_uncategorized(stripe_transaction(:refund))
     not_a_card_charge = create(:canonical_transaction)
 
     expect(late_capture.ledger_item.linked_object).to be_a(CardCharge)
@@ -32,18 +38,18 @@ RSpec.describe Maintenance::BackfillCardChargeCategoriesTask do
 
   it "gives a refund the category of the charge it reverses" do
     settle(stripe_transaction, category_slug: "food-fun")
-    refund = settle(stripe_transaction(:refund))
+    refund = settle_uncategorized(stripe_transaction(:refund))
 
-    described_class.process(refund)
+    described_class.process(refund.reload)
 
     expect(refund.reload.category.slug).to eq("food-fun")
   end
 
   it "gives a late capture the category of the charge's first capture" do
     settle(stripe_transaction, category_slug: "food-fun")
-    late_capture = settle(stripe_transaction)
+    late_capture = settle_uncategorized(stripe_transaction)
 
-    described_class.process(late_capture)
+    described_class.process(late_capture.reload)
 
     expect(late_capture.reload.category.slug).to eq("food-fun")
   end

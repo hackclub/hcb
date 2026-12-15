@@ -110,4 +110,20 @@ RSpec.describe CanonicalTransaction, type: :model do
       expect(build_ct(source_type: RawColumnTransaction.name, amount_cents: -100, hcb_code: card_charge_hcb_code)).not_to be_likely_card_transaction_refund
     end
   end
+  describe "settling a card charge on import" do
+    it "settles the pending transaction right away so the charge isn't counted twice" do
+      stripe_card = create(:stripe_card, :with_stripe_id)
+      rpst = create(:raw_pending_stripe_transaction, amount_cents: -1924, date_posted: Date.current)
+      rpst.update!(stripe_transaction: rpst.stripe_transaction.merge("card" => { "id" => stripe_card.stripe_id }))
+      PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::Stripe.new(raw_pending_stripe_transaction: rpst).run
+      cpt = rpst.reload.canonical_pending_transaction
+
+      create(:raw_stripe_transaction, stripe_card:, amount_cents: -1924, stripe_authorization_id: rpst.stripe_transaction_id, date_posted: Date.current)
+      TransactionEngine::HashedTransactionService::RawStripeTransaction::Import.new.run
+      TransactionEngine::CanonicalTransactionService::Import::All.new.run
+
+      expect(cpt.reload).to be_settled
+      expect(cpt.ledger_item.reload).to have_attributes(amount_cents: -1924, status: "settled")
+    end
+  end
 end

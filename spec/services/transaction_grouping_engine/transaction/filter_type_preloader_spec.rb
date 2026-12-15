@@ -140,9 +140,9 @@ RSpec.describe TransactionGroupingEngine::Transaction::FilterTypePreloader do
 
     context "with type: 'card_charge'" do
       it "preloads canonical_transactions and their raw_stripe_transaction" do
-        rst = create(:raw_stripe_transaction)
+        # A card transaction maps itself to its card's event when it's created.
+        rst = create(:raw_stripe_transaction, stripe_card: create(:stripe_card, :with_stripe_id, event:))
         ct = create(:canonical_transaction, transaction_source: rst)
-        create(:canonical_event_mapping, event:, canonical_transaction: ct)
 
         settled = settled_for(event)
         described_class.new(settled_transactions: settled, type: "card_charge").run!
@@ -248,12 +248,12 @@ RSpec.describe TransactionGroupingEngine::Transaction::FilterTypePreloader do
 
       context "with type: 'card_charge'" do
         it "attaches the same canonical_transactions and raw_stripe_transactions (by id) the lazy path would load" do
-          rst1 = create(:raw_stripe_transaction)
-          rst2 = create(:raw_stripe_transaction)
-          ct1 = create(:canonical_transaction, transaction_source: rst1)
-          ct2 = create(:canonical_transaction, transaction_source: rst2)
-          create(:canonical_event_mapping, event:, canonical_transaction: ct1)
-          create(:canonical_event_mapping, event:, canonical_transaction: ct2)
+          # Card transactions map themselves to their card's event when they're created.
+          stripe_card = create(:stripe_card, :with_stripe_id, event:)
+          rst1 = create(:raw_stripe_transaction, stripe_card:)
+          rst2 = create(:raw_stripe_transaction, stripe_card:)
+          create(:canonical_transaction, transaction_source: rst1)
+          create(:canonical_transaction, transaction_source: rst2)
 
           baseline_settled = settled_for(event)
           baseline_by_hcb_code = baseline_settled.to_h do |t|

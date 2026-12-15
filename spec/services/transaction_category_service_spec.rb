@@ -123,7 +123,7 @@ RSpec.describe TransactionCategoryService do
           )
         )
 
-        described_class.new(model: ct).sync_from_stripe!
+        described_class.new(model: ct.reload).sync_from_stripe!
 
         ct.reload
         expect(ct.category.slug).to eq("rent")
@@ -244,7 +244,7 @@ RSpec.describe TransactionCategoryService do
       create(:canonical_transaction, transaction_source: original, category_slug: "food-fun")
       refund_transaction = create(:canonical_transaction, transaction_source: refund, category_slug: "server-hosting")
 
-      described_class.new(model: refund_transaction).sync_from_card_charge!
+      described_class.new(model: refund_transaction.reload).sync_from_card_charge!
 
       expect(refund_transaction.reload.category.slug).to eq("server-hosting")
     end

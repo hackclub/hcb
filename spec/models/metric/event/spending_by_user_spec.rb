@@ -11,14 +11,16 @@ RSpec.describe Metric::Event::SpendingByUser do
   # metric matches on.
   def ledger_entry(amount_cents:, hcb_code: nil, source: nil)
     create(:canonical_transaction, amount_cents:, date: june, transaction_source: source).tap do |ct|
-      create(:canonical_event_mapping, canonical_transaction: ct, event:)
+      # A card transaction maps itself to its card's event when it's created.
+      ct.reload.canonical_event_mapping || create(:canonical_event_mapping, canonical_transaction: ct, event:)
       ct.update_columns(hcb_code:) if hcb_code # mapping recomputes it, so set it last
     end
   end
 
   def card_purchase(amount_cents)
     cardholder = StripeCardholder.find_by(user:) || create(:stripe_cardholder, user:)
-    raw = create(:raw_stripe_transaction, amount_cents: -amount_cents, date_posted: june)
+    stripe_card = create(:stripe_card, :with_stripe_id, stripe_cardholder: cardholder, event:)
+    raw = create(:raw_stripe_transaction, stripe_card:, amount_cents: -amount_cents, date_posted: june)
     raw.update_columns(stripe_transaction: raw.stripe_transaction.merge("cardholder" => cardholder.stripe_id))
     ledger_entry(amount_cents: -amount_cents, source: raw)
   end

@@ -40,7 +40,8 @@ RSpec.shared_context "card locking charges" do
       :canonical_transaction, amount_cents:, memo: "Test Merchant", date: settled_at.to_date,
       created_at: settled_at, updated_at: settled_at, transaction_source: raw_stripe_transaction
     )
-    create(:canonical_event_mapping, canonical_transaction:, event: charge_event)
+    # Creating a settled card transaction maps it to the card's event already.
+    canonical_transaction.canonical_event_mapping || create(:canonical_event_mapping, canonical_transaction:, event: charge_event)
 
     charge = canonical_transaction.reload.ledger_item
     attach_receipt(charge, uploaded_by: user, at: uploaded_at) if uploaded_at.present?
