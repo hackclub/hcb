@@ -46,4 +46,25 @@ RSpec.describe DisbursementPolicy, type: :policy do
                           org: -> { authz_org(transparent: true) },
                           web: signed_in, v4: signed_in
   end
+
+  # A plan with unrestricted disbursements lets its managers send into any org,
+  # even a private one they hold no role on. The plan checked is the sender's.
+  describe "sending into the org from an org with unrestricted disbursements" do
+    signed_in = AuthorizationMatrix::PERSONAS - %i[signed_out]
+
+    describe "when the persona manages the sending org" do
+      rule_matrix :create?, record: ->(event, user) { build(:disbursement, source_event: authz_managed_org(user, plan_type: Event::Plan::SalaryAccount), event:) },
+                            web: signed_in, v4: signed_in
+    end
+
+    describe "when the persona only reads the sending org" do
+      read_only_source = lambda do |event, user|
+        source = create(:event, plan_type: Event::Plan::SalaryAccount)
+        authz_accept(create(:organizer_position, event: source, user:, role: :reader)) if user
+        build(:disbursement, source_event: source, event:)
+      end
+
+      rule_matrix :create?, record: read_only_source, web: %i[admin], v4: []
+    end
+  end
 end
