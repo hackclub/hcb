@@ -4,6 +4,17 @@ require "rails_helper"
 
 RSpec.describe "Event::ApplicationsController", type: :request do
   describe "GET /applications/new" do
+    it "describes both eligibility terms with focusable examples" do
+      get new_application_path
+
+      page = Nokogiri::HTML(response.body)
+      terms = page.css("[role=term][tabindex='0']").to_a.to_h do |term|
+        tooltip = page.at_css("[role=tooltip]##{term['aria-describedby']}")
+        [term.children.first.text, tooltip.text]
+      end
+      expect(terms).to eq("partner funder intro" => "Coefficient Giving, Argosy, Gates Foundation", "serving youth" => "e.g. robotics teams")
+    end
+
     it "asks for an age before starting and keeps the referral for either sign-in path" do
       get new_application_path(ref: "arts&tech")
 
@@ -11,6 +22,7 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       page = Nokogiri::HTML(response.body)
       form = page.at_css("form[action='#{applications_path}']")
       choices = form.css("input[type=radio][name=teen_led][required]")
+      expect(form.css("label").map { |label| label.text.strip }).to eq(["Over 18", "18 or under"])
       expect(choices.pluck("value")).to contain_exactly("true", "false")
       expect(choices.none? { |choice| choice.key?("checked") }).to be(true)
       expect(form.at_css("input[name=referral_code]")["value"]).to eq("arts&tech")
