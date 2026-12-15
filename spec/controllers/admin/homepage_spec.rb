@@ -6,7 +6,9 @@ RSpec.describe AdminController, type: :controller do
   include SessionSupport
   render_views
 
-  before { create_session(create(:user, :make_admin), verified: true) }
+  let(:admin) { create(:user, :make_admin) }
+
+  before { create_session(admin, verified: true) }
 
   describe "#index" do
     it "is served at /admin instead of redirecting to the organizations table" do
