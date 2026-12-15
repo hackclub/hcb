@@ -41,6 +41,7 @@ RSpec.describe "Pundit and Action Policy side by side" do
       stub_const("Authz::Reimbursement::ExpensePolicy", authz_expense_policy)
 
       expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.new, namespace: Authz, strict_namespace: true)).to eq(authz_expense_policy)
+      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.where(id: 0), namespace: Authz, strict_namespace: true)).to eq(authz_expense_policy)
     end
 
     it "never falls back to a Pundit policy outside Authz" do
