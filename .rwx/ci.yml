@@ -27,6 +27,12 @@ on:
           visibility: ${{ event.github.push.repository.visibility }}
         status-checks:
           name: CI
+  # Cache-rebuild events carry only the commit SHA, so this trigger cannot tell
+  # which repository it is running in and stays pinned to public hcb. On
+  # hcb-private, RWX also schedules rebuilds (the definition opts in): they pass
+  # while its main matches hcb's and fail at `code` whenever main carries an
+  # unsynced commit. That failure is expected; do not add the token here.
+  # RWX support has been asked to disable rebuilds for hcb-private.
   cache-rebuild:
     init:
       commit-sha: ${{ event.git.sha }}
