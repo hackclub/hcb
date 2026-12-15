@@ -21,6 +21,28 @@
     margin: 0;
   }
 
+  &__category {
+    flex-shrink: 0;
+  }
+
+  &__share {
+    display: block;
+    width: min(34cqi, 116px);
+    margin-top: 3px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--edge);
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      display: block;
+      height: 100%;
+      width: var(--share, 0%);
+      background: var(--accent);
+    }
+  }
+
   &__amount {
     position: relative;
     display: flex;
@@ -142,9 +164,18 @@
   }
 }
 
-@media (max-width: 899.98px) {
-  .marketing:has(.funder-guide) .marketing-nav__links a {
-    flex: 1 1 auto;
+.funder-guide #projects .funder-story {
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--quiet);
+  border-radius: 12px;
+  p:first-child {
+    color: var(--accent);
+    font-size: var(--small);
+    font-weight: 600;
+  }
+  h3 {
+    margin: 12px 0;
+    font-size: clamp(1.25rem, 3vw, 1.625rem);
   }
 }
 

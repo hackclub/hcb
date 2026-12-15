@@ -18,7 +18,7 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path
 
       expect(response).to have_http_status(:ok)
-      expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for AI safety")
+      expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for AI safety teams")
       expect(page.at_css("h1").text.squish).to eq("Accept research grants without forming a nonprofit.")
       expect(page.at_css(".mk-ais__qualifier").text.squish).to eq("For committed grants or grants in final diligence.")
       expect(response.headers["X-Robots-Tag"]).to be_nil
@@ -193,23 +193,26 @@ RSpec.describe "AI safety landing page", type: :request do
       end
     end
 
-    it "marks the research guide as the current page in the nav" do
-      get ai_safety_path
-
-      current = page.css("a[aria-current=page]")
-      expect(current.map { |a| a.text.squish }).to eq(["Research teams"])
+    it "keeps each guide focused and links all three pages in the footer" do
+      { ai_safety_path => "AI safety teams", ai_safety_grantmakers_path => "AI safety grantmakers" }.each do |path, label|
+        get path
+        expect(page.css(".marketing-nav a").map { |link| link["href"] }).to eq([root_path, auth_users_path, "#talk-to-us"])
+        expect(page.at_css(".marketing-nav__brand").text.squish).to eq("HCB for #{label}")
+        footer = page.at_css(".marketing-footer")
+        expect(footer.css("a[aria-current=page]").map { |a| a.text.squish }).to eq([label])
+        expect(footer.css("a").map { |a| a["href"] }).to include(funders_path, ai_safety_path, ai_safety_grantmakers_path)
+      end
     end
 
     it "keeps the referral through the grantmaker guide, clickable packet links, and diligence modal" do
       get ai_safety_path(ref: "newsletter_1")
-      path = page.at_css(".marketing-nav__links a:last-child")["href"]
+      path = page.at_css(".marketing-footer a[href*=grantmakers]")["href"]
       expect(path).to eq("/for/ai-safety/grantmakers?ref=newsletter_1")
       expect(page.at_css("#grantmakers a")["href"]).to eq(path)
 
       get path
       packet_href = "/for/ai-safety/grantmakers?ref=newsletter_1&request=diligence#talk-to-us"
-      expect(page.at_css(".marketing-nav__links [aria-current=page]").text.strip).to eq("Grantmakers")
-      expect(page.at_css(".marketing-nav__links a:first-child")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
+      expect(page.at_css(".marketing-footer a[href^='/for/ai-safety?']")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.at_css("#oversight .ais-crosslink a")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.at_css(".ais-packet").text).to include("Form W-9", "Audited financial statements")
       packet_links = page.css(".ais-packet li a").to_a
@@ -234,7 +237,7 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(modal.at_css("input[name='ai_safety_inquiry[audience]']")["value"]).to eq("funder")
       expect(modal.at_css("input[name='ai_safety_inquiry[ref]']")["value"]).to eq("newsletter_1")
       expect(modal.at_css("textarea[name='ai_safety_inquiry[message]']").text).to be_blank
-      expect(page.at_css("#programs a")["href"]).to eq("/for/funders")
+      expect(page.css("main a[href='/for/funders']")).to be_empty
     end
 
     it "redirects old grantmaker links and keeps the request and campaign" do

@@ -10,12 +10,7 @@
 
 <% title = grantmaker ? "Funding AI safety research through a 501(c)(3)" : "Fiscal sponsorship for AI safety teams" %>
 <% content_for :title, title %>
-<%= render "marketing/guide_header", audience: "AI safety", path: team_path %>
-<% content_for :nav_links do %>
-  <%= link_to "Research teams", team_path, aria: { current: (!grantmaker ? "page" : nil) } %>
-  <%= link_to "Grantmakers", grantmaker_path, aria: { current: (grantmaker ? "page" : nil) },
-                                              class: "plausible-event-name=AIS+Grantmakers+CTA" %>
-<% end %>
+<%= render "marketing/guide_header", audience: grantmaker ? "AI safety grantmakers" : "AI safety teams" %>
 
 <% content_for :head do %>
   <% description = if grantmaker
@@ -90,7 +85,7 @@
           <a class="ais-button plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger">Request due-diligence packet</a>
         <% else %>
           <h1 class="ais-research-title">Accept research grants without forming a nonprofit.</h1>
-          <p>HCB helps independent researchers and teams accept funding, run payroll, and pay for compute.</p>
+          <p>HCB helps AI safety researchers and teams accept funding, run payroll, and pay for compute.</p>
           <a href="#talk-to-us" class="ais-button plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
           <p class="mk-ais__qualifier">For committed grants or grants in final diligence.</p>
         <% end %>

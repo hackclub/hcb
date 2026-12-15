@@ -459,15 +459,6 @@ module MarketingHelper
     ]
   end
 
-  # Links in the shared marketing nav, as [label, path]. The nav marks the current page.
-  def marketing_nav_links
-    [
-      ["Fiscal sponsorship", "https://hackclub.com/fiscal-sponsorship"],
-      ["AI safety", ai_safety_path],
-      ["For funders", funders_path]
-    ]
-  end
-
   # Funders whose grants have reached organizations on HCB, for the logo walls on /for/funders and
   # /for/ai-safety. They are not HCB customers, so copy must not say they "use" HCB. Ordered so the
   # biggest names land first. Excludes funders who only gave to Hack Club HQ itself.

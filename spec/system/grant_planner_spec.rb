@@ -8,11 +8,14 @@ RSpec.describe "Funder grant planner", type: :system do
 
     within(".grant-planner") do
       expect(page).to have_css("output", text: "$100,000")
+      shares = all(".grant-planner__share")
+      expect(shares.first[:style]).to include("50%")
       fill_in "Open source", with: "2.5k"
       expect(page).to have_css("output", text: "$52,500")
       fill_in "AI research", with: "$1,000.25"
       expect(page).to have_field("Open source", with: "$2,500")
       expect(page).to have_css("output", text: "$28,500.25")
+      expect(shares.first[:style]).to include("--share: 8.77")
 
       fill_in "Mutual aid", with: "1,5M"
       expect(page).to have_css("[role=alert]")

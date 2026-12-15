@@ -18,7 +18,7 @@ RSpec.describe "Funders landing page", type: :request do
 
       expect(response).to have_http_status(:ok)
       page = Nokogiri::HTML(response.body)
-      expect(page.at_css("h1").text).to eq("Fund projects without starting a foundation.")
+      expect(page.at_css("h1").text).to eq("Fund one project or an entire program.")
       expect(page.at_css(".ais-hero .ais-button")["href"]).to eq("#talk-to-us")
       expect(page.at_css("#reporting .ais-ledger__mode-badge").text).to eq("Read-only access")
     end
@@ -58,11 +58,14 @@ RSpec.describe "Funders landing page", type: :request do
       expect(response.body).to include("budget, and your timeline")
     end
 
-    # The nav is shared by every /for/* page, so only the current page is marked.
-    it "marks only For funders as the current page in the nav" do
+    it "keeps campaign discovery in the footer" do
       get funders_path
 
-      current = Nokogiri::HTML(response.body).css("a[aria-current=page]")
+      page = Nokogiri::HTML(response.body)
+      expect(page.css(".marketing-nav a").map { |link| link["href"] }).to eq([root_path, auth_users_path, "#talk-to-us"])
+      expect(page.css("main a[href*='/for/ai-safety']")).to be_empty
+      expect(page.css(".marketing-footer a").map { |link| link["href"] }).to include(ai_safety_path, ai_safety_grantmakers_path)
+      current = page.css(".marketing-footer a[aria-current=page]")
       expect(current.map { |a| a.text.squish }).to eq(["For funders"])
     end
 
@@ -290,6 +293,7 @@ RSpec.describe "Funders landing page", type: :request do
 
     it "renders grouped questions and answers, server-side" do
       get funders_faq_path
+      expect(Nokogiri::HTML(response.body).at_css(".marketing-nav .marketing-btn")["href"]).to eq(funders_path(anchor: "talk-to-us"))
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Funder questions, answered")

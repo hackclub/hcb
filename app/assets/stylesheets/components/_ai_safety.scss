@@ -73,23 +73,14 @@
       height: var(--mk-nav-h);
       justify-content: space-between;
     }
-    &__brand,
-    &__links,
-    &__actions {
-      margin: 0;
+    &__brand {
       display: flex;
       align-items: center;
-    }
-    &__brand {
       gap: 5px;
       font-size: var(--lead);
       font-weight: 500;
       letter-spacing: -0.04em;
       white-space: nowrap;
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
       span {
         color: var(--copy);
       }
@@ -97,27 +88,9 @@
     &__logo {
       gap: 8px;
       font-weight: 750;
+      color: inherit;
       svg {
         fill: var(--accent);
-      }
-    }
-    &__links {
-      height: 100%;
-      gap: 32px;
-      a {
-        display: grid;
-        place-items: center;
-        height: 100%;
-        font-size: var(--small);
-        font-weight: 550;
-        color: var(--copy);
-        &:hover,
-        &[aria-current='page'] {
-          color: var(--ink);
-        }
-        &[aria-current='page'] {
-          box-shadow: inset 0 -2px var(--accent);
-        }
       }
     }
     &__actions {
@@ -143,54 +116,45 @@
         opacity: 0.85;
       }
     }
-    @media (max-width: 899.98px) {
-      &__inner {
-        height: auto;
-        min-height: var(--mk-nav-h);
-        gap: 8px 12px;
-        flex-wrap: wrap;
-        align-content: space-between;
-        padding-block: 12px 0;
+    @media (max-width: 639.98px) {
+      &__inner,
+      &__actions {
+        gap: 12px;
       }
-      &__links {
-        order: 3;
-        width: 100%;
-        height: 48px;
-        gap: 0;
-        a {
-          flex: 1;
-          text-align: center;
-          padding-inline: 0;
-        }
+      &__brand span {
+        display: none;
       }
       &__login {
-        display: none;
-      }
-      &__brand {
-        font-size: var(--text);
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
       }
       .marketing-btn {
-        height: 36px;
-        padding-inline: 12px;
-      }
-    }
-    @media (max-width: 359.98px) {
-      &__logo svg,
-      &__dashboard span:last-child {
-        display: none;
-      }
-      &__dashboard {
-        padding: 0;
+        padding-inline: 10px;
       }
     }
   }
   @media (max-width: 899.98px) {
-    --mk-nav-h: 112px;
+    --mk-nav-h: 64px;
   }
   .marketing-footer {
     background: var(--quiet);
     border-top: 1px solid var(--edge);
     padding-block: var(--section);
+    @media (min-width: 860px) {
+      .marketing-footer__inner {
+        grid-template-columns: 1fr 3fr;
+      }
+    }
+    .marketing-footer__cols {
+      @media (min-width: 620px) {
+        grid-template-columns: 1.3fr 1.2fr 1fr 1fr;
+      }
+      a[aria-current='page'] {
+        color: var(--ink);
+        font-weight: 600;
+      }
+    }
     .marketing-footer__legal {
       border: 0;
       padding-top: 0;

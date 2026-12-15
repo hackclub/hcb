@@ -349,33 +349,6 @@ $mk-bg: $snow; // #f9fafc
     }
   }
 
-  &__links {
-    display: none;
-    align-items: center;
-    gap: 26px;
-    margin-left: 8px;
-
-    @media (min-width: 860px) {
-      display: flex;
-    }
-
-    a {
-      font-size: 0.95rem;
-      font-weight: 500;
-      color: $slate;
-      text-decoration: none;
-      transition: color 0.12s ease;
-
-      &:hover {
-        color: $mk-ink;
-      }
-
-      &[aria-current='page'] {
-        color: $red;
-      }
-    }
-  }
-
   &__actions {
     margin-left: auto;
     display: flex;

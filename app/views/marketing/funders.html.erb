@@ -1,4 +1,4 @@
-<% content_for :title, "Fund projects without starting a foundation" %>
+<% content_for :title, "Fund one project or an entire program" %>
 
 <% content_for :head do %>
   <% description = "Fund established nonprofits and new charitable projects through The Hack Foundation. HCB handles grant administration and lets you follow spending in real time." %>
@@ -41,23 +41,23 @@
   </script>
 <% end %>
 
-<%= render "marketing/guide_header", audience: "funders", path: funders_path %>
+<%= render "marketing/guide_header", audience: "funders" %>
 <% logos = funder_logos %>
 
 <div class="mk-ais funder-guide">
   <header class="ais-hero">
     <div class="ais-wrap ais-grid">
       <div class="mk-ais__head">
-        <h1>Fund projects without starting a foundation.</h1>
-        <p>Back nonprofits and new charitable projects. HCB handles the paperwork and lets you track spending in real time.</p>
-        <a href="#talk-to-us" class="ais-button">Discuss your giving</a>
+        <h1>Fund one project or an entire program.</h1>
+        <p>Choose the teams you want to support. HCB handles the paperwork, distributes your grants, and shows you how teams spend the money.</p>
+        <a href="#talk-to-us" class="ais-button">Discuss your grants</a>
         <p class="mk-ais__reply">
           <span aria-hidden="true">
             <% funder_team.each do |member| %>
               <img src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
             <% end %>
           </span>
-          <span><strong>Melanie, Paul, or Gary</strong> will reply within one business day.<br>For urgent grants of $50k+, <a href="mailto:meagan@hackclub.com">email Meagan</a>.</span>
+          <span><strong>Melanie, Paul, or Gary</strong> will reply within one business day.</span>
         </p>
       </div>
       <div class="ais-stage">
@@ -91,7 +91,7 @@
         <ol class="ais-timeline">
           <li>
             <h3>Tell us who you want to fund</h3>
-            <p>Share the project, amount, and timeline. You can back a single team or run a grant program for hundreds of teams. They don’t need to be on HCB yet.</p>
+            <p>Share the project, amount, and timeline. If you’re running a program, send us your list of recipients. Teams don’t need to be on HCB yet.</p>
           </li>
           <li>
             <h3>We review the project</h3>
@@ -102,15 +102,17 @@
             <p>Give by check, wire, ACH, stock, or crypto. You can also recommend a grant from a donor-advised fund or give through your foundation. Once approved, grants can go out in days.</p>
           </li>
         </ol>
-        <p class="ais-crosslink">Funding AI safety research? <a href="<%= ai_safety_grantmakers_path %>">See the grantmaker guide</a></p>
       </section>
 
       <section id="projects">
         <h2>What you can fund</h2>
-        <p>From open-source software to wildfire relief, here are a few projects that have run on HCB.</p>
+        <p>You can back established nonprofits and teams that haven’t formed one yet. Explore a few projects that have used HCB.</p>
         <%= render "marketing/funder_projects", recipients: funder_recipients(show_public_grids: @show_public_grids) %>
-        <h3>Case study · Argosy Foundation</h3>
-        <p>The <a href="https://www.argosyfnd.org">Argosy Foundation</a> funds more than 500 FIRST Robotics teams each year through one grant program. HCB distributes the grants and gives Argosy a live view of each team’s spending.</p>
+        <aside class="funder-story" aria-labelledby="argosy">
+          <p>Case study · Argosy Foundation</p>
+          <h3 id="argosy">One program, 500+ robotics teams</h3>
+          <p>Every year, the <a href="https://www.argosyfnd.org">Argosy Foundation</a> funds more than 500 FIRST Robotics teams. HCB distributes the grants so Argosy can follow each team’s spending in one place.</p>
+        </aside>
         <% if @show_testimonials %>
           <h3>Funders on HCB</h3>
           <blockquote>
@@ -122,7 +124,7 @@
 
       <section id="reporting">
         <h2>Tracking spending</h2>
-        <p>Follow grants across your portfolio or look at a single project’s books. Request read-only access to see transactions, review receipts, and export reports. You can keep your giving private, give anonymously, or make it public.</p>
+        <p>Request read-only access to a project’s books to review receipts and export reports. Try opening a transaction in this example from a research lab.</p>
         <%= render "marketing/ai_safety_ledger", grantmaker: true %>
       </section>
 
@@ -158,7 +160,7 @@
           <p role="status">We’ve emailed you a copy of your note. Melanie, Paul, or Gary will reply within one business day.</p>
         <% else %>
           <h2>Talk to our team</h2>
-          <p>Tell us what you’d like to fund. We’ll reply within one business day to discuss your plans and walk you through fees and next steps.</p>
+          <p>Tell us what you’d like to fund. We’ll walk you through fees and next steps. For urgent grants of $50,000 or more, <a href="mailto:meagan@hackclub.com">email Meagan</a>.</p>
           <%= render "marketing/guide_team" %>
           <div class="mk-ais-talk__form">
             <% if flash[:error].present? %>
