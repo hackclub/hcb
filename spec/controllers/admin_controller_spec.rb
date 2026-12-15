@@ -87,12 +87,24 @@ RSpec.describe AdminController do
       end
 
       it "reopens the popover over the list when mapping fails" do
+        allow(CanonicalTransactionService::SetEvent).to receive(:new).and_raise("Mapping failed")
+        request.headers["Referer"] = ledger_with_popover
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(canonical_transaction.reload.event).to be_nil
+        expect(response).to redirect_to(ledger_with_popover)
+        expect(flash[:error]).to eq("Mapping failed")
+      end
+
+      it "says the transaction was unmapped when no organization is picked" do
+        # As in production, where `safely` swallows the blank ledger lookup.
+        allow(Safely).to receive(:raise_envs).and_return([])
         request.headers["Referer"] = ledger_with_popover
 
         post :set_event, params: { id: canonical_transaction.id, event_id: "" }
 
-        expect(response).to redirect_to(ledger_with_popover)
-        expect(flash[:error]).to be_present
+        expect(flash[:success]).to eq("Unmapped transaction ##{canonical_transaction.id}.")
       end
 
       it "stays on the process page when mapping from it" do

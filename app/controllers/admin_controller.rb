@@ -1747,7 +1747,8 @@ class AdminController < Admin::BaseController
     return redirect_to(list.to_s) if error
 
     list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
-    flash[:success] = "Mapped transaction ##{canonical_transaction.id} to #{canonical_transaction.event&.name || "an organization"}."
+    event = canonical_transaction.event
+    flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
     redirect_to list.to_s
   end
 
