@@ -1,8 +1,6 @@
 name: Claude PR Review
 
 on:
-  issue_comment:
-    types: [created]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
 
@@ -14,7 +12,7 @@ jobs:
   # so a maintainer never sees a stale passing label from an older commit.
   clear_stale_label:
     name: Clear stale Claude review label
-    if: github.event_name == 'pull_request' && (github.event.action == 'synchronize' || github.event.action == 'reopened')
+    if: github.event.action == 'synchronize' || github.event.action == 'reopened'
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: write
@@ -27,70 +25,31 @@ jobs:
         run: |
           gh pr edit "$PR_NUMBER" --remove-label "passed claude review" 2>/dev/null || true
 
-  # Only people with write access may start a review from a comment. This job
-  # has no concurrency group, so a comment from anyone else is dropped here and
-  # can never cancel a review that is already running.
-  comment_gate:
-    name: Check comment author permission
-    if: |
-      github.event_name == 'issue_comment' &&
-      github.event.issue.pull_request &&
-      github.event.sender.type != 'Bot' &&
-      startsWith(github.event.comment.body, '@claude review')
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    outputs:
-      allowed: ${{ steps.check.outputs.allowed }}
-    steps:
-      - name: Require write access
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          ACTOR: ${{ github.event.comment.user.login }}
-        run: |
-          PERMISSION=$(gh api "repos/$GH_REPO/collaborators/$ACTOR/permission" --jq '.permission' 2>/dev/null || echo "none")
-          if [ "$PERMISSION" = "admin" ] || [ "$PERMISSION" = "maintain" ] || [ "$PERMISSION" = "write" ]; then
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Ignoring '@claude review' from $ACTOR (permission: $PERMISSION)."
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
-          fi
-
   # Runs HCB's custom Claude review skill as claude[bot], posts inline review
   # comments with suggested diffs plus a Passed/Failed summary comment, and
   # deterministically applies/removes the "passed claude review" label.
+  #
+  # Interactive `@claude ...` PR comments are handled by `.github/workflows/claude.yml`,
+  # which can invoke the `hcb-review` skill while honoring custom prompt framing.
   #
   # The label is advisory only: it is derived from model output and anyone with
   # triage access can add it by hand. Never make it a required check.
   claude_review:
     name: Claude PR Review
-    needs: comment_gate
     concurrency:
-      group: claude-pr-review-${{ github.event.issue.number || github.event.pull_request.number }}
+      group: claude-pr-review-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     if: |
-      !cancelled() &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot' &&
       (
         (
-          github.event_name == 'issue_comment' &&
-          needs.comment_gate.outputs.allowed == 'true'
+          contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) &&
+          !github.event.pull_request.draft
         ) ||
         (
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.user.type != 'Bot' &&
-          (
-            (
-              contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), github.event.action) &&
-              !github.event.pull_request.draft
-            ) ||
-            (
-              github.event.action == 'labeled' &&
-              github.event.label.name == 'claude-review'
-            )
-          )
+          github.event.action == 'labeled' &&
+          github.event.label.name == 'claude-review'
         )
       )
     runs-on: ubuntu-24.04
@@ -103,18 +62,13 @@ jobs:
       - name: Resolve PR metadata
         id: pr
         env:
-          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          PR_JSON=$(gh pr view "$PR_NUMBER" --json number,baseRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository)
-          IS_FORK=$(echo "$PR_JSON" | jq -r '.isCrossRepository')
-          HEAD_OWNER=$(echo "$PR_JSON" | jq -r '.headRepositoryOwner.login')
-          HEAD_NAME=$(echo "$PR_JSON" | jq -r '.headRepository.name')
-          HEAD_SHA=$(echo "$PR_JSON" | jq -r '.headRefOid')
-          BASE_REF=$(echo "$PR_JSON" | jq -r '.baseRefName')
-
-          if [ "$IS_FORK" = "true" ] || [ "${HEAD_OWNER}/${HEAD_NAME}" != "$GH_REPO" ]; then
+          if [ "$HEAD_REPO" != "$GH_REPO" ]; then
             echo "::warning::Skipping automated Claude Action review on fork PR #$PR_NUMBER to protect repository secrets."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0

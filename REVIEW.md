@@ -4,7 +4,7 @@ This file is the source of truth for automated and human code review on HCB (`ha
 
 ## Verdict Rules (Pass / Fail)
 
-Every review starts with a clear verdict:
+Every automated or standard Pass/Fail review starts with a clear verdict:
 - **Passed (`✅ Passed Claude Review`):** Zero verified `P0` or `P1` blocking issues in the PR's changes. Non-blocking `P2`/`P3` notes may be listed without failing the PR.
 - **Failed (`❌ Failed Claude Review`):** One or more verified `P0` or `P1` blocking issues exist in the PR's changes.
 
