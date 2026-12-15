@@ -40,7 +40,7 @@ module McpService
             file: { io:, filename:, content_type: },
             receiptable: hcb_code&.ledger_item,
             user: context.user,
-            upload_method: :api
+            upload_method: :mcp
           )
 
           {
