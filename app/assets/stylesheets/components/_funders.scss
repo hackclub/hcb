@@ -30,9 +30,9 @@
 
     input {
       field-sizing: content;
-      min-width: 116px;
+      min-width: 104px;
       max-width: 100%;
-      padding: 8px 28px 8px 8px;
+      padding: 8px 30px 8px 10px;
       background: var(--quiet);
       border: 0;
       border-radius: 6px;
@@ -56,7 +56,7 @@
     }
     input + svg {
       position: absolute;
-      right: 8px;
+      right: 10px;
       pointer-events: none;
       color: var(--copy);
     }
@@ -92,7 +92,6 @@
       }
     }
     &__amount input {
-      min-width: 108px;
       font-size: var(--text);
     }
   }
