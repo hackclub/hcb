@@ -40,9 +40,16 @@ const openedFrom = opener =>
     dialog => openers.get(dialog) === opener
   )
 
+const canDiscard = dialog =>
+  dialog.dispatchEvent(
+    new CustomEvent('hcb:before-discard', { bubbles: true, cancelable: true })
+  )
+
 export function openModal(target, trigger = null) {
   const dialog = find(target)
   if (!dialog) return
+  if (dialog.open && trigger?.dataset.popoverSrc && !canDiscard(dialog))
+    return false
 
   // Read before anything changes, when it costs no layout
   if (!topModal()) scrolled = { left: scrollX, top: scrollY }
@@ -163,6 +170,7 @@ function dropped(dialog) {
 export function closeModal(target) {
   const dialog = find(target)
   if (!dialog?.open || closing.has(dialog)) return
+  if (!canDiscard(dialog)) return false
 
   const run = {}
   closing.set(dialog, run)
