@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# One-shot browser check of local HCB pages: make sure the dev server is up and
+# migrated, sign in a throwaway user, screenshot each path in headless Chrome,
+# then clean the user up.
+#
+#   .claude/skills/run-hcb/scripts/browser_test [options] PATH [PATH ...]
+#
+#   --as EMAIL       sign in as this user (default browser-test@example.com;
+#                    browser-test*@example.com is created if missing, any other
+#                    email must already exist and is never cleaned up)
+#   --signed-out     don't sign in
+#   --theme NAME     light | dark | both (default light)
+#   --width N        viewport width; repeatable, e.g. --width 1280 --width 390
+#   --base URL       app URL (default http://localhost:3000)
+#   --out DIR        screenshot directory (default tmp/browser-shots)
+#   --keep           don't clean up the throwaway user afterwards
+#
+# Example:
+#   .claude/skills/run-hcb/scripts/browser_test --theme both --width 1280 --width 390 /my/cards
+set -euo pipefail
+
+SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPTS/../../../.." && pwd)"
+cd "$ROOT"
+
+EMAIL="browser-test@example.com"
+SIGNED_OUT=false
+THEMES=(light)
+WIDTHS=()
+BASE="http://localhost:3000"
+OUT="tmp/browser-shots"
+KEEP=false
+PATHS=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --as) EMAIL="$2"; shift 2 ;;
+    --signed-out) SIGNED_OUT=true; shift ;;
+    --theme)
+      case "$2" in
+        both) THEMES=(light dark) ;;
+        light|dark) THEMES=("$2") ;;
+        *) echo "--theme must be light, dark or both" >&2; exit 1 ;;
+      esac
+      shift 2 ;;
+    --width) WIDTHS+=("$2"); shift 2 ;;
+    --base) BASE="${2%/}"; shift 2 ;;
+    --out) OUT="$2"; shift 2 ;;
+    --keep) KEEP=true; shift ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; exit 1 ;;
+    *) PATHS+=("$1"); shift ;;
+  esac
+done
+[[ ${#PATHS[@]} -gt 0 ]] || { echo "Give at least one path, e.g. /my/cards (see --help)" >&2; exit 1; }
+[[ ${#WIDTHS[@]} -gt 0 ]] || WIDTHS=(1280)
+
+runner() { bin/rails runner "$@" 2>&1 | grep -vE '^\[dotenv\]|libsodium|discordrb/wiki' || true; }
+
+# 1. Server must be up. Don't start one here: it's a long-running process the
+#    caller should own (bin/dev, or `bin/rails server`).
+if ! curl -s -o /dev/null --max-time 10 "$BASE/users/auth"; then
+  echo "Nothing is answering at $BASE. Start the app first (bin/dev, or bin/rails server) and rerun." >&2
+  exit 1
+fi
+
+# 2. Pending migrations 500 every page. Don't run them silently against the
+#    caller's dev DB; say what to do.
+if bin/rails db:migrate:status 2>/dev/null | grep -qE '^\s+down\s'; then
+  echo "There are pending migrations, so pages will 500. Run bin/rails db:migrate, then check" >&2
+  echo "git diff db/schema.rb app/models/ for local-only columns the dump picked up, and rerun." >&2
+  exit 1
+fi
+
+status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$BASE/users/auth")
+if [[ "$status" != "200" ]]; then
+  echo "$BASE/users/auth returned $status. Check log/development.log before testing." >&2
+  exit 1
+fi
+
+# 3. Sign in.
+COOKIE_ARGS=()
+CREATED_THROWAWAY=false
+if [[ "$SIGNED_OUT" == false ]]; then
+  if [[ "$EMAIL" =~ ^browser-test[^@]*@example\.com$ ]]; then CREATED_THROWAWAY=true; fi
+  cookie=$(runner "$SCRIPTS/sign_in.rb" "$EMAIL" | tail -n 1)
+  if [[ -z "$cookie" || "$cookie" == *" "* ]]; then
+    echo "Couldn't sign in as $EMAIL: $cookie" >&2
+    exit 1
+  fi
+  COOKIE_ARGS=(--cookie "$cookie")
+  echo "Signed in as $EMAIL"
+fi
+
+cleanup() {
+  if [[ "$CREATED_THROWAWAY" == true && "$KEEP" == false ]]; then
+    runner "$SCRIPTS/cleanup.rb" "$EMAIL" >/dev/null
+    echo "Cleaned up $EMAIL"
+  fi
+}
+trap cleanup EXIT
+
+# 4. Screenshot every path at every theme x width.
+for theme in "${THEMES[@]}"; do
+  for width in "${WIDTHS[@]}"; do
+    echo "== theme=$theme width=$width"
+    bundle exec ruby "$SCRIPTS/shoot.rb" ${COOKIE_ARGS[@]+"${COOKIE_ARGS[@]}"} \
+      --theme "$theme" --width "$width" --base "$BASE" --out "$OUT" "${PATHS[@]}" \
+      2>&1 | grep -vE 'libsodium|discordrb/wiki'
+  done
+done
