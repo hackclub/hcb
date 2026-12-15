@@ -2,27 +2,28 @@
 <%# herb:slots client %>
 <%# herb:state (selected_teen_led: initial_teen_led) %>
 
-<div class="card card--outline mb-6">
-  <%= form.label :teen_led do %>
-    Are you a teenager? <span class="text-primary">*</span>
-  <% end %>
-
-  <p class="text-sm muted mt-1 mb-2">HCB primarily focuses on teen-led projects, so we're more selective with adult-run organizations.</p>
+<fieldset class="border-0 p-0 m-0">
+  <legend class="app-begin__field-label">
+    Who is applying? <span class="text-primary">*</span>
+  </legend>
 
   <div class="field field--options max-w-none mb-0 relative">
-    <%= form.radio_button :teen_led, "true", { checked: initial_teen_led == "true", required: true, class: "absolute !block opacity-0", data: { herb_set: "selected_teen_led=$value" } } %>
-    <%= form.label :teen_led, value: "true" do %>
-      <strong>Yes, I'm a teenager</strong>
-      <small>18 and under</small>
-    <% end %>
     <%= form.radio_button :teen_led, "false", { checked: initial_teen_led == "false", required: true, class: "absolute !block opacity-0", data: { herb_set: "selected_teen_led=$value" } } %>
     <%= form.label :teen_led, value: "false" do %>
-      <strong>No, I'm an adult</strong>
-      <small>Over 18</small>
+      <strong>Over 18</strong>
+      <small>Adult-led, college, or youth-serving</small>
+    <% end %>
+    <%= form.radio_button :teen_led, "true", { checked: initial_teen_led == "true", required: true, class: "absolute !block opacity-0", data: { herb_set: "selected_teen_led=$value" } } %>
+    <%= form.label :teen_led, value: "true" do %>
+      <strong>18 or under</strong>
+      <small>Teen-led project</small>
     <% end %>
   </div>
+</fieldset>
 
-  <p class="text-sm muted mt-3 mb-0" hidden="<%= selected_teen_led != "true" %>">HCB is a full financial tool stack that provides 501(c)(3) status for your project. If you are a teenager running a club, nonprofit, or robotics team, you qualify.</p>
-  <p class="text-sm muted mt-3 mb-0" hidden="<%= selected_teen_led != "false" %>">HCB is a model A fiscal sponsor. If approved, your nonprofit will become a project of The Hack Foundation.</p>
-
-</div>
+<p class="app-begin__hint" hidden="<%= selected_teen_led != "false" %>">
+  Your organization operates as a Model A project of <strong>The Hack Foundation</strong> (EIN 81-2908499, d.b.a. Hack Club) with <span class="whitespace-nowrap">501(c)(3)</span> status, cards, payroll, and a live ledger. Most teams onboard in 2–5 business days (48–72 hours when a grant is ready to wire).
+</p>
+<p class="app-begin__hint" hidden="<%= selected_teen_led != "true" %>">
+  Teen-led clubs, hackathons, robotics teams, and student nonprofits qualify with no minimum budget. Get full <span class="whitespace-nowrap">501(c)(3)</span> status, cards, and a live financial stack at a flat 7% fee, $0 upfront.
+</p>

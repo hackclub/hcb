@@ -698,9 +698,15 @@ class Event < ApplicationRecord
     # desc
   end
 
-  # displayed on /negative_events
+  # displayed on /negative_events. Sums the same items as Ledger#balance_cents.
   def self.negatives
-    select { |event| event.balance_v2_cents < 0 }
+    negative_ledgers = Ledger.where(primary: true, event_id: all.select(:id))
+                             .joins(mappings: :ledger_item)
+                             .where.not(ledger_items: { ct_count: 0, cpt_count: 0 })
+                             .group(:event_id)
+                             .having("SUM(ledger_items.amount_cents) < 0")
+
+    where(id: negative_ledgers.select(:event_id)).preload(:ledger)
   end
 
   def emburse_department_path
@@ -1076,18 +1082,37 @@ class Event < ApplicationRecord
     emails
   end
 
-  def merchants
-    settled_merchants = canonical_transactions.map do |ct|
-      rst = ct.raw_stripe_transaction
-      stripe_transaction_merchant(rst) if rst.present?
-    end.select(&:present?)
+  # The merchants the organization's cards have been charged at, most charged
+  # first: one row per network id with its name and its number of ledger
+  # items. Grouped in Postgres over the ledger's card charge items (the
+  # organization's and its card grants'), every status included, so the list
+  # matches what the ledger's merchant filter can match. Names come from
+  # YellowPages, falling back to what Stripe called the merchant on one of its
+  # charges. limit applies in SQL, so only the merchants returned get named.
+  def merchants(limit: nil)
+    rows = BreakdownEngine.card_charge_items(self, statuses: nil)
+                          .group("card_charges.merchant_network_id")
+                          .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
+                          .limit(limit)
+                          .pluck("card_charges.merchant_network_id", Arel.sql("COUNT(*)"), Arel.sql("MAX(card_charges.id)"))
 
-    pending_merchants = canonical_pending_transactions.map do |cpt|
-      rpst = cpt.raw_pending_stripe_transaction
-      stripe_transaction_merchant(rpst) if rpst.present?
-    end.select(&:present?)
+    names = rows.to_h { |network_id, _, _| [network_id, YellowPages::Merchant.lookup(network_id:).name] }
+    unknown_charge_ids = rows.filter_map { |network_id, _, charge_id| charge_id if names[network_id].blank? }
+    charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
 
-    settled_merchants.concat(pending_merchants)
+    rows.map do |network_id, count, charge_id|
+      { id: network_id, name: names[network_id].presence || stripe_merchant_name(charges[charge_id]) || network_id, count: }
+    end
+  end
+
+  # The name `merchants` would give one network id, or nil when YellowPages
+  # doesn't know it and no charge at it is on the ledger.
+  def merchant_name(network_id)
+    name = YellowPages::Merchant.lookup(network_id:).name
+    return name if name.present?
+
+    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
+    stripe_merchant_name(CardCharge.find(charge_id)) if charge_id
   end
 
   def point_of_contact_history
@@ -1210,10 +1235,8 @@ class Event < ApplicationRecord
     update!(plan.default_values)
   end
 
-  def stripe_transaction_merchant(transaction)
-    merchant_data = transaction.stripe_transaction["merchant_data"]
-    yp_merchant = YellowPages::Merchant.lookup(network_id: merchant_data["network_id"])
-    { id: merchant_data["network_id"], name: yp_merchant.name || merchant_data["name"].titleize }
+  def stripe_merchant_name(charge)
+    charge&.merchant_data&.dig("name")&.strip.presence&.titleize
   end
 
   def parent_id_is_acyclical

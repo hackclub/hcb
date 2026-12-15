@@ -57,7 +57,7 @@ module BreakdownEngine
       end
       expenses = consolidate(cents_by_category, other_label: "Other spending")
 
-      totals = gross_totals
+      totals = { money_in_cents:, money_out_cents: }
 
       return { nodes: [], links: [], **totals } if income.empty? && expenses.empty?
 
@@ -88,25 +88,37 @@ module BreakdownEngine
       items(*conditions).where("ledger_items.amount_cents < 0")
     end
 
-    def gross_totals
-      { money_in_cents: money_in.sum(:amount_cents), money_out_cents: -money_out.sum(:amount_cents) }
+    def money_in_cents
+      @money_in_cents ||= income_totals.values.sum
+    end
+
+    def money_out_cents
+      @money_out_cents ||= -money_out.sum(:amount_cents)
     end
 
     def income_totals
-      money_in.group(:linked_object_type).sum(:amount_cents)
+      @income_totals ||= money_in.group(:linked_object_type).sum(:amount_cents)
     end
 
-    # One ledger query per category, matching the ledger page's category
-    # filter, so this breakdown shows the same items each filter does. An item
-    # matches a category on either its settled or its pending transactions, so
-    # one whose two transactions disagree counts under both. Whatever the
-    # categories don't account for is uncategorized.
+    # Matches the ledger page's category filter, so this breakdown shows the
+    # same items each filter does. An item matches a category on either its
+    # settled or its pending transactions, so one whose two transactions
+    # disagree counts under both; UNION counts it once per category however
+    # many of its transactions carry it. Whatever the categories don't account
+    # for is uncategorized.
     def expense_totals
-      categorized = TransactionCategory.pluck(:slug).index_with do |slug|
-        -money_out({ category: slug }).sum(:amount_cents)
-      end.select { |_, cents| cents.positive? }
+      item_ids = money_out.select(:id)
+      settled = CanonicalTransaction.joins(:category).where(ledger_item_id: item_ids).select(:ledger_item_id, "transaction_categories.slug")
+      pending = CanonicalPendingTransaction.joins(:category).where(ledger_item_id: item_ids).select(:ledger_item_id, "transaction_categories.slug")
 
-      uncategorized = -money_out.sum(:amount_cents) - categorized.values.sum
+      categorized = money_out
+                    .joins("INNER JOIN (#{settled.to_sql} UNION #{pending.to_sql}) item_categories ON item_categories.ledger_item_id = ledger_items.id")
+                    .group("item_categories.slug")
+                    .sum(:amount_cents)
+                    .transform_values(&:-@)
+                    .select { |_, cents| cents.positive? }
+
+      uncategorized = money_out_cents - categorized.values.sum
       categorized[nil] = uncategorized if uncategorized.positive?
       categorized
     end
