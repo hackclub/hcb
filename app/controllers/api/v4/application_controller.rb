@@ -44,7 +44,8 @@ module Api
 
       def authenticate!
         @current_token = authenticate_with_http_token { |t, _options| ApiToken.find_by(token: t) }
-        unless @current_token&.accessible?
+        # Tokens issued to AI assistants are bound to the HCB MCP server (/mcp) and can't be used here.
+        unless @current_token&.accessible? && !HcbMcp.mcp_token?(@current_token)
           return render json: { error: "invalid_auth" }, status: :unauthorized
         end
 

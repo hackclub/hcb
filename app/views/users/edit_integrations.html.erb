@@ -7,6 +7,10 @@
 <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth">
   <%= render "users/settings_header", active: "integrations" %>
   <section>
+    <% if @mcp_enabled %>
+      <%= render "integrations/mcp_integration", connections: @mcp_connections, user: @user, disabled: %>
+    <% end %>
+
     <%= render "integrations/discord_integration", active: @user.has_discord_account?, unlink_path: discord_unlink_user_path, user: @user, disabled: do %>
       <%= modal_header "Setup Discord integration" %>
 

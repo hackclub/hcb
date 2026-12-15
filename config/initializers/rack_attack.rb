@@ -244,6 +244,25 @@ class Rack::Attack
     end
   end
 
+  ### HCB MCP (app/mcp) ###
+
+  # Per connected assistant: generous enough for a long receipt-matching run.
+  throttle("mcp/token", limit: 300, period: 1.minute) do |req|
+    authorization = req.get_header("HTTP_AUTHORIZATION")
+    Digest::SHA256.hexdigest(authorization) if req.path == "/mcp" && authorization.present?
+  end
+
+  # Receipt files sent to prepare_receipt_upload's links.
+  throttle("mcp/uploads/ip", limit: 60, period: 10.minutes) do |req|
+    req.ip if req.path.start_with?("/mcp/uploads/")
+  end
+
+  # Anyone can register an MCP client (RFC 7591); each one still needs a
+  # signed-in user's consent before it can do anything.
+  throttle("oauth/register/ip", limit: 20, period: 1.hour) do |req|
+    req.ip if req.path == "/api/v4/oauth/register" && req.post?
+  end
+
   ### Custom Throttle Response ###
 
   # By default, Rack::Attack returns an HTTP 429 for throttled responses,

@@ -46,6 +46,10 @@ class ApiToken < ApplicationRecord
   scope :not_revoked, -> { where(revoked_at: nil).or(where(revoked_at: Time.now..)) }
 
   scope :accessible, -> { not_expired.and(not_revoked) }
+  # Still usable by its app: unexpired, or refreshable with its refresh token.
+  # Access tokens only last two hours, so this is what "signed in" means for
+  # an OAuth app.
+  scope :connected, -> { not_revoked.and(not_expired.or(where.not(refresh_token_ciphertext: nil))) }
   scope :from_trusted_application, -> { joins(:application).where(oauth_applications: { trusted: true }) }
 
   LAST_USED_AT_COOLDOWN = 5.minutes

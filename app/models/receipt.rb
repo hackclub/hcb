@@ -171,7 +171,8 @@ class Receipt < ApplicationRecord
     payment_page: 23,
     contractor_invoice: 24,
     payment_page_drag_and_drop: 25,
-    lost_receipt_statement: 26
+    lost_receipt_statement: 26,
+    mcp: 27
   }
 
   enum :textual_content_source, {

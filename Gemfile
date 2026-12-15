@@ -200,6 +200,7 @@ gem "jbuilder", "~> 2.13"
 gem "ledgerjournal"
 gem "doorkeeper", "~> 5.8"
 gem "doorkeeper-device_authorization_grant"
+gem "mcp", "~> 1.13" # Model Context Protocol server (/mcp)
 
 gem "cssbundling-rails", "~> 1.4"
 

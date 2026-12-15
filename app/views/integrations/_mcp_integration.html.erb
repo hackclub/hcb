@@ -1,0 +1,104 @@
+<%# locals: (connections:, user:, disabled:) %>
+<% own_account = user == current_user %>
+
+<div class="card pb0 mb2" id="mcp">
+  <div class="card__banner card__banner--top flex justify-between items-center integration-mcp">
+    <div class="flex gap-4 items-center">
+      <span class="integration-mcp__logo"><%= inline_icon "agents/mcp", size: 26 %></span>
+      <h3 class="h1 pt2 pb2 my0">AI assistants</h3>
+    </div>
+    <%= link_to(
+          connections.any? ? "Connect another" : "Connect",
+          "#",
+          data: { turbo_frame: "_top", modal: "mcp_integration" },
+          class: "btn bg-blue",
+          disabled: disabled || !own_account
+        ) %>
+  </div>
+  <p>
+    Connect HCB to Claude, ChatGPT, or another AI assistant that supports MCP. It can find your transactions that are missing receipts and upload the receipts for you. It can't move money, edit transactions, or delete anything.
+  </p>
+
+  <% if connections.any? %>
+    <h4 class="h4 mt2 mb1">Connected</h4>
+    <ul class="list-none p-0 m-0 mb2">
+      <% connections.each do |connection| %>
+        <% application = connection[:application] %>
+        <% location = mcp_client_location(application) %>
+        <li class="flex items-center gap-3 py-2 border-t border-muted/20">
+          <%= mcp_agent_icon(application, size: 36) %>
+          <div class="flex-auto min-w-0">
+            <div class="bold truncate"><%= application.name %></div>
+            <div class="h5 muted">
+              <% if location.present? %><%= location.start_with?("an app") ? location.upcase_first : location %> · <% end %>Connected <%= local_time_ago connection[:connected_at] %><% if connection[:last_used_at] %> · Last used <%= local_time_ago connection[:last_used_at] %><% end %>
+            </div>
+          </div>
+          <%= link_to(
+                "Disconnect",
+                revoke_oauth_application_users_path(application.id),
+                data: { turbo_method: :delete, turbo_frame: "_top", turbo_confirm: "Disconnect #{application.name}? It will lose access to your HCB account right away." },
+                class: "btn btn-small bg-muted",
+                disabled: disabled || !own_account
+              ) %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>
+
+<% if own_account %>
+  <%= modal "Connect an AI assistant", id: "mcp_integration", data: {
+        controller: "mcp-onboarding",
+        mcp_onboarding_url_value: mcp_onboarding_status_path,
+        mcp_onboarding_since_value: Time.current.to_f,
+        action: "modal:open->mcp-onboarding#start close->mcp-onboarding#stop",
+      } do %>
+    <p class="mt0 mb1 bold">Copy this message and send it to your AI assistant</p>
+    <div class="mcp-message mb1">
+      <p class="mcp-message__bubble m0"><%= mcp_setup_prompt %></p>
+      <%= copy_to_clipboard mcp_setup_prompt, class: "btn btn-small bg-blue shrink-none", tooltip_direction: "w" do %>
+        <%= inline_icon "copy", size: 20 %> Copy
+      <% end %>
+    </div>
+    <p class="h5 muted mt0 mb3 flex items-center gap-1">
+      Works with
+      <% HcbMcp::KnownAgent.all.each do |agent| %><%= mcp_agent_icon(nil, agent:, size: 18) %><% end %>
+      and any other assistant that supports MCP.
+    </p>
+
+    <div class="mcp-progress" data-mcp-onboarding-target="progress" data-current="started" aria-live="polite">
+      <ol class="mcp-progress__steps">
+        <% [
+             ["started", "Send message"],
+             ["authorized", "Approve"],
+             ["connected", "Connect"],
+             ["tool_called", "Try it out"],
+           ].each_with_index do |(step, name), index| %>
+          <li class="mcp-progress__step" data-mcp-onboarding-target="step" data-step="<%= step %>" data-state="<%= index.zero? ? "active" : "pending" %>">
+            <div class="mcp-progress__marker">
+              <span class="mcp-progress__dot"><%= inline_icon "check", size: 12 %></span>
+              <span class="mcp-progress__bar"></span>
+            </div>
+            <p class="mcp-progress__name"><%= name %></p>
+          </li>
+        <% end %>
+      </ol>
+
+      <p class="mcp-progress__message" data-for="started">
+        Waiting for your assistant to get started. Keep this open, it'll update on its own.
+      </p>
+      <p class="mcp-progress__message" data-for="authorized">
+        <span data-mcp-onboarding-target="agent">Your assistant</span> will open HCB in a new tab. Check what it's asking for, then click Approve.
+      </p>
+      <p class="mcp-progress__message" data-for="connected">
+        Approved! Finishing up the connection…
+      </p>
+      <p class="mcp-progress__message" data-for="tool_called">
+        Connected! Waiting for <span data-mcp-onboarding-target="agent">your assistant</span> to try it out…
+      </p>
+      <p class="mcp-progress__message" data-for="done">
+        You're all set! Ask <span data-mcp-onboarding-target="agent">your assistant</span> which of your transactions are missing receipts.
+      </p>
+    </div>
+  <% end %>
+<% end %>

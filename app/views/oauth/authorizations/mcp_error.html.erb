@@ -1,0 +1,10 @@
+<%# locals: (message:) %>
+<% page_xs %>
+<% @hide_footer = true %>
+
+<div class="center mt5">
+  <span class="warning"><%= inline_icon "important", size: 48 %></span>
+  <h2 class="border-none regular mt2 mb2">Couldn't connect this AI assistant</h2>
+  <p class="muted"><%= message %></p>
+  <%= link_to "Go to HCB", root_path, class: "btn bg-muted mt2" %>
+</div>

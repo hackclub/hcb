@@ -559,6 +559,8 @@ GEM
       zeitwerk (>= 2.6.2)
     marcel (1.2.1)
     matrix (0.4.3)
+    mcp (1.13.1)
+      json_schemer (>= 2.4)
     memo_wise (1.13.0)
     method_source (1.1.0)
     mime-types (3.7.0)
@@ -1051,6 +1053,7 @@ DEPENDENCIES
   lograge
   loofah
   maintenance_tasks (~> 2.14)
+  mcp (~> 1.13)
   memo_wise
   mini_magick
   monetize (~> 2.0.0)

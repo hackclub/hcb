@@ -3,6 +3,17 @@
 class OauthApplicationsController < Doorkeeper::ApplicationsController
   skip_after_action :verify_authorized # access is gated by Doorkeeper's admin_authenticator
 
+  # MCP clients register themselves (CIMD / dynamic registration), so they'd
+  # bury the apps we issue by hand.
+  def index
+    @applications = Doorkeeper::Application.not_mcp_clients.ordered_by(:created_at)
+
+    respond_to do |format|
+      format.html
+      format.json { head :no_content }
+    end
+  end
+
   private
 
   def application_params

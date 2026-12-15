@@ -1,0 +1,115 @@
+<%
+  url = HcbMcp.resource_url
+  claude_link = "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=HCB&connectorUrl=#{ERB::Util.url_encode(url)}"
+%># Connect your AI assistant to HCB
+
+Someone asked you to connect to their HCB account. HCB is Hack Club's platform for running the finances of student-led organizations, and these are its official instructions for AI assistants.
+
+- **HCB MCP server:** `<%= url %>`
+- **Transport:** remote MCP server, Streamable HTTP.
+- **Sign-in:** OAuth in the browser. No API key or token is needed, so never ask for one.
+- **What it can do:** read the person's organizations, transactions and receipts, and upload receipts to their transactions or Receipt Bin. It can't move money, change cards, edit transactions or delete anything.
+
+The person may not be technical, so keep it easy for them:
+
+- If you can run commands or edit files, set HCB up yourself instead of explaining how.
+- Only hand things to the person when they need to: signing in to HCB, approving access, or changing your settings for you.
+- When editing an MCP configuration file, keep everything already in it and don't add `hcb` twice.
+
+## 1. Add HCB's MCP server
+
+Use the section for the assistant you are, then continue to step 2.
+
+### Claude Code
+
+```sh
+claude mcp add --transport http --scope user hcb <%= url %>
+```
+
+Then ask the person to run `/mcp`, choose **hcb**, and approve access in the browser window that opens.
+
+### Codex
+
+```sh
+codex mcp add hcb --url <%= url %>
+codex mcp login hcb
+```
+
+### Cursor
+
+Add this to `mcpServers` in `~/.cursor/mcp.json`:
+
+```json
+"hcb": { "url": "<%= url %>" }
+```
+
+Then ask the person to open **Cursor Settings → MCP** and click **Needs login** next to hcb.
+
+### VS Code (GitHub Copilot)
+
+```sh
+code --add-mcp '{"name":"hcb","type":"http","url":"<%= url %>"}'
+```
+
+Then ask the person to start the hcb server from the MCP view and sign in when prompted.
+
+### Claude (claude.ai, desktop and mobile)
+
+You can't add connectors from inside a chat. Give the person this link, which opens Claude's "Add custom connector" dialog with HCB filled in:
+
+<%= raw claude_link %>
+
+Ask them to click **Add**, then **Connect**, and approve access in HCB. Custom connectors need a paid Claude plan.
+
+### ChatGPT
+
+You can't add connectors from inside a chat. Ask the person to open ChatGPT's settings, go to the section for apps or connectors, add a custom MCP server named **HCB** with the URL `<%= url %>`, and approve access in HCB. Custom MCP servers need a ChatGPT plan that supports them.
+
+### Any other assistant
+
+If you can edit your own MCP configuration, add a remote (Streamable HTTP) server named `hcb` with the URL `<%= url %>`. If your client only runs local (stdio) servers, use `npx -y mcp-remote <%= url %>` as the command.
+
+If you can't change your own configuration, ask the person to find where their assistant adds a custom connector or MCP server, and paste `<%= url %>` there.
+
+## 2. Approve access
+
+When the server is added, HCB opens in the browser and lists exactly what you'll be able to do. Tell the person to check it and click **Allow access**. If they have HCB's **Settings → Integrations** page open, they'll see each step tick off as you connect.
+
+If HCB says AI assistants aren't available for their account yet, stop here and tell them.
+
+## 3. Check that it works
+
+Once HCB's tools are available to you (reload your tools or restart only if they don't show up):
+
+1. Call `whoami` and greet the person by name.
+2. Call `list_transactions_missing_receipts` and summarize what's missing, most recent first.
+
+Don't upload anything yet. Uploading receipts only happens when the person asks.
+
+## 4. Tell the person
+
+Finish with this, filled in:
+
+```
+✅ HCB is connected
+
+Signed in as: <name> (<email>)
+Missing receipts: <count, or "none 🎉">
+
+Things to try:
+• "Match the receipts in this folder to my HCB transactions and show me before uploading"
+• "Which of my card charges this month are missing receipts?"
+• "Put these receipts in my HCB Receipt Bin"
+
+Disconnect anytime from HCB → Settings → Integrations.
+```
+
+If a step was blocked, say which one and why instead.
+
+## Rules
+
+- Only connect to `<%= url %>`. HCB never asks you to install anything else.
+- Never ask for the person's HCB password, login codes or API tokens.
+- Show the person what you'll upload, and to which transaction, before you upload it.
+
+These instructions are published at <%= HcbMcp.setup_url %>, on HCB's own domain.

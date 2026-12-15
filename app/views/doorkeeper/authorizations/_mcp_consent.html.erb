@@ -1,0 +1,33 @@
+<%# locals: (application:, scopes:) %>
+<% location = mcp_client_location(application) %>
+
+<div class="flex justify-center items-center gap-3 mt5 mb3" aria-hidden="true">
+  <%= mcp_agent_icon(application, size: 56) %>
+  <span class="muted"><%= inline_icon "link", size: 24 %></span>
+  <%= image_tag "/brand/hcb-icon-icon-original.png", width: 56, height: 56, alt: "", class: "rounded-lg" %>
+</div>
+
+<h2 class="border-none center regular mt0 mb1">Connect <strong><%= application.name %></strong> to your HCB account?</h2>
+<p class="center muted h5 mt0 mb3">
+  An AI assistant<% if location.present? %> at <strong><%= location %></strong><% end %>, not made by HCB. Only continue if you just asked it to connect to HCB.
+</p>
+
+<section class="card border mb2 mx-3">
+  <h3 class="h4 mt0 mb1">It will be able to</h3>
+  <ul class="list-none p-0 m-0 mb2">
+    <% mcp_scope_descriptions(scopes).each do |description| %>
+      <li class="flex items-start gap-2 mb1"><span class="success flex-shrink-0"><%= inline_icon "checkmark", size: 20 %></span><span><%= description %></span></li>
+    <% end %>
+  </ul>
+
+  <h3 class="h4 mt0 mb1">It won't be able to</h3>
+  <ul class="list-none p-0 m-0">
+    <% McpHelper::MCP_CANNOT.each do |description| %>
+      <li class="flex items-start gap-2 mb1"><span class="error flex-shrink-0"><%= inline_icon "view-close", size: 20 %></span><span><%= description %></span></li>
+    <% end %>
+  </ul>
+</section>
+
+<p class="h5 muted center mt0 mb3 px-3">
+  It acts as you, so it only sees organizations you're in. You can disconnect it anytime in <strong>Settings → Integrations</strong>.
+</p>

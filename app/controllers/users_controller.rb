@@ -3,6 +3,8 @@
 class UsersController < ApplicationController
   include TurnstileProtection
 
+  helper McpHelper
+
   # Sends a Twilio Verify message to whatever phone number the user typed in —
   # the surface spam signups abused to run up our Twilio bill. The token comes
   # from the widget in the "Verify phone number" modal.
@@ -190,7 +192,7 @@ class UsersController < ApplicationController
     @sessions = @sessions.not_expired
     oauth_tokens_by_app = @user.api_tokens
                                .where.not(application_id: nil)
-                               .accessible
+                               .connected
                                .includes(:application)
                                .order(created_at: :desc)
                                .group_by(&:application)
@@ -221,6 +223,31 @@ class UsersController < ApplicationController
 
   def edit_integrations
     authorize @user
+
+    @mcp_enabled = HcbMcp.enabled_for?(@user)
+    @mcp_connections = @user.api_tokens
+                            .connected
+                            .joins(:application).merge(Doorkeeper::Application.mcp_clients)
+                            .includes(:application)
+                            .group_by(&:application)
+                            .map { |application, tokens| { application:, connected_at: tokens.min_by(&:created_at).created_at, last_used_at: tokens.filter_map(&:last_used_at).max } }
+                            .sort_by { |connection| connection[:connected_at] }
+                            .reverse
+  end
+
+  # Polled by the setup checklist on Settings → Integrations while an AI
+  # assistant connects (app/javascript/controllers/mcp_onboarding_controller.js).
+  def mcp_onboarding_status
+    authorize current_user, :edit_integrations?
+
+    since = Time.zone.at(params[:since].to_f).clamp(HcbMcp::Onboarding::EXPIRY.ago, Time.current)
+    status = HcbMcp::Onboarding.status(current_user, since:)
+    status.delete(:application)
+    agent = status.delete(:agent)
+
+    render json: status.merge(
+      agent: agent && { name: agent.name },
+    )
   end
 
   def generate_totp

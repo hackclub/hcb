@@ -9,6 +9,14 @@ Rails.application.routes.draw do
   post Rails.configuration.constants[:csp_violation_report_path], to: "csp_violation_reports#create"
   get "/my_ip", to: "admin#my_ip"
 
+  # HCB MCP server (app/mcp) and the OAuth endpoints MCP clients discover it through
+  match "/mcp", to: "mcp#handle", via: [:get, :post, :delete], as: :mcp
+  match "/mcp/uploads/:token", to: "mcp/uploads#create", via: [:put, :post], as: :mcp_upload
+  get "/mcp/setup.md", to: "mcp/setup#show", as: :mcp_setup, format: false
+  get "/.well-known/oauth-protected-resource(/mcp)", to: "oauth/discovery#protected_resource", format: false
+  get "/.well-known/oauth-authorization-server(/mcp)", to: "oauth/discovery#authorization_server", format: false
+  post "/api/v4/oauth/register", to: "oauth/registrations#create", as: :oauth_registration
+
   constraints AdminConstraint do
     mount Sidekiq::Web => "/sidekiq"
     mount MaintenanceTasks::Engine, at: "/maintenance_tasks"
@@ -84,6 +92,7 @@ Rails.application.routes.draw do
     get "settings/security", to: "users#edit_security"
     get "settings/notifications", to: "users#edit_notifications"
     get "settings/integrations", to: "users#edit_integrations"
+    get "settings/integrations/mcp/status", to: "users#mcp_onboarding_status", as: :mcp_onboarding_status
     get "settings/admin", to: "users#edit_admin"
     get "payroll", to: "my#payroll", as: :my_payroll
     get "pay", to: "my#pay", as: :my_pay
@@ -735,7 +744,7 @@ Rails.application.routes.draw do
 
   use_doorkeeper scope: "api/v4/oauth" do
     skip_controllers :authorized_applications
-    controllers applications: "oauth_applications"
+    controllers applications: "oauth_applications", authorizations: "oauth/authorizations"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
 

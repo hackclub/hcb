@@ -9,20 +9,34 @@
 %>
 <% @hide_footer = true %>
 
-<h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
+<% application = @pre_auth.client.application %>
 
-<section class="mb-2 p-3">
-  <div class="flex items-start">
-    <span class="muted mr2"><%= inline_icon "private-outline" %></span>
-    <p class="mt0"><%= @pre_auth.client.name %> is a trusted app created by HCB.</p>
-  </div>
+<% if application.mcp_client? %>
+  <%= render "doorkeeper/authorizations/mcp_consent", application:, scopes: @pre_auth.scopes.to_a %>
+<% else %>
+  <h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
 
-  <div class="flex items-start">
-    <span class="muted mr2"><%= inline_icon "important" %></span>
+  <section class="mb-2 p-3">
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "private-outline" %></span>
+      <% if application.trusted? %>
+        <p class="mt0"><%= @pre_auth.client.name %> is a trusted app created by HCB.</p>
+      <% else %>
+        <p class="mt0"><%= @pre_auth.client.name %> is a third-party app, not made by HCB.</p>
+      <% end %>
+    </div>
 
-    <p class="mt0"><%= @pre_auth.client.name %> will have full access to your organization funds.</p>
-  </div>
-</section>
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+
+      <% if @pre_auth.scopes.include?("restricted") %>
+        <p class="mt0"><%= @pre_auth.client.name %> will only be able to: <%= @pre_auth.scopes.to_a.excluding("restricted").to_sentence %>.</p>
+      <% else %>
+        <p class="mt0"><%= @pre_auth.client.name %> will have full access to your organization funds.</p>
+      <% end %>
+    </div>
+  </section>
+<% end %>
 
 <div class="flex flex-col gap-2 px-3">
   <%= button_to "Cancel", oauth_authorization_path, method: :delete, class: "w-full btn bg-muted", params: {
@@ -34,8 +48,9 @@
         scope: @pre_auth.scope,
         code_challenge: @pre_auth.code_challenge,
         code_challenge_method: @pre_auth.code_challenge_method,
-      }, form: { data: { turbo: false } } %>
-  <%= button_to "Connect", oauth_authorization_path, class: "w-full btn bg-success", params: {
+        resource: params[:resource].presence,
+      }.compact, form: { data: { turbo: false } } %>
+  <%= button_to application.mcp_client? ? "Allow access" : "Connect", oauth_authorization_path, class: "w-full btn bg-success", params: {
         client_id: @pre_auth.client.uid,
         redirect_uri: @pre_auth.redirect_uri,
         state: @pre_auth.state,
@@ -44,7 +59,8 @@
         scope: @pre_auth.scope,
         code_challenge: @pre_auth.code_challenge,
         code_challenge_method: @pre_auth.code_challenge_method,
-      }, form: { data: { turbo: false } } %>
+        resource: params[:resource].presence,
+      }.compact, form: { data: { turbo: false } } %>
 </div>
 
 <div class="center mt2">

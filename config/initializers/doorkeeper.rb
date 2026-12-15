@@ -191,7 +191,10 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write"
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write",
+                  # Granular scopes, used with `restricted` (see Api::V4::ApplicationController) and by
+                  # AI assistants connected to the MCP server (keep in sync with HcbMcp::SCOPES).
+                  :restricted, :"users:read", :"organizations:read", :"ledgers:read", :"receipts:read", :"receipts:create"
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -234,7 +237,9 @@ Doorkeeper.configure do
   #
   # force_ssl_in_redirect_uri !Rails.env.development?
   #
-  force_ssl_in_redirect_uri { |uri| uri.host != "localhost" }
+  # Loopback redirects may be plain http (RFC 8252 §7.3): native apps such as
+  # Claude Code receive the code on a local port.
+  force_ssl_in_redirect_uri { |uri| !%w[localhost 127.0.0.1 [::1] ::1].include?(uri.host) }
 
   # Specify what redirect URI's you want to block during Application creation.
   # Any redirect URI is allowed by default.
@@ -349,7 +354,10 @@ Doorkeeper.configure do
   #
   # Block locked users from authorizing OAuth applications
   authorize_resource_owner_for_client do |client, resource_owner|
-    !resource_owner.locked?
+    next false if resource_owner.locked?
+
+    # AI assistants (MCP clients) are rolled out behind a feature flag.
+    !client.mcp_client? || HcbMcp.enabled_for?(resource_owner) # `client` is the Doorkeeper::Application
   end
 
   # Allows additional data fields to be sent while granting access to an application,
@@ -487,3 +495,22 @@ Doorkeeper.configure do
   #
   # realm "Doorkeeper"
 end
+
+# MCP clients register themselves (Client ID Metadata Documents or Dynamic
+# Client Registration) before anyone signs in, so they have no owner.
+module McpClientApplication
+  extend ActiveSupport::Concern
+
+  prepended do
+    scope :mcp_clients, -> { where(mcp_client: true) }
+    scope :not_mcp_clients, -> { where(mcp_client: false) }
+  end
+
+  def validate_owner?
+    !mcp_client? && super
+  end
+
+end
+
+# Prepended: Doorkeeper includes its Ownership module (and validate_owner?) lazily.
+Doorkeeper::Application.prepend(McpClientApplication)

@@ -1,9 +1,14 @@
 <div class="card border b--info">
   <span class="flex items-center justify-between flex-wrap">
     <span class="bold flex items-center">
-      <span><%= authorization.application.name %></span> <span class="badge bg-info ml1">App</span>
+      <% if authorization.application.mcp_client? %>
+        <%= mcp_agent_icon(authorization.application, size: 24, class: "mr1") %>
+        <span><%= authorization.application.name %></span> <span class="badge bg-purple ml1 tooltipped tooltipped--n" aria-label="An AI assistant connected over MCP">AI assistant</span>
+      <% else %>
+        <span><%= authorization.application.name %></span> <span class="badge bg-info ml1">App</span>
+      <% end %>
     </span>
-    <%= link_to revoke_oauth_application_users_path(authorization.application.id), data: { turbo_method: :delete }, class: "muted tooltipped tooltipped--w z5", 'aria-label': "Sign out of this app", disabled: do %>
+    <%= link_to revoke_oauth_application_users_path(authorization.application.id), data: { turbo_method: :delete }, class: "muted tooltipped tooltipped--w z5", 'aria-label': authorization.application.mcp_client? ? "Disconnect this AI assistant" : "Sign out of this app", disabled: do %>
       <%= inline_icon "door-leave", size: home_action_size %>
     <% end %>
   </span>
@@ -55,14 +60,22 @@
   <% end %>
   <% latest_token = authorization.tokens.max_by(&:created_at) %>
   <% if latest_token.present? %>
-    <% if latest_token.latitude.present? && latest_token.longitude.present? %>
+    <% if authorization.application.mcp_client? %>
+      <%# An AI assistant connects from its own servers, so a map or IP address would show where those are, not the person %>
+      <div class="w-full rounded mt-3 aspect-square bg-smoke dark:bg-black flex flex-col items-center justify-center gap-3 p-4 text-center">
+        <%= mcp_agent_icon(authorization.application, size: 64) %>
+        <p class="muted m-0">
+          <%= authorization.application.name %> connects from its own servers, so there's no location to show.
+        </p>
+      </div>
+    <% elsif latest_token.latitude.present? && latest_token.longitude.present? %>
       <img class="w-full rounded mt-3 aspect-square" src="https://maps.hackclub.com/api/shipping?latitude=<%= latest_token.latitude %>&longitude=<%= latest_token.longitude %>">
     <% else %>
       <div class="w-full rounded mt-3 aspect-square bg-smoke dark:bg-black opacity-50 flex items-center justify-center text-xl">
         Location unavailable
       </div>
     <% end %>
-    <% if latest_token.ip_address.present? %>
+    <% if latest_token.ip_address.present? && !authorization.application.mcp_client? %>
       <div class="flex items-center gap-x-1 min-w-0 mt-2">
         <%= inline_icon "web", size: 20, class: "flex-shrink-0" %>
         <code class="tooltipped tooltipped--n break-all" aria-label="<%= latest_token.ip_address %>"><%= latest_token.ip_address %></code>

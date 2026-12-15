@@ -8,6 +8,22 @@
 # Read more: https://github.com/cyu/rack-cors
 
 Rails.application.config.middleware.insert_before 0, Rack::Cors do
+  # MCP clients can run in the browser (e.g. the MCP Inspector). Every request
+  # needs a bearer token, which browsers never attach on their own, so any
+  # origin may call. WWW-Authenticate must be readable for OAuth discovery.
+  allow do
+    origins "*"
+
+    resource "/mcp",
+             headers: :any,
+             methods: %i[get post delete options],
+             expose: ["WWW-Authenticate", "Mcp-Session-Id", "MCP-Protocol-Version"]
+    resource "/.well-known/oauth-*", headers: :any, methods: %i[get options]
+    resource "/api/v4/oauth/token", headers: :any, methods: %i[post options]
+    resource "/api/v4/oauth/revoke", headers: :any, methods: %i[post options]
+    resource "/api/v4/oauth/register", headers: :any, methods: %i[post options]
+  end
+
   domains = %w{https://hackclub.com localhost}.freeze
 
   allow do
