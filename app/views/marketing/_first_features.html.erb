@@ -1,22 +1,23 @@
 <%# locals: () %>
 <% features = [
-     ["card", "Team cards", "Put a team card in your build lead’s pocket", "Issue a virtual card for online orders and a physical card for hardware store runs. Set a spending limit for each teammate and snap a photo of the receipt right at checkout."],
-     ["payment-docs", "Sponsor invoices", "Give sponsors an easy way to pay", "Send a sponsor an invoice in your team’s name. They can pay by card, ACH, or wire. See which sponsors have paid and who still needs a reminder."],
-     ["like", "Donations", "Turn a pit visit into a monthly gift", "Put a QR code on your pit banner. Visitors can see your travel goal and give once or monthly. You can also take donations with Tap to Pay on your phone. HCB sends the tax receipts."],
-     ["receipt", "Reimbursements", "Pay parents and mentors back", "A parent booked the hotel for regionals? They can submit receipts online. Once a manager approves, HCB pays them by direct deposit or mailed check."]
+     ["card", "Team cards", "Cards", "Put a team card in your build lead’s pocket", "Give teammates virtual cards for online orders or physical cards for hardware store runs. Set individual limits and snap receipts at checkout."],
+     ["payment-docs", "Sponsor invoices", "Invoices", "Give sponsors an easy way to pay", "Send a sponsor an invoice in your team’s name. They can pay by card, ACH, or wire. See which sponsors have paid and who still needs a reminder."],
+     ["like", "Donations", "Donations", "Turn a pit visit into a monthly gift", "Collect one-time or monthly gifts with a QR code on your pit banner, or use Tap to Pay on your phone. HCB emails the tax receipts."],
+     ["receipt", "Reimbursements", "Expenses", "Pay parents and mentors back", "A parent booked the hotel for regionals? They can submit receipts online. Once a manager approves, HCB pays them by direct deposit or mailed check."]
    ] %>
 <section class="first-tour">
   <div class="mk-container">
     <h2 id="first-tour-title">How teams use HCB</h2>
     <div class="first-tour__choices" role="radiogroup" aria-labelledby="first-tour-title">
-      <% features.each_with_index do |(icon, title, *), index| %>
+      <% features.each_with_index do |(icon, title, short_title, *), index| %>
         <label>
           <%= radio_button_tag "first-feature", icon, index.zero?, class: "mk-vh", aria: { describedby: "first-#{icon}" } %>
           <%= inline_icon icon, size: 24 %>
-          <%= title %>
+          <span class="first-tour__full"><%= title %></span>
+          <span class="first-tour__short"><%= short_title %></span>
         </label>
       <% end %>
-      <% features.each do |icon, title, headline, description| %>
+      <% features.each do |icon, title, _, headline, description| %>
         <div class="first-tour__panel first-tour__panel--<%= icon %>">
           <div>
             <h3><%= headline %></h3>

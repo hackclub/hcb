@@ -17,6 +17,24 @@ RSpec.describe "FIRST Robotics landing page", type: :system do
     expect(page).to have_css("output", text: "$10,000")
   end
 
+  it "keeps the feature controls in one row and the tour steady on small phones" do
+    original_size = current_window.size
+    current_window.resize_to(320, 750)
+    visit first_robotics_path
+
+    within(".first-tour") do
+      expect(all("label").map(&:text)).to eq(%w[Cards Invoices Donations Expenses])
+      expect(page.evaluate_script("Array.from(document.querySelectorAll('.first-tour label'), e => e.offsetTop)").uniq.size).to eq(1)
+      height = page.evaluate_script("document.querySelector('.first-tour').offsetHeight")
+      find("label", text: "Expenses").click
+      expect(page).to have_text("Regional travel")
+      expect(page.evaluate_script("document.querySelector('.first-tour').offsetHeight")).to eq(height)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to be(true)
+    end
+  ensure
+    current_window.resize_to(*original_size)
+  end
+
   it "calculates a fundraising goal that covers the fee on incoming funds" do
     visit first_robotics_path
 
