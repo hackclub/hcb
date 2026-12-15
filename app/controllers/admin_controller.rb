@@ -29,6 +29,13 @@ class AdminController < Admin::BaseController
       CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
     end
 
+    # What the next weekly charge collects: each organization's fee balance, as `BankFeeService::Create` charges it.
+    @upcoming_fee_revenue = Rails.cache.fetch("admin/index/upcoming_fee_revenue", expires_in: 10.minutes) do
+      Event.where(id: Event.event_ids_with_pending_fees.map { |row| row["event_id"] }).find_each.sum(&:fee_balance_v2_cents)
+    end
+    @next_fee_charge_on = Date.current.next_occurring(:monday)
+    @last_fee_revenue = FeeRevenue.order(:id).last
+
     # Ordered by id rather than created_at, which isn't indexed on this table.
     # Fetches more than the card shows, so activities whose record is gone
     # don't leave it short.
@@ -1365,9 +1372,9 @@ class AdminController < Admin::BaseController
       Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
     end
 
-    redirect_to transaction_admin_path(@canonical_transaction)
+    redirect_after_mapping(@canonical_transaction)
   rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
+    redirect_after_mapping(params[:id], error: e.message)
   end
 
   def set_event_multiple_transactions
@@ -1425,10 +1432,10 @@ class AdminController < Admin::BaseController
 
       wise_transfer.mark_deposited!
 
-      redirect_to transaction_admin_path(canonical_transaction)
+      redirect_after_mapping(canonical_transaction)
     end
   rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
+    redirect_after_mapping(params[:id], error: e.message)
   end
 
   def audit
@@ -1725,6 +1732,35 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  # In the redesign a transaction is mapped from a popover over the ledger (or
+  # whichever list opened it), so go back to that list, ready for the next
+  # one, instead of leaving it for the full process page. Without the redesign,
+  # or when mapping from the process page itself, stay on the process page.
+  def redirect_after_mapping(canonical_transaction, error: nil)
+    flash[:error] = error if error
+
+    process_path = transaction_admin_path(canonical_transaction)
+    list = mapping_popover_origin
+    return redirect_to(process_path) if list.nil? || list.path == process_path
+    # The open popover lives in the URL, so a failed mapping reopens it.
+    return redirect_to(list.to_s) if error
+
+    list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
+    event = canonical_transaction.event
+    flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
+    redirect_to list.to_s
+  end
+
+  # The page on this site the request was made from, for admins in the redesign.
+  def mapping_popover_origin
+    return unless admin_sidebar_layout?
+
+    referrer = url_from(request.referrer)
+    URI.parse(referrer) if referrer
+  rescue URI::InvalidURIError
+    nil
+  end
 
   # The filter bar's date range as Dates, nil where a date was left blank. An
   # unparseable date (a hand-edited URL) drops the whole range.
