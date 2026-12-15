@@ -27,7 +27,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
   end
 
   describe "GET /:id/ledger" do
-    role_matrix(interface: :web, allowed: org_members, not_found: %i[signed_out outsider admin_pretending],
+    role_matrix(interface: :web, allowed: org_members, not_found: %i[signed_out outsider child_manager admin_pretending],
                 authorizes: ->(event) { [:ledger?, event] }) do |_user, event|
       get event_ledger_path(event)
     end
