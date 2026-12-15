@@ -34,7 +34,7 @@
     <div class="flex-wrap sm:flex-nowrap">
       <div class="contents sm:block flex-auto min-w-0">
         <div class="flex items-center gap-[1ch] w-full min-w-0">
-          <%= render "ledger/items/status", ledger_item: item, class_name: "hidden sm:inline-flex" unless item.settled? %>
+          <%= render "ledger/items/status", ledger_item: item, class_name: "hidden sm:inline-flex" %>
           <div class="min-w-0 overflow-hidden text-ellipsis">
             <%= render "ledger/items/memo/memo", item: %>
           </div>
