@@ -29,9 +29,8 @@ class AdminController < Admin::BaseController
       CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
     end
 
-    # Fees accrued since Monday, which the next weekly charge collects.
-    # `created_at` isn't indexed but `updated_at` is, and is never the earlier
-    # of the two, so it narrows the scan.
+    # Fees created since Monday; the weekly charge also nets out payments and waivers.
+    # `created_at` isn't indexed but `updated_at` is, and is never the earlier, so it narrows the scan.
     week_start = Time.current.beginning_of_week
     @fee_revenue_this_week = Rails.cache.fetch("admin/index/fee_revenue_this_week/#{week_start.to_date}", expires_in: 10.minutes) do
       Fee.where(updated_at: week_start.., created_at: week_start..).sum(:amount_cents_as_decimal).ceil
@@ -1749,7 +1748,7 @@ class AdminController < Admin::BaseController
     # The open popover lives in the URL, so a failed mapping reopens it.
     return redirect_to(list.to_s) if error
 
-    list.query = Rack::Utils.parse_query(list.query).except("popover").to_query.presence
+    list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
     flash[:success] = "Mapped transaction ##{canonical_transaction.id} to #{canonical_transaction.event&.name || "an organization"}."
     redirect_to list.to_s
   end

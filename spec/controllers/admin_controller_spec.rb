@@ -79,6 +79,14 @@ RSpec.describe AdminController do
         expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
       end
 
+      it "keeps a checked filter's repeated params when closing the popover" do
+        request.headers["Referer"] = "#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1&popover=#{CGI.escape(transaction_admin_path(canonical_transaction))}"
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(response).to redirect_to("#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1")
+      end
+
       it "reopens the popover over the list when mapping fails" do
         request.headers["Referer"] = ledger_with_popover
 
