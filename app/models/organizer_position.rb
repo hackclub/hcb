@@ -99,12 +99,7 @@ class OrganizerPosition < ApplicationRecord
     return false unless user.present? && event.present? && role.present?
     return true if user.admin?
 
-    cache = (Current.role_at_least_cache ||= {})
-    parent_key = event.has_attribute?(:parent_id) ? event.parent_id : :unloaded
-    cache_key = [user.id, event.id, parent_key, role.to_s]
-    return cache[cache_key] if cache.key?(cache_key)
-
-    cache[cache_key] = Authz::Membership.role_at_least?(user, event, role)
+    Authz::Membership.role_at_least?(user, event, role)
   end
 
   private

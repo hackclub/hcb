@@ -9,10 +9,21 @@ module Authz
   module Membership
     ROLES = %w[reader member manager].freeze
 
+    # Answers last for the request, in Current.role_at_least_cache, until an
+    # organizer position is saved or deleted.
     def self.role_at_least?(user, event, role)
       role = check_role!(role)
       return false if user.nil? || event.nil?
 
+      cache = (Current.role_at_least_cache ||= {})
+      parent_key = event.has_attribute?(:parent_id) ? event.parent_id : :unloaded
+      key = [user.id, event.id, parent_key, role]
+      return cache[key] if cache.key?(key)
+
+      cache[key] = lookup(user, event, role)
+    end
+
+    def self.lookup(user, event, role)
       case role
       when "reader" then event.ancestor_organizer_positions.reader_access.exists?(user:)
       when "member"
@@ -25,6 +36,6 @@ module Authz
     def self.check_role!(role)
       role.to_s.tap { |name| raise ArgumentError, "unknown role #{role.inspect}" unless ROLES.include?(name) }
     end
-    private_class_method :check_role!
+    private_class_method :lookup, :check_role!
   end
 end

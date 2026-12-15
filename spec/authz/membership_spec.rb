@@ -79,4 +79,35 @@ RSpec.describe Authz::Membership do
       expect(described_class.role_at_least?(user, child, :manager)).to be(true)
     end
   end
+
+  describe "caching" do
+    let(:user) { create(:user) }
+
+    def organizer_position_queries(&block)
+      count = 0
+      counter = lambda do |*, payload|
+        count += 1 if payload[:name] != "SCHEMA" && payload[:sql].include?("organizer_positions")
+      end
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+      count
+    end
+
+    it "answers again from the cache for the rest of the request" do
+      create(:organizer_position, event: child, user:, role: :member)
+      expect(described_class.role_at_least?(user, child, :member)).to be(true)
+
+      expect(organizer_position_queries { described_class.role_at_least?(user, child, :member) }).to eq(0)
+    end
+
+    it "looks again once a position is saved or deleted" do
+      position = create(:organizer_position, event: child, user:, role: :member)
+      expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+
+      position.update!(role: :manager)
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+
+      position.destroy!
+      expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+    end
+  end
 end
