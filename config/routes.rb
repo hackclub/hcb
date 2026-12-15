@@ -321,6 +321,7 @@ Rails.application.routes.draw do
       post "google_workspaces_verify_all", to: "admin#google_workspaces_verify_all"
       get "balances", to: "admin#balances"
       get "hq_receipts", to: "admin#hq_receipts"
+      get "receipts", to: "admin#receipts"
       get "account_numbers", to: "admin#account_numbers"
       get "employees", to: "admin#employees"
       get "employee_payments", to: "admin#employee_payments"
@@ -632,6 +633,7 @@ Rails.application.routes.draw do
       post "draft"
       get "wise_transfer_quote"
       get "wise_transfer_breakdown"
+      get "payout_methods"
       collection do
         post "quick_expense"
         get "/:event_name/finished", to: "reports#finished", as: "finished"
@@ -715,6 +717,7 @@ Rails.application.routes.draw do
   get "for/funders/faq", to: "marketing#funders_faq", as: :funders_faq
   post "for/funders/inquiry", to: "marketing#funder_inquiry", as: :funder_inquiry
   get "for/ai-safety", to: "marketing#ai_safety", as: :ai_safety
+  get "for/ai-safety/grantmakers", to: "marketing#ai_safety_grantmakers", as: :ai_safety_grantmakers
   post "for/ai-safety/inquiry", to: "marketing#ai_safety_inquiry", as: :ai_safety_inquiry
 
   resources :emburse_card_requests, path: "emburse_card_requests", only: [:index, :show] do
