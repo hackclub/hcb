@@ -11,6 +11,11 @@ class McpController < ActionController::API
 
   SCOPE = "mcp"
 
+  # Receipts arrive as base64 inside the JSON-RPC body, which is 4/3 the file's
+  # size. Leave room for the largest receipt HCB accepts plus the envelope, so
+  # an oversized file reaches upload_receipt's own size check and its message.
+  MAX_REQUEST_BYTES = (Receipt::MAX_FILE_SIZE * 4 / 3) + 1.megabyte
+
   attr_reader :current_user, :current_token
 
   before_action :authenticate!
@@ -27,7 +32,8 @@ class McpController < ActionController::API
       serve_subscriptions_listen: false,
       # That check guards servers bound to localhost from DNS rebinding.
       # This endpoint is public and requires a bearer token, so it doesn't apply.
-      dns_rebinding_protection: false
+      dns_rebinding_protection: false,
+      max_request_bytes: MAX_REQUEST_BYTES
     )
 
     status, headers, body = transport.handle_request(request)
