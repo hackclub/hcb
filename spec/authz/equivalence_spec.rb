@@ -5,7 +5,11 @@ require "rails_helper"
 # Every converted policy answers like its Pundit version, for every persona
 # and surface. See spec/support/authz_equivalence.rb.
 AuthzEquivalence.records "LedgerPolicy", org: -> { authz_org(:with_positive_balance) } do |event|
-  { "org ledger" => event.ledger, "card grant ledger" => create(:card_grant, event:).ledger }
+  {
+    "org ledger"                   => event.ledger,
+    "card grant ledger"            => create(:card_grant, event:).ledger,
+    "legal entity ledger (no org)" => create(:legal_entity).ledger,
+  }
 end
 
 RSpec.describe "Authz policies answer like their Pundit versions", type: :policy do

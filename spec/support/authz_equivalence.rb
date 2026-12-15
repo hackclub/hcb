@@ -27,6 +27,9 @@ module AuthzEquivalence
     web: nil,
     v4: "read write",
     v4_admin: "read write admin:read admin:write",
+    # One admin level without the other, so a rule checking the wrong level shows.
+    v4_admin_read: "read write admin:read",
+    v4_admin_write: "read write admin:write",
   }.freeze
 
   Difference = Data.define(:record, :rule, :pundit, :authz)
