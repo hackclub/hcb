@@ -1,12 +1,10 @@
 <%# locals: (statement_of_activity:, show_heading: true, date_range: false) %>
 
 <% included_events = statement_of_activity.events
-   category_totals = statement_of_activity.category_totals
-   transactions_by_category = statement_of_activity.transactions_by_category
-   transactions = transactions_by_category.values.flatten
+   categories = statement_of_activity.categories
    total_revenue = statement_of_activity.total_revenue
    total_expense = statement_of_activity.total_expense
-   net_asset_change = transactions.sum(&:amount_cents)
+   net_asset_change = statement_of_activity.net_asset_change
    show_organization_column = statement_of_activity.event_group.present? || statement_of_activity.include_descendants %>
 
 <% if show_heading %>
@@ -101,7 +99,7 @@
   </details>
 <% end %>
 
-<% if transactions_by_category.empty? %>
+<% if categories.empty? %>
   <p>There were no transactions in this date range.</p>
 <% else %>
     <article class="table-container mb-4">
@@ -119,55 +117,34 @@
         <tbody>
         </tbody>
       </table>
-      <% transactions_by_category.each do |category, category_transactions| %>
-        <% category_name = category&.label || "Uncategorized" %>
-        <% category_total = category_totals[category&.slug] %>
+      <% categories.each do |summary| %>
+        <% category_param = summary.slug || Event::StatementOfActivity::UNCATEGORIZED_PARAM %>
 
         <details class="relative">
           <summary class="visual-table-row py-1 px-2" style="background: rgba(0, 0, 0, 0.01);">
             <div class="inline-flex justify-start items-baseline absolute right-0 w-full">
               <div class="w-[40%] pl-6">
-                <%= category_name %>
+                <%= summary.label %>
               </div>
 
               <div class="px-2">
-                <%= render_money category_total %>
+                <%= render_money summary.total_cents %>
               </div>
 
               <div class="px-2 text-sm text-muted">
-                <%= number_with_delimiter(category_transactions.count) %> <%= "transaction".pluralize(category_transactions.count) %>
+                <%= number_with_delimiter(summary.transaction_count) %> <%= "transaction".pluralize(summary.transaction_count) %>
               </div>
             </div>
           </summary>
 
-          <table class="!min-w-0">
-            <thead>
-              <tr>
-                <th class="w-[40%]">Transaction Memo</th>
-                <th>Amount</th>
-                <% if show_organization_column %>
-                  <th>Organization</th>
-                <% end %>
-                <th class="text-right">ID</th>
-              </tr>
-            </thead>
-            <tbody>
-              <% category_transactions.each do |transaction| %>
-                <% transaction_url = transaction.local_hcb_code.present? ? url_for(transaction.local_hcb_code) : nil %>
-
-                <tr>
-                  <td><%= transaction.memo %></td>
-                  <td><%= render_money transaction.amount_cents %></td>
-                  <% if show_organization_column %>
-                    <td><%= link_to(transaction.event.name, event_path(transaction.event)) %></td>
-                  <% end %>
-                  <td class="text-right">
-                    <%= link_to transaction.local_hcb_code.hashid, transaction_url %>
-                  </td>
-                </tr>
-              <% end %>
-            </tbody>
-          </table>
+          <%# A category's transactions are only fetched once it's opened: a lazy frame inside a closed <details> isn't visible, so it doesn't load. %>
+          <%= turbo_frame_tag(
+                "statement_of_activity_#{category_param}",
+                src: url_for(category: category_param, **params.permit(:include_descendants, :start, :end)),
+                loading: :lazy
+              ) do %>
+            <p class="px-2 text-muted">Loading transactions…</p>
+          <% end %>
         </details>
       <% end %>
     </article>

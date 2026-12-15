@@ -1,0 +1,38 @@
+<%# locals: (statement_of_activity:, category_param:, page: nil) %>
+
+<% transactions = statement_of_activity.transactions_page(category_param, page:)
+   show_organization_column = statement_of_activity.event_group.present? || statement_of_activity.include_descendants %>
+
+<%= turbo_frame_tag "statement_of_activity_#{category_param}" do %>
+  <table class="!min-w-0">
+    <thead>
+      <tr>
+        <th class="w-[40%]">Transaction Memo</th>
+        <th>Amount</th>
+        <% if show_organization_column %>
+          <th>Organization</th>
+        <% end %>
+        <th class="text-right">ID</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% transactions.each do |transaction| %>
+        <tr>
+          <td><%= transaction.memo %></td>
+          <td><%= render_money transaction.amount_cents %></td>
+          <% if show_organization_column %>
+            <td><%= link_to(transaction.event.name, event_path(transaction.event), data: { turbo_frame: "_top" }) %></td>
+          <% end %>
+          <td class="text-right">
+            <% if transaction.local_hcb_code.present? %>
+              <%= link_to transaction.local_hcb_code.hashid, url_for(transaction.local_hcb_code), data: { turbo_frame: "_top" } %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+
+  <%# These links stay inside the frame, so paging doesn't reload the statement. %>
+  <%= paginate transactions, per_page_menu: false %>
+<% end %>
