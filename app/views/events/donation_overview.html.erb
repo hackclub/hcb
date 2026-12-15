@@ -155,7 +155,15 @@
             </td>
             <td style="text-align: right;">
               <%= render_money(d.amount) %>
-              <%= link_to "", ledger_item_path(d.ledger_item), class: "stretched-link", data: ledger_item_popover_data(d.ledger_item, title: "#{d.name} donated #{render_money(d.amount)}", state_title: "#{d.name} donated #{render_money(d.amount)}") if organizer_signed_in? %>
+              <% if organizer_signed_in? %>
+                <% popover_title = "#{d.name} donated #{render_money(d.amount)}" %>
+                <% if d.ledger_item.present? %>
+                  <%= link_to "", ledger_item_path(d.ledger_item), class: "stretched-link", data: ledger_item_popover_data(d.ledger_item, title: popover_title, state_title: popover_title) %>
+                <% else %>
+                  <%# A donation only gets a ledger item once one of its transactions has been mapped, so a donation that just succeeded doesn't have one yet. %>
+                  <%= link_to "", hcb_code_path(d.local_hcb_code), class: "stretched-link", data: hcb_code_popover_data(d.local_hcb_code, title: popover_title).merge(popover_state_title: popover_title) %>
+                <% end %>
+              <% end %>
             </td>
           </tr>
         <% end %>

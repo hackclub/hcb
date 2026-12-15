@@ -1039,6 +1039,17 @@ RSpec.describe EventsController do
         expect(rows.first.text).to include("Jane Appleseed")
       end
 
+      it "links a donation with no ledger item to its HCB code" do
+        donation = create(:donation, event:, aasm_state: "deposited", name: "Leo Ledgerless")
+        expect(donation.ledger_item).to be_nil
+
+        get(:donation_overview, params: { event_id: event.slug })
+
+        expect(response).to have_http_status(:ok)
+        row = donation_rows(response.body).find { |r| r.text.include?("Leo Ledgerless") }
+        expect(row.at_css("a.stretched-link")["href"]).to eq(hcb_code_path(donation.local_hcb_code))
+      end
+
       it "matches anonymous donors by email" do
         get(:donation_overview, params: { event_id: event.slug, q: "jane.appleseed@example.com" })
 
