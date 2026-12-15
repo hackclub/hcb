@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
-# Lets a controller use Pundit and Action Policy side by side while policies
-# move to app/policies/authz. Include it after both Pundit::Authorization and
-# ActionPolicy::Controller (Rails includes the latter in ActionController::Base;
-# API controllers include it themselves), so its verify_authorized wins.
+# Pundit and Action Policy side by side. Include after both gems' controller
+# modules so this verify_authorized wins.
 module AuthorizationCoexistence
   extend ActiveSupport::Concern
 
@@ -11,12 +9,22 @@ module AuthorizationCoexistence
     authorize :user, through: :current_user
   end
 
-  # Action Policy looks up policies in Authz only, never the Pundit classes.
+  # A second guard: the lookup chain (config/initializers/action_policy.rb)
+  # also keeps every lookup in Authz.
   def authorization_namespace = Authz
   def authorization_strict_namespace = true
 
-  # Both gems define verify_authorized. During the move, either gem's check
-  # (or either gem's skip) counts.
+  # Action Policy counts only a check that passes. Count a denial too, so an
+  # action that rescues one (`rescue Authz::NotAuthorized`) still passes
+  # verify_authorized.
+  def authorize!(...)
+    super
+  rescue ActionPolicy::Unauthorized
+    self.authorize_count += 1
+    raise
+  end
+
+  # Either gem's check or skip counts. Remove with Pundit.
   def verify_authorized
     return if pundit_policy_authorized? || authorize_count.positive? || verify_authorized_skipped
 

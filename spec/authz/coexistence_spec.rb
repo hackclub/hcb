@@ -2,11 +2,7 @@
 
 require "rails_helper"
 
-# Pundit and Action Policy run side by side while policies move to
-# app/policies/authz. Each example checks one setting in
-# config/initializers/action_policy.rb or AuthorizationCoexistence still does its
-# job. If one fails after a gem upgrade, re-check that setting before changing
-# the example.
+# Checks each setting that lets Pundit and Action Policy run side by side.
 RSpec.describe "Pundit and Action Policy side by side" do
   it "runs the gem versions the coexistence settings were written for" do
     expect([Pundit::VERSION, ActionPolicy::VERSION]).to eq(["2.5.2", "0.7.8"]),
@@ -45,13 +41,61 @@ RSpec.describe "Pundit and Action Policy side by side" do
       stub_const("Authz::Reimbursement::ExpensePolicy", authz_expense_policy)
 
       expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.new, namespace: Authz, strict_namespace: true)).to eq(authz_expense_policy)
+      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.where(id: 0), namespace: Authz, strict_namespace: true)).to eq(authz_expense_policy)
     end
 
     it "never falls back to a Pundit policy outside Authz" do
       expect(defined?(EventPolicy)).to be_truthy
+      hide_const("Authz::EventPolicy")
 
       expect { ActionPolicy.lookup(Event.new, namespace: Authz, strict_namespace: true) }
         .to raise_error(ActionPolicy::NotFound)
+    end
+
+    it "stays in Authz when the caller gives no namespace or another one" do
+      hide_const("Authz::EventPolicy")
+
+      expect { ActionPolicy.lookup(Event.new) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(Event.new, namespace: Api) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(:event) }.to raise_error(ActionPolicy::NotFound)
+
+      authz_event_policy = Class.new(ActionPolicy::Base)
+      stub_const("Authz::EventPolicy", authz_event_policy)
+
+      expect(ActionPolicy.lookup(Event.new)).to eq(authz_event_policy)
+      expect(ActionPolicy.lookup(:event)).to eq(authz_event_policy)
+    end
+
+    it "keeps a namespace inside Authz, without falling back to a broader policy" do
+      authz_event_policy = Class.new(ActionPolicy::Base)
+      stub_const("Authz::EventPolicy", authz_event_policy)
+      stub_const("Authz::Narrow", Module.new)
+
+      expect { ActionPolicy.lookup(Event.new, namespace: Authz::Narrow) }.to raise_error(ActionPolicy::NotFound)
+
+      narrow_event_policy = Class.new(ActionPolicy::Base)
+      stub_const("Authz::Narrow::EventPolicy", narrow_event_policy)
+
+      expect(ActionPolicy.lookup(Event.new, namespace: Authz::Narrow)).to eq(narrow_event_policy)
+    end
+
+    it "stays in Authz for a check inside a policy" do
+      outer = Class.new(ActionPolicy::Base) do
+        authorize :user, allow_nil: true
+
+        def show? = allowed_to?(:show?, Event.new)
+      end
+      hide_const("Authz::EventPolicy")
+
+      expect { outer.new(nil, user: nil).apply(:show?) }.to raise_error(ActionPolicy::NotFound)
+
+      stub_const("Authz::EventPolicy", Class.new(ActionPolicy::Base) do
+        authorize :user, allow_nil: true
+
+        def show? = true
+      end)
+
+      expect(outer.new(nil, user: nil).apply(:show?)).to be(true)
     end
   end
 

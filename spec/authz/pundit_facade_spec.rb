@@ -42,6 +42,15 @@ RSpec.describe Authz::PunditFacade do
     expect(facade.new(user, create(:event, demo_mode: true)).show?).to be(false)
   end
 
+  it "checks again after the record changes, as a Pundit policy does" do
+    policy = facade.new(user, event)
+    expect(policy.show?).to be(true)
+
+    event.demo_mode = true
+
+    expect(policy.show?).to be(false)
+  end
+
   it "falls back to Pundit's defaults for rules the Authz policy doesn't have" do
     expect(facade.new(user, event).destroy?).to be(false)
   end
