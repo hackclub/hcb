@@ -3,23 +3,36 @@
 class OrganizerPosition
   module Spending
     module AllowancesHelper
-      def spending_item_created_date(item)
-        if item.is_a?(CanonicalPendingTransaction) && item.raw_pending_stripe_transaction.present?
-          return Time.at(item.raw_pending_stripe_transaction.stripe_transaction["created"])
-        end
+      SPENDING_ITEMS_PER_PAGE = 50
 
-        return item.created_at
+      # Allowances and transactions live in different tables, so a page is merged
+      # in Ruby. Each side contributes only its newest `page * per` rows, which is
+      # enough to fill any page without loading every item the control has.
+      def paginated_spending_items(control, page:, per: safe_per(SPENDING_ITEMS_PER_PAGE))
+        page = [page.to_i, 1].max
+        sources = spending_item_sources(control)
+        items = sort_spending_items(sources.flat_map { |source| source.limit(page * per).to_a })
+        Kaminari.paginate_array(items.slice((page - 1) * per, per) || [], total_count: sources.sum(&:count)).page(page).per(per)
       end
 
       def sorted_spending_items(control)
-        spending_items = []
-        spending_items << control.transactions.sort_by(&:created_at).reverse! unless params[:filter] == "allowances"
-        spending_items << control.allowances.order(created_at: :desc) unless params[:filter] == "transactions"
-        spending_items.flatten!.sort_by(&:created_at).reverse!
+        sort_spending_items(spending_item_sources(control).flat_map(&:to_a))
+      end
+
+      private
+
+      def spending_item_sources(control)
+        sources = []
+        sources << control.transactions.reorder(datetime: :desc) unless params[:filter] == "allowances"
+        sources << control.allowances.includes(:authorized_by).order(created_at: :desc) unless params[:filter] == "transactions"
+        sources
+      end
+
+      def sort_spending_items(items)
+        items.sort_by { |item| item.is_a?(Ledger::Item) ? item.datetime : item.created_at }.reverse!
       end
 
     end
-
   end
 
 end
