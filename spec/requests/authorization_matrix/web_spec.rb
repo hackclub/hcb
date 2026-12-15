@@ -59,6 +59,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
   describe "GET /grants/:id/spending" do
     # Allowed viewers who aren't the grantee are sent on to the grant page.
     role_matrix(interface: :web, allowed: org_members, org: -> { authz_org(:with_positive_balance) },
+                allowed_redirect: /\A\/grants\/[^\/]+\z/,
                 authorizes: ->(_event) { [:spending?, @card_grant] }) do |_user, event|
       get spending_card_grant_path(@card_grant = create(:card_grant, event:))
     end
