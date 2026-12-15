@@ -229,6 +229,32 @@ RSpec.describe Payroll::PositionsController do
     end
   end
 
+  describe "GET #onboarding" do
+    let(:payee) { create(:payee, event:, email: "contractor@example.com") }
+    let(:position) { create(:payroll_position, payee:) }
+
+    it "sends a signed-out contractor to sign in with the invited email filled in" do
+      cookies.delete(:session_token)
+
+      get :onboarding, params: { id: position.hashid, email: "contractor@example.com" }
+
+      return_to = onboarding_payroll_position_url(position, email: "contractor@example.com")
+      expect(response).to redirect_to(auth_users_path(return_to:, require_reload: true, email: "contractor@example.com"))
+    end
+
+    context "when signed in with a different email than the invite" do
+      render_views
+
+      it "shows the wrong-account page with the invited email partly hidden" do
+        get :onboarding, params: { id: position.hashid }
+
+        expect(response).to have_http_status(:forbidden)
+        expect(response.body).to include("c***r@example.com")
+        expect(response.body).not_to include("contractor@example.com")
+      end
+    end
+  end
+
   # These routes aren't nested under an event, so the position's own event must gate access.
   context "when the position belongs to an organization the user isn't part of" do
     let(:position) { create(:payroll_position, rate_cents: 2500) }

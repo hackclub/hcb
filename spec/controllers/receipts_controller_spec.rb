@@ -8,6 +8,13 @@ RSpec.describe ReceiptsController do
   describe "#create" do
     render_views
 
+    # A card charge on an organization whose plan requires receipts
+    def create_card_charge_item
+      transaction = create(:canonical_pending_transaction, amount_cents: -100, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: transaction, event: create(:event))
+      transaction.local_hcb_code.ledger_item.reload
+    end
+
     it "swaps the receipt buttons on the item's ledger row for \"Uploaded!\"" do
       create_session(create(:user, :make_admin), verified: true)
       hcb_code = create(:canonical_pending_transaction).local_hcb_code
@@ -28,7 +35,10 @@ RSpec.describe ReceiptsController do
 
     it "doesn't send the re-rendered no/lost link back to the upload endpoint" do
       create_session(create(:user, :make_admin), verified: true)
-      ledger_item = create(:canonical_pending_transaction).local_hcb_code.ledger_item
+      ledger_item = create_card_charge_item
+      expect(ledger_item).to be_missing_receipt
+      # A failed upload re-renders the form while the item still has no receipt
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
 
       post(:create, params: {
              receiptable_type: "Ledger::Item",
@@ -40,6 +50,41 @@ RSpec.describe ReceiptsController do
       expect(response.body).to include("No/lost receipt?")
       link = Nokogiri::HTML5.fragment(response.body).at_css('a[href*="lost_receipt"]')
       expect(link["href"]).to eq(receiptable_lost_receipt_path(receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id))
+    end
+
+    it "drops the no/lost link from the re-rendered form once the item has a receipt" do
+      create_session(create(:user, :make_admin), verified: true)
+      ledger_item = create_card_charge_item
+      expect(ledger_item).to be_missing_receipt
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(ledger_item.reload).not_to be_missing_receipt
+      expect(response.body).to include("_receipt_upload_form")
+      expect(response.body).not_to include("No/lost receipt?")
+    end
+
+    it "doesn't offer the no/lost link for a transaction that doesn't need a receipt" do
+      create_session(create(:user, :make_admin), verified: true)
+      # Incoming money never needs a receipt
+      ledger_item = create(:canonical_pending_transaction, amount_cents: 1000).local_hcb_code.ledger_item
+      expect(ledger_item).not_to be_missing_receipt
+      allow(::ReceiptService::Create).to receive(:new).and_raise(ActiveRecord::RecordInvalid)
+
+      post(:create, params: {
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id,
+             upload_method: "transaction_page",
+             file: [fixture_file_upload("receipt.png", "image/png")]
+           }, format: :turbo_stream)
+
+      expect(response.body).to include("_receipt_upload_form")
+      expect(response.body).not_to include("No/lost receipt?")
     end
 
     it "streams the new receipt count into the item's ledger row" do
@@ -119,6 +164,52 @@ RSpec.describe ReceiptsController do
       form_stream = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{ledger_item.id}_receipt_upload_form']")
       expect(form_stream&.at_css("a[data-modal^='link_receipt_#{ActionView::RecordIdentifier.dom_id(ledger_item)}']")).to be_present
       expect(form_stream&.at_css("input[name='popover']")&.[]("value")).to be_blank
+    end
+  end
+
+  describe "#create with a CSV" do
+    render_views
+
+    def upload_csv
+      post(:create, params: {
+             upload_method: "receipt_center",
+             file: [fixture_file_upload("receipt.csv", "text/csv")]
+           }, format: :turbo_stream)
+    end
+
+    def file_input
+      form = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='receipt_upload_form'] template").inner_html
+      Nokogiri::HTML5.fragment(form).at_css("input[type='file']")
+    end
+
+    it "saves an auditor's CSV to their receipt bin" do
+      user = create(:user, :make_auditor)
+      create_session(user, verified: true)
+
+      expect { upload_csv }.to change(Receipt, :count).by(1)
+
+      receipt = Receipt.last
+      expect(receipt.user).to eq(user)
+      expect(receipt.receiptable).to be_nil
+      expect(receipt.file.content_type).to eq("text/csv")
+      expect(receipt.file.filename.to_s).to eq("receipt.csv")
+    end
+
+    it "offers CSVs in an auditor's file picker" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      upload_csv
+
+      expect(file_input["accept"].split(",")).to include(".csv")
+    end
+
+    it "turns away a CSV from someone who isn't an auditor" do
+      create_session(create(:user), verified: true)
+
+      expect { upload_csv }.not_to change(Receipt, :count)
+
+      expect(response.body).to include("cannot be a CSV")
+      expect(file_input["accept"].split(",")).not_to include(".csv")
     end
   end
 
@@ -296,6 +387,53 @@ RSpec.describe ReceiptsController do
       fragment = Nokogiri::HTML5.fragment(response.body)
       expect(fragment.at_css("turbo-stream[target='receipts_for_#{expense.id}']")["action"]).to eq("replace")
       expect(fragment.at_css("turbo-stream[target='#{expense.id}_receipt_upload_form']")).to be_nil
+    end
+
+    it "#link takes the receipt's bin card out before re-rendering the expense's gallery, so the picked card stays" do
+      receipt = ::ReceiptService::Create.new(
+        receiptable: nil,
+        uploader: User.last,
+        attachments: [fixture_file_upload("receipt.png", "image/png")],
+        upload_method: :receipts_page
+      ).run!.first
+      expense = create(:reimbursement_expense)
+
+      post(:link, params: {
+             receipt_id: receipt.id,
+             receiptable_type: "Reimbursement::Expense",
+             receiptable_id: expense.id
+           }, format: :turbo_stream)
+
+      expect(receipt.reload.receiptable).to eq(expense)
+      streams = Nokogiri::HTML5.fragment(response.body).css("turbo-stream").to_a
+      gallery = streams.index { |stream| stream["target"] == "receipts_for_#{expense.id}" }
+      expect(streams[gallery].at_css("#receipt_#{receipt.id}.receipt--card")).to be_present
+      # The gallery's card has the same DOM id as the one in the Receipt Bin; a remove after the replace would delete it
+      removes = streams.each_index.select { |i| streams[i]["action"] == "remove" && streams[i]["target"] == "receipt_#{receipt.id}" }
+      expect(removes).to be_present
+      expect(removes).to all(be < gallery)
+    end
+
+    it "#link from a transaction page keeps the picked card in its re-rendered list" do
+      receipt = ::ReceiptService::Create.new(
+        receiptable: nil,
+        uploader: User.last,
+        attachments: [fixture_file_upload("receipt.png", "image/png")],
+        upload_method: :receipts_page
+      ).run!.first
+      request.headers["Referer"] = ledger_item_url(ledger_item)
+
+      post(:link, params: {
+             receipt_id: receipt.id,
+             receiptable_type: "Ledger::Item",
+             receiptable_id: ledger_item.id
+           }, format: :turbo_stream)
+
+      streams = Nokogiri::HTML5.fragment(response.body).css("turbo-stream").to_a
+      list = streams.index { |stream| stream["target"] == "_receipts_list" }
+      expect(streams[list].at_css("#receipt_#{receipt.id}.receipt--card")).to be_present
+      removes = streams.each_index.select { |i| streams[i]["action"] == "remove" && streams[i]["target"] == "receipt_#{receipt.id}" }
+      expect(removes).to all(be < list)
     end
 
     it "#create doesn't show an expense's receipts to someone who can't upload to it" do
