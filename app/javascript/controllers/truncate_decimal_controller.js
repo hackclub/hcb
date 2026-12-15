@@ -21,6 +21,19 @@ export default class extends Controller {
     }
   }
 
+  // <input type="number"> rejects pasted text like "$1,234.50", so strip currency formatting first.
+  paste(e) {
+    const text = e.clipboardData?.getData('text') ?? ''
+    const cleaned = text.replace(/[$,\s]/g, '')
+
+    if (cleaned === text || !/^(\d+\.?\d*|\.\d+)$/.test(cleaned)) return
+
+    e.preventDefault()
+    e.target.value = cleaned
+    e.target.dispatchEvent(new Event('input', { bubbles: true }))
+    this.truncate(e)
+  }
+
   pad(e) {
     e.target.value = parseFloat(e.target.value).toFixed(this.placesValue)
   }

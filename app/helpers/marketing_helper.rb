@@ -526,89 +526,638 @@ module MarketingHelper
     ]
   end
 
-  # Q&A for /for/ai-safety. Plain text only: the same strings feed the FAQPage JSON-LD.
-  def ai_safety_faqs(stats:)
+  # Lead with AI safety and major philanthropic funders. Keep the rest with the foundation's credentials.
+  def ai_safety_funder_groups
+    logos = funder_logos.index_by { |logo| logo[:name] }
+    featured = [
+      "Future of Life Institute", "Founders Pledge", "Ford Foundation",
+      "Alfred P. Sloan Foundation", "Omidyar Network", "William & Flora Hewlett Foundation"
+    ]
+    [logos.slice(*featured).values, logos.except(*featured).values]
+  end
+
+  # Q&A for /for/ai-safety (research teams) and /for/ai-safety/grantmakers.
+  # Plain text only: the same strings feed the FAQPage JSON-LD.
+  def ai_safety_faqs(stats:, audience: "team")
+    return ai_safety_grantmaker_faqs(stats:) if audience == "funder"
+
+    organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"
+
     [
       {
+        topic: "Getting started",
         id: "need-a-501c3",
-        q: "Do we need a 501(c)(3) to receive an AI safety grant?",
-        a: "No. Your project runs under The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant to us directly and US donors can deduct gifts without your team incorporating."
+        q: "Do we need our own 501(c)(3)?",
+        a: "No. Under Model A fiscal sponsorship, your project runs as a program of The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant directly to the foundation, and eligible US donations are tax-deductible."
       },
       {
+        topic: "Getting started",
         id: "funder-needs-sponsor",
         q: "Our funder requires a fiscal sponsor. Can you help?",
-        a: "Yes. Share your grant letter or draft terms. Once your project passes review and we sign an agreement, we open your account and send your funder our IRS letter, W-9, and Form 990."
+        a: "Yes. Send your grant letter or draft terms. After review and a signed Model A agreement, we open your account and send your funder our IRS letter, W-9, and Form 990."
       },
       {
+        topic: "Getting started",
         id: "how-fast",
-        q: "How fast can we get set up?",
-        a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. When funds arrive depends on your funder's schedule."
+        q: "How soon can we get set up?",
+        a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. Your funder controls the payment date, and US or UK payroll onboarding takes longer."
       },
       {
-        id: "pay-outside-us",
-        q: "Can we hire or pay researchers outside the US?",
-        a: "Yes. UK staff can be hired through our employer-of-record partner with local payroll, tax, and pension. Contractors and fellows elsewhere are paid in local currency, screened against US OFAC sanctions lists."
-      },
-      {
-        id: "individuals",
-        q: "Can an individual researcher get fiscal sponsorship?",
-        a: "Yes, if the work qualifies as a charitable project Hack Club can adopt. Funds stay in your project's restricted account while you are paid as Hack Club staff or a contractor."
-      },
-      {
-        id: "exposure",
-        q: "Can other projects on HCB spend our project's money?",
-        a: "No. Funds are restricted to your project on separate books, held at our banking partners (Column N.A. and The Business Bank) and FDIC-insured through the IntraFi network, and audited independently every year. Hack Club vets every project and oversees all spending."
-      },
-      {
-        id: "grant-agreement",
-        q: "Will you sign our funder's grant agreement?",
-        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces restrictions, and handles reporting. Your funder can also get read-only access to your live books."
-      },
-      {
-        id: "private",
-        q: "Can we keep our finances private?",
-        a: "Yes. Making your ledger public is optional. We can set your books to private at setup, or you can switch them at any time while keeping read access for your team and approved funders."
-      },
-      {
-        id: "policy-work",
-        q: "Can our team do AI governance or policy work?",
-        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grants, so check with us first. Supporting or opposing candidates is never allowed."
-      },
-      {
-        id: "own-nonprofit",
-        q: "Can we spin out into our own nonprofit later?",
-        a: "Yes, and we will help. Once your new organization has 501(c)(3) status, The Hack Foundation can transfer your remaining balance, subject to our approval and funder terms."
-      },
-      {
+        topic: "Getting started",
         id: "not-funded",
-        q: "We're not funded yet. Can you help?",
-        a: "Not until a grant is close. We sponsor projects with committed funding or a grant in final diligence. If a funder is asking for your fiscal sponsor, write to us."
+        q: "Can we apply before securing funding?",
+        a: "Not until a grant is close. We sponsor projects with committed funding or a grant in final diligence. If your funder needs a sponsor's name, write to us."
       },
       {
+        topic: "Getting started",
+        id: "individuals",
+        q: "Can individual researchers qualify?",
+        a: "Yes, if the foundation can adopt the work as a charitable project. Funds stay in your project's restricted account while you are paid as Hack Club staff or a contractor."
+      },
+      {
+        topic: "Getting started",
         id: "teenagers",
-        q: "Isn't HCB for teenagers?",
-        a: "Not only. Hack Club built HCB in 2018 for teen hackathons, and the open-source platform now supports #{stats[:organizations]} organizations led by adults and students, from research labs to open-source projects. Your project gets its own account backed by an audited 501(c)(3)."
+        q: "Does HCB sponsor adult-led teams?",
+        a: "Yes. HCB started with teen hackathons in 2018 and now supports #{organizations} led by adults and students, including AI safety research, policy, and event teams since 2023. Ask us to connect you with a current team lead."
       },
       {
-        id: "research-agenda",
-        q: "Does Hack Club set our research agenda?",
-        a: "No. Your team chooses the questions, methods, and publications. As legal sponsor, The Hack Foundation retains legal oversight of spending so funds follow your mission and grant terms."
+        topic: "Hiring, payroll, and costs",
+        id: "pay-outside-us",
+        q: "Can we pay researchers outside the US?",
+        a: "Yes. We run US W-2 payroll with benefits, and our UK employer-of-record partner handles UK employment, taxes, and pensions. Elsewhere we pay contractors and fellows in local currency after OFAC screening. We don't offer visa sponsorship or employment beyond the US and UK."
       },
       {
+        topic: "Hiring, payroll, and costs",
+        id: "cost",
+        q: "What does fiscal sponsorship cost?",
+        a: "HCB takes 7% of incoming grants and donations once when funds arrive, with no minimum or annual fee. On a $500,000 grant, $465,000 goes to your project."
+      },
+      {
+        topic: "Hiring, payroll, and costs",
         id: "contracts",
         q: "Will you sign NDAs and vendor contracts?",
-        a: "Yes. Send us grant agreements, NDAs, data-access agreements, and contractor or vendor contracts. The Hack Foundation reviews and signs as the legal party."
+        a: "Yes. The Hack Foundation reviews and signs grant agreements, NDAs, data-access agreements, and contractor or vendor contracts as the legal party."
       },
       {
-        id: "cost",
-        q: "How much does fiscal sponsorship cost?",
-        a: "7% of incoming grants and donations, taken as each arrives. Setup, legal review, monthly, and card fees are $0. International transfers and EOR payroll are at provider cost, and wires under $500 cost $25. On a $500,000 grant, $465,000 goes to your work."
+        topic: "Hiring, payroll, and costs",
+        id: "grant-agreement",
+        q: "Will you sign our funder's grant agreement?",
+        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces restrictions, and handles reporting. Funders can also get read-only access to your live books."
       },
       {
+        topic: "Research, policy, and spin-out",
+        id: "research-agenda",
+        q: "Does Hack Club set our research agenda?",
+        a: "No. Your team chooses the questions, methods, and publications. The Hack Foundation retains legal oversight of spending against your mission and grant terms."
+      },
+      {
+        topic: "Research, policy, and spin-out",
         id: "publish-and-ip",
-        q: "Can we publish our research and open-source our code?",
-        a: "Yes. Your team chooses what to publish and open-source, subject to your grant terms. If your grant has specific IP or licensing requirements, share the draft agreement and we will review it with you."
+        q: "Can we publish and open-source our work?",
+        a: "Yes, subject to your grant terms. Share any draft IP or licensing requirements and we will review them with you."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "policy-work",
+        q: "Can we work on AI governance or policy?",
+        a: "Yes, within 501(c)(3) rules. Nonpartisan governance research, analysis, education, and briefings are permitted. Check with us before lobbying on legislation, as Hack Club's aggregate limits strictly cap it and some grants prohibit it. Candidate advocacy is never allowed."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "own-nonprofit",
+        q: "Can we form our own nonprofit later?",
+        a: "Yes, and we will help. Once you have 501(c)(3) status, The Hack Foundation can transfer remaining funds with foundation approval and subject to funder terms."
+      },
+      {
+        topic: "Privacy and financial oversight",
+        id: "exposure",
+        q: "Can another project spend our funds?",
+        a: "No. Each project has separate, restricted books. Funds at Column N.A. and The Business Bank are FDIC-insured through IntraFi, and Hack Club vets projects, oversees spending, and commissions annual independent audits."
+      },
+      {
+        topic: "Privacy and financial oversight",
+        id: "private",
+        q: "Can we keep our finances private?",
+        a: "Yes. Public ledgers are optional. Choose a private ledger at setup or switch anytime while keeping read access for your team and approved funders."
       }
     ]
+  end
+
+  # Grantmaker-voiced Q&A for /for/ai-safety/grantmakers. Plain text only for JSON-LD.
+  def ai_safety_grantmaker_faqs(stats:)
+    organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"
+
+    [
+      {
+        topic: "Model A and tax status",
+        id: "model-a",
+        q: "Is HCB Model A or Model C fiscal sponsorship?",
+        a: "Model A. The Hack Foundation (EIN 81-2908499) signs as the 501(c)(3) public charity grantee. Each sponsored project operates as a program of the foundation, and we retain legal control over grant funds and enforce the grant agreement."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "grant-agreement",
+        q: "Will you sign our grant agreement and handle reporting?",
+        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces grant restrictions, and takes legal responsibility for reporting. We provide live read-only access to transactions, receipts, and CSV or JSON exports, while the project lead prepares narrative updates."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "funding-rails",
+        q: "How can we send grant funds, including from DAFs or outside the US?",
+        a: "Via wire, ACH, check, donor-advised fund, or appreciated stock. We accept grants from US foundations, DAFs, and international funders, though we cannot issue UK Gift Aid receipts."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "individuals",
+        q: "Can we fund an individual researcher without a 501(c)(3)?",
+        a: "Yes, if the work qualifies as a charitable project The Hack Foundation can adopt. Grants go to the project's restricted account under our oversight, and the researcher is paid as staff or a contractor."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "exposure",
+        q: "What protects our grant from other projects on HCB?",
+        a: "Restricted fund accounting, upfront vetting, and ongoing oversight. Each grant is restricted to its project on separate books, held at Column N.A. and The Business Bank with FDIC insurance through IntraFi, and audited independently every year. Hack Club screens global payouts against OFAC lists, requires receipts, and can pause off-mission spending."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "unspent-funds",
+        q: "What happens to unspent funds if a project winds down or pivots?",
+        a: "They remain dedicated to charitable purposes. Subject to your grant agreement, The Hack Foundation can return unspent restricted funds or reallocate them to another charitable project with your approval, and never reverts funds to a private individual."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "policy-work",
+        q: "Can a funded project do AI governance or policy work?",
+        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grant agreements, so we review policy scopes upfront. Supporting or opposing candidates is never allowed."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "private",
+        q: "Can a grantee keep finances private from the public while sharing them with us?",
+        a: "Yes. Public transparency is optional. Projects can keep their ledger private while granting your team read-only access to live transactions and receipts."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "regranting-fees",
+        q: "How do fees work for regranting programs and single grants?",
+        a: "HCB takes 7% once when funds arrive, with no minimum or annual fee. For multi-project fellowships or regranting programs, talk to our team about program structure."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "how-fast",
+        q: "How quickly can a grantee get set up?",
+        a: "Within days. We reply within one business day, review the project for charitable eligibility, and sign sponsorship and grant terms. Spending starts once grant funds arrive. US and UK payroll onboarding takes additional time."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "own-nonprofit",
+        q: "What if a grantee later spins out into its own 501(c)(3)?",
+        a: "Once the new organization receives IRS 501(c)(3) status, The Hack Foundation can transfer the remaining restricted balance, subject to our approval and your grant agreement."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "teenagers",
+        q: "Does Hack Club sponsor adult-led AI safety labs?",
+        a: "Yes. Hack Club built HCB for teen hackathons in 2018, and today the open-source platform supports #{organizations} led by adults and students, including AI safety research, policy, and event teams since 2023. Every project runs under the same audited 501(c)(3)."
+      }
+    ]
+  end
+
+  # Example ledger entries for Meridian Eval Lab on /for/ai-safety and /for/ai-safety/grantmakers.
+  # Matches public/brand/ai-safety-hero-ledger.png cent-for-cent using integer cents, with full
+  # transaction popover details (metadata, tags, receipts, and comments) modeled on HCB's live UI.
+  def ai_safety_example_ledger
+    people = {
+      ak: { initials: "AK", name: "Ananya Krishnan", first_name: "Ananya", color: "#2c90d9" },
+      ms: { initials: "MS", name: "Maya Sato", first_name: "Maya", color: "#4cb0e6" },
+      dl: { initials: "DL", name: "David Lin", first_name: "David", color: "#9832cc" },
+      jr: { initials: "JR", name: "Jamie Ross", first_name: "Jamie", color: "#e33750" }
+    }
+
+    chronological = [
+      {
+        id: "grant-arf",
+        iso_date: "2026-10-27",
+        date: "Oct 27, 2026",
+        description: "Grant · Alignment Research Fund",
+        icon: "cash",
+        type_key: "grant",
+        humanized_type: "Incoming grant",
+        popover_title: "Incoming wire for $500,000.00",
+        cents: 50_000_000,
+        tags: ["Grants"],
+        status_badge: { label: "Cleared", tone: "success" },
+        details: [
+          { label: "Date", value: "Oct 27, 2026" },
+          { label: "Type", value: "Incoming wire" },
+          { label: "Funder", value: "Alignment Research Fund" }
+        ],
+        info: [
+          { label: "Source", value: "Alignment Research Fund" },
+          { label: "Program", value: "Meridian Eval Lab (restricted fund)" },
+          { label: "Grant purpose", value: "Frontier model safety evaluations and open-source benchmark suite" },
+          { label: "Amount", value: "+$500,000.00" },
+          { label: "Status", value: "Cleared and restricted to Meridian Eval Lab" }
+        ],
+        comments: [
+          {
+            author: people[:ak],
+            when: "Oct 27, 2026",
+            body: "Year 1 general research grant received from Alignment Research Fund. Budget covers compute, US and UK staff payroll, and the Berkeley safety workshop."
+          }
+        ]
+      },
+      {
+        id: "fee-7pct",
+        iso_date: "2026-10-30",
+        date: "Oct 30, 2026",
+        description: "Fiscal sponsorship fee (7%)",
+        icon: "bank-icon",
+        type_key: "fiscal_sponsorship_fee",
+        humanized_type: "Fiscal sponsorship fee",
+        popover_title: "Fiscal sponsorship fee of $35,000.00",
+        cents: -3_500_000,
+        tags: [],
+        details: [
+          { label: "Date", value: "Oct 30, 2026" },
+          { label: "Type", value: "Fee" }
+        ],
+        fee_banner: "HCB is charging 7% of revenue."
+      },
+      {
+        id: "github-ent",
+        iso_date: "2026-11-02",
+        date: "Nov 2, 2026",
+        description: "GITHUB ENTERPRISE",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $420.00",
+        cents: -42_000,
+        author: people[:ak],
+        merchant: "GitHub",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["Software"],
+        receipts: [
+          {
+            filename: "github-enterprise-nov-2026.pdf",
+            size: "84 KB",
+            uploaded_date: "Nov 2",
+            vendor: "GitHub, Inc.",
+            invoice_no: "INV-2026-1102",
+            line_item: "Enterprise Cloud (20 seats)",
+            total: "$420.00"
+          }
+        ]
+      },
+      {
+        id: "reimb-neurips",
+        iso_date: "2026-11-04",
+        date: "Nov 4, 2026",
+        description: "Reimbursement · NeurIPS Safety Travel",
+        icon: "reimbursement",
+        type_key: "reimbursement",
+        humanized_type: "Reimbursement",
+        popover_title: "Reimbursement for $1,920.00",
+        cents: -192_000,
+        author: people[:ms],
+        tags: ["Travel"],
+        details: [
+          { label: "Date", value: "Nov 4, 2026" },
+          { label: "Type", value: "Reimbursed expense" },
+          { label: "Payee", value: "Maya Sato", author: people[:ms] }
+        ],
+        info: [
+          { label: "Associated report", value: "NeurIPS Safety Workshop Travel" },
+          { label: "Description", value: "Economy airfare and 4 nights lodging for the Mechanistic Interpretability workshop" },
+          { label: "Payout method", value: "ACH direct deposit" }
+        ],
+        receipts: [
+          {
+            filename: "neurips-travel-receipts.pdf",
+            size: "312 KB",
+            uploaded_date: "Nov 4",
+            vendor: "Travel Expense Packet",
+            invoice_no: "RPT-0419",
+            line_item: "SFO-YVR round-trip + hotel (4 nights)",
+            total: "$1,920.00"
+          }
+        ]
+      },
+      {
+        id: "ach-berkeley",
+        iso_date: "2026-11-06",
+        date: "Nov 6, 2026",
+        description: "ACH to Berkeley Workshop Venue",
+        icon: "payment-transfer",
+        type_key: "ach_transfer",
+        humanized_type: "Outgoing ACH",
+        popover_title: "Outgoing ACH for $4,800.00",
+        cents: -480_000,
+        author: people[:jr],
+        recipient: "Berkeley Workshop Venue",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Events"],
+        details: [
+          { label: "Sent by", value: "Jamie Ross", author: people[:jr] },
+          { label: "Sent at", value: "Nov 6, 2026 · 11:20 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "Berkeley Conference Center LLC" },
+          { label: "Payment purpose", value: "2-day venue rental and AV setup for Red-Teaming Workshop" },
+          { label: "Bank name", value: "First Republic / JPMorgan Chase" },
+          { label: "Amount", value: "$4,800.00" },
+          { label: "Status", value: "Deposited" }
+        ],
+        receipts: [
+          {
+            filename: "berkeley-venue-invoice-402.pdf",
+            size: "196 KB",
+            uploaded_date: "Nov 6",
+            vendor: "Berkeley Conference Center",
+            invoice_no: "BCC-0402",
+            line_item: "Main Hall + AV (Nov 15-16)",
+            total: "$4,800.00"
+          }
+        ]
+      },
+      {
+        id: "aws-bedrock",
+        iso_date: "2026-11-10",
+        date: "Nov 10, 2026",
+        description: "AWS · BEDROCK + EC2",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $7,880.00",
+        cents: -788_000,
+        author: people[:dl],
+        merchant: "Amazon Web Services",
+        merchant_country: "US",
+        card_last_four: "9104",
+        charge_method: "Online",
+        settled_after: "2 days",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "aws-statement-nov-2026.pdf",
+            size: "228 KB",
+            uploaded_date: "Nov 10",
+            vendor: "Amazon Web Services, Inc.",
+            invoice_no: "AWS-1940281",
+            line_item: "EC2 p4d + Bedrock eval inference",
+            total: "$7,880.00"
+          }
+        ]
+      },
+      {
+        id: "runpod-gpu",
+        iso_date: "2026-11-12",
+        date: "Nov 12, 2026",
+        description: "RUNPOD GPU COMPUTE",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $4,650.00",
+        cents: -465_000,
+        author: people[:ak],
+        merchant: "RunPod",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "runpod-receipt-7731.pdf",
+            size: "112 KB",
+            uploaded_date: "Nov 12",
+            vendor: "RunPod, Inc.",
+            invoice_no: "RP-2026-7731",
+            line_item: "On-demand A100/H100 pods",
+            total: "$4,650.00"
+          }
+        ]
+      },
+      {
+        id: "openai-api",
+        iso_date: "2026-11-14",
+        date: "Nov 14, 2026",
+        description: "OPENAI API",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $2,180.00",
+        cents: -218_000,
+        author: people[:ms],
+        merchant: "OpenAI",
+        merchant_country: "US",
+        card_last_four: "3317",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["API", "Compute"],
+        receipts: [
+          {
+            filename: "openai-api-inv-5591.pdf",
+            size: "95 KB",
+            uploaded_date: "Nov 14",
+            vendor: "OpenAI, LLC",
+            invoice_no: "OAI-5591-26",
+            line_item: "API evaluation token usage",
+            total: "$2,180.00"
+          }
+        ]
+      },
+      {
+        id: "wise-uk-eor",
+        iso_date: "2026-11-18",
+        date: "Nov 18, 2026",
+        description: "UK EOR Payroll · London Team",
+        icon: "wise",
+        type_key: "wise_transfer",
+        humanized_type: "Wise transfer",
+        popover_title: "Wise transfer for $14,800.00",
+        cents: -1_480_000,
+        author: people[:jr],
+        recipient: "UK EOR Payroll · London Team",
+        foreign_amount: "£11,680.00",
+        foreign_currency: "GBP",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Payroll"],
+        details: [
+          { label: "Sent by", value: "Jamie Ross", author: people[:jr] },
+          { label: "Sent at", value: "Nov 18, 2026 · 6:40 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "UK Employer of Record Partner Ltd" },
+          { label: "Recipient country", value: "United Kingdom" },
+          { label: "Payment purpose", value: "November UK staff payroll, PAYE tax, and pension (2 researchers)" },
+          { label: "Amount (GBP)", value: "£11,680.00" },
+          { label: "Settled amount (USD)", value: "$14,800.00" }
+        ],
+        receipts: [
+          {
+            filename: "uk-eor-payroll-nov-2026.pdf",
+            size: "174 KB",
+            uploaded_date: "Nov 18",
+            vendor: "UK EOR Partner Ltd",
+            invoice_no: "EOR-UK-1126",
+            line_item: "Nov payroll + PAYE + NI (2 staff)",
+            total: "£11,680.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:jr],
+            when: "Nov 18, 2026",
+            body: "November payroll run for the two London-based eval engineers, including employer National Insurance and statutory pension."
+          }
+        ]
+      },
+      {
+        id: "ach-gusto-payroll",
+        iso_date: "2026-11-20",
+        date: "Nov 20, 2026",
+        description: "US Payroll · Biweekly (Gusto)",
+        icon: "payment-transfer",
+        type_key: "ach_transfer",
+        humanized_type: "Outgoing ACH",
+        popover_title: "Outgoing ACH for $28,500.00",
+        cents: -2_850_000,
+        author: people[:dl],
+        recipient: "US Payroll · Biweekly (Gusto)",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Payroll"],
+        details: [
+          { label: "Sent by", value: "David Lin", author: people[:dl] },
+          { label: "Sent at", value: "Nov 20, 2026 · 9:14 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "Gusto Payroll (The Hack Foundation)" },
+          { label: "Payment purpose", value: "Biweekly W-2 salaries, employer payroll taxes, and health benefits" },
+          { label: "Bank name", value: "Column N.A." },
+          { label: "Amount", value: "$28,500.00" },
+          { label: "Status", value: "Deposited" }
+        ],
+        receipts: [
+          {
+            filename: "gusto-payroll-register-nov20.pdf",
+            size: "248 KB",
+            uploaded_date: "Nov 20",
+            vendor: "Gusto Payroll",
+            invoice_no: "PR-2026-23",
+            line_item: "Biweekly W-2 payroll + benefits",
+            total: "$28,500.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:dl],
+            when: "Nov 20, 2026",
+            body: "Covers 3 US full-time researchers for pay period Nov 6 to Nov 19, including payroll taxes and medical benefits."
+          }
+        ]
+      },
+      {
+        id: "anthropic-api",
+        iso_date: "2026-11-21",
+        date: "Nov 21, 2026",
+        description: "ANTHROPIC API",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $3,240.00",
+        cents: -324_000,
+        author: people[:ms],
+        merchant: "Anthropic",
+        merchant_country: "US",
+        card_last_four: "3317",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["API", "Compute"],
+        receipts: [
+          {
+            filename: "anthropic-api-nov-2026.pdf",
+            size: "98 KB",
+            uploaded_date: "Nov 21",
+            vendor: "Anthropic, PBC",
+            invoice_no: "ANT-8824-11",
+            line_item: "Claude API evaluation batches",
+            total: "$3,240.00"
+          }
+        ]
+      },
+      {
+        id: "lambda-h100",
+        iso_date: "2026-11-24",
+        date: "Nov 24, 2026",
+        description: "LAMBDA LABS · H100 CLUSTER",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $12,400.00",
+        cents: -1_240_000,
+        author: people[:ak],
+        merchant: "Lambda Labs",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "2 days",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "lambda-labs-inv-8841.pdf",
+            size: "142 KB",
+            uploaded_date: "Nov 24",
+            vendor: "Lambda, Inc.",
+            invoice_no: "INV-8841",
+            line_item: "8x H100 SXM5 node reservation",
+            total: "$12,400.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:ak],
+            when: "Nov 24, 2026",
+            body: "Q4 H100 cluster block for deceptive alignment eval runs. Receipt auto-matched via HCB virtual card."
+          }
+        ]
+      }
+    ]
+
+    running = 0
+    rows = chronological.map do |entry|
+      running += entry[:cents]
+      entry.merge(
+        balance_cents: running,
+        sign: entry[:cents].positive? ? "positive" : "negative",
+        receipts: entry[:receipts] || [],
+        comments: entry[:comments] || [],
+        tags: entry[:tags] || []
+      )
+    end.reverse
+
+    revenue_cents = chronological.sum { |entry| entry[:cents].positive? ? entry[:cents] : 0 }
+    expense_cents = chronological.sum { |entry| entry[:cents].negative? ? -entry[:cents] : 0 }
+
+    {
+      org_name: "Meridian Eval Lab",
+      balance_cents: running,
+      revenue_cents:,
+      expense_cents:,
+      rows:,
+      types: [
+        { key: "card_charge", label: "Card charge" },
+        { key: "ach_transfer", label: "Outgoing ACH" },
+        { key: "wise_transfer", label: "Wise transfer" },
+        { key: "reimbursement", label: "Reimbursement" },
+        { key: "fiscal_sponsorship_fee", label: "Fiscal sponsorship fee" },
+        { key: "grant", label: "Incoming grant" }
+      ],
+      tags: ["Compute", "Payroll", "API", "Events", "Travel", "Software", "Grants"]
+    }
   end
 end
