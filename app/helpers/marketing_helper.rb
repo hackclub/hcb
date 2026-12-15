@@ -497,6 +497,15 @@ module MarketingHelper
     ]
   end
 
+  def first_team_guide_url(ref: nil)
+    return first_robotics_path(ref:) if respond_to?(:first_robotics_path)
+
+    # Keep the existing guide available until the FIRST campaign launches.
+    url = URI("https://hackclub.com/fiscal-sponsorship/first")
+    url.query = URI.encode_www_form(ref:) if ref.is_a?(String) && ref.present?
+    url.to_s
+  end
+
   # Links in the shared marketing nav, as [label, path]. The nav marks the current page.
   def marketing_nav_links
     [

@@ -20,13 +20,28 @@ RSpec.describe "Booster clubs landing page", type: :request do
     assert_select "footer a[href=?]", booster_clubs_path
   end
 
+  it "preserves special characters as a single referral value on the FIRST link" do
+    ref = 'Band & Orchestra "Spring" #1'
+    get booster_clubs_path, params: { ref: }
+
+    link = assert_select("main .mk-booster-hero__first a", count: 1).first
+    url = URI(link["href"])
+    expect(url.to_s.split("?").first).to eq(first_url)
+    expect(URI.decode_www_form(url.query)).to eq([["ref", ref]])
+  end
+
   it "links to each guide section and shows the trip budget before JavaScript loads" do
     get booster_clubs_path
 
-    %w[budget fundraising spending team].each do |section|
+    %w[sponsorship budget fundraising mobile spending team].each do |section|
       assert_select "nav a[href=?]", "##{section}"
       assert_select "section##{section}", count: 1
     end
+    %w[payments balance].each do |anchor|
+      assert_select "nav a[href=?]", "##{anchor}"
+      assert_select "h3##{anchor}", count: 1
+    end
+    assert_select "#how-it-works a[download][href='/brand/hcb-for-school-clubs.pdf']"
     assert_select "#budget input[readonly]", count: 3
     assert_select "#budget [data-season-budget-target='subtotal']", text: "$930"
     assert_select "#budget [data-season-budget-target='fee']", text: "$70"

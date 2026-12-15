@@ -143,27 +143,50 @@
 }
 
 .mk-booster-features {
-  &__intro {
-    display: grid;
+  padding-block: clamp(44px, 5vw, 72px);
+
+  &__heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 16px;
-    color: $slate;
-
-    p + p,
-    h2 + p {
-      margin-top: 16px;
+    a {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      font-weight: 600;
+      color: darken($red, 12%);
+      text-underline-offset: 4px;
+      svg {
+        flex: none;
+      }
     }
+  }
 
-    @media (min-width: 850px) {
-      grid-template-columns: 2fr 3fr;
-      column-gap: 8%;
+  &__help {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    border-top: 1px solid $smoke;
+    margin-top: 32px;
+    padding-top: 24px;
+    color: $slate;
+    svg {
+      flex: none;
+      color: $red;
+    }
+    a,
+    strong {
+      color: $mk-ink;
     }
   }
 
   &__grid {
     display: grid;
     gap: 24px;
-    margin-top: 40px;
-    padding-top: 36px;
+    margin-top: 28px;
+    padding-top: 28px;
     border-top: 1px solid $smoke;
 
     @media (min-width: 560px) {
@@ -465,6 +488,161 @@
     border-top: 1px solid $smoke;
     padding-top: 16px;
     font-weight: 600;
+  }
+}
+
+.mk-booster-example,
+.mk-booster-mobile,
+.mk-booster-example #balance,
+.mk-booster-story #payments {
+  scroll-margin-top: calc(var(--mk-nav-h) + 16px);
+}
+
+.mk-booster-ledger {
+  padding: clamp(16px, 3vw, 32px);
+  background: $white;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-border-lg);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+
+  figcaption {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    color: $mk-ink;
+    svg {
+      color: $red;
+    }
+    span {
+      margin-left: auto;
+      font-weight: 400;
+      font-size: 0.875rem;
+      color: $slate;
+    }
+  }
+  div {
+    margin: 22px 0;
+    font-size: 0.95rem;
+  }
+  strong {
+    display: block;
+    font:
+      700 2.5rem/1.15 'Phantom Sans',
+      sans-serif;
+    color: $mk-ink;
+  }
+  table {
+    width: 100%;
+    margin: 0;
+    font-size: clamp(0.875rem, 1.4vw, 1rem);
+    border-collapse: collapse;
+  }
+  caption {
+    text-align: left;
+    font-weight: 600;
+    color: $mk-ink;
+    padding-bottom: 10px;
+  }
+  th,
+  td {
+    border-top: 1px solid $smoke;
+    padding: 12px 0;
+    font-weight: 400;
+    text-align: left;
+  }
+  td {
+    padding-left: 6px;
+    text-align: right;
+    font-weight: 600;
+  }
+  &__income {
+    color: #08724e;
+  }
+  th:first-child {
+    padding-left: 0;
+    white-space: normal;
+    color: $slate;
+  }
+  td:last-child {
+    padding-right: 0;
+  }
+  th svg {
+    vertical-align: middle;
+    margin-right: 8px;
+    @media (max-width: 389px) {
+      display: none;
+    }
+  }
+}
+
+.mk-booster-mobile {
+  padding-block: clamp(40px, 5vw, 64px);
+  background: #191920;
+
+  img {
+    width: min(100%, 260px);
+    height: auto;
+    justify-self: center;
+  }
+  .mk-booster-copy {
+    color: $smoke;
+    h2,
+    h3,
+    .mk-lead {
+      color: $white;
+    }
+    a {
+      color: #ffacb7;
+    }
+  }
+  @media (max-width: 849px) {
+    img {
+      grid-row: 2;
+    }
+  }
+}
+
+.mk-booster-quotes {
+  background: $white;
+
+  .mk-container > div {
+    display: grid;
+    gap: 36px;
+    margin-top: 36px;
+    @media (min-width: 820px) {
+      grid-template-columns: 1fr 1fr;
+      gap: 7%;
+    }
+  }
+
+  figure {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+  blockquote {
+    margin: 0 0 20px;
+    padding: 0;
+    border: none;
+    font-size: 1.25rem;
+    line-height: 1.5;
+    color: $mk-ink;
+    text-wrap: pretty;
+  }
+  figcaption {
+    margin-top: auto;
+    color: $slate;
+    line-height: 1.5;
+    strong {
+      display: block;
+      color: $mk-ink;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 3px;
+    }
   }
 }
 
