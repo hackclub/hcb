@@ -6,24 +6,29 @@
 <article>
   <ul class="list-reset comments mb5">
     <% versions = @report.versions.includes([:item]).select { |version| version.changeset.any? { |field, changes| changes.any?(&:present?) } } %>
-    <% comments = policy_scope(@report.comments) %>
+    <% comments = policy_scope(@report.comments).includes(:user, :versions).with_attached_file %>
     <%# expense edits are shown once the report is first submitted, so drafting doesn't flood the timeline %>
     <% first_submitted_at = versions.find { |version| version.changeset["aasm_state"]&.second == "submitted" }&.created_at %>
     <%# deleted expenses keep their history in the timeline, shown as "(deleted)" without a link %>
-    <% expenses = @report.expenses.with_deleted.includes(:versions) %>
-    <% expense_versions = first_submitted_at.nil? ? [] : expenses.flat_map(&:versions).select do |version|
+    <% expenses = first_submitted_at.nil? ? [] : @report.expenses.with_deleted.includes(:versions).to_a %>
+    <%# a version reads its changes through its item, which is the expense it was loaded from %>
+    <% expenses.each { |expense| expense.versions.each { |version| version.association(:item).target = expense } } %>
+    <% expenses_by_id = expenses.index_by(&:id) %>
+    <% expense_versions = expenses.flat_map(&:versions).select do |version|
          version.event != "destroy" && version.created_at >= first_submitted_at &&
            (version.changeset["reimbursement_report_id"]&.second || version.object&.dig("reimbursement_report_id")) == @report.id
-       end %>
-    <% (versions + comments + expense_versions).sort_by(&:created_at).each do |item| %>
+       end.to_set %>
+    <% whodunnits = Hash.new { |users, id| users[id] = User.find_by(id:) } %>
+    <% (versions + comments + expense_versions.to_a).sort_by(&:created_at).each do |item| %>
       <% if item.instance_of?(Comment) %>
         <div class="conversation_item">
           <%= render "comments/item", comment: item %>
         </div>
       <% elsif expense_versions.include?(item) %>
-        <%= render "reimbursement/reports/expense_version", version: item, expense: expenses.find { |expense| expense.id == item.item_id } %>
+        <%= render "reimbursement/reports/expense_version", version: item, expense: expenses_by_id[item.item_id], whodunnit: whodunnits[item.whodunnit] %>
       <% else %>
-        <% reimbursed_change_text = capture do %>
+        <%# only the "reimbursed" entry shows it, and it looks up the payout's transfer and ledger item %>
+        <% reimbursed_change_text = item.changeset["aasm_state"]&.second != "reimbursed" ? nil : capture do %>
           <%= error_boundary fallback_text: "initiated a transfer" do %>
             <% raw_text = render_money(@report.payout_holding&.amount_cents) + " " + @report.transfer_text %>
             <% payout_ledger_item = @report.payout_holding&.payout_transfer&.ledger_item %>
@@ -54,7 +59,7 @@
           <% else %>
             <% icon, color, message = changes[state_change] %>
           <% end %>
-          <% whodunnit = User.find_by(id: item.whodunnit) %>
+          <% whodunnit = whodunnits[item.whodunnit] %>
 
           <%# view https://github.com/hackclub/hcb/issues/8365 - @sampoder %>
           <% if state_change == "draft" && item.changeset["aasm_state"]&.first.nil? && @report.from_public_reimbursement_form? %>
@@ -101,7 +106,7 @@
                 </div>
                 <div style="display: flex; align-items: center; gap: 4px">
                   <span class="muted; margin-right: -0.25em;">
-                    <%= user_mention User.find_by(id: item.whodunnit), hide_avatar: true, default_name: "HCB", default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png" %>
+                    <%= user_mention whodunnits[item.whodunnit], hide_avatar: true, default_name: "HCB", default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png" %>
                   </span>
                   <span class="align-middle">
                     <%= item.event %><%= item.event.ends_with?("e") ? "d" : "ed" %> this report

@@ -328,6 +328,7 @@ summary {
 @import 'components/layouts';
 @import 'components/lists';
 @import 'components/marketing';
+@import 'components/ai_safety';
 @import 'components/menus';
 @import 'components/payout_methods';
 @import 'components/modals';
@@ -373,6 +374,7 @@ summary {
 @import 'components/admin_filters';
 @import 'components/admin_user_details';
 @import 'components/ledger_audit_task';
+@import 'components/application_begin';
 
 .turbo-progress-bar {
   height: 0.25rem;

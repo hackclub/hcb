@@ -47,6 +47,16 @@ RSpec.describe AiSafetyInquiryMailer do
       expect(body).not_to include("Bob")
       expect(body).not_to include("bit.ly")
     end
+
+    it "tailors the subject and copy for due-diligence requests" do
+      mail = described_class.with(**inquiry, audience: "funder", request_type: "diligence").confirmation
+
+      expect(mail.subject).to eq("We received your due-diligence request")
+      [mail.text_part.body.decoded, Nokogiri::HTML(mail.html_part.body.decoded).at("body").text.squish].each do |body|
+        expect(body).to include("We received your due-diligence request", "IRS determination letter")
+        expect(body).not_to include("\u2014", "!")
+      end
+    end
   end
 
   describe "#notify_team" do
@@ -59,6 +69,14 @@ RSpec.describe AiSafetyInquiryMailer do
       expect(mail.parts.map(&:mime_type)).to contain_exactly("text/plain", "text/html")
       [mail.text_part, mail.html_part].each do |part|
         expect(part.body.decoded).to include("ada@example.org", "Funded team or researcher", "Three researchers.", "newsletter", "/for/ai-safety")
+      end
+    end
+
+    it "links to the grantmaker guide when the inquiry came from grantmakers" do
+      mail = described_class.with(**inquiry, audience: "program", source_page: "grantmakers").notify_team
+
+      [mail.text_part, mail.html_part].each do |part|
+        expect(part.body.decoded).to include("/for/ai-safety/grantmakers")
       end
     end
 
