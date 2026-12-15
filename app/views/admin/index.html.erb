@@ -7,7 +7,11 @@
      data-controller="admin-pins"
      data-admin-pins-src-value="<%= pinned_cards_admin_index_path %>"
      data-admin-pins-rendered-value="<%= admin_pinned_ids.join(",") %>">
-  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  <%# What the admin pinned comes first: it's what they came here to open. %>
+  <%= render "admin/index/pinned_cards" %>
+
+  <%# Money in, money out, and HCB's cut: each column's stat sits above its list. %>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
     <%= render "admin/index/sparkline_card",
           title: "Raised",
           value: render_money(@raised_total),
@@ -19,15 +23,9 @@
           value: render_money(@spent_total),
           series: @spent_series,
           trend: "down" %>
-  </div>
 
-  <%# A row rather than a grid, so the fee card fills it while Pinned is hidden. %>
-  <div class="flex flex-col lg:flex-row gap-4">
-    <%= render "admin/index/fee_revenue", amount_cents: @upcoming_fee_revenue, charge_on: @next_fee_charge_on, last_fee_revenue: @last_fee_revenue %>
-    <%= render "admin/index/pinned_cards" %>
-  </div>
+    <%= render "admin/index/fee_revenue", amount_cents: @upcoming_fees[:amount_cents], events_count: @upcoming_fees[:events_count], charge_on: @next_fee_charge_on, history: @fee_revenue_history %>
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
     <%= render "admin/index/recent_transactions", title: "Recent revenue", transactions: @recent_revenue, see_all_path: ledger_admin_index_path %>
     <%= render "admin/index/recent_transactions", title: "Recent expenses", transactions: @recent_expenses, see_all_path: ledger_admin_index_path %>
     <%= render "admin/index/recently_active_users", users: @recently_active_users %>

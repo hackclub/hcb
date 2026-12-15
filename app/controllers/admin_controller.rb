@@ -8,6 +8,7 @@ class AdminController < Admin::BaseController
 
   RECENT_ACTIVITY_LIMIT = 3
   HOMEPAGE_LIST_LIMIT = 5
+  FEE_REVENUE_HISTORY_LIMIT = 12
   # What a task count reports when its service can't be reached: invalidly
   # high, so the ops team notices and reports it.
   TASK_SIZE_UNAVAILABLE = 9999
@@ -29,12 +30,15 @@ class AdminController < Admin::BaseController
       CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
     end
 
-    # What the next weekly charge collects: each organization's fee balance, as `BankFeeService::Create` charges it.
-    @upcoming_fee_revenue = Rails.cache.fetch("admin/index/upcoming_fee_revenue", expires_in: 10.minutes) do
-      Event.where(id: Event.event_ids_with_pending_fees.map { |row| row["event_id"] }).find_each.sum(&:fee_balance_v2_cents)
+    # What the next weekly charge collects: each organization's fee balance, as
+    # `BankFeeService::Create` charges it, and how many organizations owe one.
+    @upcoming_fees = Rails.cache.fetch("admin/index/upcoming_fees", expires_in: 10.minutes) do
+      balances = Event.where(id: Event.event_ids_with_pending_fees.map { |row| row["event_id"] }).find_each.map(&:fee_balance_v2_cents)
+      { amount_cents: balances.sum, events_count: balances.count(&:positive?) }
     end
     @next_fee_charge_on = Date.current.next_occurring(:monday)
-    @last_fee_revenue = FeeRevenue.order(:id).last
+    # The latest weekly collections, oldest first, for the card's trend.
+    @fee_revenue_history = FeeRevenue.where.not(amount_cents: nil).order(id: :desc).limit(FEE_REVENUE_HISTORY_LIMIT).to_a.reverse
 
     # Ordered by id rather than created_at, which isn't indexed on this table.
     # Fetches more than the card shows, so activities whose record is gone

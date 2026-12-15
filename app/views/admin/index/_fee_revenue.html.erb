@@ -1,24 +1,53 @@
-<%# locals: (amount_cents:, charge_on:, last_fee_revenue:) %>
-<div id="fee-revenue-this-week" class="card p-0 flex flex-col lg:flex-1 min-w-0">
-  <div class="flex items-center gap-2 p-4 pb-2">
-    <h3 class="m-0 flex-1">Fee revenue this week</h3>
+<%# locals: (amount_cents:, events_count:, charge_on:, history:) %>
+<%# The third stat, laid out like Raised and Spent beside it; it takes the whole row while they sit two across. %>
+<%# `history` is the latest weekly collections, oldest first. %>
+<% last = history.last %>
+<% series = history.map { |fee_revenue| { date: fee_revenue.created_at.to_date.iso8601, value: fee_revenue.amount_cents } } %>
+<div id="fee-revenue-this-week" class="card card--breakdown p-0 flex flex-col min-w-0 sm:col-span-2 lg:col-span-1" style="container-type: inline-size;">
+  <div class="flex items-center gap-2 p-4 pb-1">
+    <h3 class="m-0 flex-1 truncate">Fee revenue</h3>
     <%= link_to fee_revenues_admin_index_path, class: "flex items-center shrink-0 no-underline muted" do %>
       See all
       <%= inline_icon "view-forward" %>
     <% end %>
   </div>
 
-  <div class="flex flex-wrap items-end gap-x-12 gap-y-4 p-4 pt-0">
-    <div class="flex flex-col">
-      <span class="stat__value tracking-tight tabular-nums !text-4xl"><%= render_money amount_cents %></span>
-      <span class="muted text-sm">To be collected <%= charge_on.strftime("%A, %B %-d") %></span>
-    </div>
+  <div class="flex flex-col px-4">
+    <span class="stat__value tracking-tight tabular-nums" style="font-size: clamp(1.5rem, 11cqw, 2.25rem)"><%= render_money amount_cents %></span>
+    <span class="muted text-sm truncate">Collects <%= charge_on.strftime("%A, %b %-d") %></span>
+  </div>
 
-    <% if last_fee_revenue&.amount_cents %>
-      <div class="flex flex-col">
-        <span class="stat__value tracking-tight tabular-nums !text-2xl"><%= render_money last_fee_revenue.amount_cents %></span>
-        <span class="muted text-sm">Collected <%= last_fee_revenue.created_at.strftime("%A, %B %-d") %></span>
+  <%# Three equal columns, so the figures line up however long they are. %>
+  <dl class="grid grid-cols-3 gap-3 px-4 pt-4 m-0">
+    <div class="flex flex-col min-w-0">
+      <dt class="muted text-xs truncate">Orgs</dt>
+      <dd class="m-0 tabular-nums font-medium truncate"><%= number_with_delimiter events_count %></dd>
+    </div>
+    <% if last %>
+      <div class="flex flex-col min-w-0">
+        <dt class="muted text-xs truncate"><%= last.created_at.strftime("%b %-d") %></dt>
+        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money last.amount_cents %>"><%= render_money last.amount_cents, trunc: true %></dd>
       </div>
     <% end %>
-  </div>
+    <% if history.many? %>
+      <div class="flex flex-col min-w-0">
+        <dt class="muted text-xs truncate"><%= history.size %>-wk avg</dt>
+        <dd class="m-0 tabular-nums font-medium truncate" title="<%= render_money history.sum(&:amount_cents) / history.size %>"><%= render_money history.sum(&:amount_cents) / history.size, trunc: true %></dd>
+      </div>
+    <% end %>
+  </dl>
+
+  <%# The trend of those weekly collections, drawn like the Raised and Spent charts. %>
+  <% if history.many? %>
+    <div class="flex-grow"></div>
+    <div class="relative" style="height: 72px; pointer-events: none;" data-controller="sparkline" data-sparkline-data-value="<%= series.to_json %>">
+      <svg data-sparkline-target="graph"
+           class="balance-chart sparkline sparkline--filled sparkline--up w-full absolute"
+           style="bottom: -2px; left: -4px; width: calc(100% + 8px)"
+           height="72"
+           stroke-width="4"></svg>
+    </div>
+  <% else %>
+    <div class="pb-4"></div>
+  <% end %>
 </div>
