@@ -119,5 +119,20 @@ RSpec.describe "Pundit and Action Policy side by side" do
       expect(rescued?(ActionPolicy::UnknownRule.new(policy, :shwo?))).to be(false)
       expect(rescued?(ActionPolicy::NotFound.new(Event.new))).to be(false)
     end
+
+    # Once callers move to Action Policy, a rescue of Pundit's denial alone
+    # stops catching anything.
+    it "is what the app rescues, rather than Pundit's denial alone" do
+      pundit_only = Rails.root.glob("{app,lib}/**/*.rb").flat_map do |path|
+        File.readlines(path).each_with_index.filter_map do |line, index|
+          next unless line.match?(/\brescue(_from)?\b.*Pundit::NotAuthorizedError/)
+          next if line.include?("ActionPolicy::Unauthorized")
+
+          "#{path.relative_path_from(Rails.root)}:#{index + 1}"
+        end
+      end
+
+      expect(pundit_only).to be_empty, "rescue Authz::NotAuthorized instead of Pundit::NotAuthorizedError in #{pundit_only.join(", ")}"
+    end
   end
 end
