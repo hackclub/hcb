@@ -4,6 +4,7 @@
 <% no_app_shell %>
 
 <% if content_for?(:apply_header) %>
+  <% @hide_seasonal_decorations = true %>
   <div class="app-begin">
     <%= yield(:apply_header) %>
     <%= yield %>

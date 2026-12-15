@@ -17,7 +17,7 @@
   --check: #187c55;
   --logo-filter: brightness(0);
   --logo-opacity: 0.72;
-  --display: 'Phantom Sans', #{$font-family};
+  --display: 'Phantom Sans', 'Inter', #{$font-family};
   --serif: Newsreader, Georgia, 'Times New Roman', serif;
   --gutter: clamp(22px, 5.6vw, 90px);
   --corner: 19px;
@@ -25,16 +25,16 @@
   --block: clamp(32px, 4vw, 64px);
 
   [data-dark='true'] & {
-    --page: #161716;
-    --paper: #1e201e;
-    --ink: #f3efe4;
-    --copy: #d4d1c8;
-    --muted: #b3b0a8;
-    --line: #3a3c39;
-    --edge: #5b5d58;
+    --page: #1b1b1a;
+    --paper: #282826;
+    --ink: #fffdf6;
+    --copy: #d8d6d2;
+    --muted: #b6b5af;
+    --line: #41413e;
+    --edge: #60605c;
     --accent: #ff8391;
-    --tint: #262826;
-    --selected: #43292f;
+    --tint: #30302d;
+    --selected: #462c33;
     --check: #6be1b1;
     --logo-filter: brightness(0) invert(1);
     --logo-opacity: 0.85;
@@ -43,7 +43,9 @@
   min-height: 100vh;
   color: var(--ink);
   background: var(--page);
-  font-family: $font-family;
+  font-family:
+    'Inter',
+    #{$font-family};
   letter-spacing: -0.013em;
   overflow-x: clip;
   overflow-wrap: anywhere;
@@ -71,6 +73,14 @@
 
   :where(a, summary):hover {
     color: var(--accent);
+  }
+
+  summary > svg {
+    padding-right: 0;
+  }
+
+  svg[fill='none'] {
+    fill: none;
   }
 
   summary {
@@ -327,6 +337,7 @@
 .app-begin__card {
   --pad: clamp(24px, 2.65vw, 36px);
   --space: clamp(20px, 2.7vh, 28px);
+  container-type: inline-size;
   grid-area: apply;
   margin-top: 1.2rem;
   padding: var(--pad) var(--pad) 0;
@@ -562,8 +573,22 @@
 }
 
 @container (max-width: 360px) {
+  .app-begin__contact summary {
+    font-size: 0.81rem;
+  }
+
   .app-begin__duration-suffix {
     display: none;
+  }
+}
+
+@container (max-width: 245px) {
+  .app-begin__card .app-begin__options {
+    grid-template-columns: 1fr;
+  }
+
+  .app-begin__card .whitespace-nowrap {
+    white-space: normal;
   }
 }
 
@@ -1246,7 +1271,7 @@
   }
 }
 
-@media (max-width: 599px) and (max-height: 790px) {
+@media (max-width: 599.98px) and (max-height: 790px) {
   .app-begin__stage {
     padding-top: 0;
   }
@@ -1268,7 +1293,7 @@
   }
 }
 
-@media (max-width: 599px) and (max-height: 728px) {
+@media (max-width: 599.98px) and (max-height: 728px) {
   .app-begin__header {
     min-height: 56px;
   }
@@ -1286,7 +1311,7 @@
 }
 
 // On short phones, move the photos below the form so Start application stays above the fold.
-@media (max-width: 599px) and (max-height: 715px) {
+@media (max-width: 599.98px) and (max-height: 715px) {
   .app-begin__stage {
     grid-template-areas: 'pitch' 'apply' 'art' 'quotes' 'funders';
   }

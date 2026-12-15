@@ -26,7 +26,7 @@
 <% content_for :head do %>
   <link rel="preload" as="font" type="font/woff2" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Bold.woff2" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Newsreader:opsz,wght@6..72,400..600&display=swap">
 <% end %>
 
 <% content_for :apply_header do %>
@@ -191,19 +191,26 @@
 <div class="app-begin__container">
   <section class="app-begin__facts" aria-label="How HCB works">
     <div>
-      <%= inline_icon "badge-check", size: 30 %>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2c2 1.4 5.6 3 8.5 3v6c0 4.5-4 9-8.5 11-4.5-2-8.5-6.5-8.5-11V5C6.4 5 10 3.4 12 2Z" />
+        <path d="m8.5 11.5 2.5 2.6 4.7-5" />
+      </svg>
       <h2>Five years of clean audits</h2>
       <p>Independent CPAs gave The Hack Foundation a clean audit every year from FY2021 through FY2025.</p>
       <%= link_to "See our Form 990s and audits ↗", "https://the.hackfoundation.org", target: "_blank", rel: "noopener noreferrer" %>
     </div>
     <div>
-      <%= inline_icon "bank-account", size: 30 %>
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3.5 11 16 2.75 28.5 11M7.5 14v9M16 14v9m8.5-9v9m-21 5.5h25" />
+      </svg>
       <h2>Capacity for $50M+ grants</h2>
       <p>Receive single grants up to $50M+ from foundations and donor-advised funds, via wire or stock, without tipping IRS public support limits.</p>
       <%= link_to "How funders give through HCB", funders_path %>
     </div>
     <div>
-      <%= inline_icon "bolt", size: 30 %>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M13.5 2 4 14h7l-.5 8L20 10h-7z" />
+      </svg>
       <h2>Start raising in days</h2>
       <p>Hack Club can sign grant agreements for your project while you focus on your work. You don’t need your own <span class="whitespace-nowrap">501(c)(3)</span>.</p>
       <%= link_to "How fiscal sponsorship works ↗", "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer" %>

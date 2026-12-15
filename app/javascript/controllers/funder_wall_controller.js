@@ -51,6 +51,8 @@ export default class extends Controller {
       .querySelectorAll('img[aria-hidden]')
       .forEach(img => img.remove())
     this.wallTarget.append(...this.queue)
+    this.controlsTarget.hidden = true
+    this.statusTarget.textContent = ''
     this.queue = null
   }
 
