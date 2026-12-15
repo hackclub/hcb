@@ -56,6 +56,20 @@ RSpec.describe "Sideways scrollbar on wide admin tables", type: :system do
     expect_scroll_left(".table-scrollbar", 40)
   end
 
+  it "doesn't leave a dead copy behind when Back restores the page from Turbo's cache" do
+    visit users_admin_index_path
+    expect(page).to have_css(".table-scrollbar:not([hidden])", visible: :all)
+
+    execute_script("Turbo.visit(arguments[0])", events_admin_index_path)
+    expect(page).to have_current_path(events_admin_index_path)
+    go_back
+
+    expect(page).to have_current_path(users_admin_index_path)
+    expect(page).to have_css(".table-scrollbar", visible: :all, count: 1)
+    execute_script("document.querySelector('.table-scrollbar').scrollLeft = 120")
+    expect_scroll_left(".table-scroll", 120)
+  end
+
   it "doesn't show the copy when the table fits" do
     page.driver.resize(2400, 600)
     visit users_admin_index_path

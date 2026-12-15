@@ -52,6 +52,8 @@ export default class extends Controller {
     const bar = document.createElement('div')
     bar.className = 'table-scrollbar'
     bar.hidden = true
+    // Kept out of Turbo's snapshot, or Back restores a dead copy next to the new one.
+    bar.dataset.turboTemporary = ''
     // Pointer and touch users get a scrollbar; keyboard and screen reader
     // users already scroll the table itself.
     bar.setAttribute('aria-hidden', 'true')
