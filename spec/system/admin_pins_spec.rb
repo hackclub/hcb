@@ -153,7 +153,10 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
 
       visit root_path
       expect(all("nav.dock a[data-admin-pin]").map { |link| link["data-admin-pin"] }).to eq(%w[card-pending-ledger card-flipper])
-      expect(page).to have_css("nav.dock a.admin-tools ~ a[data-admin-pin] ~ hr")
+      # One admin box holds the Admin link and its pins
+      expect(page).to have_css("nav.dock .admin-tools > a[href='#{home_admin_index_path}'] ~ a[data-admin-pin]")
+      expect(page).to have_css("nav.dock .admin-tools", count: 1)
+      expect(page).to have_css("nav.dock .admin-tools + hr")
       expect(page).to have_link("Pending Ledger", href: pending_ledger_admin_index_path)
     end
 
