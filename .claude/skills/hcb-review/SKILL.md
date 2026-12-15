@@ -16,7 +16,7 @@ allowed-tools:
   Bash(git status *), Bash(git rev-parse *), Bash(git merge-base *),
   Bash(git grep *), Bash(git ls-tree *), Bash(git remote -v),
   Bash(git remote get-url *), Bash(git fetch *), Bash(gh pr view *),
-  Bash(gh pr diff *)
+  Bash(gh pr diff *), Bash(gh label create *), Bash(gh pr edit *)
 ---
 
 # HCB Pull Request Review
@@ -106,4 +106,25 @@ When invoked with `--json-schema`, populate the schema with exactly the same fin
 ### Interactive `@claude` PR Comments (`claude.yml`)
 
 - Honor the commenter's requested framing or scope (e.g., panel of experts, targeted check, follow-up question) while keeping `P0`/`P1`/`P2` severity calibration, concrete failure paths, verification notes, and Coverage transparency.
-- Do **not** use the automated gate headers (`## ✅ Passed Claude Review` / `## ❌ Failed Claude Review`) or claim to have added/removed the `passed claude review` label — that label is managed exclusively by the automated `Claude PR Review` workflow (`pull_request` events and the `claude-review` label).
+- For a full PR review (including panel-of-experts reviews), lead with `## ✅ Passed Claude Review` or `## ❌ Failed Claude Review` as above, then present findings in the requested style. For a narrow/partial question that did not review the whole PR, omit the `## ✅ Passed Claude Review` header.
+
+## Step 5: Sync `passed claude review` Label (Interactive `@claude` PR Mode Only)
+
+- **CI mode (`claude-review.yml`):** Skip — the workflow's post-step updates the label deterministically from the JSON verdict.
+- **Local mode (`/hcb-review`):** Skip unless the user explicitly asks to label a GitHub PR.
+- **Interactive `@claude` mode (`claude.yml` on a PR):** Update the `"passed claude review"` label on the PR using `gh` (only touch this label), following `REVIEW.md`'s exact rules:
+  - **Add `"passed claude review"`** *only* when ALL of these hold:
+    1. Full PR coverage (not a narrow/partial check; `Coverage` is complete).
+    2. Zero verified `P0`/`P1` blocking findings.
+    3. Zero **Needs Human Verification** items.
+    4. The PR does not modify `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `.claude/`, or `.github/`.
+    5. The PR head SHA (`gh pr view <N> --json headRefOid --jq '.headRefOid'`) matches the SHA you reviewed both before and immediately after adding (if it moved after adding, remove the label right away).
+    ```bash
+    gh label create "passed claude review" --color "0e8a16" --description "Advisory: PR passed automated HCB Claude review on latest commit" 2>/dev/null || true
+    gh pr edit <N> --add-label "passed claude review"
+    ```
+  - **Remove `"passed claude review"`** whenever you find any verified `P0`/`P1` blocking issue or any **Needs Human Verification** item (even on a focused check, so a stale passing label does not linger):
+    ```bash
+    gh pr edit <N> --remove-label "passed claude review" 2>/dev/null || true
+    ```
+  - **Leave untouched** on a narrow/partial check that found no blocking issues (never grant the label without full PR coverage).
