@@ -170,7 +170,6 @@ module DisbursementService
       if @transfer_type == "repayment"
         overrides = [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank
         raise UserError, "A repayment's two sides share one category." if overrides.uniq.size > 1
-        raise UserError, "#{source_event.name} can't repay transactions it's already part of repaying." if Repayment.circular?(source_event, @repaid_ledger_items)
       end
 
       if @transfer_type == "payment"

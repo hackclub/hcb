@@ -148,6 +148,25 @@ RSpec.describe RepaymentService::Mark do
 
       expect { mark(income, expense) }.to raise_error(described_class::UserError, "That transaction can't be matched with this one.")
     end
+
+    it "allows marking a transfer back from the original organization as repaying an outgoing repayment" do
+      create(:organizer_position, user:, event: sender, role: :manager)
+      create(:organizer_position, user:, event:, role: :manager)
+
+      mark(income, expense)
+
+      reversal = create(:disbursement, :deposited, source_event: event, event: sender, amount: 100_00)
+      reversal_in = on_transfer_side(create(:canonical_transaction, event: sender, amount_cents: 100_00, category_slug: "internal-transfer"), reversal.incoming_disbursement)
+      reversal_out = on_transfer_side(create(:canonical_transaction, event:, amount_cents: -100_00, category_slug: "internal-transfer"), reversal.outgoing_disbursement)
+
+      expect(Repayment.markable_item(outgoing.ledger_item.reload)).to eq(outgoing.ledger_item)
+
+      repayment = mark(reversal_in, outgoing)
+
+      expect(repayment.repaid_ledger_items).to contain_exactly(outgoing.ledger_item)
+      expect(reversal_in.reload.category.slug).to eq("food-fun")
+      expect(reversal_out.reload.category.slug).to eq("food-fun")
+    end
   end
 
   it "won't match a different amount, and leaves categories alone" do

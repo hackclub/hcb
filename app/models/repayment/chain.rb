@@ -40,16 +40,6 @@ class Repayment
         .or(repayments.where(repaying_ledger_item_id: incoming_side.select(:id)))
     end
 
-    # The organization the item belongs to, and those whose expenses it
-    # repaid, in turn. An organization among these repaying it would be
-    # repaying itself in a circle.
-    def self.upstream_events(item, seen = Set.new)
-      return [] unless seen.add?(item.id)
-
-      repaid = repayments_by(item).flat_map(&:repaid_ledger_items)
-      [item.primary_ledger&.event, *repaid.flat_map { |repaid_item| upstream_events(repaid_item, seen) }].compact.uniq
-    end
-
     def initialize(ledger_item)
       @ledger_item = ledger_item
     end

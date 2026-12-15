@@ -752,5 +752,34 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(expense.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
       expect(expense.category_mapping).to be_manual
     end
+
+    it "allows the original organization to repay a deposited outgoing repayment transfer to fix a mistake, keeping all 5 transactions in sync" do
+      create(:canonical_transaction, event: destination_event, amount_cents: 200_00)
+      create(:organizer_position, event: destination_event, user: requestor)
+
+      first = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
+      first.update_columns(aasm_state: "deposited")
+      outgoing_item = first.outgoing_disbursement.ledger_item
+
+      reversal = create_disbursement(
+        source_event_id: destination_event.id,
+        destination_event_id: source_event.id,
+        transfer_type: "repayment",
+        repaid_ledger_item_ids: [outgoing_item.id]
+      )
+
+      expect(reversal.repaid_ledger_items).to eq([outgoing_item])
+      expect(categories(reversal)).to eq(["food-fun", "food-fun"])
+
+      Repayment::Chain.set_category!(expense.reload, slug: "venue")
+
+      expect(expense.reload.category.slug).to eq("venue")
+      expect(categories(first.reload)).to eq(["venue", "venue"])
+      expect(categories(reversal.reload)).to eq(["venue", "venue"])
+      expect(first.source_transaction_category.slug).to eq("venue")
+      expect(first.destination_transaction_category.slug).to eq("venue")
+      expect(reversal.source_transaction_category.slug).to eq("venue")
+      expect(reversal.destination_transaction_category.slug).to eq("venue")
+    end
   end
 end

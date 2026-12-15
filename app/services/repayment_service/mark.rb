@@ -27,9 +27,6 @@ module RepaymentService
 
         repayment = Repayment.new(repaying_ledger_item: repaying, created_by: @created_by)
         repayment.allocations.build(repaid_ledger_item: repaid, amount_cents: repaying.amount_cents)
-        sender = repayment.repaying_transfer&.source_event
-        raise UserError, "#{sender.name} can't repay transactions it's already part of repaying." if Repayment.circular?(sender, [repaid])
-
         repayment.save!
         repayment.apply_categories!
         repayment

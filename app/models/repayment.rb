@@ -65,7 +65,6 @@ class Repayment < ApplicationRecord
   # only checked when the repayment is made.
   validate :repaying_transaction_is_money_in_on_the_same_ledger, on: :create, if: :repaying_ledger_item
   validate :allocations_match_repaying_amount, on: :create, if: :repaying_ledger_item
-  validate :not_circular, on: :create
 
   def self.received_ledger_items
     live = not_failed
@@ -130,12 +129,6 @@ class Repayment < ApplicationRecord
     return ledger_item if repaying_transfers.exists?(ledger_item.linked_object_id)
 
     ledger_item.linked_object.disbursement.incoming_disbursement.ledger_item
-  end
-
-  def self.circular?(sender_event, repaid_ledger_items)
-    return false if sender_event.nil?
-
-    repaid_ledger_items.any? { |item| Chain.upstream_events(item).include?(sender_event) }
   end
 
   # Money in that hasn't already been marked as repaying something.
@@ -209,13 +202,6 @@ class Repayment < ApplicationRecord
     unless allocations.sum { |allocation| allocation.amount_cents.to_i } == repaying_ledger_item.amount_cents
       errors.add(:allocations, "must add up to the amount of the repaying transaction")
     end
-  end
-
-  def not_circular
-    transfer = disbursement || repaying_transfer
-    return unless Repayment.circular?(transfer&.source_event, allocations.map(&:repaid_ledger_item).compact)
-
-    errors.add(:base, "#{transfer.source_event.name} can't repay transactions it's already part of repaying")
   end
 
   # The disbursement checks that the allocations add up to its amount.
