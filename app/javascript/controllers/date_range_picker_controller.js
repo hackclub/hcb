@@ -9,6 +9,9 @@ export default class extends Controller {
     placeholderEnd: { type: String, default: 'YYYY-MM-DD' },
     nameStart: String,
     nameEnd: String,
+    // The id of an element inside the filter form this picker belongs to. The
+    // menu clones the picker out of the form, so it can't find the form itself.
+    formAnchor: String,
     idStart: String,
     idEnd: String,
     min: String,
@@ -622,7 +625,7 @@ export default class extends Controller {
       const button = document.createElement('button')
       button.type = 'button'
       button.setAttribute('aria-label', day.toDateString())
-      button.className = `border-0 relative ${backgroundClasses} ${textClasses} disabled:line-through disabled:opacity-40 disabled:cursor-not-allowed h-7 select-none text-sm transition-shadow hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white`
+      button.className = `border-0 relative ${backgroundClasses} ${textClasses} disabled:line-through disabled:opacity-40 disabled:cursor-not-allowed h-7 select-none text-sm transition-shadow hover:shadow-sm`
       button.__day = this.#clampDay(day)
       // One tab stop for the grid (see #setTabStop)
       button.tabIndex = -1
@@ -901,6 +904,16 @@ export default class extends Controller {
   }
 
   submitFilter() {
+    const form = this.#anchorForm()
+
+    // Inside a filter form, submit the whole form so the other filters'
+    // current (possibly unsaved) values go along with the dates.
+    if (form) {
+      this.#writeDatesTo(form)
+      form.requestSubmit()
+      return
+    }
+
     const params = new URLSearchParams()
 
     if (this.start)
@@ -920,6 +933,45 @@ export default class extends Controller {
     window.location.href = url.toString()
   }
 
+  // The menu works on a copy of this picker outside the filter form, so the
+  // form's own fields would still hold the old dates when its Search button
+  // submits. Keep them, and the copy the menu clones next time, in step.
+  #syncFormAnchor() {
+    const form = this.#anchorForm()
+    if (!form || form.contains(this.element)) return
+    const start = this.#formatDate(this.start)
+    const end = this.#formatDate(this.end)
+    this.#writeDatesTo(form)
+    form
+      .querySelectorAll(
+        `[data-date-range-picker-form-anchor-value="${CSS.escape(this.formAnchorValue)}"]`
+      )
+      .forEach(source => {
+        source.setAttribute('data-date-range-picker-initial-start-value', start)
+        source.setAttribute('data-date-range-picker-initial-end-value', end)
+      })
+  }
+
+  // The filter form this picker belongs to, found through its anchor element
+  // since the menu's copy of the picker sits outside the form.
+  #anchorForm() {
+    if (!this.hasFormAnchorValue) return null
+    return document.getElementById(this.formAnchorValue)?.closest('form')
+  }
+
+  // Writes the current range into every one of the form's start and end
+  // fields.
+  #writeDatesTo(form) {
+    for (const [name, value] of [
+      [this.nameStartValue, this.#formatDate(this.start)],
+      [this.nameEndValue, this.#formatDate(this.end)],
+    ]) {
+      form
+        .querySelectorAll(`[name="${CSS.escape(name)}"]`)
+        .forEach(input => (input.value = value))
+    }
+  }
+
   #rangeKey() {
     return `${this.#formatDate(this.start)}/${this.#formatDate(this.end)}`
   }
@@ -929,6 +981,7 @@ export default class extends Controller {
   // (`date-range-picker:change->form#submit`). Filter menus have no calendar
   // to close, so it's on every pick, including a range's first click.
   #emitChange() {
+    this.#syncFormAnchor()
     if (this.#isOpen) return
     const range = this.#rangeKey()
     if (range === this.emittedRange) return

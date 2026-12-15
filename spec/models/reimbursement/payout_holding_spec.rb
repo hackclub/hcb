@@ -36,6 +36,31 @@ RSpec.describe Reimbursement::PayoutHolding, type: :model do
     end
   end
 
+  describe ".failed_non_wise" do
+    before do
+      stub_request(:get, /api\.column\.com\/institutions/) # the wire factory's recipient bank is German
+        .to_return(status: 200, body: { country_code: "DE" }.to_json, headers: { "Content-Type" => "application/json" })
+    end
+
+    def wire
+      create(:wire, event: create(:event, :with_positive_balance))
+    end
+
+    it "returns failed payouts that did not go out through Wise" do
+      user = create(:user)
+      wise_transfer = WiseTransfer.create!(
+        event: create(:event), user:, amount_cents: 10_00, currency: "CAD", recipient_country: "CA",
+        address_postal_code: "M5V2T6", recipient_name: "Fiona Hackworth", recipient_email: "fiona@example.com",
+        payment_for: "Reimbursement", quoted_usd_amount_cents: 7_50 # skips generate_quote!, which needs a live exchange rate
+      )
+      failed_wire = described_class.create!(report: create(:reimbursement_report), amount_cents: 10_00, aasm_state: :failed, wire:)
+      described_class.create!(report: create(:reimbursement_report), amount_cents: 10_00, aasm_state: :failed, wise_transfer:)
+      described_class.create!(report: create(:reimbursement_report), amount_cents: 10_00, aasm_state: :sent, wire:)
+
+      expect(described_class.failed_non_wise).to contain_exactly(failed_wire)
+    end
+  end
+
   describe "#mark_failed", versioning: true do
     it "schedules a reminder after 3, 7, and 14 days tied to this failure" do
       freeze_time do

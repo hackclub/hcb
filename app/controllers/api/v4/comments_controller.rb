@@ -48,6 +48,16 @@ module Api
 
       require_oauth2_scope "comments:write", :update
 
+      def destroy
+        @comment = Comment.find_by_public_id!(params[:id])
+        authorize @comment
+
+        @comment.destroy!
+        render json: { message: "Comment successfully deleted" }, status: :ok
+      end
+
+      require_oauth2_scope "comments:write", :destroy
+
       private
 
       def admin_scope_resource

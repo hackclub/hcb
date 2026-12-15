@@ -12,6 +12,9 @@ class Current < ActiveSupport::CurrentAttributes
   # to render HCB's structure even when signed out / unverified
   attribute :unverified_user
 
+  # Request-scoped cache for OrganizerPosition.role_at_least?
+  attribute :role_at_least_cache
+
   def user
     session&.user
   end
