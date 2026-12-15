@@ -253,7 +253,7 @@ RSpec.describe Reimbursement::ReportsController do
 
         expect(response).to have_http_status(:ok)
         expect(page.at_css('select[name="reimbursement_report[event_id]"]')).to be_nil
-        expect(picker["data-combobox-url-value"]).to eq(event_search_admin_index_path(demo_mode: false))
+        expect(picker["data-combobox-url-value"]).to eq(event_search_admin_index_path)
         expect(picker["data-combobox-label-value"]).to eq("Current Org")
         expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
         expect(response.body).not_to include("Unrelated Org")

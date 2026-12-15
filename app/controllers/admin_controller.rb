@@ -516,7 +516,6 @@ class AdminController < Admin::BaseController
   def event_search
     @q = params[:q].presence
     events = @q.present? ? Event.search_name(@q) : Event.all
-    events = events.not_demo_mode if params[:demo_mode] == "false"
     events = combobox_page(events.order(Event::CUSTOM_SORT).select(:id, :name, :slug))
 
     render json: events.map { |event|

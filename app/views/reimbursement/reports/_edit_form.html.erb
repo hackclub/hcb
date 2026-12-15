@@ -32,7 +32,7 @@
         <%= form.label :event_id, "Organization", class: "mt2" %>
         <% if admin_signed_in? && policy(@report).change_event? %>
           <%# Admins can pick any organization, so this searches rather than listing every one of them on each page load. %>
-          <%= combobox_tag form.field_name(:event_id), event_search_admin_index_path(demo_mode: false), selected: @report.event, placeholder: "Select an event…", required: @report.event.present?, class: "!max-w-full" %>
+          <%= combobox_tag form.field_name(:event_id), event_search_admin_index_path, selected: @report.event, placeholder: "Select an event…", required: @report.event.present?, class: "!max-w-full" %>
         <% else %>
           <%# Everyone else chooses among their own organizations; someone who can't move the report sees only the one it's on. %>
           <% events = [@report.event].compact %>
