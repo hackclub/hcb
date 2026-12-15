@@ -1,0 +1,22 @@
+<%# The frame each table on a user's admin details loads into (named after its
+    action): its heading, then the rows the block renders with a pager, or
+    `empty` when there are none. %>
+<%# locals: (title:, collection:, entry_name:, empty: "No #{entry_name}") %>
+<%= turbo_frame_tag action_name do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0"><%= title %></h3>
+    <% if collection.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <%= yield %>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection:, entry_name: %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty"><%= empty %></p>
+    <% end %>
+  </section>
+<% end %>
