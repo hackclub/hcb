@@ -178,8 +178,9 @@ jobs:
           git diff --no-ext-diff --no-textconv "$RANGE" > "$RULES_DIR/pr.diff"
           git log --no-decorate --format='%h %s' "origin/${BASE_REF}..${HEAD_SHA}" > "$RULES_DIR/commits.txt"
 
-          # A PR that edits the review rules or CI is reviewed, but never auto-labeled.
-          if git diff --no-ext-diff --name-only "$RANGE" | grep -Eq '^(REVIEW\.md$|\.claude/|\.github/)'; then
+          # A PR that edits the review rules, agent config or CI is reviewed, but never
+          # auto-labeled. --no-renames so moving a file out of these paths still counts.
+          if git diff --no-ext-diff --no-renames --name-only "$RANGE" | grep -Eq '^(REVIEW\.md$|CLAUDE\.md$|AGENTS\.md$|\.mcp\.json$|\.claude/|\.github/)'; then
             echo "rules_changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "rules_changed=false" >> "$GITHUB_OUTPUT"
@@ -203,7 +204,7 @@ jobs:
             echo "1. After your falsification pass, for EVERY verified blocking finding (P0/P1) and up to 5 high-signal P2 notes whose target lines appear in the PR diff, call \`mcp__github_inline_comment__create_inline_comment\` with \`confirmed: true\`, \`side: \"RIGHT\"\`, \`commit_id: \"${HEAD_SHA}\"\`, exact \`path\`, \`line\` (and \`startLine\` for multi-line ranges). Findings on lines outside the diff go in the summary comment only."
             echo "2. Include a GitHub \`\`\`suggestion block whenever the fix is a clean, exact drop-in replacement for the selected line range (matching exact indentation)."
             echo "3. Prefix each inline comment with \`**[P0]**\`, \`**[P1]**\`, or \`**[P2]**\` plus a short bold title, concise failure path, and verification note."
-            echo "4. Update the top-level tracking comment with \`mcp__github_comment__update_claude_comment\`, using the SKILL.md output format, ending with \`<!-- hcb-claude-review: verdict=<passed|failed> sha=${HEAD_SHA} -->\`."
+            echo "4. Update the top-level tracking comment with \`mcp__github_comment__update_claude_comment\`, using the SKILL.md output format."
             echo ""
             echo "Finally, return the structured JSON matching the required schema, with the same findings as your comments."
           } > "$RULES_DIR/prompt.txt"
@@ -232,8 +233,8 @@ jobs:
           claude_args: >-
             --add-dir "${{ steps.build_prompt.outputs.rules_dir }}"
             --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,mcp__github_comment__update_claude_comment"
-            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,Skill,mcp__github_file_ops__commit_files,mcp__github_file_ops__delete_files"
-            --json-schema '{"type":"object","required":["verdict","summary","blocking_findings","needs_human_verification","non_blocking_notes","coverage_complete"],"additionalProperties":false,"properties":{"verdict":{"type":"string","enum":["passed","failed"]},"summary":{"type":"string"},"blocking_findings":{"type":"array","items":{"type":"object","required":["severity","path","line","title","explanation","verification","fix"],"additionalProperties":false,"properties":{"severity":{"type":"string","enum":["P0","P1"]},"path":{"type":"string"},"start_line":{"type":"integer"},"line":{"type":"integer"},"title":{"type":"string"},"explanation":{"type":"string"},"verification":{"type":"string"},"fix":{"type":"string"}}}},"needs_human_verification":{"type":"array","items":{"type":"object","required":["path","line","title","explanation","how_to_confirm"],"additionalProperties":false,"properties":{"path":{"type":"string"},"line":{"type":"integer"},"title":{"type":"string"},"explanation":{"type":"string"},"how_to_confirm":{"type":"string"}}}},"non_blocking_notes":{"type":"array","items":{"type":"object","required":["severity","path","line","title","explanation"],"additionalProperties":false,"properties":{"severity":{"type":"string","enum":["P2","P3"]},"path":{"type":"string"},"start_line":{"type":"integer"},"line":{"type":"integer"},"title":{"type":"string"},"explanation":{"type":"string"}}}},"coverage_complete":{"type":"boolean"}}}'
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,Skill,WebFetch,WebSearch,mcp__github_file_ops__commit_files,mcp__github_file_ops__delete_files"
+            --json-schema '{"type":"object","required":["verdict","summary","blocking_findings","needs_human_verification","non_blocking_notes","coverage_complete"],"additionalProperties":false,"properties":{"verdict":{"type":"string","enum":["passed","failed"]},"summary":{"type":"string"},"blocking_findings":{"type":"array","items":{"type":"object","required":["severity","path","line","title","explanation","verification","fix"],"additionalProperties":false,"properties":{"severity":{"type":"string","enum":["P0","P1"]},"path":{"type":"string"},"start_line":{"type":"integer"},"line":{"type":"integer"},"title":{"type":"string"},"explanation":{"type":"string"},"verification":{"type":"string"},"fix":{"type":"string"},"how_to_confirm":{"type":"string"}}}},"needs_human_verification":{"type":"array","items":{"type":"object","required":["path","line","title","explanation","how_to_confirm"],"additionalProperties":false,"properties":{"path":{"type":"string"},"line":{"type":"integer"},"title":{"type":"string"},"explanation":{"type":"string"},"how_to_confirm":{"type":"string"}}}},"non_blocking_notes":{"type":"array","items":{"type":"object","required":["severity","path","line","title","explanation"],"additionalProperties":false,"properties":{"severity":{"type":"string","enum":["P2","P3"]},"path":{"type":"string"},"start_line":{"type":"integer"},"line":{"type":"integer"},"title":{"type":"string"},"explanation":{"type":"string"}}}},"coverage_complete":{"type":"boolean"}}}'
 
       - name: Sync passed claude review label
         if: steps.pr.outputs.skip != 'true' && steps.build_prompt.outputs.skip != 'true' && steps.review.outputs.structured_output != ''
@@ -269,12 +270,19 @@ jobs:
           if [ "$RAW_VERDICT" = "passed" ] && [ "$BLOCKING_COUNT" -eq 0 ] && [ "$UNVERIFIED_COUNT" -eq 0 ] \
             && [ "$COVERAGE_COMPLETE" = "true" ] && [ "$RULES_CHANGED" != "true" ]; then
             gh pr edit "$PR_NUMBER" --add-label "passed claude review"
+            # Close the window between the check above and the add.
+            AFTER_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
+            if [ "$AFTER_SHA" != "$HEAD_SHA" ]; then
+              gh pr edit "$PR_NUMBER" --remove-label "passed claude review" 2>/dev/null || true
+            fi
           else
             gh pr edit "$PR_NUMBER" --remove-label "passed claude review" 2>/dev/null || true
           fi
 
       - name: Fail if Claude returned no structured verdict
-        if: steps.pr.outputs.skip != 'true' && steps.build_prompt.outputs.skip != 'true' && steps.review.outputs.skipped_due_to_workflow_validation_mismatch != 'true' && steps.review.outputs.structured_output == ''
+        # `conclusion` is only set after Claude actually ran, so the action's own
+        # early exits (e.g. the workflow file differs from main) do not fail the job.
+        if: steps.pr.outputs.skip != 'true' && steps.build_prompt.outputs.skip != 'true' && steps.review.outputs.conclusion == 'success' && steps.review.outputs.structured_output == ''
         run: |
           echo "::error::Claude review finished without structured_output; label was not updated."
           exit 1
