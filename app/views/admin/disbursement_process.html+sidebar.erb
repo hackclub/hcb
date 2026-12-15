@@ -42,6 +42,27 @@
 
     <%= render "events/mission_statement", event: disbursement.source_event, label: "From #{disbursement.source_event.name}" %>
     <%= render "events/mission_statement", event: disbursement.destination_event, label: "To #{disbursement.destination_event.name}" %>
+
+    <%# Receipts and comments live on the transfer's transaction, as on its transaction page %>
+    <% hcb_code = disbursement.local_hcb_code %>
+    <% if hcb_code.accepts_receipts? %>
+      <%= render layout: "admin/review_card", locals: { title: "Receipts" } do %>
+        <div class="receipts-gallery">
+          <%= render "receipts/list_v2", receipts: hcb_code.receipts %>
+          <%# Receipts are attached to the transaction's ledger item, which a transfer doesn't have until it's sent %>
+          <% if hcb_code.ledger_item %>
+            <%# Uploading reloads the page: back to this screen, or to the table it's open over as a popover %>
+            <% after_upload = (request.referrer if turbo_frame_request?) || disbursement_process_admin_path(disbursement) %>
+            <%= render "receipts/form_v3", receiptable: hcb_code.ledger_item, upload_method: "attach_receipt_page", turbo: false, redirect_url: after_upload %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <%= render layout: "admin/review_card", locals: { title: "Comments" } do %>
+      <%= render "comments/list", comments: hcb_code.all_comments, viewing_commentable: hcb_code %>
+      <%= render "comments/form", commentable: hcb_code %>
+    <% end %>
   </div>
 
   <div class="flex flex-col gap-4 min-w-0">
