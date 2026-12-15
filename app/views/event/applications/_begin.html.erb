@@ -23,26 +23,20 @@
 <% form_id = application ? "edit_application_#{application.id}" : "create_application" %>
 <% submit_url = application ? application_path(application, return_to: project_info_application_path(application)) : applications_path %>
 
-<% content_for :head do %>
-  <link rel="preload" as="font" type="font/woff2" href="https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Bold.woff2" crossorigin>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Newsreader:opsz,wght@6..72,400..600&display=swap">
-<% end %>
-
 <% content_for :apply_header do %>
-  <header class="app-begin__header app-begin__container flex flex-wrap items-center gap-x-2 gap-y-1">
-    <%= link_to root_path, class: "app-begin__brand flex items-center gap-2", aria: { label: "HCB home" } do %>
+  <header class="app-begin__header app-begin__container flex flex-wrap items-center gap-2 text-sm muted">
+    <%= link_to root_path, class: "flex items-center gap-1 sm:gap-2 text-xl sm:text-2xl font-bold no-underline text-black dark:text-snow", aria: { label: "HCB home" } do %>
       <%= image_tag "logo-production.svg", width: 34, height: 34, alt: "", class: "logo" %>
       <%= image_tag "logo-production-dark.svg", width: 34, height: 34, alt: "", class: "logo-dark" %>
       HCB
     <% end %>
-    <span class="app-begin__byline">by Hack Club</span>
-    <div class="app-begin__account ml-auto flex items-center gap-3">
+    <span class="hidden md:inline">by Hack Club</span>
+    <div class="ml-auto flex items-center gap-3">
       <% if current_user %>
-        <%= link_to "My applications", applications_path %>
+        <%= link_to "My applications", applications_path, class: "btn" %>
       <% else %>
-        <span class="app-begin__started">Already started?</span>
-        <%= link_to "Sign in", auth_users_path(return_to: apply_path(ref: @referral_code), require_reload: true, purpose: "application") %>
+        <span class="hidden lg:inline">Already started?</span>
+        <%= link_to "Sign in", auth_users_path(return_to: apply_path(ref: @referral_code), require_reload: true, purpose: "application"), class: "btn" %>
       <% end %>
     </div>
   </header>
@@ -52,30 +46,30 @@
 <% end %>
 
 <div class="app-begin__stage app-begin__container">
-  <div class="app-begin__pitch">
-    <h1>Your funders already work with <span>HCB</span>.</h1>
-    <p>Teams on HCB raise <strong>$40M+ a year</strong>, with single grants up to <strong>$5M</strong>.</p>
+  <div class="app-begin__pitch text-balance">
+    <h1 class="m-0 p-0 border-0">Your funders already work with <span class="text-primary">HCB.</span></h1>
+    <p class="mt-2 mb-0 text-slate dark:text-smoke">Teams on HCB raise <strong>$40M+ a year</strong>, with single grants up to <strong>$5M</strong>.</p>
   </div>
 
-  <ul class="app-begin__gallery" aria-label="Teams on HCB">
+  <ul class="app-begin__gallery relative isolate justify-self-center list-none p-0" aria-label="Teams on HCB">
     <% projects.each do |project| %>
       <li>
-        <%= link_to project[:url], target: "_blank", rel: "noopener noreferrer", title: project[:title], class: "app-begin__print #{project[:class]}" do %>
-          <%= image_tag project[:src], width: project[:width], height: project[:height], alt: project[:alt], loading: "lazy", decoding: "async" %>
-          <span><%= project[:name] %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12" /></svg></span>
+        <%= link_to project[:url], target: "_blank", rel: "noopener noreferrer", title: project[:title], class: "app-begin__print #{project[:class]} absolute block no-underline shadow-lg" do %>
+          <%= image_tag project[:src], width: project[:width], height: project[:height], alt: project[:alt], class: "block w-full h-auto object-cover", loading: "lazy", decoding: "async" %>
+          <span class="flex items-center justify-center font-bold whitespace-nowrap"><%= project[:name] %> ↗</span>
         <% end %>
       </li>
     <% end %>
   </ul>
 
-  <section class="app-begin__card" aria-labelledby="application-title">
-    <div class="app-begin__card-heading flex flex-wrap items-center justify-between gap-2">
-      <h2 id="application-title"><%= application ? "Continue your application" : "Apply for HCB" %></h2>
+  <section class="card app-begin__card" aria-labelledby="application-title">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="application-title" class="m-0 !w-auto text-xl sm:text-2xl lg:text-3xl text-balance"><%= application ? "Continue your application" : "Apply for HCB" %></h2>
       <% unless application %>
-        <span class="app-begin__duration flex items-center"><%= inline_icon "clock", size: 18 %>~5 min<span class="app-begin__duration-suffix">&nbsp;to apply</span></span>
+        <span class="flex items-center text-xs sm:text-sm muted whitespace-nowrap"><%= inline_icon "clock", size: 18, class: "mr-1" %>~5 min<span class="app-begin__duration-suffix">&nbsp;to apply</span></span>
       <% end %>
     </div>
-    <p class="app-begin__subtitle">
+    <p class="mt-1 sm:mt-2 mb-0 text-pretty">
       <% if application&.name.present? %>
         <%= application.name %>
       <% else %>
@@ -84,67 +78,63 @@
     </p>
 
     <div class="app-begin__eligibility">
-      <h3>Who we work with</h3>
-      <ul>
-        <li>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5 9.5-10" /></svg>
+      <h3 class="mt-0 mb-2 text-base">Who we work with</h3>
+      <ul class="p-0 m-0 flex flex-col gap-2 sm:gap-3">
+        <li class="flex gap-2 text-pretty">
+          <%= inline_icon "check-circle-fill", size: 22, class: "shrink-0 text-[var(--success-dark)] dark:text-green" %>
           <span><strong>Any IRS-eligible charitable mission</strong> with either a <strong>$50K+ annual budget</strong> or a <strong>partner funder intro</strong> (e.g. Coefficient Giving, Argosy, Gates Foundation).</span>
         </li>
-        <li>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5 9.5-10" /></svg>
+        <li class="flex gap-2 text-pretty">
+          <%= inline_icon "check-circle-fill", size: 22, class: "shrink-0 text-[var(--success-dark)] dark:text-green" %>
           <span>Projects <strong>led by teens or college students</strong> or <strong>serving youth</strong>, like robotics teams.</span>
         </li>
       </ul>
     </div>
 
-    <%= form_with model: application || false, url: submit_url, method: application ? :patch : :post, id: form_id, class: "app-begin__form flex flex-col" do |form| %>
+    <%= form_with model: application || false, url: submit_url, method: application ? :patch : :post, id: form_id, class: "flex flex-col" do |form| %>
       <%= form.hidden_field(:referral_code, value: @referral_code) if @referral_code.present? %>
       <%# Existing applications with no recorded choice continue on the adult path. %>
       <%= render "event/applications/teen_led_field", form:, initial_teen_led: application.nil? ? "" : application.teen_led?.to_s %>
 
-      <%= form.button type: "submit", id: application ? nil : "start_application", class: "app-begin__submit" do %>
-        <%= application ? "Continue application" : "Start application" %>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+      <%= form.button type: "submit", id: application ? nil : "start_application", class: "btn bg-blue mt-3 sm:mt-4 !h-11" do %>
+        <%= application ? "Continue application" : "Start application" %> →
       <% end %>
     <% end %>
 
     <% if application %>
-      <%= button_to archive_application_path(application), class: "app-begin__archive", form_class: "flex justify-center", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?", turbo_confirm_danger: true } do %>
+      <%= button_to archive_application_path(application), class: "btn btn--destroy", form_class: "flex justify-center mt-4", data: { turbo_confirm: "Are you sure you want to archive this application and remove it from your dashboard?", turbo_confirm_danger: true } do %>
         <%= inline_icon "archive", size: 18 %> Archive application
       <% end %>
     <% end %>
 
-    <details class="app-begin__contact">
-      <summary>
-        <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 2 4 14h7l-.5 8L20 10h-7z" /></svg>
+    <details class="app-begin__contact mt-3 sm:mt-4 text-xs sm:text-sm">
+      <summary class="px-4 sm:px-5 py-3 font-medium">
+        <%= inline_icon "bolt", size: 22, class: "text-orange" %>
         <span>$50K+ committed or a grant ready to wire?</span>
-        <%= inline_icon "down-caret", size: 20 %>
+        <%= inline_icon "down-caret", size: 20, class: "ml-auto" %>
       </summary>
-      <p>
+      <p class="m-0 px-4 sm:px-5 pb-4">
         Teams raising $50K+ and all funders get a dedicated contact and can get set up in <span class="whitespace-nowrap">48–72 hours</span>.
         Email <%= mail_to "hcb@hackclub.com" %> or call <%= link_to "+1 (844) 237-2290", "tel:+18442372290", class: "whitespace-nowrap" %>. AI safety teams can reach us at <%= mail_to "aisafety@hackclub.com" %>.
       </p>
     </details>
   </section>
 
-  <section class="app-begin__funders" aria-labelledby="funders-title" data-controller="funder-wall">
-    <div class="app-begin__wall-heading">
-      <h2 id="funders-title">Grants to HCB teams have come from</h2>
-      <div class="app-begin__wall-controls" data-funder-wall-target="controls" hidden>
-        <button type="button" aria-controls="funder-wall" aria-label="Pause logo rotation" title="Pause logo rotation" data-funder-wall-target="toggle" data-action="funder-wall#toggle">
-          <svg data-funder-wall-target="pauseIcon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 4.5v11m6-11v11" /></svg>
-          <svg data-funder-wall-target="playIcon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" hidden><path d="M6 4l10 6-10 6Z" /></svg>
-        </button>
-        <button type="button" aria-controls="funder-wall" aria-label="Show next funders" title="Show next funders" data-action="funder-wall#next">
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 6 6-6 6m9-12v12" /></svg>
-        </button>
-      </div>
+  <section class="app-begin__funders flex gap-2 sm:gap-4" aria-label="Funders we work with" data-controller="funder-wall">
+    <div class="order-last flex flex-col gap-2 muted" data-funder-wall-target="controls" hidden>
+      <button type="button" class="flex items-center justify-center w-10 h-10 p-0 rounded border-0 cursor-pointer text-inherit bg-transparent hover:bg-smoke dark:hover:bg-darkless" aria-controls="funder-wall" aria-label="Pause logo rotation" title="Pause logo rotation" data-funder-wall-target="toggle" data-action="funder-wall#toggle">
+        <svg data-funder-wall-target="pauseIcon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 4.5v11m6-11v11" /></svg>
+        <svg data-funder-wall-target="playIcon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" hidden><path d="M6 4l10 6-10 6Z" /></svg>
+      </button>
+      <button type="button" class="flex items-center justify-center w-10 h-10 p-0 rounded border-0 cursor-pointer text-inherit bg-transparent hover:bg-smoke dark:hover:bg-darkless" aria-controls="funder-wall" aria-label="Show next funders" title="Show next funders" data-action="funder-wall#next">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 6 6-6 6m9-12v12" /></svg>
+      </button>
     </div>
-    <ul id="funder-wall" class="app-begin__logos" data-funder-wall-target="wall">
+    <ul id="funder-wall" class="grid flex-1 min-w-0 grid-cols-3 gap-y-2 gap-x-3 sm:gap-x-6 list-none m-0 p-0" data-funder-wall-target="wall">
       <% funders.each do |funder| %>
         <li>
-          <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name] do %>
-            <%= image_tag funder[:src], alt: funder[:name], height: funder[:height], decoding: "async" %>
+          <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "grid place-items-center h-10 rounded" do %>
+            <%= image_tag funder[:src], alt: funder[:name], height: funder[:height], class: "min-w-0 max-w-full max-h-8 object-contain pointer-events-none", decoding: "async" %>
           <% end %>
         </li>
       <% end %>
@@ -152,36 +142,40 @@
     <p class="sr-only" role="status" data-funder-wall-target="status"></p>
   </section>
 
-  <section class="app-begin__quotes" aria-label="From teams on HCB">
-    <figure>
-      <blockquote>HCB’s platform has made it possible to scale Reboot’s team and operations in a way that would be otherwise impossible. The platform is extremely transparent and easy to use; and the team is incredibly kind and responsive.</blockquote>
-      <figcaption>
-        <%= image_tag "applications/quotes/jasmine-sun.webp", alt: "", width: 42, height: 42 %>
+  <section class="app-begin__quotes grid sm:grid-cols-2 gap-5 text-sm" aria-label="From teams on HCB">
+    <figure class="m-0 sm:grid sm:row-span-2 sm:grid-rows-subgrid">
+      <blockquote class="m-0 text-pretty">HCB’s platform has made it possible to scale Reboot’s team and operations in a way that would be otherwise impossible. The platform is extremely transparent and easy to use; and the team is incredibly kind and responsive.</blockquote>
+      <figcaption class="flex items-start gap-2 mt-3 sm:mt-0">
+        <%= image_tag "applications/quotes/jasmine-sun.webp", alt: "", width: 40, height: 40, class: "rounded-full object-cover" %>
         <div>
           <details>
-            <summary><span class="sr-only">About </span>Jasmine Sun<%= inline_icon "down-caret", size: 18 %></summary>
+            <summary class="font-bold w-fit"><span class="sr-only">About </span>Jasmine Sun<%= inline_icon "down-caret", size: 18 %></summary>
             <p>
               Jasmine co-founded <%= link_to "Reboot", "https://joinreboot.org", target: "_blank", rel: "noopener noreferrer" %>, funded by <%= link_to "Ford Foundation", "https://www.fordfoundation.org", target: "_blank", rel: "noopener noreferrer" %> and <%= link_to "Omidyar Network", "https://omidyar.com", target: "_blank", rel: "noopener noreferrer" %>.
               She’s written for <%= link_to "The New York Times", "https://www.nytimes.com/2026/04/30/opinion/ai-labor-work-force-silicon-valley.html", target: "_blank", rel: "noopener noreferrer" %> and appeared on <%= link_to "The Ezra Klein Show", "https://www.nytimes.com/2026/08/04/opinion/ezra-klein-podcast-jasmine-sun.html", target: "_blank", rel: "noopener noreferrer" %>.
             </p>
           </details>
-          <%= link_to "Reboot raised $400K+ ↗", "https://hcb.hackclub.com/reboot", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised" %>
+          <%= link_to "https://hcb.hackclub.com/reboot", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised inline-block muted text-sm no-underline" do %>
+            <span class="underline underline-offset-2">Reboot</span> raised $400K+&nbsp;<span aria-hidden="true">↗</span>
+          <% end %>
         </div>
       </figcaption>
     </figure>
 
-    <figure>
-      <blockquote>HCB has been an excellent fiscal sponsor that we now routinely suggest to others. Their platform, and especially their amazingly, weirdly speedy team, has made our work a breeze. Cannot recommend enough.</blockquote>
-      <figcaption>
-        <%= image_tag "applications/quotes/richard-littauer.webp", alt: "", width: 42, height: 42 %>
+    <figure class="m-0 sm:grid sm:row-span-2 sm:grid-rows-subgrid">
+      <blockquote class="m-0 text-pretty">HCB has been an excellent fiscal sponsor that we now routinely suggest to others. Their platform, and especially their amazingly, weirdly speedy team, has made our work a breeze. Cannot recommend enough.</blockquote>
+      <figcaption class="flex items-start gap-2 mt-3 sm:mt-0">
+        <%= image_tag "applications/quotes/richard-littauer.webp", alt: "", width: 40, height: 40, class: "rounded-full object-cover" %>
         <div>
           <details>
-            <summary><span class="sr-only">About </span>Richard Littauer<%= inline_icon "down-caret", size: 18 %></summary>
+            <summary class="font-bold w-fit"><span class="sr-only">About </span>Richard Littauer<%= inline_icon "down-caret", size: 18 %></summary>
             <p>
               Richard co-organizes <%= link_to "CURIOSS", "https://curioss.org", target: "_blank", rel: "noopener noreferrer" %>, funded by the <%= link_to "Alfred P. Sloan Foundation", "https://sloan.org", target: "_blank", rel: "noopener noreferrer" %>, and hosts <%= link_to "Sustain OSS", "https://sustainoss.org", target: "_blank", rel: "noopener noreferrer" %>.
             </p>
           </details>
-          <%= link_to "CURIOSS raised $1.1M+ ↗", "https://hcb.hackclub.com/curioss", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised" %>
+          <%= link_to "https://hcb.hackclub.com/curioss", target: "_blank", rel: "noopener noreferrer", class: "app-begin__raised inline-block muted text-sm no-underline" do %>
+            <span class="underline underline-offset-2">CURIOSS</span> raised $1.1M+&nbsp;<span aria-hidden="true">↗</span>
+          <% end %>
         </div>
       </figcaption>
     </figure>
@@ -189,39 +183,44 @@
 </div>
 
 <div class="app-begin__container">
-  <section class="app-begin__facts" aria-label="How HCB works">
-    <div>
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 2c2 1.4 5.6 3 8.5 3v6c0 4.5-4 9-8.5 11-4.5-2-8.5-6.5-8.5-11V5C6.4 5 10 3.4 12 2Z" />
-        <path d="m8.5 11.5 2.5 2.6 4.7-5" />
-      </svg>
-      <h2>Five years of clean audits</h2>
-      <p>Independent CPAs gave The Hack Foundation a clean audit every year from FY2021 through FY2025.</p>
-      <%= link_to "See our Form 990s and audits ↗", "https://the.hackfoundation.org", target: "_blank", rel: "noopener noreferrer" %>
+  <section class="app-begin__facts grid grid-cols-1 lg:grid-cols-3 gap-7 lg:gap-x-6 xl:gap-x-10 lg:gap-y-2 py-8 lg:py-10" aria-label="How HCB works">
+    <div class="flex flex-col items-start gap-2 lg:grid lg:grid-rows-subgrid lg:row-span-3">
+      <h2 class="flex items-center gap-2 m-0 text-[17px] xl:text-xl">
+        <%= inline_icon "badge-check", size: 26, class: "shrink-0 text-primary" %>
+        Five years of clean audits
+      </h2>
+      <p class="m-0 text-sm leading-relaxed text-pretty text-slate dark:text-smoke/80">Independent CPAs gave The Hack Foundation a clean audit every year from FY2021 through FY2025.</p>
+      <%= link_to "https://the.hackfoundation.org", target: "_blank", rel: "noopener noreferrer" do %>
+        <span>See our Form 990s and audits</span> <span aria-hidden="true">↗</span>
+      <% end %>
     </div>
-    <div>
-      <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3.5 11 16 2.75 28.5 11M7.5 14v9M16 14v9m8.5-9v9m-21 5.5h25" />
-      </svg>
-      <h2>Capacity for $50M+ grants</h2>
-      <p>Receive single grants up to $50M+ from foundations and donor-advised funds, via wire or stock, without tipping IRS public support limits.</p>
-      <%= link_to "How funders give through HCB", funders_path %>
+    <div class="flex flex-col items-start gap-2 lg:grid lg:grid-rows-subgrid lg:row-span-3">
+      <h2 class="flex items-center gap-2 m-0 text-[17px] xl:text-xl">
+        <%= inline_icon "bank-account", size: 26, class: "shrink-0 text-primary" %>
+        Capacity for $50M+ grants
+      </h2>
+      <p class="m-0 text-sm leading-relaxed text-pretty text-slate dark:text-smoke/80">Receive single grants up to $50M+ from foundations and donor-advised funds, via wire or stock, without tipping IRS public support limits.</p>
+      <%= link_to funders_path do %>
+        <span>How funders give through HCB</span> <span aria-hidden="true">↗</span>
+      <% end %>
     </div>
-    <div>
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M13.5 2 4 14h7l-.5 8L20 10h-7z" />
-      </svg>
-      <h2>Start raising in days</h2>
-      <p>Hack Club can sign grant agreements for your project while you focus on your work. You don’t need your own <span class="whitespace-nowrap">501(c)(3)</span>.</p>
-      <%= link_to "How fiscal sponsorship works ↗", "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer" %>
+    <div class="flex flex-col items-start gap-2 lg:grid lg:grid-rows-subgrid lg:row-span-3">
+      <h2 class="flex items-center gap-2 m-0 text-[17px] xl:text-xl">
+        <%= inline_icon "bolt", size: 26, class: "shrink-0 text-primary" %>
+        Start raising in days
+      </h2>
+      <p class="m-0 text-sm leading-relaxed text-pretty text-slate dark:text-smoke/80">Hack Club can sign grant agreements for your project while you focus on your work. You don’t need your own <span class="whitespace-nowrap">501(c)(3)</span>.</p>
+      <%= link_to "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer" do %>
+        <span>How fiscal sponsorship works</span> <span aria-hidden="true">↗</span>
+      <% end %>
     </div>
   </section>
 
-  <footer class="app-begin__footer">
+  <footer class="app-begin__footer flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-12 py-6 text-xs muted">
     <p>
       HCB is a <%= link_to "fiscal sponsor", "https://hackclub.com/fiscal-sponsorship", target: "_blank", rel: "noopener noreferrer" %> operated by The Hack Foundation (EIN 81-2908499), not a bank. Funds are held with <%= link_to "Column N.A.", "https://column.com", target: "_blank", rel: "noopener noreferrer" %>, Member FDIC. We do not provide direct funding.
     </p>
-    <nav aria-label="Resources">
+    <nav aria-label="Resources" class="flex flex-wrap gap-3 shrink-0 font-medium">
       <%= link_to "Form 990s & audits ↗", "https://the.hackfoundation.org", target: "_blank", rel: "noopener noreferrer" %>
       <%= link_to "For funders", funders_path %>
       <%= link_to "AI safety", ai_safety_path %>

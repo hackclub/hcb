@@ -74,8 +74,8 @@ export default class extends Controller {
     const label = paused ? 'Play logo rotation' : 'Pause logo rotation'
     this.toggleTarget.setAttribute('aria-label', label)
     this.toggleTarget.title = label
-    this.playIconTarget.hidden = !paused
-    this.pauseIconTarget.hidden = paused
+    this.playIconTarget.toggleAttribute('hidden', !paused)
+    this.pauseIconTarget.toggleAttribute('hidden', paused)
     this.schedule()
   }
 
