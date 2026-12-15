@@ -148,7 +148,7 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
       expect(page).to have_css("#{pinned_grid} #pinned-card-flipper")
     end
 
-    it "lists the pinned pages under Admin, above a divider" do
+    it "lists the pinned pages under Admin, in its admin box" do
       pin_on_admin_homepage
 
       visit root_path
@@ -156,14 +156,13 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
       # One admin box holds the Admin link and its pins
       expect(page).to have_css("nav.dock .admin-tools > a[href='#{home_admin_index_path}'] ~ a[data-admin-pin]")
       expect(page).to have_css("nav.dock .admin-tools", count: 1)
-      expect(page).to have_css("nav.dock .admin-tools + hr")
       expect(page).to have_link("Pending Ledger", href: pending_ledger_admin_index_path)
     end
 
-    it "shows no divider without pins" do
+    it "keeps the box on the Admin link alone without pins" do
       visit root_path
       expect(page).to have_css("nav.dock a.admin-tools")
-      expect(page).to have_no_css("nav.dock a.admin-tools ~ hr")
+      expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
     end
 
     it "hides them with the flag off" do
