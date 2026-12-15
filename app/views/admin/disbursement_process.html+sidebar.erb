@@ -61,7 +61,8 @@
 
     <%= render layout: "admin/review_card", locals: { title: "Comments" } do %>
       <%= render "comments/list", comments: disbursement.all_comments, viewing_commentable: disbursement %>
-      <%= render "comments/form", commentable: disbursement %>
+      <%# Posting reloads the page, so it can't stay inside the popover's frame %>
+      <%= render "comments/form", commentable: disbursement, turbo_frame: "_top" %>
     <% end %>
   </div>
 
