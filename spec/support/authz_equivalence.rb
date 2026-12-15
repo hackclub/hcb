@@ -29,9 +29,22 @@
 #     { "org ledger" => event.ledger, "card grant ledger" => ... }
 #   end
 #
+# Rules that depend on a feature flag or other org-wide state need each state
+# built. Name each org, and every persona is asked on each:
+#
+#   authz_equivalence org: {
+#     "flag on"  => -> { authz_org.tap { Flipper.enable(:some_flag, it) } },
+#     "flag off" => -> { authz_org },
+#   }
+#
+# Records can be a class, for rules asked as `authorize Model`, or nil.
+# A policy that callers also reach through `policy_class:` with another kind
+# of record (DocumentPolicy asked about an Event) needs those records too.
+#
 # A rule that raises on both sides counts as a difference: nothing was
 # compared. If it's meant to raise for these records, say so with
-# `raises: { rule?: "why" }`.
+# `raises: { rule?: "why" }`. A rule that raised with Pundit and denies with
+# Authz (`user.admin?` for a signed-out visitor) matches: both refuse.
 #
 # Each rule the Pundit class defines itself must allow someone and deny
 # someone across the personas, or the records never reach what it checks.
@@ -66,11 +79,12 @@ module AuthzEquivalence
   class << self
     def legacy_for(current) = "PunditLegacy::#{current.name}".safe_constantize
 
-    # Every PunditLegacy::XPolicy.
+    # Every PunditLegacy::XPolicy, including the v3 API's (PunditLegacy::Api::XPolicy).
     def legacy_classes
       dir = Rails.root.join("app/policies/pundit_legacy")
       Rails.autoloaders.main.eager_load_dir(dir.to_s) if dir.exist?
-      ::ApplicationPolicy.descendants.select { it.name&.start_with?("PunditLegacy::") }
+      [::ApplicationPolicy, ::Api::ApplicationPolicy].flat_map(&:descendants)
+                                                     .select { it.name&.start_with?("PunditLegacy::") }
     end
 
     # Every facade app/policies defines.
@@ -131,6 +145,14 @@ module AuthzEquivalence
 
     def raised?(outcome) = outcome.is_a?(String)
 
+    # Whether Authz answered as Pundit did. Pundit raising where Authz denies
+    # counts: both refuse. Raising on both sides only counts when expected.
+    def same?(pundit, authz, raise_expected: false)
+      return raise_expected || !raised?(pundit) if pundit == authz
+
+      raised?(pundit) && authz == :deny
+    end
+
     def report(differences)
       lines = differences.map do |d|
         if d.pundit == d.authz
@@ -153,22 +175,24 @@ module AuthzEquivalence
     # two classes answer differently for `persona`. Builds the org, persona
     # and records once, then asks on each surface.
     def authz_equivalence_differences(legacy, current, persona:, setup: AuthzEquivalence::Setup.new, surfaces: AuthzEquivalence::SURFACES.keys)
-      user, records = authz_equivalence_build(legacy, persona:, setup:)
-      # The same records on an org the persona has nothing to do with, so a
-      # scope that lets other orgs' rows through shows for members too.
-      scoped = legacy.const_defined?(:Scope, false) ? records.values + authz_equivalence_records(legacy, user, setup).values : []
+      authz_equivalence_build(legacy, persona:, setup:).flat_map do |user, records|
+        # The same records on an org the persona has nothing to do with, so a
+        # scope that lets other orgs' rows through shows for members too.
+        scoped = legacy.const_defined?(:Scope, false) ? records.values + authz_equivalence_records(legacy, user, setup).values : []
 
-      surfaces.flat_map do |surface|
-        context = authz_equivalence_context(user, surface)
-        differences = records.flat_map do |label, record|
-          AuthzEquivalence.rules(legacy).filter_map do |rule|
-            pundit = AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
-            authz = AuthzEquivalence.outcome { current.new(context, record).public_send(rule) }
-            both_raised = pundit == authz && AuthzEquivalence.raised?(pundit) && !setup.raises.key?(rule)
-            AuthzEquivalence::Difference.new(surface:, record: label, rule:, pundit:, authz:) if pundit != authz || both_raised
+        surfaces.flat_map do |surface|
+          context = authz_equivalence_context(user, surface)
+          differences = records.flat_map do |label, record|
+            AuthzEquivalence.rules(legacy).filter_map do |rule|
+              pundit = AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
+              authz = AuthzEquivalence.outcome { current.new(context, record).public_send(rule) }
+              next if AuthzEquivalence.same?(pundit, authz, raise_expected: setup.raises.key?(rule))
+
+              AuthzEquivalence::Difference.new(surface:, record: label, rule:, pundit:, authz:)
+            end
           end
+          differences + authz_equivalence_scope_differences(legacy, current, surface, context, scoped)
         end
-        differences + authz_equivalence_scope_differences(legacy, current, surface, context, scoped)
       end
     end
 
@@ -179,11 +203,12 @@ module AuthzEquivalence
       seen = rules.index_with { Set.new }
 
       AuthorizationMatrix::PERSONAS.each do |persona|
-        user, records = authz_equivalence_build(legacy, persona:, setup:)
-        AuthzEquivalence::COVERAGE_SURFACES.each do |surface|
-          context = authz_equivalence_context(user, surface)
-          records.each_value do |record|
-            rules.each { |rule| seen[rule] << AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) } }
+        authz_equivalence_build(legacy, persona:, setup:).each do |user, records|
+          AuthzEquivalence::COVERAGE_SURFACES.each do |surface|
+            context = authz_equivalence_context(user, surface)
+            records.each_value do |record|
+              rules.each { |rule| seen[rule] << AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) } }
+            end
           end
         end
       end
@@ -194,13 +219,25 @@ module AuthzEquivalence
 
     private
 
+    # [user, records] on each named org, records labelled with the org's name.
     def authz_equivalence_build(legacy, persona:, setup:)
-      event = authz_equivalence_org(setup)
-      user = authz_user(persona, event)
-      [user, authz_equivalence_records(legacy, user, setup, event)]
+      authz_equivalence_orgs(setup).map do |name, org|
+        event = instance_exec(&org)
+        user = authz_user(persona, event)
+        records = authz_equivalence_records(legacy, user, setup, event)
+        [user, name ? records.transform_keys { "#{name}: #{it}" } : records]
+      end
     end
 
-    def authz_equivalence_org(setup) = setup.org ? instance_exec(&setup.org) : authz_org
+    def authz_equivalence_orgs(setup)
+      case setup.org
+      when Hash then setup.org
+      when nil then { nil => -> { authz_org } }
+      else { nil => setup.org }
+      end
+    end
+
+    def authz_equivalence_org(setup) = instance_exec(&authz_equivalence_orgs(setup).values.first)
 
     def authz_equivalence_records(legacy, user, setup, event = authz_equivalence_org(setup))
       setup.records ? instance_exec(event, user, &setup.records) : authz_equivalence_default_records(legacy, event)

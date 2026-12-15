@@ -89,6 +89,37 @@ RSpec.describe AuthzEquivalence, type: :policy do
     expect(authz_equivalence_differences(legacy, current, persona: :reader, setup: expecting, surfaces: [:web])).to be_empty
   end
 
+  describe ".same?" do
+    it "matches a raise with Pundit where Authz denies, as both refuse" do
+      expect(described_class.same?("raises NoMethodError", :deny)).to be(true)
+    end
+
+    it "doesn't match a raise where the other side allows, or a new raise" do
+      expect(described_class.same?("raises NoMethodError", :allow)).to be(false)
+      expect(described_class.same?(:deny, "raises NoMethodError")).to be(false)
+    end
+  end
+
+  it "asks every persona on each named org" do
+    current = facade_for do
+      define_method(:show?) { reader? }
+      define_method(:update?) { manager? && !record.demo_mode? }
+      define_method(:membership_event) { record }
+    end
+    orgs = AuthzEquivalence::Setup.new(
+      records: setup.records,
+      org: { "live" => -> { authz_org }, "demo" => -> { authz_org(demo_mode: true) } }
+    )
+
+    expect(authz_equivalence_differences(legacy, current, persona: :manager, setup: orgs, surfaces: [:web]).map(&:record).uniq).to eq(["demo: the org"])
+  end
+
+  it "finds the v3 API's Pundit versions too" do
+    v3 = stub_const("PunditLegacy::Api::EquivalenceFakePolicy", Class.new(Api::ApplicationPolicy))
+
+    expect(described_class.legacy_classes).to include(v3)
+  end
+
   it "flags a rule that no persona is allowed, or that nobody is denied" do
     legacy.define_method(:nobody?) { false }
     legacy.define_method(:everybody?) { true }
