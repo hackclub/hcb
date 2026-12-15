@@ -17,15 +17,26 @@ sti_parent_lookup = lambda do |record, namespace: nil, strict_namespace: false, 
   end.first
 end
 
+# Every lookup stays in Authz, whoever calls it (controllers, policies,
+# channels, ActionPolicy.lookup), so it never finds a Pundit policy or any
+# other class outside Authz. A namespace inside Authz is kept, and strict, so
+# it doesn't fall back to a broader policy. Wrap any probe added here too.
+in_authz = lambda do |probe|
+  lambda do |record, namespace: nil, **options|
+    namespace = Authz unless namespace.is_a?(Module) && (namespace == Authz || namespace.name&.start_with?("Authz::"))
+    probe.call(record, **options, namespace:, strict_namespace: true)
+  end
+end
+
 ActionPolicy::LookupChain.chain = [
   ActionPolicy::LookupChain::SYMBOL_LOOKUP,
   ActionPolicy::LookupChain::CLASSIFY_SYMBOL_LOOKUP,
   ActionPolicy::LookupChain::INFER_FROM_CLASS,
   sti_parent_lookup
-]
+].map(&in_authz)
 
 # Action Policy sets Relation#policy_class to nil, which breaks Pundit's
-# policy_scope. Answer what Pundit would find.
+# policy_scope. Answer what Pundit would find. Remove with Pundit.
 ActiveSupport.on_load(:active_record) do
   ActiveRecord::Relation.prepend(Module.new do
     def policy_class = Pundit::PolicyFinder.new(klass).policy
