@@ -55,8 +55,9 @@ RSpec.describe Authz::Membership do
     expect(described_class::ROLES).to eq(OrganizerPosition.roles.keys)
   end
 
-  it "refuses an unknown role" do
+  it "refuses an unknown role, in OrganizerPosition too, rather than quietly denying" do
     expect { described_class.role_at_least?(nil, child, :owner) }.to raise_error(ArgumentError, /unknown role/)
+    expect { OrganizerPosition.role_at_least?(create(:user), child, :owner) }.to raise_error(ArgumentError, /unknown role/)
   end
 
   describe "a soft-deleted parent org" do
