@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Checks that a policy converted to Authz answers every rule exactly as its
-# Pundit version did. See spec/authz/equivalence_spec.rb.
+# Pundit version did.
 #
 # Converting a policy:
 #
@@ -9,16 +9,23 @@
 #      PunditLegacy::XPolicy.
 #   2. Write Authz::XPolicy.
 #   3. Point callers at it: `XPolicy = Authz::PunditFacade.for(Authz::XPolicy)`.
+#   4. Add spec/authz/equivalence/x_policy_spec.rb:
 #
-# The spec then asks both classes every rule, for every persona, on the web
-# and in v4 with and without admin scopes, about the records below, and
-# fails on any difference. Rules are asked through the facade, so it checks
-# what callers get.
+#        RSpec.describe XPolicy, type: :policy do
+#          authz_equivalence
+#        end
 #
-# Records default to one built from the model's factory, on the persona's org.
-# Register more when a rule depends on the record's state or owner:
+# The spec asks both classes every rule, for every persona, on the web and in
+# v4 with and without admin scopes, and fails on any difference. Rules are
+# asked through the facade, so it checks what callers get.
+# spec/authz/equivalence_spec.rb checks that no step was skipped.
 #
-#   AuthzEquivalence.records "LedgerPolicy", org: -> { ... } do |event, user|
+# Records default to the org itself for EventPolicy, or one built from the
+# model's factory on the persona's org for a model that belongs to an event.
+# Anything else, and any rule that depends on the record's state or owner,
+# needs its own records:
+#
+#   authz_equivalence org: -> { authz_org(:with_positive_balance) } do |event, user|
 #     { "org ledger" => event.ledger, "card grant ledger" => ... }
 #   end
 #
@@ -29,6 +36,14 @@
 # Each rule the Pundit class defines itself must allow someone and deny
 # someone across the personas, or the records never reach what it checks.
 # Opt a rule out with `uncovered: { rule?: "why" }`.
+#
+# Rules that need arguments, and other public methods such as
+# `permitted_attributes`, aren't compared. The facade doesn't forward them, so
+# the spec fails until they're written on the facade by hand, taking the same
+# arguments.
+#
+# The facade always defines a Scope. A Pundit class without its own Scope
+# inherited ApplicationPolicy::Scope; check its callers before converting it.
 module AuthzEquivalence
   # v4 token scopes per surface; nil is the web.
   SURFACES = {
@@ -40,44 +55,72 @@ module AuthzEquivalence
     v4_admin_write: "read write admin:write",
   }.freeze
 
-  Difference = Data.define(:record, :rule, :pundit, :authz)
-  Setup = Data.define(:records, :org, :raises, :uncovered) do
-    def initialize(records:, org: nil, raises: {}, uncovered: {}) = super
-  end
-
   # Surfaces the coverage check asks on: one with and one without staff powers.
   COVERAGE_SURFACES = %i[web v4_admin].freeze
 
-  @setups = {}
+  Difference = Data.define(:surface, :record, :rule, :pundit, :authz)
+  Setup = Data.define(:records, :org, :raises, :uncovered) do
+    def initialize(records: nil, org: nil, raises: {}, uncovered: {}) = super
+  end
 
   class << self
-    def records(policy_name, org: nil, raises: {}, uncovered: {}, &records)
-      @setups[policy_name] = Setup.new(records:, org:, raises:, uncovered:)
-    end
+    def legacy_for(current) = "PunditLegacy::#{current.name}".safe_constantize
 
-    def setup_for(policy_name) = @setups[policy_name]
-
-    # [PunditLegacy::XPolicy, XPolicy] for every converted policy.
-    def pairs
+    # Every PunditLegacy::XPolicy.
+    def legacy_classes
       dir = Rails.root.join("app/policies/pundit_legacy")
       Rails.autoloaders.main.eager_load_dir(dir.to_s) if dir.exist?
-      ::ApplicationPolicy.descendants
-                         .select { it.name&.start_with?("PunditLegacy::") }
-                         .sort_by(&:name)
-                         .map { [it, it.name.delete_prefix("PunditLegacy::").constantize] }
+      ::ApplicationPolicy.descendants.select { it.name&.start_with?("PunditLegacy::") }
     end
 
-    # Rules a Pundit class answers: its own and ApplicationPolicy's.
+    # Every facade app/policies defines.
+    def facades
+      dir = Rails.root.join("app/policies").to_s
+      Rails.autoloaders.main.eager_load_dir(dir)
+      ::ApplicationPolicy.descendants.select do |policy|
+        policy.respond_to?(:authz_class) && policy.name &&
+          Object.const_source_location(policy.name)&.first&.start_with?(dir)
+      end
+    end
+
+    # The names of every policy that's been started on: it has a
+    # PunditLegacy class or a facade.
+    def converted_names
+      (legacy_classes.map { it.name.delete_prefix("PunditLegacy::") } + facades.map(&:name)).uniq.sort
+    end
+
+    def spec_path(name) = Rails.root.join("spec/authz/equivalence/#{name.underscore}_spec.rb")
+
+    # The step of the conversion `name` skipped, or nil.
+    def recipe_problem(name)
+      current = name.safe_constantize
+      if "PunditLegacy::#{name}".safe_constantize.nil?
+        "no PunditLegacy::#{name}: move the Pundit class there unchanged"
+      elsif !current.respond_to?(:authz_class)
+        "#{name} is still a Pundit class: point it at Authz::PunditFacade.for(Authz::#{name})"
+      elsif !spec_path(name).exist?
+        "no #{spec_path(name).relative_path_from(Rails.root)}: add one that calls authz_equivalence"
+      end
+    end
+
+    # Rules a Pundit class answers, its own and ApplicationPolicy's, that can
+    # be asked without arguments.
     def rules(policy_class)
-      policy_class.public_instance_methods.select { it.end_with?("?") } - Object.public_instance_methods
+      (policy_class.public_instance_methods.select { it.end_with?("?") } - Object.public_instance_methods)
+        .select { policy_class.instance_method(it).parameters.none? { |kind, _| kind.in?(%i[req keyreq]) } }
     end
 
     # Rules a Pundit class defines itself, which the coverage check asks about.
-    def own_rules(policy_class)
-      policy_class.public_instance_methods(false).select { it.end_with?("?") }
-    end
+    def own_rules(policy_class) = rules(policy_class) & policy_class.public_instance_methods(false)
 
-    def raised?(outcome) = outcome.is_a?(String)
+    # Public methods the Pundit class defines that the facade doesn't answer
+    # with the same parameters: rules that take arguments, permitted_attributes.
+    def unanswered(legacy, current)
+      legacy.public_instance_methods(false).reject do |name|
+        current.public_method_defined?(name) &&
+          parameter_kinds(current, name) == parameter_kinds(legacy, name)
+      end
+    end
 
     # :allow, :deny or "raises SomeError".
     def outcome
@@ -86,48 +129,62 @@ module AuthzEquivalence
       "raises #{e.class}"
     end
 
+    def raised?(outcome) = outcome.is_a?(String)
+
     def report(differences)
       lines = differences.map do |d|
         if d.pundit == d.authz
-          "  #{d.record}: #{d.rule} #{d.pundit} on both sides, so nothing was compared (or list it in raises:)"
+          "  #{d.surface}, #{d.record}: #{d.rule} #{d.pundit} on both sides, so nothing was compared (or list it in raises:)"
         else
-          "  #{d.record}: #{d.rule} was #{d.pundit} with Pundit, #{d.authz} with Authz"
+          "  #{d.surface}, #{d.record}: #{d.rule} was #{d.pundit} with Pundit, #{d.authz} with Authz"
         end
       end
       "Authz answers differently:\n#{lines.join("\n")}"
     end
 
+    private
+
+    def parameter_kinds(policy_class, name) = policy_class.instance_method(name).parameters.map(&:first)
+
   end
 
   module Helpers
     # Every rule (and the Scope, if the Pundit class has its own) where the
-    # two classes answer differently for `persona` on `surface`.
-    def authz_equivalence_differences(legacy, current, persona:, surface:, setup: AuthzEquivalence.setup_for(current.name))
-      context, records = authz_equivalence_build(legacy, persona:, surface:, setup:)
-      expected_raises = setup&.raises || {}
+    # two classes answer differently for `persona`. Builds the org, persona
+    # and records once, then asks on each surface.
+    def authz_equivalence_differences(legacy, current, persona:, setup: AuthzEquivalence::Setup.new, surfaces: AuthzEquivalence::SURFACES.keys)
+      user, records = authz_equivalence_build(legacy, persona:, setup:)
+      # The same records on an org the persona has nothing to do with, so a
+      # scope that lets other orgs' rows through shows for members too.
+      scoped = legacy.const_defined?(:Scope, false) ? records.values + authz_equivalence_records(legacy, user, setup).values : []
 
-      differences = records.flat_map do |label, record|
-        AuthzEquivalence.rules(legacy).filter_map do |rule|
-          pundit = AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
-          authz = AuthzEquivalence.outcome { current.new(context, record).public_send(rule) }
-          both_raised = pundit == authz && AuthzEquivalence.raised?(pundit) && !expected_raises.key?(rule)
-          AuthzEquivalence::Difference.new(record: label, rule:, pundit:, authz:) if pundit != authz || both_raised
+      surfaces.flat_map do |surface|
+        context = authz_equivalence_context(user, surface)
+        differences = records.flat_map do |label, record|
+          AuthzEquivalence.rules(legacy).filter_map do |rule|
+            pundit = AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
+            authz = AuthzEquivalence.outcome { current.new(context, record).public_send(rule) }
+            both_raised = pundit == authz && AuthzEquivalence.raised?(pundit) && !setup.raises.key?(rule)
+            AuthzEquivalence::Difference.new(surface:, record: label, rule:, pundit:, authz:) if pundit != authz || both_raised
+          end
         end
+        differences + authz_equivalence_scope_differences(legacy, current, surface, context, scoped)
       end
-
-      differences + authz_equivalence_scope_differences(legacy, current, context, records.values)
     end
 
     # Rules the Pundit class defines itself that never allow, or never deny,
     # anyone across the personas: the records don't reach what they check.
-    def authz_equivalence_uncovered(legacy, setup: AuthzEquivalence.setup_for(legacy.name.delete_prefix("PunditLegacy::")))
-      rules = AuthzEquivalence.own_rules(legacy) - (setup&.uncovered || {}).keys
+    def authz_equivalence_uncovered(legacy, setup: AuthzEquivalence::Setup.new)
+      rules = AuthzEquivalence.own_rules(legacy) - setup.uncovered.keys
       seen = rules.index_with { Set.new }
 
-      AuthzEquivalence::COVERAGE_SURFACES.product(AuthorizationMatrix::PERSONAS).each do |surface, persona|
-        context, records = authz_equivalence_build(legacy, persona:, surface:, setup:)
-        records.each_value do |record|
-          rules.each { |rule| seen[rule] << AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) } }
+      AuthorizationMatrix::PERSONAS.each do |persona|
+        user, records = authz_equivalence_build(legacy, persona:, setup:)
+        AuthzEquivalence::COVERAGE_SURFACES.each do |surface|
+          context = authz_equivalence_context(user, surface)
+          records.each_value do |record|
+            rules.each { |rule| seen[rule] << AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) } }
+          end
         end
       end
 
@@ -137,45 +194,92 @@ module AuthzEquivalence
 
     private
 
-    def authz_equivalence_build(legacy, persona:, surface:, setup:)
-      event = setup&.org ? instance_exec(&setup.org) : authz_org
+    def authz_equivalence_build(legacy, persona:, setup:)
+      event = authz_equivalence_org(setup)
       user = authz_user(persona, event)
+      [user, authz_equivalence_records(legacy, user, setup, event)]
+    end
+
+    def authz_equivalence_org(setup) = setup.org ? instance_exec(&setup.org) : authz_org
+
+    def authz_equivalence_records(legacy, user, setup, event = authz_equivalence_org(setup))
+      setup.records ? instance_exec(event, user, &setup.records) : authz_equivalence_default_records(legacy, event)
+    end
+
+    def authz_equivalence_context(user, surface)
       scopes = AuthzEquivalence::SURFACES.fetch(surface)
-      context = scopes ? authz_v4_context(user, scopes:) : user
-      records = setup ? instance_exec(event, user, &setup.records) : authz_equivalence_default_records(legacy, event)
-      [context, records]
+      scopes ? authz_v4_context(user, scopes:) : user
     end
 
+    # Only where the record's org is plain to see. Built any other way, it
+    # could land on an org none of the personas belong to.
     def authz_equivalence_default_records(legacy, event)
-      model = legacy.name.delete_prefix("PunditLegacy::").delete_suffix("Policy").constantize
-      return { "the org" => event } if model <= ::Event
+      name = legacy.name.delete_prefix("PunditLegacy::")
+      model = name.delete_suffix("Policy").safe_constantize
+      return { "the org" => event } if model.is_a?(Class) && model <= ::Event
 
-      factory = model.model_name.singular.to_sym
-      unless FactoryBot.factories.registered?(factory)
-        raise ArgumentError, "no #{factory} factory: register records with AuthzEquivalence.records #{legacy.name.delete_prefix("PunditLegacy::").inspect}"
+      factory = model.respond_to?(:model_name) && model.model_name.singular.to_sym
+      unless factory && model.reflect_on_association(:event)&.macro == :belongs_to && FactoryBot.factories.registered?(factory)
+        raise ArgumentError, "pass records to authz_equivalence for #{name}: its records don't belong to an org directly"
       end
 
-      attributes = model.reflect_on_association(:event) ? { event: } : {}
-      { factory.to_s.tr("_", " ") => create(factory, **attributes) }
+      { factory.to_s.tr("_", " ") => create(factory, event:) }
     end
 
-    # Compares what each Scope lets through from the records built above.
-    def authz_equivalence_scope_differences(legacy, current, context, records)
-      return [] unless legacy.const_defined?(:Scope, false)
+    # Compares what each Scope lets through from `records`, one relation per model.
+    def authz_equivalence_scope_differences(legacy, current, surface, context, records)
+      records.grep(ActiveRecord::Base).group_by(&:class).filter_map do |model, rows|
+        relation = model.where(id: rows.map(&:id))
+        pundit, authz = [legacy, current].map do |policy|
+          policy::Scope.new(context, relation).resolve.ids.sort
+        rescue => e
+          "raises #{e.class}"
+        end
+        next if pundit == authz
 
-      relation = records.first.class.where(id: records.map(&:id))
-      pundit, authz = [legacy, current].map do |policy|
-        policy::Scope.new(context, relation).resolve.ids.sort
-      rescue => e
-        "raises #{e.class}"
+        AuthzEquivalence::Difference.new(surface:, record: "#{model.name} scope", rule: :resolve, pundit:, authz:)
       end
-      return [] if pundit == authz
+    end
+  end
 
-      [AuthzEquivalence::Difference.new(record: "Scope", rule: :resolve, pundit:, authz:)]
+  module DSL
+    # The equivalence examples for the facade under test. See the top of this file.
+    def authz_equivalence(org: nil, raises: {}, uncovered: {}, &records)
+      current = described_class
+      legacy = AuthzEquivalence.legacy_for(current)
+      setup = AuthzEquivalence::Setup.new(records:, org:, raises:, uncovered:)
+
+      unless legacy && current.respond_to?(:authz_class)
+        it("is a finished conversion") { expect(AuthzEquivalence.recipe_problem(current.name)).to be_nil }
+        return
+      end
+
+      it "answers every rule the Pundit version did" do
+        missing = AuthzEquivalence.rules(legacy) - AuthzEquivalence.rules(current)
+        expect(missing).to be_empty, "#{current.name} doesn't answer #{missing.join(", ")}"
+      end
+
+      it "answers the Pundit version's other public methods, taking the same arguments" do
+        unanswered = AuthzEquivalence.unanswered(legacy, current)
+        expect(unanswered).to be_empty, "write #{unanswered.join(", ")} on the facade by hand: it only forwards rules without arguments"
+      end
+
+      it "has records where each of its rules allows someone and denies someone" do
+        uncovered = authz_equivalence_uncovered(legacy, setup:)
+        expect(uncovered).to be_empty, "add records that reach these rules (or list them in uncovered:): #{uncovered.map { |rule, seen| "#{rule} only #{seen.join(", ")}" }.join("; ")}"
+      end
+
+      AuthorizationMatrix::PERSONAS.each do |persona|
+        it "answers like Pundit for #{persona.to_s.tr("_", " ")}, on every surface" do
+          differences = authz_equivalence_differences(legacy, current, persona:, setup:)
+          expect(differences).to be_empty, AuthzEquivalence.report(differences)
+        end
+      end
     end
   end
 end
 
 RSpec.configure do |config|
   config.include AuthzEquivalence::Helpers, type: :policy
+  config.extend AuthzEquivalence::DSL, type: :policy
 end
