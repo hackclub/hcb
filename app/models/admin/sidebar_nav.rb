@@ -29,6 +29,12 @@ module Admin
 
       memo_wise(:task_sum)
 
+      # Whether any item counts tasks, so the section shows their sum (doesn't
+      # run the count queries).
+      def task_counts?
+        items.any?(&:task_count?)
+      end
+
     end
 
     class Group
@@ -58,7 +64,8 @@ module Admin
       end
 
       # A size for reference (how many organizations there are), not work
-      # waiting on an admin, so it stays out of the section's task sum.
+      # waiting on an admin, so it stays out of the sidebar and the section's
+      # task sum; only the item's pinned homepage tile shows it.
       # Cached briefly: the nav loads on every admin page, and some of these
       # count large tables.
       def total

@@ -46,9 +46,10 @@ class AdminController < Admin::BaseController
     recent = PublicActivity::Activity.all.order(id: :desc).preloaded_for_feed.first(RECENT_ACTIVITY_LIMIT * 4)
     @activities = helpers.renderable_activities(recent).first(RECENT_ACTIVITY_LIMIT)
 
-    # The latest money in and out across HCB, as the sparklines count it.
-    recent_transactions = CanonicalTransaction.included_in_stats.includes(:local_hcb_code).order(date: :desc, id: :desc).limit(HOMEPAGE_LIST_LIMIT)
-    @recent_revenue = recent_transactions.revenue.to_a
+    # The latest money in and out across HCB, as the sparklines count it:
+    # no transfers between organizations, and card refunds aren't revenue.
+    recent_transactions = CanonicalTransaction.included_in_stats.not_internal_transfer.includes(:local_hcb_code).order(date: :desc, id: :desc).limit(HOMEPAGE_LIST_LIMIT)
+    @recent_revenue = recent_transactions.revenue.not_card_refund.to_a
     @recent_expenses = recent_transactions.expense.to_a
 
     # Recently active users, from their own (not impersonated) sessions. Reads

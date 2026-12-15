@@ -40,6 +40,20 @@ RSpec.describe CanonicalTransactionService::Stats::DailyTotals do
     expect(totals[:spent].pluck(:value)).to eq([5_00])
   end
 
+  it "takes card refunds off spending instead of counting them as raised" do
+    today = Date.current
+    transaction(12_00, date: today)
+    transaction(-30_00, date: today).update_columns(hcb_code: "HCB-600-1")
+    transaction(10_00, date: today).update_columns(hcb_code: "HCB-600-2")
+    transaction(4_00, date: today - 1.day).update_columns(hcb_code: "HCB-601-3")
+
+    totals = described_class.new(days: 2, today:).run
+
+    expect(totals[:raised].pluck(:value)).to eq([0, 12_00])
+    # A day with only refunds spent nothing, rather than a negative amount.
+    expect(totals[:spent].pluck(:value)).to eq([0, 20_00])
+  end
+
   it "leaves out transactions excluded from stats" do
     event = create(:event)
     event.plan.update!(type: Event::Plan::HackClubAffiliate)

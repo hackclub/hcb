@@ -142,6 +142,27 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).to include("Recent revenue", "Recent expenses", "Orpheus Hacks")
     end
 
+    it "keeps card refunds and transfers between organizations out of the lists" do
+      event = create(:event)
+      {
+        "Bake sale"     => [40_00, nil],
+        "AMAZON refund" => [21_76, "HCB-600-1"],
+        "Transfer in"   => [50_00, "HCB-550-1"],
+        "Pizza"         => [-12_00, "HCB-600-2"],
+        "Transfer out"  => [-50_00, "HCB-500-1"],
+      }.each do |memo, (amount_cents, hcb_code)|
+        ct = create(:canonical_transaction, memo:, amount_cents:)
+        create(:canonical_event_mapping, canonical_transaction: ct, event:)
+        ct.update_columns(hcb_code:) if hcb_code # after mapping, which recalculates it
+      end
+
+      get :index
+
+      expect(controller.instance_variable_get(:@recent_revenue).map(&:memo)).to eq(["Bake sale"])
+      expect(controller.instance_variable_get(:@recent_expenses).map(&:memo)).to eq(["Pizza"])
+      expect(Nokogiri::HTML(response.body).at_xpath("//a[contains(., 'Pizza')]//span[contains(@class, 'tabular-nums')]")["class"]).to include("error")
+    end
+
     it "lists recently active users once each, newest first, ignoring impersonated sessions" do
       alice = create(:user, full_name: "Alice Active")
       bob = create(:user, full_name: "Bob Busy")

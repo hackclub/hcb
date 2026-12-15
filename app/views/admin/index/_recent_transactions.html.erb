@@ -18,7 +18,7 @@
               <span class="truncate font-medium"><%= ct.memo %></span>
               <span class="truncate text-xs muted"><%= safe_join([ct.event&.name, format_date(ct.date, tooltip: nil)].compact, " · ") %></span>
             </span>
-            <span class="shrink-0 tabular-nums <%= ct.amount_cents.positive? ? "success" : "" %>"><%= render_money ct.amount_cents %></span>
+            <span class="shrink-0 tabular-nums <%= ct.amount_cents.positive? ? "success" : "error" %>"><%= render_money ct.amount_cents %></span>
           <% end %>
         </li>
       <% end %>
