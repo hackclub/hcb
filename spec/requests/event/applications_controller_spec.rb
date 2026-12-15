@@ -26,7 +26,7 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       get new_application_path
 
       page = Nokogiri::HTML(response.body)
-      expect(page.css(".app-begin__gallery a").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hackclub.com", "https://hcb.hackclub.com/green-mountain-robotics"])
+      expect(page.css(".app-begin__gallery a").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/ai-security-forum/ledger", "https://hcb.hackclub.com/green-mountain-robotics"])
       expect(page.css("#funder-wall img").pluck("alt").size).to eq(13)
       expect(page.css("#funder-wall img").pluck("alt")).to include("Gates Foundation", "Ford Foundation", "Future of Life Institute")
       expect(page.css(".app-begin__quotes summary").map { |summary| summary.text.squish }).to eq(["About Jasmine Sun", "About Richard Littauer"])
