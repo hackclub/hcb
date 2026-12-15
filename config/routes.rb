@@ -321,6 +321,7 @@ Rails.application.routes.draw do
       post "google_workspaces_verify_all", to: "admin#google_workspaces_verify_all"
       get "balances", to: "admin#balances"
       get "hq_receipts", to: "admin#hq_receipts"
+      get "receipts", to: "admin#receipts"
       get "account_numbers", to: "admin#account_numbers"
       get "employees", to: "admin#employees"
       get "employee_payments", to: "admin#employee_payments"
