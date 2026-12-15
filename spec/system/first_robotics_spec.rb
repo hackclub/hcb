@@ -41,12 +41,11 @@ RSpec.describe "FIRST Robotics landing page", type: :system do
     visit first_robotics_path
 
     within(".first-dashboard") do
-      expect(page).to have_css("img[alt*='balance chart']")
-      find("label", text: "Transactions").click
-      expect(page).to have_css("img[alt*='transaction history']")
-      find("label", text: "Spending").click
-      expect(page).to have_css("img[alt*='spending charts']")
-      expect(page).to have_no_css("img[alt*='balance chart']")
+      %w[Balance Transactions Spending].each do |title|
+        find("label", text: title).click
+        expect(page).to have_link("Enlarge #{title.downcase} screenshot")
+        expect(page).to have_css(".first-dashboard__zoom", count: 1)
+      end
     end
   end
 
