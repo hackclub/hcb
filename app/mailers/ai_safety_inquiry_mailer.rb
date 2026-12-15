@@ -10,8 +10,9 @@ class AiSafetyInquiryMailer < ApplicationMailer
   # The default footer prints a phone number and student-focused copy.
   def confirmation
     @first_name = @name.split.first if @name.present? && @name.split.first.length <= 40 && !@name.match?(MarketingInquiry::LINKISH)
+    subject = @request_type == "diligence" ? "We received your due-diligence request" : "Thanks for reaching out to HCB"
 
-    mail(to: @email, reply_to: TEAM_EMAIL, subject: "Thanks for reaching out to HCB") do |format|
+    mail(to: @email, reply_to: TEAM_EMAIL, subject:) do |format|
       format.html { render layout: "mailer/no_footer" }
       format.text
     end
@@ -19,7 +20,7 @@ class AiSafetyInquiryMailer < ApplicationMailer
 
   def notify_team
     @audience_label = MarketingInquiry::AUDIENCES.fetch(@audience, "No answer")
-    @page_url = ai_safety_url
+    @page_url = @source_page == "grantmakers" ? ai_safety_grantmakers_url : ai_safety_url
 
     mail(
       to: TEAM_EMAIL,
@@ -37,6 +38,8 @@ class AiSafetyInquiryMailer < ApplicationMailer
     @audience = params[:audience]
     @message = params[:message].to_s.strip.presence
     @ref = params[:ref].presence
+    @source_page = params[:source_page]
+    @request_type = params[:request_type]
   end
 
 end

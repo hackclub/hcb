@@ -659,11 +659,19 @@ class AdminController < Admin::BaseController
                                    .select(:id)
                                    .pluck(:id)
 
+    reports = Reimbursement::Report.arel_table
+    pending = reports[:aasm_state].in(Reimbursement::Report::PENDING_STATES)
+    pending_requested_at = Arel::Nodes::Case.new.when(pending).then(reports[:reimbursement_requested_at])
+
     @count = relation.count
+    # Pending reports come first, oldest request first. The CASE is NULL for
+    # closed reports, so they fall through to the newest-first keys below.
     @reports = relation.page(@page).per(@per).order(
       @unprocessed_wise_report_ids.any? ? Arel.sql("CASE WHEN reimbursement_reports.id IN (#{@unprocessed_wise_report_ids.join(',')}) THEN 1 ELSE 0 END DESC") : nil,
       Arel.sql("reimbursement_reports.aasm_state = 'reimbursement_requested' DESC"),
-      Arel.sql("reimbursement_reports.reimbursement_requested_at ASC NULLS LAST"),
+      pending.desc,
+      pending_requested_at.asc.nulls_last,
+      Arel.sql("reimbursement_reports.reimbursement_requested_at DESC NULLS LAST"),
       Arel.sql("reimbursement_reports.created_at DESC")
     )
 
@@ -1572,6 +1580,51 @@ class AdminController < Admin::BaseController
     @per = safe_per(20)
     @users = User.where(id: Event.omitted.includes(:users).flat_map(&:users).map(&:id)).page(@page).per(@per).order(created_at: :desc)
 
+  end
+
+  # Searches receipts by filename and the fields extracted from them. The full
+  # text (`textual_content`) and card last4 are encrypted, so they can't be
+  # matched here.
+  def receipts
+    @page = params[:page] || 1
+    @per = safe_per(50)
+    @q = params[:q].presence
+    @user_id = params[:user_id].presence
+    @start_date, @end_date = filter_date_range
+
+    relation = Receipt.all
+
+    if @user_id
+      @user = User.find_by(id: @user_id)
+      relation = relation.where(user_id: @user_id)
+    end
+
+    relation = relation.where(receipts: { created_at: @start_date.beginning_of_day.. }) if @start_date
+    relation = relation.where(receipts: { created_at: ..@end_date.end_of_day }) if @end_date
+
+    if @q
+      conditions = [
+        "active_storage_blobs.filename ILIKE :pattern",
+        "receipts.extracted_merchant_name ILIKE :pattern",
+        "receipts.extracted_merchant_url ILIKE :pattern",
+        "receipts.extracted_merchant_zip_code ILIKE :pattern",
+        "receipts.suggested_memo ILIKE :pattern",
+      ]
+
+      # "12.34" or "$1,234.50" also matches the extracted amounts.
+      amount = @q.delete("$, ")
+      cents = (BigDecimal(amount) * 100).to_i if amount.match?(/\A\d{1,7}(\.\d{1,2})?\z/)
+      if cents
+        conditions << "abs(receipts.extracted_total_amount_cents) = :cents"
+        conditions << "abs(receipts.extracted_subtotal_amount_cents) = :cents"
+      end
+
+      relation = relation.left_joins(:file_blob).where(conditions.join(" OR "), pattern: "%#{Receipt.sanitize_sql_like(@q)}%", cents:)
+    end
+
+    @count = relation.count
+    # By id rather than created_at, which isn't indexed on this table.
+    @receipts = relation.includes(:user, :receiptable, file_attachment: :blob).order(id: :desc).page(@page).per(@per)
   end
 
   def account_numbers
