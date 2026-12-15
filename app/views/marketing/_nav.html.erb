@@ -6,10 +6,7 @@
   <div class="marketing-nav__inner">
     <% logo_env = Rails.env.local? ? "development" : Rails.env %>
     <% if content_for?(:nav_brand) %>
-      <a href="<%= root_path %>" class="marketing-nav__logo">
-        <%= image_tag "logo-#{logo_env}.svg", alt: "", height: 30, aria: { hidden: true } %>
-        <span class="marketing-nav__brand"><%= content_for(:nav_brand) %></span>
-      </a>
+      <%= yield :nav_brand %>
     <% else %>
       <a href="<%= root_path %>" class="marketing-nav__logo" aria-label="HCB home">
         <%= image_tag "logo-#{logo_env}.svg", alt: "HCB", height: 30 %>
@@ -17,8 +14,12 @@
     <% end %>
 
     <nav class="marketing-nav__links" aria-label="Primary">
-      <% marketing_nav_links.each do |label, path| %>
-        <%= link_to label, path, aria: { current: (current_page?(path) ? "page" : nil) } %>
+      <% if content_for?(:nav_links) %>
+        <%= yield :nav_links %>
+      <% else %>
+        <% marketing_nav_links.each do |label, path| %>
+          <%= link_to label, path, aria: { current: (current_page?(path) ? "page" : nil) } %>
+        <% end %>
       <% end %>
     </nav>
 

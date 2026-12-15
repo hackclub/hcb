@@ -717,6 +717,7 @@ Rails.application.routes.draw do
   get "for/funders/faq", to: "marketing#funders_faq", as: :funders_faq
   post "for/funders/inquiry", to: "marketing#funder_inquiry", as: :funder_inquiry
   get "for/ai-safety", to: "marketing#ai_safety", as: :ai_safety
+  get "for/ai-safety/grantmakers", to: "marketing#ai_safety_grantmakers", as: :ai_safety_grantmakers
   post "for/ai-safety/inquiry", to: "marketing#ai_safety_inquiry", as: :ai_safety_inquiry
 
   resources :emburse_card_requests, path: "emburse_card_requests", only: [:index, :show] do
