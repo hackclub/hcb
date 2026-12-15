@@ -38,7 +38,7 @@ module CanonicalPendingTransactionService
     private
 
     def sync_transaction_category!
-      return unless @canonical_transaction.category.nil?
+      return unless @canonical_transaction.category_mapping.nil?
       return if @canonical_pending_transaction.category.nil?
 
       mapping = @canonical_pending_transaction.category_mapping

@@ -132,8 +132,10 @@ class CanonicalTransaction < ApplicationRecord
     write_system_event
 
     if likely_stripe_card_transaction?
-      PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run
-      EventMappingEngine::Map::Single::Stripe.new(canonical_transaction: self).run
+      # One odd transaction shouldn't stop the import of every one after it;
+      # the scheduled settle and mapping jobs pick up whatever fails here.
+      safely { PendingEventMappingEngine::Settle::Single::Stripe.new(canonical_transaction: self).run }
+      safely { EventMappingEngine::Map::Single::Stripe.new(canonical_transaction: self).run }
     end
   end
 

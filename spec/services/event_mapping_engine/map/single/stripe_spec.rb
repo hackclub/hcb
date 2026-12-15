@@ -10,8 +10,13 @@ RSpec.describe EventMappingEngine::Map::Single::Stripe do
     create(:canonical_pending_transaction, raw_pending_stripe_transaction:, category_slug: "rent")
   end
 
+  # A card transaction runs this service as it's created, so undo that to run
+  # it by hand.
   def settle(raw_stripe_transaction, **attrs)
-    create(:canonical_transaction, transaction_source: raw_stripe_transaction, **attrs)
+    ct = create(:canonical_transaction, transaction_source: raw_stripe_transaction, **attrs).reload
+    ct.canonical_event_mapping&.destroy!
+    ct.category_mapping&.destroy! unless attrs.key?(:category_slug)
+    ct.reload
   end
 
   it "maps the transaction to the card's event" do
@@ -35,7 +40,7 @@ RSpec.describe EventMappingEngine::Map::Single::Stripe do
 
   it "does not map a transaction that is already mapped" do
     ct = settle(create(:raw_stripe_transaction, stripe_authorization_id: "iauth_mapped", stripe_card:))
-    expect(ct.canonical_event_mapping).to be_present # mapped when it was created
+    create(:canonical_event_mapping, canonical_transaction: ct, event: create(:event))
 
     expect { described_class.new(canonical_transaction: ct).run }.not_to change(CanonicalEventMapping, :count)
   end

@@ -33,8 +33,10 @@ class TransactionCategoryService
   end
 
   def sync_from_stripe!
-    # If there's already a category assigned, don't reassign it
-    return if @model.category.present?
+    # If there's already a category assigned, don't reassign it. Ask the
+    # mapping, not `category`: that association can hold a stale nil from
+    # before the mapping was created on this same record.
+    return if @model.category_mapping.present?
 
     # Bail if the model isn't a stripe transaction or for some reason we can't
     # find the category
@@ -56,7 +58,7 @@ class TransactionCategoryService
   # may have changed since it settled, or failing that the one on its pending
   # transaction.
   def sync_from_card_charge!
-    return if model.category.present?
+    return if model.category_mapping.present?
 
     mapping = card_charge_category_mapping
     return unless mapping

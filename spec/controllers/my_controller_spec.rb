@@ -333,7 +333,8 @@ RSpec.describe MyController do
           :canonical_transaction, amount_cents:, memo: "Test Merchant", date: settled_at.to_date,
           created_at: settled_at, updated_at: settled_at, transaction_source: raw_stripe_transaction
         )
-        create(:canonical_event_mapping, canonical_transaction:, event:)
+        # Creating a settled card transaction maps it to the card's event already.
+        canonical_transaction.reload.canonical_event_mapping || create(:canonical_event_mapping, canonical_transaction:, event:)
 
         canonical_transaction.reload.ledger_item.tap { |item| item.update!(receipt_due_at:) }
       end

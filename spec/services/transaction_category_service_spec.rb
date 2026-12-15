@@ -123,7 +123,7 @@ RSpec.describe TransactionCategoryService do
           )
         )
 
-        described_class.new(model: ct.reload).sync_from_stripe!
+        described_class.new(model: ct).sync_from_stripe!
 
         ct.reload
         expect(ct.category.slug).to eq("rent")
@@ -213,7 +213,14 @@ RSpec.describe TransactionCategoryService do
     let(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, stripe_transaction_id: "iauth_refunded") }
     let(:original) { create(:raw_stripe_transaction, stripe_authorization_id: "iauth_refunded", stripe_card:) }
     let(:refund) { create(:raw_stripe_transaction, :refund, stripe_authorization_id: "iauth_refunded", stripe_card:) }
-    let(:refund_transaction) { create(:canonical_transaction, transaction_source: refund) }
+    let(:refund_transaction) { uncategorized(create(:canonical_transaction, transaction_source: refund)) }
+
+    # A card transaction takes its charge's category as it's created, so clear
+    # that to run the service by hand.
+    def uncategorized(canonical_transaction)
+      canonical_transaction.reload.category_mapping&.destroy!
+      canonical_transaction.reload
+    end
 
     before do
       create(:canonical_pending_transaction, raw_pending_stripe_transaction:, category_slug: "rent")
@@ -231,7 +238,7 @@ RSpec.describe TransactionCategoryService do
     end
 
     it "falls back to the charge's pending transaction" do
-      create(:canonical_transaction, transaction_source: original)
+      uncategorized(create(:canonical_transaction, transaction_source: original))
 
       described_class.new(model: refund_transaction).sync_from_card_charge!
 
@@ -244,7 +251,7 @@ RSpec.describe TransactionCategoryService do
       create(:canonical_transaction, transaction_source: original, category_slug: "food-fun")
       refund_transaction = create(:canonical_transaction, transaction_source: refund, category_slug: "server-hosting")
 
-      described_class.new(model: refund_transaction.reload).sync_from_card_charge!
+      described_class.new(model: refund_transaction).sync_from_card_charge!
 
       expect(refund_transaction.reload.category.slug).to eq("server-hosting")
     end
