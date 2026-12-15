@@ -103,9 +103,7 @@ gem "flipper-active_support_cache_store" # caches flag reads via Rails.cache
 gem "flipper-ui"
 
 gem "pundit", "2.5.2" # implements authorization policies
-# Replacing Pundit, policy by policy (see app/policies/authz). Both are pinned:
-# config/initializers/action_policy.rb patches how they work together, and
-# spec/authz/coexistence_spec.rb checks each patch still holds.
+# Replacing Pundit. Both pinned; see spec/authz/coexistence_spec.rb.
 gem "action_policy", "0.7.8"
 
 # API V3
