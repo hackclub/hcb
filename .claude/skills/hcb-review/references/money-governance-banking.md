@@ -3,11 +3,12 @@
 Owning guides: `dev-docs/guides/wires.md`, `dev-docs/guides/contracts.md`, `dev-docs/guides/reimbursements_transaction_engine.md`.
 
 ## Outbound Rails & Pending Holds
-Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (manual admin entry — no Wise API/webhook integration exists), `PaypalTransfer`, `Disbursement`.
-- **Pending hold lifecycle:** Every rail creates a negative `CanonicalPendingTransaction` in `after_create` (exception: scheduled ACH creates its hold on send day), and **every** terminal reject/failure state must `decline!` that CPT. Front only guaranteed settlement (Column book transfers; never bounceable rails).
+Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (sent manually by staff in Wise; HCB calls the Wise API only for quotes, with no transfer API or webhooks), `PaypalTransfer`, `Disbursement`.
+- **Pending hold lifecycle:** Every rail creates a negative `CanonicalPendingTransaction` when the transfer is created (usually `after_create`; `Disbursement`'s comes from `DisbursementService::Create`, and scheduled ACH creates its hold on send day). Terminal states reached **before** money leaves (rejected, cancelled, failed to send) must `decline!` that CPT. States reached after money left (e.g. ACH and wire `mark_failed` returns) do not decline it, because the return arrives as its own transaction; check which case a new state is. Front only guaranteed settlement (Column book transfers; never bounceable rails).
 - **Units & currency at boundaries:** Verify every model's unit and currency before arithmetic or limit checks:
   - ACH, check, disbursement: `amount` (integer USD cents).
-  - `Wire`: `amount_cents` is in the foreign `currency`; USD is `usd_amount_cents`.
+  - `Wire`: `amount_cents` is in the foreign `currency`. `usd_amount_cents` is a method, not a column: until the wire settles it converts through `MoneyService` (an outbound exchange-rate call), so do not call it in loops, on request paths without care, or from the real-time card authorization path.
+  - `PaypalTransfer`: `amount_cents` (integer USD cents).
   - `WiseTransfer`: local `amount_cents`, `quoted_usd_amount_cents`, and admin-entered `usd_amount_cents`.
   - `DisbursementService::Create`: takes a dollar string.
   - Watch raw string params (in Ruby `"1234.56" * 100` repeats the string, not multiplies!).
@@ -16,20 +17,20 @@ Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (m
 - **Originating-org attribution:** `transfer.event` can be the Clearinghouse and `transfer.user` the system user. Resolve per-org rules (fees, waivers, limits, notifications, authorization) through the upstream record.
 
 ## AASM, Locking & Uniqueness
-- **Lock before check-then-transition:** Only `Contract` sets `requires_lock: true`. Everywhere else, callers must acquire a row lock (`with_lock` — **never** on `User`, see `cards-donations-receipts-jobs.md`) and re-check state inside the lock.
-- **`after` vs `after_commit`:** AASM `after` runs **inside** the transition's DB transaction — never make external HTTP calls or send mail inside `after` (use `after_commit`).
+- **Lock before check-then-transition:** Do not assume AASM transitions lock. Unless the machine declares `requires_lock: true`, callers must acquire a row lock (`with_lock`, **never** on `User`, see `cards-donations-receipts-jobs.md`) and re-check state inside the lock.
+- **`after` vs `after_commit`:** AASM `after` runs **inside** the transition's DB transaction. Never make synchronous external HTTP calls or `deliver_now` there (use `after_commit`); `deliver_later` and job enqueues are the established pattern.
 - **`whiny_persistence`:** Only rail models set `whiny_persistence: true`; upstream state machines (reports, holdings, payments, attempts, tax forms, payroll) can return `false` on save failure unless handled explicitly.
-- **Validation-only uniqueness:** One holding per report, one payout per expense, one active attempt per payment, one non-void contract per contractable, and one approval per transfer are enforced by validations, not DB unique indexes — callers must lock the parent record to prevent duplicates.
+- **Cardinality invariants on money paths** (one holding per report, one payout per expense, one active attempt per payment, one non-void contract per contractable, one approval per transfer): any change that creates these records must hold a lock on the parent (or rely on a unique index) so concurrent requests cannot create duplicates. Validations alone are not sufficient.
 
 ## Governance Approval Limits & Entry-Point Parity
-- **Rolling 24h `Governance::Limit`:** Decisions run under `limit.with_lock` and commit **separately before** the send. Required order: authorize → sudo → all input/eligibility validation & guards → governance approval → send (never burn limits on invalid requests).
-- **Amount & redundancy:** Pass USD cents of the outgoing amount. Repeat approval by the same user records `redundantly_approved` without re-checking limits/impersonation, so the approved amount is fixed on first approval.
-- **Context & error handling:** Impersonation checks skip when `Current.governance_request_context` is `nil` (jobs/console). `MissingApprovalLimitError` is not rescued by `TransferApprovable`.
+- **Admin transfer approval limits (`app/models/governance/admin/transfer/`):** A rolling window (`Limit::WINDOW_DURATION`). Decisions run under `limit.with_lock` and commit **separately before** the send. Required order: authorize → sudo → all input/eligibility validation & guards → governance approval → send (never burn limits on invalid requests).
+- **Amount:** Pass USD cents of the outgoing amount. If a change lets a transfer's amount or destination change after approval, verify that a fresh approval (and limit check) is required.
+- **Context & errors:** Every entry point that approves transfers must set the governance request context, and must handle `MissingApprovalLimitError` explicitly.
 - **Entry-point parity:** Web controllers, `AdminController`, API v4, `create_transfer`, nightly jobs, and console helpers must consistently enforce sudo, governance, payability, and frozen-org checks (invariants belong in models/services, not only one controller).
 
 ## Payees, Legal Entities, Tax, Payout Methods & Contracts
 - **Payee vs Legal Entity:** A payee is an org-scoped handle; a `LegalEntity` is the global taxpayer. `(legal_entity, event)` is unique among non-archived payees; a managed entity has one payee. Payee email (once linked to a non-managed entity), `managing_event`, and `tin_hash` are immutable.
-- **Single payability source:** Always use `LegalEntity#payable?(requires_tax_form:)` and re-evaluate eligibility (archived/unsupported payout methods, banned TINs, frozen orgs, expired tax forms) at **send/retry time**, not just creation.
+- **Payability:** Use `LegalEntity#payable?(requires_tax_form:)` for the entity-level checks (banned TIN, archival, tax-form state) rather than re-implementing them. Payout-method and frozen-org eligibility are checked separately. Re-evaluate all of them at **send/retry time**, not just at creation.
 - **Payments & attempts:** `Payment` → `Payment::Attempt` → rail (one active attempt; terminal attempts immutable; transfers built via `payout_method.create_transfer`). A bounced attempt leaves `Payment` in `sent`, so totals must use `Payment.paid`. Every event that can make an entity payable must call idempotent `refresh_pending_contractors_payments!`.
 - **Payout method lifecycle:** Edits create a new record and archive the old one (one default per entity; locked while a report is submitted through approved).
 - **TIN privacy:** Never store or log raw TINs; only KMS HMAC `tin_hash` (country/type namespaced) is stored; never group on `nil` hash; scrub error causes; masked TIN is visible to the taxpayer only.
@@ -39,7 +40,7 @@ Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (m
 | Provider | Auth | On handler error | Reviewer must check |
 | --- | --- | --- | --- |
 | **Stripe** | Signature + IP allowlist | `500` (retries) | Idempotent side effects, exact object/event-type guards, out-of-order safety |
-| **Column** | Raw-body HMAC + IP allowlist | **Rescued `200`** | Any unhandled error **permanently drops the event**; `ach.incoming_transfer.scheduled` is sync debit auth (checks frozen, deposit-only, balance) |
+| **Column** | Raw-body HMAC + IP allowlist | Acknowledged `200` on error | Handlers must be idempotent and must surface failures; do not depend on provider retries. `ach.incoming_transfer.scheduled` is a synchronous debit authorization (checks frozen, deposit-only, balance) |
 | **DocuSeal** | Shared-secret header | `500` | Idempotent handlers, AASM guards on replay/out-of-order |
 | **TaxBandits** | IP + HMAC (client ID + timestamp) | Not rescued | Webhook is a poke; pull authoritative state from API |
 

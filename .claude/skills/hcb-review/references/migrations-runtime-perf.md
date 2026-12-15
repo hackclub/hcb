@@ -1,20 +1,20 @@
 # Migrations, Runtime, Database & Performance Invariants
 
-Owning guide: `dev-docs/code_style.md`.
+No dev-docs guide owns migrations; `strong_migrations` is configured (`config/initializers/strong_migrations.rb`) and CI runs each new migration plus its rollback.
 
 ## Zero-Downtime Schema Migrations (`db/migrate/`, `db/functions/`)
 Always test every migration against one question: **will the previous deploy's running code continue working during and after the migration?**
-- **Indexes:** Require `disable_ddl_transaction!`, `algorithm: :concurrently`, and `if_not_exists: true`. When adding a concurrent index that could have failed earlier, drop any leftover invalid index first (otherwise `if_not_exists` skips it). Before adding `unique: true` on a populated table, verify existing duplicates are cleaned up and check whether `WHERE deleted_at IS NULL` is needed for `acts_as_paranoid` models.
-- **Foreign keys:** Add with `validate: false`, then `validate_foreign_key` in a separate step/migration.
+- **Indexes:** Require `disable_ddl_transaction!` and `algorithm: :concurrently`; `if_not_exists: true` is preferred (`P3` if missing). When adding a concurrent index that could have failed earlier, drop any leftover invalid index first (otherwise `if_not_exists` skips it). Before adding `unique: true` on a populated table, verify existing duplicates are cleaned up and check whether `WHERE deleted_at IS NULL` is needed for `acts_as_paranoid` models.
+- **Foreign keys:** Add with `validate: false`, then `validate_foreign_key` as a separate step (a later migration, or later in the same migration under `disable_ddl_transaction!`, as recent HCB migrations do).
 - **`NOT NULL` on existing tables:** Add an unvalidated `CHECK (col IS NOT NULL)` constraint → validate it → `change_column_null` → drop the check constraint.
 - **Removing columns:** Staged across deploys — stop reading/writing and add to `self.ignored_columns` in deploy 1; `remove_column` (with `safety_assured` + deploy-order comment) in deploy 2. Never add, backfill, and drop a live column in one deploy.
-- **Data backfills:** Never run unbatched `UPDATE`s or live-model backfills inside `db/migrate/` — put them in `app/tasks/maintenance/` (`MaintenanceTasks`).
+- **Data backfills:** Never run unbatched `UPDATE`s or live application-model backfills inside `db/migrate/`. Large or slow backfills belong in `app/tasks/maintenance/` (`MaintenanceTasks`); a small, batched, migration-local-model backfill that must ship with the schema change is acceptable when the migration explains why.
 - **SQL functions (`fx` gem):** Stored as versioned files under `db/functions/*_vNN.sql`. Changes must create a new version file — **never** edit an existing version file in place.
 
 ## Request Timeouts, Outbound Clients & Rate Limiting
-- **30-second `Rack::Timeout`:** Active in every non-development environment. Most `Faraday.new` clients (Column, Wise quote, DocuSeal, Discord, TaxBandits, OpenAI pre-auth) set **no timeout**, and RubyLLM defaults to 60s. Slow third-party or LLM calls belong in background jobs; any synchronous outbound call on a request path needs an explicit timeout `<30s` and error handling.
+- **30-second `Rack::Timeout`:** Active outside development. Slow third-party or LLM calls belong in background jobs. Any new or changed synchronous outbound call on a request path must set an explicit timeout under 30s and handle errors; do not assume the client sets one, and note that RubyLLM defaults to 60s. `Rack::Timeout`'s error is not a `StandardError`, so `rescue => e` does not catch it: an external POST cut off this way has an unknown outcome, which is another reason sends need deterministic idempotency keys.
 - **Coolhand capture privacy:** Global `capture` defaults to `false` (off in test). Never enable capture on calls sending PII, credentials, or signed file URLs.
-- **`Rack::Attack` (`config/initializers/rack_attack.rb`):** Runs in **production only** (never exercised by specs). Rules key on `action_dispatch.remote_ip` and string cookie keys. Any new expensive unauthenticated/public endpoint (ledger/query engines, exports, tax forms) needs an explicit throttle.
+- **`Rack::Attack` (`config/initializers/rack_attack.rb`):** Enabled in production (and when `RACK_ATTACK_ENABLED` is set, as its specs do). Rules key on `action_dispatch.remote_ip` and string cookie keys. Any new expensive unauthenticated or public endpoint needs an explicit throttle, with a spec.
 
 ## ActiveRecord, Callbacks, Bulk Writes & Soft-Deletes
 - **Helper scoping:** `include_all_helpers = false` (explicit includes live in `ApplicationHelper` or the specific controller).

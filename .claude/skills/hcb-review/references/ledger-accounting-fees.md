@@ -1,6 +1,6 @@
 # Ledger, Accounting, Fees & Metrics Invariants
 
-Owning guides: `dev-docs/guides/fees.md`, `dev-docs/guides/fronted_transactions.md`, `dev-docs/guides/intrafi-sweeps.md`, `dev-docs/guides/transaction_imports.md`.
+Owning guides: `dev-docs/guides/fees.md`, `dev-docs/guides/fronted_transactions.md`, `dev-docs/guides/intrafi-sweeps.md`, `dev-docs/guides/transaction_imports.md`. Where a guide and the code disagree (for example the fee reason list), the code (`app/models/fee.rb`, the engines) is the source of truth; flag the stale guide as `P3`.
 
 ## Bank-Statement Truth & Net-to-Zero Accounts
 - **Every money movement appears on a bank statement:** Internal moves (org transfers, fees, reimbursements, Stripe fee refunds) are paired Column book transfers between FS Main and FS Operating — one negative leg and one positive leg, each mapped to its org.
@@ -14,7 +14,7 @@ Owning guides: `dev-docs/guides/fees.md`, `dev-docs/guides/fronted_transactions.
 - **`intended` items** (`ct_count == 0 && cpt_count == 0`) never count toward balances (`Ledger::Query#execute` drops them).
 
 ## Dual-Ledger Semantics (`HcbCode` vs `Ledger::Item`)
-- **Not interchangeable:** `HcbCode` (legacy, keyed by string, `events.first`, CT sum or all CPTs) and `Ledger::Item` (current, `ledger_item_id`, single primary mapping enforced by composite FK, cached `amount`/`status`/`datetime`/`counts`/`receipt_required`) differ intentionally in amount, date (`date` vs `datetime`), status, and methods. Always verify methods exist on the class actually in use, and remember the linked domain object's amount (e.g., original charge) is not necessarily the ledger amount after partial refunds, over-captures, FX, or fees.
+- **Not interchangeable:** `HcbCode` (legacy, keyed by string, stored `event_id` falling back to `events.first`, CT sum or all CPTs) and `Ledger::Item` (current, `ledger_item_id`, single primary mapping enforced by a partial unique index on `ledger_mappings`, cached `amount`/`status`/`datetime`/`counts`/`receipt_required`) differ intentionally in amount, date (`date` vs `datetime`), status, and methods. Always verify methods exist on the class actually in use, and remember the linked domain object's amount (e.g., original charge) is not necessarily the ledger amount after partial refunds, over-captures, FX, or fees.
 - **Mapping precedence & ownership:** Human-set mappings always beat the system mapper (`Ledger::Mapper#run` returns early). Card-grant items belong to the **card grant's own primary ledger**, not the event's main ledger.
 - **Remap completeness:** Remapping an item must update all dependents: tags (`prune_tags_outside_event!`), event mapping and its `Fee` (at current rate), category, and subledger.
 - **Cache freshness (`Ledger::Item#refresh!`):** Bulk writes (`update_all`, `update_column`, `insert_all`, `delete_all`) on CTs, CPTs, mappings, receipts, or comments skip callbacks and leave cached ledger columns stale. Every write affecting grouping, event, amount, memo, receipts, or status must end in `refresh!` on both old and new items.
@@ -23,7 +23,8 @@ Owning guides: `dev-docs/guides/fees.md`, `dev-docs/guides/fronted_transactions.
 - **Computed per mapping, reconciled weekly:** Each CT event mapping gets a `Fee` row (`BigDecimal` `amount * event.revenue_fee`, storing the rate). Never hardcode 7% — always read from the event's plan.
 - **Reason taxonomy:** Only `revenue` and `manual` charge; refunds, transfer returns, HCB fees, waived revenue, and `tbd` do not. Check that new incoming money types (internal moves, returns, refunds) are not accidentally charged fees.
 - **Rounding & credits:** `fee_balance = ceil(sum_of_fees) - fees_paid` — round up on the **total**, never per row. Weekly `BankFee` charges the difference; post-charge waivers become credits (positive `BankFee`). Available balance holds back `max(fronted_fee_balance, 0)`; **credits are never spendable**.
-- **Duplicate-fee race:** `fees.canonical_event_mapping_id` has no DB unique index (guarded only by scopes/callbacks). Check idempotency/locking whenever fee creation changes.
+- **Duplicate-fee protection:** Whenever fee creation changes, verify a mapping cannot receive two `Fee` rows under concurrency or retries (lock, unique index, or idempotent create).
+- **Deferred fees:** `FeeEngine::Create` creates no `Fee` while a transaction has no HCB code, and `FeeEngine::Hourly` backfills it later. Changes to either must keep that hand-off intact.
 
 ## Parallel Calculations, Attribution & Rollups
 - **Search all sibling calculations:** Balance, revenue, and expense totals live in multiple places (`Ledger#*_cents`, `Event#*_v2_cents`, `Event#total_raised`/`total_spent_cents`, `StatementOfActivity`, `Metric::Event::Total*`, `BreakdownEngine`; fee balance and `sum_fronted_amount` exist on both `Event` and `Ledger`). Update all siblings or document intentional scope differences.
