@@ -45,7 +45,7 @@ module BreakdownEngine
 
       net_cents_by_card_category = Hash.new(0)
       card_totals.each do |merchant_category, amount_cents|
-        label = merchant_category.present? ? BreakdownEngine::Categorizer.new(merchant_category).run.humanize : "Uncategorized"
+        label = BreakdownEngine.card_category_label(merchant_category)
         net_cents_by_card_category[label] += amount_cents
       end
 

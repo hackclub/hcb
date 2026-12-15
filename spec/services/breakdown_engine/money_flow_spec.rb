@@ -134,16 +134,19 @@ RSpec.describe BreakdownEngine::MoneyFlow do
     expect(expenses).to eq(["ACH transfers", "Other spending"])
   end
 
-  it "categorizes card spending by merchant category" do
+  it "groups card spending by accounting label, including unmapped charges" do
     add_item("Invoice", 1_000_00)
-    add_card_charge("bakeries", -40_00)
-    add_card_charge("airlines_air_carriers", -60_00)
+    add_card_charge("bakeries", -25_00)
+    add_card_charge("digital_goods_games", -15_00)
+    add_card_charge("airlines_air_carriers", -50_00)
+    add_card_charge("unknown_category", -10_00)
 
     result = run
 
     expect(link_value(result, "Hack Night", "Card spending")).to eq(100.0)
-    expect(link_value(result, "Card spending", "Food")).to eq(40.0)
-    expect(link_value(result, "Card spending", "Travel")).to eq(60.0)
+    expect(link_value(result, "Card spending", "Food / fun")).to eq(40.0)
+    expect(link_value(result, "Card spending", "Travel")).to eq(50.0)
+    expect(link_value(result, "Card spending", "Uncategorized")).to eq(10.0)
   end
 
   it "only includes transactions within the date range" do

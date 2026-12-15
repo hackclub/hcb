@@ -10,7 +10,7 @@ module BreakdownEngine
 
     def run
       categories = RawStripeTransaction.select(
-        "trim(upper(split_part(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'category', '*', 1))) AS category",
+        "lower(trim(split_part(raw_stripe_transactions.stripe_transaction->'merchant_data'->>'category', '*', 1))) AS category",
         "SUM(raw_stripe_transactions.amount_cents) * -1 AS amount_cents"
       )
                                        .joins("LEFT JOIN canonical_transactions ct ON raw_stripe_transactions.id = ct.transaction_source_id AND ct.transaction_source_type = 'RawStripeTransaction'")
@@ -24,16 +24,9 @@ module BreakdownEngine
                                        .group("category")
                                        .order(Arel.sql("SUM(raw_stripe_transactions.amount_cents) * -1 DESC"))
                                        .each_with_object({}) do |merchant, object|
-                                         categorizered = BreakdownEngine::Categorizer.new(merchant[:category].downcase).run
-                                         if object[categorizered]
-                                           object[categorizered][:value] += (merchant[:amount_cents].to_f / 100)
-                                         else
-                                           object[categorizered] = {
-                                             truncated: categorizered.truncate(25).strip.titleize,
-                                             name: categorizered.titleize,
-                                             value: merchant[:amount_cents].to_f / 100
-                                           }
-                                         end
+                                         label = BreakdownEngine.card_category_label(merchant[:category])
+                                         object[label] ||= { truncated: label.truncate(25), name: label, value: 0 }
+                                         object[label][:value] += merchant[:amount_cents].to_f / 100
                                        end
                                        .values
 
