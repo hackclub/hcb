@@ -211,7 +211,7 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(page.at_css(".marketing-nav__links a:first-child")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.at_css("#oversight .ais-crosslink a")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.at_css(".ais-packet").text).to include("Form W-9", "Audited financial statements")
-      packet_links = page.css(".ais-packet li a")
+      packet_links = page.css(".ais-packet li a").to_a
       expect(packet_links.size).to eq(5)
       form_990_link = packet_links.find { |a| a.text.squish == "Recent Form 990s" }
       expect(form_990_link["href"]).to eq("https://projects.propublica.org/nonprofits/organizations/812908499")
