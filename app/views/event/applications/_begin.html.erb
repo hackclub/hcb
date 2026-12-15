@@ -1,19 +1,12 @@
 <%# locals: (application: nil) %>
 
 <% funders = [
-     { name: "Coefficient Giving", src: "applications/funders/coefficient-giving.svg", height: 18, url: "https://coefficientgiving.org" },
-     { name: "Longview Philanthropy", src: "applications/funders/longview-philanthropy.svg", height: 25, url: "https://www.longview.org" },
-     { name: "Gates Foundation", src: "applications/funders/gates-foundation.svg", height: 30, url: "https://www.gatesfoundation.org" },
-     { name: "Ford Foundation", src: "applications/funders/ford-foundation.png", height: 16, url: "https://www.fordfoundation.org" },
-     { name: "BlueDot Impact", src: "applications/funders/bluedot-impact.svg", height: 17, url: "https://bluedot.org" },
-     { name: "Renaissance Philanthropy", src: "applications/funders/renaissance-philanthropy.png", height: 28, url: "https://www.renaissancephilanthropy.org" },
-     { name: "Alfred P. Sloan Foundation", src: "applications/funders/sloan-foundation.png", height: 21, url: "https://sloan.org" },
-     { name: "Omidyar Network", src: "applications/funders/omidyar-network.png", height: 20, url: "https://omidyar.com" },
-     { name: "Survival and Flourishing Fund", src: "applications/funders/sff.svg", height: 29, url: "https://survivalandflourishing.fund" },
-     { name: "Schmidt Sciences", src: "applications/funders/schmidt-sciences.svg", height: 29, url: "https://www.schmidtsciences.org" },
-     { name: "Goldman Sachs Philanthropy Fund", src: "applications/funders/goldman-sachs.svg", height: 33, url: "https://pwm.gs.com/nam/en-us/what-we-do/philanthropic-strategy" },
-     { name: "Founders Pledge", src: "applications/funders/founders-pledge.svg", height: 27, url: "https://www.founderspledge.com" },
-     { name: "Future of Life Institute", src: "applications/funders/future-of-life-institute.svg", height: 33, url: "https://futureoflife.org" }
+     { name: "Coefficient Giving", src: "applications/funders/coefficient-giving.svg", width: 142, url: "https://coefficientgiving.org" },
+     { name: "Longview Philanthropy", src: "applications/funders/longview-philanthropy.svg", width: 94, url: "https://www.longview.org" },
+     { name: "Gates Foundation", src: "applications/funders/gates-foundation.svg", width: 128, url: "https://www.gatesfoundation.org" },
+     { name: "BlueDot Impact", src: "applications/funders/bluedot-impact.svg", width: 118, url: "https://bluedot.org" },
+     { name: "Ford Foundation", src: "applications/funders/ford-foundation.png", width: 112, url: "https://www.fordfoundation.org" },
+     { name: "Renaissance Philanthropy", src: "applications/funders/renaissance-philanthropy.png", width: 108, url: "https://www.renaissancephilanthropy.org" }
    ] %>
 <% projects = [
      { name: "Reboot", title: "Reboot on HCB", url: "https://hcb.hackclub.com/reboot", src: "applications/projects/reboot.webp", width: 1612, height: 786, alt: "Print copies of Kernel magazine", class: "app-begin__print--reboot" },
@@ -48,8 +41,18 @@
 <div class="app-begin__stage app-begin__container">
   <div class="app-begin__pitch text-balance">
     <h1 class="m-0 p-0 border-0">Your funders already work with <span class="text-primary">HCB.</span></h1>
-    <p class="mt-2 mb-0 text-slate dark:text-smoke">Teams on HCB raise <strong>$40M+ a year</strong>, with single grants up to <strong>$5M</strong>.</p>
+    <p class="mt-2 lg:mt-3 mb-0 text-slate dark:text-smoke">Teams on HCB raise <strong>$40M+ every year</strong>. Start accepting foundation grants in days, without waiting to form your own nonprofit.</p>
   </div>
+
+  <ul class="app-begin__funders grid justify-self-center grid-cols-3 gap-x-5 sm:gap-x-6 gap-y-1 sm:gap-y-2 list-none p-0" aria-label="Funders HCB works with">
+    <% funders.each do |funder| %>
+      <li>
+        <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "flex items-center justify-center h-9 sm:h-10 rounded" do %>
+          <%= image_tag funder[:src], alt: funder[:name], width: funder[:width], class: "max-w-full h-auto max-h-[26px] sm:max-h-none object-contain", decoding: "async" %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
 
   <ul class="app-begin__gallery relative isolate justify-self-center list-none p-0" aria-label="Teams on HCB">
     <% projects.each do |project| %>
@@ -69,11 +72,11 @@
         <span class="flex items-center text-xs sm:text-sm muted whitespace-nowrap"><%= inline_icon "clock", size: 18, class: "mr-1" %>~5 min<span class="app-begin__duration-suffix">&nbsp;to apply</span></span>
       <% end %>
     </div>
-    <p class="mt-1 sm:mt-2 mb-0 text-pretty">
+    <p class="mt-1 sm:mt-2 mb-0 text-balance">
       <% if application&.name.present? %>
         <%= application.name %>
       <% else %>
-        Use <span class="whitespace-nowrap">501(c)(3)</span> fiscal sponsorship to raise and spend money without forming your own nonprofit.
+        Raise funds with Hack Club’s <span class="whitespace-nowrap">501(c)(3)</span> fiscal sponsorship.
       <% end %>
     </p>
 
@@ -96,7 +99,7 @@
       <%# Existing applications with no recorded choice continue on the adult path. %>
       <%= render "event/applications/teen_led_field", form:, initial_teen_led: application.nil? ? "" : application.teen_led?.to_s %>
 
-      <%= form.button type: "submit", id: application ? nil : "start_application", class: "btn bg-blue mt-3 sm:mt-4 !h-11" do %>
+      <%= form.button type: "submit", id: application ? nil : "start_application", class: "btn bg-blue mt-3 sm:mt-4 lg:mt-5 !h-11" do %>
         <%= application ? "Continue application" : "Start application" %> →
       <% end %>
     <% end %>
@@ -107,39 +110,17 @@
       <% end %>
     <% end %>
 
-    <details class="app-begin__contact mt-3 sm:mt-4 text-xs sm:text-sm">
-      <summary class="px-4 sm:px-5 py-3 font-medium">
+    <details class="app-begin__contact mt-3 sm:mt-4 lg:mt-5 text-xs sm:text-sm">
+      <summary class="py-3 lg:py-4 font-medium">
         <%= inline_icon "bolt", size: 22, class: "text-orange" %>
         <span>$50K+ committed or a grant ready to wire?</span>
         <%= inline_icon "down-caret", size: 20, class: "ml-auto" %>
       </summary>
-      <p class="m-0 px-4 sm:px-5 pb-4">
+      <p class="m-0 pb-4">
         Teams raising $50K+ and all funders get a dedicated contact and can get set up in <span class="whitespace-nowrap">48–72 hours</span>.
         Email <%= mail_to "hcb@hackclub.com" %> or call <%= link_to "+1 (844) 237-2290", "tel:+18442372290", class: "whitespace-nowrap" %>. AI safety teams can reach us at <%= mail_to "aisafety@hackclub.com" %>.
       </p>
     </details>
-  </section>
-
-  <section class="app-begin__funders flex gap-2 sm:gap-4" aria-label="Funders we work with" data-controller="funder-wall">
-    <div class="order-last flex flex-col gap-2 muted" data-funder-wall-target="controls" hidden>
-      <button type="button" class="flex items-center justify-center w-10 h-10 p-0 rounded border-0 cursor-pointer text-inherit bg-transparent hover:bg-smoke dark:hover:bg-darkless" aria-controls="funder-wall" aria-label="Pause logo rotation" title="Pause logo rotation" data-funder-wall-target="toggle" data-action="funder-wall#toggle">
-        <svg data-funder-wall-target="pauseIcon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 4.5v11m6-11v11" /></svg>
-        <svg data-funder-wall-target="playIcon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" hidden><path d="M6 4l10 6-10 6Z" /></svg>
-      </button>
-      <button type="button" class="flex items-center justify-center w-10 h-10 p-0 rounded border-0 cursor-pointer text-inherit bg-transparent hover:bg-smoke dark:hover:bg-darkless" aria-controls="funder-wall" aria-label="Show next funders" title="Show next funders" data-action="funder-wall#next">
-        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 6 6-6 6m9-12v12" /></svg>
-      </button>
-    </div>
-    <ul id="funder-wall" class="grid flex-1 min-w-0 grid-cols-3 gap-y-2 gap-x-3 sm:gap-x-6 list-none m-0 p-0" data-funder-wall-target="wall">
-      <% funders.each do |funder| %>
-        <li>
-          <%= link_to funder[:url], target: "_blank", rel: "noopener noreferrer", title: funder[:name], class: "grid place-items-center h-10 rounded" do %>
-            <%= image_tag funder[:src], alt: funder[:name], height: funder[:height], class: "min-w-0 max-w-full max-h-8 object-contain pointer-events-none", decoding: "async" %>
-          <% end %>
-        </li>
-      <% end %>
-    </ul>
-    <p class="sr-only" role="status" data-funder-wall-target="status"></p>
   </section>
 
   <section class="app-begin__quotes grid sm:grid-cols-2 gap-5 text-sm" aria-label="From teams on HCB">

@@ -53,29 +53,12 @@ RSpec.describe "Application start page", type: :system do
     end
   end
 
-  it "rotates six funders at a time with pause and next controls" do
+  it "shows six linked funders without carousel controls" do
     visit new_application_path
 
-    within(".app-begin__funders") do
-      expect(page).to have_css("#funder-wall > li", count: 6)
-
-      click_button "Pause logo rotation"
-      expect(page).to have_button("Play logo rotation")
-      expect(page).to have_no_button("Pause logo rotation")
-      expect(page).to have_css("button [data-funder-wall-target='playIcon']")
-      expect(page).to have_no_css("button [data-funder-wall-target='pauseIcon']")
-      first_six = all("#funder-wall img:not([aria-hidden])").map { |img| img[:alt] }
-
-      click_button "Show next funders"
-      expect(page).to have_css("#funder-wall > li", count: 6)
-      next_six = all("#funder-wall img").map { |img| img[:alt] }
-      expect(next_six & first_six).to be_empty
-      expect(find("[role=status]", visible: :all).text(:all)).to eq("Showing #{next_six.join(", ")}.")
-
-      click_button "Play logo rotation"
-      expect(page).to have_button("Pause logo rotation")
-      expect(page).to have_css("button [data-funder-wall-target='pauseIcon']")
-      expect(page).to have_no_css("button [data-funder-wall-target='playIcon']")
+    within("ul[aria-label='Funders HCB works with']") do
+      expect(page).to have_css("a[href] img", count: 6)
+      expect(page).to have_no_button
     end
   end
 end

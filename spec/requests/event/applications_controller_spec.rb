@@ -22,13 +22,15 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       expect(page.at_css("a[href='#{sign_in}']")).to be_present
     end
 
-    it "shows the project prints, every funder, both testimonials, and the trust links" do
+    it "shows the project prints, featured funders, both testimonials, and the trust links" do
       get new_application_path
 
       page = Nokogiri::HTML(response.body)
       expect(page.css(".app-begin__gallery a").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/ai-security-forum/ledger", "https://hcb.hackclub.com/green-mountain-robotics"])
-      expect(page.css("#funder-wall img").pluck("alt").size).to eq(13)
-      expect(page.css("#funder-wall img").pluck("alt")).to include("Gates Foundation", "Ford Foundation", "Future of Life Institute")
+      expect(page.css(".app-begin__funders a img").pluck("alt")).to contain_exactly(
+        "Coefficient Giving", "Longview Philanthropy", "Gates Foundation",
+        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy"
+      )
       expect(page.css(".app-begin__quotes summary").map { |summary| summary.text.squish }).to eq(["About Jasmine Sun", "About Richard Littauer"])
       expect(page.css(".app-begin__raised").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/curioss"])
       expect(page.css(".app-begin__facts a").pluck("href")).to eq(["https://the.hackfoundation.org", funders_path, "https://hackclub.com/fiscal-sponsorship"])
