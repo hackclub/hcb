@@ -4,6 +4,9 @@ module Authz
   # Keeps Pundit callers working after a policy moves to Authz:
   #
   #   EventPolicy = Authz::PunditFacade.for(Authz::EventPolicy)
+  #
+  # Only `?` rules and Scope are forwarded. Keep `permitted_attributes` and
+  # other helpers on the facade, or move them.
   module PunditFacade
     def self.for(authz_class)
       Class.new(::ApplicationPolicy) do
