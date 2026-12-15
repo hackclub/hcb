@@ -21,9 +21,11 @@
           trend: "down" %>
   </div>
 
-  <%= render "admin/index/fee_revenue", amount_cents: @upcoming_fee_revenue, charge_on: @next_fee_charge_on, last_fee_revenue: @last_fee_revenue %>
-
-  <%= render "admin/index/pinned_cards" %>
+  <%# A row rather than a grid, so the fee card fills it while Pinned is hidden. %>
+  <div class="flex flex-col lg:flex-row gap-4">
+    <%= render "admin/index/fee_revenue", amount_cents: @upcoming_fee_revenue, charge_on: @next_fee_charge_on, last_fee_revenue: @last_fee_revenue %>
+    <%= render "admin/index/pinned_cards" %>
+  </div>
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
     <%= render "admin/index/recent_transactions", title: "Recent revenue", transactions: @recent_revenue, see_all_path: ledger_admin_index_path %>
