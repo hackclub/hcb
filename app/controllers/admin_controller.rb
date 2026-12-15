@@ -1581,6 +1581,51 @@ class AdminController < Admin::BaseController
 
   end
 
+  # Searches receipts by filename and the fields extracted from them. The full
+  # text (`textual_content`) and card last4 are encrypted, so they can't be
+  # matched here.
+  def receipts
+    @page = params[:page] || 1
+    @per = safe_per(50)
+    @q = params[:q].presence
+    @user_id = params[:user_id].presence
+    @start_date, @end_date = filter_date_range
+
+    relation = Receipt.all
+
+    if @user_id
+      @user = User.find_by(id: @user_id)
+      relation = relation.where(user_id: @user_id)
+    end
+
+    relation = relation.where(receipts: { created_at: @start_date.beginning_of_day.. }) if @start_date
+    relation = relation.where(receipts: { created_at: ..@end_date.end_of_day }) if @end_date
+
+    if @q
+      conditions = [
+        "active_storage_blobs.filename ILIKE :pattern",
+        "receipts.extracted_merchant_name ILIKE :pattern",
+        "receipts.extracted_merchant_url ILIKE :pattern",
+        "receipts.extracted_merchant_zip_code ILIKE :pattern",
+        "receipts.suggested_memo ILIKE :pattern",
+      ]
+
+      # "12.34" or "$1,234.50" also matches the extracted amounts.
+      amount = @q.delete("$, ")
+      cents = (BigDecimal(amount) * 100).to_i if amount.match?(/\A\d{1,7}(\.\d{1,2})?\z/)
+      if cents
+        conditions << "abs(receipts.extracted_total_amount_cents) = :cents"
+        conditions << "abs(receipts.extracted_subtotal_amount_cents) = :cents"
+      end
+
+      relation = relation.left_joins(:file_blob).where(conditions.join(" OR "), pattern: "%#{Receipt.sanitize_sql_like(@q)}%", cents:)
+    end
+
+    @count = relation.count
+    # By id rather than created_at, which isn't indexed on this table.
+    @receipts = relation.includes(:user, :receiptable, file_attachment: :blob).order(id: :desc).page(@page).per(@per)
+  end
+
   def account_numbers
     @page = params[:page] || 1
     @per = safe_per(20)
