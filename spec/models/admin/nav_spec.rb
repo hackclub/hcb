@@ -149,7 +149,7 @@ RSpec.describe Admin::Nav do
         /admin/fee_revenues /admin/google_workspaces /admin/hcb_codes /admin/increase_checks /admin/invoices
         /admin/ledger /admin/ledger_audits /admin/ledger_items /admin/legal_entities
         /admin/new_teenagers_leaderboard /admin/payments /admin/payroll_positions /admin/pending_ledger
-        /admin/raw_intrafi_transactions /admin/raw_transactions /admin/recurring_donations
+        /admin/raw_intrafi_transactions /admin/raw_transactions /admin/receipts /admin/recurring_donations
         /admin/referral_programs /admin/reimbursements /admin/sponsors
         /admin/stripe_card_personalization_designs /admin/stripe_cards /admin/tax1099_imports/new
         /admin/tax_forms /admin/unknown_merchants /admin/users /admin/wire_lookup /admin/wires

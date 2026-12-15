@@ -415,6 +415,10 @@ module Admin
             name: "Contracts",
             path: contracts_admin_index_path,
             total: ->{ Contract.count }
+          ),
+          make_item(
+            name: "Receipts",
+            path: receipts_admin_index_path
           )
         ]
       )
