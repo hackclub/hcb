@@ -498,14 +498,24 @@ class HcbCode < ApplicationRecord
     @outgoing_disbursement = Disbursement.find_by(id: hcb_i2)&.outgoing_disbursement
   end
 
-  # Overrides shared_commentable? in Commentable concern to avoid
-  # unnecessary database read
+  # Overrides shared_commentable? in Commentable concern to avoid loading
+  # disbursements; only payout codes read the database to find their payment
   def shared_commentable?
-    outgoing_disbursement? || incoming_disbursement?
+    outgoing_disbursement? || incoming_disbursement? || payment.present?
   end
 
   def shared_commentable
-    (outgoing_disbursement || incoming_disbursement)&.disbursement
+    (outgoing_disbursement || incoming_disbursement)&.disbursement || payment
+  end
+
+  def shared_commentable_label
+    (outgoing_disbursement || incoming_disbursement)&.counterparty_label || payment&.payee&.display_name
+  end
+
+  def payment
+    return @payment if defined?(@payment)
+
+    @payment = (wire || ach_transfer || wise_transfer || increase_check)&.payment
   end
 
   def card_grant
