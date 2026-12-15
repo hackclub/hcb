@@ -1032,6 +1032,8 @@ class Event < ApplicationRecord
     eligible_for_transparency? && !risk_level.in?(%w[moderate high])
   end
 
+  performs :sync_to_airtable, queue_as: :low
+
   def sync_to_airtable
     # Sync stats to application's airtable record
     ApplicationsTable.all(filter: "{HCB ID} = \"#{self.id}\"").each do |app| # rubocop:disable Rails/FindEach

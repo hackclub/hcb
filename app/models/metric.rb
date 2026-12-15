@@ -31,6 +31,8 @@ class Metric < ApplicationRecord
 
   belongs_to :subject, polymorphic: true, optional: true # if missing, it's an application-wide metric
 
+  performs :populate!, queue_as: :metrics
+
   include AASM
 
   aasm timestamps: true do
@@ -115,7 +117,7 @@ class Metric < ApplicationRecord
   def self.queue_for_later_from(subject)
     metric = self.order(completed_at: :desc, updated_at: :desc).find_or_create_by!(subject:, year: Metric.year)
 
-    Metric::PopulateJob.perform_later(metric)
+    metric.populate_later!
   end
 
   def self.from(subject)
