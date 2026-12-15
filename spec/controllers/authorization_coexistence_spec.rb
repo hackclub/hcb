@@ -29,8 +29,6 @@ RSpec.describe AuthorizationCoexistence do
     def show? = false
   end
 
-  # A name for the denying policy, so a view can reach it.
-  denying_name = "AuthorizationCoexistenceSpecDenyingPolicy"
 
   describe ApplicationController, type: :controller do
     controller(ApplicationController) do
@@ -114,7 +112,7 @@ RSpec.describe AuthorizationCoexistence do
 
       define_method(:action_policy_denied_in_a_view) do
         authorize! :thing, to: :show?, with: allowing
-        render inline: "<%= controller.send(:authorize!, :thing, to: :show?, with: #{denying_name}) %>"
+        render inline: "<%= controller.authorize!(:thing, to: :show?, with: policy) %>", locals: { policy: denying }
       end
 
       define_method(:pundit_denied_in_a_view) do
@@ -124,8 +122,6 @@ RSpec.describe AuthorizationCoexistence do
     end
 
     before do
-      stub_const(denying_name, denying)
-
       routes.draw do
         %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup pundit_allowed action_policy_skipped pundit_skipped unchecked
            pundit_denied pundit_denied_and_rescued action_policy_asked_only action_policy_lookup_rescued action_policy_unknown_rule action_policy_non_predicate_rule action_policy_denied_in_a_view pundit_denied_in_a_view].each do |action|
@@ -219,15 +215,12 @@ RSpec.describe AuthorizationCoexistence do
       expect { get :action_policy_lookup }.to raise_error(ActionPolicy::NotFound)
     end
 
-    describe "a denial a view raises" do
-      { "Pundit" => :pundit_denied_in_a_view, "Action Policy" => :action_policy_denied_in_a_view }.each do |gem_name, action|
-        it "is handled like any other denial (#{gem_name})" do
-          get action
+    describe "a Pundit denial a view raises" do
+      include_examples "a web denial", :pundit_denied_in_a_view
+    end
 
-          expect(response).to redirect_to(auth_users_path(return_to: "http://test.host/#{action}", require_reload: true))
-          expect(flash[:error]).to eq("You are not authorized to perform this action.")
-        end
-      end
+    describe "an Action Policy denial a view raises" do
+      include_examples "a web denial", :action_policy_denied_in_a_view
     end
 
     it "counts a Pundit denial the action rescues as a check, as before" do

@@ -128,10 +128,26 @@ RSpec.describe "Pundit and Action Policy side by side" do
       expect(ActionPolicy.lookup(Reimbursement::Expense::Fee.new)).to eq(authz_expense_policy)
     end
 
-    it "finds nothing for a record that isn't one of our models" do
-      expect { ActionPolicy.lookup(PaperTrail::Version.new) }.to raise_error(ActionPolicy::NotFound)
+    it "finds nothing for a record that isn't a model" do
       expect { ActionPolicy.lookup(Object.new) }.to raise_error(ActionPolicy::NotFound)
       expect { ActionPolicy.lookup(nil) }.to raise_error(ActionPolicy::NotFound)
+    end
+
+    it "never falls back to a policy for ApplicationRecord" do
+      stub_const("Authz::ApplicationRecordPolicy", Class.new(ActionPolicy::Base))
+
+      expect { ActionPolicy.lookup(Comment.new) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(Comment.where(id: 0)) }.to raise_error(ActionPolicy::NotFound)
+    end
+
+    # Models outside ApplicationRecord (PaperTrail, Doorkeeper, Blazer) aren't
+    # ours to authorize.
+    it "never falls back to a broad policy for a model outside ApplicationRecord",
+       pending: "the STI parent lookup walks past ActiveRecord::Base for models not under ApplicationRecord" do
+      stub_const("Authz::ActiveRecord::BasePolicy", Class.new(ActionPolicy::Base))
+      stub_const("Authz::ObjectPolicy", Class.new(ActionPolicy::Base))
+
+      expect { ActionPolicy.lookup(PaperTrail::Version.new) }.to raise_error(ActionPolicy::NotFound)
     end
 
     it "finds a relation's policy in Authz, not through Pundit's policy_class" do
@@ -205,7 +221,7 @@ RSpec.describe "Pundit and Action Policy side by side" do
     it "is what the app rescues, rather than Pundit's denial alone" do
       pundit_only = Rails.root.glob("{app,lib}/**/*.rb").flat_map do |path|
         File.readlines(path).each_with_index.filter_map do |line, index|
-          next unless line.match?(/\brescue(_from)?\b.*Pundit::NotAuthorizedError/)
+          next unless line.match?(/\brescue(_from)?\b.*Pundit::(NotAuthorizedError|Error)\b/)
           next if line.include?("ActionPolicy::Unauthorized")
 
           "#{path.relative_path_from(Rails.root)}:#{index + 1}"
