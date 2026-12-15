@@ -1080,6 +1080,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
     t.string "contact_email"
     t.boolean "cover_donation_fees", default: false
     t.datetime "created_at", null: false
+    t.string "donation_redirect_url"
     t.bigint "event_id", null: false
     t.boolean "generate_monthly_announcement", default: false, null: false
     t.boolean "hide_onboarding_message", default: false, null: false

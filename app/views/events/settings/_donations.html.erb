@@ -8,19 +8,8 @@
 
 <% disabled = !policy(event).update? %>
 
-<%= form_with model: event,
-              local: true,
-              class: frame ? "" : "card",
-              data: {
-                controller: "autosave",
-                action: "input->autosave#queue change->autosave#queue submit->autosave#submitted turbo:submit-end->autosave#submitEnded",
-                autosave_unsaved_value: event.errors.any?
-              } do |form| %>
-  <% if event.errors.any? %>
-    <div data-autosave-target="errors">
-      <%= form_errors event, "organization" %>
-    </div>
-  <% end %>
+<%= form_with(model: event, local: true, class: frame ? "" : "card") do |form| %>
+  <%= form_errors event, "organization" %>
   <%= form.hidden_field :tab, value: "donations" %>
   <% unless event.unapproved? %>
     <div>
@@ -75,6 +64,17 @@
           <%= form.text_field :donation_reply_to_email, type: "email", placeholder: "fiona@hackclub.com", class: "w-100 fit", disabled: %>
         </div>
         <%= form.fields_for :config do |config| %>
+          <%# Without a signing key the redirect can't happen, so don't offer it %>
+          <% if Donation::RedirectToken.configured? %>
+            <div class="field">
+              <%= config.label :donation_redirect_url, "Redirect donors to your own page after they donate" %>
+              <%= config.url_field :donation_redirect_url, placeholder: "https://example.com/thank-you", class: "w-100 fit", disabled: %>
+              <span class="muted block h5 mt-1">
+                Optional, for organizations with their own website. Donors are sent here instead of HCB's thank-you page.
+                <%= link_to "Learn more here", "https://help.hcb.hackclub.com/en/articles/19011795-can-i-send-donors-to-my-own-website-after-they-donate", target: "_blank", rel: "noopener" %>.
+              </span>
+            </div>
+          <% end %>
           <div class="field field--checkbox">
             <%= config.check_box :anonymous_donations, disabled:, switch: true %>
             <%= config.label :anonymous_donations, "Allow donors to donate anonymously" %>
@@ -87,12 +87,7 @@
           <% end %>
         <% end %>
       </div>
-      <div class="flex items-center gap-3 flex-wrap">
-        <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
-        <% unless disabled %>
-          <span class="muted text-sm" role="status" data-autosave-target="status"><% if event.errors.any? %>Not saved yet<% else %>Changes save automatically<% end %></span>
-        <% end %>
-      </div>
+      <%= form.submit "Update", disabled:, data: { turbo_frame: "_top" } %>
     </div>
   <% end %>
 <% end %>
