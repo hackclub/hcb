@@ -5,7 +5,6 @@ module Api
     class ApplicationController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
       include Pundit::Authorization
-      include ActionPolicy::Controller
       include AuthorizationCoexistence
       include PublicActivity::StoreController
       include ErrorHandling
