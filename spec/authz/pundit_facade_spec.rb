@@ -69,6 +69,66 @@ RSpec.describe Authz::PunditFacade do
     expect(facade.new(without_scope, event).staff_read?).to be(false)
   end
 
+  it "forwards rules only, never the Authz policy's helpers" do
+    policy = facade.new(create(:user, :make_admin), event)
+
+    expect(described_class.rules(authz_class)).to contain_exactly(:show?, :update?, :create?, :staff_read?, :index?, :new?, :edit?)
+    %i[staff? reader? member? manager? deny_demo_orgs allowed_to? check?].each do |helper|
+      expect(policy).not_to respond_to(helper)
+    end
+  end
+
+  it "doesn't forward an alias whose target is missing or private" do
+    hidden = Class.new(Authz::ApplicationPolicy) do
+      alias_rule :index?, to: :show?
+      alias_rule :destroy?, to: :archive?
+
+      private
+
+      def show? = true
+    end
+
+    expect(described_class.rules(hidden)).to be_empty
+    expect(described_class.for(hidden).new(user, event).index?).to be(false)
+    expect(described_class.for(hidden).new(user, event).destroy?).to be(false)
+  end
+
+  it "gives a v4 admin staff access only with the token scope for it" do
+    admin = create(:user, :make_admin, pretend_is_not_admin: true)
+    context = ->(scopes, resource = nil) { ApiAdminContext.new(admin, create(:api_token, user: admin, scopes:), resource:) }
+
+    expect(facade.new(context.call(""), event).update?).to be(false)
+    expect(facade.new(context.call("admin:read"), event).update?).to be(false)
+    expect(facade.new(context.call("admin:write"), event).update?).to be(true)
+    expect(facade.new(context.call("admin:comments:write"), event).update?).to be(false)
+    expect(facade.new(context.call("admin:comments:write", "comments"), event).update?).to be(true)
+    # On the web the same admin is pretending not to be one.
+    expect(facade.new(admin, event).update?).to be(false)
+  end
+
+  it "resolves Pundit's policy_scope for a user and for the v4 API's ApiAdminContext" do
+    event
+    staff_only = described_class.for(Class.new(Authz::ApplicationPolicy) do
+      def self.name = "Authz::EventPolicy"
+
+      relation_scope { |relation| staff?(:read) ? relation : relation.none }
+    end)
+    stub_const("EventPolicy", staff_only)
+    admin = create(:user, :make_admin)
+
+    expect(Pundit.policy_scope!(admin, Event).all).to include(event)
+    expect(Pundit.policy_scope!(ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: "admin:read")), Event.all)).to include(event)
+    expect(Pundit.policy_scope!(ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: "")), Event.all)).to be_empty
+    expect(Pundit.policy_scope!(user, Event.all)).to be_empty
+    expect(Pundit.policy_scope!(nil, Event.all)).to be_empty
+  end
+
+  it "raises for a Scope the Authz policy doesn't define, instead of returning everything" do
+    unscoped = described_class.for(Class.new(Authz::ApplicationPolicy) { def show? = true })
+
+    expect { unscoped::Scope.new(user, Event.all).resolve }.to raise_error(ActionPolicy::UnknownScopeType)
+  end
+
   it "resolves Pundit's Scope with the Authz relation scope" do
     event
 

@@ -74,6 +74,30 @@ RSpec.describe Authz::ApplicationPolicy do
     end
   end
 
+  describe "looking up other policies" do
+    it "never falls back to the Pundit policy of a namespaced model" do
+      expect(defined?(Reimbursement::ReportPolicy)).to be_truthy
+      policy = policy_class.new(nil, user: nil)
+
+      [build(:reimbursement_report), Reimbursement::Report, Reimbursement::Report.all, :"reimbursement/report"].each do |target|
+        expect { policy.policy_for(record: target) }.to raise_error(ActionPolicy::NotFound)
+      end
+    end
+
+    it "hands the user and the token on to the other policy" do
+      asks_about_event = policy_class { def show? = allowed_to?(:update?, record.event) }
+      stub_const("Authz::EventPolicy", Class.new(described_class) { def update? = staff?(:write) })
+      admin = create(:user, :make_admin)
+      position = build(:organizer_position)
+      api = ->(scopes) { Authz::ApiAccess.new(token: create(:api_token, user: admin, scopes:), resource: nil) }
+
+      expect(asks_about_event.new(position, user: admin).apply(:show?)).to be(true)
+      expect(asks_about_event.new(position, user: admin, api: api.call("admin:read")).apply(:show?)).to be(false)
+      expect(asks_about_event.new(position, user: admin, api: api.call("admin:write")).apply(:show?)).to be(true)
+      expect(asks_about_event.new(position, user: nil, api: api.call("admin:write")).apply(:show?)).to be(false)
+    end
+  end
+
   describe "staff and roles" do
     let(:event) { create(:event) }
     let(:klass) do
@@ -117,8 +141,65 @@ RSpec.describe Authz::ApplicationPolicy do
       end
     end
 
+    it "can't be asked for a staff level or a role as a rule" do
+      policy = klass.new(event, user: create(:user, :make_admin))
+
+      %i[staff? reader? member? manager?].each do |helper|
+        expect { policy.apply(helper) }.to raise_error(ActionPolicy::UnknownRule)
+      end
+    end
+
+    it "refuses an unknown staff level" do
+      asks = policy_class { def show? = staff?(:admin) }
+
+      expect { asks.new(event, user: create(:user, :make_admin)).apply(:show?) }.to raise_error(ArgumentError, /admin/)
+    end
+
+    context "for a record with no org" do
+      let(:klass) do
+        policy_class do
+          def membership_event = nil
+          %i[reader member manager].each { |role| define_method(:"#{role}_role?") { send(:"#{role}?") } }
+        end
+      end
+
+      it "gives roles to admins only" do
+        organizer = create(:organizer_position, role: :manager).user
+        answers = ->(user) { %i[reader_role? member_role? manager_role?].map { klass.new(nil, user:).apply(it) } }
+
+        expect(answers.call(organizer)).to all(be(false))
+        expect(answers.call(create(:user, :make_auditor))).to all(be(false))
+        expect(answers.call(nil)).to all(be(false))
+        expect(answers.call(create(:user, :make_admin))).to all(be(true))
+      end
+    end
+
     context "in the v4 API" do
       let(:admin) { create(:user, :make_admin) }
+
+      it "gives a signed-out request nothing, whatever the token says" do
+        expect(answers(nil, api: api("admin:read admin:write")).values).to all(be(false))
+      end
+
+      it "never lets a scope stand in for the role" do
+        organizer = create(:organizer_position, event:, role: :reader).user
+
+        expect(answers(organizer, api: api("admin:read admin:write"))).to eq(staff_read?: false, staff_write?: false, reader_role?: true, member_role?: false, manager_role?: false)
+        expect(answers(create(:user, :make_auditor), api: api("admin:read admin:write"))).to eq(staff_read?: true, staff_write?: false, reader_role?: false, member_role?: false, manager_role?: false)
+      end
+
+      # Defensive: v4 answers 401 before a policy runs without a token.
+      it "gives nothing for a token that is missing" do
+        expect(answers(admin, api: Authz::ApiAccess.new(token: nil, resource: "cards")).values).to all(be(false))
+      end
+
+      it "matches whole scope names only" do
+        token = create(:api_token, scopes: "admin:readonly admin:cards:readwrite xadmin:write")
+
+        %w[read write].each do |level|
+          expect(Authz::ApiAccess.new(token:, resource: "cards").admin_scope?(level)).to be(false)
+        end
+      end
 
       it "needs a token scope for staff access, like ApiAdminContext" do
         expect(answers(admin, api: api(""))).to eq(staff_read?: false, staff_write?: false, reader_role?: false, member_role?: false, manager_role?: false)
