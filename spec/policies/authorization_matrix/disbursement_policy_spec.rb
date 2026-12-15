@@ -15,6 +15,17 @@ RSpec.describe DisbursementPolicy, type: :policy do
                             v4: %i[manager parent_manager]
     end
 
+    # Moving money needs admin:write in v4; admin:read lets staff look, not send.
+    describe "create? with an admin:write token" do
+      rule_matrix :create?, record: from_org, v4_scopes: "read write admin:write",
+                            v4: %i[manager parent_manager admin admin_pretending]
+    end
+
+    describe "create? with an admin:read token" do
+      rule_matrix :create?, record: from_org, v4_scopes: "read write admin:read",
+                            v4: %i[manager parent_manager]
+    end
+
     describe "new?" do
       rule_matrix :new?, record: from_org,
                          web: %i[reader member manager parent_reader parent_member parent_manager auditor admin],
