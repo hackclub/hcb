@@ -112,13 +112,26 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(page.at_css(".mk-ais__head a[href='mailto:aisafety@hackclub.com']")).to be_present
       expect(page.at_css(".ais-ledger table")).to be_present
       expect(page.at_css(".ais-ledger th.ais-ledger__date")).to be_present
-      expect(page.at_css(".ais-ledger").text).to include("Meridian Eval Lab", "$384,210.00", "$115,790.00", "LAMBDA LABS", "UK EOR Payroll")
+      expect(page.at_css(".ais-ledger .statset")).to be_present
+      expect(page.css(".ais-ledger tr.transaction").size).to eq(12)
+      expect(page.css(".ais-ledger tr.transaction--positive").size).to eq(1)
+      expect(page.css(".ais-ledger tr.transaction--negative").size).to eq(11)
+      expect(page.css(".ais-ledger template[data-ais-ledger-template]").size).to eq(12)
+      expect(page.at_css("dialog#ais_ledger_popover.modal--popover")).to be_present
+      expect(page.at_css(".ais-ledger").text).to include("Meridian Eval Lab", "$384,210.00", "$500,000.00", "$115,790.00", "LAMBDA LABS", "UK EOR Payroll")
       reply = page.at_css(".mk-ais__head .mk-ais__reply")
       expect(reply.at_css("a[href='mailto:aisafety@hackclub.com']")).to be_present
       expect(reply.text).to include("Melanie, Paul, or Gary will reply within one business day.")
       expect(reply.css("img").size).to eq(3)
       expect(page.at_css(".mk-ais-ask")).to be_nil
       expect(response.body).not_to include("PayPal")
+    end
+
+    it "marks the example ledger read-only on the grantmaker guide" do
+      get ai_safety_grantmakers_path
+
+      expect(page.at_css(".ais-ledger .ais-ledger__mode-badge").text.squish).to eq("Read-only access")
+      expect(page.at_css("dialog#ais_ledger_popover.modal--popover")).to be_present
     end
 
     # Share cards use the 1200x630 AI safety image, built from the configured host like the canonical URL.
@@ -198,10 +211,16 @@ RSpec.describe "AI safety landing page", type: :request do
       expect(page.at_css(".marketing-nav__links a:first-child")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.at_css("#oversight .ais-crosslink a")["href"]).to eq("/for/ai-safety?ref=newsletter_1")
       expect(page.at_css(".ais-packet").text).to include("Form W-9", "Audited financial statements")
-      expect(page.css(".ais-packet li a").size).to eq(5)
-      expect(page.css(".ais-packet li a").map { |a| a["href"] }).to all(eq(packet_href))
-      expect(page.css(".ais-packet li a").map { |a| a["data-action"] }).to all(eq("click->diligence-modal#open"))
-      expect(page.css(".ais-packet li a").map { |a| a["aria-label"] }).to all(start_with("Request due-diligence packet"))
+      packet_links = page.css(".ais-packet li a")
+      expect(packet_links.size).to eq(5)
+      form_990_link = packet_links.find { |a| a.text.squish == "Recent Form 990s" }
+      expect(form_990_link["href"]).to eq("https://projects.propublica.org/nonprofits/organizations/812908499")
+      expect(form_990_link["data-action"]).to be_nil
+      modal_links = packet_links - [form_990_link]
+      expect(modal_links.size).to eq(4)
+      expect(modal_links.map { |a| a["href"] }).to all(eq(packet_href))
+      expect(modal_links.map { |a| a["data-action"] }).to all(eq("click->diligence-modal#open"))
+      expect(modal_links.map { |a| a["aria-label"] }).to all(start_with("Request due-diligence packet"))
       expect(page.at_css(".ais-hero .ais-button")["href"]).to eq(packet_href)
       expect(page.at_css(".ais-hero .ais-button")["data-action"]).to eq("click->diligence-modal#open")
       modal = page.at_css("dialog.ais-modal")

@@ -120,10 +120,17 @@
               <ul>
                 <% diligence_docs.each do |document| %>
                   <li>
-                    <a href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger" aria-label="Request due-diligence packet (includes <%= document %>)">
-                      <%= inline_icon "docs", size: 24 %>
-                      <span><%= document %></span>
-                    </a>
+                    <% if document == "Recent Form 990s" %>
+                      <a href="https://projects.propublica.org/nonprofits/organizations/812908499" target="_blank" rel="noopener" aria-label="Recent Form 990s on ProPublica">
+                        <%= inline_icon "docs", size: 24 %>
+                        <span><%= document %></span>
+                      </a>
+                    <% else %>
+                      <a href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger" aria-label="Request due-diligence packet (includes <%= document %>)">
+                        <%= inline_icon "docs", size: 24 %>
+                        <span><%= document %></span>
+                      </a>
+                    <% end %>
                   </li>
                 <% end %>
               </ul>

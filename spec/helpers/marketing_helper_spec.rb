@@ -79,7 +79,7 @@ RSpec.describe MarketingHelper, type: :helper do
         text = faq[:q] + faq[:a]
         expect(text).not_to match(/[<>]/), "#{faq[:id]} has HTML"
         expect(text).not_to include("\u2014", "!")
-        expect(faq[:a]).to match(/\A(Yes|No|Not|Usually|Within|\d)/), "#{faq[:id]} doesn't open with a direct answer"
+        expect(faq[:a]).to match(/\A(Yes|No|Not|Usually|Within|HCB takes \d|\d)/), "#{faq[:id]} doesn't open with a direct answer"
       end
       expect(faqs.find { |f| f[:id] == "teenagers" }[:a]).to include("8,200+")
     end

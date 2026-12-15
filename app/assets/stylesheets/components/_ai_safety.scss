@@ -751,117 +751,392 @@
     padding: 20px 0;
   }
 }
+// Interactive UI clone of HCB's real ledger and slide-over transaction popover.
+// Resets marketing page typography/colors back to HCB's real app chrome and
+// mirrors app/assets/stylesheets/_dark.scss under prefers-color-scheme: dark
+// (marketing.html.erb sets html[data-dark="false"]).
 .ais-ledger {
   margin: 32px 0 0;
-  &__frame {
+
+  &__shell {
+    font-family: $font-family;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    letter-spacing: normal;
+    color: $black;
+    background-color: $snow;
     border: 1px solid var(--edge);
     border-radius: 12px;
-    background: var(--sheet);
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.04),
+      0 8px 24px -12px rgba(0, 0, 0, 0.08);
     overflow: hidden;
-  }
-  &__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px 24px;
-    padding: 20px;
-    border-bottom: 1px solid var(--edge);
-  }
-  &__org {
-    margin: 0;
-    color: var(--ink);
-    font-weight: 650;
-  }
-  &__sub {
-    margin: 4px 0 0;
-    font-size: var(--small);
-  }
-  &__totals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 24px;
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-    dt {
-      font-size: 0.75rem;
-      color: var(--copy);
-      font-weight: 500;
+
+    :where(h2, h3, label, input, textarea, button) {
+      font-family: $font-family;
     }
-    dd {
-      margin: 0;
-      font-size: var(--text);
-      font-weight: 650;
-      color: var(--ink);
+
+    p {
+      color: inherit;
     }
   }
-  &__table-wrap {
-    overflow-x: auto;
-  }
-  &__table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--small);
-    font-variant-numeric: tabular-nums;
-    th,
-    td {
-      padding: 10px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--edge);
-      vertical-align: middle;
-    }
-    th {
-      font-size: 0.75rem;
-      font-weight: 550;
-      color: var(--copy);
-      background: var(--quiet);
-    }
-    tbody tr:last-child td {
-      border-bottom: 0;
-    }
-    td.ais-ledger__desc {
-      white-space: normal;
-      color: var(--ink);
-      font-weight: 500;
-    }
-    th.ais-ledger__num,
-    td.ais-ledger__num {
-      text-align: right;
-      white-space: nowrap;
-    }
-  }
-  &__date {
-    color: var(--copy);
-    white-space: nowrap;
-  }
-  &__cell {
+
+  &__topbar {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    background-color: $white;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
   }
-  &__icon {
-    flex: none;
-    color: var(--copy);
+
+  &__logo {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background-color: $red;
+    color: $white;
+    flex-shrink: 0;
+
+    svg {
+      fill: currentColor;
+    }
   }
-  &__amount {
+
+  &__slash {
+    font-size: 1.125rem;
+    line-height: 1;
+    opacity: 0.35;
+    user-select: none;
+  }
+
+  &__org {
+    font-size: 0.9375rem;
     font-weight: 600;
-    color: var(--ink);
+    letter-spacing: -0.015em;
+    color: $black;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  &__bal {
-    color: var(--copy);
+
+  &__hint {
+    font-size: 0.75rem;
+    color: $muted-text;
+    white-space: nowrap;
   }
-  &__credit {
-    background: color-mix(in srgb, #16a34a 7%, var(--sheet));
-    .ais-ledger__amount {
-      color: #15803d;
-      @media (prefers-color-scheme: dark) {
-        color: #4ade80;
+
+  &__mode-badge {
+    flex-shrink: 0;
+  }
+
+  &__body {
+    padding: 18px 20px 20px;
+  }
+
+  &__heading {
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin: 0 0 12px;
+    color: $black;
+  }
+
+  .statset.ais-ledger__statset {
+    margin-bottom: 12px;
+    padding: 0.875rem 1rem;
+    background-color: $white;
+
+    @media (min-width: 560px) {
+      flex-direction: row;
+
+      .stat {
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 0;
+        width: auto !important;
+      }
+
+      .stat__label {
+        white-space: nowrap;
+        text-align: center;
+      }
+    }
+
+    .stat__label {
+      font-size: 0.8125rem;
+    }
+
+    .stat__value {
+      font-size: clamp(1.25rem, 2.1vw, 1.75rem);
+      margin-top: 2px;
+    }
+  }
+
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  &__search {
+    flex: 1 1 auto;
+    min-width: 0;
+    background-color: $white;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+
+    input {
+      min-height: 0;
+      height: 100%;
+      font-size: 0.875rem;
+      color: $black;
+
+      &::placeholder {
+        color: $muted;
+      }
+
+      &:focus-visible {
+        outline: 0;
       }
     }
   }
+
+  &__search-clear {
+    margin-right: -4px;
+  }
+
+  &__menu-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  &__tool-btn {
+    color: darken($muted, 20%);
+  }
+
+  &__menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 30;
+    min-width: 196px;
+    padding: 6px;
+    border-radius: 10px;
+    background-color: $white;
+    box-shadow: var(--shadow-menu);
+    border: 0.5px solid rgba(0, 0, 0, 0.1);
+
+    &--filter:not([hidden]) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      min-width: 310px;
+      padding: 8px;
+    }
+
+    .menu__action {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 0;
+      background: transparent;
+      color: $black;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover {
+        background-color: $snow-dark;
+      }
+
+      &.menu__action--active {
+        background-color: rgba($blue, 0.14);
+        color: darken($blue, 14%);
+        font-weight: 600;
+      }
+    }
+  }
+
+  &__menu-section {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__menu-label {
+    padding: 4px 10px 2px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: $muted;
+  }
+
+  &__chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  &__chip-clear {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  &__table-wrap {
+    max-width: none;
+    background-color: $white;
+    border: 0.5px solid var(--table-border);
+    border-radius: 8px;
+
+    table {
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th {
+      font-size: 0.8125rem;
+      color: $muted;
+      font-weight: 500;
+      padding: 0.375rem 0.5rem;
+      background-color: rgba(0, 0, 0, 0.01);
+
+      &:first-child {
+        padding-left: 0.875rem;
+      }
+    }
+
+    td {
+      padding: 0.5rem;
+      vertical-align: middle;
+      color: $black;
+
+      &:first-child {
+        padding-left: 0.875rem;
+      }
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  &__row {
+    cursor: pointer;
+
+    .transaction__icon {
+      padding-left: 0.875rem;
+      padding-right: 0.375rem;
+      width: 1%;
+    }
+
+    &:hover .ais-ledger__memo-btn {
+      text-decoration: underline;
+    }
+
+    &.transaction--negative:hover {
+      background-color: rgba($red, 0.175);
+    }
+
+    &.transaction--positive:hover {
+      background-color: rgba($green, 0.2);
+    }
+  }
+
+  &__memo-btn {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: inline-block;
+    vertical-align: top;
+
+    &:focus-visible {
+      outline: 2px solid $blue;
+      outline-offset: 2px;
+      border-radius: 3px;
+    }
+  }
+
+  &__mobile-sub {
+    margin-top: 2px;
+    color: $muted-text;
+  }
+
+  &__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    color: $white;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+    user-select: none;
+
+    &--sm {
+      width: 22px;
+      height: 22px;
+      font-size: 0.625rem;
+      margin-right: 0.4rem;
+    }
+  }
+
+  &__empty {
+    margin-top: 8px;
+
+    p {
+      font-size: 0.9375rem;
+    }
+  }
+
+  &__empty-reset {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: $blue;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+    margin-left: 6px;
+  }
+
   &__caption {
     margin-top: 10px;
     display: flex;
@@ -871,10 +1146,378 @@
     gap: 8px 16px;
     font-size: var(--small);
     color: var(--copy);
+
     svg {
       display: inline-block;
       vertical-align: middle;
     }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &__shell {
+      color: $smoke;
+      background-color: $dark;
+      --table-border: rgba(255, 255, 255, 0.125);
+      --shadow-border: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
+      --shadow-border-sm: var(--shadow-border), var(--shadow-sm);
+    }
+
+    &__topbar {
+      background-color: $darker;
+      border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+
+    &__org,
+    &__heading {
+      color: $smoke;
+    }
+
+    &__hint,
+    &__mobile-sub {
+      color: $muted;
+    }
+
+    .statset.ais-ledger__statset {
+      background-color: $darker;
+      color: $smoke;
+    }
+
+    &__search {
+      background-color: $darkless;
+      border-color: rgba(255, 255, 255, 0.12);
+
+      input {
+        color: $white;
+      }
+    }
+
+    &__tool-btn {
+      color: $smoke;
+    }
+
+    &__menu {
+      background-color: $darkless;
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow:
+        -2px -4px 8px rgba(0, 0, 0, 0.2),
+        4px 8px 16px rgba(0, 0, 0, 0.35);
+
+      .menu__action {
+        color: $smoke;
+
+        &:hover {
+          background-color: $dark;
+        }
+
+        &.menu__action--active {
+          background-color: rgba($blue, 0.22);
+          color: lighten($blue, 20%);
+        }
+      }
+    }
+
+    &__table-wrap {
+      background-color: $dark;
+      border-color: rgba(255, 255, 255, 0.125);
+
+      th {
+        color: $muted;
+        background-color: rgba(255, 255, 255, 0.02);
+      }
+
+      td {
+        color: $smoke;
+      }
+
+      tr {
+        border-color: rgba(255, 255, 255, 0.125);
+      }
+    }
+
+    &__row {
+      &.transaction--positive {
+        background-color: rgba($green, 0.25);
+
+        &:hover {
+          background-color: rgba($green, 0.32);
+        }
+      }
+
+      &.transaction--negative {
+        background-color: rgba(map-get($palette, error), 0.25);
+
+        &:hover {
+          background-color: rgba(map-get($palette, error), 0.34);
+        }
+      }
+
+      .list-badge {
+        background-color: rgba(0, 0, 0, 0.15);
+        border-color: rgba(255, 255, 255, 0.14);
+        color: $muted;
+      }
+    }
+  }
+}
+
+// Slide-over transaction popover (lifted directly under <body> by app/javascript/modal.js).
+.marketing:has(.mk-ais) .ais-ledger-popover {
+  font-family: $font-family;
+  font-size: 1rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+  color: $black;
+  background-color: $snow;
+
+  header {
+    background-color: $snow;
+    border-bottom: 0.5px solid rgba(48, 48, 48, 0.125);
+  }
+
+  :is(a, button, summary, input, textarea):focus-visible {
+    outline: 2px solid $blue;
+    outline-offset: 2px;
+  }
+
+  .h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: $black;
+  }
+
+  .hcb-code--heading {
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    color: $black;
+  }
+
+  .section-title {
+    margin: 1.75rem 0 0.875rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: $black;
+  }
+
+  .ledger-item {
+    background-color: $white;
+    color: $black;
+  }
+
+  .ledger-item--details strong {
+    font-size: 0.75rem;
+  }
+
+  .ledger-item--info p {
+    color: $black;
+    margin-top: 0;
+  }
+
+  .mention {
+    color: $slate;
+  }
+
+  .ais-ledger__no-comments {
+    font-size: 1rem;
+    color: $muted-text;
+    border-color: rgba(0, 0, 0, 0.1);
+  }
+
+  .ais-receipt-sheet {
+    padding: 14px 16px;
+    background-color: $white;
+    color: $black;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+
+    &__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    &__vendor {
+      font-weight: 700;
+      font-size: 0.8125rem;
+      color: $black;
+    }
+
+    &__paid {
+      font-size: 0.625rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: rgba($green, 0.16);
+      color: $green-dark;
+    }
+
+    &__inv {
+      font-family: $mono;
+      font-size: 0.6875rem;
+      color: $muted-text;
+    }
+
+    &__bill {
+      font-size: 0.6875rem;
+      color: $muted-text;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(0, 0, 0, 0.12);
+    }
+
+    &__line,
+    &__total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &__line {
+      color: $slate;
+    }
+
+    &__total {
+      padding-top: 8px;
+      border-top: 1px solid rgba(0, 0, 0, 0.1);
+      font-size: 0.8125rem;
+      color: $black;
+
+      strong {
+        font-weight: 700;
+      }
+    }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    color: $smoke;
+    background-color: $dark;
+    --table-border: rgba(255, 255, 255, 0.125);
+    --shadow-border: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
+
+    header {
+      background-color: $darkless;
+      border-bottom-color: rgba(255, 255, 255, 0.125);
+    }
+
+    .h1,
+    .hcb-code--heading,
+    .section-title {
+      color: $smoke;
+    }
+
+    .modal__close {
+      color: $muted;
+    }
+
+    .ledger-item,
+    .card {
+      background-color: $darkless;
+      color: $smoke;
+      border-color: rgba(255, 255, 255, 0.125);
+    }
+
+    .ledger-item--details {
+      background-color: rgba(50, 50, 55, 0.5);
+      border-color: rgba(255, 255, 255, 0.125);
+
+      > div:not(:last-child) {
+        border-right-color: rgba(255, 255, 255, 0.125);
+      }
+
+      strong {
+        color: $muted;
+      }
+    }
+
+    .ledger-item--info {
+      p,
+      div {
+        color: $smoke;
+        border-color: rgba(255, 255, 255, 0.125);
+      }
+
+      strong {
+        color: $muted;
+      }
+    }
+
+    .mention {
+      color: $smoke;
+    }
+
+    .secondary {
+      color: $muted;
+    }
+
+    .card__banner {
+      border-color: rgba(255, 255, 255, 0.125);
+    }
+
+    .card__darker {
+      background-color: lighten($darkless, 5%);
+      color: $smoke;
+    }
+
+    .badge.bg-success {
+      color: $green;
+    }
+
+    .badge.tx-tag {
+      color: $smoke;
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .receipt.receipt--card {
+      --paper: #{$darkless};
+      color: $smoke;
+    }
+
+    .ais-receipt-sheet {
+      background-color: #1c1c22;
+      color: $smoke;
+
+      &__vendor,
+      &__total {
+        color: $smoke;
+      }
+
+      &__paid {
+        color: $green;
+      }
+
+      &__inv,
+      &__bill,
+      &__line {
+        color: $muted;
+      }
+
+      &__bill,
+      &__total {
+        border-color: rgba(255, 255, 255, 0.12);
+      }
+    }
+
+    .ais-ledger__no-comments {
+      color: $muted;
+      border-color: rgba(255, 255, 255, 0.125);
+    }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .marketing:has(.mk-ais) .modal-backdrop {
+    background-color: $backdrop-dark;
   }
 }
 .ais-links {
@@ -1139,16 +1782,17 @@
     padding: 20px;
   }
   .ais-ledger {
-    &__header {
-      padding: 16px;
+    &__topbar {
+      padding: 10px 14px;
     }
-    &__bal,
-    &__date {
+    &__hint {
       display: none;
     }
-    &__table th,
-    &__table td {
-      padding: 10px 12px;
+    &__body {
+      padding: 14px;
+    }
+    &__menu--filter {
+      min-width: min(290px, calc(100vw - 48px));
     }
   }
   .ais-rows article {

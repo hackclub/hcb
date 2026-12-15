@@ -560,7 +560,7 @@ module MarketingHelper
         topic: "Getting started",
         id: "how-fast",
         q: "How fast can we get set up?",
-        a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. When funds arrive depends on your funder's schedule; US and UK payroll onboarding takes additional time."
+        a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. When funds arrive depends on your funder's schedule. US and UK payroll onboarding takes additional time."
       },
       {
         topic: "Getting started",
@@ -584,7 +584,7 @@ module MarketingHelper
         topic: "Hiring, payroll, and costs",
         id: "pay-outside-us",
         q: "Can we hire or pay researchers outside the US?",
-        a: "Yes. US staff are hired on W-2 payroll with benefits, and UK staff can be hired through our employer-of-record partner with local payroll, tax, and pension. Elsewhere we pay contractors and fellows in local currency, screened against US OFAC sanctions lists; full employment outside the US and UK and visa sponsorship are not offered yet."
+        a: "Yes. US staff are hired on W-2 payroll with benefits, and UK staff can be hired through our employer-of-record partner with local payroll, tax, and pension. Elsewhere we pay contractors and fellows in local currency, screened against US OFAC sanctions lists. Full employment outside the US and UK and visa sponsorship are not offered yet."
       },
       {
         topic: "Hiring, payroll, and costs",
@@ -706,7 +706,7 @@ module MarketingHelper
         topic: "Programs, fees, and track record",
         id: "how-fast",
         q: "How quickly can a grantee get set up?",
-        a: "Within days. We reply within one business day, review the project for charitable eligibility, and sign sponsorship and grant terms. Spending starts once grant funds arrive; US and UK payroll onboarding takes additional time."
+        a: "Within days. We reply within one business day, review the project for charitable eligibility, and sign sponsorship and grant terms. Spending starts once grant funds arrive. US and UK payroll onboarding takes additional time."
       },
       {
         topic: "Programs, fees, and track record",
@@ -721,5 +721,443 @@ module MarketingHelper
         a: "Yes. Hack Club built HCB for teen hackathons in 2018, and today the open-source platform supports #{organizations} led by adults and students, including AI safety research, policy, and event teams since 2023. Every project runs under the same audited 501(c)(3)."
       }
     ]
+  end
+
+  # Example ledger entries for Meridian Eval Lab on /for/ai-safety and /for/ai-safety/grantmakers.
+  # Matches public/brand/ai-safety-hero-ledger.png cent-for-cent using integer cents, with full
+  # transaction popover details (metadata, tags, receipts, and comments) modeled on HCB's live UI.
+  def ai_safety_example_ledger
+    people = {
+      ak: { initials: "AK", name: "Ananya Krishnan", first_name: "Ananya", color: "#2c90d9" },
+      ms: { initials: "MS", name: "Maya Sato", first_name: "Maya", color: "#4cb0e6" },
+      dl: { initials: "DL", name: "David Lin", first_name: "David", color: "#9832cc" },
+      jr: { initials: "JR", name: "Jamie Ross", first_name: "Jamie", color: "#e33750" }
+    }
+
+    chronological = [
+      {
+        id: "grant-arf",
+        iso_date: "2026-10-27",
+        date: "Oct 27, 2026",
+        description: "Grant · Alignment Research Fund",
+        icon: "cash",
+        type_key: "grant",
+        humanized_type: "Incoming grant",
+        popover_title: "Incoming wire for $500,000.00",
+        cents: 50_000_000,
+        tags: ["Grants"],
+        status_badge: { label: "Cleared", tone: "success" },
+        details: [
+          { label: "Date", value: "Oct 27, 2026" },
+          { label: "Type", value: "Incoming wire" },
+          { label: "Funder", value: "Alignment Research Fund" }
+        ],
+        info: [
+          { label: "Source", value: "Alignment Research Fund" },
+          { label: "Program", value: "Meridian Eval Lab (restricted fund)" },
+          { label: "Grant purpose", value: "Frontier model safety evaluations and open-source benchmark suite" },
+          { label: "Amount", value: "+$500,000.00" },
+          { label: "Status", value: "Cleared and restricted to Meridian Eval Lab" }
+        ],
+        comments: [
+          {
+            author: people[:ak],
+            when: "Oct 27, 2026",
+            body: "Year 1 general research grant received from Alignment Research Fund. Budget covers compute, US and UK staff payroll, and the Berkeley safety workshop."
+          }
+        ]
+      },
+      {
+        id: "fee-7pct",
+        iso_date: "2026-10-30",
+        date: "Oct 30, 2026",
+        description: "Fiscal sponsorship fee (7%)",
+        icon: "bank-icon",
+        type_key: "fiscal_sponsorship_fee",
+        humanized_type: "Fiscal sponsorship fee",
+        popover_title: "Fiscal sponsorship fee of $35,000.00",
+        cents: -3_500_000,
+        tags: [],
+        details: [
+          { label: "Date", value: "Oct 30, 2026" },
+          { label: "Type", value: "Fee" }
+        ],
+        fee_banner: "HCB is charging 7% of revenue."
+      },
+      {
+        id: "github-ent",
+        iso_date: "2026-11-02",
+        date: "Nov 2, 2026",
+        description: "GITHUB ENTERPRISE",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $420.00",
+        cents: -42_000,
+        author: people[:ak],
+        merchant: "GitHub",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["Software"],
+        receipts: [
+          {
+            filename: "github-enterprise-nov-2026.pdf",
+            size: "84 KB",
+            uploaded_date: "Nov 2",
+            vendor: "GitHub, Inc.",
+            invoice_no: "INV-2026-1102",
+            line_item: "Enterprise Cloud (20 seats)",
+            total: "$420.00"
+          }
+        ]
+      },
+      {
+        id: "reimb-neurips",
+        iso_date: "2026-11-04",
+        date: "Nov 4, 2026",
+        description: "Reimbursement · NeurIPS Safety Travel",
+        icon: "reimbursement",
+        type_key: "reimbursement",
+        humanized_type: "Reimbursement",
+        popover_title: "Reimbursement for $1,920.00",
+        cents: -192_000,
+        author: people[:ms],
+        tags: ["Travel"],
+        details: [
+          { label: "Date", value: "Nov 4, 2026" },
+          { label: "Type", value: "Reimbursed expense" },
+          { label: "Payee", value: "Maya Sato", author: people[:ms] }
+        ],
+        info: [
+          { label: "Associated report", value: "NeurIPS Safety Workshop Travel" },
+          { label: "Description", value: "Economy airfare and 4 nights lodging for the Mechanistic Interpretability workshop" },
+          { label: "Payout method", value: "ACH direct deposit" }
+        ],
+        receipts: [
+          {
+            filename: "neurips-travel-receipts.pdf",
+            size: "312 KB",
+            uploaded_date: "Nov 4",
+            vendor: "Travel Expense Packet",
+            invoice_no: "RPT-0419",
+            line_item: "SFO-YVR round-trip + hotel (4 nights)",
+            total: "$1,920.00"
+          }
+        ]
+      },
+      {
+        id: "ach-berkeley",
+        iso_date: "2026-11-06",
+        date: "Nov 6, 2026",
+        description: "ACH to Berkeley Workshop Venue",
+        icon: "payment-transfer",
+        type_key: "ach_transfer",
+        humanized_type: "Outgoing ACH",
+        popover_title: "Outgoing ACH for $4,800.00",
+        cents: -480_000,
+        author: people[:jr],
+        recipient: "Berkeley Workshop Venue",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Events"],
+        details: [
+          { label: "Sent by", value: "Jamie Ross", author: people[:jr] },
+          { label: "Sent at", value: "Nov 6, 2026 · 11:20 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "Berkeley Conference Center LLC" },
+          { label: "Payment purpose", value: "2-day venue rental and AV setup for Red-Teaming Workshop" },
+          { label: "Bank name", value: "First Republic / JPMorgan Chase" },
+          { label: "Amount", value: "$4,800.00" },
+          { label: "Status", value: "Deposited" }
+        ],
+        receipts: [
+          {
+            filename: "berkeley-venue-invoice-402.pdf",
+            size: "196 KB",
+            uploaded_date: "Nov 6",
+            vendor: "Berkeley Conference Center",
+            invoice_no: "BCC-0402",
+            line_item: "Main Hall + AV (Nov 15-16)",
+            total: "$4,800.00"
+          }
+        ]
+      },
+      {
+        id: "aws-bedrock",
+        iso_date: "2026-11-10",
+        date: "Nov 10, 2026",
+        description: "AWS · BEDROCK + EC2",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $7,880.00",
+        cents: -788_000,
+        author: people[:dl],
+        merchant: "Amazon Web Services",
+        merchant_country: "US",
+        card_last_four: "9104",
+        charge_method: "Online",
+        settled_after: "2 days",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "aws-statement-nov-2026.pdf",
+            size: "228 KB",
+            uploaded_date: "Nov 10",
+            vendor: "Amazon Web Services, Inc.",
+            invoice_no: "AWS-1940281",
+            line_item: "EC2 p4d + Bedrock eval inference",
+            total: "$7,880.00"
+          }
+        ]
+      },
+      {
+        id: "runpod-gpu",
+        iso_date: "2026-11-12",
+        date: "Nov 12, 2026",
+        description: "RUNPOD GPU COMPUTE",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $4,650.00",
+        cents: -465_000,
+        author: people[:ak],
+        merchant: "RunPod",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "runpod-receipt-7731.pdf",
+            size: "112 KB",
+            uploaded_date: "Nov 12",
+            vendor: "RunPod, Inc.",
+            invoice_no: "RP-2026-7731",
+            line_item: "On-demand A100/H100 pods",
+            total: "$4,650.00"
+          }
+        ]
+      },
+      {
+        id: "openai-api",
+        iso_date: "2026-11-14",
+        date: "Nov 14, 2026",
+        description: "OPENAI API",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $2,180.00",
+        cents: -218_000,
+        author: people[:ms],
+        merchant: "OpenAI",
+        merchant_country: "US",
+        card_last_four: "3317",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["API", "Compute"],
+        receipts: [
+          {
+            filename: "openai-api-inv-5591.pdf",
+            size: "95 KB",
+            uploaded_date: "Nov 14",
+            vendor: "OpenAI, LLC",
+            invoice_no: "OAI-5591-26",
+            line_item: "API evaluation token usage",
+            total: "$2,180.00"
+          }
+        ]
+      },
+      {
+        id: "wise-uk-eor",
+        iso_date: "2026-11-18",
+        date: "Nov 18, 2026",
+        description: "UK EOR Payroll · London Team",
+        icon: "wise",
+        type_key: "wise_transfer",
+        humanized_type: "Wise transfer",
+        popover_title: "Wise transfer for $14,800.00",
+        cents: -1_480_000,
+        author: people[:jr],
+        recipient: "UK EOR Payroll · London Team",
+        foreign_amount: "£11,680.00",
+        foreign_currency: "GBP",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Payroll"],
+        details: [
+          { label: "Sent by", value: "Jamie Ross", author: people[:jr] },
+          { label: "Sent at", value: "Nov 18, 2026 · 6:40 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "UK Employer of Record Partner Ltd" },
+          { label: "Recipient country", value: "United Kingdom" },
+          { label: "Payment purpose", value: "November UK staff payroll, PAYE tax, and pension (2 researchers)" },
+          { label: "Amount (GBP)", value: "£11,680.00" },
+          { label: "Settled amount (USD)", value: "$14,800.00" }
+        ],
+        receipts: [
+          {
+            filename: "uk-eor-payroll-nov-2026.pdf",
+            size: "174 KB",
+            uploaded_date: "Nov 18",
+            vendor: "UK EOR Partner Ltd",
+            invoice_no: "EOR-UK-1126",
+            line_item: "Nov payroll + PAYE + NI (2 staff)",
+            total: "£11,680.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:jr],
+            when: "Nov 18, 2026",
+            body: "November payroll run for the two London-based eval engineers, including employer National Insurance and statutory pension."
+          }
+        ]
+      },
+      {
+        id: "ach-gusto-payroll",
+        iso_date: "2026-11-20",
+        date: "Nov 20, 2026",
+        description: "US Payroll · Biweekly (Gusto)",
+        icon: "payment-transfer",
+        type_key: "ach_transfer",
+        humanized_type: "Outgoing ACH",
+        popover_title: "Outgoing ACH for $28,500.00",
+        cents: -2_850_000,
+        author: people[:dl],
+        recipient: "US Payroll · Biweekly (Gusto)",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Payroll"],
+        details: [
+          { label: "Sent by", value: "David Lin", author: people[:dl] },
+          { label: "Sent at", value: "Nov 20, 2026 · 9:14 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "Gusto Payroll (The Hack Foundation)" },
+          { label: "Payment purpose", value: "Biweekly W-2 salaries, employer payroll taxes, and health benefits" },
+          { label: "Bank name", value: "Column N.A." },
+          { label: "Amount", value: "$28,500.00" },
+          { label: "Status", value: "Deposited" }
+        ],
+        receipts: [
+          {
+            filename: "gusto-payroll-register-nov20.pdf",
+            size: "248 KB",
+            uploaded_date: "Nov 20",
+            vendor: "Gusto Payroll",
+            invoice_no: "PR-2026-23",
+            line_item: "Biweekly W-2 payroll + benefits",
+            total: "$28,500.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:dl],
+            when: "Nov 20, 2026",
+            body: "Covers 3 US full-time researchers for pay period Nov 6 to Nov 19, including payroll taxes and medical benefits."
+          }
+        ]
+      },
+      {
+        id: "anthropic-api",
+        iso_date: "2026-11-21",
+        date: "Nov 21, 2026",
+        description: "ANTHROPIC API",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $3,240.00",
+        cents: -324_000,
+        author: people[:ms],
+        merchant: "Anthropic",
+        merchant_country: "US",
+        card_last_four: "3317",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["API", "Compute"],
+        receipts: [
+          {
+            filename: "anthropic-api-nov-2026.pdf",
+            size: "98 KB",
+            uploaded_date: "Nov 21",
+            vendor: "Anthropic, PBC",
+            invoice_no: "ANT-8824-11",
+            line_item: "Claude API evaluation batches",
+            total: "$3,240.00"
+          }
+        ]
+      },
+      {
+        id: "lambda-h100",
+        iso_date: "2026-11-24",
+        date: "Nov 24, 2026",
+        description: "LAMBDA LABS · H100 CLUSTER",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $12,400.00",
+        cents: -1_240_000,
+        author: people[:ak],
+        merchant: "Lambda Labs",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "2 days",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "lambda-labs-inv-8841.pdf",
+            size: "142 KB",
+            uploaded_date: "Nov 24",
+            vendor: "Lambda, Inc.",
+            invoice_no: "INV-8841",
+            line_item: "8x H100 SXM5 node reservation",
+            total: "$12,400.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:ak],
+            when: "Nov 24, 2026",
+            body: "Q4 H100 cluster block for deceptive alignment eval runs. Receipt auto-matched via HCB virtual card."
+          }
+        ]
+      }
+    ]
+
+    running = 0
+    rows = chronological.map do |entry|
+      running += entry[:cents]
+      entry.merge(
+        balance_cents: running,
+        sign: entry[:cents].positive? ? "positive" : "negative",
+        receipts: entry[:receipts] || [],
+        comments: entry[:comments] || [],
+        tags: entry[:tags] || []
+      )
+    end.reverse
+
+    revenue_cents = chronological.sum { |entry| entry[:cents].positive? ? entry[:cents] : 0 }
+    expense_cents = chronological.sum { |entry| entry[:cents].negative? ? -entry[:cents] : 0 }
+
+    {
+      org_name: "Meridian Eval Lab",
+      balance_cents: running,
+      revenue_cents:,
+      expense_cents:,
+      rows:,
+      types: [
+        { key: "card_charge", label: "Card charge" },
+        { key: "ach_transfer", label: "Outgoing ACH" },
+        { key: "wise_transfer", label: "Wise transfer" },
+        { key: "reimbursement", label: "Reimbursement" },
+        { key: "fiscal_sponsorship_fee", label: "Fiscal sponsorship fee" },
+        { key: "grant", label: "Incoming grant" }
+      ],
+      tags: ["Compute", "Payroll", "API", "Events", "Travel", "Software", "Grants"]
+    }
   end
 end
