@@ -129,12 +129,11 @@ class Receipt < ApplicationRecord
   SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS = %w[quick_expense email_receipt_bin].freeze
 
   after_create_commit do
-    # Queue async job to extract text from newly upload receipt
-    # and to suggest pairings
+    # Queue async job to suggest pairings for the newly uploaded receipt. It
+    # extracts the receipt's text itself, so extraction isn't queued separately
+    # (see https://github.com/hackclub/hcb/issues/7123).
     unless Receipt::SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS.include?(upload_method.to_s) || lost_receipt_statement?
       # certain interfaces run suggestions synchronously
-      # Receipt::ExtractTextualContentJob.perform_later(self)
-      # see https://github.com/hackclub/hcb/issues/7123
       Receipt::SuggestPairingsJob.perform_later(self)
     end
   end
