@@ -4,17 +4,6 @@ require "rails_helper"
 
 RSpec.describe "Event::ApplicationsController", type: :request do
   describe "GET /applications/new" do
-    it "describes both eligibility terms with focusable examples" do
-      get new_application_path
-
-      page = Nokogiri::HTML(response.body)
-      terms = page.css("[role=term][tabindex='0']").to_a.to_h do |term|
-        tooltip = page.at_css("[role=tooltip]##{term['aria-describedby']}")
-        [term.children.first.text, tooltip.text]
-      end
-      expect(terms).to eq("partner funder intro" => "Coefficient Giving, Argosy, Gates Foundation", "serving youth" => "e.g. robotics teams")
-    end
-
     it "asks for an age before starting and keeps the referral for either sign-in path" do
       get new_application_path(ref: "arts&tech")
 

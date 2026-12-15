@@ -274,41 +274,6 @@
   }
 }
 
-.app-begin__example {
-  display: inline-block;
-  position: relative;
-  cursor: help;
-  text-decoration: underline dotted var(--subtle) 2px;
-  text-underline-offset: 0.2em;
-}
-
-.app-begin__example:is(:hover, :focus) {
-  text-decoration-color: var(--accent);
-}
-
-.app-begin__example [role='tooltip'] {
-  display: none;
-  position: absolute;
-  z-index: 1;
-  bottom: calc(100% + 6px);
-  right: -12px;
-  width: max-content;
-  max-width: calc(100% + 48px);
-  padding: 0.375rem 0.625rem;
-  border-radius: 0.625rem;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1.35;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.app-begin__example:is(:hover, :focus) [role='tooltip'] {
-  display: block;
-}
-
 .app-begin__options {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 
