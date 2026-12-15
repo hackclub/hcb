@@ -2,7 +2,9 @@
 
 class DocumentsController < ApplicationController
   include SetEvent
+  include Admin::Shell
 
+  admin_shell only: :common_index
   before_action :set_event, only: [:index, :new, :fiscal_sponsorship_letter, :verification_letter], if: -> { params[:id] || params[:event_id] }
   before_action :set_document, except: [:common_index, :index, :new, :create, :fiscal_sponsorship_letter, :verification_letter]
   skip_after_action :verify_authorized, only: [:index]
@@ -10,10 +12,6 @@ class DocumentsController < ApplicationController
   def common_index
     authorize @active_documents = Document.common.active
     authorize @archived_documents = Document.common.archived
-
-    # Reached from the admin nav, and only viewable by auditors, so it renders
-    # inside the admin shell rather than the app layout.
-    render layout: "admin"
   end
 
   def index

@@ -2,10 +2,10 @@
 
 require "rails_helper"
 
-# See spec/support/admin_ui_parity_helpers.rb.
+# See spec/support/admin_form_contract_helpers.rb.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   before { create_session(create(:user, :make_admin), verified: true) }
@@ -125,7 +125,7 @@ end
 
 RSpec.describe Admin::CheckDepositsController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   let(:check_deposit) do

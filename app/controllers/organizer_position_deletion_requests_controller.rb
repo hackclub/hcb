@@ -2,13 +2,11 @@
 
 class OrganizerPositionDeletionRequestsController < ApplicationController
   include SetEvent
+  include Admin::Shell
+
+  # A request opened in the OPDR table's popover keeps its frame layout.
+  admin_shell only: [:index, :show]
   before_action :set_opdr, only: [:show, :close, :open, :assign, :unassign]
-
-  # The OPDR list and a request render inside the admin shell; the rest keep
-  # the regular app layout.
-  ADMIN_SHELL_ACTIONS = %w[index show].freeze
-
-  layout :opdr_layout
 
   def index
     authorize OrganizerPositionDeletionRequest
@@ -105,13 +103,6 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
 
   def filtered_params
     params.require(:organizer_position_deletion_request).permit(:organizer_position_id, :reason, :subject_emails_should_be_forwarded)
-  end
-
-  def opdr_layout
-    return "application" unless action_name.in?(ADMIN_SHELL_ACTIONS)
-
-    # A request opened in the OPDR table's popover only needs its frame.
-    action_name == "show" && turbo_frame_request? ? false : "admin"
   end
 
 end

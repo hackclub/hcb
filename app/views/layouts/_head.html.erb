@@ -17,8 +17,9 @@
   <meta name="turbo-prefetch" content="false">
 <% end %>
 
+<%= stylesheet_link_tag "application", media: "all", 'data-turbo-track': "reload" unless bare %>
+
 <% unless admin || bare %>
-  <%= stylesheet_link_tag "application", media: "all", 'data-turbo-track': "reload" %>
   <% if Rails.env.production? %>
     <script nonce="<%= content_security_policy_script_nonce %>">
       console.log(`%c                   -*%@@%*-

@@ -35,9 +35,7 @@ RSpec.describe Admin::Nav do
     it "marks the appropriate section and item as active" do
       instance = described_class.new(page_title: "Donations")
 
-      active_section = instance.sections.filter(&:active?).sole
-      expect(instance.active_section).to eq(active_section)
-      expect(active_section.name).to eq("Revenue")
+      expect(instance.sections.filter(&:active?).sole.name).to eq("Revenue")
 
       active_item = instance.sections.flat_map(&:items).filter(&:active?).sole
       expect(active_item.name).to eq("Donations")
@@ -46,7 +44,7 @@ RSpec.describe Admin::Nav do
     it "performs basic normalization when finding the active item and section" do
       instance = described_class.new(page_title: "  donations")
 
-      expect(instance.active_section.items.find(&:active?).name).to eq("Donations")
+      expect(instance.sections.find(&:active?).items.find(&:active?).name).to eq("Donations")
     end
 
     it "links every spending list, including PayPal transfers" do
@@ -196,7 +194,7 @@ RSpec.describe Admin::Nav do
       %w[Active New].each do |kind|
         nav = described_class.new(page_title: "#{kind} Teenagers Leaderboard")
 
-        expect(nav.active_section&.name).to eq("Leaderboards")
+        expect(nav.sections.find(&:active?)&.name).to eq("Leaderboards")
         expect(nav.sections.flat_map(&:items).select(&:active?).map(&:name)).to eq(["#{kind} Teenagers"])
       end
     end
