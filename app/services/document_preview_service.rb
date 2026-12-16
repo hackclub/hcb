@@ -21,10 +21,8 @@ class DocumentPreviewService
   end
 
   def html
-    # ApplicationController's renderer brings in the app helpers (e.g. pdf_asset_base64).
-    # DocumentsController adds WaysToGiveHelper.
-    renderer = @type == :ways_to_give ? DocumentsController : ApplicationController
-    renderer.render(
+    # ApplicationController's renderer brings in the app helpers (e.g. pdf_asset_base64)
+    ApplicationController.render(
       template: template_path, formats: :pdf, layout: false,
       assigns: { event: @event, contract_signers: @contract_signers, ach_transfer: @ach_transfer, disbursement: @disbursement, show_bank_details: @show_bank_details }.compact
     )

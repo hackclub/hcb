@@ -3,8 +3,6 @@
 class DocumentsController < ApplicationController
   include SetEvent
 
-  helper WaysToGiveHelper
-
   before_action :set_event, only: [:index, :new, :fiscal_sponsorship_letter, :verification_letter, :ways_to_give], if: -> { params[:id] || params[:event_id] }
   before_action :set_document, except: [:common_index, :index, :new, :create, :fiscal_sponsorship_letter, :verification_letter, :ways_to_give]
   skip_after_action :verify_authorized, only: [:index]

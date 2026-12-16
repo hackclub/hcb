@@ -11,8 +11,6 @@ class EventsController < ApplicationController
   include SetEvent
   include SetLedgerFilters
 
-  helper WaysToGiveHelper
-
   include Rails::Pagination
   before_action :set_event, except: [:index]
   before_action :set_ledger_filters, only: [:ledger]

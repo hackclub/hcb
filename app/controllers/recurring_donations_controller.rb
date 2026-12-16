@@ -5,8 +5,6 @@ class RecurringDonationsController < ApplicationController
   include DonationRedirect
   include TurnstileProtection
 
-  helper WaysToGiveHelper
-
   before_action :set_event, only: [:create, :pay, :finished]
   before_action :set_recurring_donation_by_hashid, only: [:pay, :finished]
   before_action :set_recurring_donation_by_url_hash, only: [:show, :edit, :update, :cancel]

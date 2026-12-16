@@ -5,8 +5,6 @@ class Donation
     include SetEvent
     include DonationPageSetup
 
-    helper WaysToGiveHelper
-
     before_action :set_event, except: [:set_index]
     skip_before_action :signed_in_user, only: [:start]
     before_action :check_dark_param, only: [:start]
