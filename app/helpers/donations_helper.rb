@@ -77,9 +77,14 @@ module DonationsHelper
   end
 
   # HCB's standard fiscal sponsorship line (https://hcb.hackclub.com/branding).
+  # Hack Club's own projects aren't fiscally sponsored by it, so they get the wording the donation page footer uses for them.
   def ways_to_give_sponsorship_line(event)
     # The word joiner (U+2060) keeps "501(c)(3)" from wrapping between its brackets.
-    "#{event.name} is fiscally sponsored by The Hack Foundation (d.b.a. Hack Club), a 501(c)\u2060(3) nonprofit (EIN: #{EIN})."
+    if event.plan.is_a?(Event::Plan::HackClubAffiliate)
+      "Hack Club is a 501(c)\u2060(3) nonprofit. Our registered EIN is #{EIN}."
+    else
+      "#{event.name} is fiscally sponsored by The Hack Foundation (d.b.a. Hack Club), a 501(c)\u2060(3) nonprofit (EIN: #{EIN})."
+    end
   end
 
   # Every way to give to an organization, for the donation page and the "Ways to Give" PDF.

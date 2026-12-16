@@ -155,6 +155,30 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
     end
 
+    it "says the organization is fiscally sponsored" do
+      reader = create(:user)
+      create(:organizer_position, event:, user: reader, role: :reader)
+      sign_in_with(reader)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(pdf_html.last).to include("is fiscally sponsored by The Hack Foundation")
+    end
+
+    it "doesn't say a Hack Club affiliated project is fiscally sponsored" do
+      affiliate = create(:event, donation_page_enabled: true, plan_type: Event::Plan::HackClubAffiliate)
+      Flipper.enable(:ways_to_give_2026_12_16, affiliate)
+      reader = create(:user)
+      create(:organizer_position, event: affiliate, user: reader, role: :reader)
+      sign_in_with(reader)
+
+      get event_ways_to_give_path(affiliate, format: :pdf)
+
+      expect(response).to have_http_status(:ok)
+      expect(pdf_html.last).to include("Hack Club is a 501(c)\u2060(3) nonprofit. Our registered EIN is 81-2908499.")
+      expect(pdf_html.last).not_to include("fiscally sponsored")
+    end
+
     it "is not available when the ways_to_give_2026_12_16 flag is off" do
       Flipper.disable(:ways_to_give_2026_12_16)
       manager = create(:user)
