@@ -285,6 +285,16 @@ RSpec.describe PayeesController do
         expect(Payment.find_by!(purpose: "Stickers for the hackathon").legal_entity).to eq(replacement)
       end
 
+      it "keeps sent payments on a replaced entity in the recipient's TIN group" do
+        sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+        business = create(:legal_entity, :business, name: "Acme", users: [user], tin_hash: "acme-tin")
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+        expect(managed.reload).to have_attributes(tin_hash: "acme-tin", tax_legal_entity: nil)
+        expect(business.tax_identification_number.payments).to include(sent)
+      end
+
       it "replaces the managed entity when its own TIN isn't the chosen entity's" do
         managed.update!(tin_hash: "abc")
         own_form = create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual, tin_hash: "abc")

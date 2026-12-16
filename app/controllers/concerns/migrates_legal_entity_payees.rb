@@ -109,6 +109,12 @@ module MigratesLegalEntityPayees
     tax_legal_entity.lock!
     old_managed_le.lock!
 
+    # The old entity is left unlinked, so without a TIN its sent payments would
+    # drop out of the recipient's 1099 aggregation. Give it the target's TIN.
+    if old_managed_le.tin_hash.nil? && tax_legal_entity.tin_hash.present?
+      old_managed_le.update!(tin_hash: tax_legal_entity.tin_hash)
+    end
+
     old_managed_le.archive! unless old_managed_le.archived?
 
     new_managed_le = LegalEntity.create!(
