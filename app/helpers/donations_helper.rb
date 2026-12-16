@@ -3,26 +3,6 @@
 module DonationsHelper
   include PaymentMethodsHelper
 
-  WayToGive = Data.define(:key, :icon, :label, :title, :body, :tint, :hex, :details, :items, :action, :help) do
-    def initialize(details: [], items: [], action: nil, help: nil, **)
-      super
-    end
-
-    def wide?
-      details.any? || items.any? || action.present?
-    end
-  end
-
-  # Full class names (not interpolated) so Tailwind picks them up.
-  WAYS_TO_GIVE_TINTS = {
-    red: ["bg-red/10 text-red", "#ec3750"],
-    cyan: ["bg-cyan/10 text-cyan", "#5bc0de"],
-    blue: ["bg-blue/10 text-blue", "#338eda"],
-    green: ["bg-green/10 text-green", "#33d6a6"],
-    orange: ["bg-orange/10 text-orange", "#ff8c37"],
-    purple: ["bg-purple/10 text-purple", "#a633d6"],
-  }.freeze
-
   # Examples, not a complete list. Deed is left out: it often pays through PayPal, which HCB can't accept.
   GIVING_PLATFORMS = [
     "Fidelity Charitable",
@@ -37,14 +17,6 @@ module DonationsHelper
 
   EIN = "81-2908499"
   HCB_EMAIL = "hcb@hackclub.com"
-
-  # HCB Help Center articles, linked from the donation page.
-  WAYS_TO_GIVE_HELP_ARTICLES = {
-    bank_transfer: ["More about bank transfers", "https://help.hcb.hackclub.com/en/articles/15409993-what-is-my-account-and-routing-number-and-how-do-i-use-it"],
-    check: ["More about checks", "https://help.hcb.hackclub.com/en/articles/15409994-how-do-i-receive-and-deposit-checks"],
-    invoice: ["More about invoices", "https://help.hcb.hackclub.com/en/articles/15409995-what-are-invoices-and-how-do-i-send-one"],
-    daf: ["More about employer matching", "https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work"],
-  }.freeze
 
   def donation_payment_processor_fee(donation = @donation, humanized: true)
     fee = donation.payout_creation_balance_stripe_fee
@@ -110,77 +82,83 @@ module DonationsHelper
     "#{event.name} is fiscally sponsored by The Hack Foundation (d.b.a. Hack Club), a 501(c)\u2060(3) nonprofit (EIN: #{EIN})."
   end
 
-  def ways_to_give_reference(event)
-    "#{event.name} (##{event.id})"
-  end
-
+  # Every way to give to an organization, for the donation page and the "Ways to Give" PDF.
+  # `tint` is written out in full so Tailwind picks the classes up; `hex` is the same color for the PDF, which has no app CSS.
   def ways_to_give(event, bank_details: false)
-    reference = ways_to_give_reference(event)
+    reference = "#{event.name} (##{event.id})"
     ways = []
 
     if event.donation_page_available?
-      ways << way_to_give(:online, :red,
-                          icon: "support",
-                          label: "Online",
-                          title: "Donate online",
-                          body: "Pay by card or bank account, one-time or monthly. You'll get a receipt by email.",
-                          action: { label: "Donate now", url: start_donation_donations_url(event) })
+      ways << {
+        key: :online, icon: "support", tint: "bg-red/10 text-red", hex: "#ec3750",
+        label: "Online",
+        title: "Donate online",
+        body: "Pay by card or bank account, one-time or monthly. You'll get a receipt by email.",
+        url: start_donation_donations_url(event),
+      }
     end
 
-    if bank_details
-      details = [
-        ["Account holder", "The Hack Foundation"],
-        ["Bank", "Column N.A."],
-        ["Routing number", event.routing_number],
-        ["Account number", event.account_number],
-      ]
-      details << ["SWIFT / BIC", event.bic_code] if event.bic_code.present?
-      details << ["Reference", reference]
+    if bank_details || event.plan.account_number_enabled?
+      bank_transfer = {
+        key: :bank_transfer, icon: "bank-account", tint: "bg-cyan/10 text-cyan", hex: "#5bc0de",
+        label: "Bank transfer",
+        title: "Bank transfer (ACH or wire)",
+        body: "Ask #{event.name} for bank details to send an ACH transfer or wire.",
+        help: { label: "More about bank transfers", url: "https://help.hcb.hackclub.com/en/articles/15409993-what-is-my-account-and-routing-number-and-how-do-i-use-it" },
+      }
 
-      ways << way_to_give(:bank_transfer, :cyan,
-                          icon: "bank-account",
-                          label: "Bank transfer",
-                          title: "Bank transfer (ACH or wire)",
-                          body: "Send an ACH transfer or wire to this account. Include the reference so the donation goes to #{event.name}.",
-                          details:)
-    elsif event.plan.account_number_enabled?
-      ways << way_to_give(:bank_transfer, :cyan,
-                          icon: "bank-account",
-                          label: "Bank transfer",
-                          title: "Bank transfer (ACH or wire)",
-                          body: "Ask #{event.name} for bank details to send an ACH transfer or wire.")
+      if bank_details
+        bank_transfer[:body] = "Send an ACH transfer or wire to this account. Include the reference so the donation goes to #{event.name}."
+        bank_transfer[:details] = {
+          "Account holder" => "The Hack Foundation",
+          "Bank"           => "Column N.A.",
+          "Routing number" => event.routing_number,
+          "Account number" => event.account_number,
+          "SWIFT / BIC"    => event.bic_code.presence,
+          "Reference"      => reference,
+        }.compact
+      end
+
+      ways << bank_transfer
     end
 
     if event.plan.check_deposits_enabled?
-      ways << way_to_give(:check, :green,
-                          icon: "cheque",
-                          label: "Check",
-                          title: "Check",
-                          body: "Give the check to #{event.name}, or mail it to the address below. Checks must be from a U.S. bank, in U.S. dollars.",
-                          details: [["Pay to the order of", "The Hack Foundation"], ["Memo", reference], ["Mail to", CHECK_MAILING_ADDRESS]])
+      ways << {
+        key: :check, icon: "cheque", tint: "bg-green/10 text-green", hex: "#33d6a6",
+        label: "Check",
+        title: "Check",
+        body: "Give the check to #{event.name}, or mail it to the address below. Checks must be from a U.S. bank, in U.S. dollars.",
+        details: { "Pay to the order of" => "The Hack Foundation", "Memo" => reference, "Mail to" => CHECK_MAILING_ADDRESS },
+        help: { label: "More about checks", url: "https://help.hcb.hackclub.com/en/articles/15409994-how-do-i-receive-and-deposit-checks" },
+      }
     end
 
     if event.plan.invoices_enabled?
-      ways << way_to_give(:invoice, :blue,
-                          icon: "payment-docs",
-                          label: "Invoice",
-                          title: "Invoice",
-                          body: "For companies and sponsors. Ask #{event.name} to send you an invoice, which can be paid by card, ACH, or wire.")
+      ways << {
+        key: :invoice, icon: "payment-docs", tint: "bg-blue/10 text-blue", hex: "#338eda",
+        label: "Invoice",
+        title: "Invoice",
+        body: "For companies and sponsors. Ask #{event.name} to send you an invoice, which can be paid by card, ACH, or wire.",
+        help: { label: "More about invoices", url: "https://help.hcb.hackclub.com/en/articles/15409995-what-are-invoices-and-how-do-i-send-one" },
+      }
     end
 
-    ways << way_to_give(:daf, :orange,
-                        icon: "purse",
-                        label: "DAF & matching",
-                        title: "Donor-advised funds and workplace giving",
-                        body: "Give to The Hack Foundation, with #{event.name} in any additional comments. Please email the HCB Operations team so they know to expect it.",
-                        items: GIVING_PLATFORMS,
-                        details: [["Recipient", "The Hack Foundation"], ["EIN", EIN], ["Additional comments", reference], ["Email", HCB_EMAIL]])
+    ways << {
+      key: :daf, icon: "purse", tint: "bg-orange/10 text-orange", hex: "#ff8c37",
+      label: "DAF & matching",
+      title: "Donor-advised funds and workplace giving",
+      body: "Give to The Hack Foundation, with #{event.name} in any additional comments. Please email the HCB Operations team so they know to expect it.",
+      details: { "Recipient" => "The Hack Foundation", "EIN" => EIN, "Additional comments" => reference, "Email" => HCB_EMAIL },
+      items: GIVING_PLATFORMS,
+      help: { label: "More about employer matching", url: "https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work" },
+    }
 
-    ways << way_to_give(:arranged, :purple,
-                        icon: "briefcase",
-                        label: "Stock & others",
-                        title: "Stock, crypto, and others",
-                        body: "Contact #{event.name}. They'll work with the HCB Operations team to set it up.")
+    ways << {
+      key: :arranged, icon: "briefcase", tint: "bg-purple/10 text-purple", hex: "#a633d6",
+      label: "Stock & others",
+      title: "Stock, crypto, and others",
+      body: "Contact #{event.name}. They'll work with the HCB Operations team to set it up.",
+    }
 
     ways
   end
@@ -215,12 +193,5 @@ module DonationsHelper
     uri.to_s if uri.is_a?(URI::HTTP) && uri.host.present?
   rescue URI::InvalidURIError
     nil
-  end
-
-  def way_to_give(key, color, **attributes)
-    tint, hex = WAYS_TO_GIVE_TINTS.fetch(color)
-    help_label, help_url = WAYS_TO_GIVE_HELP_ARTICLES[key]
-    help = { label: help_label, url: help_url } if help_url
-    WayToGive.new(key:, tint:, hex:, help:, **attributes)
   end
 end

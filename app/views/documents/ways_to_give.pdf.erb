@@ -1,8 +1,8 @@
 <%# Sent by the organization to its donors, so it may include the organization's bank details. %>
 <%# Invoices are left out: the organization sends those itself, and the page has to stay one page. %>
-<% ways = ways_to_give(@event, bank_details: @show_bank_details).reject { |way| way.key == :invoice } %>
+<% ways = ways_to_give(@event, bank_details: @show_bank_details).reject { |way| way[:key] == :invoice } %>
 <% contact = ways_to_give_contact(@event) %>
-<% online = ways.find { |way| way.key == :online } %>
+<% online = ways.find { |way| way[:key] == :online } %>
 <!DOCTYPE html>
 <html>
   <head>
@@ -77,13 +77,13 @@
     <div class="ways">
     <% ways.each do |way| %>
       <div class="way">
-        <div class="way-icon" style="color: <%= way.hex %>; background: <%= way.hex %>1a;">
-          <%= inline_icon way.icon, size: 22 %>
+        <div class="way-icon" style="color: <%= way[:hex] %>; background: <%= way[:hex] %>1a;">
+          <%= inline_icon way[:icon], size: 22 %>
         </div>
         <div class="way-body">
           <div class="way-head">
-            <h3><%= way.title %></h3>
-            <% if @show_bank_details && way.key == :bank_transfer %>
+            <h3><%= way[:title] %></h3>
+            <% if @show_bank_details && way[:key] == :bank_transfer %>
               <span class="warning">
                 <%= inline_icon "info", size: 14 %>
                 <span><strong>Contains bank details.</strong> Please don't share publicly.</span>
@@ -91,12 +91,12 @@
             <% end %>
           </div>
           <p>
-            <%= way.body %>
-            <% if way.action %><%= link_to way.action[:url], way.action[:url] %><% end %>
+            <%= way[:body] %>
+            <% if way[:url] %><%= link_to way[:url], way[:url] %><% end %>
           </p>
-          <% if way.details.any? %>
-            <div class="fields <%= way.details.size > 4 ? "three" : ("four" if way.details.size == 4) %>">
-              <% way.details.each do |label, value| %>
+          <% if way[:details] %>
+            <div class="fields <%= way[:details].size > 4 ? "three" : ("four" if way[:details].size == 4) %>">
+              <% way[:details].each do |label, value| %>
                 <div class="field">
                   <span><%= label %></span>
                   <strong class="<%= "mono" if value.to_s.match?(/\A[\d\s-]+\z/) %>"><%= value %></strong>
@@ -104,9 +104,9 @@
               <% end %>
             </div>
           <% end %>
-          <% if way.items.any? %>
+          <% if way[:items] %>
             <div class="chips">
-              <% way.items.each do |item| %><span class="chip"><%= item %></span><% end %>
+              <% way[:items].each do |item| %><span class="chip"><%= item %></span><% end %>
             </div>
           <% end %>
         </div>
