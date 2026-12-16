@@ -7,7 +7,7 @@ class ExportsController < ApplicationController
   skip_after_action :verify_authorized, only: :collect_email
 
   def transactions
-    authorize @event, :show?
+    authorize! @event, to: :show?
 
     should_queue = @event.canonical_transactions.size > 300
 
@@ -107,7 +107,7 @@ class ExportsController < ApplicationController
   end
 
   def reimbursements
-    authorize @event, :reimbursements?
+    authorize! @event, to: :reimbursements?
 
     respond_to do |format|
       format.csv do

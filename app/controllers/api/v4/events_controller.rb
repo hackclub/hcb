@@ -13,7 +13,7 @@ module Api
       require_oauth2_scope "organizations:read", :index
 
       def sub_organizations
-        authorize @event, :sub_organizations_in_v4?
+        authorize! @event, to: :sub_organizations_in_v4?
 
         @events = @event.subevents.includes(:users, :parent, :plan).with_attached_logo.with_attached_background_image.order("organizer_positions.created_at DESC")
       end
@@ -22,7 +22,7 @@ module Api
 
       def create_sub_organization
         parent_event = Event.find_by_public_id(params[:id]) || Event.find_by!(slug: params[:id])
-        authorize parent_event, :create_sub_organization?
+        authorize! parent_event, to: :create_sub_organization?
 
         # Use the current user as POC if they're an admin, otherwise use the system user (bank@hackclub.com)
         poc_id = can_admin?(:write) ? current_user.id : User.system_user.id
@@ -48,20 +48,20 @@ module Api
       require_oauth2_scope "sub_organizations:write", :create_sub_organization
 
       def show
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
       end
 
       require_oauth2_scope "organizations:read", :show
 
       def followers
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
         @followers = @event.followers
       end
 
       require_oauth2_scope "event_followers", :followers
 
       def balance_by_date
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
 
         balance_by_date = Rails.cache.fetch("balance_by_date_#{@event.id}", expires_in: 5.minutes) do
           ::TransactionGroupingEngine::Transaction::All.new(event_id: @event.id).running_balance_by_date

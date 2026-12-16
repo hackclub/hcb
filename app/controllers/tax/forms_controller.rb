@@ -5,7 +5,7 @@ module Tax
     before_action :set_form, only: [:show, :electronic_consent, :update_electronic_consent, :completed, :discard, :download]
 
     def show
-      authorize @form
+      authorize! @form
 
       @form.sync_with_taxbandits
 
@@ -23,7 +23,7 @@ module Tax
 
     def create
       @legal_entity = LegalEntity.find_by_hashid!(params[:legal_entity_id])
-      authorize @legal_entity, policy_class: Tax::FormPolicy
+      authorize! @legal_entity, with: Authz::Tax::FormPolicy
 
       if @legal_entity.mismatched_tax_form.present? || @legal_entity.entity_type_mismatched_tax_form.present?
         flash[:error] = "Pick an option before starting a new tax form"
@@ -47,11 +47,11 @@ module Tax
     end
 
     def electronic_consent
-      authorize @form
+      authorize! @form
     end
 
     def update_electronic_consent
-      authorize @form
+      authorize! @form
 
       @legal_entity.record_electronic_consent!(params[:electronic_consent] == "true")
 
@@ -59,7 +59,7 @@ module Tax
     end
 
     def completed
-      authorize @form
+      authorize! @form
 
       @form.sync_with_taxbandits
 
@@ -73,7 +73,7 @@ module Tax
     end
 
     def discard
-      authorize @form
+      authorize! @form
 
       @form.mark_discarded!
 
@@ -81,7 +81,7 @@ module Tax
     end
 
     def download
-      authorize @form
+      authorize! @form
 
       content = @form.pdf_content
 

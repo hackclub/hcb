@@ -1,7 +1,7 @@
 <%# locals: (disbursement:, event: nil, source_event: nil, repaid_ledger_items: []) %>
 
-<% disabled = source_event.present? && !policy(source_event).create_transfer? %>
-<% repayable = disbursement.destination_event.nil? || policy(disbursement).repay? %>
+<% disabled = source_event.present? && !allowed_to?(:create_transfer?, source_event) %>
+<% repayable = disbursement.destination_event.nil? || allowed_to?(:repay?, disbursement) %>
 <% unrepaid_cents = Repayment.unrepaid_cents_by_item(repaid_ledger_items) %>
 <% selected_transactions = repaid_ledger_items.map { |item| { id: item.hashid, memo: item.memo, date: item.datetime.strftime("%b %e, %Y"), amount: format("%.2f", unrepaid_cents[item.id] / 100.0) } } %>
 
