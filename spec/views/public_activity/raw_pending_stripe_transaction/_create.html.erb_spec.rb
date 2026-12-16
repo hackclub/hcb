@@ -6,12 +6,12 @@ RSpec.describe "public_activity/raw_pending_stripe_transaction/_create" do
   let(:user) { create(:user) }
   let(:event) { create(:event, name: "Hack Club HQ") }
 
-  # View specs have no signed-in user for Pundit's `policy` helper.
+  # View specs have no controller behind `allowed_to?`.
   before do
     def view.current_user = nil
 
     without_partial_double_verification do
-      allow(view).to receive(:policy).and_return(instance_double(StripeCardPolicy, show?: true))
+      allow(view).to receive(:allowed_to?).and_return(true)
     end
   end
 

@@ -4,7 +4,7 @@
 
 <h1 class="heading">
   <%= @sponsor.name %>
-  <% if policy(@sponsor).edit? %>
+  <% if allowed_to?(:edit?, @sponsor) %>
     <%= link_to edit_sponsor_path(@sponsor), class: "btn btn--icon bg-info" do %>
       <%= inline_icon "edit" %>
       Edit
