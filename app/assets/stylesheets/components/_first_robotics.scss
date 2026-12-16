@@ -496,12 +496,22 @@
     margin: 0 5% 2%;
     padding: 2.2% 1.4% 1.6%;
     border-radius: 3% 3% 0 0 / 5% 5% 0 0;
-    background: radial-gradient(circle at 50% 1.9%, #384155 1.6px, #050507 2px, transparent 3px), #151518;
-    box-shadow: inset 0 0 0 1px #999ba3, inset 0 0 0 3px #27272a, 0 16px 24px -12px #0004;
+    background:
+      radial-gradient(
+        circle at 50% 1.9%,
+        #384155 1.6px,
+        #050507 2px,
+        transparent 3px
+      ),
+      #151518;
+    box-shadow:
+      inset 0 0 0 1px #999ba3,
+      inset 0 0 0 3px #27272a,
+      0 16px 24px -12px #0004;
 
     &::before,
     &::after {
-      content: "";
+      content: '';
       position: absolute;
       top: 100%;
     }
@@ -510,7 +520,18 @@
       width: 111%;
       height: 3.6%;
       border-radius: 2px 2px 4% 4% / 2px 2px 100% 100%;
-      background: linear-gradient(transparent 42%, #0006), linear-gradient(90deg, #86888d, #e2e3e7 2%, #afb1b8 6%, #cecfd5 50%, #afb1b8 94%, #e2e3e7 98%, #86888d);
+      background:
+        linear-gradient(transparent 42%, #0006),
+        linear-gradient(
+          90deg,
+          #86888d,
+          #e2e3e7 2%,
+          #afb1b8 6%,
+          #cecfd5 50%,
+          #afb1b8 94%,
+          #e2e3e7 98%,
+          #86888d
+        );
     }
     &::after {
       left: 41%;
@@ -617,7 +638,9 @@
     height: auto;
     justify-self: center;
     border-radius: 12px;
-    box-shadow: 0 8px 30px #1018281f, 0 0 0 1px var(--edge);
+    box-shadow:
+      0 8px 30px #1018281f,
+      0 0 0 1px var(--edge);
   }
   &__qr,
   &__stores {
@@ -919,7 +942,9 @@
       transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     &__panel {
-      transition: opacity 200ms, visibility 200ms;
+      transition:
+        opacity 200ms,
+        visibility 200ms;
 
       > div:first-child,
       .first-tour__stage > * {

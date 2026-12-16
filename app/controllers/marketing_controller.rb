@@ -20,7 +20,7 @@ class MarketingController < ApplicationController
   rescue_from ActionController::InvalidAuthenticityToken do
     flash[:error] = "Your session expired. Please send your message again."
     if action_name == "funder_inquiry"
-      redirect_to funders_path(anchor: "talk-to-us")
+      redirect_to funders_path(ref: sanitized_ref(params[:ref]), anchor: "talk-to-us")
     else
       inquiry = params[:ai_safety_inquiry]
       source = inquiry.is_a?(ActionController::Parameters) ? inquiry[:source] : nil
@@ -52,10 +52,10 @@ class MarketingController < ApplicationController
 
   def first_robotics
     @skip_layout_og_tags = true
-    @compact_nav = true
   end
 
   def funders
+    @ref = sanitized_ref(params[:ref])
     @stats = funder_stats
     @show_testimonials = Flipper.enabled?(TESTIMONIALS_FLAG, current_user)
     @show_public_grids = Flipper.enabled?(PUBLIC_GRIDS_FLAG, current_user)
@@ -75,13 +75,13 @@ class MarketingController < ApplicationController
 
   def funder_inquiry
     # Bot submissions are rejected upstream by invisible_captcha (honeypot: :subtitle).
-    email = params[:email].to_s.strip
-    name = params[:name].to_s.strip
-    message = params[:message].to_s.strip
+    name, email, message = inquiry_fields(params)
+    message = message.first(5_000)
+    ref = sanitized_ref(params[:ref])
 
     # Errors render inline under the offending field (see _funder_inquiry_form), not as a page
     # banner, so the funder sees exactly what to fix.
-    field, error = if !email.match?(URI::MailTo::EMAIL_REGEXP)
+    field, error = if !valid_inquiry_email?(email)
                      ["email", "Please enter a valid email address."]
                    elsif message.blank?
                      # Without a note the team has nothing to research before replying.
@@ -95,14 +95,15 @@ class MarketingController < ApplicationController
       flash[:funder_form_error] = { "field" => field, "message" => error }
       # Carry the submitted values back so the form isn't cleared on the error redirect.
       # Capped so a long message can't overflow the 4 KB session cookie.
-      flash[:funder_form] = { "name" => name.first(100), "email" => email.first(254), "message" => message.byteslice(0, 1_000).scrub("") }
-      return redirect_to funders_path(anchor: "talk-to-us")
+      flash[:funder_form] = {
+        "name"    => truncate_for_cookie(name, max_json_bytes: 200),
+        "email"   => truncate_for_cookie(email, max_json_bytes: 300),
+        "message" => truncate_for_cookie(message, max_json_bytes: 1_000)
+      }
+      return redirect_to funders_path(ref:, anchor: "talk-to-us")
     end
 
-    FunderInquiryMailer.with(name:, email:, message:).inquiry.deliver_later
-
-    # Log the lead so it is never lost if mail delivery later fails.
-    Rails.logger.info("[funder_inquiry] new inquiry")
+    submit_inquiry(page: "funders", mailer: FunderInquiryMailer, name: name.presence, email:, audience: "funder", message:, ref:)
 
     # Use flash (not a query param) so a shared link never shows the confirmation card.
     flash[:funder_inquiry] = "received"
@@ -136,9 +137,7 @@ class MarketingController < ApplicationController
     # Bot submissions are rejected upstream by invisible_captcha (honeypot: :subtitle).
     inquiry = params[:ai_safety_inquiry]
     inquiry = {} unless inquiry.is_a?(ActionController::Parameters) # a crafted scalar would raise
-    name = inquiry[:name].to_s.gsub(/[[:cntrl:]]/, " ").squish.first(100)
-    email = inquiry[:email].to_s.strip.first(254)
-    raw_message = inquiry[:message].to_s.gsub(/[^\P{Cc}\n\t]/, "").strip
+    name, email, raw_message = inquiry_fields(inquiry)
     request_type = AI_SAFETY_MESSAGES.key?(inquiry[:request]) ? inquiry[:request] : nil
     request_type ||= AI_SAFETY_MESSAGES.find { |_, text| raw_message.start_with?(text) }&.first
     prefill = AI_SAFETY_MESSAGES[request_type]
@@ -152,7 +151,7 @@ class MarketingController < ApplicationController
     from_modal = inquiry[:from_modal] == "1"
     ref = sanitized_ref(inquiry[:ref])
 
-    unless email.match?(URI::MailTo::EMAIL_REGEXP)
+    unless valid_inquiry_email?(email)
       if from_modal
         flash[:ai_safety_modal_error] = "Please enter a valid email address."
         flash[:ai_safety_modal_form] = {
@@ -178,21 +177,9 @@ class MarketingController < ApplicationController
       return redirect_to ai_safety_contact_path(audience, source:, ref:)
     end
 
-    # Never lose the lead: a failed save is logged and the emails still go out.
-    record = begin
-      MarketingInquiry.create(page: "ai_safety", name: name.presence, email:, audience:, message: message.presence, ref:)
-    rescue => e
-      Rails.error.report(e)
-      nil
-    end
-    Rails.logger.warn("[ai_safety_inquiry] not saved: #{record.errors.full_messages.to_sentence}") if record && !record.persisted?
-
     source_page = source || (audience == "funder" ? "grantmakers" : "research")
-    mail = AiSafetyInquiryMailer.with(name:, email:, audience:, message:, ref:, source_page:, request_type:)
-    mail.confirmation.deliver_later
-    mail.notify_team.deliver_later
-
-    Rails.logger.info("[ai_safety_inquiry] id=#{record&.id || "none"} audience=#{audience} source=#{source_page} request=#{request_type} ref=#{ref}")
+    submit_inquiry(page: "ai_safety", mailer: AiSafetyInquiryMailer, name: name.presence, email:, audience:,
+                   message: message.presence, ref:, mail_options: { source_page:, request_type: })
 
     flash[:ai_safety_inquiry] = "received"
     flash[:ai_safety_inquiry_request] = request_type if request_type
@@ -200,6 +187,30 @@ class MarketingController < ApplicationController
   end
 
   private
+
+  def inquiry_fields(inquiry)
+    name = inquiry[:name].to_s.gsub(/[[:cntrl:]]/, " ").squish.first(100)
+    email = inquiry[:email].to_s.strip
+    raw_message = inquiry[:message].to_s.gsub(/[^\P{Cc}\n\t]/, "").strip
+    [name, email, raw_message]
+  end
+
+  def valid_inquiry_email?(email)
+    # Truncating the address could send a confirmation to a different recipient.
+    email.length <= 254 && email.match?(URI::MailTo::EMAIL_REGEXP)
+  end
+
+  def submit_inquiry(page:, mailer:, mail_options: {}, **attributes)
+    # A failed save should still leave the team with a copy of the inquiry.
+    record = Rails.error.handle(ActiveRecord::ActiveRecordError) { MarketingInquiry.create!(page:, **attributes) }
+
+    mail = mailer.with(**attributes, **mail_options)
+    mail.confirmation.deliver_later
+    mail.notify_team.deliver_later
+
+    Rails.logger.info("[#{page}_inquiry] id=#{record&.id || "none"} audience=#{attributes[:audience]} " \
+                      "source=#{mail_options[:source_page]} request=#{mail_options[:request_type]} ref=#{attributes[:ref]}")
+  end
 
   def ai_safety_contact_path(audience, source: nil, ref: nil)
     return ai_safety_grantmakers_path(ref:, anchor: "talk-to-us") if source == "grantmakers" || (source.nil? && audience == "funder")

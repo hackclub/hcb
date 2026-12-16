@@ -61,7 +61,7 @@ class EventsController < ApplicationController
   def show
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -181,7 +181,7 @@ class EventsController < ApplicationController
 
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -194,7 +194,7 @@ class EventsController < ApplicationController
   def transactions_list
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -576,10 +576,11 @@ class EventsController < ApplicationController
     @paginated_stripe_cards = Kaminari.paginate_array(display_cards).page(page).per(per_page)
 
     if grouped
+      # The viewer's own cards come first, then cardholders with the most active cards
       user_groups = display_cards
                     .group_by(&:user)
                     .reject { |user, _| user.nil? }
-                    .sort_by { |user, _| [user == current_user ? 0 : 1, user.name.to_s] }
+                    .sort_by { |user, cards| [user == current_user ? 0 : 1, -cards.count(&:active?), user.name.to_s.downcase] }
 
       @paginated_user_groups = Kaminari.paginate_array(user_groups).page(page).per(10)
       @cards_by_user = @paginated_user_groups.to_h
@@ -1431,7 +1432,7 @@ class EventsController < ApplicationController
     # balance is computed over the whole ledger, not the filtered page.
     @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
     @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     return head :not_found
   end
 
