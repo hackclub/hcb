@@ -14,14 +14,14 @@ class Event
     layout "apply"
 
     def index
-      skip_authorization
+      skip_verify_authorized!
 
       @applications = current_user.applications.active
       @referral_code = params[:ref]
     end
 
     def apply
-      skip_authorization
+      skip_verify_authorized!
 
       if signed_in? && current_user.applications.not_archived.draft.one?
         redirect_to application_path(current_user.applications.not_archived.draft.first)
@@ -33,25 +33,25 @@ class Event
     end
 
     def new
-      skip_authorization
+      skip_verify_authorized!
 
       @referral_code = params[:ref]
     end
 
     def show
-      authorize @application
+      authorize! @application
 
       redirect_to sign_agreement_application_path(@application) if signing_next?
     end
 
     def sign_agreement
-      authorize @application
+      authorize! @application
 
       redirect_to application_path(@application) unless signing_next?
     end
 
     def airtable
-      authorize @application
+      authorize! @application
 
       if @application.airtable_url.present?
         redirect_to @application.airtable_url, allow_other_host: true
@@ -66,7 +66,7 @@ class Event
     end
 
     def admin_approve
-      authorize @application
+      authorize! @application
 
       @application.mark_approved!
       flash[:success] = "Application approved."
@@ -82,7 +82,7 @@ class Event
     end
 
     def admin_reject
-      authorize @application
+      authorize! @application
 
       @application.mark_rejected!(
         params[:rejection_message],
@@ -94,7 +94,7 @@ class Event
     end
 
     def admin_activate
-      authorize @application
+      authorize! @application
 
       unless @application.approved?
         flash[:error] = "Approve this application before activating it."
@@ -107,7 +107,7 @@ class Event
     end
 
     def submission
-      authorize @application
+      authorize! @application
     end
 
     def create
@@ -116,26 +116,26 @@ class Event
         redirect_to auth_users_path(return_to:, require_reload: true, purpose: "application") and return
       end
 
-      authorize(@application = Event::Application.new(user: current_user, teen_led: params[:teen_led] == "true", referral_code:))
+      authorize!(@application = Event::Application.new(user: current_user, teen_led: params[:teen_led] == "true", referral_code:))
       @application.save!
 
       redirect_to project_info_application_path(@application)
     end
 
     def personal_info
-      authorize @application
+      authorize! @application
     end
 
     def project_info
-      authorize @application
+      authorize! @application
     end
 
     def videos
-      authorize @application
+      authorize! @application
     end
 
     def agreement
-      authorize @application
+      authorize! @application
 
       @contract = @application.contract
       @party = @contract&.party(:signee)
@@ -154,7 +154,7 @@ class Event
     end
 
     def mark_videos_watched
-      authorize @application
+      authorize! @application
 
       @application.update!(videos_watched: true)
 
@@ -162,17 +162,17 @@ class Event
     end
 
     def review
-      authorize @application
+      authorize! @application
     end
 
     def edit
-      authorize @application
+      authorize! @application
     end
 
     def update
       @application.assign_attributes(application_params)
 
-      authorize @application
+      authorize! @application
 
       @application.save!
 
@@ -199,7 +199,7 @@ class Event
     end
 
     def submit
-      authorize @application
+      authorize! @application
 
       begin
         @application.mark_submitted!
@@ -212,7 +212,7 @@ class Event
     end
 
     def unsubscribe
-      skip_authorization
+      skip_verify_authorized!
 
       if request.post?
         @application.archive! if @application.draft? && !@application.archived?
@@ -221,7 +221,7 @@ class Event
     end
 
     def archive
-      authorize @application
+      authorize! @application
 
       @application.archive!
       flash[:success] = "Application archived"
@@ -230,7 +230,7 @@ class Event
     end
 
     def unarchive
-      authorize @application
+      authorize! @application
 
       @application.unarchive!
       flash[:success] = "Application unarchived"
@@ -238,7 +238,7 @@ class Event
     end
 
     def resend_to_cosigner
-      authorize @application
+      authorize! @application
 
       new_cosigner_email = params[:event_application][:cosigner_email]&.strip
 

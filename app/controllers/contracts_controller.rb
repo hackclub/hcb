@@ -4,15 +4,15 @@ class ContractsController < ApplicationController
   before_action :set_contract
 
   def void
-    authorize @contract, policy_class: ContractPolicy
+    authorize! @contract, with: Authz::ContractPolicy
 
     @contract.mark_voided!
-    flash[:success] = "Contract voided successfully."
+    flash[:success] = "Contract voided."
     redirect_back(fallback_location: @contract.redirect_path)
   end
 
   def reissue
-    authorize @contract, policy_class: ContractPolicy
+    authorize! @contract, with: Authz::ContractPolicy
 
     reissue_messages = reissue_messages_params
 
@@ -29,7 +29,7 @@ class ContractsController < ApplicationController
       reissue_of: @contract
     )
 
-    flash[:success] = "Contract reissued successfully."
+    flash[:success] = "Contract reissued."
     redirect_to new_contract.redirect_path
   rescue => e
     Rails.error.report(e)

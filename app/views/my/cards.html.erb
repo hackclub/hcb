@@ -63,13 +63,13 @@
     <% @cards_by_event.each do |event, stripe_cards| %>
       <section class="mt-3">
         <div class="flex items-center gap-2">
-          <% can_view_event = policy(event).card_overview? %>
+          <% can_view_event = allowed_to?(:card_overview?, event) %>
           <%= content_tag can_view_event ? :a : :div, href: (event_cards_overview_path(event_id: event.slug) if can_view_event), class: "flex items-center gap-2 text-decoration-none text-inherit hover:text-inherit flex-1 min-w-0 h3" do %>
             <% if event.logo.attached? %>
               <%= image_tag event.logo, height: 24, width: 24, class: "rounded flex-shrink-0" %>
             <% end %>
             <span class="eyebrow truncate"><%= event.name %></span>
-            <%= badge_for stripe_cards.size, class: "bg-muted flex-shrink-0 mx-0" %>
+            <%= badge_for stripe_cards.count(&:active?), class: "bg-muted flex-shrink-0 mx-0" %>
             <div class="menu__divider flex-1 ml-2"></div>
           <% end %>
         </div>

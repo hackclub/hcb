@@ -76,7 +76,7 @@ class MarkdownService
 
         link_to event.slug.to_s, link, target: "_blank", class: "autolink"
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 
@@ -110,7 +110,7 @@ class MarkdownService
                 class: "tooltipped tooltipped--e autolink",
                 "aria-label" => card.status_text.to_s
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 
@@ -133,7 +133,7 @@ class MarkdownService
       else
         return nil
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 

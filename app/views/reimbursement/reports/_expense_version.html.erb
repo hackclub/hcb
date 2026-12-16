@@ -1,4 +1,4 @@
-<%# locals: (version:, expense:) %>
+<%# locals: (version:, expense:, whodunnit: User.find_by(id: version.whodunnit)) %>
 
 <% changes = version.changeset.slice("memo", "amount_cents", "category", "transaction_category_slug", "description", "type").select { |field, change| change.first != change.second && change.any? { |value| value.present? && value != 0 } } %>
 <% if changes.any? %>
@@ -10,7 +10,7 @@
       </div>
       <div style="display: flex; align-items: center; gap: 4px">
         <span class="muted">
-          <%= user_mention User.find_by(id: version.whodunnit), hide_avatar: true, default_name: "HCB", default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png" %>
+          <%= user_mention whodunnit, hide_avatar: true, default_name: "HCB", default_image: "https://cdn.hackclub.com/019c256a-a425-7ddc-aa02-9fe82bd89c6b/image.png" %>
         </span>
         <span class="align-middle">
           <%= version.event == "create" ? "added" : "edited" %> expense

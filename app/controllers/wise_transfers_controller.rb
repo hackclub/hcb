@@ -3,13 +3,14 @@
 class WiseTransfersController < ApplicationController
   include SetEvent
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
   include Admin::PaymentApprovable
 
   before_action :set_event, only: %i[new create]
   before_action :set_wise_transfer, only: %i[show update approve reject mark_sent mark_failed]
 
   def show
-    authorize @wise_transfer
+    authorize! @wise_transfer
 
     redirect_to @wise_transfer.local_hcb_code
   end
@@ -17,7 +18,7 @@ class WiseTransfersController < ApplicationController
   def new
     @wise_transfer = @event.wise_transfers.build
 
-    authorize @wise_transfer
+    authorize! @wise_transfer
     render layout: "transfer"
   end
 
@@ -25,7 +26,7 @@ class WiseTransfersController < ApplicationController
     @wise_transfer = @event.wise_transfers.build(wise_transfer_params.except(:file).merge(user: current_user))
     @wise_transfer.recipient_information ||= {}
 
-    authorize @wise_transfer
+    authorize! @wise_transfer
 
     if @wise_transfer.amount_cents > SudoModeHandler::THRESHOLD_CENTS
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
@@ -48,7 +49,7 @@ class WiseTransfersController < ApplicationController
   end
 
   def approve
-    authorize @wise_transfer
+    authorize! @wise_transfer
     return unless enforce_sudo_mode
 
     ensure_admin_may_approve!(@wise_transfer, amount_cents: @wise_transfer.quoted_usd_amount_cents)
@@ -56,13 +57,15 @@ class WiseTransfersController < ApplicationController
 
     @wise_transfer.mark_approved!
 
+    # Approving only assigns the transfer; sending it is the next step on the
+    # review page, so go there even when approving from a table's popover.
     redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "You have assigned yourself to this Wise transfer." }
   rescue => e
     redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.message }
   end
 
   def update
-    authorize @wise_transfer
+    authorize! @wise_transfer
     @event = @wise_transfer.event
 
     if @wise_transfer.update(wise_transfer_params)
@@ -73,7 +76,7 @@ class WiseTransfersController < ApplicationController
   end
 
   def mark_sent
-    authorize @wise_transfer
+    authorize! @wise_transfer
 
     @wise_transfer.assign_attributes(wise_transfer_params)
 
@@ -82,14 +85,15 @@ class WiseTransfersController < ApplicationController
 
       flash[:success] = "Marked as sent."
     rescue ActiveRecord::RecordInvalid => e
-      flash[:error] = e.record.errors.full_messages.to_sentence
+      # Stay on the review screen so the admin can fix the details.
+      return redirect_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.record.errors.full_messages.to_sentence }
     end
 
-    redirect_to(wise_transfer_process_admin_path(@wise_transfer))
+    redirect_after_review wise_transfer_process_admin_path(@wise_transfer)
   end
 
   def reject
-    authorize @wise_transfer
+    authorize! @wise_transfer
 
     @wise_transfer.mark_rejected!
 
@@ -99,7 +103,7 @@ class WiseTransfersController < ApplicationController
   end
 
   def mark_failed
-    authorize @wise_transfer
+    authorize! @wise_transfer
 
     @wise_transfer.mark_failed!(params[:reason])
 
@@ -107,7 +111,7 @@ class WiseTransfersController < ApplicationController
   end
 
   def generate_quote
-    authorize WiseTransfer.new
+    authorize! WiseTransfer.new
 
     money = Money.from_amount(params[:amount].to_f, params[:currency])
     quote = WiseTransfer.generate_quote(money)

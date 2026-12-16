@@ -8,7 +8,7 @@ class HcbCodesController < ApplicationController
 
   def show
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
-    authorize @hcb_code
+    authorize! @hcb_code
     @event =
       begin
         # Attempt to retrieve the event using the context of the
@@ -52,7 +52,7 @@ class HcbCodesController < ApplicationController
       @frame = false
       render :show
     end
-  rescue Pundit::NotAuthorizedError => e
+  rescue Authz::NotAuthorized => e
     if @hcb_code.stripe_card&.card_grant.present? && current_user == @hcb_code.stripe_card.card_grant.user
       redirect_to card_grant_path(@hcb_code.stripe_card.card_grant, frame: params[:frame])
     elsif @hcb_code.outgoing_disbursement?
@@ -82,7 +82,7 @@ class HcbCodesController < ApplicationController
     @event = @hcb_code.event
     @ai_memo = params[:display_ai_memo] == "true" ? @hcb_code.suggested_memos.last : nil
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     if params[:inline].present?
       return render partial: "hcb_codes/memo/memo", locals: { hcb_code: @hcb_code, form: true, prepended_to_memo: params[:prepended_to_memo], location: params[:location], ledger_instance: params[:ledger_instance] }
@@ -95,7 +95,7 @@ class HcbCodesController < ApplicationController
   def update
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
     hcb_code_params = params.require(:hcb_code).permit(:memo, :prepended_to_memo, :location, :ledger_instance)
     hcb_code_params[:memo] = hcb_code_params[:memo].presence
 
@@ -124,16 +124,16 @@ class HcbCodesController < ApplicationController
     @event = @hcb_code.event
     @secret = params[:s]
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise unless HcbCode.find_signed(@secret, purpose: :receipt_upload) == @hcb_code
   end
 
   def send_receipt_sms
     @hcb_code = HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     cpt = @hcb_code.canonical_pending_transactions.first
 
@@ -150,7 +150,7 @@ class HcbCodesController < ApplicationController
   def dispute
     @hcb_code = HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     can_dispute, error_reason = ::HcbCodeService::CanDispute.new(hcb_code: @hcb_code).run
 

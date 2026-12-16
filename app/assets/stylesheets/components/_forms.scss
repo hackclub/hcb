@@ -29,9 +29,16 @@ textarea {
   width: 100%;
   max-width: 24rem;
 
+  &:focus-visible {
+    outline: 0;
+  }
+
+  // Fields show the ring on any focus, not just keyboard focus: you're typing
+  // into it either way. Inline memo editors and fields inside an `.input`
+  // wrapper leave it to their surroundings (the wrapper takes the ring).
   &:not(.transaction *, .input input):focus-within {
     border-color: map-get($palette, info);
-    box-shadow: 0 0 0 3px rgba(map-get($palette, info), 0.25);
+    @include focus-ring(inset);
   }
 
   &[readonly],
@@ -71,8 +78,10 @@ textarea {
     border: 0;
     padding-left: 0.25rem;
     max-width: none;
-    &:focus {
+    &:focus,
+    &:focus-visible {
       box-shadow: none;
+      outline: 0;
     }
   }
 
@@ -392,7 +401,7 @@ $checkbox-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
   }
 
   &:has(input:focus-visible) {
-    box-shadow: 0 0 0 3px rgba(map-get($palette, info), 0.3);
+    @include focus-ring;
   }
 }
 
@@ -507,9 +516,7 @@ input[type='checkbox'] {
   }
 
   & input:focus-visible + .slider {
-    box-shadow:
-      inset 0 0 0 0.5px map-get($palette, info),
-      0 0 0 3px rgba(map-get($palette, info), 0.25);
+    @include focus-ring;
   }
 
   & input:disabled + .slider {
@@ -649,7 +656,7 @@ form:not(.no-error-styling) .field--options .field_with_errors > label {
   background-color: rgba(map-get($palette, accent), 0.125);
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: map-get($palette, info);
   }
 
@@ -690,9 +697,7 @@ textarea.card {
   transition: 0.2s ease box-shadow;
 
   &:focus {
-    box-shadow:
-      var(--shadow-border-md),
-      inset 0 0 0 1px map-get($palette, info);
+    box-shadow: var(--shadow-border-md);
   }
 }
 

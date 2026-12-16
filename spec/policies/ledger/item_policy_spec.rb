@@ -81,6 +81,50 @@ RSpec.describe Ledger::ItemPolicy, type: :policy do
     end
   end
 
+  # Built in memory, like spec/authz/equivalence/ledger/item_policy_spec.rb:
+  # these pin cardholder? on its own, for when the Pundit copy is gone.
+  describe "#show? for a card charge, by cardholder" do
+    let(:cardholder) { create(:user) }
+
+    def item_on(ledger, linked_object)
+      Ledger::Item.new(linked_object:).tap { it.association(:primary_ledger).target = ledger }
+    end
+
+    def charge_by(user)
+      CardCharge.new(stripe_card: StripeCard.new(stripe_cardholder: StripeCardholder.new(user:)))
+    end
+
+    it "refuses a signed-out visitor when the charge has no cardholder" do
+      expect(described_class.new(nil, item_on(event.ledger, CardCharge.new)).show?).to be(false)
+      expect(described_class.new(nil, item_on(event.ledger, charge_by(nil))).show?).to be(false)
+    end
+
+    it "refuses a signed-in outsider when the charge has no cardholder" do
+      expect(described_class.new(create(:user), item_on(event.ledger, CardCharge.new)).show?).to be(false)
+    end
+
+    it "refuses the cardholder when the item is on no ledger" do
+      expect(described_class.new(cardholder, item_on(nil, charge_by(cardholder))).show?).to be(false)
+    end
+
+    it "permits the cardholder through a v4 token, without admin scopes" do
+      context = authz_v4_context(cardholder, scopes: "read write")
+
+      expect(described_class.new(context, item_on(event.ledger, charge_by(cardholder))).show?).to be(true)
+      expect(described_class.new(context, item_on(event.ledger, charge_by(create(:user)))).show?).to be(false)
+    end
+
+    it "gives the cardholder nothing but show? and hcb?" do
+      policy = described_class.new(cardholder, item_on(event.ledger, charge_by(cardholder)))
+
+      expect(policy.show?).to be(true)
+      expect(policy.hcb?).to be(true)
+      %i[pin? unpin? rename? dispute? invoice_as_personal_transaction? mark_repayment? toggle_tag?].each do |rule|
+        expect(policy.public_send(rule)).to be_falsey, rule.to_s
+      end
+    end
+  end
+
   describe "#toggle_tag?" do
     before { create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item) }
 

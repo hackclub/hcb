@@ -113,7 +113,7 @@ class HcbCodeMailbox < ApplicationMailbox
 
     authorize @hcb_code, :upload?, policy_class: ReceiptablePolicy
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     # We return with the email equivalent of 404 if you don't have permission
     bounce_with HcbCodeMailer.with(mail: inbound_email).bounce_missing_hcb
     false
