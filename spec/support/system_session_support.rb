@@ -14,6 +14,9 @@ module SystemSessionSupport
     jar = ActionDispatch::Request.new(Rails.application.env_config.dup).cookie_jar
     jar.encrypted[:session_token] = user_session.session_token
 
+    # The browser only accepts cookies for a host it has already visited. A
+    # static file sets the host without rendering a page or booting its JS.
+    visit "/robots.txt"
     # Escape it the way a Set-Cookie header would: Rack unescapes cookie values,
     # so a raw `+` in the base64 payload would come back as a space. The domain
     # is given so this works before the first visit, without loading a page.
