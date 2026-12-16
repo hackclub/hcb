@@ -667,6 +667,55 @@ RSpec.describe DisbursementService::Create, "transfer types" do
       expect(expense.reload.category.slug).to eq("venue")
     end
 
+    it "puts the expense back when a transfer with an admin's override is rejected or errors" do
+      requestor.update!(access_level: :admin)
+
+      rejected = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id], source_transaction_category_slug: "venue")
+      rejected.mark_rejected!(create(:user, :make_admin))
+      expect(expense.reload.category.slug).to eq("food-fun")
+      expect(expense.category_mapping).to be_automatic
+
+      errored = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id], source_transaction_category_slug: "venue")
+      errored.mark_approved!(create(:user, :make_admin))
+      errored.mark_errored!
+      expect(expense.reload.category.slug).to eq("food-fun")
+      expect(expense.category_mapping).to be_automatic
+    end
+
+    it "puts an earlier repayment transfer back too when a later override is rejected" do
+      create(:canonical_transaction, event: destination_event, amount_cents: 200_00)
+      create(:organizer_position, event: destination_event, user: requestor)
+      first = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
+      first.update_columns(aasm_state: "deposited")
+      requestor.update!(access_level: :admin)
+
+      reversal = create_disbursement(
+        source_event_id: destination_event.id,
+        destination_event_id: source_event.id,
+        transfer_type: "repayment",
+        repaid_ledger_item_ids: [first.outgoing_disbursement.ledger_item.id],
+        source_transaction_category_slug: "venue"
+      )
+      expect(expense.reload.category.slug).to eq("venue")
+
+      reversal.mark_rejected!(create(:user, :make_admin))
+
+      expect(expense.reload.category.slug).to eq("food-fun")
+      expect(categories(first.reload)).to eq(["food-fun", "food-fun"])
+      expect(first.source_transaction_category.slug).to eq("food-fun")
+    end
+
+    it "keeps a category someone set after an admin's override when the transfer is rejected" do
+      requestor.update!(access_level: :admin)
+      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id], source_transaction_category_slug: "venue")
+      Repayment::Chain.set_category!(expense.reload, slug: "rent")
+
+      disbursement.mark_rejected!(create(:user, :make_admin))
+
+      expect(expense.reload.category.slug).to eq("rent")
+      expect(expense.category_mapping).to be_manual
+    end
+
     it "syncs a category someone sets on the expense afterward to the transfer" do
       disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id])
 

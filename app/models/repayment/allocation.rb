@@ -81,17 +81,32 @@ class Repayment
       repaid_transactions.filter_map { |t| t.category_mapping&.category }.first
     end
 
+    # Records the repaid transactions' categories before a repayment changes
+    # them (an admin's category override), so rejecting it can undo that.
+    def snapshot_categories!(applied_slug:)
+      snapshot = repaid_transactions.to_h do |t|
+        mapping = t.category_mapping
+        [snapshot_key(t), mapping && { "slug" => mapping.category.slug, "assignment_strategy" => mapping.assignment_strategy }]
+      end
+      update!(previous_categories: snapshot.merge("applied_slug" => applied_slug))
+    end
+
     # Puts each repaid transaction back to the category it had before, unless
     # someone has recategorized it since. Only repayment transfers are undone
     # (by rejecting them); a repayment marked between two transactions isn't.
-    # Repayments no longer change the repaid transactions' categories, so this
-    # only does anything for ones made while they did.
+    # Only repayments that changed the repaid transactions' categories have a
+    # snapshot: an admin's override, or ones made under the old Repayment
+    # category (whose snapshots have no "applied_slug").
     def revert_categories!
       return if previous_categories.blank?
 
+      applied_slug = previous_categories.fetch("applied_slug", Repayment::CATEGORY_SLUG)
+      reverted = false
+      restored_slug = nil
+
       repaid_transactions.each do |t|
         mapping = t.category_mapping
-        next unless mapping&.category&.slug == Repayment::CATEGORY_SLUG
+        next unless mapping&.category&.slug == applied_slug
 
         # A transaction that settled after the repayment has no snapshot of its
         # own; it inherited the category from its pending transaction.
@@ -106,7 +121,13 @@ class Repayment
             assignment_strategy: previous["assignment_strategy"]
           )
         end
+        reverted = true
+        restored_slug = previous&.dig("slug")
       end
+
+      # An override changed the expense's whole chain, so the rest of it
+      # (earlier transfers repaying it) follows the expense back.
+      Chain.new(repaid_ledger_item).set_category!(slug: restored_slug) if reverted && previous_categories.key?("applied_slug")
     end
 
     private

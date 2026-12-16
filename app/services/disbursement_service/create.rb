@@ -80,6 +80,7 @@ module DisbursementService
           # An admin's override replaces the repaid expenses' category across
           # their chains, so they stay on one category with the transfer.
           if disbursement.repayment && repayment_category_override.present?
+            disbursement.repayment.allocations.each { |allocation| allocation.snapshot_categories!(applied_slug: repayment_category_override) }
             @repaid_ledger_items.each { |item| Repayment::Chain.new(item).set_category!(slug: repayment_category_override) }
           end
 

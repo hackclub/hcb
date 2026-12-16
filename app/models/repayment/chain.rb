@@ -85,7 +85,7 @@ class Repayment
         # A transfer's side that hasn't been imported yet (e.g. a scheduled
         # transfer's incoming side) takes its category from these.
         category = TransactionCategory.find_or_create_by!(slug:) if slug.present?
-        Disbursement.where(id: transfer_ids).update_all(source_transaction_category_id: category&.id, destination_transaction_category_id: category&.id)
+        Disbursement.where(id: transfer_ids).find_each { |d| d.update!(source_transaction_category: category, destination_transaction_category: category) }
       end
     end
 
