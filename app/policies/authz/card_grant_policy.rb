@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class Authz::CardGrantPolicy < Authz::ApplicationPolicy
-  def new? = reader?
-  def create? = manager? && sender_admin_or_manager? && record.event.plan.card_grants_enabled?
+  def new? = staff?(:write) || reader?
+  def create? = admin_or_manager? && sender_admin_or_manager? && record.event.plan.card_grants_enabled?
 
   def show? = staff?(:read) || cardholder? || reader?
   alias_rule :transactions?, to: :show?
@@ -15,18 +15,21 @@ class Authz::CardGrantPolicy < Authz::ApplicationPolicy
   def view_email? = staff?(:read) || member?
 
   def activate? = (staff?(:write) || (cardholder? && authorized_to_activate?)) && record.active?
-  def cancel? = (manager? || cardholder?) && record.active?
+  def cancel? = (admin_or_manager? || cardholder?) && record.active?
 
   def convert_to_reimbursement_report?
-    (manager? || cardholder?) && record.active? && record.card_grant_setting.reimbursement_conversions_enabled?
+    (admin_or_manager? || cardholder?) && record.active? && record.card_grant_setting.reimbursement_conversions_enabled?
   end
 
-  def disable_pre_authorization? = manager? && record.pre_authorization_required?
+  def disable_pre_authorization? = admin_or_manager? && record.pre_authorization_required?
 
-  def update? = manager? && record.active?
+  def update? = admin_or_manager? && record.active?
   alias_rule :toggle_one_time_use?, :topup?, :withdraw?, :permit_merchant?, to: :update?
 
   private
+
+  # Admins outside the org check, as in Pundit: a grant on a deleted org has no org.
+  def admin_or_manager? = staff?(:write) || manager?
 
   # Nil when authorizing a grant built for the #new page.
   def sender_admin_or_manager?
