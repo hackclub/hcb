@@ -39,6 +39,24 @@ RSpec.describe "Ways to give", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Other ways to give")
     end
+
+    it "links the organization's website as the contact" do
+      event.update!(website: "https://example.com/")
+
+      get start_donation_donations_path(event)
+
+      expect(response.body).to include('<a href="https://example.com/">example.com</a>')
+    end
+
+    it "doesn't link a website that isn't http(s)" do
+      event.update_column(:website, "javascript:alert(1)//https://example.com")
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("javascript:alert(1)")
+      expect(response.body).to match(/Questions\? Contact .+ directly\./)
+    end
   end
 
   describe "donor-advised funds and workplace giving" do

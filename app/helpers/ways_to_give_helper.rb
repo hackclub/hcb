@@ -129,8 +129,8 @@ module WaysToGiveHelper
   def ways_to_give_contact(event)
     if event.donation_reply_to_email.present?
       mail_to(event.donation_reply_to_email)
-    elsif event.website.present?
-      link_to(event.website.delete_prefix("https://").delete_prefix("http://").delete_suffix("/"), event.website)
+    elsif (website = ways_to_give_website(event))
+      link_to(website.delete_prefix("https://").delete_prefix("http://").delete_suffix("/"), website)
     end
   end
 
@@ -148,6 +148,14 @@ module WaysToGiveHelper
   end
 
   private
+
+  # Only an http(s) URL becomes a link.
+  def ways_to_give_website(event)
+    uri = URI.parse(event.website.to_s.strip)
+    uri.to_s if uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    nil
+  end
 
   def way(key, color, **attributes)
     tint, hex = TINTS.fetch(color)
