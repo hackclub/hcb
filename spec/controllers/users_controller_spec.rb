@@ -213,6 +213,34 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#edit_integrations" do
+    render_views
+
+    it "shows the MCP server URL" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      get(:edit_integrations, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("HCB MCP server")
+      expect(response.body).to include(mcp_url)
+    end
+
+    it "shows the API card above the MCP card, without an organization's API ID" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      get(:edit_integrations, params: { id: user.id })
+      page = Nokogiri::HTML5(response.body)
+      headings = page.css(".card__banner h3").map(&:text)
+
+      expect(headings.index("HCB API")).to be < headings.index("HCB MCP server")
+      expect(page.at_css("a[href='#{docs_api_index_path}']")).to be_present
+      expect(page.at_css("#organization_id")).to be_nil
+    end
+  end
+
   describe "#admin_details_emails" do
     render_views
 

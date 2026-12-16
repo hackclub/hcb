@@ -6,9 +6,8 @@ RSpec.describe SensitiveFields, type: :controller do
   include SessionSupport
   render_views
 
-  # spec/support/sensitive_fields.rb declares AchTransfer#routing_number,
-  # visible if AchTransferPolicy#view_account_routing_numbers? (admins
-  # and managers).
+  # AchTransferPolicy declares AchTransfer#routing_number sensitive,
+  # visible if view_account_routing_numbers? (admins and managers).
   controller(ApplicationController) do
     skip_after_action :verify_authorized
 

@@ -45,11 +45,11 @@ RSpec.describe "Action Policy settings" do
     end
 
     # Action Policy would start in a v4 controller's namespace (Api::V4) and
-    # walk up through Api, so it could find a v3 policy.
-    it "never gives a v4 caller a v3 policy" do
+    # walk up through Api, so it would find a policy there first.
+    it "never gives a v4 caller a policy in Api" do
       stub_const("EventPolicy", event_policy = Class.new(ActionPolicy::Base))
+      stub_const("Api::EventPolicy", Class.new(ActionPolicy::Base))
 
-      expect(Api::V3::EventPolicy).to be_present
       expect(ActionPolicy.lookup(Event.new, namespace: Api::V4)).to eq(event_policy)
     end
 
@@ -75,9 +75,9 @@ RSpec.describe "Action Policy settings" do
     # Policies now sit beside models, so a model's nested name mustn't resolve
     # to a top-level policy through the model's ancestors.
     it "doesn't mistake a top-level policy for one nested in a model" do
-      expect(UserPolicy).to be_present
-      expect { ActionPolicy.lookup(:user, namespace: nil) }.not_to raise_error
-      expect("Event::UserPolicy".safe_constantize).to be_nil
+      stub_const("PlanPolicy", Class.new(ActionPolicy::Base))
+
+      expect { ActionPolicy.lookup(Event::Plan.new) }.to raise_error(ActionPolicy::NotFound)
     end
 
     it "uses the nearest parent's policy when several models share a table" do
