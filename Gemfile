@@ -156,13 +156,14 @@ group :test do
   gem "factory_bot_rails" # Test data
   gem "rspec-abq" # Distributes specs across parallel runners in CI
   gem "simplecov", require: false # Code coverage
+  gem "test-prof", "~> 1.7" # Test suite profiling (FactoryProf, EventProf, let_it_be, ...)
   gem "webmock"
 end
 
 group :development, :test do
   gem "erb_lint", require: false
-  gem "rubocop"
-  gem "rubocop-rails", "~> 2.30"
+  gem "rubocop", require: false
+  gem "rubocop-rails", "~> 2.30", require: false
   gem "relaxed-rubocop"
   gem "brakeman" # static security vulnerability scanner
 
