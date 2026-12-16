@@ -993,7 +993,7 @@ RSpec.describe EventsController do
 
         page = Nokogiri::HTML5(response.body)
         tooltip = page.at_css(".stat.tooltipped")["aria-label"]
-        expect(tooltip).to include("Drafts: $500.00", "Waiting on your review: $30.00", "With HCB: $20.00", "We count the full cap for drafts.")
+        expect(tooltip).to include("Drafts: $500.00", "Waiting on your review: $30.00", "With HCB: $20.00", "Drafts with a cap count at their full cap.")
         expect(page.at_css('a[href*="status=pending"]').text.strip).to eq("Processing")
       end
 

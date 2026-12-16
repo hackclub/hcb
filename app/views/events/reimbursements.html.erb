@@ -30,7 +30,7 @@
          "Drafts: #{render_money(@pending_breakdown[:draft])}",
          "Waiting on your review: #{render_money(@pending_breakdown[:submitted])}",
          "With HCB: #{render_money(@pending_breakdown[:processing])}",
-         "We count the full cap for drafts."
+         "Drafts with a cap count at their full cap."
        ].join("\n") %>
     <div class="stat stat--small tooltipped tooltipped--s tooltipped--tappable tooltipped--multiline cursor-help" role="group" tabindex="0" aria-label="<%= breakdown %>">
       <span class="stat__label">Pending <%= inline_icon "info", size: 16, class: "align-middle" %></span>

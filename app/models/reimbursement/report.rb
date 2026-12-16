@@ -94,8 +94,10 @@ module Reimbursement
 
     scope :search, ->(q) { joins("LEFT JOIN users AS u2 on u2.id = reimbursement_reports.user_id").where("u2.full_name ILIKE :query OR u2.email ILIKE :query OR reimbursement_reports.name ILIKE :query", query: "%#{User.sanitize_sql_like(q)}%") }
     PENDING_STATES = %w[draft submitted reimbursement_requested].freeze
+    UNPAID_STATES = [*PENDING_STATES, "reimbursement_approved"].freeze
 
     scope :pending, -> { where(aasm_state: PENDING_STATES) }
+    scope :unpaid, -> { where(aasm_state: UNPAID_STATES) }
     scope :visible, -> { joins(:user).where.not(user: { full_name: nil }, invited_by_id: nil) }
     # view https://github.com/hackclub/hcb/issues/8486 for context behind this scope
 
@@ -300,19 +302,26 @@ module Reimbursement
       expenses.approved.to_sum.sum(:amount_cents)
     end
 
-    # How much of the event's balance this report has a claim on, in USD cents.
-    # Only meaningful for USD reports and non-USD pending ones; paid-out
-    # non-USD reports are valued by their payout holding.
-    #
-    # A draft's expenses are whatever the reimbursee has typed so far, so a
-    # capped draft counts at its maximum. Past draft, the claim is the filed
-    # amount (the Wise quote for non-USD) but never above the maximum: the
-    # submit guard skips non-USD reports, and a manager can lower the maximum
-    # on a submitted report, yet ReportsController#admin_approve refuses to pay above
-    # it either way. `maximum_amount_cents` is in USD.
-    #
-    # Separate from `amount_cents`, which gates `exceeds_maximum_amount?` and is
-    # shown to the reimbursee as their requested amount.
+    # Sums committed amounts (USD cents) of unpaid reports, bucketed by stage.
+    def self.pending_breakdown
+      breakdown = { draft: 0, submitted: 0, processing: 0 }
+      unpaid.find_each do |report|
+        bucket =
+          case report.aasm_state
+          when "draft" then :draft
+          when "submitted" then :submitted
+          else :processing
+          end
+        breakdown[bucket] += report.committed_amount_cents
+      end
+      breakdown
+    end
+
+    # Unpaid claim against the event's balance, in USD cents. Capped drafts count
+    # at their maximum; past draft, the filed amount (or Wise quote for non-USD)
+    # is capped at `maximum_amount_cents` (USD), which ops enforce at payout.
+    # Kept separate from `amount_cents`, which is user-facing and gates
+    # `exceeds_maximum_amount?`.
     def committed_amount_cents
       return maximum_amount_cents if draft? && maximum_amount_cents
 

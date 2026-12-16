@@ -963,21 +963,14 @@ class EventsController < ApplicationController
   def reimbursements
     authorize @event
     reports = @event.reimbursement_reports
-    # Every report still owed money, bucketed by who it's waiting on. Rejected
-    # and reversed reports owe nothing.
-    open_reports = reports.where(currency: "USD", aasm_state: %w[draft submitted reimbursement_requested reimbursement_approved]).to_a +
-                   reports.pending.where.not(currency: "USD").to_a
-    @pending_breakdown = { draft: 0, submitted: 0, processing: 0 }
-    open_reports.each do |report|
-      @pending_breakdown[{ "draft" => :draft, "submitted" => :submitted }.fetch(report.aasm_state, :processing)] += report.committed_amount_cents
-    end
+    @pending_breakdown = reports.pending_breakdown
     @pending = @pending_breakdown.values.sum
     @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: reports.reimbursed).sum(:amount_cents)
     @total = @reimbursed + @pending
 
-    @format_reports_with_currency = @event.reimbursement_reports.where.not(currency: "USD").exists?
+    @format_reports_with_currency = reports.where.not(currency: "USD").exists?
 
-    @reports = @event.reimbursement_reports.visible
+    @reports = reports.visible
     @reports = @reports.draft if params[:status] == "draft"
     @reports = @reports.submitted if params[:status] == "review_required"
     @reports = @reports.reimbursement_requested if params[:status] == "pending"

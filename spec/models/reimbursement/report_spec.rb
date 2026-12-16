@@ -621,4 +621,33 @@ RSpec.describe Reimbursement::Report, type: :model do
       end
     end
   end
+
+  describe ".pending_breakdown" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+
+    def report_with_expense(aasm_state, cents, maximum_amount_cents: nil, expense_state: :approved, currency: "USD")
+      report = create(:reimbursement_report, user:, event:, aasm_state:, maximum_amount_cents:, currency:)
+      create(:reimbursement_expense, report:, value: cents / 100.0, aasm_state: expense_state) if cents.positive?
+      report
+    end
+
+    it "buckets unpaid reports by stage and excludes reimbursed, rejected, and reversed reports" do
+      report_with_expense(:draft, 0, maximum_amount_cents: 50_000)
+      report_with_expense(:submitted, 3_000, expense_state: :pending)
+      report_with_expense(:reimbursement_requested, 2_000)
+      report_with_expense(:reimbursement_approved, 1_500, currency: "EUR")
+      allow_any_instance_of(described_class).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(1_800, "USD"))
+
+      report_with_expense(:reimbursed, 4_000)
+      report_with_expense(:rejected, 5_000)
+      report_with_expense(:reversed, 6_000)
+
+      expect(event.reimbursement_reports.pending_breakdown).to eq(
+        draft: 50_000,
+        submitted: 3_000,
+        processing: 3_800
+      )
+    end
+  end
 end
