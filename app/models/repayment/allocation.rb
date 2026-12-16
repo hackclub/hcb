@@ -63,6 +63,11 @@ class Repayment
       repayable_ledger_items(event).where.not(id: not_failed.select(:ledger_item_id))
     end
 
+    # Until repayments are read from their own columns, each keeps a copy of
+    # its one allocation, so they're already filled in when that release goes
+    # out. Maintenance::BackfillRepaymentRepaidLedgerItemsTask copies the rest.
+    after_save :copy_onto_repayment
+
     validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
     # Ledger item amounts can change later (e.g. a partial refund), so these are
     # only checked when the repayment is made.
@@ -131,6 +136,10 @@ class Repayment
     end
 
     private
+
+    def copy_onto_repayment
+      repayment.update_columns(ledger_item_id:, amount_cents:, previous_categories:)
+    end
 
     def snapshot_key(transaction)
       "#{transaction.class.name}:#{transaction.id}"
