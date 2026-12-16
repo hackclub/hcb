@@ -94,9 +94,8 @@ class LegalEntity < ApplicationRecord
     end
   end
 
-  # Linked managed entities pick up the TIN once it's set, for 1099 aggregation,
-  # and so do the unlinked managed entities they replaced: those keep payments
-  # sent before the replacement, which count toward the same recipient.
+  # Linked managed entities (and the unlinked ones they replaced) pick up the
+  # TIN once it's set, so their payments land on the same 1099.
   after_update if: -> { tin_hash_previously_changed?(from: nil) } do
     linked_managed_legal_entities.where(tin_hash: nil).find_each { |le| le.update!(tin_hash:) }
     replaced_legal_entities.managed.where(tin_hash: nil, tax_legal_entity_id: nil).find_each { |le| le.update!(tin_hash:) }
@@ -228,9 +227,7 @@ class LegalEntity < ApplicationRecord
     person? ? "Personal" : (name.presence || "Business")
   end
 
-  # Doesn't touch linked managed entities: their payees belong to other
-  # organizations, so archiving them alone would strand those payments. Callers
-  # replace them (see MigratesLegalEntityPayees#replace_managed_legal_entity!).
+  # Leaves linked managed entities alone; callers replace them instead.
   def archive!
     update!(archived_at: Time.current)
   end

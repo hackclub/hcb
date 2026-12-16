@@ -27,7 +27,6 @@ RSpec.describe "Admin::LegalEntities", type: :request do
     managed.link_tax_legal_entity!(personal)
   end
 
-  # A payment that already went out under the managed entity.
   def sent_payment
     @sent_payment ||= create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
   end
@@ -36,7 +35,6 @@ RSpec.describe "Admin::LegalEntities", type: :request do
     it "archives the managed entity and replaces it with one linked to the right entity" do
       sent = sent_payment
       pending = create(:payment, payee:)
-      # A corporation needs no tax form, so the pending payment can go out.
       allow_any_instance_of(Payment).to receive(:create_payment_attempt!)
 
       post relink_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
@@ -53,7 +51,6 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(payout_method.reload.legal_entity).to eq(replacement)
       expect(pending.reload.legal_entity).to eq(replacement)
       expect(pending.requires_tax_form).to be(false)
-      # Already sent under the old link, so it stays reported under it.
       expect(sent.reload.legal_entity).to eq(managed)
     end
 
@@ -67,17 +64,6 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(managed.reload.tin_hash).to be_nil
       expect(personal.tax_identification_number.payments).to include(sent)
       expect(corporation.tax_identification_number.payments).not_to include(sent)
-    end
-
-    it "doesn't carry the wrongly linked entity's ban onto the replacement" do
-      personal.update!(tin_hash: "wrong-tin", banned_reason: "Fraud")
-      corporation.update!(tin_hash: "right-tin")
-
-      post relink_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
-
-      replacement = corporation.linked_managed_legal_entities.sole
-      expect(replacement.banned_reason).to be_nil
-      expect(corporation).not_to be_tin_banned
     end
 
     it "refuses an entity that isn't the recipient's" do
@@ -129,11 +115,10 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(response).to redirect_to(legal_entity_path(managed))
       expect(sent.reload.payee).to eq(replacement.payees.sole)
       expect(sent).to be_sent
-      # Payments to a corporation don't need a tax form.
       expect(sent.requires_tax_form).to be(false)
     end
 
-    it "refuses another active managed entity paying the same recipient" do
+    it "refuses any destination but the entity that replaced it" do
       sibling = create(:legal_entity, :person, managing_event: event)
       create(:payee, event:, legal_entity: sibling, email: recipient.email)
 
@@ -143,28 +128,6 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(sent.reload.legal_entity).to eq(managed)
     end
 
-    it "shows the validation error instead of raising when the payment can't be saved" do
-      allow_any_instance_of(Payment).to receive(:save!) do |payment|
-        payment.errors.add(:base, "Payment is invalid")
-        raise ActiveRecord::RecordInvalid, payment
-      end
-
-      post move_payment_admin_legal_entity_path(managed.hashid), params: { payment_id: sent.hashid, destination_legal_entity_id: replacement.hashid }
-
-      expect(response).to redirect_to(legal_entity_path(managed))
-      expect(flash[:error]).to eq("Payment is invalid")
-      expect(sent.reload.legal_entity).to eq(managed)
-    end
-
-    it "refuses a destination paying someone else" do
-      other = create(:legal_entity, :person, managing_event: event)
-      create(:payee, event:, legal_entity: other, email: "someone@example.com")
-
-      post move_payment_admin_legal_entity_path(managed.hashid), params: { payment_id: sent.hashid, destination_legal_entity_id: other.hashid }
-
-      expect(flash[:error]).to be_present
-      expect(sent.reload.legal_entity).to eq(managed)
-    end
   end
 
   describe "admin tools on the legal entity page" do

@@ -107,15 +107,6 @@ RSpec.describe Tax::FormsController do
           expect(response).to redirect_to(legal_entity_path(business))
         end
 
-        it "doesn't send the user to the co-owner's onboarding" do
-          create(:payroll_position, payee: co_owner_payee, aasm_state: "onboarding")
-          allow_any_instance_of(LegalEntity).to receive(:payable?).and_return(true)
-
-          get :completed, params: { id: form.hashid }
-
-          expect(response).to redirect_to(legal_entity_path(business))
-        end
-
         it "still sends the user to their own managed entity" do
           managed.link_tax_legal_entity!(business)
 

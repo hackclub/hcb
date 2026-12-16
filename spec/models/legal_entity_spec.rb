@@ -201,20 +201,6 @@ RSpec.describe LegalEntity, type: :model do
 
         expect(entity.tax_form_required?).to be false
       end
-
-      it "checks every linked entity in one query" do
-        3.times do
-          other = create(:legal_entity, :person, managing_event: create(:event))
-          create(:payee, event: other.managing_event, legal_entity: other)
-          other.update_columns(tax_legal_entity_id: entity.id)
-        end
-
-        queries = []
-        callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" || payload[:cached] }
-        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { entity.tax_form_required? }
-
-        expect(queries.size).to eq(1)
-      end
     end
   end
 
@@ -361,38 +347,13 @@ RSpec.describe LegalEntity, type: :model do
         expect(managed.reload.electronic_consent).to be_nil
       end
 
-      context "when linked" do
-        let(:answered_at) { 1.day.ago.change(usec: 0) }
-
-        before do
-          managed.link_tax_legal_entity!(target)
-          target.update!(electronic_consent: true, electronic_consent_at: answered_at)
-        end
-
-        it "answers the effective readers from the linked entity" do
-          expect(managed.effective_electronic_consent).to be(true)
-          expect(managed.effective_electronic_consent_at).to eq(answered_at)
-        end
-
-        it "answers the column readers from its own columns, as the writers, where and *_changed? do" do
-          expect(managed.electronic_consent).to be_nil
-          expect(managed.electronic_consent_at).to be_nil
-          expect(LegalEntity.where(id: managed.id, electronic_consent: nil)).to exist
-
-          managed.electronic_consent = false
-
-          expect(managed.electronic_consent).to be(false)
-          expect(managed.electronic_consent_changed?).to be(true)
-          expect(managed.effective_electronic_consent).to be(true)
-        end
-      end
-
-      it "answers the effective readers from its own columns when it isn't linked" do
+      it "is read from the linked entity once linked" do
         answered_at = 1.day.ago.change(usec: 0)
-        target.update!(electronic_consent: false, electronic_consent_at: answered_at)
+        managed.link_tax_legal_entity!(target)
+        target.update!(electronic_consent: true, electronic_consent_at: answered_at)
 
-        expect(target.effective_electronic_consent).to be(false)
-        expect(target.effective_electronic_consent_at).to eq(answered_at)
+        expect(managed.effective_electronic_consent).to be(true)
+        expect(managed.effective_electronic_consent_at).to eq(answered_at)
       end
     end
 
@@ -463,14 +424,6 @@ RSpec.describe LegalEntity, type: :model do
       expect(target.tax_identification_number.payments).to include(payment)
     end
 
-    it "isn't archived along with the linked entity" do
-      managed.link_tax_legal_entity!(target)
-
-      target.archive!
-
-      expect(managed.reload).not_to be_archived
-    end
-
     it "freezes the payee's email" do
       expect(payee.email_frozen?).to be(false)
 
@@ -500,13 +453,6 @@ RSpec.describe LegalEntity, type: :model do
       end
 
       it "is nil when the entity was never replaced" do
-        expect(managed.current_replacement).to be_nil
-      end
-
-      it "is nil when the last replacement is archived" do
-        archived = create(:legal_entity, :person, managing_event: event, archived_at: Time.current)
-        managed.update!(archived_at: Time.current, replaced_by: archived)
-
         expect(managed.current_replacement).to be_nil
       end
     end

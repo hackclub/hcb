@@ -83,10 +83,8 @@ module MigratesLegalEntityPayees
         raise ActiveRecord::RecordInvalid, managed_le
       end
 
-      # The replacement has no payee yet when linked, so check the recipient here,
-      # by the same rule as linking in place: the current recipient's email. Also
-      # check any other payee whose pending work would move onto the replacement.
-      # Other archived payees (an old, mistyped email) keep nothing on it.
+      # The replacement has no payee yet, so its "must belong to the recipient"
+      # validation can't run. Check every payee whose work moves onto it here.
       recipient_emails = [managed_le.managed_recipient_email]
       recipient_emails += payees.select { |payee| pending_payee_work?(payee) }.map(&:email)
       recipient_emails.uniq!
@@ -130,10 +128,8 @@ module MigratesLegalEntityPayees
     )
     new_managed_le.link_tax_legal_entity!(tax_legal_entity)
 
-    # An unlinked old entity's sent payments belong to the recipient it's being
-    # replaced for, so it takes the target's TIN, or, until the target has one,
-    # is counted through replaced_by (see Tax::IdentificationNumber) and picks
-    # the TIN up when it's set. A relinked one stays reported under its old link.
+    # An unlinked old entity's sent payments count toward the new target's TIN
+    # (now, or once it has one). A relinked one stays under its old link.
     old_managed_le.replaced_by = new_managed_le
     old_managed_le.tin_hash ||= tax_legal_entity.tin_hash unless old_managed_le.linked_tax_legal_entity?
     old_managed_le.save!
@@ -146,9 +142,8 @@ module MigratesLegalEntityPayees
     new_managed_le
   end
 
-  # A managed entity always has a payee. If there were pending payments on the
-  # old managed LE, migrate_pending_payee_assocs already created one; if not, we
-  # need to create a new one anyways and archive the old one.
+  # A managed entity always has a payee. migrate_pending_payee_assocs makes one
+  # if anything was pending; otherwise make one here.
   def carry_over_managed_payee!(from_le:, to_le:)
     return if to_le.payees.exists?
 
@@ -188,12 +183,8 @@ module MigratesLegalEntityPayees
                       legal_entity: to_le
                     )
 
-        # Re-point each payment at the new payee and then re-run the payability
-        # check: these have been waiting in pending_legal_entity, and moving them
-        # onto an already-payable entity is exactly the moment they can proceed.
-        # refresh_legal_entity_state! no-ops unless the new entity is payable, so a
-        # not-yet-payable target leaves them pending, as before. The new entity's
-        # type may differ, so requires_tax_form is recomputed.
+        # The new entity may already be payable (so the payment can go out now)
+        # or be a different type (so requires_tax_form may change).
         pending.each do |payment|
           payment.payee = new_payee
           payment.update_requires_tax_form

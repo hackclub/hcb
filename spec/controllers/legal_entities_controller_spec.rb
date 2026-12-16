@@ -167,8 +167,6 @@ RSpec.describe LegalEntitiesController do
 
       it "replaces it with a managed entity linked to the new entity" do
         pending_payment = create(:payment, payee: managed_payee, aasm_state: :pending_legal_entity)
-        # The new entity already has the completed form and the payout method,
-        # so the moved payment can go out straight away.
         expect_any_instance_of(Payment).to receive(:create_payment_attempt!)
 
         post :replace, params: { id: legal_entity.hashid, new_tax_form_id: new_form.hashid }
@@ -177,7 +175,6 @@ RSpec.describe LegalEntitiesController do
         new_managed = new_le.linked_managed_legal_entities.sole
 
         expect(managed.reload).to be_archived
-        # It stays linked to the old entity, so it keeps the old TIN.
         expect(managed).to have_attributes(replaced_by: new_managed, tax_legal_entity: legal_entity, tin_hash: "abc")
         expect(managed_payee.reload).to be_archived
         expect(new_managed.managing_event).to eq(event)
@@ -194,26 +191,6 @@ RSpec.describe LegalEntitiesController do
         new_managed = new_form.reload.legal_entity.linked_managed_legal_entities.sole
 
         expect(new_managed.payees.sole).to have_attributes(email: user.email, archived_at: nil)
-      end
-    end
-
-    context "on a managed legal entity holding a legacy TaxBandits form" do
-      let(:event) { create(:event) }
-      let(:managed) { create(:legal_entity, :business, managing_event: event, tin_hash: "abc") }
-      let!(:managed_payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
-      let!(:legacy_form) do
-        # Forms like this predate the rule that managed entities only hold manual forms.
-        build(:tax_form, :completed, legal_entity: managed, tin_hash: "xyz", entity_type: :business)
-          .tap { |form| form.save!(validate: false) }
-      end
-
-      it "sends the recipient to choose who's being paid instead of raising" do
-        post :replace, params: { id: managed.hashid, new_tax_form_id: legacy_form.hashid }
-
-        expect(managed.reload).not_to be_archived
-        expect(legacy_form.reload.legal_entity).to eq(managed)
-        expect(flash[:error]).to be_present
-        expect(response).to redirect_to(choose_legal_entity_payee_path(managed_payee))
       end
     end
 

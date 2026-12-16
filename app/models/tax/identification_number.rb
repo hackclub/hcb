@@ -10,9 +10,8 @@ module Tax
     def legal_entities
       # A nil tin_hash does not identify a taxpayer, so it must never be used as
       # a grouping key (WHERE tin_hash IS NULL would collapse every TIN-less
-      # entity into one). Fall back to the originating entity, if known, the
-      # managed entities linked to it, and the unlinked managed entities those
-      # replaced (they keep payments sent before the link).
+      # entity into one). Fall back to the originating entity, its linked
+      # managed entities, and the unlinked ones those replaced.
       @legal_entities ||= if @tin_hash.present?
                             LegalEntity.where(tin_hash: @tin_hash)
                           elsif @legal_entity

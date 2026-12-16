@@ -47,10 +47,8 @@ class LegalEntity
       latest_completed_tax_form.present?
     end
 
-    # The answer that applies to this entity's tax forms: the linked entity's, for a
-    # linked managed entity. electronic_consent and electronic_consent_at are left
-    # as plain column readers, so that they agree with the writers, where(...) and
-    # *_changed?. Use these to read the answer that applies.
+    # The consent that applies (the linked entity's, if linked). The plain
+    # electronic_consent columns are left alone.
     def effective_electronic_consent = tax_entity.electronic_consent
 
     def effective_electronic_consent_at = tax_entity.electronic_consent_at

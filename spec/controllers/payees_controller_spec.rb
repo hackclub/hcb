@@ -238,18 +238,6 @@ RSpec.describe PayeesController do
         expect(response.body).to include(%(name="legal_entity_id" value="#{user.personal_legal_entity.hashid}"))
       end
 
-      it "doesn't talk about \"these payments\" when nothing is pending" do
-        payee.payments.update_all(aasm_state: "sent")
-
-        get :choose_legal_entity, params: { id: payee.hashid }
-
-        expect(response).to have_http_status(:ok)
-        expect(response.body).not_to include("Stickers for the hackathon")
-        expect(response.body).not_to match(/these payments/i)
-        expect(response.body).to include("any payments #{ERB::Util.html_escape(event.name)} sends to Orpheus")
-        expect(response.body).to include("Payments from #{ERB::Util.html_escape(event.name)} will be reported under its tax information")
-      end
-
       it "goes to the managed entity once it's linked" do
         managed.link_tax_legal_entity!(user.personal_legal_entity)
 

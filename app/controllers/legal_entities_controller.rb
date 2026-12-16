@@ -25,9 +25,8 @@ class LegalEntitiesController < ApplicationController
 
     return if reject_unusable_tax_form!(new_tax_form, redirect_to: @legal_entity)
 
-    # A managed entity only holds forms its organization entered, so a form the
-    # recipient filed themselves can't move onto its replacement. They choose who's
-    # being paid instead, which links the managed entity to one they own.
+    # Managed entities only hold forms their organization entered, so the
+    # recipient links one of their own entities instead.
     if @legal_entity.managed? && !new_tax_form.manual?
       flash[:error] = "This legal entity is managed by #{@legal_entity.managing_event.name}, so it can't switch to the TIN on your tax form. Choose who's being paid instead."
       payee = @legal_entity.managed_payee
