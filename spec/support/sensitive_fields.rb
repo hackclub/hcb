@@ -5,8 +5,8 @@
 # field needs no spec of its own: declare it once at the bottom of this file.
 #
 # A view may show a declared field only after the same request has asked the
-# field's rule about that record, usually with `policy(record).rule?` in the
-# view, and the rule said yes. Otherwise the spec fails with
+# field's rule about that record, usually with `allowed_to?(:rule?, record)`
+# in the view, and the rule said yes. Otherwise the spec fails with
 # SensitiveFields::Leak, naming the template, the field and the rule. So any
 # spec that renders the field checks it, whoever is signed in.
 #
@@ -18,13 +18,13 @@ module SensitiveFields
 
   def self.guard(model, *fields, visible_if:)
     rule = visible_if
-    policy = Pundit::PolicyFinder.new(model).policy!
+    policy = ActionPolicy.lookup(model, namespace: Authz, strict_namespace: true)
 
-    # Pundit keeps one policy per record for the whole request, so the answer
-    # is kept on it, where the field reader can find it.
+    # Every check reaches the rule through apply_r: allowed_to?, authorize!,
+    # and the Pundit facades. Keep the answer for this request.
     policy.prepend(Module.new do
-      define_method(rule) do
-        super().tap { |allowed| (@sensitive_field_answers ||= {})[rule] = allowed }
+      define_method(:apply_r) do |asked|
+        super(asked).tap { |result| SensitiveFields.answers[[record, rule]] = result.value if asked == rule }
       end
     end)
 
@@ -41,12 +41,17 @@ module SensitiveFields
     controller, template = views.last
     return if controller.nil? || value.blank? || record.new_record?
 
-    answers = controller.send(:policies)[record]&.instance_variable_get(:@sensitive_field_answers) || {}
-    return if answers[rule]
+    key = [record, rule]
+    return if answers[key]
 
-    reason = answers.key?(rule) ? "but #{policy.name}##{rule} denies this viewer" : "without asking #{policy.name}##{rule} first"
+    reason = answers.key?(key) ? "but #{policy.name}##{rule} denies this viewer" : "without asking #{policy.name}##{rule} first"
     raise Leak, "#{template} shows #{record.class.name}##{field} #{reason}. " \
-                "Show it only inside `if policy(record).#{rule}`."
+                "Show it only inside `if allowed_to?(:#{rule}, record)`."
+  end
+
+  # Rule answers for the request on this thread, by record and rule.
+  def self.answers
+    ActiveSupport::IsolatedExecutionState[:sensitive_field_answers] ||= {}
   end
 
   # Templates rendering on this thread, innermost last, with their controller.
@@ -54,11 +59,19 @@ module SensitiveFields
     ActiveSupport::IsolatedExecutionState[:sensitive_field_views] ||= []
   end
 
+  # Each request starts with no answers.
+  ActionController::Metal.prepend(Module.new do
+    def dispatch(...)
+      SensitiveFields.answers.clear
+      super
+    end
+  end)
+
   ActionView::Template.prepend(Module.new do
     def render(view, *args, **kwargs, &block)
       controller = view.try(:controller)
-      # Mailers don't use Pundit, so their views aren't checked.
-      return super unless controller.respond_to?(:policies, true)
+      # Mailer views aren't checked.
+      return super unless controller.is_a?(ActionController::Metal)
 
       SensitiveFields.views.push([controller, short_identifier])
       begin

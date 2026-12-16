@@ -4,16 +4,16 @@ class LegalEntitiesController < ApplicationController
   before_action :set_legal_entity, only: [:show, :replace]
 
   def show
-    authorize @legal_entity
+    authorize! @legal_entity
 
     render :frame if params[:frame].present? && turbo_frame_request?
   end
 
   def replace
-    authorize @legal_entity
+    authorize! @legal_entity
 
     new_tax_form = @legal_entity.tax_forms.find_by_hashid!(params[:new_tax_form_id])
-    authorize new_tax_form, :switch_legal_entity?
+    authorize! new_tax_form, to: :switch_legal_entity?
 
     return if reject_unusable_tax_form!(new_tax_form, redirect_to: @legal_entity)
 
@@ -66,10 +66,10 @@ class LegalEntitiesController < ApplicationController
 
   def create_from_tax_form
     tax_form = Tax::Form.find_by_hashid!(params[:new_tax_form_id])
-    authorize tax_form, :create_legal_entity?
+    authorize! tax_form, to: :create_legal_entity?
 
     old_le = LegalEntity.find_by_hashid(params[:old_le_id])
-    authorize old_le, :switch? if old_le.present?
+    authorize! old_le, to: :switch? if old_le.present?
 
     return if reject_unusable_tax_form!(tax_form, redirect_to: old_le || tax_form.legal_entity)
 
@@ -100,14 +100,14 @@ class LegalEntitiesController < ApplicationController
       users: [current_user]
     )
 
-    authorize le
+    authorize! le
 
     le.save!
 
     if params[:payee_id].present?
       payee = Payee.find(params[:payee_id])
 
-      authorize payee, :set_legal_entity?
+      authorize! payee, to: :set_legal_entity?
 
       payee.update!(legal_entity: le)
     end

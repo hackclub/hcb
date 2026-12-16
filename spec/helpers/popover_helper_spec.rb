@@ -233,11 +233,12 @@ RSpec.describe PopoverHelper, type: :helper do
     before do
       create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item)
 
-      # Helper specs don't run through a controller, so wire up Pundit's
-      # `policy` the way ApplicationController does.
+      # Helper specs don't run through a controller, so wire up
+      # `allowed_to?` the way ApplicationController does.
       current_user = user
-      helper.extend(Pundit::Authorization)
-      helper.singleton_class.define_method(:current_user) { current_user }
+      helper.singleton_class.define_method(:allowed_to?) do |rule, record|
+        ActionPolicy.lookup(record, namespace: Authz, strict_namespace: true).new(record, user: current_user).apply(rule)
+      end
     end
 
     # Ledger::ItemsController#show serves the page to anyone the policy

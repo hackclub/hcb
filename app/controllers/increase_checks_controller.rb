@@ -13,7 +13,7 @@ class IncreaseChecksController < ApplicationController
   def new
     @check = @event.increase_checks.build
 
-    authorize @check
+    authorize! @check
 
     render layout: "transfer"
   end
@@ -23,7 +23,7 @@ class IncreaseChecksController < ApplicationController
 
     @check = @event.increase_checks.build(check_params.except(:file).merge(user: current_user))
 
-    authorize @check
+    authorize! @check
 
     if @check.amount > SudoModeHandler::THRESHOLD_CENTS
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
@@ -45,7 +45,7 @@ class IncreaseChecksController < ApplicationController
   end
 
   def approve
-    authorize @check
+    authorize! @check
     return unless enforce_sudo_mode
 
     ensure_admin_may_approve!(@check, amount_cents: @check.amount)
@@ -62,7 +62,7 @@ class IncreaseChecksController < ApplicationController
   end
 
   def reject
-    authorize @check
+    authorize! @check
 
     @check.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
@@ -72,7 +72,7 @@ class IncreaseChecksController < ApplicationController
   end
 
   def stop
-    authorize @check
+    authorize! @check
 
     @check.stop!
 
