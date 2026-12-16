@@ -1503,7 +1503,7 @@ class AdminController < Admin::BaseController
       redirect_after_mapping(canonical_transaction)
     end
   rescue *WISE_MAPPING_ERRORS => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
+    redirect_after_mapping(params[:id], error: e.message)
   end
 
   def set_wise_transfer_return
@@ -1557,11 +1557,9 @@ class AdminController < Admin::BaseController
 
       wise_transfer.cancel_reimbursement(reason, returned: true)
 
-      redirect_to transaction_admin_path(canonical_transaction)
+      redirect_after_mapping(canonical_transaction)
     end
   rescue *WISE_MAPPING_ERRORS => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
-  rescue => e
     redirect_after_mapping(params[:id], error: e.message)
   end
 

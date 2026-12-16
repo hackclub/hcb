@@ -525,6 +525,20 @@ RSpec.describe AdminController do
       expect(flash[:error]).to be_present
     end
 
+    it "reopens the popover over the list when mapping fails in the admin redesign" do
+      admin = create(:user, :make_admin)
+      outgoing = create(:canonical_transaction, amount_cents: -130_00)
+      create_session(admin, verified: true)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      ledger_with_popover = ledger_admin_index_url(popover: transaction_admin_path(outgoing))
+      request.headers["Referer"] = ledger_with_popover
+
+      post :set_wise_transfer, params: { id: outgoing.id, wise_transfer_id: "" }
+
+      expect(response).to redirect_to(ledger_with_popover)
+      expect(flash[:error]).to be_present
+    end
+
     it "lets an unexpected error raise, rather than showing it to the admin as if they could fix it" do
       admin = create(:user, :make_admin)
       wise_transfer = create_sent_wise_transfer(event: create(:event), user: admin)
@@ -868,6 +882,36 @@ RSpec.describe AdminController do
       expect(wise_transfer.return_reason).to eq("Account closed")
       # The pending transaction already settled, so it must not also be declined.
       expect(wise_transfer.canonical_pending_transaction.reload).not_to be_declined
+    end
+
+    context "from a popover over the ledger in the admin redesign" do
+      let(:admin) { create(:user, :make_admin) }
+      let(:event) { create(:event) }
+      let(:wise_transfer) { create_sent_wise_transfer(event:, user: admin) }
+      let(:returned) { create(:canonical_transaction, amount_cents: 127_50, memo: "WISE US INC REFUND") }
+      let(:ledger_with_popover) { ledger_admin_index_url(exclude_top_ups: 1, popover: transaction_admin_path(returned)) }
+
+      before do
+        create_session(admin, verified: true)
+        map_outgoing!(wise_transfer)
+        Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+        request.headers["Referer"] = ledger_with_popover
+      end
+
+      it "returns to the list with the popover closed" do
+        post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: wise_transfer.id, reason: "Account closed" }
+
+        expect(wise_transfer.reload).to be_failed
+        expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
+        expect(flash[:success]).to eq("Mapped transaction ##{returned.id} to #{event.name}.")
+      end
+
+      it "reopens the popover when mapping fails" do
+        post :set_wise_transfer_return, params: { id: returned.id, wise_transfer_id: wise_transfer.id, reason: " " }
+
+        expect(response).to redirect_to(ledger_with_popover)
+        expect(flash[:error]).to match(/failure reason/)
+      end
     end
 
     it "requires a failure reason, since it's emailed to the user" do
