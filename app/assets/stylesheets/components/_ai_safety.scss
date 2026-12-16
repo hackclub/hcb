@@ -1,4 +1,4 @@
-// The two AI safety guides share a type scale, page grid and paper treatment.
+// The AI safety and funder guides share a type scale, page grid and paper treatment.
 @font-face {
   font-family: 'Inter';
   font-weight: 100 900;
@@ -73,23 +73,14 @@
       height: var(--mk-nav-h);
       justify-content: space-between;
     }
-    &__brand,
-    &__links,
-    &__actions {
-      margin: 0;
+    &__brand {
       display: flex;
       align-items: center;
-    }
-    &__brand {
       gap: 5px;
       font-size: var(--lead);
       font-weight: 500;
       letter-spacing: -0.04em;
       white-space: nowrap;
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
       span {
         color: var(--copy);
       }
@@ -97,27 +88,9 @@
     &__logo {
       gap: 8px;
       font-weight: 750;
+      color: inherit;
       svg {
         fill: var(--accent);
-      }
-    }
-    &__links {
-      height: 100%;
-      gap: 32px;
-      a {
-        display: grid;
-        place-items: center;
-        height: 100%;
-        font-size: var(--small);
-        font-weight: 550;
-        color: var(--copy);
-        &:hover,
-        &[aria-current='page'] {
-          color: var(--ink);
-        }
-        &[aria-current='page'] {
-          box-shadow: inset 0 -2px var(--accent);
-        }
       }
     }
     &__actions {
@@ -143,54 +116,45 @@
         opacity: 0.85;
       }
     }
-    @media (max-width: 899.98px) {
-      &__inner {
-        height: auto;
-        min-height: var(--mk-nav-h);
-        gap: 8px 12px;
-        flex-wrap: wrap;
-        align-content: space-between;
-        padding-block: 12px 0;
+    @media (max-width: 639.98px) {
+      &__inner,
+      &__actions {
+        gap: 12px;
       }
-      &__links {
-        order: 3;
-        width: 100%;
-        height: 48px;
-        gap: 0;
-        a {
-          flex: 1;
-          text-align: center;
-          padding-inline: 0;
-        }
+      &__brand span {
+        display: none;
       }
       &__login {
-        display: none;
-      }
-      &__brand {
-        font-size: var(--text);
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
       }
       .marketing-btn {
-        height: 36px;
-        padding-inline: 12px;
-      }
-    }
-    @media (max-width: 359.98px) {
-      &__logo svg,
-      &__dashboard span:last-child {
-        display: none;
-      }
-      &__dashboard {
-        padding: 0;
+        padding-inline: 10px;
       }
     }
   }
   @media (max-width: 899.98px) {
-    --mk-nav-h: 112px;
+    --mk-nav-h: 64px;
   }
   .marketing-footer {
     background: var(--quiet);
     border-top: 1px solid var(--edge);
     padding-block: var(--section);
+    @media (min-width: 860px) {
+      .marketing-footer__inner {
+        grid-template-columns: 1fr 3fr;
+      }
+    }
+    .marketing-footer__cols {
+      @media (min-width: 620px) {
+        grid-template-columns: 1.3fr 1.2fr 1fr 1fr;
+      }
+      a[aria-current='page'] {
+        color: var(--ink);
+        font-weight: 600;
+      }
+    }
     .marketing-footer__legal {
       border: 0;
       padding-top: 0;
@@ -339,10 +303,21 @@
       line-height: 1.55;
     }
   }
-  .mk-ais__qualifier {
+  .mk-ais__qualifier,
+  .ais-crosslink {
+    display: block;
     margin-top: 12px;
     font-size: var(--small);
     line-height: 1.45;
+  }
+  .ais-crosslink a {
+    display: inline-block;
+    white-space: nowrap;
+    text-decoration: none;
+    font-weight: 600;
+    &:hover {
+      text-decoration: underline;
+    }
   }
   .mk-ais__reply {
     margin-top: 24px;
@@ -764,6 +739,7 @@
   margin: 32px 0 0;
 
   &__shell {
+    container-type: inline-size;
     font-family: $font-family;
     font-size: 0.9375rem;
     line-height: 1.5;
@@ -775,7 +751,6 @@
     box-shadow:
       0 1px 2px rgba(0, 0, 0, 0.04),
       0 8px 24px -12px rgba(0, 0, 0, 0.08);
-    overflow: hidden;
 
     :where(h2, h3, label, input, textarea, button) {
       font-family: $font-family;
@@ -792,6 +767,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px 18px;
+    border-radius: 12px 12px 0 0;
     background-color: $white;
     border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   }
@@ -836,12 +812,6 @@
     text-overflow: ellipsis;
   }
 
-  &__hint {
-    font-size: 0.75rem;
-    color: $muted-text;
-    white-space: nowrap;
-  }
-
   &__mode-badge {
     flex-shrink: 0;
   }
@@ -864,7 +834,7 @@
     padding: 0.875rem 1rem;
     background-color: $white;
 
-    @media (min-width: 560px) {
+    @container (min-width: 560px) {
       flex-direction: row;
 
       .stat {
@@ -886,7 +856,7 @@
     }
 
     .stat__value {
-      font-size: clamp(1.25rem, 2.1vw, 1.75rem);
+      font-size: clamp(1.125rem, 4cqi, 1.75rem);
       margin-top: 2px;
     }
   }
@@ -904,7 +874,13 @@
     background-color: $white;
     border: 1px solid rgba(0, 0, 0, 0.12);
 
+    > svg,
+    button {
+      flex-shrink: 0;
+    }
+
     input {
+      min-width: 0;
       min-height: 0;
       height: 100%;
       font-size: 0.875rem;
@@ -913,15 +889,16 @@
       &::placeholder {
         color: $muted;
       }
-
-      &:focus-visible {
-        outline: 0;
-      }
     }
-  }
 
-  &__search-clear {
-    margin-right: -4px;
+    &:focus-within {
+      border-color: $blue;
+      box-shadow: inset 0 0 0 1px $blue;
+    }
+
+    .marketing:has(.mk-ais) & input:focus-visible {
+      outline: 0;
+    }
   }
 
   &__menu-wrap {
@@ -949,13 +926,15 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 4px 10px;
-      min-width: 310px;
+      width: min(330px, calc(100cqi - 24px));
+      right: -44px;
       padding: 8px;
     }
 
     .menu__action {
       width: 100%;
       padding: 6px 10px;
+      white-space: normal;
       border-radius: 6px;
       border: 0;
       background: transparent;
@@ -1057,6 +1036,10 @@
       width: 1%;
     }
 
+    .transaction__memo {
+      overflow: visible;
+    }
+
     &:hover .ais-ledger__memo-btn {
       text-decoration: underline;
     }
@@ -1070,7 +1053,13 @@
     }
   }
 
+  &__desktop {
+    white-space: nowrap;
+  }
+
   &__memo-btn {
+    flex: 1;
+    min-width: 0;
     appearance: none;
     border: 0;
     padding: 0;
@@ -1096,8 +1085,115 @@
   }
 
   &__mobile-sub {
-    margin-top: 2px;
+    display: none;
     color: $muted-text;
+    font-size: 0.8125rem;
+
+    .ais-ledger__avatar {
+      width: 16px;
+      height: 16px;
+      font-size: 0.5rem;
+    }
+  }
+
+  // The guide's sidebar leaves less space than the app's full-width ledger.
+  @container (max-width: 639px) {
+    &__desktop {
+      display: none;
+    }
+
+    &__memo {
+      flex-wrap: wrap;
+      row-gap: 2px;
+
+      .list-badge {
+        margin-left: 4px;
+        padding-inline: 4px;
+      }
+    }
+
+    &__memo-btn {
+      flex-basis: 100%;
+    }
+
+    &__mobile-sub {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      gap: 6px;
+    }
+  }
+
+  @container (max-width: 460px) {
+    &__topbar {
+      padding: 10px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    &__brand {
+      gap: 5px;
+    }
+    &__org {
+      font-size: 0.875rem;
+    }
+    &__mode-badge.badge {
+      padding-inline: 6px;
+      font-size: 0.6875rem;
+    }
+    &__body {
+      padding: 12px 8px 8px;
+    }
+    &__table-wrap {
+      td,
+      th {
+        padding-inline: 4px;
+      }
+      td:first-child,
+      th:first-child {
+        padding-left: 6px;
+        padding-right: 2px;
+      }
+      td.nowrap,
+      th.text-right {
+        padding-right: 8px;
+      }
+    }
+  }
+
+  @container (max-width: 319px) {
+    &__logo,
+    &__slash {
+      display: none;
+    }
+
+    &__table-wrap table {
+      font-size: 0.8125rem;
+    }
+
+    &__mobile-sub {
+      font-size: 0.75rem;
+      gap: 3px;
+    }
+
+    .statset.ais-ledger__statset {
+      padding: 12px 8px;
+      .stat__label {
+        font-size: 0.75rem;
+      }
+      .stat__value {
+        font-size: 1rem;
+      }
+    }
+
+    &__memo .list-badge {
+      margin-left: 2px;
+      padding-inline: 2px;
+
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
   }
 
   &__avatar {
@@ -1173,11 +1269,11 @@
     }
 
     &__org,
+    &__mode-badge.badge,
     &__heading {
       color: $smoke;
     }
 
-    &__hint,
     &__mobile-sub {
       color: $muted;
     }
@@ -1801,20 +1897,6 @@
   .ais-paper .ais-budget,
   .ais-paper .ais-packet {
     padding: 20px;
-  }
-  .ais-ledger {
-    &__topbar {
-      padding: 10px 14px;
-    }
-    &__hint {
-      display: none;
-    }
-    &__body {
-      padding: 14px;
-    }
-    &__menu--filter {
-      min-width: min(290px, calc(100vw - 48px));
-    }
   }
   .ais-rows article {
     grid-template-columns: 1fr;
