@@ -10,6 +10,7 @@ RSpec.describe Event::AffiliationPolicy, type: :policy do
     asks: {
       "the org"                       => %i[create?],
       "someone else's application"    => %i[create?],
+      "an application without a user" => %i[create?],
       "on the org"                    => on_affiliation,
       "on someone else's application" => on_affiliation,
       "the persona's application"     => %i[create?],
@@ -20,6 +21,7 @@ RSpec.describe Event::AffiliationPolicy, type: :policy do
     records = {
       "the org"                       => event,
       "someone else's application"    => application,
+      "an application without a user" => Event::Application.new,
       "on the org"                    => Event::Affiliation.new(affiliable: event),
       "on someone else's application" => Event::Affiliation.new(affiliable: application),
     }
