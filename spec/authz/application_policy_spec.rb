@@ -76,10 +76,12 @@ RSpec.describe Authz::ApplicationPolicy do
 
   describe "looking up other policies" do
     it "never falls back to the Pundit policy of a namespaced model" do
-      expect(defined?(Reimbursement::ReportPolicy)).to be_truthy
+      # A namespaced model with only a Pundit policy.
+      stub_const("AuthzLookup::Widget", Class.new(ApplicationRecord) { self.table_name = "users" })
+      stub_const("AuthzLookup::WidgetPolicy", Class.new(::ApplicationPolicy))
       policy = policy_class.new(nil, user: nil)
 
-      [build(:reimbursement_report), Reimbursement::Report, Reimbursement::Report.all, :"reimbursement/report"].each do |target|
+      [AuthzLookup::Widget.new, AuthzLookup::Widget, AuthzLookup::Widget.all, :"authz_lookup/widget"].each do |target|
         expect { policy.policy_for(record: target) }.to raise_error(ActionPolicy::NotFound)
       end
     end
