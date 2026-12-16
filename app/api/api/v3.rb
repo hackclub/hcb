@@ -35,7 +35,7 @@ module Api
         # when `recipient_type='Event'`, filter on `recipient_id`;
         # otherwise (including NULL recipient_type) fall back to
         # `event_id`. Must stay in sync with that method and with
-        # `Api::ActivityPolicy#show?` — they all gate the same data.
+        # `Api::V3::ActivityPolicy#show?` — they all gate the same data.
         indexable_event_ids = Event.indexable.select(:id)
         @activities ||= paginate(
           PublicActivity::Activity

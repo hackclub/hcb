@@ -33,7 +33,7 @@ RSpec.describe Authz::Checker do
   end
 
   it "finds the record's top-level policy" do
-    stub_const("EventPolicy", allowing)
+    stub_const("EventPolicy", Class.new(allowing))
     expect(Authz.for(nil).allowed_to?(:show?, Event.new)).to be(true)
 
     hide_const("EventPolicy")
@@ -41,14 +41,14 @@ RSpec.describe Authz::Checker do
   end
 
   it "looks in Api::V3 when given it" do
-    stub_const("EventPolicy", denying)
-    stub_const("Api::V3::EventPolicy", allowing)
+    stub_const("EventPolicy", Class.new(denying))
+    stub_const("Api::V3::EventPolicy", Class.new(allowing))
 
     expect(Authz.for(nil).allowed_to?(:show?, Event.new, namespace: Api::V3)).to be(true)
   end
 
   it "scopes a relation with the policy's scope" do
-    stub_const("UserPolicy", allowing)
+    stub_const("UserPolicy", Class.new(allowing))
     create(:user)
 
     expect(Authz.for(user).authorized_scope(User.all)).to contain_exactly(user)
