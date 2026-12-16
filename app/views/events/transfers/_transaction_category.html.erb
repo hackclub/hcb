@@ -1,0 +1,12 @@
+<%# locals: (form:, disabled: false, required: false, hint: "Optional", selected: form.object.transaction_category_slug) %>
+
+<div class="md:flex items-center justify-between gap-4">
+  <div class="flex-1">
+    <%= form.label :transaction_category_slug, "Category", class: "font-semibold" %>
+    <span class="muted"><%= hint %></span>
+  </div>
+  <%= form.select :transaction_category_slug,
+                  options_for_select(TransactionCategory::Definition.payment_selectable.values.map { |definition| [definition.label, definition.slug] }, selected),
+                  { include_blank: (required ? "Choose a category" : "None") },
+                  required:, disabled:, class: "md:!max-w-[250px]" %>
+</div>

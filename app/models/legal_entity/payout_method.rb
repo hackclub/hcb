@@ -98,6 +98,7 @@ class LegalEntity
     # Optional (MAY be passed):
     #   send_email_notification:   Boolean — default false
     #   company_entry_description: String  — ACH only
+    #   transaction_category_slug: String  — the category its pending transaction gets
     delegate :create_transfer, to: :details
 
     def self.unsupported?(details_class)

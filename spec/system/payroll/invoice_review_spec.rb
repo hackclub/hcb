@@ -57,6 +57,7 @@ RSpec.describe "Contractor invoice review", type: :system do
 
   # Approving pays the contractor, so it asks for confirmation first
   def approve_invoice
+    select "Professional fees (contractors)", from: "Category"
     click_button "Approve"
     within(".swal-modal") { click_button "Confirm" }
   end
@@ -84,7 +85,7 @@ RSpec.describe "Contractor invoice review", type: :system do
       expect(page).to have_no_button("Approve")
       expect(invoice.reload).to be_approved
       expect(other.reload).to be_submitted
-      expect(Payment.sole.amount_cents).to eq(50_00)
+      expect(Payment.sole).to have_attributes(amount_cents: 50_00, transaction_category_slug: "professional-fees-contractors")
 
       click_link "Back to Fiona Hackworth's contract"
       expect(page).to have_css("h3 .contractor-review-badge", text: "1")
@@ -94,6 +95,7 @@ RSpec.describe "Contractor invoice review", type: :system do
       invoice = create_invoice("Week 1 hours")
       open_invoice(invoice)
 
+      select "Professional fees (contractors)", from: "Category"
       click_button "Approve"
       within(".swal-modal") do
         expect(page).to have_text("Approve and pay $50.00 to Fiona Hackworth?")
@@ -102,6 +104,21 @@ RSpec.describe "Contractor invoice review", type: :system do
 
       expect(page).to have_no_css(".swal-modal")
       expect(invoice.reload).to be_submitted
+      expect(Payment.count).to eq(0)
+    end
+
+    it "asks for a category before approving, but not before rejecting" do
+      invoice = create_invoice("Week 1 hours")
+      open_invoice(invoice)
+
+      click_button "Approve"
+      expect(page).to have_no_css(".swal-modal")
+      expect(find_field("Category").evaluate_script("this.validity.valueMissing")).to eq(true)
+
+      click_button "Reject"
+      within(".swal-modal") { click_button "Confirm" }
+
+      expect(page).to have_invoice_status("Rejected")
       expect(Payment.count).to eq(0)
     end
 

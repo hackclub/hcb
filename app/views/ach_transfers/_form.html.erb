@@ -140,6 +140,7 @@
       <%= form.date_field :invoiced_at, disabled:, style: "max-width: 190px", max: Date.current %>
     </div>
 
+    <%= render "events/transfers/transaction_category", form:, disabled: %>
     <%= render "events/transfers/notify_recipient", form:, disabled: disabled %>
     <%= render "events/transfers/attach_receipt", form:, event: ach_transfer.event, disabled: %>
   </div>

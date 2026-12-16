@@ -168,7 +168,8 @@ class Payment
               recipient_email: payment.payee.email,
               currency: payment.currency,
               user: payment.creator,
-              purpose: :payment
+              purpose: :payment,
+              transaction_category_slug: payment.transaction_category_slug
             )
 
             # Attach the attempt before saving so the transfer's create

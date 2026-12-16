@@ -4,21 +4,22 @@
 #
 # Table name: payments
 #
-#  id                :bigint           not null, primary key
-#  aasm_state        :string           not null
-#  amount_cents      :integer          not null
-#  classification    :string           default("general_services"), not null
-#  currency          :string           not null
-#  purpose           :string           not null
-#  rejected_at       :datetime
-#  requires_tax_form :boolean          default(TRUE), not null
-#  sent_at           :datetime
-#  successful_at     :datetime
-#  under_review_at   :datetime
-#  created_at        :datetime         not null
-#  updated_at        :datetime         not null
-#  creator_id        :bigint           not null
-#  payee_id          :bigint           not null
+#  id                        :bigint           not null, primary key
+#  aasm_state                :string           not null
+#  amount_cents              :integer          not null
+#  classification            :string           default("general_services"), not null
+#  currency                  :string           not null
+#  purpose                   :string           not null
+#  rejected_at               :datetime
+#  requires_tax_form         :boolean          default(TRUE), not null
+#  sent_at                   :datetime
+#  successful_at             :datetime
+#  transaction_category_slug :string
+#  under_review_at           :datetime
+#  created_at                :datetime         not null
+#  updated_at                :datetime         not null
+#  creator_id                :bigint           not null
+#  payee_id                  :bigint           not null
 #
 # Indexes
 #
@@ -46,6 +47,10 @@ class Payment < ApplicationRecord
   monetize :amount_cents, with_model_currency: :currency
 
   enum :classification, { goods: "goods", attorney_or_medical_services: "attorney_or_medical_services", general_services: "general_services" }, prefix: :for
+
+  # Given to each attempt's transfer, so its transactions get this category.
+  normalizes :transaction_category_slug, with: ->(slug) { slug.presence }
+  validates :transaction_category_slug, inclusion: { in: TransactionCategory::Definition.payment_selectable.keys }, allow_nil: true
 
   pg_search_scope :search_recipient, associated_against: { payee: [:display_name, :email] }
   # For viewers who can't see the payee's email (see `EventsController#payments`).
