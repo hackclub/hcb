@@ -80,7 +80,7 @@ class ReceiptablesController < ApplicationController
     # fails loudly rather than silently allowing the request through.
     begin
       authorize @receiptable, :mark_no_or_lost?, policy_class: ReceiptablePolicy
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       raise unless from_signed_link?
     end
   end
