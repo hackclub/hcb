@@ -23,11 +23,19 @@ class CommentPolicy < ApplicationPolicy
   end
 
   def edit?
+    return false if record.admin_only && !user.auditor?
+
     user.admin? || (users.include?(user) && record.user == user) || (user.auditor? && record.user == user)
   end
 
   def update?
+    return false if record.admin_only && !user.auditor?
+
     user.admin? || (users.include?(user) && record.user == user) || (user.auditor? && record.user == user)
+  end
+
+  def set_admin_only?
+    user.auditor?
   end
 
   def react?
@@ -59,6 +67,10 @@ class CommentPolicy < ApplicationPolicy
       user_list = []
     else
       user_list = record.commentable.event.users
+    end
+
+    if record.commentable.is_a?(Payment)
+      user_list += record.commentable.legal_entity&.users || []
     end
 
     if record.commentable.respond_to?(:author) && record.commentable.author.present?

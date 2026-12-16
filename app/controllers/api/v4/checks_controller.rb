@@ -9,7 +9,7 @@ module Api
 
       def index
         authorize @event, :transfers_in_v4?
-        @checks = @event.increase_checks.order(created_at: :desc)
+        @checks = @event.increase_checks.includes(user: { profile_picture_attachment: :blob }).order(created_at: :desc)
       end
 
       def show

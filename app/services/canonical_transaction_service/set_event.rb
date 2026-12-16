@@ -12,7 +12,11 @@ module CanonicalTransactionService
       ActiveRecord::Base.transaction do
         canonical_transaction.canonical_event_mapping&.destroy!
 
-        canonical_event_mapping = CanonicalEventMapping.create!(attrs) if event
+        if event
+          canonical_event_mapping = CanonicalEventMapping.create!(attrs)
+        else
+          canonical_transaction.local_hcb_code&.update!(event_id: nil, subledger_id: nil)
+        end
 
         ::SystemEventService::Write::SettledTransactionMapped.new(
           canonical_transaction:,

@@ -41,8 +41,10 @@ class Document < ApplicationRecord
   belongs_to :user
   belongs_to :archived_by, class_name: "User", optional: true
 
+  MAX_FILE_SIZE = 25.megabytes
+
   has_one_attached :file
-  validates :file, size: { less_than_or_equal_to: 25.megabytes }, if: -> { attachment_changes["file"].present? }
+  validates :file, size: { less_than_or_equal_to: MAX_FILE_SIZE }, if: -> { attachment_changes["file"].present? }
 
   has_many :downloads, class_name: "DocumentDownload", dependent: :destroy
 

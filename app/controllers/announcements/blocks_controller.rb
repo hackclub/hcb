@@ -25,7 +25,17 @@ module Announcements
     def edit
       authorize @block, policy_class: Announcement::BlockPolicy
 
-      render @block.modal, layout: false, locals: { block: @block }
+      respond_to do |format|
+        # Drops the copy a previous edit left in <body>, which would share its ids
+        format.turbo_stream do
+          render turbo_stream: [
+            turbo_stream.remove(helpers.dom_id(@block, :edit)),
+            turbo_stream.append_all("body", template: @block.modal, locals: { block: @block })
+          ]
+        end
+        # Opened in a new tab, say: the block is edited from its announcement
+        format.html { redirect_to announcement_path(@block.announcement) }
+      end
     end
 
     def update

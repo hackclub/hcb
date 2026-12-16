@@ -184,16 +184,18 @@ class Event
         end
       end
 
-      if params[:autosave] != "true"
-        @return_to = url_from(params[:return_to])
+      if params[:autosave] == "true"
+        head :no_content
+      else
         flash[:success] = "Changes saved." if params[:confirm] == "true"
 
-        return redirect_to @return_to if @return_to.present?
-
-        redirect_back_or_to application_path(@application)
+        return_to = url_from(params[:return_to])
+        if return_to.present?
+          redirect_to return_to
+        else
+          redirect_back_or_to application_path(@application)
+        end
       end
-
-      head :no_content
     end
 
     def submit
@@ -319,7 +321,7 @@ class Event
         label: "Await review",
         shorthand: "Review",
         name: "Wait for a response from the HCB team",
-        description: "Our team will review your application and respond within #{helpers.pluralize(@application.response_business_days, "business day")}. You'll hear back soon on whether your application was approved or rejected.",
+        description: "Our team will review your application and respond within #{helpers.pluralize(@application.response_business_days, "business day")}. You'll hear back soon with our decision.",
         completed: @application.approved? && (contract_signed || !@application.teen_led?)
       }
       @steps << contract_step unless @application.teen_led?

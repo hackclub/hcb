@@ -2,6 +2,15 @@
 
 class UsersController < ApplicationController
   include TurnstileProtection
+  include Admin::SidebarShell
+
+  # A user's admin settings and the admin details frames on it.
+  admin_sidebar_shell only: [
+    :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
+    :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
+    :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts, :admin_details_payments,
+    :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions
+  ]
 
   # Sends a Twilio Verify message to whatever phone number the user typed in —
   # the surface spam signups abused to run up our Twilio bill. The token comes
@@ -27,7 +36,6 @@ class UsersController < ApplicationController
                                                :edit_security,
                                                :edit_notifications,
                                                :edit_admin,
-                                               :toggle_sms_auth,
                                                :complete_sms_auth_verification,
                                                :start_sms_auth_verification]
   before_action :set_shown_private_feature_previews, only: [:edit, :edit_featurepreviews, :edit_security, :edit_admin]
@@ -36,11 +44,11 @@ class UsersController < ApplicationController
     :edit_security, :edit_notifications, :edit_integrations,
     :generate_totp, :enable_totp, :disable_totp,
     :generate_backup_codes, :activate_backup_codes, :disable_backup_codes,
-    :edit_admin, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
+    :edit_admin, :audit_log, :admin_details, :admin_details_ach_transfers, :admin_details_check_deposits,
     :admin_details_disbursements, :admin_details_emails, :admin_details_emburse_cards, :admin_details_increase_checks,
-    :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts,
+    :admin_details_invoices, :admin_details_lob_checks, :admin_details_missing_receipts, :admin_details_payments,
     :admin_details_reimbursement_reports, :admin_details_stripe_cards, :admin_details_stripe_transactions,
-    :suppress_card_locking, :reset_billing_address
+    :suppress_card_locking, :clear_card_locking_suppression, :reset_billing_address
   ]
   before_action :set_legal_entity, only: [:edit_payout, :edit_tax]
   wrap_parameters format: :url_encoded_form
@@ -271,6 +279,15 @@ class UsersController < ApplicationController
     authorize @user
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
+    # The redesign shows permissions beside the settings, rather than in the details frame.
+    @permissions_overview = User::PermissionsOverview.new(user: @user) if admin_sidebar_shell?
+
+    # Admin tables open this in a popover, which only needs its frame.
+    render layout: false if admin_sidebar_shell? && turbo_frame_request?
+  end
+
+  def audit_log
+    authorize @user
   end
 
   def admin_details
@@ -338,6 +355,15 @@ class UsersController < ApplicationController
                   .page(params[:page] || 1).per(safe_per(10))
   end
 
+  def admin_details_payments
+    authorize @user
+
+    @payments = @user.payments_received
+                     .order(created_at: :desc)
+                     .includes(:event)
+                     .page(params[:page] || 1).per(safe_per(10))
+  end
+
   def admin_details_reimbursement_reports
     authorize @user
 
@@ -374,6 +400,17 @@ class UsersController < ApplicationController
     User::UpdateCardLockingJob.perform_later(user: @user)
 
     redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppressed for #{hours}h." }
+  end
+
+  # Ends a suppression early. The job re-evaluates the lock, so a cardholder
+  # whose receipts are still overdue is locked again straight away.
+  def clear_card_locking_suppression
+    authorize @user
+
+    @user.update!(card_locking_suppressed_until: nil)
+    User::UpdateCardLockingJob.perform_later(user: @user)
+
+    redirect_back_or_to admin_user_path(@user), flash: { success: "Card locking suppression cleared." }
   end
 
   def update
@@ -529,7 +566,6 @@ class UsersController < ApplicationController
     params.require(:code)
     svc = UserService::EnrollSmsAuth.new(current_user)
     svc.complete_verification(params[:code])
-    svc.enroll_sms_auth if params[:enroll_sms_auth]
     # flash[:success] = "Completed verification"
     # redirect_to edit_user_path(current_user)
     render json: { message: "completed verification successfully" }, status: :ok
@@ -539,20 +575,6 @@ class UsersController < ApplicationController
     render json: { error: "invalid login code" }, status: :forbidden
   rescue UserService::EnrollSmsAuth::SMSEnrollmentError => e
     render json: { error: e.message }, status: :unprocessable_content
-  end
-
-  def toggle_sms_auth
-    authorize current_user
-    svc = UserService::EnrollSmsAuth.new(current_user)
-    if current_user.use_sms_auth
-      svc.disable_sms_auth
-    else
-      svc.enroll_sms_auth
-    end
-    redirect_back_or_to security_user_path(current_user)
-  rescue UserService::EnrollSmsAuth::SMSEnrollmentError => e
-    flash[:error] = e.message
-    redirect_back_or_to security_user_path(current_user)
   end
 
   private
@@ -588,7 +610,6 @@ class UsersController < ApplicationController
       # security
       :sessions_reported,
       :session_validity_preference,
-      :use_sms_auth,
       :use_two_factor_authentication,
       # notifications
       :comment_notifications,

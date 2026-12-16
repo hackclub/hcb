@@ -122,6 +122,52 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe "#retryable?" do
+    let(:user) { create(:user) }
+
+    before do
+      create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    end
+
+    def report_with_failed_payout(payout_method)
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, currency: payout_method.currency)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+      report
+    end
+
+    it "is true for a failed payout to a supported method" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+
+    it "is false when the payout has not failed" do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = create(:reimbursement_report, user:)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled)
+
+      expect(report).not_to be_retryable
+    end
+
+    it "is false once the payout method has been removed" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      report = report_with_failed_payout(payout_method)
+
+      payout_method.archive!
+
+      expect(report.reload).not_to be_retryable
+    end
+
+    it "is true for a Wise payout, which the admin button excludes separately" do
+      payout_method = user.personal_legal_entity.payout_methods.create!(default: true, details: build(:wise_transfer_payout_method_details))
+
+      expect(report_with_failed_payout(payout_method)).to be_retryable
+    end
+  end
+
   describe "submitting" do
     let(:user) { create(:user) }
     let(:report) do
@@ -141,13 +187,13 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
 
     it "requires every expense to have a category" do
-      add_expense(category: "Project Supplies")
+      add_expense(transaction_category_slug: "project-supplies")
       uncategorized = add_expense
 
       expect(report.missing_categories?).to be(true)
       expect(report.may_mark_submitted?).to be(false)
 
-      uncategorized.update!(category: "Prizes")
+      uncategorized.update!(transaction_category_slug: "prizes")
 
       expect(report.missing_categories?).to be(false)
       expect(report.may_mark_submitted?).to be(true)
@@ -161,14 +207,14 @@ RSpec.describe Reimbursement::Report, type: :model do
       end
 
       it "can't be submitted as a new report" do
-        add_expense(category: "Project Supplies")
+        add_expense(transaction_category_slug: "project-supplies")
 
         expect(report.unsupported_payout_method?).to be(true)
         expect(report.may_mark_submitted?).to be(false)
       end
 
       it "doesn't block a report that was already submitted" do
-        add_expense(category: "Project Supplies")
+        add_expense(transaction_category_slug: "project-supplies")
         report.update_columns(aasm_state: "reimbursement_requested")
 
         expect(report.unsupported_payout_method?).to be(false)
@@ -177,7 +223,7 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
 
     it "does not require a category on fees" do
-      add_expense(category: "Project Supplies")
+      add_expense(transaction_category_slug: "project-supplies")
       report.expenses.create!(value: 1, memo: "Wise fee", type: Reimbursement::Expense::Fee.name)
 
       expect(report.missing_categories?).to be(false)
@@ -211,11 +257,35 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe "eventless draft reports" do
+    it "handles event-dependent helpers without raising" do
+      report = create(:reimbursement_report, user: create(:user), event: nil)
+
+      expect(report.team_review_required?).to be(false)
+      expect(report.reviewer_selectable?).to be(false)
+      expect(report.reviewer_assignable_by_creator?).to be(false)
+      expect(report.assigned_reviewer_required?).to be(false)
+      expect(report.eligible_reviewers).to be_empty
+      expect(report.minimum_wire_amount_cents).to be_nil
+      expect(report.below_minimum_amount?).to be_falsey
+      expect(report.wise_transfer_may_exceed_balance?).to be(false)
+      expect(report.may_mark_submitted?).to be(false)
+    end
+
+    it "renders the rejection email without an event" do
+      report = create(:reimbursement_report, user: create(:user), event: nil)
+
+      mail = ReimbursementMailer.with(report:).rejected
+
+      expect(mail.body.encoded).to include("HCB team")
+    end
+  end
+
   describe "#expenses_missing_category" do
     it "returns non-fee expenses without a category" do
       report = create(:reimbursement_report)
-      uncategorized = create(:reimbursement_expense, report:, category: nil)
-      create(:reimbursement_expense, report:, category: "Software")
+      uncategorized = create(:reimbursement_expense, report:, transaction_category_slug: nil)
+      create(:reimbursement_expense, report:, transaction_category_slug: "software-subscriptions")
 
       expect(report.expenses_missing_category).to contain_exactly(uncategorized)
       expect(report.missing_categories?).to be(true)
@@ -224,7 +294,7 @@ RSpec.describe Reimbursement::Report, type: :model do
 
     it "is empty when every expense has a category" do
       report = create(:reimbursement_report)
-      create(:reimbursement_expense, report:, category: "Travel")
+      create(:reimbursement_expense, report:, transaction_category_slug: "travel")
 
       expect(report.expenses_missing_category).to be_empty
       expect(report.missing_categories?).to be(false)
@@ -265,6 +335,191 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(hcb_code.ledger_item).to be_present
       expect(hcb_code.ledger_item.receipts.count).to eq(1)
       expect(Receipt.where(receiptable: hcb_code)).to be_empty
+    end
+
+    it "doesn't email the submitter that the report was rejected" do
+      report.expenses.create!(value: 12.34, memo: "Stickers", aasm_state: :approved)
+
+      expect { report.convert_to_wise_transfer!(as: user) }.not_to have_enqueued_mail(ReimbursementMailer, :rejected)
+    end
+
+    it "doesn't log the report as rejected" do
+      report.expenses.create!(value: 12.34, memo: "Stickers", aasm_state: :approved)
+
+      PublicActivity.with_tracking { report.convert_to_wise_transfer!(as: user) }
+
+      expect(report.reload).to be_rejected
+      expect(PublicActivity::Activity.where(trackable: report, key: "reimbursement_report.rejected")).to be_empty
+    end
+  end
+
+  describe "activity tracking" do
+    let(:user) { create(:user) }
+    let(:event) { create(:event, :with_positive_balance, organizers: [user]) }
+    let(:report) do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: build_ach)
+      create(:reimbursement_report, user:, event:)
+    end
+
+    around { |example| PublicActivity.with_tracking { example.run } }
+
+    def activities(key)
+      PublicActivity::Activity.where(trackable: report, key: "reimbursement_report.#{key}")
+    end
+
+    describe "submitting" do
+      before do
+        expense = report.expenses.create!(value: 12.34, memo: "Stickers", transaction_category_slug: "project-supplies")
+        ReceiptService::Create.new(
+          receiptable: expense,
+          uploader: user,
+          attachments: [file_fixture("receipt.png")],
+          upload_method: :receipts_page
+        ).run!
+      end
+
+      it "logs a submitted activity when no team review is needed" do
+        report.mark_submitted!
+
+        expect(activities(:submitted).sole).to have_attributes(owner: user, recipient: event, event_id: event.id)
+        expect(activities(:review_requested)).to be_empty
+      end
+
+      it "logs only a review request when team review is needed" do
+        event.update!(reimbursements_require_organizer_peer_review: true)
+        create(:organizer_position, event:)
+
+        report.mark_submitted!
+
+        expect(activities(:review_requested).count).to eq(1)
+        expect(activities(:submitted)).to be_empty
+      end
+    end
+
+    describe "approving" do
+      before do
+        report.update_columns(aasm_state: "reimbursement_requested")
+        report.expenses.create!(value: 12.34, memo: "Stickers", transaction_category_slug: "project-supplies", aasm_state: :approved)
+        allow(report).to receive(:reimburse!)
+      end
+
+      it "logs an approved activity owned by whoever approved it" do
+        approver = create(:user)
+
+        report.mark_reimbursement_approved!(approved_by: approver)
+
+        expect(activities(:approved).sole).to have_attributes(owner: approver, recipient: user, event_id: event.id)
+      end
+
+      it "requires an approver, and leaves the report unapproved without one" do
+        expect { report.mark_reimbursement_approved! }.to raise_error(KeyError, /approved_by/)
+
+        expect(report.reload).to be_reimbursement_requested
+        expect(activities(:approved)).to be_empty
+      end
+    end
+
+    describe "rejecting" do
+      it "logs a rejected activity owned by whoever rejected it" do
+        rejecter = create(:user)
+
+        report.mark_rejected!(rejected_by: rejecter)
+
+        expect(activities(:rejected).sole).to have_attributes(owner: rejecter, recipient: user, event_id: event.id)
+      end
+
+      it "requires a rejecter, and leaves the report open without one" do
+        report.update_columns(aasm_state: "submitted")
+
+        expect { report.mark_rejected! }.to raise_error(KeyError, /rejected_by/)
+
+        expect(report.reload).to be_submitted
+        expect(activities(:rejected)).to be_empty
+      end
+    end
+
+    it "waits for the payout to be sent before logging the report as reimbursed" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      report.update_columns(aasm_state: "reimbursement_requested")
+      report.expenses.create!(value: 12.34, memo: "Stickers", transaction_category_slug: "project-supplies", aasm_state: :approved)
+
+      report.mark_reimbursement_approved!(approved_by: create(:user))
+
+      expect(report.reload).to be_reimbursed
+      expect(activities(:approved).count).to eq(1)
+      expect(activities(:reimbursed)).to be_empty
+    end
+
+    it "credits the reversed activity to whoever reversed the report" do
+      report.update_columns(aasm_state: "reimbursed")
+      admin = create(:user, :make_admin)
+
+      report.mark_reversed!(reversed_by: admin)
+
+      expect(activities(:reversed).sole).to have_attributes(owner: admin, recipient: user, event_id: event.id)
+    end
+
+    it "credits HCB for a reversal nobody is named for" do
+      report.update_columns(aasm_state: "reimbursed")
+      system_user = create(:user, email: User::SYSTEM_USER_EMAIL)
+      allow(User).to receive(:system_user).and_return(system_user)
+
+      report.mark_reversed!
+
+      expect(activities(:reversed).sole.owner).to eq(system_user)
+    end
+  end
+
+  describe "#team_review_required?" do
+    it "is false for a sole manager even when peer review is enabled and non-managers belong to the organization" do
+      event = create(:event, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      member = create(:user)
+      reader = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: member, event:, role: :member)
+      create(:organizer_position, user: reader, event:, role: :reader)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(false)
+    end
+
+    it "is true for a manager when peer review is enabled and another manager belongs to the organization" do
+      event = create(:event, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      other_manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: other_manager, event:, role: :manager)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(true)
+    end
+
+    it "is true for a sole direct manager of a sub-organization when a parent organization has another manager" do
+      parent = create(:event)
+      event = create(:event, parent:, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      parent_manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: parent_manager, event: parent, role: :manager)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(true)
+    end
+
+    it "is false when the same user is the only manager on both the organization and its parent" do
+      parent = create(:event)
+      event = create(:event, parent:, reimbursements_require_organizer_peer_review: true)
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create(:organizer_position, user: manager, event: parent, role: :manager)
+
+      report = create(:reimbursement_report, user: manager, event:)
+
+      expect(report.team_review_required?).to be(false)
     end
   end
 end
