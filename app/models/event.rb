@@ -1118,7 +1118,7 @@ class Event < ApplicationRecord
     charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
 
     rows.map do |network_id, count, charge_id|
-      { id: network_id, name: names[network_id].presence || stripe_merchant_name(charges[charge_id]) || network_id, count: }
+      { id: network_id, name: names[network_id].presence || charges[charge_id]&.stripe_merchant_name || network_id, count: }
     end
   end
 
@@ -1129,7 +1129,7 @@ class Event < ApplicationRecord
     return name if name.present?
 
     charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
-    stripe_merchant_name(CardCharge.find(charge_id)) if charge_id
+    CardCharge.find(charge_id).stripe_merchant_name if charge_id
   end
 
   def point_of_contact_history
@@ -1250,10 +1250,6 @@ class Event < ApplicationRecord
     return if plan&.default_values.blank?
 
     update!(plan.default_values)
-  end
-
-  def stripe_merchant_name(charge)
-    charge&.merchant_data&.dig("name")&.strip.presence&.titleize
   end
 
   def parent_id_is_acyclical

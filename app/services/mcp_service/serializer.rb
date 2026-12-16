@@ -90,8 +90,7 @@ module McpService
     # Named as Event#merchant_name names a merchant: YellowPages first, then
     # what Stripe called it.
     def card_charge_merchant(charge)
-      name = YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.presence ||
-             charge.merchant_data&.dig("name")&.strip.presence&.titleize
+      name = YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.presence || charge.stripe_merchant_name
 
       merchant(charge.merchant_network_id, name)
     end
