@@ -1,0 +1,150 @@
+# frozen_string_literal: true
+
+module McpService
+  # Downloads the file at the link a model gives upload_receipt. A model can't
+  # write a whole file out as a tool argument, and assistants without a shell
+  # (claude.ai, ChatGPT) can't send one anywhere themselves, but they can all
+  # pass along a link to one.
+  #
+  # Whoever talks to the model picks the link, so it's fetched through
+  # SsrfFilter: http(s) only, public IP addresses only (checked again on every
+  # redirect, with each connection pinned to the address that was checked, so
+  # a second DNS answer can't swap in an internal one), and nothing like
+  # cookies sent along. The size and time limits keep a huge or slow file from
+  # tying up the request.
+  module ReceiptDownload
+    MAX_REDIRECTS = 5
+    OPEN_TIMEOUT = 5 # seconds
+    READ_TIMEOUT = 10 # seconds
+    # For the whole download, redirects included, so a server trickling bytes
+    # in can't keep it going. Leaves room under Rack::Timeout's 30 seconds for
+    # creating the receipt.
+    DEADLINE = 15 # seconds
+
+    # SsrfFilter connects to one of the host's public addresses at random.
+    # Prefer IPv4 ones, since a server without an IPv6 route can't reach the rest.
+    RESOLVER = lambda do |hostname|
+      addresses = Resolv.getaddresses(hostname).map { |address| IPAddr.new(address) }
+      addresses.select(&:ipv4?).presence || addresses
+    end
+
+    NETWORK_ERRORS = [
+      SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError,
+      Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Net::ProtocolError, Zlib::Error
+    ].freeze
+
+    module_function
+
+    # Downloads `url` and yields it as { io:, filename:, content_type: }, the
+    # way Receipt's `file` takes it, returning what the block returns. The
+    # download is deleted afterwards. Raises Tools::InvalidArgument, with a
+    # message for the model, when the file can't be downloaded.
+    def open(url)
+      uri = parse(url)
+      tempfile = Tempfile.new("mcp-receipt", binmode: true)
+      response = fetch(uri, tempfile)
+
+      raise Tools::InvalidArgument, "The file at file_url is empty." if tempfile.size.zero?
+
+      tempfile.rewind
+      name = filename(response, uri)
+      content_type = Marcel::MimeType.for(tempfile, name:, declared_type: response.content_type)
+      tempfile.rewind
+
+      if content_type.in?(%w[text/html application/xhtml+xml])
+        raise Tools::InvalidArgument, "file_url is a web page, not a file. Use a link that downloads the file itself, without signing in."
+      end
+
+      yield({ io: tempfile, filename: with_extension(name, content_type), content_type: })
+    ensure
+      tempfile&.close!
+    end
+
+    def parse(url)
+      uri = URI.parse(url.to_s.strip)
+      raise Tools::InvalidArgument, "file_url must be an http or https link." unless uri.is_a?(URI::HTTP) && uri.host.present?
+
+      uri
+    rescue URI::InvalidURIError
+      raise Tools::InvalidArgument, "file_url isn't a valid link."
+    end
+
+    def fetch(uri, tempfile)
+      response = Timeout.timeout(DEADLINE) do
+        SsrfFilter.get(
+          uri.to_s,
+          resolver: RESOLVER,
+          max_redirects: MAX_REDIRECTS,
+          headers: { "user-agent" => "HCB (+#{Serializer.url_helpers.root_url})" },
+          http_options: { open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT, ssl_timeout: OPEN_TIMEOUT }
+        ) do |res|
+          # SsrfFilter calls this for every response, redirects too. Reading
+          # each body here, in chunks, keeps Net::HTTP from reading the rest of
+          # one into memory after the block.
+          keep = res.is_a?(Net::HTTPSuccess)
+          raise too_large if keep && res.content_length.to_i > Receipt::MAX_FILE_SIZE
+
+          bytes = 0
+          res.read_body do |chunk|
+            bytes += chunk.bytesize
+            raise too_large if bytes > Receipt::MAX_FILE_SIZE
+
+            tempfile.write(chunk) if keep
+          end
+        end
+      end
+
+      unless response.is_a?(Net::HTTPSuccess)
+        raise Tools::InvalidArgument, "Downloading file_url returned HTTP #{response.code}. Use a link that downloads the file itself, without signing in."
+      end
+
+      tempfile.flush
+      response
+    rescue SsrfFilter::InvalidUriScheme
+      raise Tools::InvalidArgument, "file_url redirected to a link that isn't http or https."
+    rescue SsrfFilter::PrivateIPAddress
+      raise Tools::InvalidArgument, "HCB can only download files from public addresses."
+    rescue SsrfFilter::UnresolvedHostname
+      raise Tools::InvalidArgument, "HCB couldn't find the server in file_url."
+    rescue SsrfFilter::TooManyRedirects
+      raise Tools::InvalidArgument, "file_url redirected more than #{MAX_REDIRECTS} times."
+    rescue Timeout::Error
+      raise Tools::InvalidArgument, "Downloading file_url took too long (the limit is #{DEADLINE} seconds)."
+    rescue SsrfFilter::Error, *NETWORK_ERRORS => e
+      raise Tools::InvalidArgument, "HCB couldn't download file_url: #{e.message}"
+    end
+
+    def too_large
+      Tools::InvalidArgument.new("The file is too large (the limit is #{Receipt::MAX_FILE_SIZE / 1.megabyte} MB).")
+    end
+
+    # The name in Content-Disposition, or else the last part of the link's
+    # path. Nil if neither has one.
+    def filename(response, uri)
+      disposition = response["content-disposition"].to_s
+      from_path = File.basename(decode((response.uri || uri).path.to_s))
+      name = disposition[/filename\*\s*=\s*utf-8''([^;\s]+)/i, 1]&.then { |encoded| decode(encoded) } ||
+             disposition[/filename\s*=\s*"([^"]+)"/i, 1] ||
+             disposition[/filename\s*=\s*([^;\s]+)/i, 1] ||
+             (from_path unless from_path.in?(["/", ".", ".."]))
+      return if name.blank?
+
+      ActiveStorage::Filename.new(name.scrub).sanitized
+    end
+
+    def decode(component)
+      URI.decode_uri_component(component)
+    rescue ArgumentError
+      component
+    end
+
+    def with_extension(name, content_type)
+      name ||= "receipt"
+      return name if File.extname(name).present?
+
+      extension = Marcel::Magic.new(content_type).extensions.first
+      extension ? "#{name}.#{extension}" : name
+    end
+
+  end
+end

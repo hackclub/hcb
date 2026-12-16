@@ -38,6 +38,7 @@ gem "countries"
 gem "country_select", "~> 8.0"
 
 gem "faraday", "~> 1.10.6" # web requests
+gem "ssrf_filter", "~> 1.5" # fetches URLs users give us without reaching internal addresses
 
 # Receipt matching runs the LLM alongside the Ruby matcher (apprentice mode) and reports to Coolhand.
 gem "squishling", "~> 0.8.1"

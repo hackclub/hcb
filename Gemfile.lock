@@ -1113,6 +1113,7 @@ DEPENDENCIES
   simplecov
   sprockets-rails (~> 3.5)
   squishling (~> 0.8.1)
+  ssrf_filter (~> 1.5)
   stackprof
   stripe (= 11.7.0)
   strong_migrations (~> 2)
