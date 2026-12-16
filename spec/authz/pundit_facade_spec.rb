@@ -69,6 +69,13 @@ RSpec.describe Authz::PunditFacade do
     expect(facade.new(without_scope, event).staff_read?).to be(false)
   end
 
+  it "keeps helpers given in a block, such as permitted_attributes" do
+    with_helpers = described_class.for(authz_class) { def permitted_attributes = user ? [:name] : [] }
+
+    expect(with_helpers.new(user, event).permitted_attributes).to eq([:name])
+    expect(with_helpers.new(user, event).show?).to be(true)
+  end
+
   it "forwards rules only, never the Authz policy's helpers" do
     policy = facade.new(create(:user, :make_admin), event)
 
@@ -127,6 +134,25 @@ RSpec.describe Authz::PunditFacade do
     unscoped = described_class.for(Class.new(Authz::ApplicationPolicy) { def show? = true })
 
     expect { unscoped::Scope.new(user, Event.all).resolve }.to raise_error(ActionPolicy::UnknownScopeType)
+  end
+
+  context "with a base that has no default rules or Scope, like the v3 API's" do
+    let(:facade) { described_class.for(authz_class, base: Api::ApplicationPolicy) }
+
+    it "answers the Authz policy's rules and its own aliases" do
+      expect(facade.new(user, event).show?).to be(true)
+      expect(facade.new(user, event).index?).to be(true)
+      expect(facade.new(user, event).update?).to be(false)
+    end
+
+    it "doesn't answer new? or edit?, or Pundit's defaults" do
+      expect(described_class.rules(authz_class, Api::ApplicationPolicy)).to contain_exactly(:show?, :update?, :create?, :staff_read?, :index?)
+      %i[new? edit? destroy?].each { expect(facade.new(user, event)).not_to respond_to(it) }
+    end
+
+    it "has no Scope" do
+      expect(facade.const_defined?(:Scope)).to be(false)
+    end
   end
 
   it "resolves Pundit's Scope with the Authz relation scope" do

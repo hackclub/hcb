@@ -27,10 +27,11 @@ require "action_policy/testing"
 #
 # Personas: signed_out; outsider (manages a different org); reader, member and
 # manager of the org; parent_reader, parent_member and parent_manager (the same
-# roles on its parent org); child_manager (manages a sub-org of the org, which
-# gives no access to the org itself); auditor; admin; admin_pretending (an
-# admin with "pretend not to be admin" on). The default org is private and has
-# a parent. Pass `org:` to build something else.
+# roles on its parent org); child_manager (manages a sub-organization of the
+# org: roles reach down the tree, never up); former_manager (was removed from
+# the org); auditor; admin; admin_pretending (an admin with "pretend not to be
+# admin" on). The default org is private and has a parent. Pass `org:` to build
+# something else.
 #
 # Record today's behaviour, including known bugs. Mark a known-wrong row with
 # `pending: { reader: "TICKET-123: readers shouldn't get this" }` so it stays
@@ -41,7 +42,7 @@ module AuthorizationMatrix
     signed_out outsider
     reader member manager
     parent_reader parent_member parent_manager
-    child_manager
+    child_manager former_manager
     auditor admin admin_pretending
   ].freeze
 
@@ -65,7 +66,8 @@ module AuthorizationMatrix
         raise ArgumentError, "#{persona} needs an org with a parent" if event.parent.nil?
 
         authz_position_user(event.parent, persona.to_s.delete_prefix("parent_").to_sym)
-      when :child_manager then authz_position_user(create(:event, parent: event), :manager)
+      when :child_manager then authz_position_user(create(:event, parent: event, is_public: event.is_public), :manager)
+      when :former_manager then authz_accept(create(:organizer_position, event:, role: :manager)).tap(&:destroy!).user
       when :auditor then create(:user, :make_auditor)
       when :admin then create(:user, :make_admin)
       when :admin_pretending then create(:user, :make_admin, pretend_is_not_admin: true)
@@ -112,7 +114,7 @@ module AuthorizationMatrix
     # Asks `rule` of the policy under test, as `user` on `surface`. Pundit
     # policies get a user or ApiAdminContext; Authz policies get the same
     # context turned into user: and api:, as the Pundit facade does.
-    def authz_rule_result(rule, record, user, surface:, v4_scopes:, v4_resource: nil)
+    def authz_rule_result(rule, record, user, surface:, v4_scopes: "read write", v4_resource: nil)
       context = surface == :v4 ? authz_v4_context(user, scopes: v4_scopes, resource: v4_resource) : user
       if described_class < ActionPolicy::Base
         context_from_pundit = Authz.context_from_pundit(context)
@@ -134,9 +136,17 @@ module AuthorizationMatrix
 
     def authz_checked?(checks, rule, target)
       checks.any? do |checked_rule, record, policy|
-        rule_matches = checked_rule == rule || policy&.resolve_rule(rule) == checked_rule
+        rule_matches = checked_rule == rule || authz_resolve_rule(policy, rule) == checked_rule
         rule_matches && (target.is_a?(Module) ? record.is_a?(target) : record == target)
       end
+    end
+
+    # nil when the policy doesn't have the rule (Authz::Base raises for it),
+    # so that check simply isn't the one expected.
+    def authz_resolve_rule(policy, rule)
+      policy&.resolve_rule(rule)
+    rescue ActionPolicy::UnknownRule
+      nil
     end
 
     # What happened to the last request: :allowed, :denied or :not_found.
