@@ -67,6 +67,7 @@ RSpec.describe Authz::ApplicationPolicy do
       policy = asks_about_event.new(build(:organizer_position), user: nil)
 
       # Never the Pundit EventPolicy
+      hide_const("Authz::EventPolicy")
       expect { policy.apply(:show?) }.to raise_error(ActionPolicy::NotFound)
 
       stub_const("Authz::EventPolicy", Class.new(described_class) { def show? = true })
