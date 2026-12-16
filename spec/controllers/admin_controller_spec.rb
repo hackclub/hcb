@@ -505,6 +505,18 @@ RSpec.describe AdminController do
       expect(response.body).to include(ach_transfer.account_number, ach_transfer.routing_number)
     end
 
+    it "warns an admin before they approve a transfer above their remaining limit" do
+      limit = create(:governance_admin_transfer_limit, amount_cents: 400_00)
+      ach_transfer = create(:ach_transfer, amount: 500_00, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      get :ach_start_approval, params: { id: ach_transfer.id }
+
+      expect(response.body).to include("is above your remaining limit", "$400.00 of $400.00 left")
+      expect(ach_transfer.approval_attempts).to be_empty
+    end
+
     it "renders for a non-admin auditor without the account and routing numbers" do
       ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), account_number: "86753091234", routing_number: "123456780")
 

@@ -169,6 +169,7 @@
       <fieldset class="px-6 py-3">
         <legend class="py-0 px-2">Approve</legend>
         <p>For this approval check, you're only looking at the transfer purpose and documentation. The balance check will be done after it is approved.</p>
+        <div class="mb-3"><%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: @wise_transfer, amount_cents: @wise_transfer.quoted_usd_amount_cents %></div>
         <%= form_with(model: false, local: true, url: approve_wise_transfer_path(@wise_transfer), method: :post) do |form| %>
           <% if @wise_transfer.payment.present? %>
             <%= render partial: "payments/classification_input", locals: { form:, classification: @wise_transfer.payment.classification } %>

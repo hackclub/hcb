@@ -183,6 +183,7 @@
       <fieldset class="px-6 py-3">
         <% verb = @ach_transfer.scheduled_on.present? ? "Approve" : "Send" %>
         <legend class="py-0 px-2"><%= verb %></legend>
+        <div class="mb-3"><%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: @ach_transfer, amount_cents: @ach_transfer.amount %></div>
 
         <div class="field mb-3">
           <label class="bold mb1">Transaction category</label>

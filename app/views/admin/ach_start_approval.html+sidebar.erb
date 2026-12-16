@@ -85,6 +85,7 @@
       <% verb = transfer.scheduled_on.present? ? "Approve" : "Send" %>
 
       <%= render layout: "admin/review_card", locals: { title: verb } do %>
+        <%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer:, amount_cents: transfer.amount %>
         <%= render "admin/review_category", hcb_code: %>
 
         <%# One form for both buttons so the classification is submitted either way;

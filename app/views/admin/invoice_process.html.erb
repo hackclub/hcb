@@ -59,6 +59,7 @@
   <%= form_with(model: false, local: true, url: invoice_mark_paid_admin_path(@invoice.id), method: :post) do |form| %>
     <fieldset>
       <legend>Manually Mark Paid</legend>
+      <div class="mb-3"><%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: @invoice, amount_cents: @invoice.item_amount %></div>
       <p>
         <%= form.label :reason, "Reason for manually marking as paid:" %>
         <%= form.text_field :reason %>

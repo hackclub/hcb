@@ -69,6 +69,7 @@
   <div class="flex flex-col gap-4 min-w-0">
     <% if wire.pending? %>
       <%= render layout: "admin/review_card", locals: { title: "Send" } do %>
+        <%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: wire, amount_cents: wire.usd_amount_cents %>
         <%= render "admin/review_category", hcb_code: %>
 
         <%= form_with(model: false, local: true, url: send_wire_path(wire), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>

@@ -165,6 +165,10 @@
   <% end %>
 
   <% if policy(@disbursement).approve? %>
+    <%# Card grants (same source and destination) skip transfer limits. %>
+    <% unless @disbursement.source_event == @disbursement.destination_event %>
+      <div class="mb-3"><%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: @disbursement, amount_cents: @disbursement.amount %></div>
+    <% end %>
     <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(@disbursement), method: :post) do |form| %>
       <%= form.submit "Approve disbursement" %>
     <% end %>

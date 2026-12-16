@@ -304,6 +304,9 @@
           </div>
         <% elsif report.reimbursement_requested? %>
           <% admin_tool("overflow-visible") do %>
+            <%# Non-USD reports enter their USD total on approval, so use the quote as an estimate. %>
+            <% limit_amount_cents = report.currency == "USD" ? report.amount_to_reimburse_cents : report.cached_wise_transfer_quote_amount.cents %>
+            <div class="mb-2"><%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: report, amount_cents: limit_amount_cents %></div>
             <% turbo_confirm = nil %>
             <% unless report.currency != "USD" || ::Shared::AmpleBalance.ample_balance?(report.amount_to_reimburse_cents, report.event) %>
               <% button_hint = capture do %>

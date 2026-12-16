@@ -50,6 +50,8 @@
           HCB doesn't send PayPal transfers programmatically — send it yourself, then record it here.
         </span>
 
+        <%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer:, amount_cents: transfer.amount_cents %>
+
         <div class="flex flex-wrap items-center gap-2">
           <%= button_to "💸 Approve and send", approve_paypal_transfer_path(transfer), method: :post, class: "btn bg-success", form_class: "contents",
                 data: { turbo_frame: "_top", turbo_confirm: "Have you manually sent this transfer? HCB doesn't programmatically send PayPal transfers." } %>

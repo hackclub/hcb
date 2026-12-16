@@ -44,6 +44,14 @@ module GovernanceService
           false
         end
 
+        # Decides an unsaved attempt so admins can see the outcome before they
+        # approve. Returns nil when the user has no limit.
+        def preview
+          new_approval_attempt.tap(&:make_decision)
+        rescue Governance::Admin::Transfer::Limit::MissingApprovalLimitError
+          nil
+        end
+
         private
 
         def new_approval_attempt

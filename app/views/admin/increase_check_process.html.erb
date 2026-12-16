@@ -106,6 +106,7 @@
     <% if @check.pending? %>
       <fieldset class="p-4">
         <legend class="py-0 px-2">Approve</legend>
+        <div class="mb-3"><%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: @check, amount_cents: @check.amount %></div>
 
         <div class="field mb-3">
           <label class="bold mb1">Transaction category</label>

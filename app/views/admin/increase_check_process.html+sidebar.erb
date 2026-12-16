@@ -45,6 +45,7 @@
   <div class="flex flex-col gap-4 min-w-0">
     <% if check.pending? %>
       <%= render layout: "admin/review_card", locals: { title: "Approve" } do %>
+        <%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer: check, amount_cents: check.amount %>
         <%= render "admin/review_category", hcb_code: %>
 
         <%= form_with(model: false, local: true, url: approve_increase_check_path(check), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>

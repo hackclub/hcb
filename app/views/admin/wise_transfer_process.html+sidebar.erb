@@ -88,6 +88,8 @@
           happens after approval.
         </span>
 
+        <%= render "governance/admin/transfer/approval_attempts/limit_preview", transfer:, amount_cents: transfer.quoted_usd_amount_cents %>
+
         <%= form_with(model: false, local: true, url: approve_wise_transfer_path(transfer), method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
           <% if transfer.payment.present? %>
             <%= render partial: "payments/classification_input", locals: { form:, classification: transfer.payment.classification } %>
