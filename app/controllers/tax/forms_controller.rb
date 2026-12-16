@@ -78,7 +78,7 @@ module Tax
       @form.sync_with_taxbandits
 
       if @form.completed?
-        if @legal_entity.electronic_consent.nil?
+        if @legal_entity.effective_electronic_consent.nil?
           redirect_to electronic_consent_tax_form_path(@form)
         else
           redirect_to_next_step

@@ -15,8 +15,6 @@ class LegalEntity
       mismatched_tax_form
       entity_type_mismatched_tax_form
       requires_tax_verification?
-      electronic_consent
-      electronic_consent_at
     ].freeze
 
     included do
@@ -49,6 +47,14 @@ class LegalEntity
       latest_completed_tax_form.present?
     end
 
+    # The answer that applies to this entity's tax forms: the linked entity's, for a
+    # linked managed entity. electronic_consent and electronic_consent_at are left
+    # as plain column readers, so that they agree with the writers, where(...) and
+    # *_changed?. Use these to read the answer that applies.
+    def effective_electronic_consent = tax_entity.electronic_consent
+
+    def effective_electronic_consent_at = tax_entity.electronic_consent_at
+
     # Forms 1099 are furnished as pages on HCB, so consenting on HCB itself
     # demonstrates the recipient can access them, as IRS Publication 1179 requires.
     # We record the time along with when they consented/refused so we know
@@ -61,9 +67,9 @@ class LegalEntity
     # Carries an answer given on this managed entity over to `target`, unless
     # `target` already has one.
     def hand_over_electronic_consent!(target)
-      return if own_electronic_consent.nil? || !target[:electronic_consent].nil?
+      return if electronic_consent.nil? || !target.electronic_consent.nil?
 
-      target.update!(electronic_consent: own_electronic_consent, electronic_consent_at: own_electronic_consent_at)
+      target.update!(electronic_consent:, electronic_consent_at:)
     end
 
     private
@@ -108,10 +114,6 @@ class LegalEntity
                                                             .order(completed_at: :desc, created_at: :desc)
                                                             .first
     end
-
-    def own_electronic_consent = self[:electronic_consent]
-
-    def own_electronic_consent_at = self[:electronic_consent_at]
 
   end
 
