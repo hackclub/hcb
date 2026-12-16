@@ -9,13 +9,20 @@ RSpec.describe Ledger::ItemPolicy, type: :policy do
 
   authz_equivalence(org: { "private" => -> { authz_org }, "transparent" => -> { authz_org(transparent: true) } }) do |event, user|
     records = {
-      "on the org's ledger"      => item.call(event.ledger),
-      "on a card grant's ledger" => item.call(Ledger.new(primary: true, card_grant: CardGrant.new(event:))),
-      "on no ledger"             => item.call(nil),
+      "on the org's ledger"         => item.call(event.ledger),
+      "on a card grant's ledger"    => item.call(Ledger.new(primary: true, card_grant: CardGrant.new(event:))),
+      "on no ledger"                => item.call(nil),
+      # cardholder? must only match card charges: nothing else has a cardholder.
+      "an ACH transfer's item"      => item.call(event.ledger, linked_object: AchTransfer.new(event:)),
+      # No cardholder and no user are both nil, so a signed-out visitor
+      # compares equal to the cardholder unless cardholder? asks for a user.
+      "a charge with no cardholder" => item.call(event.ledger, linked_object: CardCharge.new),
     }
     if user
       charge = CardCharge.new(stripe_card: StripeCard.new(stripe_cardholder: StripeCardholder.new(user:)))
       records["the persona's card charge"] = item.call(event.ledger, linked_object: charge)
+      # Being the cardholder doesn't open an item that's on no ledger.
+      records["the persona's card charge on no ledger"] = item.call(nil, linked_object: charge)
     end
     records
   end
