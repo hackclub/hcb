@@ -62,10 +62,11 @@
       <% if @hcb_code.check_deposit.estimated_arrival_date&.after?(2.days.ago) %>
         <div>
           <strong>Estimated arrival</strong>
-          <%= @hcb_code.check_deposit.estimated_arrival_date.strftime("%b %e, %Y") %>
+          <%= format_date @hcb_code.check_deposit.estimated_arrival_date %>
         </div>
       <% end %>
     <% end %>
+    <%= render "ledger/items/repayments", ledger_item: @hcb_code.ledger_item if @hcb_code.ledger_item %>
   </section>
 
   <div class="grid gap-4 grid-cols-2 grid-rows-[auto_auto] place-items-center my-4">

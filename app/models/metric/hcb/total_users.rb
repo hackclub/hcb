@@ -28,24 +28,35 @@ class Metric
     class TotalUsers < Metric
       include AppWide
 
+      # Payroll positions that got past a manager's draft and review: the
+      # contractor was hired, whether or not they're still working.
+      HIRED_POSITION_STATES = %w[onboarding onboarded expired terminated].freeze
+
       def calculate
-        organizers.or(card_grant_recipients).or(reimbursement_report_users).count
+        self.class.counted_users.count
       end
 
-      private
+      # Everyone who has done something on HCB: joined an organization's team,
+      # received a card grant, filed a reimbursement report, submitted an
+      # application for an organization, or was hired as a contractor.
+      # Accounts that never got past signing up aren't counted.
+      def self.counted_users
+        users = ::User.all
 
-      def included_models = %i[organizer_positions card_grants reimbursement_reports]
-
-      def organizers
-        ::User.includes(included_models).where.not(organizer_positions: { id: nil })
+        users.where(id: ::OrganizerPosition.select(:user_id))
+             .or(users.where(id: ::CardGrant.select(:user_id)))
+             .or(users.where(id: ::Reimbursement::Report.select(:user_id)))
+             .or(users.where(id: ::Event::Application.where.not(submitted_at: nil).select(:user_id)))
+             .or(users.where(id: contractors.select(:user_id)))
+             .or(users.where(id: ::Employee.where(entity_type: "User").select(:entity_id)))
       end
 
-      def card_grant_recipients
-        ::User.includes(included_models).where.not(card_grants: { id: nil })
-      end
+      # People hired through HCB Payroll. A position belongs to a payee, which
+      # belongs to a legal entity (a person or their company) that users act for.
+      def self.contractors
+        hired_payees = ::Payee.where(id: ::Payroll::Position.where(aasm_state: HIRED_POSITION_STATES).select(:payee_id))
 
-      def reimbursement_report_users
-        ::User.includes(included_models).where.not(reimbursement_reports: { id: nil })
+        ::LegalEntityUser.where(legal_entity_id: hired_payees.select(:legal_entity_id))
       end
 
     end

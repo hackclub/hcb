@@ -6,6 +6,7 @@ class SuggestedPairingsController < ApplicationController
     authorize @pairing
 
     @pairing.mark_ignored!
+    ReceiptService::MatchLog.record!(receipt: @pairing.receipt, kind: "suggestion_ignored", ledger_item: @pairing.ledger_item, user: current_user)
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
@@ -20,20 +21,45 @@ class SuggestedPairingsController < ApplicationController
     @pairing = SuggestedPairing.find(params[:id])
     authorize @pairing
 
-    @pairing.mark_accepted!
+    receipt = Receipt.transaction do
+      fresh_receipt = Receipt.in_receipt_bin.lock.find_by(id: @pairing.receipt_id)
+      next unless fresh_receipt && @pairing.reload.unreviewed?
 
-    @receiptable = @pairing.hcb_code
-    @receipt = @pairing.receipt
+      ledger_item = Ledger::Item.missing_receipt.lock("FOR NO KEY UPDATE").find_by(id: @pairing.ledger_item_id)
+      next unless ledger_item
+
+      @pairing.receipt = fresh_receipt
+      @pairing.ledger_item = ledger_item
+      @pairing.mark_accepted!
+      fresh_receipt
+    end
+
+    unless receipt
+      return respond_to do |format|
+        format.turbo_stream { render turbo_stream: generate_streams }
+        format.html {
+          flash[:error] = "This receipt suggestion is no longer available."
+          redirect_back fallback_location: my_inbox_path
+        }
+      end
+    end
+
+    @receiptable = @pairing.ledger_item
+    @receipt = receipt
+    ReceiptService::MatchLog.record!(receipt: @receipt, kind: "suggestion_accepted", ledger_item: @receiptable, user: current_user)
 
     if params[:memo] == "true"
       custom_memo = @receipt.suggested_memo
       @receiptable.update_custom_memo!(custom_memo)
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "memo_accepted", ledger_item: @receiptable, user: current_user)
+    elsif @receipt.suggested_memo.present?
+      ReceiptService::MatchLog.record!(receipt: @receipt, kind: "memo_declined", ledger_item: @receiptable, user: current_user)
     end
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: generate_streams }
       format.html         {
-        flash[:success] = { text: "Receipt linked!", link: hcb_code_path(@pairing.hcb_code), link_text: "View" }
+        flash[:success] = { text: "Receipt linked!", link: ledger_item_path(@receiptable), link_text: "View" }
         redirect_back fallback_location: my_inbox_path
       }
     end
@@ -54,24 +80,13 @@ class SuggestedPairingsController < ApplicationController
       )
     )
 
+    # The item's ledger row, if it's on the page: its receipt count and its
+    # receipt buttons (see ledger/items/_receipt_action), like
+    # ReceiptsController does after an upload.
     if @receiptable
-      if @receiptable.canonical_transactions&.any?
-        @receiptable.canonical_transactions.each do |ct|
-          streams.append(turbo_stream.replace(
-                           ct.local_hcb_code.hashid,
-                           partial: "canonical_transactions/canonical_transaction",
-                           locals: { ct:, force_display_details: true, receipt_upload_button: true, updated_via_turbo_stream: true }
-                         ))
-        end
-      else
-        @receiptable.canonical_pending_transactions&.each do |pt|
-          streams.append(turbo_stream.replace(
-                           pt.local_hcb_code.hashid,
-                           partial: "canonical_pending_transactions/canonical_pending_transaction",
-                           locals: { pt:, force_display_details: true, receipt_upload_button: true, updated_via_turbo_stream: true }
-                         ))
-        end
-      end
+      @receiptable.reload
+      streams.append(turbo_stream.replace([@receiptable, :badges], partial: "ledger/items/badges", locals: { item: @receiptable }))
+      streams.append(turbo_stream.replace([@receiptable, :receipt_action], partial: "ledger/items/receipt_action", locals: { item: @receiptable, updated: true }))
     end
 
     if @receipt

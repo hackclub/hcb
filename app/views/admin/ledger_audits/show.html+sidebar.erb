@@ -1,0 +1,6 @@
+<% title "Ledger audit" %>
+
+<%# Also the last stop of the audit's popover (PopoverHelper#ledger_audit_popover_data). %>
+<%= turbo_frame_tag dom_id(@ledger_audit), target: "_top" do %>
+  <%= blankslate "🎉 No more checks to perform, nice work!" %>
+<% end %>

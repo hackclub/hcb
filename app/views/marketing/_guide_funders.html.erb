@@ -1,0 +1,9 @@
+<%# locals: (logos:, caption: "Teams on HCB have received grants from") %>
+<figure class="ais-funders">
+  <figcaption><%= caption %></figcaption>
+  <ul class="mk-funders">
+    <% logos.each do |logo| %>
+      <li><%= image_tag logo[:src], alt: logo[:name], class: logo[:class], loading: "lazy", decoding: "async" %></li>
+    <% end %>
+  </ul>
+</figure>

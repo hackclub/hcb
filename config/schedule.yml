@@ -135,10 +135,6 @@ column_statement_monthly_job:
   cron: "0 0 3 * *" # run third day of each month
   class: "Column::StatementJob"
 
-stripe_card_nightly_job:
-  cron: "0 7 * * *" # run every 1 day, after import
-  class: "StripeCard::NightlyJob"
-
 blazer_checks_nightly_job:
   cron: "0 8 * * *"
   class: "BlazerChecksJob"
@@ -167,6 +163,10 @@ calculate_subjects_metrics:
 ledger_audit_weekly_job:
   cron: "0 0 * * MON" # run first day of each week
   class: "Admin::LedgerAudit::GenerateJob"
+
+admin_incoming_funds_report_job:
+  cron: "0 14 * * mon" # run at 14:00 UTC every Monday
+  class: "Admin::IncomingFundsReportJob"
 
 send_admin_reminders_job:
   cron: "0 7 * * *" # run at 7am UTC each morning

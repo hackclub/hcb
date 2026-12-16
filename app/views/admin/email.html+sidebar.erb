@@ -1,0 +1,35 @@
+<%#
+The email in a lazy frame holding a sandboxed iframe (see email.html.erb for why).
+Inside the admin emails popover only the frame is used; opened directly, the
+page gets a title and the message's details around it.
+%>
+<% title @message.subject.presence || "(no subject)" %>
+
+<% if @message.user %>
+  <% content_for(:admin_actions) do %>
+    <%= link_to admin_user_path(@message.user), class: "btn bg-muted", data: user_admin_popover_data(@message.user) do %>
+      <%= inline_icon "person" %>
+      User
+    <% end %>
+    <%= link_to emails_admin_index_path(user_id: @message.user_id), class: "btn bg-muted" do %>
+      <%= inline_icon "email" %>
+      All emails to this user
+    <% end %>
+  <% end %>
+<% end %>
+
+<% unless turbo_frame_request? %>
+  <section class="card">
+    <div class="details m0">
+      <%= render "admin/review_fact", label: "To", value: @message.to %>
+      <%= render "admin/review_fact", label: "Sent at", value: @message.sent_at ? format_datetime(@message.sent_at) : "—" %>
+      <%= render "admin/review_fact", label: "Mailer", value: @message.mailer %>
+    </div>
+  </section>
+<% end %>
+
+<div class="<%= "card p-0 overflow-hidden" unless turbo_frame_request? %>">
+  <%= turbo_frame_tag dom_id(@message) do %>
+    <iframe sandbox="" loading="lazy" src="<%= url_for(controller: "admin", action: "email_html", message_id: @message.id) %>" class="block w-full border-none bg-white <%= turbo_frame_request? ? "h-[calc(60vh-7rem)]" : "h-[75vh]" %>">iframes are not supported</iframe>
+  <% end %>
+</div>
