@@ -241,8 +241,10 @@ jobs:
             exit 0
           fi
 
-          # Hard invariants: any blocking or unverified-critical finding, partial
-          # coverage, or a change to the review rules themselves withholds the label.
+          # Hard invariants: any blocking or unverified-critical finding, or a change
+          # to the review rules themselves withholds the label. Partial coverage does
+          # not: the label tells a human the PR is ready for them, and the comment
+          # lists what Claude did not read.
           RAW_VERDICT=$(echo "$REVIEW_JSON" | jq -r '.verdict')
           BLOCKING_COUNT=$(echo "$REVIEW_JSON" | jq '.blocking_findings | length')
           UNVERIFIED_COUNT=$(echo "$REVIEW_JSON" | jq '.needs_human_verification | length')
@@ -255,7 +257,7 @@ jobs:
             2>/dev/null || true
 
           if [ "$RAW_VERDICT" = "passed" ] && [ "$BLOCKING_COUNT" -eq 0 ] && [ "$UNVERIFIED_COUNT" -eq 0 ] \
-            && [ "$COVERAGE_COMPLETE" = "true" ] && [ "$RULES_CHANGED" != "true" ]; then
+            && [ "$RULES_CHANGED" != "true" ]; then
             gh pr edit "$PR_NUMBER" --add-label "passed claude review"
             # Close the window between the check above and the add.
             AFTER_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
