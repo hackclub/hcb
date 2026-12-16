@@ -136,6 +136,25 @@ RSpec.describe Authz::PunditFacade do
     expect { unscoped::Scope.new(user, Event.all).resolve }.to raise_error(ActionPolicy::UnknownScopeType)
   end
 
+  context "with a base that has no default rules or Scope, like the v3 API's" do
+    let(:facade) { described_class.for(authz_class, base: Api::ApplicationPolicy) }
+
+    it "answers the Authz policy's rules and its own aliases" do
+      expect(facade.new(user, event).show?).to be(true)
+      expect(facade.new(user, event).index?).to be(true)
+      expect(facade.new(user, event).update?).to be(false)
+    end
+
+    it "doesn't answer new? or edit?, or Pundit's defaults" do
+      expect(described_class.rules(authz_class, Api::ApplicationPolicy)).to contain_exactly(:show?, :update?, :create?, :staff_read?, :index?)
+      %i[new? edit? destroy?].each { expect(facade.new(user, event)).not_to respond_to(it) }
+    end
+
+    it "has no Scope" do
+      expect(facade.const_defined?(:Scope)).to be(false)
+    end
+  end
+
   it "resolves Pundit's Scope with the Authz relation scope" do
     event
 

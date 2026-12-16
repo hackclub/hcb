@@ -14,6 +14,8 @@
 #   model even once Authz::OrganizerPosition exists as a namespace.
 #
 #   3. Point callers at it: `XPolicy = Authz::PunditFacade.for(Authz::XPolicy)`.
+#      A v3 API policy adds `base: Api::ApplicationPolicy`, the class its
+#      Pundit version inherited.
 #   4. Add spec/authz/equivalence/x_policy_spec.rb:
 #
 #        RSpec.describe XPolicy, type: :policy do
@@ -65,7 +67,8 @@
 # the spec fails until they're written on the facade by hand, taking the same
 # arguments.
 #
-# The facade always defines a Scope. A Pundit class without its own Scope
+# The facade defines a Scope when its base has one (ApplicationPolicy does,
+# Api::ApplicationPolicy doesn't). A Pundit class without its own Scope
 # inherited ApplicationPolicy::Scope; check its callers before converting it.
 module AuthzEquivalence
   # v4 token scopes per surface; nil is the web.
@@ -101,7 +104,7 @@ module AuthzEquivalence
     def facades
       dir = Rails.root.join("app/policies").to_s
       Rails.autoloaders.main.eager_load_dir(dir)
-      ::ApplicationPolicy.descendants.select do |policy|
+      [::ApplicationPolicy, ::Api::ApplicationPolicy].flat_map(&:descendants).select do |policy|
         policy.respond_to?(:authz_class) && policy.name &&
           Object.const_source_location(policy.name)&.first&.start_with?(dir)
       end
@@ -121,7 +124,8 @@ module AuthzEquivalence
       if "PunditLegacy::#{name}".safe_constantize.nil?
         "no PunditLegacy::#{name}: move the Pundit class there unchanged"
       elsif !current.respond_to?(:authz_class)
-        "#{name} is still a Pundit class: point it at Authz::PunditFacade.for(Authz::#{name})"
+        base = ", base: Api::ApplicationPolicy" if name.start_with?("Api::")
+        "#{name} is still a Pundit class: point it at Authz::PunditFacade.for(Authz::#{name}#{base})"
       elsif !spec_path(name).exist?
         "no #{spec_path(name).relative_path_from(Rails.root)}: add one that calls authz_equivalence"
       elsif (nested = ["PunditLegacy::#{name}", current.authz_class.name].reject { compact?(it) }).any?
@@ -323,6 +327,11 @@ module AuthzEquivalence
       it "answers every rule the Pundit version did" do
         missing = AuthzEquivalence.rules(legacy) - AuthzEquivalence.rules(current)
         expect(missing).to be_empty, "#{current.name} doesn't answer #{missing.join(", ")}"
+      end
+
+      # So the facade has the same default rules and Scope, or the same lack of them.
+      it "inherits the class the Pundit version did" do
+        expect(current.superclass).to eq(legacy.superclass), "pass `base: #{legacy.superclass}` to Authz::PunditFacade.for"
       end
 
       it "answers the Pundit version's other public methods, taking the same arguments" do
