@@ -8,7 +8,7 @@ class Contract
     def show
       begin
         authorize @party
-      rescue Pundit::NotAuthorizedError
+      rescue Authz::NotAuthorized
         if signed_in?
           raise
         else

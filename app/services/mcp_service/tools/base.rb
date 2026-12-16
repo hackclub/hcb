@@ -12,7 +12,7 @@ module McpService
           MCP::Tool::Response.new([{ type: "text", text: result.to_json }], structured_content: result)
         rescue ActiveRecord::RecordNotFound
           error_response("Not found. Check the ID and that you have access to it.")
-        rescue Pundit::NotAuthorizedError
+        rescue Authz::NotAuthorized
           error_response("You don't have permission to do that.")
         rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
           error_response(e.record&.errors&.full_messages&.to_sentence.presence || e.message)

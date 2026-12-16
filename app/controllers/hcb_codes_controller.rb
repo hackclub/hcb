@@ -52,7 +52,7 @@ class HcbCodesController < ApplicationController
       @frame = false
       render :show
     end
-  rescue Pundit::NotAuthorizedError => e
+  rescue Authz::NotAuthorized => e
     if @hcb_code.stripe_card&.card_grant.present? && current_user == @hcb_code.stripe_card.card_grant.user
       redirect_to card_grant_path(@hcb_code.stripe_card.card_grant, frame: params[:frame])
     elsif @hcb_code.outgoing_disbursement?
@@ -126,7 +126,7 @@ class HcbCodesController < ApplicationController
 
     authorize @hcb_code
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise unless HcbCode.find_signed(@secret, purpose: :receipt_upload) == @hcb_code
   end
 
