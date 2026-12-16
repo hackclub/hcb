@@ -10,21 +10,7 @@
 
 <% title = grantmaker ? "Funding AI safety research through a 501(c)(3)" : "Fiscal sponsorship for AI safety teams" %>
 <% content_for :title, title %>
-<% content_for :theme_color do %>
-  <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
-<% end %>
-<% content_for :nav_brand do %>
-  <div class="marketing-nav__brand">
-    <a href="<%= root_path %>" class="marketing-nav__logo"><%= inline_icon "bank-icon", size: 28 %>HCB</a>
-    <span>for</span> <a href="<%= team_path %>">AI safety</a>
-  </div>
-<% end %>
-<% content_for :nav_links do %>
-  <%= link_to "Research teams", team_path, aria: { current: (!grantmaker ? "page" : nil) } %>
-  <%= link_to "Grantmakers", grantmaker_path, aria: { current: (grantmaker ? "page" : nil) },
-                                              class: "plausible-event-name=AIS+Grantmakers+CTA" %>
-<% end %>
+<%= render "marketing/guide_header", audience: grantmaker ? "AI safety grantmakers" : "AI safety teams" %>
 
 <% content_for :head do %>
   <% description = if grantmaker
@@ -97,11 +83,14 @@
           <h1>Fund AI safety research through a 501(c)(3).</h1>
           <p>The Hack Foundation reviews each project, signs the grant agreement, and gives you a live view of spending.</p>
           <a class="ais-button plausible-event-name=AIS+Diligence+CTA" href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger">Request due-diligence packet</a>
+          <p class="ais-crosslink">Receiving a grant? <a href="<%= team_path %>">For research teams <span aria-hidden="true">→</span></a></p>
         <% else %>
           <h1 class="ais-research-title">Accept research grants without forming a nonprofit.</h1>
-          <p>HCB helps independent researchers and teams accept funding, run payroll, and pay for compute.</p>
+          <p>HCB helps AI safety researchers and teams accept funding, run payroll, and pay for compute.
+            <span class="mk-ais__qualifier">For committed grants or grants in final diligence.</span>
+          </p>
           <a href="#talk-to-us" class="ais-button plausible-event-name=AIS+Hero+CTA">Discuss your grant</a>
-          <p class="mk-ais__qualifier">For committed grants or grants in final diligence.</p>
+          <p class="ais-crosslink" id="grantmakers">Funding AI safety research? <a class="plausible-event-name=AIS+Grantmakers+CTA" href="<%= grantmaker_path %>">For grantmakers <span aria-hidden="true">→</span></a></p>
         <% end %>
         <p class="mk-ais__reply">
           <span aria-hidden="true">
@@ -147,7 +136,7 @@
   <% unless grantmaker %>
     <div class="ais-funder-strip">
       <div class="ais-wrap">
-        <%= render "marketing/ai_safety_funders", logos: featured_funders %>
+        <%= render "marketing/guide_funders", logos: featured_funders %>
       </div>
     </div>
   <% end %>
@@ -168,8 +157,8 @@
     </nav>
 
     <div class="ais-content">
-      <%= render("marketing/ai_safety_research", grantmaker_path:) unless grantmaker %>
-      <%= render("marketing/ai_safety_grantmakers", team_path:, packet_path:, featured_funders:) if grantmaker || markdown %>
+      <%= render("marketing/ai_safety_research") unless grantmaker %>
+      <%= render("marketing/ai_safety_grantmakers", packet_path:, featured_funders:) if grantmaker || markdown %>
       <% if markdown && !grantmaker %>
         <section id="due-diligence">
           <h2>Due-diligence packet</h2>
@@ -182,7 +171,7 @@
         </section>
       <% end %>
 
-      <%= render "marketing/ai_safety_ledger", grantmaker: %>
+      <%= render "marketing/example_ledger" %>
 
       <% if grantmaker %>
         <section class="ais-funder-fees" id="grant-budget">
@@ -194,16 +183,9 @@
       <section id="foundation">
         <h2>The foundation</h2>
         <p>HCB is a program of The Hack Foundation, also known as Hack Club, a 501(c)(3) public charity. HCB has sponsored organizations since <%= @stats[:founded] %>, including AI safety research, policy, and event teams since 2023. US donors can deduct eligible gifts.</p>
-        <% unless @stats[:organizations] == "0" || @stats[:moved] == "$0" %>
-          <p class="ais-stats"><strong class="ais-stats__num"><%= @stats[:moved] %></strong> moved on HCB across <strong class="ais-stats__num"><%= @stats[:organizations] %></strong> organizations.</p>
-        <% end %>
-        <ul class="ais-links">
-          <li><a href="https://projects.propublica.org/nonprofits/organizations/812908499">Public filings for EIN 81-2908499 <%= inline_icon "external-arrow", size: 16 %></a></li>
-          <li><a href="https://hcb.hackclub.com/hq">Hack Club HQ public ledger <%= inline_icon "external-arrow", size: 16 %></a></li>
-          <li><a href="https://github.com/hackclub/hcb">Open-source platform on GitHub <%= inline_icon "external-arrow", size: 16 %></a></li>
-        </ul>
+        <%= render "marketing/foundation_links", stats: @stats %>
         <p>Want to talk to a peer before deciding? Ask us to introduce you to a funded AI safety team lead on HCB.</p>
-        <%= render "marketing/ai_safety_funders", logos: other_funders, caption: "Other funders of teams on HCB" %>
+        <%= render "marketing/guide_funders", logos: other_funders, caption: "Other funders of teams on HCB" %>
       </section>
 
       <section id="questions">
@@ -237,14 +219,7 @@
           <% else %>
             <p>Share your project, funder, and timeline. We’ll reply within one business day.</p>
           <% end %>
-          <ul class="mk-ais-team">
-            <% funder_team.each do |member| %>
-              <li>
-                <img src="<%= member[:avatar] %>" alt="" width="72" height="72" loading="lazy" decoding="async">
-                <%= member[:name] %>
-              </li>
-            <% end %>
-          </ul>
+          <%= render "marketing/guide_team" %>
           <p><a href="mailto:aisafety@hackclub.com">aisafety@hackclub.com</a></p>
           <div class="mk-ais-talk__form">
             <% if flash[:error].present? %>

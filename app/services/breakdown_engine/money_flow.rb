@@ -25,7 +25,7 @@ module BreakdownEngine
 
     UNCATEGORIZED = "Uncategorized"
     INTERNAL_TRANSFER_SLUG = "internal-transfer"
-    BALANCE = "Balance"
+    NET_INCOME = "Net income"
     # Breaking more sources and categories out keeps each "Other" node's
     # breakdown short enough to read in its tooltip
     MAX_NODES = 12
@@ -43,6 +43,11 @@ module BreakdownEngine
     # money out by what it was spent on (the transaction category). Each side
     # sums every item flowing that way, so the two sides add up to the money
     # in and money out totals shown above the chart.
+    #
+    # Only the timeframe's items are counted, so there's no node for the
+    # balance the organization started with: when spending is higher, the
+    # expense side is simply taller. When income is higher, what's left over
+    # goes on the right as net income.
     def run
       cents_by_source = Hash.new(0)
       income_totals.each do |linked_object_type, amount_cents|
@@ -61,9 +66,8 @@ module BreakdownEngine
 
       return { nodes: [], links: [], **totals } if income.empty? && expenses.empty?
 
-      difference = income.values.sum - expenses.values.sum
-      income[BALANCE] = -difference if difference.negative?
-      expenses[BALANCE] = difference if difference.positive?
+      net_income = income.values.sum - expenses.values.sum
+      expenses[NET_INCOME] = net_income if net_income.positive?
 
       build_graph(income, expenses, internal_transfer_destinations(expenses)).merge(totals)
     end
@@ -163,12 +167,12 @@ module BreakdownEngine
       end
       add_link = ->(source, target, cents) { links << { source:, target:, value: cents / 100.0 } }
 
-      income_indexes = income.map { |name, cents| [add_node.call(name, name == BALANCE ? "balance" : "income"), cents] }
+      income_indexes = income.map { |name, cents| [add_node.call(name, "income"), cents] }
       hub = add_node.call(@event.name, "hub")
       income_indexes.each { |index, cents| add_link.call(index, hub, cents) }
 
       expenses.each do |name, cents|
-        expense = add_node.call(name, name == BALANCE ? "balance" : "expense")
+        expense = add_node.call(name, name == NET_INCOME ? "net_income" : "expense")
         add_link.call(hub, expense, cents)
 
         destinations_by_expense.fetch(name, {}).each do |destination, destination_cents|
