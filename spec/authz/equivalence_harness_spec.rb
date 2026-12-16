@@ -228,7 +228,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
     it "uses the org for an org's policy, and a record on the org for a model that belongs to one" do
       event = create(:event)
 
-      expect(send(:authz_equivalence_default_records, stub_const("PunditLegacy::EventPolicy", Class.new(ApplicationPolicy)), event)).to eq("the org" => event)
+      expect(send(:authz_equivalence_default_records, PunditLegacy::EventPolicy, event)).to eq("the org" => event)
       expect(send(:authz_equivalence_default_records, PunditLegacy::PaymentRecipientPolicy, event).values.map(&:event)).to eq([event])
     end
 
