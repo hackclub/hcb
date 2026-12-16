@@ -5,7 +5,7 @@ class Authz::Employee::PaymentPolicy < Authz::ApplicationPolicy
   # everyone, admins included, once the org is deleted.
   def create? = employee? || staff?(:write) || manager?
   def review? = staff?(:write) || manager?
-  def stub? = employee? || manager? || staff?(:read)
+  def stub? = employee? || staff?(:write) || manager? || staff?(:read)
 
   private
 

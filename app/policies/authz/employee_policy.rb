@@ -5,7 +5,7 @@ class Authz::EmployeePolicy < Authz::ApplicationPolicy
   # everyone, admins included, once the org is deleted.
   def new? = staff?(:write) || reader?
   def create? = !record.event.demo_mode && manager?
-  def show? = reader? || staff?(:read) || employee?
+  def show? = reader? || staff?(:write) || staff?(:read) || employee?
   def onboard? = staff?(:write)
   def terminate? = staff?(:write) || manager?
   def destroy? = (staff?(:write) || manager?) && record.onboarding?
