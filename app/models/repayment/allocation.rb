@@ -64,8 +64,8 @@ class Repayment
     end
 
     # Until repayments are read from their own columns, each keeps a copy of
-    # its one allocation (see BackfillRepaidLedgerItemOnRepayments), so they're
-    # already filled in when that release goes out.
+    # its one allocation, so they're already filled in when that release goes
+    # out. Maintenance::BackfillRepaymentRepaidLedgerItemsTask copies the rest.
     after_save :copy_onto_repayment
 
     validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
