@@ -40,6 +40,7 @@ class PaypalTransfer < ApplicationRecord
   include Payoutable
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :event
   belongs_to :user
 

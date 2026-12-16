@@ -7,7 +7,7 @@ class ContractsController < ApplicationController
     authorize @contract, policy_class: ContractPolicy
 
     @contract.mark_voided!
-    flash[:success] = "Contract voided successfully."
+    flash[:success] = "Contract voided."
     redirect_back(fallback_location: @contract.redirect_path)
   end
 
@@ -29,7 +29,7 @@ class ContractsController < ApplicationController
       reissue_of: @contract
     )
 
-    flash[:success] = "Contract reissued successfully."
+    flash[:success] = "Contract reissued."
     redirect_to new_contract.redirect_path
   rescue => e
     Rails.error.report(e)

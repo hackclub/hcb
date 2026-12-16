@@ -37,6 +37,10 @@ class TransactionCategory < ApplicationRecord
 
   delegate :label, to: :definition
 
+  # Categories to filter by. Repayment is hidden until the transactions still
+  # under it are migrated (see Repayment::CATEGORY_SLUG).
+  scope :filterable, -> { where.not(slug: Repayment::CATEGORY_SLUG).order(slug: :asc) }
+
   def definition
     TransactionCategory::Definition::ALL.fetch(slug)
   end

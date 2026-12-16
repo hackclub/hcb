@@ -75,7 +75,7 @@ module Governance
               This transfer exceeds your limit of #{attempt.current_limit_amount.format}
               for the past #{ApplicationController.helpers.distance_of_time_in_words(Limit::WINDOW_DURATION)}
               (since #{attempt.current_limit_window_started_at}).
-              You have #{attempt.current_limit_remaining_amount.format} remaining in your transfer limit."
+              You have #{attempt.current_limit_remaining_amount.format} remaining in your transfer limit.
             STR
           end,
           impersonation: ->(attempt) do
@@ -92,6 +92,18 @@ module Governance
           return if denial_reason.nil?
 
           DENIAL_REASONS[denial_reason.to_sym].call(self)
+        end
+
+        # A short, third-person version of `denial_message` for showing other
+        # admins (e.g. in a transfer's approval history). Built only from the
+        # columns snapshotted at the time of the attempt.
+        def denial_summary
+          case denial_reason&.to_sym
+          when :insufficient_limit
+            "Over limit: #{current_limit_remaining_amount.format} of #{current_limit_amount.format} remaining"
+          when :impersonation
+            "Attempted during an impersonation session"
+          end
         end
 
         validates :denial_reason, absence: true, if: :approved?
