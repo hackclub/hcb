@@ -1,11 +1,3 @@
 # frozen_string_literal: true
 
-module Api
-  class WirePolicy < ApplicationPolicy
-    def show?
-      record.event.is_public?
-    end
-
-  end
-
-end
+Api::WirePolicy = Authz::PunditFacade.for(Authz::Api::WirePolicy, base: Api::ApplicationPolicy)
