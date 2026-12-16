@@ -3,8 +3,7 @@
 require "rails_helper"
 
 # Conversion slips the equivalence check has to notice, found by mutating
-# converted policies. The pending ones are slips it lets through today; each
-# reports FIXED once spec/support/authz_equivalence.rb catches it.
+# converted policies.
 RSpec.describe AuthzEquivalence, type: :policy do
   let(:legacy) do
     stub_const("PunditLegacy::EquivalenceFakePolicy", Class.new(ApplicationPolicy) do
@@ -95,6 +94,61 @@ RSpec.describe AuthzEquivalence, type: :policy do
     end
   end
 
+  describe "a Scope" do
+    def scoped(legacy_resolve, &authz_scope)
+      legacy.const_set(:Scope, Class.new(ApplicationPolicy::Scope) { define_method(:resolve, &legacy_resolve) })
+      faithful.tap { it.authz_class.scope_for(:active_record_relation, &authz_scope) }
+    end
+
+    it "is reported when it raised for everyone, as nothing was compared, unless the setup opts out" do
+      current = scoped(-> { scope.where(id: scope.no_such_method) }) { |relation| relation.none }
+
+      expect(problems(current)).to eq([:resolve])
+      expect(authz_equivalence_uncovered(legacy, setup:)).to eq(resolve: ["raises NoMethodError"])
+
+      opted_out = AuthzEquivalence::Setup.new(records: setup.records, uncovered: { resolve: "nobody lists these" })
+      expect(problems(current, setup: opted_out)).to be_empty
+    end
+
+    it "is accepted when it raised for some and answered for others" do
+      current = scoped(-> { user.admin? ? scope : scope.none }) { |relation| staff?(:write) ? relation : relation.none }
+
+      expect(authz_equivalence_uncovered(legacy, setup:)).to be_empty
+    end
+
+    it "is reported when no record reached it" do
+      scoped(-> { scope }) { |relation| relation }
+      classes = AuthzEquivalence::Setup.new(records: ->(_event, _user) { { "any org" => Event } })
+
+      expect(authz_equivalence_uncovered(legacy, setup: classes)).to include(resolve: [])
+
+      opted_out = AuthzEquivalence::Setup.new(records: classes.records, uncovered: { resolve: "nobody lists these" })
+      expect(authz_equivalence_uncovered(legacy, setup: opted_out)).to include(resolve: [])
+    end
+
+    it "is reported when it raised the same way on both sides, unless the setup expects it" do
+      current = scoped(-> { scope.no_such_method }) { |relation| relation.no_such_method }
+
+      expect(problems(current)).to contain_exactly(["Event scope", :resolve], :resolve)
+
+      expected = AuthzEquivalence::Setup.new(records: setup.records, raises: { resolve: "nobody lists these" }, uncovered: { resolve: "nobody lists these" })
+      expect(problems(current, setup: expected)).to be_empty
+    end
+
+    it "is reported when it raises a NameError on both sides, even where the setup expects a raise" do
+      current = scoped(-> { scope.where(id: EquivalenceNoSuchModel.ids) }) { |relation| relation.where(id: EquivalenceNoSuchModel.ids) }
+      expected = AuthzEquivalence::Setup.new(records: setup.records, raises: { resolve: "nobody lists these" }, uncovered: { resolve: "nobody lists these" })
+
+      expect(problems(current, setup: expected)).to eq([["Event scope", :resolve]])
+      expect(described_class.same?("raises NameError", "raises NameError", raise_expected: true)).to be(false)
+    end
+
+    it "reads a NameError of any class as one" do
+      expect(described_class.outcome { raise Zeitwerk::NameError, "expected file to define constant" }).to eq("raises NameError")
+      expect(described_class.outcome { nil.no_such_method }).to eq("raises NoMethodError")
+    end
+  end
+
   describe "asks:" do
     it "reports a rule name the policy doesn't have" do
       asked = AuthzEquivalence::Setup.new(records: setup.records, asks: { "the org" => %i[show? updat?] })
@@ -143,8 +197,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
       expect(problems(faithful, setup: orgs)).to include(["flag off: the org", :update?])
     end
 
-    it "asks each org in the state its own block left, not the last block's",
-       pending: "every org is built before any rule is asked, so state that isn't tied to one org (a flag enabled for everyone) is only ever compared in its last state" do
+    it "asks each org in the state its own block left, not the last block's" do
       legacy.define_method(:update?) { Flipper.enabled?(:equivalence_fake_flag) && OrganizerPosition.role_at_least?(user, record, :manager) }
       orgs = AuthzEquivalence::Setup.new(
         records: setup.records,
@@ -158,9 +211,81 @@ RSpec.describe AuthzEquivalence, type: :policy do
     end
   end
 
+  describe "named orgs, continued" do
+    it "hands the org's name to a records block that takes it, for state tied to the user" do
+      legacy.define_method(:update?) { Flipper.enabled?(:equivalence_fake_flag, user) && OrganizerPosition.role_at_least?(user, record, :manager) }
+      orgs = AuthzEquivalence::Setup.new(
+        records: ->(event, user, org_name) { Flipper.enable(:equivalence_fake_flag, user) if user && org_name == "flag on"; { "the org" => event } },
+        org: { "flag on" => -> { authz_org }, "flag off" => -> { authz_org } }
+      )
+
+      expect(problems(faithful, setup: orgs)).to contain_exactly(["flag off: the org", :update?], ["flag off: the org", :edit?])
+    end
+
+    it "takes the name as an optional argument too" do
+      names = []
+      orgs = AuthzEquivalence::Setup.new(
+        records: proc { |event, _user, org_name = nil| names << org_name; { "the org" => event } },
+        org: { "a" => -> { authz_org }, "b" => -> { authz_org } }
+      )
+
+      authz_equivalence_differences(legacy, faithful, persona: :member, setup: orgs, surfaces: [:web])
+      expect(names).to eq(%w[a b])
+    end
+
+    # The Scope is asked about another org's records too, built in the same state.
+    context "when the Pundit class has its own Scope" do
+      before do
+        legacy.const_set(:Scope, Class.new(ApplicationPolicy::Scope) do
+          def resolve = scope.where(id: OrganizerPosition.where(user:).select(:event_id))
+        end)
+      end
+
+      def faithful
+        super.tap do |facade|
+          facade.authz_class.scope_for(:active_record_relation) { |relation| relation.where(id: OrganizerPosition.where(user:).select(:event_id)) }
+        end
+      end
+
+      it "reports a facade Scope that lets another org's rows through" do
+        leaky = facade_for do
+          define_method(:show?) { reader? }
+          define_method(:update?) { manager? }
+          define_method(:membership_event) { record }
+        end.tap { it.authz_class.scope_for(:active_record_relation) { |relation| relation } }
+
+        expect(authz_equivalence_differences(legacy, leaky, persona: :member, setup:, surfaces: [:web]).map { [it.record, it.rule] })
+          .to eq([["Event scope", :resolve]])
+      end
+
+      it "still asks each org in the state its own block left" do
+        legacy.define_method(:update?) { Flipper.enabled?(:equivalence_fake_flag) && OrganizerPosition.role_at_least?(user, record, :manager) }
+        orgs = AuthzEquivalence::Setup.new(
+          records: setup.records,
+          org: {
+            "flag on"  => -> { Flipper.enable(:equivalence_fake_flag) && authz_org },
+            "flag off" => -> { Flipper.disable(:equivalence_fake_flag) && authz_org },
+          }
+        )
+
+        expect(problems(faithful, setup: orgs)).to contain_exactly(["flag off: the org", :update?], ["flag off: the org", :edit?])
+      end
+
+      it "still hands each org's own name to the records block" do
+        names = []
+        orgs = AuthzEquivalence::Setup.new(
+          records: ->(event, _user, org_name) { names << org_name; { "the org" => event } },
+          org: { "a" => -> { authz_org }, "b" => -> { authz_org } }
+        )
+
+        authz_equivalence_differences(legacy, faithful, persona: :member, setup: orgs, surfaces: [:web])
+        expect(names).to eq(%w[a a b b])
+      end
+    end
+  end
+
   describe "what the facade's block adds" do
-    it "compares permitted_attributes, which decides what a persona may write",
-       pending: "helpers in the facade's block are only checked for their parameters, never for what they answer" do
+    it "compares permitted_attributes, which decides what a persona may write" do
       legacy.define_method(:permitted_attributes) { user&.admin? ? %i[name plan] : %i[name] }
       current = facade_for(proc { def permitted_attributes = %i[name plan] }) do
         define_method(:show?) { reader? }
@@ -169,7 +294,53 @@ RSpec.describe AuthzEquivalence, type: :policy do
       end
 
       expect(AuthzEquivalence.unanswered(legacy, current)).to be_empty
-      expect(problems(current)).not_to be_empty
+      expect(problems(current)).to eq([["the org", :permitted_attributes]])
+    end
+
+    it "has nothing to say about a helper that answers the same" do
+      legacy.define_method(:permitted_attributes) { user&.admin? ? %i[name plan] : %i[name] }
+      current = facade_for(proc { def permitted_attributes = user&.admin? ? %i[name plan] : %i[name] }) do
+        define_method(:show?) { reader? }
+        define_method(:update?) { manager? }
+        define_method(:membership_event) { record }
+      end
+
+      expect(problems(current)).to be_empty
+    end
+
+    it "reports a helper asks: left out for every record" do
+      legacy.define_method(:permitted_attributes) { %i[name] }
+      current = facade_for(proc { def permitted_attributes = %i[name plan] }) do
+        define_method(:show?) { reader? }
+        define_method(:update?) { manager? }
+        define_method(:membership_event) { record }
+      end
+      asked = AuthzEquivalence::Setup.new(records: setup.records, asks: { "the org" => %i[show? update?] })
+
+      expect(problems(current, setup: asked)).to eq([:permitted_attributes])
+      expect(problems(current, setup: AuthzEquivalence::Setup.new(records: setup.records, asks: { "the org" => %i[show? update? permitted_attributes] })))
+        .to eq([["the org", :permitted_attributes]])
+    end
+
+    it "reports a helper that raises on both sides, as nothing was compared, unless the setup expects it" do
+      legacy.define_method(:permitted_attributes) { record.no_such_method }
+      current = facade_for(proc { def permitted_attributes = record.no_such_method }) do
+        define_method(:show?) { reader? }
+        define_method(:update?) { manager? }
+        define_method(:membership_event) { record }
+      end
+
+      expect(problems(current)).to eq([["the org", :permitted_attributes]])
+      expect(problems(current, setup: AuthzEquivalence::Setup.new(records: setup.records, raises: { permitted_attributes: "orgs have none" }))).to be_empty
+    end
+
+    it "leaves out helpers that need arguments, which can't be asked" do
+      legacy.class_eval do
+        def permitted_attributes = [:name]
+        def attributes_for(role) = [role]
+      end
+
+      expect(AuthzEquivalence.helpers(legacy)).to eq([:permitted_attributes])
     end
 
     # Fixed either by refusing such a block in PunditFacade.for or by the
