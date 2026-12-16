@@ -15,13 +15,11 @@ module Api
       end
 
       def removal_request
-        authorize @organizer_position, :can_request_removal?
+        @deletion_request = @organizer_position.organizer_position_deletion_requests.build(submitted_by: current_user)
 
-        @deletion_request = @organizer_position.organizer_position_deletion_requests.build(
-          submitted_by: current_user,
-          reason: params.require(:reason)
-        )
+        authorize @deletion_request, :create?
 
+        @deletion_request.reason = params.require(:reason)
         @deletion_request.save!
 
         render json: { message: "Removal request submitted" }, status: :created
