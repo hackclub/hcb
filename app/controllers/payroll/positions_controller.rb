@@ -38,7 +38,7 @@ module Payroll
 
       @contractor_party = @position.contract&.party(:contractor)
       @contractor_party.sync_with_docuseal
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       @invited_email = User.new(email: @position.payee.email).redacted_email
       @return_to = root_path
       render "users/logout", layout: "login", status: :forbidden

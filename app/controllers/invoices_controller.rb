@@ -116,7 +116,7 @@ class InvoicesController < ApplicationController
     flash[:success] = "Invoice successfully created and emailed to #{@invoice.sponsor.contact_email}."
 
     redirect_to @invoice
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise
   rescue ActiveRecord::RecordInvalid => e
     # Bad sponsor or invoice details are a mistake in what was typed, not a bug,
