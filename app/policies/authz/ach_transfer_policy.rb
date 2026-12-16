@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Authz::AchTransferPolicy < Authz::ApplicationPolicy
+  sensitive :account_number, :routing_number, with: :view_account_routing_numbers?
+
   def index? = staff?(:read)
   def new? = staff?(:read) || reader?
   def create? = can_transfer? && !record.event.demo_mode

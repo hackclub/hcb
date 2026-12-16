@@ -274,6 +274,52 @@ RSpec.describe Authz::ApplicationPolicy do
     end
   end
 
+  describe "field declarations" do
+    let(:declaring) do
+      policy_class do
+        public_field :memo
+        sensitive :account_number, with: :view_numbers?
+        secret :token
+
+        def view_numbers? = user.present?
+      end
+    end
+
+    it "shows public fields to anyone and secrets to no one" do
+      policy = declaring.new(nil, user: create(:user, :make_admin))
+
+      expect(policy.field_visible?(:memo)).to be(true)
+      expect(policy.field_visible?(:token)).to be(false)
+    end
+
+    it "asks a sensitive field's rule" do
+      expect(declaring.new(nil, user: create(:user)).field_visible?(:account_number)).to be(true)
+      expect(declaring.new(nil, user: nil).field_visible?(:account_number)).to be(false)
+    end
+
+    it "raises for a field the policy doesn't declare" do
+      expect { declaring.new(nil, user: nil).field_visible?(:email) }.to raise_error(ArgumentError, /doesn't declare email/)
+    end
+
+    it "needs a sensitive field's rule to be a rule" do
+      expect { policy_class { sensitive :memo, with: :public } }.to raise_error(ArgumentError, /must name a rule/)
+      expect { policy_class { sensitive :memo, with: "view?" } }.to raise_error(ArgumentError, /must name a rule/)
+    end
+
+    it "keeps a subclass's declarations off its parent" do
+      child = Class.new(declaring) { secret :memo }
+
+      expect(child.field_rules[:memo]).to eq(:secret)
+      expect(declaring.field_rules[:memo]).to eq(:public)
+      expect(described_class.field_rules).to be_empty
+    end
+
+    it "finds the model from the policy's name" do
+      expect(Authz::AchTransferPolicy.record_class).to eq(AchTransfer)
+      expect(Authz::User::EmailUpdatePolicy.record_class).to eq(User::EmailUpdate)
+    end
+  end
+
   describe "#pundit_user" do
     let(:event) { create(:event) }
     let(:asks) { policy_class { def show? = pundit_user.auditor? } }
