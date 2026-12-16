@@ -7,6 +7,8 @@
     <div data-controller="menu">
       <button
         class="whitespace-nowrap homepage-eyebrow my-0 border-0 bg-transparent flex items-center cursor-pointer"
+        aria-haspopup="menu"
+        aria-label="Timeframe: <%= @timeframe %>"
         data-action="menu#toggle"
         data-menu-target="toggle">
         <span><%= @timeframe %></span>
@@ -14,21 +16,22 @@
       </button>
       <div class="menu__content menu__content--2 menu__content--compact h5 -mt-2 ml-1" data-menu-target="content">
         <% StaticPageService::Home::TIMEFRAMES.each_key do |option| %>
-          <%= link_to option, my_spending_path(timeframe: option), data: { turbo_frame: "spending", action: "click->menu#close" } %>
+          <%= link_to option, my_spending_path(timeframe: option),
+                      class: ("bold" if option == @timeframe),
+                      "aria-current": (option == @timeframe ? "true" : nil),
+                      data: { turbo_frame: "spending", action: "click->menu#close" } %>
         <% end %>
       </div>
     </div>
   </div>
 
   <% if @sources.empty? %>
-    <div class="card card--breakdown text-center py-8">
-      <h3 class="m-0 mb-1">No card spending in this timeframe</h3>
-      <p class="muted m-0">Charges on your cards will show up here. Try a longer timeframe.</p>
-    </div>
+    <%= blankslate @timeframe == "All time" ? "No card spending yet" : "No card spending in this timeframe. Try a longer one." %>
   <% else %>
-    <% total = @sources.sum(&:amount_cents) %>
-    <div class="homepage-row">
-      <div class="card card--breakdown flex-1 min-w-0 flex flex-col gap-3">
+    <%# With one organization or grant, the split is a single full bar: it says nothing. %>
+    <% if @sources.size > 1 %>
+      <% total = @sources.sum(&:amount_cents) %>
+      <div class="card card--breakdown flex flex-col gap-3">
         <div>
           <h3 class="m-0">By organization and grant</h3>
           <p class="muted m-0 text-sm"><%= render_money total %> in total</p>
@@ -46,12 +49,14 @@
               <% end %>
               <span class="truncate flex-1 group-hover:underline">
                 <%= source.name %>
-                <% if source.grant? %><span class="muted">&bull; grant from <%= source.event.name %></span><% end %>
+                <%# A grant with no purpose is already named after its organization. %>
+                <% if source.grant? && source.card_grant.purpose.present? %><span class="muted">&bull; grant from <%= source.event.name %></span><% end %>
               </span>
+              <span class="muted text-xs tabular-nums shrink-0"><%= share.round %>%</span>
               <span class="font-bold tabular-nums shrink-0"><%= render_money source.amount_cents %></span>
             </div>
-            <div class="bg-smoke dark:bg-darkless rounded-full h-2 overflow-hidden" role="presentation">
-              <div class="<%= source.grant? ? "bg-blue" : "bg-primary" %> h-full rounded-full" style="width: <%= share.round(1) %>%"></div>
+            <div class="bg-smoke dark:bg-dark rounded-full h-2 overflow-hidden" role="presentation">
+              <div class="bg-blue h-full rounded-full" style="width: <%= share.round(1) %>%"></div>
             </div>
           <% end %>
         <% end %>
@@ -62,7 +67,18 @@
           </p>
         <% end %>
       </div>
+    <% end %>
 
+    <%# Both charts are the same height, as on the organization homepage's Insights. %>
+    <div class="homepage-row">
+      <% if @merchants.any? %>
+        <div class="card card--breakdown flex-1 min-w-0">
+          <h3 class="m-0 mb-2">Top merchants</h3>
+          <div style="width: calc(100% + 20px)">
+            <%= react_component "home/Merchants", { data: @merchants }, { camelize_props: false } %>
+          </div>
+        </div>
+      <% end %>
       <% if @categories.any? %>
         <div class="card card--breakdown flex-1 min-w-0">
           <h3 class="m-0 mb-2">Categories</h3>
@@ -70,14 +86,5 @@
         </div>
       <% end %>
     </div>
-
-    <% if @merchants.any? %>
-      <div class="card card--breakdown">
-        <h3 class="m-0 mb-2">Top merchants</h3>
-        <div style="width: calc(100% + 20px)">
-          <%= react_component "home/Merchants", { data: @merchants }, { camelize_props: false } %>
-        </div>
-      </div>
-    <% end %>
   <% end %>
 <% end %>

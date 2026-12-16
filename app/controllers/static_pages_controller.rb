@@ -26,17 +26,7 @@ class StaticPagesController < ApplicationController
     @events = @service.events.to_a
     @visible_events, @hidden_events = @events.partition { |event| event.hidden_at.nil? }
 
-    featured_event_ids = %w[org_MpJurQ org_Y0zun7 org_Y1ZuDz org_DyuReR org_Jounxy org_0zuXDP org_1Zu4Jr org_5Gu7Lo org_E1uGdn org_G3uq7b]
-
-    if current_user.is_teenager? # Only rendered for teenagers (see _explore partial)
-      @featured_events = Event.where_public_id(featured_event_ids)
-                              .where(is_public: true, is_indexable: true)
-                              .preload(:event_tags, *StaticPageService::Index::EVENT_CARD_PRELOADS)
-                              .to_a
-                              .sample(3)
-    else
-      @featured_events = []
-    end
+    @featured_events = featured_events
 
     @active_card_counts = @service.active_card_counts(@events)
 
@@ -258,8 +248,22 @@ class StaticPagesController < ApplicationController
     @invites = index_service.invites
     @invite_requests = index_service.invite_requests
     @applications = index_service.applications
+    @featured_events = featured_events
 
     render :home
+  end
+
+  # A few public organizations, for the teenagers' Explore section (static_pages/index/_explore).
+  def featured_events
+    return [] unless current_user.is_teenager?
+
+    featured_event_ids = %w[org_MpJurQ org_Y0zun7 org_Y1ZuDz org_DyuReR org_Jounxy org_0zuXDP org_1Zu4Jr org_5Gu7Lo org_E1uGdn org_G3uq7b]
+
+    Event.where_public_id(featured_event_ids)
+         .where(is_public: true, is_indexable: true)
+         .preload(:event_tags, *StaticPageService::Index::EVENT_CARD_PRELOADS)
+         .to_a
+         .sample(3)
   end
 
 end

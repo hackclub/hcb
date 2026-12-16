@@ -5,6 +5,8 @@
 <% payments = current_user.pending_payments_received.to_a %>
 <% contractor_positions = current_user.onboarding_contractor_positions.to_a %>
 <% missing_receipts = @home.missing_receipts_count %>
+<% receipts_urgency = @home.receipts_urgency if missing_receipts > 0 %>
+<% expiring_grants = @home.expiring_grants %>
 
 <% if @applications.any? %>
   <section>
@@ -23,14 +25,26 @@
   </section>
 <% end %>
 
-<% if contracts.any? || @home.grant_invitations.any? || payments.any? || contractor_positions.any? || @invites.any? || @invite_requests.any? || missing_receipts > 0 %>
+<% if contracts.any? || expiring_grants.any? || @home.grant_invitations.any? || payments.any? || contractor_positions.any? || @invites.any? || @invite_requests.any? || missing_receipts > 0 %>
   <section>
     <h2 class="user-home-section mt-0 mb-2">To do</h2>
     <div class="card p-0 py-1 flex flex-col">
+      <%# Locked or soon-to-lock cards come first: nothing else on the page matters as much. %>
+      <%= render "static_pages/home/receipts_todo", count: missing_receipts, urgency: receipts_urgency if receipts_urgency %>
+
+      <% expiring_grants.each do |grant| %>
+        <% days_left = (grant.expiration_at - Date.current).to_i %>
+        <%= render "static_pages/home/todo_row", href: card_grant_path(grant),
+                                                 badge: "warning",
+                                                 title: "#{render_money grant.balance_cents} left on #{grant.purpose.presence || "your grant"} from #{grant.event&.name || "an organization"}",
+                                                 subtitle: days_left.zero? ? "Expires today. Unspent money goes back to the organization." : "Expires in #{pluralize days_left, "day"}. Unspent money goes back to the organization.",
+                                                 cta: "View" %>
+      <% end %>
+
       <% @home.grant_invitations.each do |grant| %>
         <%= render "static_pages/home/todo_row", href: card_grant_path(grant),
                                                  badge: "success",
-                                                 title: "#{render_money grant.amount} grant from #{grant.event.name}#{" for #{grant.purpose}" if grant.purpose.present?}",
+                                                 title: "#{render_money grant.amount} grant from #{grant.event&.name || "an organization"}#{" for #{grant.purpose}" if grant.purpose.present?}",
                                                  subtitle: grant.expiration_at.future? ? "Spend by #{format_date grant.expiration_at}" : "Expired #{time_ago_in_words(grant.expiration_at)} ago",
                                                  cta: "Activate" %>
       <% end %>
@@ -88,13 +102,7 @@
         </div>
       <% end %>
 
-      <% if missing_receipts > 0 %>
-        <%= render "static_pages/home/todo_row", href: my_inbox_path,
-                                                 badge: "warning",
-                                                 title: "#{pluralize missing_receipts, "transaction"} #{missing_receipts == 1 ? "needs" : "need"} a receipt",
-                                                 subtitle: "Upload receipts for charges on your cards",
-                                                 cta: "Upload" %>
-      <% end %>
+      <%= render "static_pages/home/receipts_todo", count: missing_receipts, urgency: receipts_urgency if missing_receipts > 0 && receipts_urgency.nil? %>
     </div>
   </section>
 <% end %>

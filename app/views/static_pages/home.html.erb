@@ -7,45 +7,53 @@
   <div>
     <p class="muted my-0"><%= Date.current.strftime("%A, %B %-d") %></p>
     <h1 class="heading border-b-0 m-0 p-0">
-      Welcome back, <%= current_user.first_name %>
+      <%= ["Welcome back", current_user.first_name.presence].compact.join(", ") %>
     </h1>
   </div>
-  <span class="badge ml-0 text-sm rounded-xl caps <%= Rails.env.development? ? "bg-success" : by_season("bg-muted", fall: "bg-warning") %>" id="flavor-text" data-turbo-permanent><%= flavor_text %></span>
+  <div class="hidden sm:block">
+    <span class="badge ml-0 text-sm rounded-xl caps <%= Rails.env.development? ? "bg-success" : by_season("bg-muted", fall: "bg-warning") %>" id="flavor-text" data-turbo-permanent><%= flavor_text %></span>
+  </div>
 </div>
 
 <div class="flex flex-col gap-8 pb-8">
   <%= render "static_pages/home/attention" %>
 
   <% if @home.any_card_transactions? %>
-    <%= render "static_pages/home/summary" %>
-
-    <div class="homepage-row">
-      <div class="card card--breakdown p-0 flex-1 flex flex-col min-w-0">
-        <div class="p-4 pb-2 flex items-center justify-between">
-          <h3 class="m-0">Recent card transactions</h3>
-          <%= link_to my_transactions_path, class: "flex items-center shrink-0 no-underline" do %>
-            See all
-            <%= inline_icon "view-forward" %>
-          <% end %>
-        </div>
-        <% @home.recent_transactions.each do |item| %>
-          <%= render "static_pages/home/transaction", item: %>
-        <% end %>
-        <div class="pb-2"></div>
+    <section class="flex flex-col gap-4">
+      <div>
+        <h2 class="user-home-section m-0">Card spending</h2>
+        <p class="muted m-0 text-sm">Charges on cards in your name, across your organizations and grants, minus refunds.</p>
       </div>
 
-      <% if @home.active_grants.any? %>
-        <%= render "static_pages/home/grants" %>
+      <%# Someone who hasn't used a card in a while would only see zeros. %>
+      <% if @home.recent_spending? %>
+        <%= render "static_pages/home/summary" %>
       <% end %>
-    </div>
 
-    <%= turbo_frame_tag "spending", src: my_spending_path, loading: "lazy", class: "flex flex-col gap-4" do %>
-      <div class="card card--breakdown p-0 min-h-96 text-center flex flex-col items-center justify-center">
-        <%= render partial: "application/loading_container" %>
+      <div class="homepage-row">
+        <div class="card card--breakdown p-0 flex-1 flex flex-col min-w-0">
+          <div class="p-4 pb-2 flex items-center justify-between">
+            <h3 class="m-0">Recent card transactions</h3>
+            <%= link_to my_transactions_path, class: "flex items-center shrink-0 no-underline" do %>
+              See all
+              <%= inline_icon "view-forward" %>
+            <% end %>
+          </div>
+          <% @home.recent_transactions.each do |item| %>
+            <%= render "static_pages/home/transaction", item: %>
+          <% end %>
+          <div class="pb-2"></div>
+        </div>
+
+        <% if @home.active_grants.any? %>
+          <div class="flex flex-col min-[601px]:w-80 min-[601px]:shrink-0">
+            <%= render "static_pages/home/grants", heading_tag: :h3 %>
+          </div>
+        <% end %>
       </div>
-    <% end %>
+    </section>
   <% elsif @home.active_grants.any? %>
-    <%= render "static_pages/home/grants" %>
+    <%= render "static_pages/home/grants", heading_tag: :h2 %>
   <% end %>
 
   <section>
@@ -53,7 +61,7 @@
       <h2 class="user-home-section m-0">Your organizations</h2>
       <% if @events_count > 0 %>
         <%= link_to my_organizations_path, class: "flex items-center shrink-0 no-underline" do %>
-          <%= @events_count > StaticPageService::Home::ORGANIZATIONS_LIMIT ? "See all #{@events_count}" : "Manage" %>
+          <%= @events_count > StaticPageService::Home::ORGANIZATIONS_LIMIT ? "See all #{@events_count}" : "See all" %>
           <%= inline_icon "view-forward" %>
         <% end %>
       <% end %>
@@ -90,6 +98,16 @@
       </div>
     <% end %>
   </section>
+
+  <% if @home.recent_spending? %>
+    <%= turbo_frame_tag "spending", src: my_spending_path, loading: "lazy", class: "flex flex-col gap-4" do %>
+      <div class="homepage-row">
+        <div class="card card--breakdown p-0 flex-1 min-h-[480px] flex flex-col items-center justify-center">
+          <%= render partial: "application/loading_container" %>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
 
   <%= render "static_pages/index/teenager_raffle" %>
 

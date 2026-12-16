@@ -52,7 +52,8 @@ class MyController < ApplicationController
   end
 
   def grants
-    grants = current_user.card_grants.includes(:ledger, :reimbursement_report, stripe_card: :card_grant, event: { logo_attachment: :blob }).order(created_at: :desc)
+    # pre_authorization and card_grant_setting are for each past grant's state_text.
+    grants = current_user.card_grants.includes(:ledger, :reimbursement_report, :pre_authorization, :card_grant_setting, stripe_card: :card_grant, event: { logo_attachment: :blob }).order(created_at: :desc)
 
     @invitations = grants.not_activated.to_a
     @active_grants = grants.activated.to_a
