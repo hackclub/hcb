@@ -1,23 +1,18 @@
 <% title "Receipts" %>
 
-<%= form_with local: true, class: "card overflow-visible", url: receipts_admin_index_path, method: :get do |form| %>
-  <div class="flex flex-col sm:flex-row items-center gap-2">
-    <%= render "events/filters/search", form: %>
-    <%= form.text_field :user_id, value: params[:user_id], placeholder: "User ID" %>
-    <%= render "admin/date_range_filter", start_date: @start_date, end_date: @end_date %>
+<%= form_with local: true, class: "card filter-form", url: receipts_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
-  <div class="flex items-center mt-2">
-    <%= form.submit "Search", class: "ml-auto" %>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/user", user: @user %>
+    <%= render "admin/filters/date_range", start_date: @start_date, end_date: @end_date %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @receipts, entry_name: "receipt".pluralize(@count) %>
-  </div>
-  <%= paginate @receipts %>
-</div>
-
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -34,9 +29,54 @@
   </thead>
   <tbody>
     <% @receipts.each do |receipt| %>
-      <%= render "admin/receipt_row", receipt: receipt do %>
-        <td><%= receipt.id %></td>
-      <% end %>
+      <tr>
+        <td class="muted"><%= receipt.id %></td>
+        <td><%= receipt.created_at.strftime("%Y-%m-%d") %></td>
+        <td>
+          <% if receipt.file.attached? %>
+            <%= link_to receipt.file.filename, rails_blob_path(receipt.file), target: "_blank", rel: "noopener" %>
+          <% else %>
+            <span class="muted">No file</span>
+          <% end %>
+        </td>
+        <td>
+          <% if (user = receipt.user) %>
+            <%= link_to user.name, admin_user_path(user), data: user_admin_popover_data(user) %>
+          <% else %>
+            <span class="muted">—</span>
+          <% end %>
+        </td>
+        <td>
+          <% receiptable = receipt.receiptable %>
+          <% if receiptable.nil? %>
+            <span class="muted">Receipt bin</span>
+          <% else %>
+            <% label = receiptable.try(:memo).presence || "#{receipt.receiptable_type} ##{receipt.receiptable_id}" %>
+            <% if receiptable.is_a?(Ledger::Item) %>
+              <%= link_to label, ledger_item_path(receiptable), data: admin_popover_data_for(receiptable) %>
+            <% elsif (hcb_code = receipt.hcb_code) %>
+              <%= link_to label, hcb_code_path(hcb_code) %>
+            <% else %>
+              <%= label %>
+            <% end %>
+          <% end %>
+        </td>
+        <td>
+          <%= receipt.extracted_merchant_name %>
+          <% details = [receipt.extracted_merchant_url, receipt.extracted_merchant_zip_code].compact_blank %>
+          <% if details.any? %>
+            <div class="muted"><%= details.join(" · ") %></div>
+          <% end %>
+        </td>
+        <td><%= receipt.extracted_total_amount&.format %></td>
+        <td><%= receipt.extracted_date&.strftime("%Y-%m-%d") %></td>
+        <td><%= receipt.suggested_memo %></td>
+      </tr>
     <% end %>
   </tbody>
 </table>
+</div>
+
+<%= render "admin/table_footer", collection: @receipts, entry_name: "receipt".pluralize(@count) %>
+
+</div>

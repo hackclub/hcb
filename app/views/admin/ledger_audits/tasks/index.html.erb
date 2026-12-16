@@ -1,16 +1,18 @@
-<%= stylesheet_link_tag "application", media: "all", "data-turbo-track": "reload" %>
+<% title "Flagged transactions" %>
 
-<h3>Transactions Flagged During Ledger Audits (<%= Admin::LedgerAudit::Task.flagged.count %> unresolved)</h3>
+<p class="muted m0">Transactions flagged during ledger audits: <%= pluralize(Admin::LedgerAudit::Task.flagged.count, "unresolved task") %>.</p>
 
 <div>
-  <table>
+  <div class="table-container">
+  <div class="table-scroll">
+  <table class="table--sticky-actions">
     <thead>
       <tr>
         <th class="w-40">Date</th>
         <th>Flagged By</th>
         <th>Event Point of Contact</th>
         <th>Memo</th>
-        <th>Amount</th>
+        <th class="text-right">Amount</th>
         <th class="text-right">Receipts</th>
         <th>Actions</th>
       </tr>
@@ -18,24 +20,24 @@
     <tbody>
       <% @tasks.each do |task| %>
         <% hcb_code = task.hcb_code %>
-        <tr class="<%= hcb_code.event.plan.is_a?(Event::Plan::HackClubAffiliate) ? "admin-bg-red" : "" %>">
+        <tr class="<%= hcb_code.event.plan.is_a?(Event::Plan::HackClubAffiliate) ? "shade-red" : "" %>">
           <td><%= hcb_code.created_at.strftime("%Y-%m-%d") %></td>
           <td>
-            <span style="display: flex; align-items: center; gap: 8px;">
-              <%= avatar_for task.reviewer, class: "avatar" %>
+            <span class="flex items-center gap-2">
+              <%= avatar_for task.reviewer, class: "avatar mb-0" %>
               <%= task.reviewer&.name %>
             </span>
           </td>
           <td>
-            <span style="display: flex; align-items: center; gap: 8px;">
-              <%= avatar_for hcb_code.event.point_of_contact, class: "avatar" %>
+            <span class="flex items-center gap-2">
+              <%= avatar_for hcb_code.event.point_of_contact, class: "avatar mb-0" %>
               <%= hcb_code.event.point_of_contact&.name %>
             </span>
           </td>
-          <td>
+          <td class="wrap">
             <%= link_to hcb_code.memo, "#", data: hcb_code_popover_data(hcb_code) %>
           </td>
-          <td>
+          <td class="text-right">
             <%= render_money hcb_code.amount_cents %>
           </td>
           <td class="text-right">
@@ -48,25 +50,9 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 
-  <%= paginate @tasks %>
+  <%= render "admin/table_footer", collection: @tasks, entry_name: "tasks" %>
 
-  <style>
-    form, input {
-      margin-bottom: 0px!important;
-    }
-
-    h3 {
-      margin-top: 0px;
-      margin-bottom: 16px;
-    }
-
-    hr {
-      display: none;
-    }
-
-    .avatar {
-      margin-bottom: 0px;
-    }
-  </style>
+  </div>
 </div>

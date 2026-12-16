@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Shared pieces of the admin redesign's process screens.
+# Shared pieces of the admin process screens.
 module AdminReviewHelper
   # The state badge in a process screen's header.
   def admin_process_state_badge(record)

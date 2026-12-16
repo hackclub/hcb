@@ -1,23 +1,18 @@
 <% title "Account Numbers" %>
 
-<%= form_with method: :get, class: "card overflow-visible" do |form| %>
-  <div class="flex flex-col sm:flex-row items-center gap-2">
-    <%= render "events/filters/search", form: %>
-    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
-    <%= form.select :account_number_type, [["All", "0"], ["Deposit only", "1"], ["Spend + Deposit", "2"]], selected: @account_number_type %>
+<%= form_with local: true, class: "card filter-form", url: account_numbers_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
-  <div class="flex items-center mt-2">
-    <%= form.submit "Search", class: "ml-auto" %>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= form.select :account_number_type, [["All", "0"], ["Deposit only", "1"], ["Spend + Deposit", "2"]], selected: @account_number_type %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @account_numbers, entry_name: "Account Number" %>
-  </div>
-  <%= paginate @account_numbers %>
-</div>
-
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -25,18 +20,17 @@
       <th>Event</th>
       <th>Account Number</th>
       <th>Routing Number</th>
-      <th class="text-right">Deposit Only</th>
+      <th>Deposit Only</th>
     </tr>
   </thead>
   <tbody>
-    <% events_by_id = Event.with_deleted.where(id: @account_numbers.map(&:event_id)).index_by(&:id) %>
     <% @account_numbers.each do |an| %>
       <tr>
-        <td><%= an.id %></td>
+        <td class="muted"><%= an.id %></td>
         <td>
-          <% event = events_by_id[an.event_id] %>
+          <% event = @events_by_id[an.event_id] %>
           <%= link_to event_path(event) do %>
-            <%= event.name.upcase %>
+            <%= event.name %>
           <% end %>
           (#<%= event.id %>)
           <% if event.deleted? %>
@@ -45,8 +39,13 @@
         </td>
         <td><%= an.account_number %></td>
         <td><%= an.routing_number %></td>
-        <td class="text-right"><%= an.deposit_only ? "✅" : "🚫" %></td>
+        <td><%= admin_boolean_badge(an.deposit_only) %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
+
+<%= render "admin/table_footer", collection: @account_numbers, entry_name: "Account Number" %>
+
+</div>

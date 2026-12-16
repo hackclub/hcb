@@ -1,29 +1,22 @@
 <% title "Legal Entities" %>
 
-<%= form_with local: true, class: "card", url: admin_legal_entities_path, method: :get do |form| %>
-  <div class="flex flex-col sm:flex-row items-center gap-2">
-    <%= render "events/filters/search", form: %>
-    <%= form.select :entity_type, [%w[Person person], %w[Business business]], { include_blank: "All types", selected: @entity_type } %>
-    <label class="flex items-center gap-1 nowrap">
-      <%= form.check_box :managed, checked: @managed %> Managed
-    </label>
-    <label class="flex items-center gap-1 nowrap">
-      <%= form.check_box :archived, checked: @archived %> Archived
-    </label>
+<%= form_with local: true, class: "card filter-form", url: admin_legal_entities_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
   </div>
-  <div class="flex items-center mt-2">
-    <%= form.submit "Search", class: "ml-auto" %>
+  <div class="filter-form__filters">
+    <%= form.select :entity_type, [%w[Person person], %w[Business business]], { include_blank: "All types", selected: @entity_type } %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :managed, label: "Managed", checked: @managed %>
+    <%= render "admin/filters/toggle", form:, name: :archived, label: "Archived", checked: @archived %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <div class="flex-grow">
-    <%= page_entries_info @legal_entities, entry_name: "legal entities" %>
-  </div>
-  <%= paginate @legal_entities %>
-</div>
-
-<table>
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th class="w-32">Date</th>
@@ -31,7 +24,7 @@
       <th>Type</th>
       <th>Users / Managing org</th>
       <th class="w-32">TIN</th>
-      <th class="text-right">Payable?</th>
+      <th>Payable?</th>
       <th class="w-24">Actions</th>
     </tr>
   </thead>
@@ -45,7 +38,7 @@
           <% if legal_entity.tin_banned? %><span class="badge bg-error">Banned</span><% end %>
         </td>
         <td><%= legal_entity.entity_type&.humanize %></td>
-        <td>
+        <td class="wrap">
           <% if legal_entity.managed? %>
             Managed by <%= link_to legal_entity.managing_event.name, legal_entity.managing_event %>
           <% else %>
@@ -53,17 +46,19 @@
           <% end %>
         </td>
         <td><%= legal_entity.tin_hash.present? ? "On file" : "—" %></td>
-        <td class="text-right">
+        <td>
           <% if legal_entity.payable?(requires_tax_form: legal_entity.tax_form_required?) %>
             <span class="badge ml-0 bg-success">Yes</span>
           <% else %>
             <span class="badge ml-0 bg-warning">No</span>
           <% end %>
         </td>
-        <td><%= link_to "View", legal_entity_path(legal_entity) %></td>
+        <td><%= admin_view_icon legal_entity_path(legal_entity), data: admin_popover_data_for(legal_entity) %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @legal_entities %>
+<%= render "admin/table_footer", collection: @legal_entities, entry_name: "legal entities" %>
+</div>

@@ -1,177 +1,211 @@
-<% title "Account settings" %>
-<% page_md %>
-<%= render "users/nav", selected: :settings_admin %>
+<% title @user.name %>
 
-<%= render "users/settings_header", active: "admin" %>
-<turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth" class="flex flex-col gap-4">
-  <%= render partial: "application/admin_viewer", locals: { record: @user } %>
-
-  <% admin_tool "p-3" do %>
-    <details>
-      <summary>Audit log</summary>
-
-      <%= turbo_frame_tag :audit_log, src: audit_log_user_path(@user), loading: :lazy do %>
-        <p class="center muted mt3 h3">One moment...</p>
-      <% end %>
-    </details>
+<% actions = capture do %>
+  <%= link_to @user == current_user ? my_settings_path : edit_user_path(@user), class: "btn bg-muted" do %>
+    <%= inline_icon "settings" %>
+    Account settings
   <% end %>
-
-  <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">User info</h3>
-    <section>
-      <p>
-        <%= user_mention @user %>'s profile was created on <%= @user.created_at.strftime("%B %d, %Y at %I:%M %P") %>
-      </p>
-      <% if @user.locked? %>
-        <p>Locked by <%= user_mention @user.locked_by %> on <%= format_date @user.locked_at %></p>
-      <% end %>
-      <p>
-        <strong>User ID:</strong> <%= @user.id %> (<%= @user.public_id %>)
-      </p>
-      <p>
-        <strong>Email:</strong> <%= mail_to @user.email %>
-      </p>
-      <% if @user.stripe_cardholder.present? %>
-        <p>
-          <%= link_to "View cardholder on Stripe", @user.stripe_cardholder.stripe_dashboard_url, class: "btn" %>
-        </p>
-      <% end %>
-    </section>
+  <%= link_to emails_admin_index_path(user_id: @user.id), class: "btn bg-muted" do %>
+    <%= inline_icon "email" %>
+    Emails
   <% end %>
+  <% if admin_signed_in? && !current_session&.impersonated? %>
+    <%= link_to impersonate_user_path(@user.id), class: "btn bg-primary", data: { turbo_confirm: "You'll be signed in as #{@user.name} and see HCB exactly as they do, until you stop impersonating.", turbo_method: :post } do %>
+      <%= inline_icon "person" %>
+      Impersonate
+    <% end %>
+  <% end %>
+<% end %>
+<% content_for(:admin_actions) { actions } unless turbo_frame_request? %>
 
-  <% admin_tool "p-3", override_pretend: true do %>
-    <h3 id="admin" class="mb2 mt1">Admin configurations</h3>
-      <%= form_with(model: @user, local: true, data: { turbo_frame: "_top" }) do |form| %>
-        <%= form_errors @user %>
+<%# Admin tables open this page in a popover (`user_admin_popover_data`), which shows this frame. %>
+<%= turbo_frame_tag user_admin_frame_id(@user), target: "_top" do %>
+  <% if turbo_frame_request? %>
+    <div class="flex flex-wrap gap-2 mb-4 [&>.btn]:whitespace-nowrap"><%= actions %></div>
+  <% end %>
+  <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
+    <div class="flex flex-col gap-4 min-w-0">
+      <section class="card flex flex-col gap-3.5 overflow-visible">
+        <h3 class="eyebrow m-0">User</h3>
 
-        <% if @user == current_user %>
-          <div class="field field--checkbox">
-            <%= form.label :pretend_is_not_admin, "Pretend not to be an admin on HCB" %>
-            <%= form.check_box :pretend_is_not_admin %>
-          </div>
-        <% end %>
-
-        <% if admin_signed_in? %>
-          <p>
-            <%= link_to "Impersonate", impersonate_user_path(@user.id), data: { turbo_confirm: "Are you sure?", turbo_method: :post, turbo_frame: "_top" } unless current_session&.impersonated? %>
-          </p>
-
-          <div class="field field--checkbox">
-            <%= form.label :locked, "Lock user from signing into HCB (also freezes all of their active cards)" %>
-            <%= form.check_box :locked, checked: @user.locked?, disabled: !admin_signed_in? %>
-          </div>
-
-          <div class="field field--checkbox">
-            <%= form.label :running_balance_enabled, "Show running balance?" %>
-            <%= form.check_box :running_balance_enabled, checked: @user.running_balance_enabled? %>
-          </div>
-
-          <div class="field field--checkbox">
-            <%= form.label :phone_number_verification_bypassed, "Bypass phone number verification for stripe cards / card grants" %>
-            <%= form.check_box :phone_number_verification_bypassed, checked: @user.phone_number_verification_bypassed? %>
-          </div>
-
-        <% end %>
-
-        <% if superadmin_signed_in? %>
-          <div class="field">
-            <%= form.label :access_level, "Access level" %>
-            <%= form.select :access_level,
-                            [
-                              ["👤 Regular user", "user"],
-                              ["📚 Auditor", "auditor"],
-                              ["🛡️ Admin", "admin"],
-                              ["👑 Superadmin (can manage other users' admin status)", "superadmin"],
-                            ],
-                            {},
-                            disabled: current_user == @user %>
-          </div>
-        <% end %>
-
-        <div class="actions flex">
-          <%= form.submit "Save settings" %>
+        <div class="details m0">
+          <%= render "admin/review_fact", label: "Name", value: user_mention(@user) %>
+          <%= render "admin/review_fact", label: "Email", value: mail_to(@user.email), copy: @user.email %>
+          <%= render "admin/review_fact", label: "User ID", value: "#{@user.id} (#{@user.public_id})", copy: @user.public_id %>
+          <%= render "admin/review_fact", label: "Created", value: @user.created_at.strftime("%B %d, %Y at %I:%M %P") %>
+          <% if @user.locked? %>
+            <%= render "admin/review_fact", label: "Locked", value: safe_join([user_mention(@user.locked_by), " on ", format_date(@user.locked_at)]) %>
+          <% end %>
+          <% if @user.stripe_cardholder.present? %>
+            <%= render "admin/review_fact", label: "Cardholder", value: link_to("View on Stripe", @user.stripe_cardholder.stripe_dashboard_url) %>
+          <% end %>
         </div>
-      <% end %>
-  <% end %>
+      </section>
 
-  <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Card locking</h3>
-    <section>
-      <p>
-        Cards are currently
-        <strong class="<%= @user.cards_locked? ? "error" : "success" %>"><%= @user.cards_locked? ? "locked" : "active" %></strong>.
-      </p>
-      <% if @user.card_locking_suppressed? %>
-        <p>Card locking is suppressed until <%= format_datetime @user.card_locking_suppressed_until %>.</p>
-      <% end %>
-      <% if admin_signed_in? && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
-        <%= form_with url: suppress_card_locking_user_path(@user), method: :post, data: { turbo_frame: "_top" } do |form| %>
-          <div class="field">
-            <%= form.label :hours, "Suppress card locking for (hours)" %>
-            <%= form.number_field :hours, value: 24, min: 1, max: 720 %>
+      <section id="admin" class="card flex flex-col gap-3.5 overflow-visible">
+        <h3 class="eyebrow m-0">Admin configurations</h3>
+
+        <%= form_with(model: @user, local: true, class: "m0") do |form| %>
+          <%= form_errors @user %>
+
+          <%# Each setting is a row: what it does on the left, its switch on the right. %>
+          <% toggles = [] %>
+          <% toggles << [:pretend_is_not_admin, "Pretend not to be an admin", "Hide admin tools from yourself across HCB.", {}] if @user == current_user %>
+          <% if admin_signed_in? %>
+            <% toggles << [:locked, "Lock account", "Blocks signing in to HCB and freezes all of their active cards.", { checked: @user.locked?, disabled: !admin_signed_in? }] %>
+            <% toggles << [:running_balance_enabled, "Running balance", "Show a running balance on their transaction lists.", { checked: @user.running_balance_enabled? }] %>
+            <% toggles << [:phone_number_verification_bypassed, "Bypass phone verification", "For Stripe cards and card grants.", { checked: @user.phone_number_verification_bypassed? }] %>
+          <% end %>
+
+          <div class="flex flex-col divide-y divide-gray-200 dark:divide-neutral-700 mb-4">
+            <% toggles.each do |attribute, label, hint, options| %>
+              <div class="flex items-center gap-4 py-3 first:pt-0">
+                <div class="flex-1 min-w-0">
+                  <%= form.label attribute, label, class: "font-medium m-0 block" %>
+                  <p class="text-sm muted m-0"><%= hint %></p>
+                </div>
+                <div class="field--checkbox--switch shrink-0">
+                  <label>
+                    <%= form.check_box attribute, switch: true, **options %>
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+            <% end %>
           </div>
-          <div class="actions flex">
-            <%= form.submit "Suppress card locking", data: { turbo_confirm: "Pause card locking for this user and unlock their cards now?" } %>
-          </div>
-        <% end %>
-        <% if @user.card_locking_suppressed? %>
-          <%= form_with url: card_locking_suppression_user_path(@user), method: :delete, data: { turbo_frame: "_top" } do |form| %>
-            <div class="actions flex">
-              <%= form.submit "Clear suppression", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
+
+          <% if superadmin_signed_in? %>
+            <div class="field mb-4">
+              <%= form.label :access_level, "Access level" %>
+              <%= form.select :access_level,
+                              [
+                                ["👤 Regular user", "user"],
+                                ["📚 Auditor", "auditor"],
+                                ["🛡️ Admin", "admin"],
+                                ["👑 Superadmin (can manage other users' admin status)", "superadmin"],
+                              ],
+                              {},
+                              disabled: current_user == @user %>
             </div>
           <% end %>
-        <% end %>
-      <% end %>
-    </section>
-  <% end %>
 
-  <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Admin transfer limit</h3>
-    <section>
-      <p>Admin transfer limit is currently: <strong><%= @limit ? render_money(@limit.amount_cents) : "None" %></strong></p>
-      <% if superadmin_signed_in? %>
-        <%= form_with url: update_admin_transfer_limit_user_path(@user), method: :post, data: { turbo_frame: "_top" } do |form| %>
-          <div class="field">
-            <%= form.label :limit_amount, "Set admin transfer limit (dollars)" %>
-            <%= form.number_field :limit_amount, step: 0.01, min: 0, value: @limit ? "%.2f" % (@limit.amount_cents / 100.0) : nil %>
+          <div class="flex">
+            <%= form.submit "Save settings", class: "btn bg-success m0" %>
           </div>
-          <div class="actions flex">
+        <% end %>
+      </section>
+
+      <%= turbo_frame_tag :admin_details, src: admin_details_user_path(@user), loading: :lazy do %>
+        <section class="card">
+          <p class="muted m0">Loading user details…</p>
+        </section>
+      <% end %>
+
+      <%= turbo_frame_tag :admin_details_emails, src: admin_details_emails_user_path(@user), loading: :lazy do %>
+        <section class="card">
+          <p class="muted m0">Loading emails sent to user…</p>
+        </section>
+      <% end %>
+    </div>
+
+    <div class="flex flex-col gap-4 min-w-0">
+      <section class="card flex flex-col gap-3.5 overflow-visible">
+        <h3 class="eyebrow m-0">Card locking</h3>
+
+        <p class="m0">
+          Cards are currently
+          <strong class="<%= @user.cards_locked? ? "error" : "success" %>"><%= @user.cards_locked? ? "locked" : "active" %></strong>.
+        </p>
+        <% if @user.card_locking_suppressed? %>
+          <p class="m0 text-sm muted">Card locking is suppressed until <%= format_datetime @user.card_locking_suppressed_until %>.</p>
+        <% end %>
+        <% if admin_signed_in? && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
+          <%= form_with url: suppress_card_locking_user_path(@user), method: :post, class: "m0" do |form| %>
+            <div class="field">
+              <%= form.label :hours, "Suppress card locking for (hours)" %>
+              <%= form.number_field :hours, value: 24, min: 1, max: 720 %>
+            </div>
+            <%= form.submit "Suppress card locking", class: "btn m0", data: { turbo_confirm: "Pause card locking for this user and unlock their cards now?" } %>
+          <% end %>
+          <% if @user.card_locking_suppressed? %>
+            <%= form_with url: card_locking_suppression_user_path(@user), method: :delete, class: "m0" do |form| %>
+              <%= form.submit "Clear suppression", class: "btn bg-muted m0", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
+            <% end %>
+          <% end %>
+        <% end %>
+      </section>
+
+      <section class="card flex flex-col gap-3.5 overflow-visible">
+        <h3 class="eyebrow m-0">Admin transfer limit</h3>
+
+        <p class="m0">Currently <strong><%= @limit ? render_money(@limit.amount_cents) : "None" %></strong></p>
+        <% if superadmin_signed_in? %>
+          <%= form_with url: update_admin_transfer_limit_user_path(@user), method: :post, class: "m0" do |form| %>
+            <div class="field">
+              <%= form.label :limit_amount, "Set admin transfer limit (dollars)" %>
+              <%= form.number_field :limit_amount, step: 0.01, min: 0, value: @limit ? "%.2f" % (@limit.amount_cents / 100.0) : nil %>
+            </div>
             <%# The confirmation names the amount in the field, which only the browser knows. %>
-            <%= form.submit "Set admin transfer limit", data: {
+            <%= form.submit "Set admin transfer limit", class: "btn m0", data: {
                   turbo_confirm: "Set the admin transfer limit for this user to $0.00?",
                   controller: "confirm-amount",
                   action: "click->confirm-amount#update",
                   confirm_amount_field_value: "limit_amount",
                   confirm_amount_template_value: "Set the admin transfer limit for this user to $%{amount}?"
                 } %>
-          </div>
+          <% end %>
         <% end %>
+        <% if @limit %>
+          <%= turbo_frame_tag "transfer_limit_history",
+                src: admin_transfer_limit_history_user_path(@user),
+                loading: :lazy do %>
+            <p class="muted m0">Loading transfer limit history…</p>
+          <% end %>
+        <% end %>
+      </section>
+
+      <section class="card flex flex-col gap-3.5 overflow-visible">
+        <h3 class="eyebrow m-0">Comments</h3>
+        <%= render "comments/list", comments: @user.comments, show_blankslate: true %>
+        <%= render "comments/form", commentable: @user, admin_only: true %>
+      </section>
+
+      <% if @permissions_overview.event_graph.present? %>
+        <details class="card group">
+          <summary class="flex items-center gap-2 list-none font-semibold [&::-webkit-details-marker]:hidden">
+            <span class="flex-1">Permissions</span>
+            <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
+          </summary>
+
+          <ul class="mt-3 mb-0">
+            <% @permissions_overview.event_graph.each do |node| %>
+              <%= render(partial: "users/event_permissions", locals: { node: }) %>
+            <% end %>
+          </ul>
+        </details>
       <% end %>
-    </section>
-    <% if @limit %>
-      <%= turbo_frame_tag "transfer_limit_history",
-            src: admin_transfer_limit_history_user_path(@user),
-            loading: :lazy do %>
-        <p>Loading transfer limit history...</p>
-      <% end %>
-    <% end %>
-  <% end %>
 
-  <%= turbo_frame_tag :admin_details, src: admin_details_user_path(@user), loading: :lazy do %>
-    <% admin_tool "p-3" do %>
-      <p>Loading user details</p>
-    <% end %>
-  <% end %>
+      <details class="card group">
+        <summary class="flex items-center gap-2 list-none font-semibold [&::-webkit-details-marker]:hidden">
+          <span class="flex-1">Audit log</span>
+          <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
+        </summary>
 
-  <%= turbo_frame_tag :admin_details_emails, src: admin_details_emails_user_path(@user), loading: :lazy do %>
-    <% admin_tool "p-3" do %>
-      <p>Loading emails sent to user</p>
-    <% end %>
-  <% end %>
+        <%= turbo_frame_tag :audit_log, src: audit_log_user_path(@user), loading: :lazy, class: "block mt-3" do %>
+          <p class="muted m0">One moment…</p>
+        <% end %>
+      </details>
 
-  <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Comments</h3>
-    <%= render "comments/list", comments: @user.comments, show_blankslate: true %>
-    <%= render "comments/form", commentable: @user, admin_only: true %>
-  <% end %>
-</turbo-frame>
+      <details class="card group">
+        <summary class="flex items-center gap-2 list-none font-semibold [&::-webkit-details-marker]:hidden">
+          <span class="flex-1">Inspect record</span>
+          <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
+        </summary>
+
+        <div class="overflow-x-auto mt-3">
+          <pre class="w-max m0 text-sm"><%= json admin_inspectable_attributes(@user) %></pre>
+        </div>
+      </details>
+    </div>
+  </div>
+<% end %>

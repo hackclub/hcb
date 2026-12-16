@@ -1,7 +1,16 @@
 <% title "Unknown Merchants" %>
 
-<p class="mb-6">This page shows merchant IDs of popular merchants on HCB that don't exist in the <%= link_to "YellowPages database", "https://github.com/hackclub/yellow_pages" %>.</p>
+<% content_for(:admin_actions) do %>
+  <%= link_to "https://github.com/hackclub/yellow_pages", class: "btn bg-muted", target: "_blank", rel: "noopener" do %>
+    <%= inline_icon "external" %>
+    YellowPages
+  <% end %>
+<% end %>
 
+<p class="muted m0">Popular merchants on HCB (30+ transactions) that aren't in the YellowPages database yet.</p>
+
+<div class="table-container">
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -16,7 +25,7 @@
           <%= merchant[:network_id] %>
           <span class="h6 muted"><%= merchant[:total_transactions] %></span>
         </td>
-        <td>
+        <td class="wrap">
           <ul>
              <% merchant[:memos].reverse.first(10).each do |memo| %>
               <li>
@@ -47,3 +56,9 @@
     <% end %>
   </tbody>
 </table>
+</div>
+
+<%= render layout: "admin/table_footer", locals: { collection: nil } do %>
+  <%= pluralize(@merchants.size, "merchant") %>
+<% end %>
+</div>

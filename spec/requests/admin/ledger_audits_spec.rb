@@ -17,7 +17,6 @@ RSpec.describe "Admin ledger audit walk-through", type: :request do
   before do
     session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)
     allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
   end
 
   describe "GET /admin/ledger_audits/:id" do

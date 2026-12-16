@@ -1,38 +1,35 @@
 <%= turbo_frame_tag :admin_details_emburse_cards do %>
-  <% admin_tool "p-3" do %>
-    <h3 class="mb2 mt1">Emburse cards</h3>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Emburse cards</h3>
     <% if @emburse_cards.present? %>
-      <div class="overflow-x-auto">
-        <table>
-          <tr>
-            <th>Last 4</th>
-            <th>Status</th>
-            <th class="text-right">Expires on</th>
-            <th><%# view link %></th>
-          </tr>
-          <% @emburse_cards.each do |card| %>
-            <tr>
-              <td><%= card.last_four %></td>
-              <td class="inline-flex">
-                <% if card.status_text == "active" %>
-                  Active
-                <% elsif card.status_text == "suspended" %>
-                  <%= inline_icon "freeze", size: 25 %> Suspended
-                <% elsif card.status_text == "unactivated" %>
-                  <%= inline_icon "forbidden", size: 25 %> Unactivated
-                <% elsif card.status_text == "terminated" %>
-                  <%= inline_icon "forbidden", size: 25 %> Terminated
-                <% end %>
-              </td>
-              <td class="text-right"><%= Date.parse("#{card.expiration_month}/#{card.expiration_year}").strftime("%m/%y") %></td>
-              <td><%= admin_view_link(emburse_card_path(card), data: { turbo_frame: "_top" }) %></td>
-            </tr>
-          <% end %>
-        </table>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Last 4</th>
+                <th>Status</th>
+                <th>Expires on</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @emburse_cards.each do |card| %>
+                <tr>
+                  <td><%= card.last_four %></td>
+                  <td><%= admin_status_badge(card.status_text) %></td>
+                  <td><%= Date.parse("#{card.expiration_month}/#{card.expiration_year}").strftime("%m/%y") %></td>
+                  <td><%= admin_view_icon(emburse_card_path(card), data: { turbo_frame: "_top" }) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @emburse_cards, entry_name: "emburse cards" %>
       </div>
-      <%= paginate @emburse_cards %>
     <% else %>
-      <%= blankslate "No emburse cards" %>
+      <p class="admin-detail-empty">No emburse cards</p>
     <% end %>
-  <% end %>
+  </section>
 <% end %>

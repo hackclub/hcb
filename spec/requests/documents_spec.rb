@@ -18,35 +18,23 @@ RSpec.describe "Documents", type: :request do
       allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
     end
 
-    context "with the sidebar flag" do
-      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
-
-      it "renders just the frame, without the admin shell, inside a Turbo Frame" do
-        get document_path(document, frame: true), headers: { "Turbo-Frame" => dom_id(document) }
-
-        expect(response).to have_http_status(:ok)
-        expect(response.body).not_to include("<html")
-        expect(page.at_css("main.admin-app")).to be_nil
-        expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_present
-        expect(page.at_css("a[href='#{edit_document_path(document)}']")).to be_present
-        expect(response.body).to include("Download history")
-      end
-
-      it "renders the full page in the admin shell outside a Turbo Frame" do
-        get document_path(document, frame: true)
-
-        expect(response).to have_http_status(:ok)
-        expect(page.at_css("main.admin-app")).to be_present
-        expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_nil
-      end
-    end
-
-    it "ignores the frame without the sidebar flag" do
+    it "renders just the frame, without the admin shell, inside a Turbo Frame" do
       get document_path(document, frame: true), headers: { "Turbo-Frame" => dom_id(document) }
 
       expect(response).to have_http_status(:ok)
-      expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_nil
+      expect(response.body).not_to include("<html")
       expect(page.at_css("main.admin-app")).to be_nil
+      expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_present
+      expect(page.at_css("a[href='#{edit_document_path(document)}']")).to be_present
+      expect(response.body).to include("Download history")
+    end
+
+    it "renders the full page in the admin shell outside a Turbo Frame" do
+      get document_path(document, frame: true)
+
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css("main.admin-app")).to be_present
+      expect(page.at_css("turbo-frame##{dom_id(document)}")).to be_nil
     end
   end
 end

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Auditors can browse the redesigned organization screens, but only admins see
+# Auditors can browse the organization screens, but only admins see
 # the controls that approve, reject or create organizations.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
@@ -12,7 +12,6 @@ RSpec.describe AdminController, type: :controller do
   let(:approved_event) { create(:event, aasm_state: :approved) }
 
   before do
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
     create_session(user, verified: true)
   end
 

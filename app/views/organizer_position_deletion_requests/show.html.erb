@@ -1,161 +1,128 @@
-<% "Team member removals" %>
-<% page_sm %>
-<%= render "events/nav" if @event %>
+<% title "Deletion request" %>
+<% content_for :admin_actions do %>
+  <%= link_to "All deletion requests", organizer_position_deletion_requests_path, class: "btn btn-small bg-muted" %>
+<% end %>
 
-<div class="flex flex-col">
-  <article class="card mt-6">
-    <div class="mb2">
-      <%= link_to "Back",
-                  organizer_position_deletion_requests_path,
-                  class: "breadcrumb" %>
+<% opdr = @opdr %>
+<% position = opdr.organizer_position %>
+<% missing_receipts_count = opdr.organizer_missing_receipts.count %>
+<% active_cards_count = opdr.organizer_active_cards.count %>
+
+<%# Laid out like the admin process screens, and also loaded into the OPDR table's popover
+    (PopoverHelper#organizer_position_deletion_request_popover_data). %>
+<%= turbo_frame_tag dom_id(opdr), target: "_top" do %>
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span class="flex items-center gap-2 text-[1.75rem] font-bold leading-[1.1] min-w-0">
+        <%= user_mention position.user %>
+      </span>
+      <%= admin_status_badge(opdr.status, opdr.status_badge_type) %>
+      <span class="flex-grow"></span>
+      <%= link_to "Check the contract", event_documents_path(opdr.event.id), class: "btn btn-small bg-muted flex-shrink-0" %>
     </div>
 
-    <h1 class="h2 mt0">Deletion request</h1>
+    <div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start">
+      <div class="flex flex-col gap-4 min-w-0">
+        <section class="card flex flex-col gap-3.5 overflow-visible">
+          <h3 class="eyebrow m-0">Request</h3>
 
-    <div class="details">
-      <p>
-        <strong>Assignee</strong>
-        <%= @opdr.assignee.present? ? user_mention(@opdr.assignee) : "None" %>
-      </p>
+          <div class="details m0">
+            <%= render "admin/review_fact", label: "Organization", value: link_to(opdr.event.name, event_path(opdr.event)) %>
+            <%= render "admin/review_fact", label: "Organizer", value: user_mention(position.user) %>
+            <%= render "admin/review_fact", label: "Organizer email", value: mail_to(position.user.email), copy: position.user.email %>
+            <%= render "admin/review_fact", label: "Contract signee", value: position.signee? ? "Yes" : "No" %>
+            <%= render "admin/review_fact", label: "Submitted by", value: user_mention(opdr.submitted_by) %>
+            <%= render "admin/review_fact", label: "Submitter email", value: mail_to(opdr.submitted_by.email), copy: opdr.submitted_by.email %>
+            <%= render "admin/review_fact", label: "Submitted", value: format_datetime(opdr.created_at) %>
+            <%= render "admin/review_fact", label: "Assignee", value: opdr.assignee.present? ? user_mention(opdr.assignee) : tag.span("None", class: "muted") %>
+          </div>
+        </section>
 
-      <p>
-        <strong>Organization</strong>
-        <%= link_to @opdr.event.name, event_path(@opdr.event) %>
-      </p>
+        <section class="card flex flex-col gap-3.5 overflow-visible">
+          <h3 class="eyebrow m-0">Reason</h3>
+          <p class="m0 whitespace-pre-line"><%= opdr.reason.presence || tag.span("No reason given", class: "muted") %></p>
+        </section>
+      </div>
 
-      <p>
-        <strong>Submitted by</strong>
-        <%= user_mention @opdr.submitted_by %>
-      </p>
+      <div class="flex flex-col gap-4 min-w-0">
+        <section class="card flex flex-col gap-3.5 overflow-visible">
+          <h3 class="eyebrow m-0">Checks</h3>
 
-      <p>
-        <strong>Submitter email</strong>
-        <%= mail_to @opdr.submitted_by.email %>
-      </p>
+          <ul class="list-reset m0 flex flex-col gap-2 text-sm">
+            <li class="flex items-center gap-2">
+              <%= admin_status_badge(missing_receipts_count.positive? ? pluralize(missing_receipts_count, "missing receipt") : "No missing receipts", missing_receipts_count.positive? ? "warning" : "success") %>
+              <span class="muted">on Stripe cards</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <%= admin_status_badge(active_cards_count.positive? ? pluralize(active_cards_count, "active card") : "No active cards", active_cards_count.positive? ? "warning" : "success") %>
+            </li>
+          </ul>
 
-      <p>
-        <strong>Requesting deletion for</strong>
-        <%= user_mention @opdr.organizer_position.user %>
-      </p>
+          <% if opdr.organizer_last_signee? %>
+            <p class="m0 text-sm error font-bold leading-snug">
+              This is the last organizer who signed the fiscal sponsorship contract.
+              Removing them leaves the organization with no signees.
+            </p>
+          <% elsif position.signee? %>
+            <p class="m0 text-sm warning leading-snug">
+              This organizer signed the fiscal sponsorship contract.
+              <%= pluralize(opdr.event.signees.size - 1, "signee") %> will remain.
+            </p>
+          <% end %>
+        </section>
 
-      <p>
-        <strong>User email</strong>
-        <%= mail_to @opdr.organizer_position.user.email %>
-      </p>
+        <section class="card flex flex-col gap-3.5 overflow-visible">
+          <h3 class="eyebrow m-0">Next step</h3>
 
-      <p>
-        <strong>Submitted at</strong>
-        <%= format_datetime @opdr.created_at %>
-      </p>
+          <% if opdr.status == :organizer_deleted %>
+            <p class="m0 text-sm muted">Organizer deleted by <%= user_mention opdr.closed_by %>.</p>
+          <% elsif opdr.status == :closed %>
+            <p class="m0 text-sm muted">Closed by <%= user_mention opdr.closed_by %>.</p>
+          <% end %>
 
-      <p>
-        <strong>Contract signee?</strong>
-        <%= @opdr.organizer_position.signee? ? "Yes" : "No" %>
-      </p>
+          <% if position.deleted_at.nil? && opdr.pending? %>
+            <%= link_to "Delete organizer",
+                        organizer_path(position.id),
+                        data: {
+                          turbo_method: :delete,
+                          turbo_confirm: "You are about to remove " \
+                                         "#{position.user.initial_name} " \
+                                         "from #{opdr.event.name}. This has PERMANENT " \
+                                         "consequences (e.g. canceled cards). " \
+                                         "#{"⚠️ They are the last signee for this organization! " \
+                                            "This organization will be left with NO SIGNEES! ⚠️ " if opdr.organizer_last_signee?}" \
+                                         "Are you sure you want to do this?",
+                          turbo_confirm_danger: true
+                        },
+                        class: "btn bg-error w-full m0" %>
+          <% end %>
 
-      (Please <%= link_to "check the contract", event_documents_path(@opdr.event.id) %>
-      before processing a deletion request.)
+          <% if opdr.pending? %>
+            <%= link_to "Close request",
+                        organizer_position_deletion_request_close_path(opdr.id),
+                        data: {
+                          turbo_method: :post,
+                          turbo_confirm: "This will mark the request as processed. " \
+                                         "Only continue if no follow-up is needed for this request."
+                        },
+                        class: "btn w-full m0" %>
+          <% elsif position.deleted_at.nil? %>
+            <%= link_to "Reopen request",
+                        organizer_position_deletion_request_open_path(opdr.id),
+                        data: { turbo_method: :post, turbo_confirm: "This will re-open the request." },
+                        class: "btn w-full m0" %>
+          <% end %>
 
-      <p>
-        <strong>Reason for deletion</strong>
-        <%= @opdr.reason %>
-      </p>
+          <% unless opdr.assignee == current_user %>
+            <%= button_to "Assign myself", organizer_position_deletion_request_assign_path(opdr), class: "btn w-full m0", form_class: "m0" %>
+          <% end %>
+          <% if opdr.assignee.present? %>
+            <%= button_to "Unassign", organizer_position_deletion_request_unassign_path(opdr), class: "btn w-full m0", form_class: "m0" %>
+          <% end %>
+        </section>
+      </div>
     </div>
 
-    <% warning_emoji = capture do %>
-      <%# ⚠️ Emoji doesn't render with our default font stack %>
-      <span style="font-family: initial;">⚠️</span>
-    <% end %>
-
-    <p>
-      <% if @opdr.organizer_missing_receipts.any? %>
-        <%= warning_emoji %>
-        <strong>
-          <%= pluralize(@opdr.organizer_missing_receipts.count, "missing receipt") %> on Stripe cards
-        </strong>
-      <% else %>
-        ✅ <strong>No missing receipts on Stripe cards</strong>
-      <% end %>
-    </p>
-
-    <p>
-      <% if @opdr.organizer_active_cards.any? %>
-        <%= warning_emoji %>
-        <strong>
-          <%= pluralize(@opdr.organizer_active_cards.count, "active Stripe card") %>
-        </strong>
-      <% else %>
-        ✅ <strong>No active Stripe cards</strong>
-      <% end %>
-    </p>
-
-    <% if @opdr.organizer_last_signee? %>
-      <p class="error bold">
-        <%= inline_icon "important",
-                        size: 24,
-                        style: "vertical-align: middle; margin: -0.2rem 0 0 -0.2rem;" %>
-        Woah! This user is THE LAST organizer that has signed the fiscal
-        sponsorship contract for this organization! Are you sure you want
-        to remove them?
-      </p>
-    <% elsif @opdr.organizer_position.signee? %>
-      <p class="warning">
-        <%= inline_icon "important",
-                        size: 24,
-                        style: "vertical-align: middle; margin: -0.2rem 0 0 -0.2rem;" %>
-        Woah! This user has signed the fiscal sponsorship contract for this
-        organization. Are you sure you want to remove them?
-        (<%= pluralize(@opdr.event.signees.size - 1, "signee") %> will remain)
-      </p>
-    <% end %>
-
-    <div class="flex gap-3">
-      <% if @opdr.organizer_position.deleted_at.nil? && (@opdr.under_review? || @opdr.assigned?) %>
-        <%= link_to "Delete organizer ⚠️☣☠",
-                    organizer_path(@opdr.organizer_position.id),
-                    data: {
-                      turbo_method: :delete,
-                      turbo_confirm: "You are about to remove " \
-                              "#{@opdr.organizer_position.user.initial_name} " \
-                              "from #{@opdr.event.name}. This has PERMANENT " \
-                              "consequences (e.g. canceled cards). " \
-                              "#{"⚠️ They are the last signee for this organization! " \
-                                "This organization will be left with NO SIGNEES! ⚠️ " if @opdr.organizer_last_signee?}" \
-                              "Are you sure you want to do this?",
-                      turbo_confirm_danger: true
-                    },
-                    class: "btn bg-error" %>
-      <% elsif @opdr.status == :organizer_deleted %>
-        <p><strong>Organizer is marked as deleted by </strong><%= user_mention @opdr.closed_by %></p>
-      <% elsif @opdr.status == :closed %>
-        <p><strong>OPDR is marked as closed by </strong><%= user_mention @opdr.closed_by %></p>
-      <% end %>
-
-      <% if @opdr.under_review? || @opdr.assigned? %>
-        <%= link_to "Close request",
-                    organizer_position_deletion_request_close_path(@opdr.id),
-                    data: {
-                      turbo_method: :post,
-                      turbo_confirm: "This will mark the request as processed. " \
-                                "Only continue if no follow-up is needed for this request."
-                    },
-                    class: "btn bg-accent" %>
-      <% elsif @opdr.organizer_position.deleted_at.nil? %>
-        <%= link_to "Open request",
-                    organizer_position_deletion_request_open_path(@opdr.id),
-                    data: { turbo_method: :post, turbo_confirm: "This will re-open the request." },
-                    class: "btn bg-info" %>
-      <% end %>
-
-      <% unless @opdr.assignee == current_user %>
-        <%= button_to "Assign myself", organizer_position_deletion_request_assign_path(@opdr), class: "btn" %>
-      <% end %>
-
-      <% if @opdr.assignee.present? %>
-        <%= button_to "Unassign", organizer_position_deletion_request_unassign_path(@opdr), class: "btn" %>
-      <% end %>
-    </div>
-  </article>
-</div>
-
-<%= render "comments/comments" %>
+    <%= render "comments/comments" %>
+  </div>
+<% end %>

@@ -1,17 +1,15 @@
 <% title "Stripe cards" %>
 
-<%= form_with method: :get, class: "card" do |form| %>
-  <div class="flex items-center gap-2">
-    <%= form.text_field :q, value: @q, placeholder: "Search", class: "!max-w-full w-full" %>
-    <%= form.submit "Search", class: "ml-auto" %>
+<%= form_with local: true, class: "card filter-form", url: stripe_cards_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render "admin/filters/actions", form: %>
   </div>
 <% end %>
 
-<div class="flex items-center mb2 flex-col sm:flex-row">
-  <%= page_entries_info @cards, entry_name: "cards" %>
-</div>
-
-<table>
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
   <thead>
     <tr>
       <th>ID</th>
@@ -20,24 +18,27 @@
       <th>Created</th>
       <th>Card name</th>
       <th>Status</th>
-      <th class="text-right">Type</th>
+      <th>Type</th>
       <th><%# view link %></th>
     </tr>
   </thead>
   <tbody>
     <% @cards.each do |card| %>
       <tr>
-        <td><%= card.id %></td>
+        <td class="muted"><%= card.id %></td>
         <td><%= link_to card.user.name, edit_user_path(card.user) %> (<%= card.user.email %>)</td>
         <td><%= card.last4 %></td>
         <td><%= card.created_at %></td>
         <td><%= card.name %></td>
-        <td><%= card.status_text %></td>
-        <td class="text-right"><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
-        <td><%= link_to "View", card %></td>
+        <td><%= admin_status_badge(card.status_text, card.status_badge_type) %></td>
+        <td><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
+        <td><%= admin_view_icon card, data: admin_popover_data_for(card) %></td>
       </tr>
     <% end %>
   </tbody>
 </table>
+</div>
 
-<%= paginate @cards %>
+<%= render "admin/table_footer", collection: @cards, entry_name: "cards" %>
+
+</div>
