@@ -8,7 +8,7 @@ class Contract
     def show
       begin
         authorize @party
-      rescue Pundit::NotAuthorizedError
+      rescue Authz::NotAuthorized
         if signed_in?
           raise
         else
@@ -36,7 +36,7 @@ class Contract
       authorize @party
       @party.notify
 
-      flash[:success] = "Contract successfully resent to #{@party.email}."
+      flash[:success] = "Contract resent to #{@party.email}."
       redirect_back(fallback_location: @contract.redirect_path)
     end
 

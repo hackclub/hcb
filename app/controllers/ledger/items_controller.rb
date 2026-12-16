@@ -87,9 +87,23 @@ class Ledger
       authorize @item
 
       memo = params.require(:ledger_item).permit(:memo)[:memo].presence
+      previous_memo = @item.custom_memo
+      displayed_memo = @item.memo # what the rename form was filled with; refresh! rewrites it below
       @item.update_custom_memo!(memo)
+      if params[:ledger_item][:saw_suggestion] == "true"
+        ReceiptService::MatchLog.record_memo!(ledger_item: @item, previous_memo:, displayed_memo:, memo:, user: current_user)
+      end
 
       render partial: "ledger/items/memo/stream", locals: { item: @item }, formats: :turbo_stream
+    end
+
+    def tag_menu
+      authorize @item, :toggle_tag?
+
+      @tag_event = @item.primary_ledger&.event || @item.primary_ledger&.card_grant&.event
+      return head :not_found if @tag_event.demo_mode?
+
+      @event = @tag_event if params[:create_tag] == "true"
     end
 
     def toggle_tag

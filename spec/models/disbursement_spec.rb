@@ -289,6 +289,16 @@ RSpec.describe Disbursement, type: :model do
       expect(disbursement.errors[:amount]).to include("must match the selected transaction total. Review your selection and try again.")
     end
 
+    it "does not allow a fee on a repayment" do
+      disbursement = build(:disbursement, transfer_type: "repayment", should_charge_fee: true)
+      expect(disbursement).not_to be_valid
+      expect(disbursement.errors[:should_charge_fee]).to include("can't be charged on a repayment")
+
+      disbursement.transfer_type = "transfer"
+      disbursement.valid?
+      expect(disbursement.errors[:should_charge_fee]).to be_empty
+    end
+
     describe "events_are_different" do
       it "does not allow same source and destination event" do
         event = create(:event)

@@ -52,7 +52,7 @@ class HcbCodesController < ApplicationController
       @frame = false
       render :show
     end
-  rescue Pundit::NotAuthorizedError => e
+  rescue Authz::NotAuthorized => e
     if @hcb_code.stripe_card&.card_grant.present? && current_user == @hcb_code.stripe_card.card_grant.user
       redirect_to card_grant_path(@hcb_code.stripe_card.card_grant, frame: params[:frame])
     elsif @hcb_code.outgoing_disbursement?
@@ -99,7 +99,12 @@ class HcbCodesController < ApplicationController
     hcb_code_params = params.require(:hcb_code).permit(:memo, :prepended_to_memo, :location, :ledger_instance)
     hcb_code_params[:memo] = hcb_code_params[:memo].presence
 
+    previous_memo = @hcb_code.ledger_item&.custom_memo
+    displayed_memo = @hcb_code.memo # what the rename form was filled with
     @hcb_code.update_custom_memo!(hcb_code_params[:memo])
+    if params[:hcb_code][:saw_suggestion] == "true"
+      ReceiptService::MatchLog.record_memo!(ledger_item: @hcb_code.ledger_item, previous_memo:, displayed_memo:, memo: hcb_code_params[:memo], user: current_user)
+    end
 
     if params[:hcb_code][:inline].present?
       return render partial: "hcb_codes/memo/memo", locals: { hcb_code: @hcb_code, form: false, prepended_to_memo: params[:hcb_code][:prepended_to_memo], location: params[:hcb_code][:location], ledger_instance: params[:hcb_code][:ledger_instance], renamed: true }
@@ -121,7 +126,7 @@ class HcbCodesController < ApplicationController
 
     authorize @hcb_code
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise unless HcbCode.find_signed(@secret, purpose: :receipt_upload) == @hcb_code
   end
 

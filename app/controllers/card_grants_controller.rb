@@ -233,7 +233,10 @@ class CardGrantsController < ApplicationController
 
     @per = safe_per(25)
     @ledger = @card_grant.ledger
-    @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger]).page(params[:page]).per(@per)
+    # Grantees aren't members of the event, so Ledger::ItemPolicy#show? checks
+    # every card charge's cardholder (and HcbCodePolicy#user_made_purchase? its
+    # pending transaction).
+    @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger], preloads: [{ hcb_code: { canonical_pending_transactions: :raw_pending_stripe_transaction }, linked_object: { stripe_card: { stripe_cardholder: :user } } }]).page(params[:page]).per(@per)
 
     @show_card_details = params[:show_details] == "true"
 
@@ -241,7 +244,7 @@ class CardGrantsController < ApplicationController
 
     render :show, layout: !@frame
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     redirect_to auth_users_path(return_to: card_grant_path(@card_grant), error: "unauthorised_card_grant")
   end
 
@@ -253,7 +256,10 @@ class CardGrantsController < ApplicationController
 
     @per = safe_per(25)
     @ledger = @card_grant.ledger
-    @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger]).page(params[:page]).per(@per)
+    # Grantees aren't members of the event, so Ledger::ItemPolicy#show? checks
+    # every card charge's cardholder (and HcbCodePolicy#user_made_purchase? its
+    # pending transaction).
+    @items = Ledger::Query.new({}).execute(ledgers: [@card_grant.ledger], preloads: [{ hcb_code: { canonical_pending_transactions: :raw_pending_stripe_transaction }, linked_object: { stripe_card: { stripe_cardholder: :user } } }]).page(params[:page]).per(@per)
 
     @frame = params[:frame].present?
 

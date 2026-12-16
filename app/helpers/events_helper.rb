@@ -3,6 +3,20 @@
 require "cgi"
 
 module EventsHelper
+  EventReviewStatus = Data.define(:label, :badge_class, :explanation)
+
+  # Copy for the admin review modal: the state's badge label, badge colour, and
+  # a line explaining which transitions are still available.
+  def event_review_status(event)
+    if event.approved?
+      EventReviewStatus.new(label: "Approved", badge_class: "bg-success", explanation: "You can still bring it back to pending or reject it.")
+    elsif event.rejected?
+      EventReviewStatus.new(label: "Rejected", badge_class: "bg-error", explanation: "This organization was rejected, which can't be undone.")
+    else
+      EventReviewStatus.new(label: "Pending", badge_class: "bg-pending", explanation: "This organization is waiting on your review.")
+    end
+  end
+
   # Items in the NAV_ITEMS array can be either nav links or sections, and are rendered in order:
 
   # Nav link schema
@@ -416,6 +430,10 @@ module EventsHelper
         validate_amount_range(opt[:key_base], params)
       end
     end
+  end
+
+  def hq_without_reader_access?(event)
+    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, event, :reader)
   end
 
   def auto_discover_feed(event)

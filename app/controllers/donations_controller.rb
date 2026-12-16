@@ -5,13 +5,14 @@ require "csv"
 class DonationsController < ApplicationController
   include SetEvent
   include DonationPageSetup
+  include DonationRedirect
   include Rails::Pagination
   include TurnstileProtection
 
   helper WaysToGiveHelper
 
-  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code]
-  skip_before_action :signed_in_user, only: [:start_donation, :ways_to_give, :make_donation, :finish_donation, :finished, :qr_code]
+  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code, :jwks]
+  skip_before_action :signed_in_user, only: [:start_donation, :ways_to_give, :make_donation, :finish_donation, :finished, :qr_code, :jwks]
   before_action :set_donation, only: [:show, :update]
   before_action :set_event, only: [:start_donation, :ways_to_give, :make_donation, :qr_code, :export, :export_donors]
   before_action :check_dark_param
@@ -134,6 +135,7 @@ class DonationsController < ApplicationController
     authorize @donation
 
     if @donation.save
+      remember_donor_for_redirect(@donation)
       redirect_to finish_donation_donations_path(@event, @donation.url_hash, background: @background)
     else
       @top_donors = []
@@ -163,6 +165,15 @@ class DonationsController < ApplicationController
   def finished
     @donation = Donation.find_by!(url_hash: params[:donation])
     @event = @donation.event
+
+    # An organization can send its donors to its own page instead of this one
+    redirect_donor_to_organization(@donation)
+  end
+
+  # The public key that organizations verify their donation redirect tokens with
+  def jwks
+    expires_in 1.hour, public: true
+    render json: Donation::RedirectToken.jwks
   end
 
   def qr_code
@@ -280,23 +291,6 @@ class DonationsController < ApplicationController
 
   def set_donation
     @donation = Donation.find(params[:id])
-  end
-
-  def check_dark_param
-    if params[:dark].present? || cookies[:donation_dark]
-      @dark = true
-      cookies[:donation_dark] = true
-    end
-  end
-
-  def check_background_param
-    # because we're going to be injecting this value into a stylesheet,
-    # we ensure that it's a hex code to prevent: https://css-tricks.com/css-security-vulnerabilities/
-    @background = params[:background] unless (params[:background] =~ /\A[0-9a-fA-F]{6}\z/).nil?
-  end
-
-  def hide_seasonal_decorations
-    @hide_seasonal_decorations = true
   end
 
   def donation_params

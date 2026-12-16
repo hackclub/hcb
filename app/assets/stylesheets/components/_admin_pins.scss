@@ -1,0 +1,16 @@
+// The pin toggle on admin sidebar links and tool cards (admin_pin_icon).
+// Its state is in aria-pressed: pinned ones are orange and always shown,
+// unpinned ones show on their link's hover or focus, or their own focus.
+.admin-pin {
+  color: var(--muted);
+  fill: currentColor;
+
+  &[aria-pressed='true'] {
+    color: orange;
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    opacity: 1;
+  }
+}

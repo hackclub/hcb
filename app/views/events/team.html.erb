@@ -50,8 +50,9 @@
       <% if @indirect_access.present? %>
         <div class="grid">
           <% @indirect_access.each do |user, role| %>
-            <span class="flex">
-              <%= user_mention(user) %><%= role == "manager" ? "can manage" : "can view" %>
+            <span class="flex items-center gap-1">
+              <%= user_mention(user) %>
+              <span><%= role == "manager" ? "can manage" : "can view" %></span>
             </span>
           <% end %>
         </div>
@@ -171,12 +172,14 @@
     <%= badge_for @event.organizer_positions.with_deleted.where.not(deleted_at: nil).count, class: "bg-muted" %>
   </h2>
   <ul>
-    <% @event.organizer_positions.with_deleted.where.not(deleted_at: nil).order(deleted_at: :desc).each do |op| %>
+    <% @event.organizer_positions.with_deleted.where.not(deleted_at: nil).order(deleted_at: :desc).includes(:user).each do |op| %>
       <li>
         <%= link_to op.user.name, admin_user_path(op.user) %> was removed <%= time_ago_in_words op.deleted_at %> ago
         <%= error_boundary fallback_text: "; the context failed to load." do %>
           <% if opdr = op.organizer_position_deletion_requests.last %>
             by <%= opdr.closed_by.name %> at the request of <%= opdr.submitted_by.name %> <%= link_to "(context)", opdr %>
+          <% elsif removed_by = op.removed_by %>
+            by <%= removed_by.name %>
           <% end %>
         <% end %>
       </li>
