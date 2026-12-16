@@ -131,7 +131,6 @@
   height: 36px;
   width: 36px;
   transition: box-shadow 0.125s ease-in-out;
-  outline: none;
   border: none;
 
   &[disabled] {
@@ -140,7 +139,7 @@
   }
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     background-color: rgba(map-get($palette, muted), 0.2);
     transition-duration: 0s;
 
@@ -151,7 +150,7 @@
   }
 
   &.no_hover:hover,
-  &.no_hover:focus {
+  &.no_hover:focus-visible {
     box-shadow: none !important;
   }
 
@@ -200,20 +199,36 @@ summary.pop::-webkit-details-marker {
   color: map-get($palette, muted);
 }
 // User mentions, use the user_mention helper
-.mention {
-  color: map-get($palette, muted);
+.mention,
+.mention__menu,
+.mention__menu-btn {
   display: inline-flex;
   align-items: center;
-  font-weight: 500;
-  margin-right: 0.25rem;
-  text-decoration: none;
-  vertical-align: middle;
+  vertical-align: baseline;
   white-space: nowrap;
+}
+
+.mention {
+  color: map-get($palette, muted);
+  font-weight: 500;
+  text-decoration: none;
+
+  .mention__menu,
+  .mention__menu-btn {
+    align-self: baseline;
+  }
+
+  .mention__name {
+    display: inline-flex;
+    align-items: center;
+    align-self: baseline;
+    min-height: 1.5rem;
+  }
 
   img,
   img + svg {
+    flex-shrink: 0;
     width: 1.5rem;
-    vertical-align: middle;
     border-radius: 50%;
     overflow: hidden;
     user-select: none;
@@ -230,9 +245,6 @@ summary.pop::-webkit-details-marker {
     }
   }
 
-  svg:first-child {
-    vertical-align: bottom;
-  }
   &:hover {
     .mention__link {
       display: flex;
@@ -249,7 +261,18 @@ summary.pop::-webkit-details-marker {
 }
 
 .mention.badge {
-  display: inline-flex;
-  align-items: center;
   font-size: 0.9em;
+  padding: 0.125rem 0.625rem 0.125rem 0.125rem;
+
+  img,
+  .mention__name {
+    width: auto;
+    height: 1.25rem;
+    min-height: 1.25rem;
+  }
+
+  img {
+    width: 1.25rem;
+    margin-right: 0.125rem;
+  }
 }
