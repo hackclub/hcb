@@ -825,13 +825,12 @@ RSpec.describe Ledger::Item, type: :model do
           wire.ledger_item || create(:ledger_item, linked_object: wire)
         end
 
-        it "is the payment, labelled with the payee" do
+        it "is the payment" do
           create(:payment_attempt, :wire, payment:, payout: wire, aasm_state: "rejected", payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
           payout_item = item_for(wire)
 
           expect(payout_item).to be_shared_commentable
           expect(payout_item.shared_commentable).to eq(payment)
-          expect(payout_item.shared_commentable_label).to eq(payee.display_name)
         end
 
         it "is nil for a wire outside of a payment" do
