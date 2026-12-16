@@ -128,6 +128,9 @@ class AchTransfer < ApplicationRecord
   validates :account_number, format: { with: /\A\d+\z/, message: "must be only numbers" }, allow_blank: true
   validates :routing_number, format: { with: /\A\d{9}\z/, message: "must be 9 digits" }, allow_blank: true
   validates :bank_name, presence: true, on: :create, unless: :payment_recipient
+  %i[routing_number account_number recipient_name bank_name].each do |attribute|
+    validates attribute, presence: true, on: :update, if: :"#{attribute}_changed?"
+  end
 
   validates_email_format_of :recipient_email, allow_nil: true, if: :recipient_email_changed?
   normalizes :recipient_email, with: ->(recipient_email) { recipient_email.strip.downcase }
@@ -252,6 +255,8 @@ class AchTransfer < ApplicationRecord
     )
   end
 
+  after_update :refresh_memos, if: :saved_change_to_recipient_name?
+
   # A scheduled transfer has no pending transaction until the day it's sent
   # (AchTransfer::DailyJob, then the nightly import), so eagerly create its
   # ledger item on creation, as Invoice does. It starts "intended" (no CTs or
@@ -370,15 +375,27 @@ class AchTransfer < ApplicationRecord
       user: processed_by,
     ).ensure_may_approve!
 
-    if scheduled_on.present?
-      mark_scheduled!
-    elsif send_realtime
-      send_realtime_transfer!
-    else
-      send_ach_transfer!
-    end
+    with_row_lock do
+      if scheduled_on.present?
+        mark_scheduled!
+      elsif send_realtime
+        send_realtime_transfer!
+      else
+        send_ach_transfer!
+      end
 
-    update!(processor: processed_by) if processed_by.present?
+      update!(processor: processed_by) if processed_by.present?
+    end
+  end
+
+  def with_row_lock
+    transaction do
+      speed = same_day
+      reload(lock: true)
+      self.same_day = speed
+
+      yield
+    end
   end
 
   def status
@@ -454,6 +471,11 @@ class AchTransfer < ApplicationRecord
 
   def assign_ledger
     self.ledger = event&.ledger
+  end
+
+  def refresh_memos
+    canonical_pending_transaction&.update!(memo: "ACH to #{smart_memo}")
+    ledger_item&.refresh! if canonical_pending_transaction.nil?
   end
 
   def scheduled_on_must_be_in_the_future

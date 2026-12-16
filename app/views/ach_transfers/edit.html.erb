@@ -6,6 +6,9 @@
 
 <hr class="mt1 mb1">
 
+<%# Asked before anything reads the bank details, which the error messages below can. %>
+<% show_bank_details = policy(@ach_transfer).view_account_routing_numbers? %>
+
 <%= form_with(model: @ach_transfer, local: true) do |form| %>
   <%= form_errors(@ach_transfer, "ACH transfer", "We couldn't update this") %>
 
@@ -33,16 +36,18 @@
     <%= form.text_field :bank_name, placeholder: "Name of the bank", required: true %>
   </div>
 
-  <div class="field" data-controller="external-validation" data-external-validation-url-value="<%= validate_routing_number_ach_transfers_path %>">
-    <%= form.label :routing_number %>
-    <%= form.text_field :routing_number, placeholder: "123456789", required: true, class: "fs-mask", data: { action: "input->external-validation#validate" } %>
-    <span class="muted text-sm mt-1 block empty:hidden" data-external-validation-target="hint"></span>
-  </div>
+  <% if show_bank_details %>
+    <div class="field" data-controller="external-validation" data-external-validation-url-value="<%= validate_routing_number_ach_transfers_path %>">
+      <%= form.label :routing_number %>
+      <%= form.text_field :routing_number, placeholder: "123456789", required: true, class: "fs-mask", data: { action: "input->external-validation#validate" } %>
+      <span class="muted text-sm mt-1 block empty:hidden" data-external-validation-target="hint"></span>
+    </div>
 
-  <div class="field">
-    <%= form.label :account_number %>
-    <%= form.text_field :account_number, placeholder: "0913338883", required: true, class: "fs-mask" %>
-  </div>
+    <div class="field">
+      <%= form.label :account_number %>
+      <%= form.text_field :account_number, placeholder: "0913338883", required: true, class: "fs-mask" %>
+    </div>
+  <% end %>
 
   <div class="field">
     <%= form.label :invoiced_at, "Invoice date" %>

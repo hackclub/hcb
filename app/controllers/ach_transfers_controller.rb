@@ -78,10 +78,18 @@ class AchTransfersController < ApplicationController
 
   def update
     authorize @ach_transfer
+    return unless enforce_sudo_mode
 
-    updated = AchTransfer.transaction do
-      @ach_transfer.update(ach_transfer_update_params).tap do |success|
-        @ach_transfer.update_payment_recipient if success && @ach_transfer.payment_recipient.present?
+    updated = false
+
+    @ach_transfer.with_row_lock do
+      authorize @ach_transfer
+
+      updated = @ach_transfer.update(ach_transfer_update_params) && sync_payment_recipient
+      raise ActiveRecord::Rollback unless updated
+
+      if @ach_transfer.saved_changes.keys.intersect?(ach_transfer_update_params.keys)
+        @ach_transfer.create_activity(key: "ach_transfer.update", owner: current_user)
       end
     end
 
@@ -170,6 +178,19 @@ class AchTransfersController < ApplicationController
 
   def ach_transfer_update_params
     params.require(:ach_transfer).permit(:recipient_name, :recipient_email, :bank_name, :routing_number, :account_number, :payment_for, :invoiced_at)
+  end
+
+  # Copies the edited details onto the organization's saved recipient, which
+  # has validations of its own: it requires an email, and the transfer doesn't
+  # once it's been created.
+  def sync_payment_recipient
+    @ach_transfer.update_payment_recipient if @ach_transfer.payment_recipient.present?
+
+    true
+  rescue ActiveRecord::RecordInvalid => e
+    @ach_transfer.errors.add(:base, "Couldn't update the saved recipient: #{e.record.errors.full_messages.to_sentence}")
+
+    false
   end
 
 end
