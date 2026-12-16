@@ -26,7 +26,7 @@ module Api
       before_action :set_paper_trail_controller_info
 
       def not_found
-        skip_authorization
+        skip_verify_authorized!
         render json: { error: "not_found" }, status: :not_found
       end
 
@@ -66,7 +66,7 @@ module Api
 
       def require_admin_scope!(level)
         unless can_admin?(level)
-          skip_authorization
+          skip_verify_authorized!
           render json: { error: "not_authorized" }, status: :forbidden
         end
       end
