@@ -1,4 +1,4 @@
-<%# locals: (ledger: nil, items:, frame_id: ledger.present? ? dom_id(ledger) : "ledger", table_only: true, filter: nil, show_fee: false, show_author: true, receipt_upload_button: false, show_event_name: false, show_pagination: true, blankslate_text: "This ledger has no items yet", running_balances: nil, lazy_tag_menu: false) %>
+<%# locals: (ledger: nil, items:, frame_id: ledger.present? ? dom_id(ledger) : "ledger", table_only: true, filter: nil, show_fee: false, show_author: true, receipt_upload_button: false, show_event_name: false, show_pagination: true, blankslate_text: "This ledger has no items yet", running_balances: nil, lazy_tag_menu: false, stream: ledger.present?) %>
 
 <%#
   `frame_id: nil` renders the table without a turbo frame, for pages that put
@@ -6,6 +6,9 @@
   leaves the paginator to the caller, for lists that aren't a Kaminari page.
   `running_balances` is the ledger's balance after each item, keyed by item id
   (Ledger::Query.running_balance_cents); passing it adds the column.
+  `stream` keeps the rows live for a signed-in viewer. A page whose items
+  aren't on `ledger` (the card grant overview lists its grants' ledgers)
+  passes `stream: false`.
 %>
 <% ledger_content = capture do %>
   <% if !table_only && ledger.present? %>
@@ -49,30 +52,52 @@
     <%= filter %>
   <% end %>
 
-  <% if items.present? %>
-    <div class="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th><%# icon %></th>
-            <th class="hidden sm:table-cell">Date</th>
-            <th>Memo</th>
-            <th class="text-right">Amount</th>
-            <% if running_balances %><th class="text-right hidden sm:table-cell">Running balance</th><% end %>
-            <% if show_author %><th class="hidden sm:table-cell"><%# user avatar %></th><% end %>
-            <% if receipt_upload_button %><th><%# receipt buttons %></th><% end %>
-          </tr>
-        </thead>
-        <tbody>
-          <%= render partial: "ledgers/pending_fee_transaction", locals: { ledger:, running_balances: } if show_fee && ledger.present? %>
-          <%= render partial: "ledger/item", locals: { show_author:, receipt_upload_button:, show_event_name:, running_balances:, lazy_tag_menu: }, collection: items, as: :item %>
-        </tbody>
-      </table>
-    </div>
+  <% items_content = capture do %>
+    <% if items.present? %>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th><%# icon %></th>
+              <th class="hidden sm:table-cell">Date</th>
+              <th>Memo</th>
+              <th class="text-right">Amount</th>
+              <% if running_balances %><th class="text-right hidden sm:table-cell">Running balance</th><% end %>
+              <% if show_author %><th class="hidden sm:table-cell"><%# user avatar %></th><% end %>
+              <% if receipt_upload_button %><th><%# receipt buttons %></th><% end %>
+            </tr>
+          </thead>
+          <tbody>
+            <%= render partial: "ledgers/pending_fee_transaction", locals: { ledger:, running_balances: } if show_fee && ledger.present? %>
+            <%= render partial: "ledger/item", locals: { show_author:, receipt_upload_button:, show_event_name:, running_balances:, lazy_tag_menu: }, collection: items, as: :item %>
+          </tbody>
+        </table>
+      </div>
 
-    <%= paginate items if show_pagination %>
+      <%= paginate items if show_pagination %>
+    <% else %>
+      <%= blankslate blankslate_text %>
+    <% end %>
+  <% end %>
+
+  <% if stream && current_user.present? && request.get? %>
+    <%#
+      Item changes are broadcast to the ledger (Ledger::Item#broadcast_to_ledgers).
+      ledger_stream_controller.js redraws the rows by fetching again the request
+      that rendered them (the page, or the frame or popover the ledger was
+      loaded into, with its filters and page number), so each viewer's rows
+      are still rendered for them. The query is the one the page's filter links
+      are built from, which leaves out filters SetLedgerFilters ignored.
+    %>
+    <%= turbo_stream_from ledger, :items %>
+    <%= tag.div items_content, id: dom_id(ledger, :items), class: "contents", data: {
+          controller: "ledger-stream",
+          action: "ledger-stream:changed@document->ledger-stream#queue",
+          ledger_stream_url_value: [request.path, request.query_parameters.to_query.presence].compact.join("?"),
+          ledger_stream_frame_value: request.headers["Turbo-Frame"]
+        } %>
   <% else %>
-    <%= blankslate blankslate_text %>
+    <%= items_content %>
   <% end %>
 <% end %>
 

@@ -2258,7 +2258,7 @@ RSpec.describe EventsController do
 
     # The row's own markup, rather than its label: "Fiscal sponsorship fee" also
     # renders unconditionally as an option in the type filter menu.
-    fee_row = '<tr class="transaction transaction--negative muted">'
+    fee_row = '<tr class="transaction transaction--negative muted" data-ledger-row="pending_fee">'
 
     it "shows a manually charged fee an organization still owes" do
       expect(event.revenue_fee).to eq(0)

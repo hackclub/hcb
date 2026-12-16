@@ -768,4 +768,43 @@ RSpec.describe Ledger::Item, type: :model do
       expect(item.reload.receipt_count).to eq(0)
     end
   end
+
+  describe "broadcasting to its ledgers" do
+    let(:ledger) { create(:event).ledger }
+    let(:item) { create(:ledger_item) }
+
+    before do
+      Ledger::Mapping.create!(ledger:, ledger_item: item, on_primary_ledger: true)
+      item.reload
+    end
+
+    def items_stream(ledger) = "#{ledger.to_gid_param}:items"
+
+    def refresh_of(item) = a_string_including('action="refresh_ledger_items"', %(item="#{item.hashid}"))
+
+    it "tells every ledger the item is on when it changes" do
+      non_primary = create(:ledger)
+      Ledger::Mapping.create!(ledger: non_primary, ledger_item: item, on_primary_ledger: false)
+
+      expect { item.update!(custom_memo: "Team lunch") }
+        .to have_broadcasted_to(items_stream(ledger)).with(refresh_of(item))
+        .and have_broadcasted_to(items_stream(non_primary)).with(refresh_of(item))
+    end
+
+    it "doesn't tell ledgers the item isn't on" do
+      elsewhere = create(:event).ledger
+
+      expect { item.update!(custom_memo: "Team lunch") }.not_to have_broadcasted_to(items_stream(elsewhere))
+    end
+
+    it "stays quiet when a refresh changes nothing" do
+      item.refresh!
+
+      expect { item.refresh! }.not_to have_broadcasted_to(items_stream(ledger))
+    end
+
+    it "stays quiet when only updated_at changes" do
+      expect { item.touch }.not_to have_broadcasted_to(items_stream(ledger))
+    end
+  end
 end
