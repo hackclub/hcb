@@ -750,7 +750,7 @@ RSpec.describe CardGrantsController do
 
       expect(card_grant.reload.balance).to eq(Money.new(69_12, :usd))
 
-      disbursement = event.disbursements.last
+      disbursement = event.disbursements.strict_loading(false).last
       expect(disbursement.amount).to eq(56_78)
       expect(disbursement.source_event).to eq(event)
       expect(disbursement.event).to eq(event)

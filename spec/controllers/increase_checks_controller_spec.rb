@@ -169,7 +169,7 @@ RSpec.describe IncreaseChecksController do
       create_session(user, verified: true)
 
       post(:create, params: { event_id: event.friendly_id, increase_check: increase_check_params.merge(recipient_company: "  Hack Club  ") })
-      first_check = event.increase_checks.sole
+      first_check = event.increase_checks.strict_loading(false).sole
       expect(first_check.recipient_company).to eq("Hack Club")
 
       # A picked recipient's fieldset is disabled, so its details are not submitted.
