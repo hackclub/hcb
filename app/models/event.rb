@@ -1085,6 +1085,20 @@ class Event < ApplicationRecord
     emails
   end
 
+  # The users a ledger's user filter offers, by name: the organization's
+  # members, and anyone who authored an item on `ledgers`, so that someone who
+  # has since left the team can still be filtered by.
+  def ledger_users(ledgers: [ledger])
+    author_ids = Ledger::Item
+                 .where(id: Ledger::Mapping.where(ledger: ledgers).select(:ledger_item_id))
+                 .where.not(author_id: nil)
+                 .distinct
+                 .select(:author_id)
+
+    User.where("users.id IN (#{author_ids.to_sql} UNION #{users.select(:id).to_sql})")
+        .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+  end
+
   # The merchants the organization's cards have been charged at, most charged
   # first: one row per network id with its name and its number of ledger
   # items. Grouped in Postgres over the ledger's card charge items (the
