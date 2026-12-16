@@ -1,0 +1,104 @@
+<% title "Users" %>
+
+<%= form_with local: true, class: "card filter-form", url: users_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render "admin/filters/export", export_count: @count, export_params: @params %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/event", event: @event %>
+    <%= form.select :access_level, User.access_levels.keys.map { |level| [level.humanize, level] }, { include_blank: "All user types", selected: @access_level } %>
+    <%= form.select :referral_program_id, @referral_programs.map { |program| [program.name, program.id] }, { include_blank: "No referral filter", selected: @referral_program_id } %>
+  </div>
+  <div class="filter-form__filters filter-form__chips">
+    <%= render "admin/filters/toggle", form:, name: :locked, label: "Locked", checked: @locked %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th class="w-16">ID</th>
+      <th class="w-32">Created</th>
+      <th>Name</th>
+      <th>Email</th>
+      <th>Phone</th>
+      <th>Org Positions</th>
+      <th class="w-48">Card Grants</th>
+      <th class="text-right"># Receipts Missing</th>
+      <th class="w-32">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @users.each do |user| %>
+      <tr class="<%= "shade-orange" if user.auditor? %>">
+        <td class="muted">
+          <%= "🔒" if user.locked? %>
+          <%= user.id %>
+        </td>
+        <td><%= user.created_at.strftime("%Y-%m-%d") %></td>
+        <td>
+          <%= link_to admin_user_path(user), data: user_admin_popover_data(user) do %>
+            <%= user.name %>
+          <% end %>
+        </td>
+        <td>
+          <%= user.email %>
+          <% user.email_updates.confirmed.order(created_at: :desc).pluck(:original).excluding(user.email).each do | email | %>
+            <br><small><i><%= email %></i></small>
+          <% end %>
+        </td>
+        <td>
+          <%= user.phone_number %>
+          <% unless user.phone_number_verified %>
+            <br><small><i>⚠️ Unverified<%= " (bypassed)" if user.phone_number_verification_bypassed? %></i></small>
+          <% end %>
+        </td>
+        <td>
+          <% user.organizer_positions.with_deleted.each do |op| %>
+            <% if op.deleted? %>
+              <em style="font-size: 0.8em;">
+                <% if op.organizer_position_deletion_requests.any? %>
+                  <%= link_to "#{op&.event&.id}☥", op.organizer_position_deletion_requests.first %>
+                <% else %>
+                  <%= link_to "#{op.event_id}☥", Event.with_deleted.find(op.event_id) %>
+                <% end %>
+              </em>
+            <% else %>
+              <%= link_to op.event.id, op.event %>
+            <% end %>
+          <% end %>
+        </td>
+        <td>
+          <% if user.card_grants.any? %>
+            <% user.card_grants.each do |cg| %>
+              <%= link_to cg do %>
+                <%= cg.id %>
+                <% if cg.stripe_card&.frozen? %>
+                   <%= inline_icon "freeze", size: 15 %>
+                <% end %>
+              <% end %>
+            <% end %>
+          <% else %>
+            None
+          <% end %>
+        </td>
+        <td class="text-right">
+          <%= user.card_charges_missing_receipt.count %>
+        </td>
+        <td>
+          <%= link_to "Impersonate", impersonate_user_path(user.id), data: { turbo_confirm: "You'll be signed in as #{user.name} and see HCB exactly as they do, until you stop impersonating.", turbo_method: :post } unless current_session&.impersonated? %>
+          <%= link_to "More Info", admin_user_path(user), data: user_admin_popover_data(user) %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @users, entry_name: "users" %>
+
+</div>

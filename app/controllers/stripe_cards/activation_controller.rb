@@ -39,12 +39,13 @@ module StripeCards
       if @card.replacement_for
         # Does this card replace another card? If so, attempt to cancel the old card
         suppress(Stripe::InvalidRequestError) do
-          @card.replacement_for.cancel!
+          @card.replacement_for.cancel!(canceled_by: current_user)
         end
       end
 
       @card.update(initially_activated: true)
-      @card.defrost!
+      # Turning a card on for the first time isn't an unfreeze
+      @card.defrost!(log_activity: false)
 
       flash[:success] = "Card activated!"
       redirect_to @card

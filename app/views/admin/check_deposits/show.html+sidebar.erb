@@ -1,0 +1,101 @@
+<% title "Check deposit ##{@check_deposit.id}" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to admin_check_deposits_path, class: "btn" do %>
+    <%= inline_icon "view-back" %>
+    Back to check deposits
+  <% end %>
+<% end %>
+
+<div class="fields flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2 lg:col-span-full">
+    <span class="text-[1.75rem] font-bold leading-[1.1] tabular-nums"><%= render_money @check_deposit.amount %></span>
+    <span class="badge bg-pending ml-0">Needs manual submission</span>
+  </div>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Check</h3>
+
+      <div class="details m0">
+        <%= render "admin/review_fact", label: "Organization", value: link_to(@check_deposit.event.name, @check_deposit.event) %>
+        <%= render "admin/review_fact", label: "Submitted by", value: user_mention(@check_deposit.created_by) %>
+        <%= render "admin/review_fact", label: "Submitted", value: format_datetime(@check_deposit.created_at) %>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <%= link_to rails_blob_path(@check_deposit.front, disposition: "attachment"), class: "btn btn-small bg-muted" do %>
+          <%= inline_icon :download %>
+          Download front
+        <% end %>
+        <%= link_to rails_blob_path(@check_deposit.back, disposition: "attachment"), class: "btn btn-small bg-muted" do %>
+          <%= inline_icon :download %>
+          Download back
+        <% end %>
+      </div>
+    </section>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Deposit it in Column</h3>
+
+      <ol class="flex flex-col gap-3 m-0 pl-5">
+        <li>
+          Sign into Column.
+          <div class="mt-2">
+            <a href="https://dashboard.column.com/app/transfers/edit/rdc" class="btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white" target="_blank">
+              <%= inline_icon "column" %>
+              Open Column
+            </a>
+          </div>
+        </li>
+        <li>
+          Upload the front and back images.
+          <%= image_tag "admin-check-deposit-upload.png", class: "block mt-2 max-w-full rounded-lg border", width: 500 %>
+        </li>
+        <li>
+          Set the bank account to "FS Main".
+          <%= image_tag "admin-check-deposit-bank-account.png", class: "block mt-2 max-w-full rounded-lg border", width: 500 %>
+        </li>
+        <li>Check that the amount and other details are correct.</li>
+        <li>Click "Create Transfer".</li>
+        <li>
+          Copy the check ID.
+          <%= image_tag "admin-check-deposit-id.png", class: "block mt-2 max-w-full rounded-lg border", width: 500 %>
+        </li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="flex flex-col gap-4 min-w-0">
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Process</h3>
+
+      <%= form_with url: submit_admin_check_deposit_path, class: "flex flex-col gap-3.5 overflow-visible" do |form| %>
+        <div class="field">
+          <%= form.label :column_id, "Column check ID" %>
+          <%= form.text_field :column_id, required: true, placeholder: "chkt_1234", pattern: "^chkt_.+" %>
+        </div>
+
+        <div>
+          <%= button_tag "Process", name: nil, class: "btn bg-success" %>
+        </div>
+      <% end %>
+    </section>
+
+    <section class="card flex flex-col gap-3.5 overflow-visible">
+      <h3 class="eyebrow m-0">Reject</h3>
+
+      <%= form_with url: reject_admin_check_deposit_path, class: "flex flex-col gap-3.5 overflow-visible" do |form| %>
+        <div class="field">
+          <%= form.label :reason, "Reason" %>
+          <%= form.select :reason, CheckDeposit.rejection_descriptions.invert, { prompt: "Select a reason" } %>
+        </div>
+
+        <div>
+          <%= button_tag "Reject check", name: nil, class: "btn btn--destroy",
+                data: { turbo_confirm: "Reject this check deposit?", turbo_confirm_danger: true } %>
+        </div>
+      <% end %>
+    </section>
+  </div>
+</div>

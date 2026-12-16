@@ -25,8 +25,8 @@ class GSuitePolicy < ApplicationPolicy
     user.admin?
   end
 
-  def status?
-    user.auditor? || (OrganizerPosition.role_at_least?(user, record.event, :reader) && !record.revocation.present?)
+  def bulk_upload_accounts?
+    user.admin? && record.verified? && !record.revocation&.revoked?
   end
 
 end

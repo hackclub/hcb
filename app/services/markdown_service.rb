@@ -21,12 +21,9 @@ class MarkdownService
       # this is used to link expenses in expense report comments
       # code that finds any lines like #1 and replaces them with links to the elements with id
 
-      fulldoc.gsub!(/#(\d+)/) do |match|
-        id = $1.to_i
+      fulldoc.gsub(/#(\d+)/) do |match|
         "[#{match}](#{match})"
       end
-
-      fulldoc
     end
 
     def postprocess(fulldoc)
@@ -79,7 +76,7 @@ class MarkdownService
 
         link_to event.slug.to_s, link, target: "_blank", class: "autolink"
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 
@@ -113,7 +110,7 @@ class MarkdownService
                 class: "tooltipped tooltipped--e autolink",
                 "aria-label" => card.status_text.to_s
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 
@@ -136,7 +133,7 @@ class MarkdownService
       else
         return nil
       end
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return nil
     end
 

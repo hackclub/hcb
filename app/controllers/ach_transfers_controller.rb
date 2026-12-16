@@ -2,6 +2,7 @@
 
 class AchTransfersController < ApplicationController
   include SetEvent
+  include ResolvesPaymentRecipient
 
   before_action :set_ach_transfer, except: [:new, :create, :validate_routing_number]
   before_action :set_event, only: [:new, :create]
@@ -28,7 +29,7 @@ class AchTransfersController < ApplicationController
       end
 
       format.pdf do
-        render pdf: "ACH Transfer ##{@ach_transfer.id} Confirmation Letter (#{@event.name} to #{@ach_transfer.recipient_name} on #{@ach_transfer.canonical_pending_transaction.date.strftime("%B #{@ach_transfer.canonical_pending_transaction.date.day.ordinalize}, %Y")})", page_height: "11in", page_width: "8.5in"
+        render_pdf "ACH Transfer ##{@ach_transfer.id} Confirmation Letter (#{@event.name} to #{@ach_transfer.recipient_name} on #{@ach_transfer.canonical_pending_transaction.date.strftime("%B #{@ach_transfer.canonical_pending_transaction.date.day.ordinalize}, %Y")})", fit_to_one_page: true
       end
 
       # works, but not being used at the moment
@@ -62,12 +63,12 @@ class AchTransfersController < ApplicationController
           uploader: current_user,
           attachments: ach_transfer_params[:file],
           upload_method: :transfer_create_page,
-          receiptable: @ach_transfer.local_hcb_code
+          receiptable: @ach_transfer.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
         ).run!
       end
       redirect_to event_transfers_path(@event), flash: { success: "ACH transfer successfully submitted." }
     else
-      render :new, status: :unprocessable_content
+      render :new, layout: "transfer", status: :unprocessable_content
     end
   end
 
@@ -83,6 +84,22 @@ class AchTransfersController < ApplicationController
     authorize @ach_transfer
     @ach_transfer.toggle!(:same_day)
     redirect_back_or_to ach_start_approval_admin_path(@ach_transfer)
+  end
+
+  def reverse
+    authorize @ach_transfer
+    return unless enforce_sudo_mode
+
+    # The button is on both the HCB code page and the ledger item page
+    destination = url_from(params[:redirect_to]) || @ach_transfer.local_hcb_code
+
+    @ach_transfer.reverse!(params[:reason], description: params[:description], processed_by: current_user)
+
+    redirect_to destination, flash: { success: "Reversal sent to Column. The funds will show up here once they come back." }
+  rescue Faraday::Error => e
+    redirect_to destination, flash: { error: "Column rejected the reversal: #{ColumnService.error_to_admin_message(e)}" }
+  rescue ArgumentError => e
+    redirect_to destination, flash: { error: e.message }
   end
 
   def validate_routing_number
@@ -128,7 +145,7 @@ class AchTransfersController < ApplicationController
       permitted_params << :scheduled_on
     end
 
-    params.require(:ach_transfer).permit(*permitted_params)
+    @ach_transfer_params ||= scope_payment_recipient!(params.require(:ach_transfer).permit(*permitted_params))
   end
 
 end

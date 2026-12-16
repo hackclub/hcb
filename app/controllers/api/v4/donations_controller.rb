@@ -12,9 +12,9 @@ module Api
       def index
         authorize @event, :show_in_v4?
 
-        donations = @event.donations.not_pending.order(created_at: :desc)
+        donations = @event.donations.not_pending.includes(:recurring_donation).order(created_at: :desc)
 
-        donations = donations.filter_by_visible_state(params[:status], context: @event) if params[:status].present?
+        donations = donations.filter_by_visible_state(params[:status]) if params[:status].present?
 
         @donations = paginate_cursor(donations.to_a, &:public_id)
 

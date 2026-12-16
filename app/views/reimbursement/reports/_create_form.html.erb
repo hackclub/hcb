@@ -1,4 +1,4 @@
-<section data-behavior="modal" role="dialog" id="<%= defined?(receipt) ? "create_#{receipt.id}" : defined?(modal_id) ? modal_id : "create_reimbursement_report" %>" class="modal modal--scroll bg-snow">
+<%= modal id: defined?(receipt) ? "create_#{receipt.id}" : defined?(modal_id) ? modal_id : "create_reimbursement_report" do %>
   <%= form_with(model: Reimbursement::Report, method: :post, html: { class: "[&_input]:max-w-full [&_textarea]:!max-w-full" }) do |form| %>
     <% if defined?(receipt) %>
       <%= modal_header "Get reimbursed" %>
@@ -69,6 +69,17 @@
           <%= form.text_area :invite_message, placeholder: "We’re excited to see your expenses…" %>
         </div>
       </div>
+      <% unless @event.reviewer_selection_disabled? %>
+        <% eligible_reviewers = Reimbursement::Report.new(event: @event).eligible_reviewers %>
+        <div id="reimbursement_report_reviewer_wrapper" class="field">
+          <%= form.label :reviewer_id, @event.reviewer_selection_required? ? "Reviewer" : "Reviewer (optional)", class: "bold" %>
+          <%= form.collection_select :reviewer_id,
+            eligible_reviewers,
+            :public_id, :name,
+            @event.reviewer_selection_required? ? { prompt: "Select a reviewer..." } : { include_blank: "No preference" },
+            { required: @event.reviewer_selection_required?, data: { invite_default: (current_user.public_id if eligible_reviewers.include?(current_user)) } } %>
+        </div>
+      <% end %>
     <% else %>
       <%= form.hidden_field :user_id, value: current_user.id %>
       <%= form.hidden_field :email, value: current_user.email %>
@@ -107,4 +118,4 @@
       <%= form.submit "Start report", class: "mt2", disabled: @event && !policy(@event.reimbursement_reports.build).create? %>
     </div>
   <% end %>
-</section>
+<% end %>

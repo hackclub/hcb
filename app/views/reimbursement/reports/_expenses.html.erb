@@ -1,5 +1,3 @@
-<% if report.expenses.any? %>
-  <% report.expenses.order(created_at: :asc).includes(:approved_by, :event, :receipts).each do |expense| %>
-    <%= render "reimbursement/expenses/expense", expense:, new: @editing == expense.id %>
-  <% end %>
+<% report.expenses_for_display.each do |expense| %>
+  <%= render "reimbursement/expenses/expense", expense:, new: @editing == expense.id %>
 <% end %>

@@ -1,8 +1,6 @@
-<% if @hcb_code.ach_transfer.column_id.present? %>
-  <% admin_tool("mt3") do %>
-    <%= link_to "View transfer on Column", "https://dashboard.column.com/app/transfers/edit/ach/#{@hcb_code.ach_transfer.column_id}", class: "btn bg-accent", target: "_blank" %>
-  <% end %>
-<% end %>
+<%# locals: () %>
+
+<%= render "ach_transfers/column_links", ach_transfer: @hcb_code.ach_transfer %>
 
 <article class="hcb-code">
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
@@ -49,7 +47,7 @@
       <% if @hcb_code.ach_transfer.recipient_tel.present? %>
         <p class="fs-mask">
           <strong>Recipient phone</strong>
-          <%= organizer_signed_in? ? @hcb_code.ach_transfer.recipient_tel : "Sign in to view" %>
+          <%= organizer_signed_in? ? @hcb_code.ach_transfer.recipient_tel : restricted_detail_label %>
         </p>
       <% end %>
 
@@ -58,9 +56,11 @@
         <%= @hcb_code.ach_transfer.payment_for %>
       </p>
 
+      <%= render partial: "hcb_codes/associated_payment", locals: { payout: @hcb_code.ach_transfer } %>
+
       <p>
         <strong>Bank name</strong>
-        <%= organizer_signed_in? ? @hcb_code.ach_transfer.bank_name : "Sign in to view" %>
+        <%= organizer_signed_in? ? @hcb_code.ach_transfer.bank_name : restricted_detail_label %>
       </p>
 
       <% if policy(@hcb_code.ach_transfer).view_account_routing_numbers? %>
@@ -99,6 +99,11 @@
         <strong>Status</strong>
         <span>
           <%= @hcb_code.ach_transfer.status_text_long %>
+          <% if @hcb_code.ach_transfer.reversed? %>
+            <% admin_tool("inline", "span") do %>
+              <span class="muted">(reversal sent to Column)</span>
+            <% end %>
+          <% end %>
           <% if @hcb_code.ach_transfer.deposited? && policy(@hcb_code.ach_transfer).transfer_confirmation_letter? %>
             <span class="muted">
               <%= link_to "(view confirmation letter)", ach_transfer_confirmation_path(@hcb_code.ach_transfer, format: :pdf), target: "_blank" %>
@@ -107,19 +112,22 @@
         </span>
       </p>
 
+      <%= render "ledger/items/repayments", ledger_item: @hcb_code.ledger_item if @hcb_code.ledger_item %>
       <%= render "hcb_codes/tags", hcb_code: @hcb_code, event: @event || @hcb_code.event %>
     </section>
   </turbo-frame>
 
-  <% if @hcb_code.ach_transfer.may_mark_rejected? %>
+  <% if @hcb_code.ach_transfer.may_mark_rejected? || auditor_signed_in? %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
-      <% cancel_button = button_to "Cancel transfer", cancel_ach_transfer_path(@hcb_code.ach_transfer), class: "btn bg-error #{"disabled" unless policy(@hcb_code.ach_transfer).cancel?}" %>
-      <% if policy(@hcb_code.ach_transfer).cancel? %>
-        <%= cancel_button %>
-      <% else %>
-        <div class="tooltipped tooltipped--e w-fit" aria-label="Only managers can cancel ACHs!">
+      <% if @hcb_code.ach_transfer.may_mark_rejected? %>
+        <% cancel_button = button_to "Cancel transfer", cancel_ach_transfer_path(@hcb_code.ach_transfer), class: "btn bg-error #{"disabled" unless policy(@hcb_code.ach_transfer).cancel?}" %>
+        <% if policy(@hcb_code.ach_transfer).cancel? %>
           <%= cancel_button %>
-        </div>
+        <% else %>
+          <div class="tooltipped tooltipped--e w-fit" aria-label="Only managers can cancel ACHs!">
+            <%= cancel_button %>
+          </div>
+        <% end %>
       <% end %>
 
       <% admin_tool do %>

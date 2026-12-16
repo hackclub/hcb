@@ -1,7 +1,13 @@
 # frozen_string_literal: true
 
 class GSuiteAccountsController < ApplicationController
-  before_action :set_g_suite_account, only: [:edit, :update, :reset_password, :toggle_suspension]
+  include SetEvent
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :index
+
+  before_action :set_g_suite_account, only: [:edit, :update, :reset_password, :toggle_suspension, :unmanage]
+  before_action :set_event_g_suite, only: [:bulk_upload_form, :bulk_upload, :bulk_upload_template]
 
   def index
     authorize GSuiteAccount
@@ -101,14 +107,92 @@ class GSuiteAccountsController < ApplicationController
     end
   end
 
+  # Removes the account from HCB management, leaving the Google Workspace user
+  # (and its aliases) intact. See `GSuiteAccount#unmanage!`.
+  def unmanage
+    authorize @g_suite_account
+
+    @event = @g_suite_account.g_suite.event
+    address = @g_suite_account.address
+
+    begin
+      @g_suite_account.unmanage!(confirm: params[:confirm])
+
+      flash[:success] = "#{address} is no longer managed by HCB. The Google Workspace account still exists."
+    rescue => e
+      Rails.error.report(e)
+
+      flash[:error] = "Something went wrong while trying to unmanage #{address}."
+    end
+
+    redirect_to event_g_suite_overview_path(event_id: @event.slug)
+  end
+
+  def bulk_upload_form
+    authorize @g_suite, :bulk_upload_accounts?
+  end
+
+  def bulk_upload
+    authorize @g_suite, :bulk_upload_accounts?
+
+    unless params[:csv_file].respond_to?(:read)
+      flash.now[:error] = "Please select a CSV file to upload"
+      render :bulk_upload_form, status: :unprocessable_content
+      return
+    end
+
+    result = GSuiteAccountService::BulkCreate.new(
+      g_suite: @g_suite,
+      csv_file: params[:csv_file],
+      current_user:
+    ).run
+
+    if result.success?
+      messages = []
+      if result.queued_count.positive?
+        messages << "Creating #{helpers.pluralize(result.queued_count, "Google Workspace account")}. We'll email you the results when it's done."
+      end
+      if result.skipped_addresses.any?
+        messages << "Skipped #{result.skipped_addresses.size} that already #{result.skipped_addresses.one? ? "exists" : "exist"}: #{result.skipped_addresses.to_sentence}."
+      end
+      flash[:success] = messages.join(" ")
+      redirect_to event_g_suite_overview_path(event_id: @event.slug)
+    else
+      flash.now[:error] = result.errors.join(". ")
+      render :bulk_upload_form, status: :unprocessable_content
+    end
+  end
+
+  def bulk_upload_template
+    authorize @g_suite, :bulk_upload_accounts?
+
+    csv_content = CSV.generate do |csv|
+      csv << GSuiteAccountService::BulkCreate::REQUIRED_HEADERS
+      csv << ["Jane", "Doe", "jane", "jane.doe@example.com"]
+    end
+
+    send_data csv_content,
+              filename: "google_workspace_accounts_template.csv",
+              type: "text/csv",
+              disposition: "attachment"
+  end
+
   private
+
+  def set_event_g_suite
+    set_event
+    return if performed?
+
+    @g_suite = @event.g_suites.first
+    raise ActiveRecord::RecordNotFound if @g_suite.nil?
+  end
 
   def set_g_suite_account
     @g_suite_account = GSuiteAccount.find(params[:g_suite_account_id] || params[:id])
   end
 
   def g_suite_account_params
-    params.require(:g_suite_account).permit(:backup_email, :address, :accepted_at, :rejected_at, :initial_password, :g_suite_id, :first_name, :last_name)
+    params.require(:g_suite_account).permit(:backup_email, :address, :accepted_at, :initial_password, :g_suite_id, :first_name, :last_name)
   end
 
   def full_email_address(address, g_suite)
