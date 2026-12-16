@@ -5,6 +5,7 @@ module Api
     class ApplicationController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
       include Pundit::Authorization
+      include AuthorizationCoexistence
       include PublicActivity::StoreController
       include ErrorHandling
       include AdminScopeCheckable
@@ -13,6 +14,8 @@ module Api
       attr_reader :current_user
 
       after_action :verify_authorized
+
+      authorize :api, through: :authz_api_access
 
       before_action :authenticate!
       before_action :set_expand
@@ -40,6 +43,11 @@ module Api
 
       def pundit_user
         current_user && ApiAdminContext.new(current_user, current_token, resource: admin_scope_resource)
+      end
+
+      # Never nil, so v4 always checks token scopes for staff access.
+      def authz_api_access
+        Authz::ApiAccess.new(token: current_token, resource: admin_scope_resource)
       end
 
       def authenticate!

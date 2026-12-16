@@ -4,6 +4,7 @@ export default class extends Controller {
   static targets = [
     'search',
     'searchClear',
+    'searchSubmit',
     'filterToggle',
     'filterMenu',
     'filterOption',
@@ -21,6 +22,7 @@ export default class extends Controller {
 
   connect() {
     this.activeFilter = null
+    this.appliedQuery = ''
     this.popover = document.getElementById('ais_ledger_popover')
 
     this.boundPopulatePopover = this.populatePopover.bind(this)
@@ -75,15 +77,21 @@ export default class extends Controller {
     this.popover.scrollTop = 0
   }
 
+  updateSearchButtons() {
+    this.searchSubmitTarget.hidden =
+      this.searchTarget.value === this.appliedQuery
+    this.searchClearTarget.hidden = !this.appliedQuery
+  }
+
+  submitSearch(event) {
+    event.preventDefault()
+    this.appliedQuery = this.searchTarget.value
+    this.updateSearchButtons()
+    this.filter()
+  }
+
   filter() {
-    const query = this.hasSearchTarget
-      ? this.searchTarget.value.trim().toLowerCase()
-      : ''
-
-    if (this.hasSearchClearTarget) {
-      this.searchClearTarget.hidden = query.length === 0
-    }
-
+    const query = this.appliedQuery.trim().toLowerCase()
     let visibleCount = 0
     this.rowTargets.forEach(row => {
       const matchesQuery =
@@ -112,9 +120,8 @@ export default class extends Controller {
   }
 
   clearSearch() {
-    if (!this.hasSearchTarget) return
     this.searchTarget.value = ''
-    this.filter()
+    this.searchTarget.form.requestSubmit()
     this.searchTarget.focus()
   }
 
@@ -180,9 +187,8 @@ export default class extends Controller {
 
   resetAll() {
     this.activeFilter = null
-    if (this.hasSearchTarget) this.searchTarget.value = ''
     this.syncFilterUi()
-    this.filter()
+    this.clearSearch()
   }
 
   syncFilterUi() {
@@ -208,15 +214,7 @@ export default class extends Controller {
 
   exportCsv() {
     this.closeExportMenu()
-    const headers = [
-      'Date',
-      'Type',
-      'Memo',
-      'Amount (USD)',
-      'Running Balance (USD)',
-      'Author',
-      'Tags',
-    ]
+    const headers = ['Date', 'Type', 'Memo', 'Amount (USD)', 'Author', 'Tags']
     const escapeCell = value => {
       const text = String(value ?? '')
       return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
@@ -229,7 +227,6 @@ export default class extends Controller {
           row.type,
           row.memo,
           row.amount_usd,
-          row.running_balance_usd,
           row.author || '',
           (row.tags || []).join('; '),
         ]

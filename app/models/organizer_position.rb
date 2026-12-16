@@ -66,6 +66,8 @@ class OrganizerPosition < ApplicationRecord
   after_destroy :remove_payroll_managers
   after_save -> { Current.role_at_least_cache = nil }
   after_destroy -> { Current.role_at_least_cache = nil }
+  # Forget roles answered inside a transaction that then rolls back
+  after_rollback -> { Current.role_at_least_cache = nil }
   after_create :opt_in_to_reimbursement_reviews, if: :manager?
   after_update :opt_in_to_reimbursement_reviews, if: -> { role_previously_changed?(to: :manager) }
   after_update :opt_out_of_reimbursement_reviews, if: -> { role_previously_changed?(from: :manager) }
@@ -99,26 +101,7 @@ class OrganizerPosition < ApplicationRecord
     return false unless user.present? && event.present? && role.present?
     return true if user.admin?
 
-    role_name = role.to_s
-    cache = (Current.role_at_least_cache ||= {})
-    parent_key = event.has_attribute?(:parent_id) ? event.parent_id : :unloaded
-    cache_key = [user.id, event.id, parent_key, role_name]
-    return cache[cache_key] if cache.key?(cache_key)
-
-    result =
-      case role_name
-      when "reader"
-        event.ancestor_organizer_positions.reader_access.where(user:).exists?
-      when "member"
-        # Only check direct organizer positions, unless the user is a manager of an ancestor
-        event.organizer_positions.member_access.where(user:).exists? || event.ancestor_organizer_positions.manager_access.where(user:).exists?
-      when "manager"
-        event.ancestor_organizer_positions.manager_access.where(user:).exists?
-      else
-        false
-      end
-
-    cache[cache_key] = result
+    Authz::Membership.role_at_least?(user, event, role)
   end
 
   private
