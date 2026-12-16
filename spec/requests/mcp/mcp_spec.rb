@@ -148,6 +148,64 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([missing.public_id])
     end
 
+    it "filters by a tag's ID" do
+      tag = create(:tag, event:)
+      tagged = create_transaction
+      Ledger::Item::Tag.create!(ledger_item: tagged.ledger_item, tag:)
+      create_transaction
+
+      result = call_tool("list_transactions", { organization_id: event.public_id, query: { tag: tag.public_id } })
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([tagged.public_id])
+    end
+
+    it "finds tags inside $or" do
+      travel, food = create_list(:tag, 2, event:)
+      ours = [travel, food].map do |tag|
+        create_transaction.tap { |hcb_code| Ledger::Item::Tag.create!(ledger_item: hcb_code.ledger_item, tag:) }
+      end
+      create_transaction
+
+      result = call_tool("list_transactions", { query: { "$or": [{ tag: travel.public_id }, { tag: { "$eq": food.public_id } }] } })
+
+      expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(ours.map(&:public_id))
+    end
+
+    it "reads another organization's tag like one that doesn't exist" do
+      tag = create(:tag)
+
+      other_organizations = call_tool("list_transactions", { query: { tag: tag.public_id } })
+      tag.destroy!
+      unknown = call_tool("list_transactions", { query: { tag: tag.public_id } })
+
+      expect(other_organizations["isError"]).to be(true)
+      expect(other_organizations.dig("content", 0, "text")).to include("Unknown tag")
+      expect(other_organizations["content"]).to eq(unknown["content"])
+    end
+
+    it "filters by type" do
+      checks = %w[Check IncreaseCheck].map do |type|
+        create_transaction.tap { |hcb_code| hcb_code.ledger_item.update_columns(linked_object_type: type) }
+      end
+      donation = create_transaction(amount_cents: 5000)
+      donation.ledger_item.update_columns(linked_object_type: "Donation")
+      create_transaction.ledger_item.update_columns(linked_object_type: "Wire")
+
+      mailed_checks = call_tool("list_transactions", { query: { type: "mailed_check" } })
+      checks_and_donations = call_tool("list_transactions", { query: { type: { "$in": %w[mailed_check donation] } } })
+
+      expect(mailed_checks.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array(checks.map(&:public_id))
+      expect(checks_and_donations.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array([*checks, donation].map(&:public_id))
+    end
+
+    it "lists the types for an unknown one" do
+      result = call_tool("list_transactions", { query: { type: "Outgoing ACH" } })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include('Unknown type: "Outgoing ACH"', "ach_transfer, mailed_check")
+    end
+
     it "explains an invalid query" do
       result = call_tool("list_transactions", { query: { password: "hunter2" } })
 

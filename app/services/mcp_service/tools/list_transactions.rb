@@ -19,8 +19,11 @@ module McpService
         Amounts are in cents: negative is money leaving the organization, positive is money coming in.
         $0 transactions are only listed when pending, settled or reversed, so most declined card charges aren't.
         Filter with `query`, a MongoDB-style filter. Fields: memo, amount_cents, datetime,
-        status (#{STATUSES.join(", ")}), receipt_required, receipt_count,
-        marked_no_or_lost_receipt_at, author (a user's slug), category (a category slug).
+        status (#{STATUSES.join(", ")}), receipt_required, receipt_count, marked_no_or_lost_receipt_at,
+        type (#{QueryTranslator::TYPES.keys.join(", ")}; $eq or $in), author (a user's slug),
+        tag (a tag's id, tag_...), category (a category's slug) and merchant (a merchant's id, from a card charge).
+        Values for author, tag, category and merchant come from a transaction's author, tags, category and merchant,
+        or from list_filter_values. tag, category and merchant only support $eq, so put several values in an $or.
         Operators: $eq, $ne, $gt, $gte, $lt, $lte, $in, $nin, $not, $and, $or, $nor, and
         $search (full-text, memo only). Dates are ISO 8601.
         Example: {"$and": [{"memo": {"$search": "pizza"}}, {"amount_cents": {"$lt": -10000}}, {"datetime": {"$gte": "2026-01-01"}}]}.
@@ -45,13 +48,16 @@ module McpService
             event = find_organization!(organization_id)
             context.authorize!(event, :show_in_v4?)
             ledgers = [event.ledger]
+            tags = event.tags
           else
             # Every organization the user is on, as in list_organizations
-            ledgers = Ledger.where(primary: true, event: context.user.events.not_hidden)
+            events = context.user.events.not_hidden
+            ledgers = Ledger.where(primary: true, event: events)
+            tags = Tag.where(event: events)
           end
 
           conditions = [SetLedgerFilters::VISIBLE]
-          conditions << query if query.present?
+          conditions << QueryTranslator.new(tags:).translate(query) if query.present?
 
           page = Ledger::Query.new({ "$and": conditions })
                               .execute(ledgers:)
