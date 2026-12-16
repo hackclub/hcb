@@ -97,6 +97,7 @@ class TransactionCategoryService
 
     slug = GUSTO_CATEGORY_SLUGS[column_ach_memo.to_s.gsub(/\d/, "").squish.upcase]
     return unless slug
+    return if other_category_on_ledger_item?(slug)
 
     set!(slug:)
   end
@@ -104,6 +105,18 @@ class TransactionCategoryService
   private
 
   attr_reader(:model)
+
+  # BreakdownEngine::MoneyFlow counts a ledger item under every category its
+  # transactions carry, so a settled and a pending transaction that disagree
+  # (say, one an admin set by hand) would count the item twice.
+  def other_category_on_ledger_item?(slug)
+    ledger_item = model.ledger_item
+    return false unless ledger_item
+
+    [ledger_item.canonical_transactions, ledger_item.canonical_pending_transactions].any? do |transactions|
+      transactions.joins(:category).where.not(transaction_categories: { slug: }).exists?
+    end
+  end
 
   def column_ach_memo
     case model

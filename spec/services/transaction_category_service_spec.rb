@@ -321,6 +321,26 @@ RSpec.describe TransactionCategoryService do
       expect(ct.reload.category.slug).to eq("rent")
     end
 
+    it "doesn't give a category another transaction on its ledger item disagrees with" do
+      ledger_item = create(:ledger_item)
+      ct = column_transaction("GUSTO NET 123456", ledger_item:)
+      create(:canonical_pending_transaction, ledger_item:, category_slug: "hr")
+
+      described_class.new(model: ct).sync_from_gusto!
+
+      expect(ct.reload.category).to be_nil
+    end
+
+    it "gives the category another transaction on its ledger item already has" do
+      ledger_item = create(:ledger_item)
+      ct = column_transaction("GUSTO NET 123456", ledger_item:)
+      create(:canonical_pending_transaction, ledger_item:, category_slug: "payroll-payroll-taxes")
+
+      described_class.new(model: ct).sync_from_gusto!
+
+      expect(ct.reload.category.slug).to eq("payroll-payroll-taxes")
+    end
+
     # RawColumnTransaction#canonize settles, then syncs, on the same object.
     it "keeps the category settling copied from the pending transaction" do
       ct = column_transaction("GUSTO NET 123456")
