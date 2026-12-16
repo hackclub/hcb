@@ -19,12 +19,11 @@ class HcbCodeMailbox < ApplicationMailbox
     return unless ensure_permissions?
 
     if @attachments&.any? && (@commands.empty? || mail.attachments.any?)
-      result = ::ReceiptService::Create.new(
+      result = create_receipts(
         receiptable: @hcb_code.ledger_item,
         uploader: @user,
-        attachments: @attachments,
         upload_method: "email_hcb_code"
-      ).run!
+      )
     end
 
     @commands.each do |command|
