@@ -7,9 +7,8 @@ class Donation
 
     before_action :set_event, except: [:set_index]
     skip_before_action :signed_in_user, only: [:start]
-    before_action :check_dark_param, only: [:start]
-    before_action :check_background_param, only: [:start]
-    before_action :hide_seasonal_decorations, only: [:start]
+    skip_before_action :redirect_to_onboarding, only: :start
+    embeddable_donation_page only: :start
 
     def start
       authorize @event, :donation_page?

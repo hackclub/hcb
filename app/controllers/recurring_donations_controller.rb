@@ -2,6 +2,7 @@
 
 class RecurringDonationsController < ApplicationController
   include SetEvent
+  include DonationPageSetup
   include DonationRedirect
   include TurnstileProtection
 
@@ -11,6 +12,10 @@ class RecurringDonationsController < ApplicationController
 
   skip_before_action :signed_in_user
   skip_before_action :redirect_to_onboarding
+  embeddable_donation_page only: [:create, :pay, :finished]
+
+  # As with one-time donations, embedded forms can't rely on a session cookie.
+  skip_before_action :verify_authenticity_token, only: :create
 
   # The monthly half of the donation form, gated for the same reason as the
   # one-time one: saving a RecurringDonation creates a Stripe subscription and
@@ -34,7 +39,7 @@ class RecurringDonationsController < ApplicationController
 
     if @recurring_donation.save
       remember_donor_for_redirect(@recurring_donation)
-      redirect_to pay_event_recurring_donation_path(@event, @recurring_donation)
+      redirect_to pay_event_recurring_donation_path(@event, @recurring_donation, **donation_appearance)
     else
       @monthly = true
       @top_donors = []
@@ -45,7 +50,7 @@ class RecurringDonationsController < ApplicationController
   end
 
   def pay
-    return redirect_to start_donation_donations_path(@event) unless @recurring_donation&.incomplete?
+    return redirect_to start_donation_donations_path(@event, **donation_appearance) unless @recurring_donation&.incomplete?
   end
 
   def finished

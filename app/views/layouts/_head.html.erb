@@ -14,8 +14,8 @@
 <%# Lets scripts gate fixes that ship with the admin redesign (see mentions.js). %>
 <%= tag.meta name: "admin-redesign", content: "true" if Admin::SidebarLayout.enabled_for?(current_user) %>
 
-<%# Marketing pages force light, so skip the system-theme script that would flip them to dark. %>
-<%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || bare %>
+<%# Don't let the system theme override a page that requests a specific theme. %>
+<%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || @dark || bare %>
 <%= javascript_include_tag "application", 'data-turbo-track': "reload", defer: true %>
 <%= javascript_include_tag "bundle", 'data-turbo-track': "reload", defer: true %>
 

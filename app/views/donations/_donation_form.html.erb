@@ -149,11 +149,8 @@
       </div>
     <% end %>
 
-    <% if @background.present? %>
-      <%# @background is defined in the donations controller's check_background_param method %>
-      <%# it's used for organisations to set a custom background colour when embedding the form %>
-      <%# we include it here to ensure that this colour is used at all stages %>
-      <%= form.hidden_field :background, value: @background, name: :background %>
+    <% donation_appearance.each do |key, value| %>
+      <%= hidden_field_tag key, value %>
     <% end %>
 
     <%= form.hidden_field :utm_source %>
