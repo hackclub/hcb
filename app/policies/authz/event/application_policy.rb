@@ -31,6 +31,6 @@ class Authz::Event::ApplicationPolicy < Authz::ApplicationPolicy
 
   private
 
-  def applicant? = record.user == user
+  def applicant? = user.present? && record.user == user
 
 end
