@@ -60,6 +60,17 @@ module Bank
 
     config.to_prepare do
       Doorkeeper::AuthorizationsController.layout "application"
+
+      # Doorkeeper doesn't read `resource` (RFC 8707); MCP sign-ins are checked
+      # against it (see the PreAuthorization patch in config/initializers/doorkeeper.rb).
+      Doorkeeper::AuthorizationsController.prepend(Module.new do
+        private
+
+        def pre_auth_params
+          resource = params[:resource]
+          super.merge(resource: resource.is_a?(Array) ? resource.map(&:to_s) : resource&.to_s)
+        end
+      end)
     end
 
     # Track request IP for all requests
