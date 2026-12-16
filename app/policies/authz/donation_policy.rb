@@ -6,8 +6,7 @@ class Authz::DonationPolicy < Authz::ApplicationPolicy
   def show? = reader? || staff?(:read)
   alias_rule :export?, :export_donors?, to: :show?
 
-  # staff?(:write) as well as the role checks, as in Pundit: they're false for
-  # everyone, admins included, once the donation's org is deleted.
+  # Admins pass create? and update? even when the donation's org is gone.
   def create? = reader? || staff?(:write)
   alias_rule :payment_intent?, to: :create?
 
