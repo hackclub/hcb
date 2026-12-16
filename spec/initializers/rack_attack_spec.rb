@@ -19,8 +19,9 @@ RSpec.describe Rack::Attack, type: :request do
     end
   end
 
-  def request_for(path, method: "GET", session_token: nil, content_length: nil, params: nil)
+  def request_for(path, method: "GET", session_token: nil, content_length: nil, params: nil, authorization: nil)
     env = Rack::MockRequest.env_for(path, method:, params:, "REMOTE_ADDR" => "203.0.113.7")
+    env["HTTP_AUTHORIZATION"] = authorization if authorization
     env["HTTP_COOKIE"] = "session_token=#{session_token}" if session_token
     env["CONTENT_LENGTH"] = content_length.to_s if content_length
     Rack::Attack::Request.new(env)
@@ -248,6 +249,57 @@ RSpec.describe Rack::Attack, type: :request do
       request.env["PATH_INFO"] = "/#{path}"
 
       expect(Rack::Attack.blocklists.fetch("oversized csp reports").block.call(request)).to be_truthy
+    end
+  end
+
+  describe "mcp" do
+    let(:authorization) { "Bearer hcb_mcp_token" }
+
+    it "limits MCP requests per token instead of on the shared per-IP budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST", authorization:)).to eq(Digest::SHA256.hexdigest(authorization))
+      expect(discriminator("mcp/ip", "/mcp", method: "POST", authorization:)).to eq("203.0.113.7")
+      expect(discriminator("req/ip", "/mcp", method: "POST", authorization:)).to be_nil
+    end
+
+    it "gives each token its own budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST", authorization: "Bearer one"))
+        .not_to eq(discriminator("mcp/token", "/mcp", method: "POST", authorization: "Bearer two"))
+    end
+
+    it "covers the path variants that also route to the controller" do
+      ["/mcp/", "/mcp.json", "//mcp"].each do |path|
+        request = request_for("/mcp", method: "POST", authorization:)
+        request.env["PATH_INFO"] = path
+
+        expect(Rack::Attack.throttles.fetch("mcp/token").block.call(request)).to be_present, path
+      end
+    end
+
+    it "leaves requests without a token on the shared per-IP budget" do
+      expect(discriminator("mcp/token", "/mcp", method: "POST")).to be_nil
+      expect(discriminator("mcp/ip", "/mcp", method: "POST")).to be_nil
+      expect(discriminator("req/ip", "/mcp", method: "POST")).to eq("203.0.113.7")
+    end
+
+    it "ignores tokens sent to other paths" do
+      expect(discriminator("mcp/token", "/api/v4/user", authorization:)).to be_nil
+      expect(discriminator("req/ip", "/api/v4/user", authorization:)).to eq("203.0.113.7")
+    end
+
+    it "responds with 429 once a token passes its limit" do
+      limit = Rack::Attack.throttles.fetch("mcp/token").limit
+      headers = { "Authorization" => authorization, "Content-Type" => "application/json" }
+
+      freeze_time do
+        limit.times { post "/mcp", headers: }
+        expect(response).to have_http_status(:unauthorized)
+
+        post "/mcp", headers: headers
+        expect(response).to have_http_status(:too_many_requests)
+
+        post "/mcp", headers: headers.merge("Authorization" => "Bearer another_token")
+        expect(response).to have_http_status(:unauthorized)
+      end
     end
   end
 end
