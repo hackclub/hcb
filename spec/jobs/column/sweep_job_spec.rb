@@ -292,7 +292,12 @@ RSpec.describe Column::SweepJob do
 
     run
 
-    expect(ActiveRecord::Base.connection.select_value("SELECT pg_try_advisory_lock(#{described_class::LOCK_KEY})")).to be(true)
-    ActiveRecord::Base.connection.select_value("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
+    # Session advisory locks are re-entrant, so taking the lock again would pass
+    # even if the job never released it. Unlocking returns false only when
+    # nothing is held.
+    held = ActiveRecord::Base.uncached do
+      ActiveRecord::Base.connection.select_value("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
+    end
+    expect(held).to be(false)
   end
 end
