@@ -70,7 +70,7 @@
   </div>
 
   <% if @contractors.any? %>
-    <% show_details = policy(@event).contractor_details? %>
+    <% show_details = allowed_to?(:contractor_details?, @event) %>
     <article class="table-container">
       <table>
         <thead>

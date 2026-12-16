@@ -136,8 +136,8 @@ RSpec.describe "Pundit and Action Policy side by side" do
     it "never falls back to a policy for ApplicationRecord" do
       stub_const("Authz::ApplicationRecordPolicy", Class.new(ActionPolicy::Base))
 
-      expect { ActionPolicy.lookup(Comment.new) }.to raise_error(ActionPolicy::NotFound)
-      expect { ActionPolicy.lookup(Comment.where(id: 0)) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(Login.new) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(Login.where(id: 0)) }.to raise_error(ActionPolicy::NotFound)
     end
 
     # Models outside ApplicationRecord (PaperTrail, Doorkeeper, Blazer) aren't
