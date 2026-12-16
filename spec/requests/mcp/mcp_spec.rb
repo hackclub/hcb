@@ -250,6 +250,16 @@ RSpec.describe "MCP server", type: :request do
       expect(body.dig("receipt", "id")).to eq(Receipt.sole.public_id)
     end
 
+    it "takes more than one file on the same URL" do
+      hcb_code = create_transaction
+      url = upload_url(hcb_code.public_id)
+
+      2.times { upload(url) }
+
+      expect(response).to have_http_status(:created)
+      expect(Receipt.where(receiptable: hcb_code.ledger_item).count).to eq(2)
+    end
+
     it "sends a receipt with no transaction to the receipt bin" do
       body = upload(upload_url)
 
@@ -307,6 +317,20 @@ RSpec.describe "MCP server", type: :request do
 
       expect(response).to have_http_status(:forbidden)
       expect(Receipt.count).to eq(0)
+    end
+
+    it "turns away a file over the size limit before parsing it" do
+      env = Rack::MockRequest.env_for("/mcp/receipts?token=abc", method: "POST", input: "", "CONTENT_TYPE" => "multipart/form-data; boundary=x")
+      env["CONTENT_LENGTH"] = (Receipt::MAX_FILE_SIZE + 2.megabytes).to_s
+      parsed = false
+      app = ->(_env) { parsed = true; [200, {}, []] }
+
+      status, _headers, body = McpReceiptUploadSizeLimit.new(app).call(env)
+
+      expect(status).to eq(413)
+      expect(JSON.parse(body.join)["error"]).to include("too large")
+      expect(parsed).to be(false)
+      expect(Rails.application.middleware.middlewares.index(McpReceiptUploadSizeLimit)).to be < Rails.application.middleware.middlewares.index(Rack::MethodOverride)
     end
 
     it "explains how to send the file" do

@@ -8,8 +8,12 @@ module McpService
   #
   # Each URL is signed for the MCP token it was made for and for one
   # transaction's ledger item, or for the Receipt Bin. It stops working when
-  # it expires or the token does, and the upload is authorized again when the
+  # it expires or the token does, and the upload is authorized again when each
   # file arrives.
+  #
+  # URLs are multi-use on purpose: until it expires, a URL takes any number of
+  # files, and each one becomes its own receipt (say, a receipt photographed
+  # over several pages). Don't make them single-use.
   module ReceiptUpload
     EXPIRES_IN = 15.minutes
     PURPOSE = :mcp_receipt_upload
