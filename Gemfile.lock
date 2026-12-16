@@ -901,6 +901,8 @@ GEM
       activerecord (>= 7.1)
     terser (1.2.6)
       execjs (>= 0.3.0, < 3)
+    test-prof (1.7.0)
+      logger
     thor (1.5.0)
     tilt (2.6.1)
     timeout (0.6.1)
@@ -1116,6 +1118,7 @@ DEPENDENCIES
   strong_migrations (~> 2)
   suo!
   terser (~> 1.2)
+  test-prof (~> 1.7)
   turbo-rails (~> 2.0.17)
   twilio-ruby
   validates_email_format_of

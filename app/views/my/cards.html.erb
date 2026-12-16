@@ -68,7 +68,7 @@
               <%= image_tag event.logo, height: 24, width: 24, class: "rounded flex-shrink-0" %>
             <% end %>
             <span class="eyebrow truncate"><%= event.name %></span>
-            <%= badge_for stripe_cards.size, class: "bg-muted flex-shrink-0 mx-0" %>
+            <%= badge_for stripe_cards.count(&:active?), class: "bg-muted flex-shrink-0 mx-0" %>
             <div class="menu__divider flex-1 ml-2"></div>
           <% end %>
         </div>
