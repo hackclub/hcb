@@ -244,7 +244,7 @@ class CardGrantsController < ApplicationController
 
     render :show, layout: !@frame
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     redirect_to auth_users_path(return_to: card_grant_path(@card_grant), error: "unauthorised_card_grant")
   end
 

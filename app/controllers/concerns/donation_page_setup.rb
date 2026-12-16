@@ -57,15 +57,39 @@ module DonationPageSetup
 
     @placeholder_amount = "%.2f" % (DonationService::SuggestedAmount.new(event, monthly: @monthly).run / 100.0)
 
+    # `confirm` is opt-in, and only honored when there's nothing left for the
+    # donor to type: otherwise they'd be asked to confirm a half-empty form.
+    @confirm = params[:confirm].present? && donation_prefill_complete?(@monthly ? @recurring_donation : @donation)
+
     true
   end
 
   private
 
+  # Whether a link prefilled every required field on the first page with a
+  # value the form would accept. The confirm screen keeps the real inputs in the
+  # page but hidden, and a browser silently refuses to submit a form whose
+  # hidden input fails validation — so this has to be at least as strict as the
+  # inputs' own constraints (`required`, the email pattern, the amount's
+  # min/max/step).
+  def donation_prefill_complete?(donation)
+    # A tier fixes the amount; otherwise it comes from the link, in cents.
+    amount_prefilled = @tier.present? || params[:amount].to_s.match?(/\A\d{1,8}\z/)
+
+    donation.name.present? &&
+      donation.email.to_s.match?(StripeEmailValidator::FORMAT) &&
+      amount_prefilled &&
+      (@tier&.amount_cents || params[:amount].to_i).between?(100, 999_999_99)
+  end
+
   def check_dark_param
     if params[:dark].present? || cookies[:donation_dark]
       @dark = true
       cookies[:donation_dark] = true
+
+      # The theme was already chosen before this ran (see ThemeDetection), so
+      # choose it again now that the page has asked for dark mode.
+      set_theme
     end
   end
 

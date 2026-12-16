@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus'
 import sparkline from '@fnando/sparkline'
 
 export default class extends Controller {
-  static targets = ['graph', 'stat', 'balance', 'label', 'sizing']
+  static targets = ['graph', 'balance', 'label', 'sizing']
   static values = {
     available: Number,
     slug: String,
@@ -21,8 +21,6 @@ export default class extends Controller {
   }
 
   connect() {
-    this.handleResize = this.handleResize.bind(this)
-
     const getDates = (start, end) => {
       const arr = []
       for (
@@ -84,24 +82,22 @@ export default class extends Controller {
         this.maxBalance = maxBalance
         this.balances = balances.slice(0, 365).reverse()
 
-        this.drawGraph()
-        window.addEventListener('resize', this.handleResize)
+        // The sparkline is drawn in pixel coordinates, so it has to be redrawn
+        // whenever the card changes width (sidebar, scrollbar, sibling frames
+        // loading), not only when the window resizes. Observing delivers an
+        // initial notification, which does the first draw.
+        this.resizeObserver = new ResizeObserver(() => this.drawGraph())
+        this.resizeObserver.observe(this.graphTarget.parentElement)
       })
   }
 
   disconnect() {
-    window.removeEventListener('resize', this.handleResize)
-  }
-
-  handleResize() {
-    if (!this.balances) return
-    this.drawGraph()
+    this.resizeObserver?.disconnect()
   }
 
   drawGraph() {
     const width = this.graphTarget.getBoundingClientRect().width
     this.graphTarget.setAttribute('width', width + 'px')
-    this.statTarget.style.minWidth = width + 'px'
 
     this.sizingTarget.textContent = this.renderBalance(this.maxBalance)
 

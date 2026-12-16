@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+# Catches views that show a sensitive field without its policy rule saying
+# yes. It runs in every spec that renders a page or an API response, so a
+# field needs no spec of its own: declare it once at the bottom of this file.
+#
+# A view may show a declared field only after the same request has asked the
+# field's rule about that record, usually with `policy(record).rule?` in the
+# view, and the rule said yes. Otherwise the spec fails with
+# SensitiveFields::Leak, naming the template, the field and the rule. So any
+# spec that renders the field checks it, whoever is signed in.
+#
+# Not checked: reads outside views (controllers, jobs), mailer views, records
+# that aren't saved yet (a form showing back what someone typed), and reads
+# that skip the attribute reader, like `read_attribute`.
+module SensitiveFields
+  class Leak < StandardError; end
+
+  def self.guard(model, *fields, visible_if:)
+    rule = visible_if
+    policy = Pundit::PolicyFinder.new(model).policy!
+
+    # Pundit keeps one policy per record for the whole request, so the answer
+    # is kept on it, where the field reader can find it.
+    policy.prepend(Module.new do
+      define_method(rule) do
+        super().tap { |allowed| (@sensitive_field_answers ||= {})[rule] = allowed }
+      end
+    end)
+
+    model.prepend(Module.new do
+      fields.each do |field|
+        define_method(field) do |*args, **kwargs, &block|
+          super(*args, **kwargs, &block).tap { |value| SensitiveFields.check(self, field, policy, rule, value) }
+        end
+      end
+    end)
+  end
+
+  def self.check(record, field, policy, rule, value)
+    controller, template = views.last
+    return if controller.nil? || value.blank? || record.new_record?
+
+    answers = controller.send(:policies)[record]&.instance_variable_get(:@sensitive_field_answers) || {}
+    return if answers[rule]
+
+    reason = answers.key?(rule) ? "but #{policy.name}##{rule} denies this viewer" : "without asking #{policy.name}##{rule} first"
+    raise Leak, "#{template} shows #{record.class.name}##{field} #{reason}. " \
+                "Show it only inside `if policy(record).#{rule}`."
+  end
+
+  # Templates rendering on this thread, innermost last, with their controller.
+  def self.views
+    ActiveSupport::IsolatedExecutionState[:sensitive_field_views] ||= []
+  end
+
+  ActionView::Template.prepend(Module.new do
+    def render(view, *args, **kwargs, &block)
+      controller = view.try(:controller)
+      # Mailers don't use Pundit, so their views aren't checked.
+      return super unless controller.respond_to?(:policies, true)
+
+      SensitiveFields.views.push([controller, short_identifier])
+      begin
+        super
+      ensure
+        SensitiveFields.views.pop
+      end
+    end
+  end)
+end
+
+# Sensitive fields, and the policy rule that decides who may see them.
+SensitiveFields.guard AchTransfer, :routing_number, :account_number, visible_if: :view_account_routing_numbers?

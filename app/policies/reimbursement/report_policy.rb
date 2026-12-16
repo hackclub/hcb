@@ -22,6 +22,11 @@ module Reimbursement
       show?
     end
 
+    # The reimbursee's payout methods, bank details included.
+    def payout_methods?
+      admin || creator
+    end
+
     def edit?
       admin || manager || (creator && unlocked)
     end
