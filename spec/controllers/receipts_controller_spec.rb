@@ -436,6 +436,25 @@ RSpec.describe ReceiptsController do
       expect(removes).to all(be < list)
     end
 
+    it "#link hides the Receipt Bin buttons only once the last receipt leaves the bin" do
+      first, last = 2.times.map do
+        ::ReceiptService::Create.new(
+          receiptable: nil,
+          uploader: User.last,
+          attachments: [fixture_file_upload("receipt.png", "image/png")],
+          upload_method: :receipts_page
+        ).run!.first
+      end
+      toggle = -> { Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[action='toggle_receipt_bin_pickers']") }
+
+      post(:link, params: { receipt_id: first.id, receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }, format: :turbo_stream)
+      expect(toggle.call).to have_attribute("visible")
+
+      post(:link, params: { receipt_id: last.id, receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }, format: :turbo_stream)
+      expect(toggle.call).to be_present
+      expect(toggle.call).not_to have_attribute("visible")
+    end
+
     it "#create doesn't show an expense's receipts to someone who can't upload to it" do
       expense = create(:reimbursement_expense)
       create_session(create(:user), verified: true)
