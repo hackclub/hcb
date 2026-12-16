@@ -24,7 +24,7 @@
         <% end %>
         <% viewing_commentable = local_assigns[:viewing_commentable] %>
         <% if (viewing_commentable.is_a?(HcbCode) || viewing_commentable.is_a?(Ledger::Item)) && comment.shared? %>
-          <span class="muted right">shared with <%= viewing_commentable.shared_commentable_label %></span>
+          <span class="muted right">shared with <%= shared_commentable_label(viewing_commentable) %></span>
         <% elsif viewing_commentable.is_a?(Disbursement) %>
           <% if comment.shared? %>
             <span class="muted right">visible to both organizations</span>
