@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 class IncreaseCheckPolicy < ApplicationPolicy
+  # Nobody, as under Pundit, where ApplicationPolicy#show? answered false. v4's
+  # GET /checks/:id asks it; without the rule that raises UnknownRule (a 500)
+  # instead of answering 403.
+  def show? = false
   def new? = staff?(:read) || reader?
   def create? = can_transfer?
   def approve? = staff?(:write)
