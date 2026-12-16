@@ -214,15 +214,7 @@ export default class extends Controller {
 
   exportCsv() {
     this.closeExportMenu()
-    const headers = [
-      'Date',
-      'Type',
-      'Memo',
-      'Amount (USD)',
-      'Running Balance (USD)',
-      'Author',
-      'Tags',
-    ]
+    const headers = ['Date', 'Type', 'Memo', 'Amount (USD)', 'Author', 'Tags']
     const escapeCell = value => {
       const text = String(value ?? '')
       return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
@@ -235,7 +227,6 @@ export default class extends Controller {
           row.type,
           row.memo,
           row.amount_usd,
-          row.running_balance_usd,
           row.author || '',
           (row.tags || []).join('; '),
         ]

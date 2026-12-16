@@ -111,7 +111,9 @@ RSpec.describe "AI safety landing page", type: :request do
       get ai_safety_path
 
       expect(page.at_css(".mk-ais__head a[href='mailto:aisafety@hackclub.com']")).to be_present
-      expect(page.at_css(".ais-ledger table")).to be_present
+      ledger = page.at_css(".ais-ledger")
+      expect(ledger.css("th").map { |th| th.text.squish }).to eq(%w[Type Date Memo Amount Author])
+      expect(ledger["data-ais-ledger-export-value"]).not_to include("running_balance_usd")
       expect(page.at_css(".ais-ledger th.ais-ledger__date")).to be_present
       expect(page.at_css(".ais-ledger .statset")).to be_present
       expect(page.css(".ais-ledger tr.transaction").size).to eq(12)

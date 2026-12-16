@@ -11,7 +11,6 @@
        type: row[:humanized_type],
        memo: row[:description],
        amount_usd: format("%.2f", row[:cents] / 100.0),
-       running_balance_usd: format("%.2f", row[:balance_cents] / 100.0),
        author: row[:author]&.dig(:name),
        tags: row[:tags]
      }
@@ -208,7 +207,7 @@
                     </button>
                     <div class="ais-ledger__mobile-sub">
                       <% if row[:author] %>
-                        <span class="ais-ledger__avatar" style="background-color: <%= row[:author][:color] %>" title="<%= row[:author][:name] %>"><%= row[:author][:initials] %></span>
+                        <div class="ais-ledger__avatar" style="background-color: <%= row[:author][:color] %>" title="<%= row[:author][:name] %>"><%= row[:author][:initials] %></div>
                       <% end %>
                       <time datetime="<%= row[:iso_date] %>"><%= row[:date].split(",").first %></time>
                     </div>

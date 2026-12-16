@@ -676,9 +676,7 @@ module MarketingHelper
     ]
   end
 
-  # Example ledger entries for Meridian Eval Lab on /for/ai-safety and /for/ai-safety/grantmakers.
-  # Matches public/brand/ai-safety-hero-ledger.png cent-for-cent using integer cents, with full
-  # transaction popover details (metadata, tags, receipts, and comments) modeled on HCB's live UI.
+  # Fictional transactions shared by the AI safety and funder guides.
   def ai_safety_example_ledger
     people = {
       ak: { initials: "AK", name: "Ananya Krishnan", first_name: "Ananya", color: "#2c90d9" },
@@ -1081,11 +1079,8 @@ module MarketingHelper
       }
     ]
 
-    running = 0
     rows = chronological.map do |entry|
-      running += entry[:cents]
       entry.merge(
-        balance_cents: running,
         sign: entry[:cents].positive? ? "positive" : "negative",
         receipts: entry[:receipts] || [],
         comments: entry[:comments] || [],
@@ -1098,7 +1093,7 @@ module MarketingHelper
 
     {
       org_name: "Meridian Eval Lab",
-      balance_cents: running,
+      balance_cents: revenue_cents - expense_cents,
       revenue_cents:,
       expense_cents:,
       rows:,

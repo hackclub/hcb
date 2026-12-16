@@ -42,6 +42,9 @@ RSpec.describe "AI safety example ledger", type: :system do
       expect(page).to have_css("tr.ais-ledger__row", count: 12)
 
       search = find("input[aria-label='Search example transactions']")
+      search.click
+      expect(search).to match_css(":focus", style: { "outline-style" => "none" })
+      expect(page).to have_css(".ais-ledger__search:focus-within", style: { "box-shadow" => /inset/ })
       search.fill_in(with: "anthropic")
       expect(page).to have_css("button[aria-label='Search']")
       expect(page).to have_css("tr.ais-ledger__row", count: 12)
