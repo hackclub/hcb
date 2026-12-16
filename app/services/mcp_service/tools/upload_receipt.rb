@@ -3,61 +3,45 @@
 module McpService
   module Tools
     class UploadReceipt < Base
-      DATA_URL_PREFIX = /\Adata:[^;,]*;base64,/
-
       tool_name "upload_receipt"
       title "Upload receipt"
       description <<~DESCRIPTION.squish
-        Uploads a receipt (an image, PDF, or CSV), passed as base64.
-        With a transaction_id it's attached to that transaction; without one it goes to your Receipt Bin,
+        Uploads a receipt (an image, PDF, or CSV) in two steps. This returns an upload_url that works for
+        #{ReceiptUpload::EXPIRES_IN.in_minutes.to_i} minutes; POST the file to it as multipart/form-data in a field named "file",
+        like curl -F "file=@receipt.pdf" "<upload_url>". With a transaction_id the receipt is attached to that transaction
+        (get_transaction returns the same URL as receipt_upload_url); without one it goes to your Receipt Bin,
         where HCB will try to match it to a transaction automatically.
       DESCRIPTION
       input_schema(
         properties: {
-          file_base64: { type: "string", description: "The file's contents, base64-encoded. A data: URL is also accepted." },
-          filename: { type: "string", description: "The file's name, with its extension (e.g. receipt.pdf)." },
           transaction_id: { type: "string", description: "The transaction (txn_...) to attach the receipt to. Leave out to send it to your Receipt Bin." }
-        },
-        required: ["file_base64", "filename"]
+        }
       )
-      annotations(read_only_hint: false, destructive_hint: false, idempotent_hint: false, open_world_hint: false)
+      # Making a URL changes nothing; the upload itself happens outside the MCP server.
+      annotations(read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false)
 
       class << self
         private
 
-        def perform(context, file_base64:, filename:, transaction_id: nil)
+        def perform(context, transaction_id: nil)
           hcb_code = nil
+          item = nil
           if transaction_id.present?
             hcb_code = find_transaction!(transaction_id)
-            context.authorize!(hcb_code, :upload?, policy_class: ReceiptablePolicy)
+            item = hcb_code.ledger_item
+            raise ActiveRecord::RecordNotFound if item.nil?
+            raise InvalidArgument, "This is a reimbursement payout; its receipts go on the expenses it pays out." unless item.accepts_receipts?
+
+            context.authorize!(item, :upload?, policy_class: ReceiptablePolicy)
           end
 
-          bytes = decode(file_base64)
-          io = StringIO.new(bytes)
-          content_type = Marcel::MimeType.for(io, name: filename)
-
-          receipt = Receipt.create!(
-            file: { io:, filename:, content_type: },
-            receiptable: hcb_code&.ledger_item,
-            user: context.user,
-            upload_method: :mcp
-          )
+          upload = ReceiptUpload.url(context, item)
 
           {
-            receipt: Serializer.receipt(receipt),
-            attached_to: hcb_code ? { transaction_id: hcb_code.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
+            upload_url: upload[:url],
+            expires_at: upload[:expires_at],
+            attaches_to: hcb_code ? { transaction_id: hcb_code.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
           }
-        end
-
-        def decode(file_base64)
-          encoded = file_base64.sub(DATA_URL_PREFIX, "").gsub(/\s/, "")
-          raise InvalidArgument, "The file is empty." if encoded.empty?
-          # Check the size before decoding so a huge payload isn't held twice.
-          raise InvalidArgument, "The file is too large (the limit is #{Receipt::MAX_FILE_SIZE / 1.megabyte} MB)." if encoded.bytesize * 3 / 4 > Receipt::MAX_FILE_SIZE
-
-          Base64.strict_decode64(encoded)
-        rescue ArgumentError
-          raise InvalidArgument, "file_base64 isn't valid base64."
         end
 
       end

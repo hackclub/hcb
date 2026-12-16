@@ -18,6 +18,8 @@ module McpService
       and upload receipts for them. Start with list_organizations to find an organization's ID.
       Amounts are in cents; negative amounts are money leaving the organization.
       Transaction IDs look like txn_... and organization IDs like org_...
+      To upload a receipt, POST the file as multipart/form-data in a field named "file" to the
+      receipt_upload_url from get_transaction, or to the upload_url from upload_receipt.
     TEXT
 
     module_function
