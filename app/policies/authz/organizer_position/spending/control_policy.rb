@@ -12,7 +12,7 @@ class Authz::OrganizerPosition::Spending::ControlPolicy < Authz::ApplicationPoli
 
   private
 
-  def own_control? = user == record.organizer_position.user
+  def own_control? = user.present? && user == record.organizer_position.user
   def membership_event = record.organizer_position.event
 
 end
