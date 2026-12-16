@@ -267,6 +267,18 @@ RSpec.describe Event, type: :model do
       expect(grandchild.ancestor_ids).to eq([grandchild.id, child.id, root.id])
     end
 
+    it "goes by the saved parent, not an unsaved change", :aggregate_failures do
+      root = create(:event)
+      other = create(:event)
+      child = create(:event, parent: root)
+
+      child.parent_id = nil
+      expect(child.ancestor_ids).to eq([child.id, root.id])
+
+      root.parent_id = other.id
+      expect(root.ancestor_ids).to eq([root.id])
+    end
+
     it "uses the query cache and leaves other cached queries intact" do
       root = create(:event)
       child = create(:event, parent: root)
