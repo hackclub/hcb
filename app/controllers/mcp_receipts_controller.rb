@@ -43,10 +43,12 @@ class McpReceiptsController < ActionController::API
     @current_token = upload[:api_token]
     @current_user = current_token.user
     @ledger_item = upload[:ledger_item]
-    current_token.touch_last_used_at
 
     # The user's access may have changed since the URL was made.
     McpService::ReceiptUpload.authorize!(McpService::Context.new(user: current_user, token: current_token), @ledger_item) if @ledger_item
+
+    # Only once the upload is allowed, so a refused one doesn't count as use.
+    current_token.touch_last_used_at
   rescue Authz::NotAuthorized
     render_error(:forbidden, "You don't have permission to upload receipts to this transaction.")
   rescue McpService::Tools::InvalidArgument => e
