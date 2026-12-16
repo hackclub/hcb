@@ -104,6 +104,11 @@ class MarketingController < ApplicationController
     redirect_to funders_path(anchor: "talk-to-us")
   end
 
+  def booster_clubs
+    allow_indexing
+    @skip_layout_og_tags = true
+  end
+
   # Messages a link or modal on /for/ai-safety can prefill, by key. Only these, so a
   # link can't put arbitrary text in someone's form.
   AI_SAFETY_MESSAGES = {

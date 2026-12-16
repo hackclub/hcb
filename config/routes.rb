@@ -719,6 +719,7 @@ Rails.application.routes.draw do
   get "for/ai-safety", to: "marketing#ai_safety", as: :ai_safety
   get "for/ai-safety/grantmakers", to: "marketing#ai_safety_grantmakers", as: :ai_safety_grantmakers
   post "for/ai-safety/inquiry", to: "marketing#ai_safety_inquiry", as: :ai_safety_inquiry
+  get "for/booster-clubs", to: "marketing#booster_clubs", as: :booster_clubs
 
   resources :emburse_card_requests, path: "emburse_card_requests", only: [:index, :show] do
     collection do

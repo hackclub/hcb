@@ -3124,14 +3124,10 @@ $mk-term-green: #62d196;
   color: darken($red, 14%);
 }
 
-// Smooth in-page jumps for marketing anchor links (the TOC, "talk to us", etc.).
-.marketing {
-  scroll-behavior: smooth;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .marketing {
-    scroll-behavior: auto;
+// The document root controls viewport scrolling, even when the body has the page class.
+@media (prefers-reduced-motion: no-preference) {
+  html:has(> body.marketing) {
+    scroll-behavior: smooth;
   }
 }
 
