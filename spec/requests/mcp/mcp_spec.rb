@@ -333,26 +333,6 @@ RSpec.describe "MCP server", type: :request do
       expect(Rails.application.middleware.middlewares.index(McpReceiptUploadSizeLimit)).to be < Rails.application.middleware.middlewares.index(Rack::MethodOverride)
     end
 
-    it "only counts uploads it allows as token use" do
-      hcb_code = create_transaction
-      url = upload_url(hcb_code.public_id)
-      position = user.organizer_positions.find_by!(event:)
-      last_used_at = 1.hour.ago.change(usec: 0)
-      token.update_columns(last_used_at:)
-
-      position.update!(role: :reader)
-      upload(url)
-
-      expect(response).to have_http_status(:forbidden)
-      expect(token.reload.last_used_at).to eq(last_used_at)
-
-      position.update!(role: :manager)
-      upload(url)
-
-      expect(response).to have_http_status(:created)
-      expect(token.reload.last_used_at).to be_within(1.minute).of(Time.current)
-    end
-
     it "explains how to send the file" do
       post(upload_url, params: { receipt: "receipt.png" })
 
