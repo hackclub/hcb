@@ -28,7 +28,9 @@ module McpService
       MCP::Server.new(
         name: "hcb",
         title: "HCB",
-        version: "1.0.0",
+        # Bump on every change clients can see (tools, arguments, results, instructions),
+        # so agents can tell the server changed. Major for a breaking change.
+        version: "2.0.0",
         website_url: Rails.application.routes.url_helpers.root_url,
         instructions: INSTRUCTIONS,
         tools: TOOLS,
