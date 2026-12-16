@@ -29,6 +29,7 @@ RSpec.describe AuthorizationCoexistence do
     def show? = false
   end
 
+
   describe ApplicationController, type: :controller do
     controller(ApplicationController) do
       # A page signed-out visitors can open, like the public pages.
@@ -79,11 +80,51 @@ RSpec.describe AuthorizationCoexistence do
       define_method(:unchecked) do
         head :ok
       end
+
+      define_method(:pundit_denied_and_rescued) do
+        authorize :thing, :show?, policy_class: pundit_denying
+        head :ok
+      rescue Authz::NotAuthorized
+        head :accepted
+      end
+
+      define_method(:action_policy_asked_only) do
+        allowed_to?(:show?, :thing, with: allowing)
+        head :ok
+      end
+
+      define_method(:action_policy_lookup_rescued) do
+        authorize! Event.new, to: :show?
+        head :ok
+      rescue ActionPolicy::NotFound
+        head :accepted
+      end
+
+      define_method(:action_policy_unknown_rule) do
+        authorize! :thing, to: :shwo?, with: allowing
+        head :ok
+      end
+
+      define_method(:action_policy_non_predicate_rule) do
+        authorize! :thing, to: :show, with: allowing
+        head :ok
+      end
+
+      define_method(:action_policy_denied_in_a_view) do
+        authorize! :thing, to: :show?, with: allowing
+        render inline: "<%= controller.authorize!(:thing, to: :show?, with: policy) %>", locals: { policy: denying }
+      end
+
+      define_method(:pundit_denied_in_a_view) do
+        authorize :thing, :show?, policy_class: pundit_allowing
+        render inline: "<%= raise Pundit::NotAuthorizedError %>"
+      end
     end
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup pundit_allowed action_policy_skipped pundit_skipped pundit_denied unchecked].each do |action|
+        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup pundit_allowed action_policy_skipped pundit_skipped unchecked
+           pundit_denied pundit_denied_and_rescued action_policy_asked_only action_policy_lookup_rescued action_policy_unknown_rule action_policy_non_predicate_rule action_policy_denied_in_a_view pundit_denied_in_a_view].each do |action|
           get action, to: "anonymous##{action}"
           post action, to: "anonymous##{action}"
         end
@@ -173,6 +214,53 @@ RSpec.describe AuthorizationCoexistence do
 
       expect { get :action_policy_lookup }.to raise_error(ActionPolicy::NotFound)
     end
+
+    describe "a Pundit denial a view raises" do
+      include_examples "a web denial", :pundit_denied_in_a_view
+    end
+
+    describe "an Action Policy denial a view raises" do
+      include_examples "a web denial", :action_policy_denied_in_a_view
+    end
+
+    it "counts a Pundit denial the action rescues as a check, as before" do
+      get :pundit_denied_and_rescued
+
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it "doesn't count asking allowed_to? as a check" do
+      expect { get :action_policy_asked_only }.to raise_error(Pundit::AuthorizationNotPerformedError)
+    end
+
+    it "doesn't count a rescued lookup failure as a check" do
+      hide_const("Authz::EventPolicy")
+
+      expect { get :action_policy_lookup_rescued }.to raise_error(Pundit::AuthorizationNotPerformedError)
+    end
+
+    it "never allows a misspelled rule" do
+      get :action_policy_unknown_rule
+
+      expect(response).to redirect_to(auth_users_path(return_to: "http://test.host/action_policy_unknown_rule", require_reload: true))
+    end
+
+    it "raises for a rule name without ?" do
+      expect { get :action_policy_non_predicate_rule }.to raise_error(ActionPolicy::NonPredicateRule)
+    end
+
+    it "passes the signed-in user to Action Policy" do
+      user = create(:user)
+      allow(controller).to receive(:current_user).and_return(user)
+
+      expect(controller.authorization_context).to eq(user:)
+    end
+
+    it "adds no action to a controller" do
+      plumbing = ActionPolicy::Controller.instance_methods.map(&:to_s) + AuthorizationCoexistence.instance_methods.map(&:to_s)
+
+      expect(EventsController.action_methods.to_a & plumbing).to be_empty
+    end
   end
 
   describe Api::V4::ApplicationController, type: :controller do
@@ -209,11 +297,29 @@ RSpec.describe AuthorizationCoexistence do
       define_method(:unchecked) do
         head :ok
       end
+
+      define_method(:pundit_skipped) do
+        skip_authorization
+        head :ok
+      end
+
+      define_method(:action_policy_skipped) do
+        skip_verify_authorized!
+        head :ok
+      end
+
+      define_method(:action_policy_lookup_rescued) do
+        authorize! Event.new, to: :show?
+        head :ok
+      rescue ActionPolicy::NotFound
+        head :accepted
+      end
     end
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup pundit_denied unchecked].each do |action|
+        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup unchecked
+           pundit_denied pundit_skipped action_policy_skipped action_policy_lookup_rescued].each do |action|
           get action, to: "api/v4/application##{action}"
         end
       end
@@ -265,6 +371,33 @@ RSpec.describe AuthorizationCoexistence do
 
     it "still requires a check" do
       expect { get :unchecked }.to raise_error(Pundit::AuthorizationNotPerformedError)
+    end
+
+    it "accepts Pundit's skip" do
+      get :pundit_skipped
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "accepts Action Policy's skip" do
+      get :action_policy_skipped
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "doesn't count a rescued lookup failure as a check" do
+      hide_const("Authz::EventPolicy")
+
+      expect { get :action_policy_lookup_rescued }.to raise_error(Pundit::AuthorizationNotPerformedError)
+    end
+
+    # Public methods of a controller are actions a route can reach. Rails
+    # leaves out those of ActionController::API itself, so Action Policy has to
+    # be included there, not in Api::V4::ApplicationController.
+    it "adds no action to a controller" do
+      plumbing = ActionPolicy::Controller.instance_methods.map(&:to_s) + AuthorizationCoexistence.instance_methods.map(&:to_s)
+
+      expect(Api::V4::EventsController.action_methods.to_a & plumbing).to be_empty
     end
   end
 end
