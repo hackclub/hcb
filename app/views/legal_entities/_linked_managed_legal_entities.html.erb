@@ -1,5 +1,7 @@
 <%# locals: (legal_entity:) %>
-<% linked = legal_entity.managed? ? [] : legal_entity.linked_managed_legal_entities.not_archived.includes(:managing_event).to_a %>
+<%# A business can have several owners, each paid through their own managed entities. Only list the ones
+    the viewer can open (the ones paying them, or any for staff), so co-owners don't see who pays each other. %>
+<% linked = legal_entity.managed? ? [] : legal_entity.linked_managed_legal_entities.not_archived.includes(:managing_event, :payees).select { |le| policy(le).show? } %>
 <% if linked.any? %>
   <% event_names = linked.map { |le| le.managing_event.name }.uniq %>
   <%= render "application/callout", type: "info", title: "Also used for payments from #{event_names.to_sentence}", class: "mb-4" do %>
@@ -12,8 +14,7 @@
     <ul class="mb-0">
       <% linked.each do |managed_le| %>
         <li>
-          <% label = "Payments from #{managed_le.managing_event.name}" %>
-          <%= policy(managed_le).show? ? link_to(label, legal_entity_path(managed_le)) : label %>
+          <%= link_to "Payments from #{managed_le.managing_event.name}", legal_entity_path(managed_le) %>
         </li>
       <% end %>
     </ul>

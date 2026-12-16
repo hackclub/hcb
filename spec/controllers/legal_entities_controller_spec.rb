@@ -31,6 +31,20 @@ RSpec.describe LegalEntitiesController do
       expect(response.body).to include(legal_entity_path(managed))
     end
 
+    it "doesn't show a co-owner of a business which organizations pay the other owners" do
+      co_owner = create(:user)
+      legal_entity.users << co_owner
+      other_event = create(:event, name: "Secret Hackathon")
+      co_owner_managed = create(:legal_entity, :business, managing_event: other_event)
+      create(:payee, event: other_event, legal_entity: co_owner_managed, email: co_owner.email)
+      co_owner_managed.link_tax_legal_entity!(legal_entity)
+
+      get :show, params: { id: legal_entity.hashid }
+
+      expect(response.body).not_to include("Secret Hackathon")
+      expect(response.body).not_to include(legal_entity_path(co_owner_managed))
+    end
+
     it "tells the recipient on the managed entity whose tax information its payments use" do
       get :show, params: { id: managed.hashid }
 
