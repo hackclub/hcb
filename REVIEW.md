@@ -8,9 +8,9 @@ Every automated or standard Pass/Fail review starts with a clear verdict:
 - **Passed (`✅ Passed Claude Review`):** Zero verified `P0` or `P1` blocking issues in the PR's changes. Non-blocking `P2`/`P3` notes may be listed without failing the PR.
 - **Failed (`❌ Failed Claude Review`):** One or more verified `P0` or `P1` blocking issues exist in the PR's changes.
 
-Two qualifiers keep a pass honest. Neither fails the PR, but both withhold the `passed claude review` label:
-- **Needs human verification:** a `P0`-class risk in code the PR changes that hinges on one named fact source code cannot prove (provider behavior, production config or data). List it with that fact and how to confirm it, instead of dropping it. List at most the 3 most severe, plus a count of any others.
-- **Partial coverage:** some changed files that people wrote (not generated files such as `db/schema.rb`, lockfiles, vendored assets, or binary files such as images) were not reviewed. Skimmed styles, specs and docs count as reviewed. Say which.
+Two qualifiers keep a pass honest. Neither fails the PR:
+- **Needs human verification** (withholds the `passed claude review` label): a `P0`-class risk in code the PR changes that hinges on one named fact source code cannot prove (provider behavior, production config or data). List it with that fact and how to confirm it, instead of dropping it. List at most the 3 most severe, plus a count of any others.
+- **Partial coverage** (the label is still applied; it means "ready for a human", not "fully read"): some changed files that people wrote (not generated files such as `db/schema.rb`, lockfiles, vendored assets, or binary files such as images) were not reviewed. Skimmed styles, specs and docs count as reviewed. Say which.
 
 PRs that change `REVIEW.md`, `.claude/`, `.github/`, `CLAUDE.md`, `AGENTS.md`, or `.mcp.json` are reviewed but never auto-labeled. The `passed claude review` label is **advisory**. It comes from model output and anyone with triage access can add it, so it must never be a required check or a substitute for a human reviewer.
 
