@@ -1,17 +1,11 @@
 # frozen_string_literal: true
 
-# The ways a donor can give to an organization, shared by the public "Other ways
-# to give" page and the downloadable "Ways to Give" PDF so the two never drift
-# apart. The only difference between them is that the PDF can include the
-# organization's bank details, which the organization sends to donors itself.
 module WaysToGiveHelper
-  # `label` is the short name for buttons and tabs, `title` the full heading.
   WayToGive = Data.define(:key, :icon, :label, :title, :body, :tint, :hex, :details, :items, :action, :help) do
     def initialize(details: [], items: [], action: nil, help: nil, **)
       super
     end
 
-    # Cards with copyable details or a call to action take the full row on the web page.
     def wide?
       details.any? || items.any? || action.present?
     end
@@ -27,31 +21,27 @@ module WaysToGiveHelper
     purple: ["bg-purple/10 text-purple", "#a633d6"],
   }.freeze
 
-  # Gifts HCB can take but sets up by hand. Donors ask the organization, and the
-  # organization brings in HCB's operations team. Donor-advised funds aren't here:
-  # donors recommend those grants themselves (see the :daf way below).
-  ARRANGED_GIFTS = [
-    "Stock",
-    "Crypto",
-    "Workplace giving (like Benevity)",
-    "Employer matching",
+  # Examples, not a complete list. Deed is left out: it often pays through PayPal, which HCB can't accept.
+  GIVING_PLATFORMS = [
+    "Fidelity Charitable",
+    "Schwab",
+    "Vanguard Charitable",
+    "Benevity",
+    "CyberGrants",
+    "YourCause",
   ].freeze
 
-  # Where donors mail checks. HCB deposits them to the organization named in the memo.
   CHECK_MAILING_ADDRESS = "The Hack Foundation, 8605 Santa Monica Blvd #86294, West Hollywood, CA 90069"
 
-  # The legal entity donors name on a donor-advised fund grant, and where they
-  # tell HCB to expect one.
   EIN = "81-2908499"
   HCB_EMAIL = "hcb@hackclub.com"
 
-  # HCB Help Center articles, linked from the donation page. There's none yet for
-  # stock or crypto, so those get the closest one, and none for donor-advised funds.
+  # HCB Help Center articles, linked from the donation page.
   HELP_ARTICLES = {
     bank_transfer: ["More about bank transfers", "https://help.hcb.hackclub.com/en/articles/15409993-what-is-my-account-and-routing-number-and-how-do-i-use-it"],
     check: ["More about checks", "https://help.hcb.hackclub.com/en/articles/15409994-how-do-i-receive-and-deposit-checks"],
     invoice: ["More about invoices", "https://help.hcb.hackclub.com/en/articles/15409995-what-are-invoices-and-how-do-i-send-one"],
-    arranged: ["More about employer matching", "https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work"],
+    daf: ["More about employer matching", "https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work"],
   }.freeze
 
   # HCB's standard fiscal sponsorship line (https://hcb.hackclub.com/branding).
@@ -118,26 +108,24 @@ module WaysToGiveHelper
                   body: "For companies and sponsors. Ask #{event.name} to send you an invoice, which can be paid by card, ACH, or wire.")
     end
 
-    # The grant goes to The Hack Foundation, not the organization, so the comment
-    # and the email are what tie it to the organization.
     ways << way(:daf, :orange,
                 icon: "purse",
-                label: "DAF",
-                title: "Donor-advised fund",
-                body: "Recommend a grant to The Hack Foundation, with #{event.name} in the additional comments. Please email the HCB Operations team so they know to expect it.",
-                details: [["Grant recipient", "The Hack Foundation"], ["EIN", EIN], ["Additional comments", reference], ["Email", HCB_EMAIL]])
+                label: "DAF & matching",
+                title: "Donor-advised funds and workplace giving",
+                body: "Give to The Hack Foundation, with #{event.name} in any additional comments. Please email the HCB Operations team so they know to expect it.",
+                items: GIVING_PLATFORMS,
+                details: [["Recipient", "The Hack Foundation"], ["EIN", EIN], ["Additional comments", reference], ["Email", HCB_EMAIL]])
 
     ways << way(:arranged, :purple,
                 icon: "briefcase",
-                label: "Stock & more",
-                title: "Stock, crypto, and more",
-                body: "Contact #{event.name}. They'll set it up with the HCB Operations team.",
-                items: ARRANGED_GIFTS)
+                label: "Stock & others",
+                title: "Stock, crypto, and others",
+                body: "Contact #{event.name}. They'll work with the HCB Operations team to set it up.")
 
     ways
   end
 
-  # Where donors reach the organization. Never an organizer's personal email.
+  # Never an organizer's personal email.
   def ways_to_give_contact(event)
     if event.donation_reply_to_email.present?
       mail_to(event.donation_reply_to_email)
@@ -153,9 +141,7 @@ module WaysToGiveHelper
                    .html_safe # rubocop:disable Rails/OutputSafety -- generated by RQRCode from our own URL
   end
 
-  # Bank details stay in the PDF either way. This only decides whether the
-  # organizer is warned first: an account number that can also send money is
-  # riskier to hand out than a deposit-only one.
+  # Warn before sharing an account number that can also send money.
   def ways_to_give_bank_details_warning?(event)
     account_number = event.column_account_number
     account_number.present? && !account_number.deposit_only?

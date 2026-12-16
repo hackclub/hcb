@@ -30,16 +30,19 @@ RSpec.describe "Ways to give", type: :request do
     end
   end
 
-  describe "donor-advised funds" do
-    it "sends the grant to The Hack Foundation, naming the organization, and asks donors to email HCB" do
+  describe "donor-advised funds and workplace giving" do
+    it "sends the gift to The Hack Foundation, naming the organization, and asks donors to email HCB" do
       get start_donation_donations_path(event)
 
-      expect(response.body).to include("Donor-advised fund")
-      expect(response.body).to include("Recommend a grant to The Hack Foundation")
+      expect(response.body).to include("Donor-advised funds and workplace giving")
+      expect(response.body).to include("Give to The Hack Foundation")
+      expect(response.body).to include("Fidelity Charitable")
+      expect(response.body).to include("CyberGrants")
       expect(response.body).to include("Additional comments")
       expect(response.body).to include("(##{event.id})")
       expect(response.body).to include("81-2908499")
-      expect(response.body).to include("Please email the HCB Operations team (hcb@hackclub.com)")
+      expect(response.body).to include("Please email the HCB Operations team")
+      expect(response.body).to include("hcb@hackclub.com")
     end
   end
 
@@ -79,6 +82,7 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.headers["Cache-Control"]).to include("no-store")
       expect(pdf_html.last).to include("111122223333")
       expect(pdf_html.last).to include("121145349")
+      expect(response.headers["Content-Disposition"]).to include('filename="CONFIDENTIAL Ways to Give to ')
     end
 
     it "leaves out bank details for readers" do
@@ -90,7 +94,9 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(pdf_html.last).to include("Ways to give to")
+      expect(pdf_html.last).to include("Powered by HCB")
       expect(pdf_html.last).not_to include("111122223333")
+      expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
     end
 
     it "is not available to people outside the organization" do

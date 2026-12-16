@@ -138,15 +138,15 @@ class DocumentsController < ApplicationController
   def ways_to_give
     authorize @event, policy_class: DocumentPolicy
 
-    # Bank details are only included for people who can already see the account number in HCB.
     @show_bank_details = @event.account_number.present? && policy(@event).account_number?
 
-    # It can carry bank details, so keep it out of shared and browser caches.
     response.headers["Cache-Control"] = "no-store"
 
     respond_to do |format|
       format.pdf do
-        render_pdf "Ways to Give to #{ActiveStorage::Filename.new(@event.name).sanitized}", template: "documents/ways_to_give", fit_to_one_page: true
+        filename = "Ways to Give to #{ActiveStorage::Filename.new(@event.name).sanitized}"
+        filename = "CONFIDENTIAL #{filename}" if @show_bank_details
+        render_pdf filename, template: "documents/ways_to_give", fit_to_one_page: true
       end
 
       # The thumbnail on the Documents tab never shows bank details.
