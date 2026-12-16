@@ -75,7 +75,7 @@ class LegalEntity
       end
 
       # See LegalEntity::PayoutMethod for the shared `create_transfer` contract.
-      def create_transfer(event, amount:, payment_for:, recipient_email:, user:, recipient_name:, memo:, purpose:, send_email_notification: false, **)
+      def create_transfer(event, amount:, payment_for:, recipient_email:, user:, recipient_name:, memo:, purpose:, send_email_notification: false, transaction_category_slug: nil, **)
         event.wires.build(
           address_line1:,
           address_line2:,
@@ -105,6 +105,7 @@ class LegalEntity
           user:,
           currency:,
           send_email_notification:,
+          transaction_category_slug:,
         )
       end
 

@@ -114,7 +114,7 @@ module Payroll
     end
 
     # Returns false if the invoice was already reviewed or the event can't cover it.
-    def approve(reviewed_by:)
+    def approve(reviewed_by:, transaction_category_slug:)
       with_lock do
         next false unless submitted?
         next false if MoneyService.convert_to_usd(amount_cents, currency) > event.balance_available_v2_cents
@@ -125,7 +125,8 @@ module Payroll
           amount_cents:,
           currency:,
           purpose: name,
-          classification: :general_services
+          classification: :general_services,
+          transaction_category_slug:
         ))
         mark_approved!(reviewed_by)
         true

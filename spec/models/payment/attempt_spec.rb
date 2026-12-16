@@ -267,6 +267,15 @@ RSpec.describe Payment::Attempt, type: :model do
         expect(attempt).to be_under_review
       end
 
+      it "gives the transfer's pending transaction the payment's category" do
+        payment.update!(transaction_category_slug: "software-subscriptions")
+
+        transfer = create_attempt.reload.payout
+
+        expect(transfer.transaction_category_slug).to eq("software-subscriptions")
+        expect(transfer.canonical_pending_transaction.category_mapping).to have_attributes(assignment_strategy: "manual", category: have_attributes(slug: "software-subscriptions"))
+      end
+
       it "copies the payment's receipts onto the transfer's ledger item once everything has committed" do
         ReceiptService::Create.new(
           receiptable: payment,
@@ -412,6 +421,7 @@ RSpec.describe Payment::Attempt, type: :model do
                            purpose: "Test purpose",
                            amount_cents: 10_000,
                            currency: "USD",
+                           transaction_category_slug: nil,
                            creator: double("creator"))
       allow(attempt).to receive_message_chain(:legal_entity, :default_payout_method).and_return(payout_method)
       allow(attempt).to receive(:payment).and_return(payment_dbl)
