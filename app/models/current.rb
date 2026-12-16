@@ -15,6 +15,10 @@ class Current < ActiveSupport::CurrentAttributes
   # Cache for Authz::Membership.role_at_least?, reset with each request and job
   attribute :role_at_least_cache
 
+  # Authz::AdminShortcut's shadow mode: the policy rule being compared, and
+  # the call sites already reported in this request or job
+  attribute :admin_shortcut_rule, :admin_shortcut_reported
+
   def user
     session&.user
   end

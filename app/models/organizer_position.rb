@@ -97,11 +97,12 @@ class OrganizerPosition < ApplicationRecord
     }
   end
 
+  # Admins pass every role through Authz::AdminShortcut until its flag is on.
   def self.role_at_least?(user, event, role)
     return false unless user.present? && event.present? && role.present?
-    return true if user.admin?
 
-    Authz::Membership.role_at_least?(user, event, role)
+    Authz::Membership.role_at_least?(user, event, role) ||
+      Authz::AdminShortcut.grants?(user, event:, role:) { user.admin? }
   end
 
   private
