@@ -142,6 +142,21 @@ jobs:
 
           git fetch --no-tags --quiet origin "$BASE_REF" "$HEAD_SHA"
           RANGE="origin/${BASE_REF}...${HEAD_SHA}"
+
+          # The Claude action skips itself (and the job still goes green) when the PR
+          # head's copy of this workflow differs from the default branch's. A PR that
+          # edits the workflow is expected to skip; a branch cut before the last
+          # workflow change is not, so fail loudly and say how to fix it.
+          WORKFLOW=.github/workflows/claude-review.yml
+          if ! git diff --quiet HEAD "$HEAD_SHA" -- "$WORKFLOW"; then
+            if git diff --quiet "$RANGE" -- "$WORKFLOW"; then
+              echo "::error::This branch has an older copy of $WORKFLOW than the default branch, so Claude cannot review it. Merge or rebase the default branch, then add the claude-review label."
+              exit 1
+            fi
+            echo "::notice::This PR changes $WORKFLOW, so Claude skips the automated review until it merges."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git diff --no-ext-diff --no-textconv --name-status "$RANGE" > "$RULES_DIR/changed-files.txt"
           git diff --no-ext-diff --no-textconv --stat=200 "$RANGE" > "$RULES_DIR/diffstat.txt"
           git diff --no-ext-diff --no-textconv "$RANGE" > "$RULES_DIR/pr.diff"
@@ -226,8 +241,10 @@ jobs:
             exit 0
           fi
 
-          # Hard invariants: any blocking or unverified-critical finding, partial
-          # coverage, or a change to the review rules themselves withholds the label.
+          # Hard invariants: any blocking or unverified-critical finding, or a change
+          # to the review rules themselves withholds the label. Partial coverage does
+          # not: the label tells a human the PR is ready for them, and the comment
+          # lists what Claude did not read.
           RAW_VERDICT=$(echo "$REVIEW_JSON" | jq -r '.verdict')
           BLOCKING_COUNT=$(echo "$REVIEW_JSON" | jq '.blocking_findings | length')
           UNVERIFIED_COUNT=$(echo "$REVIEW_JSON" | jq '.needs_human_verification | length')
@@ -240,7 +257,7 @@ jobs:
             2>/dev/null || true
 
           if [ "$RAW_VERDICT" = "passed" ] && [ "$BLOCKING_COUNT" -eq 0 ] && [ "$UNVERIFIED_COUNT" -eq 0 ] \
-            && [ "$COVERAGE_COMPLETE" = "true" ] && [ "$RULES_CHANGED" != "true" ]; then
+            && [ "$RULES_CHANGED" != "true" ]; then
             gh pr edit "$PR_NUMBER" --add-label "passed claude review"
             # Close the window between the check above and the add.
             AFTER_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
@@ -253,8 +270,8 @@ jobs:
           fi
 
       - name: Fail if Claude returned no structured verdict
-        # `conclusion` is only set after Claude actually ran, so the action's own
-        # early exits (e.g. the workflow file differs from main) do not fail the job.
+        # `conclusion` is only set after Claude actually ran. A stale copy of this
+        # workflow, the action's usual early exit, already fails the prompt step.
         if: steps.pr.outputs.skip != 'true' && steps.build_prompt.outputs.skip != 'true' && steps.review.outputs.conclusion == 'success' && steps.review.outputs.structured_output == ''
         run: |
           echo "::error::Claude review finished without structured_output; label was not updated."
