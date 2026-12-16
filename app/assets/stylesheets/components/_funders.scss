@@ -164,20 +164,18 @@
   }
 }
 
-.funder-guide .funder-story {
-  &__label {
-    display: block;
-    letter-spacing: -0.018em;
-    line-height: 1.6;
+.funder-guide #projects .funder-story {
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--quiet);
+  border-radius: 12px;
+  p:first-child {
     color: var(--accent);
     font-size: var(--small);
     font-weight: 600;
-    margin-bottom: 12px;
   }
-
   h3 {
-    font-size: var(--lead);
-    margin: 28px 0 8px;
+    margin: 12px 0;
+    font-size: clamp(1.25rem, 3vw, 1.625rem);
   }
 }
 

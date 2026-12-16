@@ -77,7 +77,6 @@
     <nav aria-label="On this page" class="ais-index" data-controller="guide-index" data-action="scroll@window->guide-index#update resize@window->guide-index#update hashchange@window->guide-index#revealAnswer">
       <a href="#how-it-works">Making a grant</a>
       <a href="#projects">What you can fund</a>
-      <a href="#argosy">Argosy case study</a>
       <a href="#reporting">Tracking spending</a>
       <a href="#comparison">Giving options</a>
       <a href="#foundation">The foundation</a>
@@ -110,6 +109,12 @@
         <h2>What you can fund</h2>
         <p>You can back established nonprofits and teams that haven’t formed one yet. Explore a few projects that have used HCB.</p>
         <%= render "marketing/funder_projects", recipients: funder_recipients(show_public_grids: @show_public_grids) %>
+        <aside class="funder-story" aria-labelledby="argosy">
+          <p>Case study · Argosy Foundation</p>
+          <h3 id="argosy">One program, 500+ robotics teams</h3>
+          <p>The <a href="https://www.argosyfnd.org" target="_blank" rel="noopener">Argosy Foundation</a>, founded by John Abele (co-founder of Boston Scientific), set out to fund FIRST Robotics teams nationwide. Today, thanks to HCB's financial infrastructure, more than 500 teams receive funding every year through a single, transparent grantmaking program.</p>
+          <p>Beyond handling grant distribution, administration, and compliance, HCB gives the Argosy Foundation something a year-end report never could: a real-time, grant-by-grant view of where their funding goes and the impact it's creating, with less overhead, not more.</p>
+        </aside>
         <% if @show_testimonials %>
           <h3>Funders on HCB</h3>
           <blockquote>
@@ -117,35 +122,6 @@
             <footer>Mitchell Hashimoto, creator of Ghostty and co-founder of HashiCorp</footer>
           </blockquote>
         <% end %>
-      </section>
-
-      <section id="argosy" class="funder-story" aria-labelledby="argosy-title">
-        <h2 id="argosy-title">
-          <span class="funder-story__label">Case study · Argosy Foundation</span>
-          How Argosy funds more than 500 robotics teams a year
-        </h2>
-        <p>In 2024, West High School in Knoxville, Tennessee, entered the FIRST Robotics Competition for the first time. Before students could bring a second robot to the field, the team had to find the money for another season.</p>
-
-        <p>In September 2024, HCB wrote to West High with news of a $5,000 award from the <a href="https://www.argosyfnd.org">Argosy Foundation</a>. An HCB team member offered to walk them through accessing the money on a half-hour call.</p>
-
-        <p>Argosy’s Hardship and Rookie Team Grants help FIRST Robotics Competition teams that might otherwise sit out a season. One team may need to pay its registration fee. Another may have a working robot and no way to get it to the competition. Across hundreds of teams, how do you give each one room to make those decisions and still account for every grant?</p>
-
-        <h3>What the award meant for West High</h3>
-        <p>In November, the Knox County Board of Education approved the grant. Under <a href="https://public.destinyhosted.com/knoxdocs/2024/AGN/20241106_4833/16668_1-Argosy_Foundation.pdf">West High’s agreement</a>, The Hack Foundation served as fiscal sponsor for the award. HCB kept the $5,000 separate from other teams’ funds. The team chose how to spend it within the grant terms and agreed to document each expense with a receipt or invoice.</p>
-
-        <p>The grant covered any team expense. If a local sponsor picked up the registration fee, for example, the team could put the award toward replacement parts or travel instead.</p>
-
-        <h3>Different teams, different grant terms</h3>
-        <p>Argosy also uses HCB for awards with a narrower purpose. In the 2025–26 season, its <a href="https://www.firstinspires.org/programs/team-grant-opportunities">FTC SIM rookie grant</a> gave new FIRST Tech Challenge teams $1,000 each to spend on registration and FIRST products. Travel fell outside that grant’s terms.</p>
-
-        <p>For the following season, <a href="https://cafirst.org/grants/">FIRST California</a> offered new FIRST Robotics Competition teams $3,000 each from Argosy. Like West High, those teams could decide whether registration, parts, travel, or another team expense came first.</p>
-
-        <h3>What Argosy can see during the season</h3>
-        <p>Each team has its own ledger on HCB. Argosy can follow a grant from the day it arrives, see how much the team has left, and open a purchase to check the receipt. If a team still has its full balance as competition day approaches, that’s a chance to ask whether it needs help putting the money to use.</p>
-
-        <p>The reporting form in West High’s agreement asked the team to describe how it spent the grant in a single response. With the dates, amounts, and receipts already together, the team could use its report to explain what those purchases made possible.</p>
-
-        <p>By spring, West High was back on the field. Competing as <a href="https://frc-events.firstinspires.org/2025/team/9668">Team 9668, West Robotics</a>, the students played ten qualifying matches at the Miami Valley Regional in March 2025. A week later they played ten more at the Smoky Mountains Regional.</p>
       </section>
 
       <section id="reporting">
