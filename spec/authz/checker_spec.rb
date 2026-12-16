@@ -3,15 +3,21 @@
 require "rails_helper"
 
 RSpec.describe Authz::Checker do
-  allowing = Class.new(ApplicationPolicy) do
-    def show? = true
-    def with_api? = user.present? && api.present?
+  # Fresh classes per example: stub_const names an anonymous class for good the
+  # first time, and strict Api::V3 lookups check that name.
+  let(:allowing) do
+    Class.new(ApplicationPolicy) do
+      def show? = true
+      def with_api? = user.present? && api.present?
 
-    relation_scope { it.where(id: user.id) }
+      relation_scope { it.where(id: user.id) }
+    end
   end
 
-  denying = Class.new(ApplicationPolicy) do
-    def show? = false
+  let(:denying) do
+    Class.new(ApplicationPolicy) do
+      def show? = false
+    end
   end
 
   let(:user) { create(:user) }
@@ -33,7 +39,7 @@ RSpec.describe Authz::Checker do
   end
 
   it "finds the record's top-level policy" do
-    stub_const("EventPolicy", Class.new(allowing))
+    stub_const("EventPolicy", allowing)
     expect(Authz.for(nil).allowed_to?(:show?, Event.new)).to be(true)
 
     hide_const("EventPolicy")
@@ -41,14 +47,14 @@ RSpec.describe Authz::Checker do
   end
 
   it "looks in Api::V3 when given it" do
-    stub_const("EventPolicy", Class.new(denying))
-    stub_const("Api::V3::EventPolicy", Class.new(allowing))
+    stub_const("EventPolicy", denying)
+    stub_const("Api::V3::EventPolicy", allowing)
 
     expect(Authz.for(nil).allowed_to?(:show?, Event.new, namespace: Api::V3)).to be(true)
   end
 
   it "scopes a relation with the policy's scope" do
-    stub_const("UserPolicy", Class.new(allowing))
+    stub_const("UserPolicy", allowing)
     create(:user)
 
     expect(Authz.for(user).authorized_scope(User.all)).to contain_exactly(user)
