@@ -60,28 +60,44 @@ RSpec.describe OrganizerPosition::Spending::ControlPolicy, type: :policy do
   describe "a member can't lift their own control" do
     own = ->(event, user) { OrganizerPosition::Spending::Control.new(organizer_position: OrganizerPosition.find_by!(event:, user:)) }
 
-    rule_matrix :destroy?, record: own, personas: %i[reader member], web: [], v4: []
-    rule_matrix :create?, record: own, personas: %i[reader member], web: [], v4: []
+    describe "destroy?" do
+      rule_matrix :destroy?, record: own, personas: %i[reader member], web: [], v4: []
+    end
+    describe "create?" do
+      rule_matrix :create?, record: own, personas: %i[reader member], web: [], v4: []
+    end
   end
 
   # v4 needs the matching admin scope, and ignores "pretend not to be admin".
   describe "with an admin:read token" do
-    rule_matrix :index?, record: control_on.call(:member), v4_scopes: "read write admin:read",
-                         v4: managers + %i[auditor admin admin_pretending]
-    rule_matrix :create?, record: control_on.call(:member), v4_scopes: "read write admin:read",
-                          v4: managers
-    rule_matrix :destroy?, record: control_on.call(:member), v4_scopes: "read write admin:read",
-                           v4: managers
+    describe "index?" do
+      rule_matrix :index?, record: control_on.call(:member), v4_scopes: "read write admin:read",
+                           v4: managers + %i[auditor admin admin_pretending]
+    end
+    describe "create?" do
+      rule_matrix :create?, record: control_on.call(:member), v4_scopes: "read write admin:read",
+                            v4: managers
+    end
+    describe "destroy?" do
+      rule_matrix :destroy?, record: control_on.call(:member), v4_scopes: "read write admin:read",
+                             v4: managers
+    end
   end
 
   describe "with an admin:write token" do
-    rule_matrix :create?, record: control_on.call(:manager), v4_scopes: "read write admin:write",
-                          v4: %i[admin admin_pretending]
-    rule_matrix :destroy?, record: control_on.call(:member), v4_scopes: "read write admin:write",
-                           v4: managers + %i[admin admin_pretending]
+    describe "create?" do
+      rule_matrix :create?, record: control_on.call(:manager), v4_scopes: "read write admin:write",
+                            v4: %i[admin admin_pretending]
+    end
+    describe "destroy?" do
+      rule_matrix :destroy?, record: control_on.call(:member), v4_scopes: "read write admin:write",
+                             v4: managers + %i[admin admin_pretending]
+    end
     # index? asks staff for admin:read, but admins also pass manager?, which takes admin:write.
-    rule_matrix :index?, record: control_on.call(:member), v4_scopes: "read write admin:write",
-                         v4: managers + %i[admin admin_pretending]
+    describe "index?" do
+      rule_matrix :index?, record: control_on.call(:member), v4_scopes: "read write admin:write",
+                           v4: managers + %i[admin admin_pretending]
+    end
   end
 
   # Signed out, nobody's control is "your own", even one whose position has no user.
