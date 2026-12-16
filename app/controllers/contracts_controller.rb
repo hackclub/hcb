@@ -4,7 +4,7 @@ class ContractsController < ApplicationController
   before_action :set_contract
 
   def void
-    authorize @contract, policy_class: ContractPolicy
+    authorize! @contract, with: Authz::ContractPolicy
 
     @contract.mark_voided!
     flash[:success] = "Contract voided."
@@ -12,7 +12,7 @@ class ContractsController < ApplicationController
   end
 
   def reissue
-    authorize @contract, policy_class: ContractPolicy
+    authorize! @contract, with: Authz::ContractPolicy
 
     reissue_messages = reissue_messages_params
 
