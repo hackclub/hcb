@@ -9,8 +9,9 @@ class TransactionCategoryService
   # RawColumnTransaction#memo), like "GUSTO NET 123456", where the number
   # changes from payroll to payroll, so it's matched with the digits taken out.
   # The codes are in Gusto's glossary at
-  # https://support.gusto.com/article/106622315100000. Ones not listed here,
-  # like ICD (international contractors), are left uncategorized.
+  # https://support.gusto.com/article/106622315100000. These are left
+  # uncategorized: ICD (international contractor pay), ACCTVERIFY (bank account
+  # verification test deposits) and INV (payroll fee invoice refunds).
   GUSTO_CATEGORY_SLUGS = {
     "GUSTO NET"         => "payroll-payroll-taxes",
     "GUSTO PAYROLL NET" => "payroll-payroll-taxes",
