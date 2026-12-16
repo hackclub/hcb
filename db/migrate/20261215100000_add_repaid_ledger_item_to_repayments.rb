@@ -2,8 +2,9 @@
 
 # Each repayment will repay exactly one transaction, so its one allocation is
 # moving onto the repayment itself. This adds the columns, nullable so the
-# previous release can keep inserting repayments without them. Its follow-up
-# backfills them; a later release makes them required and drops
+# previous release can keep inserting repayments without them.
+# Maintenance::BackfillRepaymentRepaidLedgerItemsTask fills them in once this
+# release is deployed; a later release makes them required and drops
 # repayment_allocations.
 # rubocop:disable Rails/BulkChangeTable -- each statement commits on its own (see disable_ddl_transaction!), and strong_migrations can't check inside change_table
 class AddRepaidLedgerItemToRepayments < ActiveRecord::Migration[8.1]

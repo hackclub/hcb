@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require "rails_helper"
-require Rails.root.join("db/migrate/20261215120000_backfill_repayments_made_during_rollout")
+require Rails.root.join("db/migrate/20261215120000_require_repayments_backfilled")
 
-RSpec.describe BackfillRepaymentsMadeDuringRollout do
+RSpec.describe RequireRepaymentsBackfilled do
   let(:connection) { ActiveRecord::Base.connection }
 
   around do |example|
@@ -39,30 +39,22 @@ RSpec.describe BackfillRepaymentsMadeDuringRollout do
     connection.schema_cache.clear!
   end
 
-  it "fills in repayments the previous release left blank, and only those" do
+  it "stops the deploy while a repayment hasn't been backfilled" do
     connection.execute <<~SQL
-      INSERT INTO repayments (id, disbursement_id, ledger_item_id, amount_cents, previous_categories, created_at, updated_at)
-      VALUES (31, 11, NULL, NULL, '{}', now(), now()),
-             (32, 12, 22, 2345, '{"applied_slug":"venue"}', now(), now());
-      INSERT INTO repayment_allocations (repayment_id, ledger_item_id, amount_cents, previous_categories, created_at, updated_at)
-      VALUES (31, 21, 10000, '{"applied_slug":"food-fun"}', now(), now()),
-             (32, 22, 2345, '{"applied_slug":"venue"}', now(), now());
+      INSERT INTO repayments (id, disbursement_id, ledger_item_id, amount_cents, created_at, updated_at)
+      VALUES (31, 11, NULL, NULL, now(), now()), (32, 12, 22, 2345, now(), now());
     SQL
 
-    described_class.new.migrate(:up)
-
-    rows = connection.select_rows("SELECT id, ledger_item_id, amount_cents, previous_categories::text FROM repayments ORDER BY id")
-    expect(rows).to eq([[31, 21, 10000, '{"applied_slug": "food-fun"}'], [32, 22, 2345, '{"applied_slug": "venue"}']])
+    expect { described_class.new.migrate(:up) }.to raise_error(/1 repayments have no repaid transaction yet/)
   end
 
-  it "refuses to run while a blank repayment repays more than one transaction" do
+  it "passes once every repayment is backfilled" do
     connection.execute <<~SQL
-      INSERT INTO repayments (id, disbursement_id, created_at, updated_at) VALUES (31, 11, now(), now());
-      INSERT INTO repayment_allocations (repayment_id, ledger_item_id, amount_cents, created_at, updated_at)
-      VALUES (31, 21, 100, now(), now()), (31, 22, 100, now(), now());
+      INSERT INTO repayments (id, disbursement_id, ledger_item_id, amount_cents, created_at, updated_at)
+      VALUES (32, 12, 22, 2345, now(), now());
     SQL
 
-    expect { described_class.new.migrate(:up) }.to raise_error(/1 repayments don't repay exactly one transaction/)
+    expect { described_class.new.migrate(:up) }.not_to raise_error
   end
 
   it "gives repayments this release made an allocation when rolled back" do
