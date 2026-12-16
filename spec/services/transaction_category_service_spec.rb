@@ -278,6 +278,8 @@ RSpec.describe TransactionCategoryService do
       "GUSTO TAX 123456"         => "payroll-payroll-taxes",
       "GUSTO PAYROLL TAX 123456" => "payroll-payroll-taxes",
       "GUSTO PAYROLL TLR 123456" => "payroll-payroll-taxes",
+      "GUSTO PAYROLL PAR 123456" => "payroll-payroll-taxes",
+      "GUSTO REM 123456"         => "payroll-payroll-taxes",
       "GUSTO IRD 123456"         => "payroll-payroll-taxes",
       "GUSTO PAYROLL IRD 123456" => "payroll-payroll-taxes",
       "GUSTO IED 123456"         => "payroll-payroll-taxes",
@@ -304,7 +306,7 @@ RSpec.describe TransactionCategoryService do
     end
 
     it "leaves Gusto codes that aren't listed uncategorized" do
-      ct = column_transaction("GUSTO REM 123456")
+      ct = column_transaction("GUSTO ICD 123456")
 
       described_class.new(model: ct).sync_from_gusto!
 

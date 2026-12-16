@@ -10,14 +10,15 @@ class TransactionCategoryService
   # changes from payroll to payroll, so it's matched with the digits taken out.
   # The codes are in Gusto's glossary at
   # https://support.gusto.com/article/106622315100000. Ones not listed here,
-  # like REM (reimbursements) and ICD (international contractors), are left
-  # uncategorized.
+  # like ICD (international contractors), are left uncategorized.
   GUSTO_CATEGORY_SLUGS = {
     "GUSTO NET"         => "payroll-payroll-taxes",
     "GUSTO PAYROLL NET" => "payroll-payroll-taxes",
     "GUSTO TAX"         => "payroll-payroll-taxes",
     "GUSTO PAYROLL TAX" => "payroll-payroll-taxes",
     "GUSTO PAYROLL TLR" => "payroll-payroll-taxes",
+    "GUSTO PAYROLL PAR" => "payroll-payroll-taxes",
+    "GUSTO REM"         => "payroll-payroll-taxes",
     "GUSTO IRD"         => "payroll-payroll-taxes",
     "GUSTO PAYROLL IRD" => "payroll-payroll-taxes",
     "GUSTO IED"         => "payroll-payroll-taxes",

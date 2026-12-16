@@ -9,7 +9,7 @@ RSpec.describe Maintenance::BackfillGustoCategoriesTask do
 
   it "collects uncategorized Gusto transactions from Column" do
     uncategorized = column_transaction("GUSTO NET 123456")
-    unlisted_code = column_transaction("GUSTO REM 123456")
+    unlisted_code = column_transaction("GUSTO ICD 123456")
     categorized = column_transaction("GUSTO TAX 123456", category_slug: "rent")
     not_gusto = column_transaction("PAYMENT TO GUSTO")
     not_column = create(:canonical_transaction, memo: "GUSTO NET 123456")
