@@ -192,7 +192,7 @@ RSpec.describe Reimbursement::ReportsController do
       expect(with_four).to eq(with_one)
     end
 
-    # Authz::ReceiptPolicy#destroy? doesn't know a report is locked (its unlocked? reads
+    # ReceiptPolicy#destroy? doesn't know a report is locked (its unlocked? reads
     # a `locked` the expense never defines), so the view has to hide the button
     it "shows a locked report's receipts without a delete button" do
       creator = create(:user)

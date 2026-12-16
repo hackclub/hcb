@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::Column::AccountNumberPolicy, type: :policy do
+RSpec.describe Column::AccountNumberPolicy, type: :policy do
   describe "#create?" do
     let(:event) { create(:event) }
     let(:user) { create(:user) }

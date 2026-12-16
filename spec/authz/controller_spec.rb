@@ -2,13 +2,13 @@
 
 require "rails_helper"
 
-# Authz policies as controllers reach them: who the policy sees, which token
+# Policies as controllers reach them: who the policy sees, which token
 # scopes count, and what a request remembers between checks.
-RSpec.describe "Authz policies in controllers" do
+RSpec.describe "Policies in controllers" do
   include SessionSupport
 
-  policy = Class.new(Authz::ApplicationPolicy) do
-    def self.name = "Authz::TestPolicy"
+  policy = Class.new(ApplicationPolicy) do
+    def self.name = "TestPolicy"
 
     def staff_read? = staff?(:read)
     def staff_write? = staff?(:write)

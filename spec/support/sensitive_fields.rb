@@ -18,7 +18,7 @@ module SensitiveFields
 
   def self.guard(model, *fields, visible_if:)
     rule = visible_if
-    policy = ActionPolicy.lookup(model, namespace: Authz, strict_namespace: true)
+    policy = ActionPolicy.lookup(model)
 
     # Every check reaches the rule through apply_r: allowed_to? and
     # authorize!. Keep the answer for this request.

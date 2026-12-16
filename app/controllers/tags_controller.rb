@@ -6,7 +6,7 @@ class TagsController < ApplicationController
   before_action :set_event
 
   def create
-    authorize! @event, with: Authz::TagPolicy
+    authorize! @event, with: TagPolicy
 
     label = params[:label].strip
     tag = Tag.where(label: label, event: @event).first_or_initialize(color: params[:color], emoji: params[:emoji])

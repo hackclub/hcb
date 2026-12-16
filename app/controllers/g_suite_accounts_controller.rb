@@ -20,7 +20,7 @@ class GSuiteAccountsController < ApplicationController
     @g_suite = GSuite.find(params[:g_suite_id])
     @event = @g_suite.event
 
-    authorize! @g_suite, with: Authz::GSuiteAccountPolicy
+    authorize! @g_suite, with: GSuiteAccountPolicy
 
     begin
       GSuiteAccountService::Create.new(

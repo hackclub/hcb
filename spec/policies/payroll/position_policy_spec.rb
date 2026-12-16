@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::Payroll::PositionPolicy, type: :policy do
+RSpec.describe Payroll::PositionPolicy, type: :policy do
   let(:user) { create(:user) }
   let(:event) { create(:event, organizers: [user]) }
   let(:payee) { create(:payee, event:) }

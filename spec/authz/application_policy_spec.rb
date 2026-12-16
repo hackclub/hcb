@@ -2,10 +2,10 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::ApplicationPolicy do
+RSpec.describe ApplicationPolicy do
   def policy_class(&block)
     Class.new(described_class) do
-      def self.name = "Authz::TestPolicy"
+      def self.name = "TestPolicy"
       class_eval(&block) if block
     end
   end
@@ -54,7 +54,7 @@ RSpec.describe Authz::ApplicationPolicy do
 
       expect(policy.apply(:show?)).to be(false)
       expect(policy.apply(:outer?)).to be(false)
-      expect(policy.apply_r(:outer?).reasons.details).to include("authz/test": [:show?])
+      expect(policy.apply_r(:outer?).reasons.details).to include(test: [:show?])
     end
 
     it "uses new? and edit? when the policy defines them" do
@@ -81,32 +81,30 @@ RSpec.describe Authz::ApplicationPolicy do
       expect(klass.new(nil, user: nil).apply_scope(Event.all, type: :active_record_relation).to_sql).to include('"events"."id" = 0')
     end
 
-    it "looks up policies for other records in Authz only" do
+    it "looks up policies for other records" do
       asks_about_event = policy_class { def show? = allowed_to?(:show?, record.event) }
       policy = asks_about_event.new(build(:organizer_position), user: nil)
 
-      hide_const("Authz::EventPolicy")
+      hide_const("EventPolicy")
       expect { policy.apply(:show?) }.to raise_error(ActionPolicy::NotFound)
 
-      stub_const("Authz::EventPolicy", Class.new(described_class) { def show? = true })
+      stub_const("EventPolicy", Class.new(described_class) { def show? = true })
       expect(policy.apply(:show?)).to be(true)
     end
   end
 
   describe "looking up other policies" do
-    it "never falls back to a policy outside Authz for a namespaced model" do
-      stub_const("AuthzLookup::Widget", Class.new(ApplicationRecord) { self.table_name = "users" })
-      stub_const("AuthzLookup::WidgetPolicy", Class.new(described_class))
-      policy = policy_class.new(nil, user: nil)
+    it "uses top-level policies, not ones in its own namespace" do
+      stub_const("Narrow::OuterPolicy", policy_class { def show? = allowed_to?(:show?, Event.new) })
+      stub_const("Narrow::EventPolicy", Class.new(described_class) { def show? = false })
+      stub_const("EventPolicy", Class.new(described_class) { def show? = true })
 
-      [AuthzLookup::Widget.new, AuthzLookup::Widget, AuthzLookup::Widget.all, :"authz_lookup/widget"].each do |target|
-        expect { policy.policy_for(record: target) }.to raise_error(ActionPolicy::NotFound)
-      end
+      expect(Narrow::OuterPolicy.new(nil, user: nil).apply(:show?)).to be(true)
     end
 
     it "hands the user and the token on to the other policy" do
       asks_about_event = policy_class { def show? = allowed_to?(:update?, record.event) }
-      stub_const("Authz::EventPolicy", Class.new(described_class) { def update? = staff?(:write) })
+      stub_const("EventPolicy", Class.new(described_class) { def update? = staff?(:write) })
       admin = create(:user, :make_admin)
       position = build(:organizer_position)
       api = ->(scopes) { Authz::ApiAccess.new(token: create(:api_token, user: admin, scopes:), resource: nil) }

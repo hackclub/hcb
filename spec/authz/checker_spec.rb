@@ -3,14 +3,14 @@
 require "rails_helper"
 
 RSpec.describe Authz::Checker do
-  allowing = Class.new(Authz::ApplicationPolicy) do
+  allowing = Class.new(ApplicationPolicy) do
     def show? = true
     def with_api? = user.present? && api.present?
 
     relation_scope { it.where(id: user.id) }
   end
 
-  denying = Class.new(Authz::ApplicationPolicy) do
+  denying = Class.new(ApplicationPolicy) do
     def show? = false
   end
 
@@ -32,23 +32,23 @@ RSpec.describe Authz::Checker do
       .to raise_error(Authz::NotAuthorized)
   end
 
-  it "finds the record's policy in Authz" do
-    stub_const("Authz::EventPolicy", allowing)
+  it "finds the record's top-level policy" do
+    stub_const("EventPolicy", allowing)
     expect(Authz.for(nil).allowed_to?(:show?, Event.new)).to be(true)
 
-    hide_const("Authz::EventPolicy")
+    hide_const("EventPolicy")
     expect { Authz.for(nil).allowed_to?(:show?, Event.new) }.to raise_error(ActionPolicy::NotFound)
   end
 
-  it "looks in a namespace inside Authz when given one" do
-    stub_const("Authz::EventPolicy", denying)
-    stub_const("Authz::Api::EventPolicy", allowing)
+  it "looks in Api::V3 when given it" do
+    stub_const("EventPolicy", denying)
+    stub_const("Api::V3::EventPolicy", allowing)
 
-    expect(Authz.for(nil).allowed_to?(:show?, Event.new, namespace: Authz::Api)).to be(true)
+    expect(Authz.for(nil).allowed_to?(:show?, Event.new, namespace: Api::V3)).to be(true)
   end
 
   it "scopes a relation with the policy's scope" do
-    stub_const("Authz::UserPolicy", allowing)
+    stub_const("UserPolicy", allowing)
     create(:user)
 
     expect(Authz.for(user).authorized_scope(User.all)).to contain_exactly(user)

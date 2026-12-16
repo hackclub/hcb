@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::Ledger::ItemPolicy, type: :policy do
+RSpec.describe Ledger::ItemPolicy, type: :policy do
   let(:event) { create(:event) }
   let(:item) { create(:ledger_item) }
   let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }

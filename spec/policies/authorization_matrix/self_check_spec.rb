@@ -3,21 +3,19 @@
 require "rails_helper"
 
 # A policy whose answers are known, to check rule_matrix itself.
-module Authz
-  class MatrixSelfCheckPolicy < Authz::ApplicationPolicy
-    alias_rule :peek?, to: :show?
+class MatrixSelfCheckPolicy < ApplicationPolicy
+  alias_rule :peek?, to: :show?
 
-    def show? = staff?(:read) || reader?
-    def destroy? = staff?(:write)
+  def show? = staff?(:read) || reader?
+  def destroy? = staff?(:write)
 
-    private
+  private
 
-    def membership_event = record
+  def membership_event = record
 
-  end
 end
 
-RSpec.describe Authz::MatrixSelfCheckPolicy, type: :policy do
+RSpec.describe MatrixSelfCheckPolicy, type: :policy do
   org_members = %i[reader member manager parent_reader parent_member parent_manager]
   staff = %i[auditor admin admin_pretending]
 

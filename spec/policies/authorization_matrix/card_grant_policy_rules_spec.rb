@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Who can see, spend from and manage a card grant. create? is in
 # card_grant_policy_spec.rb.
-RSpec.describe Authz::CardGrantPolicy, type: :policy do
+RSpec.describe CardGrantPolicy, type: :policy do
   staff_and_org = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   org = %i[reader member manager parent_reader parent_member parent_manager]
   managers = %i[manager parent_manager]

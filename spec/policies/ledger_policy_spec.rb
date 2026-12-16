@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::LedgerPolicy, type: :policy do
+RSpec.describe LedgerPolicy, type: :policy do
   describe "#show?" do
     let(:event) { create(:event) }
     let(:ledger) { event.ledger }

@@ -112,7 +112,7 @@ module Api
 
       def mark_no_receipt
         @hcb_code = HcbCode.find_by_public_id!(params[:id])
-        authorize! @hcb_code, to: :mark_no_or_lost?, with: Authz::ReceiptablePolicy
+        authorize! @hcb_code, to: :mark_no_or_lost?, with: ReceiptablePolicy
 
         @hcb_code.no_or_lost_receipt!
         render json: { message: "Transaction marked as no/lost receipt" }, status: :ok

@@ -8,7 +8,7 @@ class Event
     before_action :set_metadata, only: [:create, :update]
 
     def create
-      authorize! @affiliable, with: Authz::Event::AffiliationPolicy
+      authorize! @affiliable, with: Event::AffiliationPolicy
 
       affiliation = Event::Affiliation.new(
         {

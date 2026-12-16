@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::ReceiptablePolicy, type: :policy do
+RSpec.describe ReceiptablePolicy, type: :policy do
   describe "#upload?" do
     context "when the record is a Ledger::Item" do
       let(:ledger_item) { create(:ledger_item, :with_primary_ledger) }
@@ -34,7 +34,7 @@ RSpec.describe Authz::ReceiptablePolicy, type: :policy do
       let(:charge) do
         charge = create_settled_card_charge(user:, settled_at: 3.days.ago)
         # The Stripe payload the factory builds names the cardholder by database
-        # id; Authz::HcbCodePolicy#user_made_purchase? resolves them by Stripe id.
+        # id; HcbCodePolicy#user_made_purchase? resolves them by Stripe id.
         raw_stripe_transaction = charge.hcb_code.ct.transaction_source
         raw_stripe_transaction.update!(stripe_transaction: raw_stripe_transaction.stripe_transaction.merge("cardholder" => user.stripe_cardholder.stripe_id))
         charge.reload

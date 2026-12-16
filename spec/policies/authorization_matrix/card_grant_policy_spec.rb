@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # A card grant is checked against its org and against who sent it.
-RSpec.describe Authz::CardGrantPolicy, type: :policy do
+RSpec.describe CardGrantPolicy, type: :policy do
   with_card_grants = -> { authz_org(plan_type: Event::Plan::Internal) }
   managers = %i[manager parent_manager]
 

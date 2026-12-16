@@ -29,7 +29,7 @@ module McpService
           hcb_code = nil
           if transaction_id.present?
             hcb_code = find_transaction!(transaction_id)
-            context.authorize!(hcb_code, :upload?, with: Authz::ReceiptablePolicy)
+            context.authorize!(hcb_code, :upload?, with: ReceiptablePolicy)
           end
 
           bytes = decode(file_base64)

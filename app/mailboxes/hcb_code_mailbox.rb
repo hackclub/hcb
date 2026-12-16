@@ -110,7 +110,7 @@ class HcbCodeMailbox < ApplicationMailbox
   def ensure_permissions?
     return true if @hcb_code.nil?
 
-    Authz.for(@user).authorize!(@hcb_code, to: :upload?, with: Authz::ReceiptablePolicy)
+    Authz.for(@user).authorize!(@hcb_code, to: :upload?, with: ReceiptablePolicy)
 
   rescue Authz::NotAuthorized
     # We return with the email equivalent of 404 if you don't have permission
