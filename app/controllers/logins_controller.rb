@@ -16,13 +16,17 @@ class LoginsController < ApplicationController
 
   # view to log in
   def new
-    render "users/logout" if current_user
+    return render "users/logout" if current_user
 
     referral_link_id = Referral::Link.find_by(slug: params[:referral])&.slug if params[:referral].present?
     @login = Login.new(state: { return_to: url_from(params[:return_to]), purpose: params[:purpose] }, referral_link_id:)
 
     @prefill_email = params[:email].presence || current_user(allow_unverified: true)&.email.presence
     @signup = params[:signup] == "true"
+
+    if params[:purpose].blank? && params[:referral].blank? && params[:return_to].blank?
+      render :home, layout: "application"
+    end
   end
 
   # when you submit your email

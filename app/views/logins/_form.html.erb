@@ -1,0 +1,31 @@
+<%# locals: (home: false) %>
+
+<%= form_for @login, class: "mt-1", id: "login", 'data-action': "webauthn-auth#submit", 'data-webauthn-auth-target': "authForm" do |form| %>
+  <div data-webauthn-auth-target="error" class="mb2 display-none">
+    <p class="flash error mb1 mx-auto">Security key authentication failed.</p>
+  </div>
+
+  <%= form.hidden_field :return_to %>
+  <%= form.hidden_field :purpose %>
+  <%= form.hidden_field :referral_link_id %>
+
+  <%= label_tag :email, "Email address" if home %>
+  <%= email_field_tag :email, @prefill_email, placeholder: home ? "you@example.com" : "Enter your email...", autofocus: !home, autocomplete: "username", class: "!max-w-full w-full", style: "padding: 12px 15px", required: true, "data-webauthn-auth-target" => "loginEmailInput" %>
+  <%= invisible_captcha :remember_me %>
+
+  <div class="flex justify-between items-center gap-4">
+    <% unless home || @login.for_application? %>
+      <% if @signup %>
+        <%= link_to "Sign in", auth_users_path(return_to: @login.return_to), class: "mt-3" %>
+      <% else %>
+        <%= link_to "Sign up", auth_users_path(signup: true, return_to: @login.return_to), class: "mt-3" %>
+      <% end %>
+    <% end %>
+
+    <button data-webauthn-auth-target="continueButton" type="submit" class="mt-4 gap-2 btn ml-auto">
+      Continue <%= inline_icon "view-forward", size: 22 if home %>
+    </button>
+  </div>
+
+  <%= link_to "Sign in another way", choose_login_preference_logins_path(return_to: @login.return_to), class: "display-none block mt2 no-underline", data: { "webauthn-auth-target" => "loginCode" } %>
+<% end %>

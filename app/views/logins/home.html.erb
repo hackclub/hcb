@@ -1,0 +1,66 @@
+<% turbo_page_requires_reload if params[:require_reload].present? %>
+<% title_text = @signup ? "Sign up for HCB" : "Sign in to HCB" %>
+<% title title_text %>
+<% no_app_shell %>
+<% page_full %>
+<% content_for :container_class, " !px-0" %>
+
+<div class="login-home">
+  <header>
+    <%= link_to root_path, class: "login-brand", aria: { label: "HCB home" } do %>
+      <%= image_tag "logo-production.svg", width: 34, height: 34, alt: "", class: "logo" %>
+      <%= image_tag "logo-production-dark.svg", width: 34, height: 34, alt: "", class: "logo-dark" %>
+      HCB
+    <% end %>
+    <span>by Hack Club</span>
+    <%= link_to "Help center", "https://help.hcb.hackclub.com", class: "login-help" %>
+    <%= link_to new_application_path, class: "btn" do %>
+      Apply for HCB <%= inline_icon "view-forward", size: 20 %>
+    <% end %>
+  </header>
+
+  <div class="login-stage">
+    <div class="login-pitch">
+      <h1>The foundation for your <span>nonprofit.</span></h1>
+      <ul class="login-benefits">
+        <li>
+          <%= inline_icon "like", size: 36 %>
+          Accept donations and receive grants.
+        </li>
+        <li>
+          <%= inline_icon "card", size: 36 %>
+          Issue cards and reimburse your team.
+        </li>
+        <li>
+          <%= inline_icon "calculator", size: 36 %>
+          Let Hack Club handle accounting and taxes.
+        </li>
+      </ul>
+      <%= link_to "https://hackclub.com/fiscal-sponsorship", class: "login-about" do %>
+        How fiscal sponsorship works <span aria-hidden="true">→</span>
+      <% end %>
+    </div>
+
+    <section class="card login-panel" aria-labelledby="login-title">
+      <h2 id="login-title"><%= title_text %></h2>
+      <%= render "logins/form", home: true %>
+      <p>
+        <% if @signup %>
+          Already have an account? <%= link_to "Sign in", auth_users_path(return_to: @login.return_to) %>
+        <% else %>
+          New to HCB? <%= link_to "Sign up", auth_users_path(signup: true, return_to: @login.return_to) %>
+        <% end %>
+      </p>
+    </section>
+  </div>
+
+  <%= render "logins/environment_banner" %>
+  <footer>
+    <span>Need help? <%= help_email %></span>
+    <%= link_to "About HCB", "https://hackclub.com/fiscal-sponsorship" %>
+    <%= link_to "Security", security_path %>
+    <%= link_to "API docs", docs_api_index_path %>
+    <%= link_to "Open source", Rails.configuration.constants.github_url %>
+    <small>HCB Visa® Commercial cards are powered by Stripe and issued by Celtic Bank.</small>
+  </footer>
+</div>

@@ -1,0 +1,260 @@
+.login-home {
+  --line: var(--smoke);
+  --secondary: var(--slate);
+  --ink: var(--black);
+  --panel: white;
+  width: min(1120px, 100% - clamp(36px, 9vw, 100px));
+  margin: auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+
+  [data-dark='true'] & {
+    --line: #41414b;
+    --secondary: var(--smoke);
+    --ink: var(--snow);
+    --panel: #252429;
+  }
+
+  header,
+  footer,
+  .login-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  header,
+  footer {
+    font-size: 14px;
+    color: var(--secondary);
+  }
+
+  header {
+    min-height: clamp(76px, 10vh, 96px);
+  }
+  .login-brand {
+    color: var(--ink);
+    font-size: 24px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .login-help {
+    margin: 0 16px 0 auto;
+    color: inherit;
+  }
+
+  a {
+    text-decoration: none;
+  }
+
+  a:not(.btn, .login-brand):hover {
+    color: var(--primary);
+  }
+
+  .login-stage {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    grid-template-areas: 'pitch panel';
+    align-items: center;
+    gap: 24px 8%;
+    margin: auto 0;
+    padding: 36px 0 56px;
+  }
+
+  .login-pitch {
+    grid-area: pitch;
+    container-type: inline-size;
+
+    h1 {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      color: inherit;
+      font-size: 10cqi;
+      font-weight: 750;
+      letter-spacing: -0.045em;
+      line-height: 1.06;
+      text-wrap: balance;
+    }
+    h1 span {
+      color: var(--primary);
+    }
+
+    .login-about {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(14px, 3.4cqi, 16px);
+      font-weight: 650;
+      color: #cd233d;
+
+      [data-dark='true'] & {
+        color: #ff7587;
+      }
+    }
+  }
+
+  .login-benefits {
+    display: grid;
+    gap: 16px;
+    margin: 28px 0;
+    padding: 0;
+    list-style: none;
+    font-size: clamp(16px, 3.15cqi, 18px);
+    color: var(--secondary);
+    letter-spacing: -0.015em;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-wrap: pretty;
+    }
+
+    svg {
+      flex: none;
+      padding: 0;
+      color: var(--primary);
+    }
+  }
+
+  .login-panel {
+    grid-area: panel;
+    padding: clamp(24px, 3vw, 38px);
+    background: var(--panel);
+    color: inherit;
+    border-radius: 18px;
+    box-shadow:
+      var(--shadow-border),
+      0 10px 28px -10px #15243e24;
+
+    h2 {
+      font-size: 30px;
+      letter-spacing: -0.035em;
+      line-height: 1.2;
+      margin: 0 0 26px;
+      padding: 0;
+      color: inherit;
+      border: 0;
+    }
+
+    label[for='email'] {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    input[type='email'] {
+      font-size: 16px;
+      box-shadow: inset 0 0 0 1px var(--line);
+      &::placeholder {
+        color: #788597;
+      }
+      &:focus {
+        outline: 2px solid var(--info);
+      }
+      height: 50px;
+      border-radius: 10px;
+    }
+
+    button.btn {
+      color: white;
+      background: #d92843;
+      border-radius: 10px;
+      &:hover {
+        background: #bf2038;
+      }
+      width: 100%;
+      height: 48px;
+      font-size: 17px;
+      justify-content: center;
+    }
+
+    > p a {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    > p {
+      border-top: 1px solid var(--line);
+      margin: 26px 0 0;
+      padding-top: 22px;
+      text-align: center;
+      font-size: 15px;
+      color: var(--secondary);
+    }
+  }
+
+  footer {
+    flex-wrap: wrap;
+    gap: 12px 22px;
+    border-top: 1px solid var(--line);
+    padding: 22px 0 30px;
+
+    span {
+      margin-right: auto;
+    }
+    span a {
+      color: inherit;
+    }
+    > a {
+      color: inherit;
+    }
+    small {
+      width: 100%;
+      opacity: 0.8;
+    }
+  }
+
+  @media (max-width: 800px) {
+    max-width: 510px;
+    header span,
+    .login-help {
+      display: none;
+    }
+    header .btn {
+      font-size: 14px;
+      padding-inline: 12px;
+      white-space: nowrap;
+      margin-left: auto;
+    }
+    .login-stage {
+      grid-template-columns: 100%;
+      grid-template-areas: 'panel' 'pitch';
+      gap: 28px;
+      padding: 16px 0 44px;
+    }
+    .login-benefits {
+      gap: 12px;
+      margin: 20px 0;
+
+      li {
+        gap: 10px;
+      }
+
+      svg {
+        width: 32px;
+        height: 32px;
+      }
+    }
+    .login-panel {
+      padding: 24px;
+    }
+    .login-panel h2 {
+      font-size: 26px;
+      margin-bottom: 20px;
+    }
+    footer {
+      gap: 12px;
+      justify-content: center;
+      text-align: center;
+    }
+    footer span {
+      width: 100%;
+    }
+  }
+}
