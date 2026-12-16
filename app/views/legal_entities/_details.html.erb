@@ -70,7 +70,7 @@
     <%= button_to "Start new tax form", tax_forms_path, params: { legal_entity_id: tax_le.hashid }, class: "btn" %>
   <% end %>
 <% else %>
-  <% next_req = legal_entity.pending_payable_requirements(requires_tax_form: legal_entity.tax_form_required?).first %>
+  <% next_req = legal_entity.pending_payable_requirements(requires_tax_form: tax_form_required).first %>
 
   <% case next_req %>
   <% when :not_tin_banned %>

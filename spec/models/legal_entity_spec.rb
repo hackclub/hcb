@@ -173,6 +173,49 @@ RSpec.describe LegalEntity, type: :model do
 
       expect(entity.reload.tax_form_required?).to be true
     end
+
+    it "is true when a payroll position is onboarding" do
+      create(:payroll_position, payee:, aasm_state: "onboarding")
+
+      expect(entity.tax_form_required?).to be true
+      expect(entity.tax_form_required_by_own_payments?).to be true
+    end
+
+    context "with linked managed entities" do
+      let(:event) { create(:event) }
+      let(:managed) { create(:legal_entity, :person, managing_event: event) }
+      let(:managed_payee) { create(:payee, event:, legal_entity: managed) }
+
+      before { managed.link_tax_legal_entity!(entity) }
+
+      it "counts their payments, but not as its own" do
+        create(:payment, payee: managed_payee, amount_cents: 100_000, classification: :general_services)
+
+        expect(entity.tax_form_required?).to be true
+        expect(entity.tax_form_required_by_own_payments?).to be false
+      end
+
+      it "ignores archived ones" do
+        create(:payment, payee: managed_payee, amount_cents: 100_000, classification: :general_services)
+        managed.update_columns(archived_at: Time.current)
+
+        expect(entity.tax_form_required?).to be false
+      end
+
+      it "checks every linked entity in one query" do
+        3.times do
+          other = create(:legal_entity, :person, managing_event: create(:event))
+          create(:payee, event: other.managing_event, legal_entity: other)
+          other.update_columns(tax_legal_entity_id: entity.id)
+        end
+
+        queries = []
+        callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" || payload[:cached] }
+        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { entity.tax_form_required? }
+
+        expect(queries.size).to eq(1)
+      end
+    end
   end
 
   describe "#entity_type_mismatched_tax_form" do

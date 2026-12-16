@@ -202,13 +202,17 @@ class LegalEntity < ApplicationRecord
     }.reject { |k, done| done }.keys
   end
 
+  # Its own payments, or those of the managed entities that report under it.
+  # One query, so it's cheap enough to call per row.
   def tax_form_required?
-    tax_form_required_by_own_payments? || linked_managed_legal_entities.not_archived.any?(&:tax_form_required_by_own_payments?)
+    Payee.where(legal_entity_id: id)
+         .or(Payee.where(legal_entity_id: linked_managed_legal_entities.not_archived.select(:id)))
+         .where(payee_needs_tax_form_sql)
+         .exists?
   end
 
   def tax_form_required_by_own_payments?
-    payments.where(aasm_state: [:pending_legal_entity, :under_review], requires_tax_form: true).exists? ||
-      payroll_positions.onboarding.exists?
+    payees.where(payee_needs_tax_form_sql).exists?
   end
 
   def tin_banned?
@@ -246,6 +250,16 @@ class LegalEntity < ApplicationRecord
   end
 
   private
+
+  # Whether a payee (correlated on payees.id) has a payment or payroll position
+  # still waiting on a tax form.
+  def payee_needs_tax_form_sql
+    pending_payment = Payment.where("payments.payee_id = payees.id")
+                             .where(aasm_state: [:pending_legal_entity, :under_review], requires_tax_form: true)
+    onboarding_position = Payroll::Position.onboarding.where("payroll_positions.payee_id = payees.id")
+
+    pending_payment.arel.exists.or(onboarding_position.arel.exists)
+  end
 
   def managing_event_cannot_change
     if managing_event_id_changed?
