@@ -2,7 +2,7 @@
 
 # Catches views that show a sensitive field without its policy rule saying
 # yes. It runs in every spec that renders a page or an API response, so a
-# field needs no spec of its own: declare it once at the bottom of this file.
+# field needs no spec of its own: declare it with `sensitive` in its policy.
 #
 # A view may show a declared field only after the same request has asked the
 # field's rule about that record, usually with `allowed_to?(:rule?, record)`
@@ -16,9 +16,9 @@
 module SensitiveFields
   class Leak < StandardError; end
 
-  def self.guard(model, *fields, visible_if:)
+  def self.guard(policy, *fields, visible_if:)
     rule = visible_if
-    policy = ActionPolicy.lookup(model, namespace: Authz, strict_namespace: true)
+    model = policy.record_class
 
     # Every check reaches the rule through apply_r: allowed_to? and
     # authorize!. Keep the answer for this request.
@@ -83,5 +83,15 @@ module SensitiveFields
   end)
 end
 
-# Sensitive fields, and the policy rule that decides who may see them.
-SensitiveFields.guard AchTransfer, :routing_number, :account_number, visible_if: :view_account_routing_numbers?
+# Every field a policy declares `sensitive`, with the rule it names. Secrets
+# aren't guarded here: models read them for their own methods (like
+# ApiToken#abbreviated), so a read in a view doesn't mean it's shown.
+Rails.autoloaders.main.eager_load_dir(Rails.root.join("app/policies/authz"))
+Authz::ApplicationPolicy.descendants.each do |policy|
+  inherited = policy.superclass.field_rules
+  own = policy.field_rules.reject { |field, rule| inherited[field] == rule || rule.in?(%i[public secret]) }
+
+  own.group_by(&:last).each do |rule, fields|
+    SensitiveFields.guard(policy, *fields.map(&:first), visible_if: rule)
+  end
+end
