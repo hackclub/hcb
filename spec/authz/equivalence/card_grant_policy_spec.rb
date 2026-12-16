@@ -3,7 +3,13 @@
 require "rails_helper"
 
 RSpec.describe CardGrantPolicy, type: :policy do
-  authz_equivalence(org: {
+  # Without an org, create?, spending? and convert_to_reimbursement_report?
+  # raise on both sides, so they aren't asked about that grant.
+  without_org = %i[new? show? transactions? edit_purpose? view_email? activate? cancel? disable_pre_authorization?
+                   update? edit? topup? withdraw? toggle_one_time_use? permit_merchant?]
+
+  authz_equivalence(asks: { "org deleted" => without_org },
+                    org: {
                       # Standard and FeeWaived plans don't have card grants.
                       "transparent, card grants plan"  => lambda {
                         authz_org(transparent: true, plan_type: Event::Plan::HackClubAffiliate).tap { create(:card_grant_setting, event: it) }
@@ -21,6 +27,7 @@ RSpec.describe CardGrantPolicy, type: :policy do
       "sent by an outsider"        => grant.call(sent_by: other),
       "on the new page"            => CardGrant.new(event:),
       "pre-authorization required" => grant.call(pre_authorization_required: true),
+      "org deleted"                => grant.call(pre_authorization_required: true).tap { it.event = nil },
     }
     if user
       records["to the persona"] = grant.call(user:)

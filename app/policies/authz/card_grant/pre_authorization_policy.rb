@@ -6,7 +6,8 @@ class Authz::CardGrant::PreAuthorizationPolicy < Authz::ApplicationPolicy
 
   def update? = staff?(:write) || cardholder? || reader?
 
-  def organizer_approve? = manager?
+  # Admins first: manager? answers false once the org is deleted.
+  def organizer_approve? = staff?(:write) || manager?
   alias_rule :organizer_reject?, to: :organizer_approve?
 
   private

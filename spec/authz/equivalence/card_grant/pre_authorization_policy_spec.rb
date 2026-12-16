@@ -10,7 +10,10 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
         it.association(:user).target = cardholder
       end
     end
-    records = { "for someone else" => pre_authorization.call(create(:user)) }
+    records = {
+      "for someone else"              => pre_authorization.call(create(:user)),
+      "for someone else, org deleted" => pre_authorization.call(create(:user)).tap { it.association(:event).target = nil },
+    }
     records["for the persona"] = pre_authorization.call(user) if user
     records
   end
