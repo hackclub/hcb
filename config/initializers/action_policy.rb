@@ -45,3 +45,10 @@ ActiveSupport.on_load(:active_record) do
     def policy_class = Pundit::PolicyFinder.new(klass).policy
   end)
 end
+
+# The railtie includes Action Policy in ActionController::Base only. Include it
+# in ActionController::API too, so its public methods aren't actions of every
+# API controller.
+ActiveSupport.on_load(:action_controller_api) do
+  include ActionPolicy::Controller
+end

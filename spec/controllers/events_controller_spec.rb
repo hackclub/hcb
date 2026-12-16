@@ -1195,6 +1195,13 @@ RSpec.describe EventsController do
       expect(page.text).not_to include("Organizer Card")
     end
 
+    it "counts only active cards in each cardholder's badge" do
+      create_card(organizer)
+      2.times { create_card(organizer, stripe_status: "canceled") }
+
+      expect(page_for.at_css("section .mention + .badge").text).to eq("1")
+    end
+
     it "groups cards by user with the viewer first and previews three per user", :aggregate_failures do
       other = create(:user, full_name: "Aaron Aardvark")
       create_card(other)
@@ -1206,6 +1213,19 @@ RSpec.describe EventsController do
       expect(sections.map { |s| s.text.squish }).to eq([organizer.initial_name, other.initial_name])
       expect(page.css(".mixed-grid").first.css(".stripe-card").count).to eq(3)
       expect(page.text).to include("+1 more")
+    end
+
+    it "orders the other cardholders by how many active cards they have" do
+      fewer_active = create(:user, full_name: "Aaron Aardvark")
+      create_card(fewer_active)
+      3.times { create_card(fewer_active, stripe_status: "canceled") }
+      more_active = create(:user, full_name: "Mallory Mole")
+      2.times { create_card(more_active) }
+      create_card(organizer)
+
+      sections = page_for.css("section .mention")
+
+      expect(sections.map { |s| s.text.squish }).to eq([organizer.initial_name, more_active.initial_name, fewer_active.initial_name])
     end
 
     it "drops the page number when toggling between grid and list" do
