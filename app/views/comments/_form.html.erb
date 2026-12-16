@@ -71,12 +71,12 @@
                             button_icon: "send",
                             name: "comment_target",
                             template: ->(value) { value == "shared" ? "Share with #{shared_label}" : "Add comment" },
-                            button_options: { disabled: !policy(commentable.comments.build).create? } %>
+                            button_options: { disabled: !allowed_to?(:create?, commentable.comments.build) } %>
       </div>
     <% else %>
       <%= form.hidden_field :commentable_type, value: commentable&.class %>
       <%= form.hidden_field :commentable_id, value: commentable&.id %>
-      <%= form.button type: "submit", name: "commit", value: local_assigns[:submit_text] || "Add comment", class: "btn bg-info", disabled: !policy(commentable.comments.build).create? do %>
+      <%= form.button type: "submit", name: "commit", value: local_assigns[:submit_text] || "Add comment", class: "btn bg-info", disabled: !allowed_to?(:create?, commentable.comments.build) do %>
         <%= inline_icon "send" %>
         <span><%= local_assigns[:submit_text] || "Add comment" %></span>
       <% end %>

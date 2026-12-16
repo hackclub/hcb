@@ -16,6 +16,9 @@ module Api
       after_action :verify_authorized
 
       authorize :api, through: :authz_api_access
+      # Action Policy registers these only if helper_method exists when it's
+      # included, which it doesn't yet on ActionController::API. Views need them.
+      helper_method :allowed_to?, :authorized_scope
 
       before_action :authenticate!
       before_action :set_expand
@@ -23,7 +26,7 @@ module Api
       before_action :set_paper_trail_controller_info
 
       def not_found
-        skip_authorization
+        skip_verify_authorized!
         render json: { error: "not_found" }, status: :not_found
       end
 
@@ -63,7 +66,7 @@ module Api
 
       def require_admin_scope!(level)
         unless can_admin?(level)
-          skip_authorization
+          skip_verify_authorized!
           render json: { error: "not_authorized" }, status: :forbidden
         end
       end

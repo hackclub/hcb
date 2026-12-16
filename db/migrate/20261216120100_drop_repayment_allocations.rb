@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Repayments hold their one repaid transaction themselves now, and no release
-# since RequireRepaymentsBackfilled reads or writes allocations.
+# since they started being read from their own columns reads or writes
+# allocations.
 class DropRepaymentAllocations < ActiveRecord::Migration[8.1]
   def up
     drop_table :repayment_allocations

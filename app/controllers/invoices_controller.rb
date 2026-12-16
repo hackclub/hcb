@@ -7,7 +7,7 @@ class InvoicesController < ApplicationController
   skip_before_action :signed_in_user
 
   def index
-    authorize @event, :invoices?
+    authorize! @event, to: :invoices?
     relation = @event.invoices
 
     # The search query name was historically `search`. It has since been renamed
@@ -62,12 +62,12 @@ class InvoicesController < ApplicationController
     )
 
     if request.format.csv?
-      authorize @event, :export_invoices?
+      authorize! @event, to: :export_invoices?
       return stream_invoices_csv(relation)
     end
 
     if request.format.json?
-      authorize @event, :export_invoices?
+      authorize! @event, to: :export_invoices?
       return stream_invoices_json(relation)
     end
 
@@ -87,11 +87,11 @@ class InvoicesController < ApplicationController
     @sponsor = Sponsor.new(event: @event)
     @invoice = Invoice.new(sponsor: @sponsor, event: @event)
 
-    authorize @invoice
+    authorize! @invoice
   end
 
   def create
-    authorize @event, policy_class: InvoicePolicy
+    authorize! @event, with: Authz::InvoicePolicy
 
     sponsor_attrs = filtered_params[:sponsor_attributes]
 
@@ -138,7 +138,7 @@ class InvoicesController < ApplicationController
 
   def show
     @invoice = Invoice.friendly.find(params[:id])
-    authorize @invoice
+    authorize! @invoice
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @invoice.hcb_code)
     redirect_to hcb_code_path(@hcb_code.hashid)
   end
@@ -146,7 +146,7 @@ class InvoicesController < ApplicationController
   def archive
     @invoice = Invoice.friendly.find(params[:invoice_id])
 
-    authorize @invoice
+    authorize! @invoice
 
     @invoice.archived_at = DateTime.now
     @invoice.archived_by = current_user
@@ -162,7 +162,7 @@ class InvoicesController < ApplicationController
   def void
     @invoice = Invoice.friendly.find(params[:invoice_id])
 
-    authorize @invoice
+    authorize! @invoice
 
     ::InvoiceService::MarkVoid.new(invoice_id: @invoice.id, user: current_user).run
 
@@ -172,7 +172,7 @@ class InvoicesController < ApplicationController
   def unarchive
     @invoice = Invoice.friendly.find(params[:invoice_id])
 
-    authorize @invoice
+    authorize! @invoice
 
     @invoice.archived_at = nil
     @invoice.archived_by = nil
@@ -189,7 +189,7 @@ class InvoicesController < ApplicationController
   def hosted
     @invoice = Invoice.find(params[:invoice_id])
 
-    authorize @invoice
+    authorize! @invoice
 
     @invoice.sync_remote!
     @invoice.reload
@@ -200,7 +200,7 @@ class InvoicesController < ApplicationController
   def refund
     @invoice = Invoice.find(params[:id])
 
-    authorize @invoice
+    authorize! @invoice
 
     if @invoice.canonical_transactions.any?
       ::InvoiceService::Refund.new(invoice_id: @invoice.id, amount: Monetize.parse(params[:amount]).cents).run
@@ -214,7 +214,7 @@ class InvoicesController < ApplicationController
   def manually_mark_as_paid
     @invoice = Invoice.friendly.find(params[:invoice_id])
 
-    authorize @invoice
+    authorize! @invoice
 
     ::InvoiceService::MarkVoid.new(invoice_id: @invoice.id, user: current_user).run
 

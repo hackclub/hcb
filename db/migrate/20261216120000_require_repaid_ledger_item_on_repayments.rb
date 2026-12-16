@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
-# Every release since RequireRepaymentsBackfilled sets a repayment's
-# repaid transaction and amount when it inserts it, so they can be required.
+# Since repayments started being read from their own columns, every release
+# sets a repayment's repaid transaction and amount when it inserts it, and
+# Maintenance::BackfillRepaymentRepaidLedgerItemsTask filled in the ones made
+# before, so they can be required. Validating the check stops the deploy if
+# any are still blank.
 #
 # A validated NOT NULL check lets SET NOT NULL skip its full scan under an
 # ACCESS EXCLUSIVE lock; the check is then redundant and goes.
