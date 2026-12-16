@@ -58,13 +58,19 @@ module McpService
       blob.signed_id(purpose: upload_id_purpose(user), expires_in: UPLOAD_ID_EXPIRY)
     end
 
-    # The file an upload_id refers to, ready to attach to a receipt.
-    def find_upload!(user:, upload_id:)
+    # Yields the file an upload_id refers to, to make it into a receipt. Each
+    # upload can only become one receipt: the lock makes a second call with the
+    # same upload_id (an assistant retrying, or calling twice at once) wait for
+    # the first and then find the upload used.
+    def claim!(user:, upload_id:)
       blob = ActiveStorage::Blob.find_signed(upload_id.to_s, purpose: upload_id_purpose(user))
       raise Error, "That upload_id is invalid or has expired. Upload the file again with prepare_receipt_upload." if blob.nil?
-      raise Error, "That upload has already been used for a receipt. Upload the file again to attach it somewhere else." if blob.attachments.exists?
 
-      blob
+      blob.with_lock do
+        raise Error, "That upload has already been used for a receipt. Upload the file again to attach it somewhere else." if blob.attachments.exists?
+
+        yield blob
+      end
     end
 
     def too_large_message

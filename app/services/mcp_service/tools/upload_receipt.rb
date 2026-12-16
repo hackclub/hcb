@@ -33,25 +33,22 @@ module McpService
             context.authorize!(hcb_code, :upload?, policy_class: ReceiptablePolicy)
           end
 
-          file = if upload_id.present?
-                   raise InvalidArgument, "Pass upload_id or file_base64, not both." if file_base64.present?
+          create_receipt = lambda do |file|
+            Receipt.create!(file:, receiptable: hcb_code&.ledger_item, user: context.user, upload_method: :mcp)
+          end
 
-                   ReceiptUpload.find_upload!(user: context.user, upload_id:)
-                 elsif file_base64.present?
-                   raise InvalidArgument, "filename is required with file_base64." if filename.blank?
+          receipt = if upload_id.present?
+                      raise InvalidArgument, "Pass upload_id or file_base64, not both." if file_base64.present?
 
-                   io = StringIO.new(decode(file_base64))
-                   { io:, filename:, content_type: Marcel::MimeType.for(io, name: filename) }
-                 else
-                   raise InvalidArgument, "Pass upload_id (from prepare_receipt_upload) or file_base64."
-                 end
+                      ReceiptUpload.claim!(user: context.user, upload_id:, &create_receipt)
+                    elsif file_base64.present?
+                      raise InvalidArgument, "filename is required with file_base64." if filename.blank?
 
-          receipt = Receipt.create!(
-            file:,
-            receiptable: hcb_code&.ledger_item,
-            user: context.user,
-            upload_method: :mcp
-          )
+                      io = StringIO.new(decode(file_base64))
+                      create_receipt.call({ io:, filename:, content_type: Marcel::MimeType.for(io, name: filename) })
+                    else
+                      raise InvalidArgument, "Pass upload_id (from prepare_receipt_upload) or file_base64."
+                    end
 
           {
             receipt: Serializer.receipt(receipt),

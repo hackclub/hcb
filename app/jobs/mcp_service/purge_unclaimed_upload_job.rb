@@ -8,7 +8,11 @@ module McpService
     discard_on ActiveRecord::RecordNotFound, ActiveJob::DeserializationError
 
     def perform(blob)
-      blob.purge unless blob.attachments.exists?
+      # Locked like ReceiptUpload.claim!, so a receipt can't be made from the
+      # file while it's being deleted.
+      blob.with_lock do
+        blob.purge unless blob.attachments.exists?
+      end
     end
 
   end

@@ -364,6 +364,22 @@ RSpec.describe "MCP server", type: :request do
       expect(Receipt.count).to eq(1)
     end
 
+    it "only uses each upload once when two calls race for it" do
+      upload_id = upload(prepare["upload_url"])["upload_id"]
+
+      # The other call wins: it makes its receipt just before this one gets the lock.
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:with_lock).and_wrap_original do |original, *args, &block|
+        Receipt.create!(file: original.receiver, user:, upload_method: :mcp) unless Receipt.exists?
+        original.call(*args, &block)
+      end
+
+      result = call_tool("upload_receipt", { upload_id: })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("already been used")
+      expect(Receipt.count).to eq(1)
+    end
+
     it "doesn't let another user attach someone's upload" do
       upload_id = upload(prepare["upload_url"])["upload_id"]
       other_user = create(:user)
