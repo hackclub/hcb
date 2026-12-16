@@ -13,7 +13,7 @@ class Authz::PaymentPolicy < Authz::ApplicationPolicy
   def new? = allowed_to?(:new_payment?, record, with: Authz::EventPolicy)
   def create? = allowed_to?(:create_payment?, record, with: Authz::EventPolicy)
 
-  def cancel? = allowed_to?(:create_payment?, record.event)
+  def cancel? = allowed_to?(:create_payment?, record.event, with: Authz::EventPolicy)
   alias_rule :retry?, to: :cancel?
 
 end

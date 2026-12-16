@@ -3,7 +3,12 @@
 require "rails_helper"
 
 RSpec.describe EmployeePolicy, type: :policy do
-  authz_equivalence(org: { "live" => -> { authz_org }, "demo" => -> { authz_org(:demo_mode) } }) do |event, user|
+  authz_equivalence(org: {
+                      "live"        => -> { authz_org },
+                      "demo"        => -> { authz_org(:demo_mode) },
+                      # Nothing about an employee is public.
+                      "transparent" => -> { authz_org(transparent: true) },
+                    }) do |event, user|
     other = create(:user)
     records = {
       "someone else, onboarding" => Employee.new(event:, entity: other),

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 class Authz::Employee::PaymentPolicy < Authz::ApplicationPolicy
-  def create? = employee? || manager?
-  def review? = manager?
-  def stub? = employee? || manager? || staff?(:read)
+  def create? = employee? || staff?(:write) || manager?
+  def review? = staff?(:write) || manager?
+  def stub? = employee? || staff?(:write) || manager? || staff?(:read)
 
   private
 

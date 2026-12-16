@@ -9,6 +9,8 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
                       "private"     => -> { contractors.call(authz_org) },
                       "transparent" => -> { contractors.call(authz_org(transparent: true)) },
                       "demo"        => -> { contractors.call(authz_org(:demo_mode)) },
+                      # Approving pays the contractor, which a frozen org can't do.
+                      "frozen"      => -> { contractors.call(authz_org(financially_frozen: true)) },
                     }) do |event, user|
     invoice = lambda do |state, email: create(:user).email, legal_entity: nil|
       position = Payroll::Position.new(payee: Payee.new(event:, email:, legal_entity:), aasm_state: state).tap do

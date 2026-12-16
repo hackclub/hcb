@@ -11,6 +11,8 @@ RSpec.describe PaymentPolicy, type: :policy do
     org: {
       "private"      => -> { payments.call(authz_org) },
       "demo"         => -> { payments.call(authz_org(:demo_mode)) },
+      # The payments page is public on a transparent org. A payment is not.
+      "transparent"  => -> { payments.call(authz_org(transparent: true)) },
       "payments off" => -> { authz_org },
     },
     asks: { "the org" => %i[new? create?], "to someone else" => payment_rules, "to the persona" => payment_rules },

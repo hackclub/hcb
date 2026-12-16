@@ -6,7 +6,7 @@ class Authz::Payroll::InvoicePolicy < Authz::ApplicationPolicy
   # Anyone who can see the contractor's page sees its invoices. The contractor
   # sees theirs from My Pay instead, never the page, which holds the org's own
   # comments about them.
-  def show? = allowed_to?(:show?, record.payroll_position)
+  def show? = allowed_to?(:show?, record.payroll_position, with: Authz::Payroll::PositionPolicy)
 
   def on_behalf? = record.payroll_position.onboarded? && reviewer?
 
