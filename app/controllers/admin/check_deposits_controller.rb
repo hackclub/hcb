@@ -1,12 +1,7 @@
 # frozen_string_literal: true
 
 module Admin
-  class CheckDepositsController < ApplicationController
-    skip_after_action :verify_authorized # do not force pundit
-    before_action :signed_in_admin
-
-    layout "admin"
-
+  class CheckDepositsController < Admin::BaseController
     def index
       @page = params[:page] || 1
       @per = safe_per(20)

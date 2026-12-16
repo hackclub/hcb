@@ -4,7 +4,7 @@ require "rails_helper"
 
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   before { create_session(create(:user, :make_admin), verified: true) }

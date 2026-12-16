@@ -8,7 +8,7 @@
 #
 # If one of them fails because you meant to change a form, update the
 # expectation, but make sure the controller still reads the new params.
-module AdminUiParityHelpers
+module AdminFormContractHelpers
   def page
     Nokogiri::HTML(response.body)
   end

@@ -2,6 +2,80 @@
 
 # The admin shell's sidebar tools and the pins on the admin homepage.
 module AdminHelper
+  # Airtable bases with queues for admins: where the sidebar links to, and what
+  # AdminController#airtable_task_size counts for their badges.
+  AIRTABLE_TASKS = {
+    bank_applications: {
+      id: "apppALh5FEOKkhjLR",
+      table: "Events",
+      query: { filterByFormula: "OR(Status='⭐️ New Application', Status='Applied - Approved', Status='Applied - Need Rejection')" },
+      destination: "https://airtable.com/tblctmRFEeluG4do7/viwGhv19cV1ZRj61a"
+    },
+    stickers: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Bank%20Stickers",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblyhkntth4OyQxiO/viwHcxhOKMZnPXUUU"
+    },
+    domains: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Domains",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tbl22cXd3Bo9uo0wp/viwcnZyoctJTFGVY2"
+    },
+    onepassword: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "1Password",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblcHEZyos3V9DoeI/viwSapKZ8C4ByBuqT"
+    },
+    pvsa: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "PVSA%20Order",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tbl4ffIbyaEa2fIYW/viw2OPTziXEqOpaLA"
+    },
+    theeventhelper: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Event%20Insurance",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblWlQxkf6L7mEjC4/viwzbku7oWsw5GFEa"
+    },
+    disputed_transactions: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Disputed%20Transactions",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/appEzv7w2IBMoxxHe/tblTqbwz5AUkzOcVb"
+    },
+    feedback: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Feedback",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/tblOmqLjWtJZWXn4O/viwuk2j4xsKJo5EqA"
+    },
+    google_workspace_waitlist: {
+      id: "appEzv7w2IBMoxxHe",
+      table: "Google%20Workspace%20Waitlist",
+      query: { filterByFormula: "Status='Pending'" },
+      destination: "https://airtable.com/appEzv7w2IBMoxxHe/tbl9CkfZHKZYrXf1T/viwgfJvrrD9Jn9VLj"
+    },
+    you_ship_we_ship: {
+      id: "appre1xwKlj49p0d4",
+      table: "Users",
+      query: { filterByFormula: "{Verification Status}='Unknown'" },
+      destination: "https://airtable.com/appre1xwKlj49p0d4/tbl2Q2aCWqyBGi9mj/viwVYhUQYyNJOi0EH"
+    },
+    marketing_shipment_request: {
+      id: "appK53aN0fz3sgJ4w",
+      table: "tblvSJMqoXnQyN7co",
+      destination: "https://airtable.com/appK53aN0fz3sgJ4w/tblvSJMqoXnQyN7co/viwk107ZoZqAsFfRS"
+    }
+  }.freeze
+
+  def link_to_airtable_task(task_name)
+    AIRTABLE_TASKS.dig(task_name, :destination)
+  end
+
   # Admin tools that aren't in the admin sidebar's nav. Each section shows as a
   # collapsed section at the bottom of the sidebar.
   # Badges are procs so a page showing only some of them (the pinned cards)

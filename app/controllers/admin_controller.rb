@@ -1924,10 +1924,8 @@ class AdminController < Admin::BaseController
     end
   end
 
-  include StaticPagesHelper # for airtable_info
-
   def airtable_task_size(task_name)
-    info = airtable_info[task_name]
+    info = AdminHelper::AIRTABLE_TASKS[task_name]
 
     client = Faraday.new do |c|
       c.response :json
@@ -1988,8 +1986,6 @@ class AdminController < Admin::BaseController
         airtable_task_size :pvsa
       when :pending_theeventhelper_airtable
         airtable_task_size :theeventhelper
-      when :pending_wire_transfers_airtable
-        airtable_task_size :wire_transfers
       when :pending_disputed_transactions_airtable
         airtable_task_size :disputed_transactions
       when :pending_feedback_airtable
@@ -2000,60 +1996,12 @@ class AdminController < Admin::BaseController
         airtable_task_size :you_ship_we_ship
       when :pending_identity_vault_verifications
         pending_identity_vault_verifications_task_size
-      when :emburse_card_requests
-        EmburseCardRequest.under_review.size
-      when :emburse_transactions
-        EmburseTransaction.under_review.size
-      when :checks
-        # Check.pending.size + Check.unfinished_void.size
-        0
-      when :ach_transfers
-        AchTransfer.pending.size
-      when :negative_events
-        Event.negatives.size
-      when :fee_reimbursements
-        FeeReimbursement.unprocessed.size
-      when :g_suite_accounts
-        GSuiteAccount.under_review.size
-      when :transactions
-        Transaction.needs_action.size
-      when :disbursements
-        Disbursement.pending.size
-      when :organizer_position_deletion_requests
-        OrganizerPositionDeletionRequest.under_review.size
       else
         # failed to get task size
       end
     end
 
     @pending_tasks[task_name]
-  end
-
-  def pending_tasks
-    # This method could take upwards of 10 seconds. USE IT SPARINGLY
-    pending_task :pending_hackathons_airtable
-    pending_task :pending_bank_applications_airtable
-    pending_task :pending_stickers_airtable
-    pending_task :pending_onepassword_airtable
-    pending_task :pending_domains_airtable
-    pending_task :pending_pvsa_airtable
-    pending_task :pending_theeventhelper_airtable
-    pending_task :pending_feedback_airtable
-    pending_task :wire_transfers
-    pending_task :paypal_transfers
-    pending_task :disputed_transactions_airtable
-    pending_task :emburse_card_requests
-    pending_task :checks
-    pending_task :ach_transfers
-    pending_task :negative_events
-    pending_task :fee_reimbursements
-    pending_task :emburse_transactions
-    pending_task :g_suite_accounts
-    pending_task :transactions
-    pending_task :disbursements
-    pending_task :organizer_position_deletion_requests
-
-    @pending_tasks
   end
 
   # Bank identifiers we've actually seen transactions for, for the raw
