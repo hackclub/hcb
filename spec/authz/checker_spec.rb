@@ -3,15 +3,21 @@
 require "rails_helper"
 
 RSpec.describe Authz::Checker do
-  allowing = Class.new(Authz::ApplicationPolicy) do
-    def show? = true
-    def with_api? = user.present? && api.present?
+  # Fresh classes per example: stub_const names an anonymous class for good the
+  # first time, and strict lookup checks that name against the namespace.
+  let(:allowing) do
+    Class.new(Authz::ApplicationPolicy) do
+      def show? = true
+      def with_api? = user.present? && api.present?
 
-    relation_scope { it.where(id: user.id) }
+      relation_scope { it.where(id: user.id) }
+    end
   end
 
-  denying = Class.new(Authz::ApplicationPolicy) do
-    def show? = false
+  let(:denying) do
+    Class.new(Authz::ApplicationPolicy) do
+      def show? = false
+    end
   end
 
   let(:user) { create(:user) }
