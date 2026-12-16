@@ -173,31 +173,9 @@ RSpec.describe "MCP server", type: :request do
       expect(result["structuredContent"]).to include("id" => hcb_code.public_id, "has_receipt" => false, "receipts" => [])
     end
 
-    it "includes a URL to upload a receipt to" do
-      hcb_code = create_transaction
-
-      result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
-      upload(result.dig("structuredContent", "receipt_upload_url"))
-
-      expect(result.dig("structuredContent", "receipt_upload_expires_at")).to be_present
-      expect(response).to have_http_status(:created)
-      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
-    end
-
-    it "leaves the upload URL out when the user can't upload receipts" do
-      readable_event = create(:event)
-      create(:organizer_position, user:, event: readable_event, role: :reader)
-      hcb_code = create_transaction(event: readable_event)
-
-      result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
-
-      expect(result["isError"]).to be_falsey
-      expect(result["structuredContent"]).not_to have_key("receipt_upload_url")
-    end
-
     it "says whether the transaction has a receipt" do
       hcb_code = create_transaction
-      upload(call_tool("get_transaction", { transaction_id: hcb_code.public_id }).dig("structuredContent", "receipt_upload_url"))
+      upload(call_tool("upload_receipt", { transaction_id: hcb_code.public_id }).dig("structuredContent", "upload_url"))
 
       result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
 
@@ -356,6 +334,17 @@ RSpec.describe "MCP server", type: :request do
 
       expect(result["isError"]).to be(true)
       expect(result["structuredContent"]).to be_nil
+    end
+
+    it "refuses transactions the user can only read" do
+      readable_event = create(:event)
+      create(:organizer_position, user:, event: readable_event, role: :reader)
+      hcb_code = create_transaction(event: readable_event)
+
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
     end
   end
 end

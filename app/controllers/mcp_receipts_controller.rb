@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 # Takes the receipt files MCP clients POST to the short-lived URLs that the
-# get_transaction and upload_receipt tools hand out (see
-# McpService::ReceiptUpload). The signed token in the URL stands in for the MCP
-# bearer token, so anything that can send a file can upload one:
+# upload_receipt tool hands out (see McpService::ReceiptUpload). The signed
+# token in the URL stands in for the MCP bearer token, so anything that can
+# send a file can upload one:
 #
 #   curl -F "file=@receipt.pdf" "<url>"
 class McpReceiptsController < ActionController::API
@@ -37,7 +37,7 @@ class McpReceiptsController < ActionController::API
     upload = McpService::ReceiptUpload.verify(params[:token])
 
     unless McpController.usable_token?(upload&.dig(:api_token))
-      return render_error(:forbidden, "This upload URL is invalid or has expired. Get a new one from get_transaction or upload_receipt.")
+      return render_error(:forbidden, "This upload URL is invalid or has expired. Get a new one from upload_receipt.")
     end
 
     @current_token = upload[:api_token]
@@ -46,9 +46,11 @@ class McpReceiptsController < ActionController::API
     current_token.touch_last_used_at
 
     # The user's access may have changed since the URL was made.
-    if @ledger_item && !McpService::ReceiptUpload.allowed?(McpService::Context.new(user: current_user, token: current_token), @ledger_item)
-      render_error(:forbidden, "You don't have permission to upload receipts to this transaction.")
-    end
+    McpService::ReceiptUpload.authorize!(McpService::Context.new(user: current_user, token: current_token), @ledger_item) if @ledger_item
+  rescue Authz::NotAuthorized
+    render_error(:forbidden, "You don't have permission to upload receipts to this transaction.")
+  rescue McpService::Tools::InvalidArgument => e
+    render_error(:forbidden, e.message)
   end
 
   def render_error(status, message)

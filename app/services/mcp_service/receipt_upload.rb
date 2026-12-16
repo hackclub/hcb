@@ -2,7 +2,7 @@
 
 module McpService
   # The short-lived URLs MCP clients upload receipt files to
-  # (McpReceiptsController), handed out by get_transaction and upload_receipt.
+  # (McpReceiptsController), handed out by the upload_receipt tool.
   # A file is far too big for a model to pass along as a tool argument, so the
   # model hands the URL to something that can send files instead, like curl.
   #
@@ -41,10 +41,13 @@ module McpService
       { api_token:, ledger_item: }
     end
 
-    # A reimbursement payout's receipts belong on the expenses it pays out, so
-    # it takes none of its own (see Ledger::Item#receipts).
-    def allowed?(context, ledger_item)
-      ledger_item.accepts_receipts? && ReceiptablePolicy.new(context.pundit_user, ledger_item).upload?
+    # Raises unless the context's user may upload receipts to `ledger_item`:
+    # when upload_receipt makes a URL, and again when the file arrives.
+    def authorize!(context, ledger_item)
+      # A reimbursement payout's receipts belong on the expenses it pays out (see Ledger::Item#receipts).
+      raise Tools::InvalidArgument, "This is a reimbursement payout; its receipts go on the expenses it pays out." unless ledger_item.accepts_receipts?
+
+      context.authorize!(ledger_item, :upload?, policy_class: ReceiptablePolicy)
     end
 
     def verifier

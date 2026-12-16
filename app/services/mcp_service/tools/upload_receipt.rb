@@ -8,8 +8,8 @@ module McpService
       description <<~DESCRIPTION.squish
         Uploads a receipt (an image, PDF, or CSV) in two steps. This returns an upload_url that works for
         #{ReceiptUpload::EXPIRES_IN.in_minutes.to_i} minutes; POST the file to it as multipart/form-data in a field named "file",
-        like curl -F "file=@receipt.pdf" "<upload_url>". With a transaction_id the receipt is attached to that transaction
-        (get_transaction returns the same URL as receipt_upload_url); without one it goes to your Receipt Bin,
+        like curl -F "file=@receipt.pdf" "<upload_url>". With a transaction_id the receipt is attached to that transaction;
+        without one it goes to your Receipt Bin,
         where HCB will try to match it to a transaction automatically.
       DESCRIPTION
       input_schema(
@@ -30,9 +30,8 @@ module McpService
             hcb_code = find_transaction!(transaction_id)
             item = hcb_code.ledger_item
             raise ActiveRecord::RecordNotFound if item.nil?
-            raise InvalidArgument, "This is a reimbursement payout; its receipts go on the expenses it pays out." unless item.accepts_receipts?
 
-            context.authorize!(item, :upload?, policy_class: ReceiptablePolicy)
+            ReceiptUpload.authorize!(context, item)
           end
 
           upload = ReceiptUpload.url(context, item)
