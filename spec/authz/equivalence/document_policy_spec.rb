@@ -11,6 +11,7 @@ RSpec.describe DocumentPolicy, type: :policy do
       "with an account number" => -> { authz_org.tap { allow(it).to receive(:account_number).and_return("123456789") } },
       "without one"            => -> { authz_org },
       "pending"                => -> { authz_org(aasm_state: "pending") },
+      "unapproved"             => -> { authz_org(aasm_state: "unapproved").tap { allow(it).to receive(:account_number).and_return("123456789") } },
       "demo"                   => -> { authz_org(:demo_mode).tap { allow(it).to receive(:account_number).and_return("123456789") } },
     },
     asks: {
