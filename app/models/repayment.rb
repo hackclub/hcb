@@ -145,7 +145,7 @@ class Repayment < ApplicationRecord
   def self.repaying_ledger_items(event, user = nil)
     transfers = Disbursement.where(transfer_type: ["transfer", "payment"], source_subledger_id: nil, destination_subledger_id: nil, aasm_state: "deposited")
                             .where.not(source_event_id: event.id)
-    if user.nil? || !DisbursementPolicy.new(user, Disbursement.new(destination_event: event)).repay?
+    if user.nil? || !Authz.for(user).allowed_to?(:repay?, Disbursement.new(destination_event: event))
       transfers = transfers.none
     elsif !user.admin?
       transfers = transfers.where(source_event_id: user.manageable_events.select(:id))

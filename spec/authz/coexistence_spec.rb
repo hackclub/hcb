@@ -192,9 +192,10 @@ RSpec.describe "Pundit and Action Policy side by side" do
       false
     end
 
-    it "rescues either gem's denial" do
+    it "rescues either gem's denial, and a denial with no policy" do
       expect(rescued?(Pundit::NotAuthorizedError.new)).to be(true)
       expect(rescued?(ActionPolicy::Unauthorized.new(policy, :show?))).to be(true)
+      expect(rescued?(Authz::Forbidden.new)).to be(true)
     end
 
     it "doesn't rescue Action Policy's other errors, which are bugs rather than denials" do
