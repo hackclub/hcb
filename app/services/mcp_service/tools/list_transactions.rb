@@ -54,7 +54,7 @@ module McpService
           conditions << query if query.present?
 
           page = Ledger::Query.new({ "$and": conditions })
-                              .execute(ledgers:)
+                              .execute(ledgers:, preloads: [{ canonical_transactions: :category, canonical_pending_transactions: :category }])
                               .where.associated(:hcb_code)
                               .offset(offset).limit(limit + 1).to_a
           has_more = page.size > limit
