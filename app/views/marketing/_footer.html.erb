@@ -13,20 +13,22 @@
 
     <nav class="marketing-footer__cols" aria-label="Footer">
       <div>
-        <h3>Product</h3>
-        <a href="https://hackclub.com/fiscal-sponsorship">Fiscal sponsorship</a>
-        <a href="<%= funders_path %>">For funders</a>
-        <a href="https://hackclub.com/hcb/mobile/">Mobile app</a>
+        <h3>Guides</h3>
+        <%= link_to "For funders", funders_path(ref: @ref), aria: { current: ("page" if current_page?(funders_path)) } %>
+        <%= link_to "AI safety teams", ai_safety_path(ref: @ref), aria: { current: ("page" if current_page?(ai_safety_path)) } %>
+        <%= link_to "AI safety grantmakers", ai_safety_grantmakers_path(ref: @ref), aria: { current: ("page" if current_page?(ai_safety_grantmakers_path)) } %>
       </div>
       <div>
-        <h3>Resources</h3>
+        <h3>Product</h3>
+        <a href="https://hackclub.com/fiscal-sponsorship">Fiscal sponsorship</a>
+        <a href="https://hackclub.com/hcb/mobile/">Mobile app</a>
         <a href="https://help.hcb.hackclub.com">Docs &amp; help</a>
-        <a href="https://blog.hcb.hackclub.com">Blog</a>
         <a href="https://hackclub.com/fiscal-sponsorship/directory">Organizations</a>
         <a href="https://hackclub.com/fiscal-sponsorship/open-source">Open source</a>
       </div>
       <div>
         <h3>About</h3>
+        <a href="https://blog.hcb.hackclub.com">Blog</a>
         <a href="https://hackclub.com">Hack Club</a>
         <a href="<%= branding_path %>">Branding</a>
       </div>

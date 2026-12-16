@@ -1,0 +1,20 @@
+<%= turbo_frame_tag :admin_details_missing_receipts do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Missing receipts</h3>
+    <% if @items.any? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <tbody data-behavior="transactions">
+              <%= render partial: "ledger/item", collection: @items, as: :item, locals: { show_author: false, show_event_name: true } %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @items, entry_name: "transactions" %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty">No missing receipts</p>
+    <% end %>
+  </section>
+<% end %>

@@ -63,13 +63,8 @@ module Api
       require_oauth2_scope "ledgers:read", :show # maybe this should be transactions:read
 
       def missing_receipt
-        user_hcb_code_ids = current_user.stripe_cards.flat_map { |card| card.local_hcb_codes.pluck(:id) }
-        user_hcb_codes = HcbCode.where(id: user_hcb_code_ids)
-        hcb_codes_missing_ids = user_hcb_codes.select do |hcb_code|
-          hcb_code.events.any? { |event| hcb_code.missing_receipt?(event) }
-        end.map(&:id)
-
-        @hcb_codes = HcbCode.where(id: hcb_codes_missing_ids).order(created_at: :desc)
+        # The Receipt Bin's pile, as the HCB codes the cursor and the engines key on
+        @hcb_codes = HcbCode.where(ledger_item_id: current_user.card_charges_missing_receipt.select(:id)).order(created_at: :desc)
 
         @transactions = resolve_engines(paginate_cursor(@hcb_codes, &:public_id))
       end
@@ -131,7 +126,16 @@ module Api
 
       def index_from_ledger
         limit = pagination_limit
-        items = ledger_query.execute(ledgers: [@event.ledger]).where.associated(:hcb_code)
+        items = ledger_query.execute(
+          ledgers: [@event.ledger],
+          preloads: [{
+            hcb_code: [
+              :event, :tags,
+              { canonical_transactions: :canonical_event_mapping },
+              { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
+            ]
+          }]
+        ).where.associated(:hcb_code)
         @total_count = items.unscope(:order).count
 
         if params[:after].present?
@@ -145,11 +149,7 @@ module Api
           )
         end
 
-        page = items.preload(hcb_code: [
-                               :event, :tags,
-                               { canonical_transactions: :canonical_event_mapping },
-                               { canonical_pending_transactions: [:canonical_pending_event_mapping, :canonical_pending_declined_mapping, :raw_pending_stripe_transaction] }
-                             ]).limit(limit + 1).to_a
+        page = items.limit(limit + 1).to_a
         @has_more = page.size > limit
         @transactions = page.first(limit)
       end
@@ -196,13 +196,7 @@ module Api
 
         query << { category: { "$eq": f[:category] } } if f[:category].present?
         query << { merchant: { "$eq": f[:merchant] } } if f[:merchant].present?
-        if SetLedgerFilters::TYPE_PREDICATES.key?(params[:type])
-          query << { linked_object_type: SetLedgerFilters::TYPE_PREDICATES[params[:type]] }
-        elsif params[:type] == "refund"
-          # Ledger has no refund flag; approximate as an incoming card charge.
-          query << { linked_object_type: { "$eq": "CardCharge" } }
-          query << { amount_cents: { "$gt": 0 } }
-        end
+        query << { linked_object_type: SetLedgerFilters::TYPE_PREDICATES[params[:type]] } if SetLedgerFilters::TYPE_PREDICATES.key?(params[:type])
 
         query << SetLedgerFilters::VISIBLE
         Ledger::Query.new({ "$and": query })
