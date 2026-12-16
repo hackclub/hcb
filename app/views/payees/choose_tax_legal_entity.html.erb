@@ -1,7 +1,9 @@
 <% title "Who is #{@payee.event.name} paying?" %>
 <% event_name = @payee.event.name %>
 <% nothing_pending = @payments.empty? && @payroll_positions.empty? %>
-<% these_payments = if @payments.empty? && @payroll_positions.any?
+<% these_payments = if nothing_pending
+                      "payments from #{event_name}"
+                    elsif @payments.empty?
                       @payroll_positions.one? ? "payments under this contract" : "payments under these contracts"
                     else
                       @payments.size + @payroll_positions.size == 1 ? "this payment" : "these payments"
@@ -66,8 +68,13 @@
 </p>
 
 <%= render "application/callout", type: "warning", title: "You can't change this yourself later", footer: :questions, class: "mb-4" do %>
-  We'll report <%= these_payments %>, and any future payments <%= event_name %> sends to
-  <%= @payee.display_name %>, under the tax information of who you choose.
+  <% if nothing_pending %>
+    We'll report any payments <%= event_name %> sends to <%= @payee.display_name %>
+    under the tax information of who you choose.
+  <% else %>
+    We'll report <%= these_payments %>, and any future payments <%= event_name %> sends to
+    <%= @payee.display_name %>, under the tax information of who you choose.
+  <% end %>
   If you choose a business, <%= event_name %> will see its name and whether it's a corporation.
   If you pick the wrong one, contact us and we'll fix it.
 <% end %>

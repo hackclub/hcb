@@ -4,7 +4,7 @@
     <% candidates = legal_entity.managed_recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).reject(&:tin_banned?) %>
     <% admin_tool "mt-6" do %>
       <p class="mt-0">
-        Linked to <%= link_to legal_entity.tax_legal_entity.name || legal_entity.tax_legal_entity.display_name, legal_entity_path(legal_entity.tax_legal_entity) %>.
+        Linked to <%= link_to legal_entity.tax_legal_entity.name.presence || legal_entity.tax_legal_entity.display_name, legal_entity_path(legal_entity.tax_legal_entity) %>.
         If the recipient chose the wrong legal entity, relink: this managed legal entity is archived (payments already sent
         stay on it) and replaced with one linked to the right entity, which takes over everything still pending.
       </p>
@@ -13,7 +13,7 @@
         <p class="mb-0 muted">The recipient has no other active, unbanned legal entities to relink to.</p>
       <% else %>
         <%= form_with url: relink_admin_legal_entity_path(legal_entity.hashid), method: :post, class: "flex items-center gap-2", data: { turbo_confirm: "Archive this managed legal entity and replace it with one linked to the chosen entity? This can't be undone." } do |form| %>
-          <% options = candidates.map { |le| ["#{le.name || le.display_name} (#{le.entity_type.humanize})", le.hashid] } %>
+          <% options = candidates.map { |le| ["#{le.name.presence || le.display_name} (#{le.entity_type.humanize})", le.hashid] } %>
           <%= form.select :tax_legal_entity_id, options, {}, aria: { label: "Legal entity to relink to" } %>
           <%= form.submit "Relink", class: "btn btn-small" %>
         <% end %>
@@ -22,7 +22,7 @@
   <% elsif legal_entity.archived? %>
     <% sent_payments = legal_entity.payments.successful_or_sent.order(created_at: :desc).to_a %>
     <% destinations = [legal_entity.current_replacement].compact %>
-    <% destination_options = destinations.map { |le| ["#{le.name || le.display_name} (#{le.tax_legal_entity ? "tax info from #{le.tax_legal_entity.name}" : "not linked"})", le.hashid] } %>
+    <% destination_options = destinations.map { |le| ["#{le.name.presence || le.display_name} (#{le.tax_legal_entity ? "tax info from #{le.tax_legal_entity.name.presence || le.tax_legal_entity.display_name}" : "not linked"})", le.hashid] } %>
     <% if sent_payments.any? && destinations.any? %>
       <% admin_tool "mt-6" do %>
         <p class="mt-0">
