@@ -14,10 +14,13 @@ class TransactionCategoryService
   # uncategorized.
   GUSTO_CATEGORY_SLUGS = {
     "GUSTO NET"         => "payroll-payroll-taxes",
+    "GUSTO PAYROLL NET" => "payroll-payroll-taxes",
     "GUSTO TAX"         => "payroll-payroll-taxes",
     "GUSTO PAYROLL TAX" => "payroll-payroll-taxes",
     "GUSTO PAYROLL TLR" => "payroll-payroll-taxes",
+    "GUSTO IRD"         => "payroll-payroll-taxes",
     "GUSTO PAYROLL IRD" => "payroll-payroll-taxes",
+    "GUSTO IED"         => "payroll-payroll-taxes",
     "GUSTO CND"         => "professional-fees-contractors",
     "GUSTO PAYROLL CND" => "professional-fees-contractors",
     "GUSTO FEE"         => "other-fees",

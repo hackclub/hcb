@@ -274,10 +274,13 @@ RSpec.describe TransactionCategoryService do
 
     {
       "GUSTO NET 123456"         => "payroll-payroll-taxes",
+      "GUSTO PAYROLL NET 123456" => "payroll-payroll-taxes",
       "GUSTO TAX 123456"         => "payroll-payroll-taxes",
       "GUSTO PAYROLL TAX 123456" => "payroll-payroll-taxes",
       "GUSTO PAYROLL TLR 123456" => "payroll-payroll-taxes",
+      "GUSTO IRD 123456"         => "payroll-payroll-taxes",
       "GUSTO PAYROLL IRD 123456" => "payroll-payroll-taxes",
+      "GUSTO IED 123456"         => "payroll-payroll-taxes",
       "GUSTO CND 123456"         => "professional-fees-contractors",
       "GUSTO PAYROLL CND 123456" => "professional-fees-contractors",
       "GUSTO FEE 123456"         => "other-fees",
