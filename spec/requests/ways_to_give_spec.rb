@@ -155,6 +155,32 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
     end
 
+    it "leaves out bank details for members" do
+      member = create(:user)
+      create(:organizer_position, event:, user: member, role: :member)
+      sign_in_with(member)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(response).to have_http_status(:ok)
+      expect(pdf_html.last).not_to include("111122223333")
+      expect(pdf_html.last).not_to include("121145349")
+      expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
+    end
+
+    %i[make_auditor make_admin].each do |staff|
+      it "includes bank details for staff (#{staff.to_s.delete_prefix("make_")})" do
+        sign_in_with(create(:user, staff))
+
+        get event_ways_to_give_path(event, format: :pdf)
+
+        expect(response).to have_http_status(:ok)
+        expect(pdf_html.last).to include("111122223333")
+        expect(pdf_html.last).to include("121145349")
+        expect(response.headers["Content-Disposition"]).to include('filename="CONFIDENTIAL Ways to Give to ')
+      end
+    end
+
     it "says the organization is fiscally sponsored" do
       reader = create(:user)
       create(:organizer_position, event:, user: reader, role: :reader)
@@ -215,11 +241,48 @@ RSpec.describe "Ways to give", type: :request do
       expect(pdf_html).to be_empty
     end
 
+    describe "who can get it" do
+      role_matrix(interface: :web,
+                  allowed: %i[reader member manager parent_reader parent_member parent_manager auditor admin],
+                  org: -> { authz_org.tap { Flipper.enable(:ways_to_give_2026_12_16, it) } },
+                  authorizes: ->(event) { [:ways_to_give?, event] }) do |_user, event|
+        get event_ways_to_give_path(event, format: :pdf)
+      end
+    end
+  end
+
+  describe "GET /:event_id/ways_to_give.png" do
+    let(:pdf_html) { [] }
+
+    before do
+      stub_account_number
+      allow(CloudflareBrowserRun).to receive(:pdf) { |html, **| pdf_html << html and "%PDF-1.4" }
+      # Skip the PDF-to-PNG conversion, which needs pdftoppm and a real PDF.
+      allow(IO).to receive(:popen).and_call_original
+      allow(IO).to receive(:popen).with(array_including("pdftoppm"), any_args).and_return(StringIO.new("PNG"))
+    end
+
+    it "never includes bank details, even for managers" do
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_ways_to_give_path(event, format: :png)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("image/png")
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(pdf_html.last).to include("Ways to give to")
+      expect(pdf_html.last).not_to include("111122223333")
+      expect(pdf_html.last).not_to include("121145349")
+    end
+
     it "is not available to people outside the organization" do
       sign_in_with(create(:user))
 
-      get event_ways_to_give_path(event, format: :pdf)
+      get event_ways_to_give_path(event, format: :png)
 
+      expect(response).to have_http_status(:found)
       expect(pdf_html).to be_empty
     end
   end
