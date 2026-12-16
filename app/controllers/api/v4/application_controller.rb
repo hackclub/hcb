@@ -86,13 +86,13 @@ module Api
 
         # restricted tokens shouldn't work on actions without explicit scopes (most of them)
         if required_scopes.empty?
-          raise Pundit::NotAuthorizedError
+          raise Authz::Forbidden
         end
 
         current_scopes = current_token.scopes || []
         has_required_scopes = required_scopes.all? { |scope| current_scopes.include?(scope) }
 
-        raise Pundit::NotAuthorizedError unless has_required_scopes
+        raise Authz::Forbidden unless has_required_scopes
       end
 
       def set_expand

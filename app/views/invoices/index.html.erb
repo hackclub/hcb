@@ -35,7 +35,7 @@
       </div>
     <% end %>
 
-    <% if InvoicePolicy.new(current_user, @event).create? %>
+    <% if Authz.for(current_user).allowed_to?(:create?, @event, with: Authz::InvoicePolicy) %>
       <%= link_to new_event_invoice_path(event_id: @event.slug),
           class: "!ml-0 #{"sm:!ml-auto" unless allowed_to?(:export_invoices?, @event) || allowed_to?(:sponsors?, @event)} btn btn--icon bg-success",
           data: { modal: "new_invoice" } do %>

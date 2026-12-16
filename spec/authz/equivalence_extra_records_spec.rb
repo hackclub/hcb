@@ -150,12 +150,12 @@ RSpec.describe "Authz conversions on records the equivalence specs don't build",
     end
   end
 
-  # The equivalence spec only checks that the facade has the method.
-  describe "SponsorPolicy#permitted_attributes" do
+  # The equivalence spec doesn't ask permitted_attributes, which isn't a rule.
+  describe "Authz::SponsorPolicy#permitted_attributes" do
     it "lets only admins who aren't pretending move a sponsor to another org" do
       event = authz_org
       allowed = AuthorizationMatrix::PERSONAS.select do |persona|
-        SponsorPolicy.new(authz_user(persona, event), Sponsor).permitted_attributes.include?(:event_id)
+        Authz::SponsorPolicy.new(Sponsor, user: authz_user(persona, event)).permitted_attributes.include?(:event_id)
       end
 
       expect(allowed).to eq(%i[admin])
@@ -166,7 +166,7 @@ RSpec.describe "Authz conversions on records the equivalence specs don't build",
       %i[signed_out manager auditor admin admin_pretending].each do |persona|
         user = authz_user(persona, event)
         [user, authz_v4_context(user), authz_v4_context(user, scopes: "read write admin:read"), authz_v4_context(user, scopes: "read write admin:write")].each do |context|
-          expect(SponsorPolicy.new(context, Sponsor).permitted_attributes).to eq(PunditLegacy::SponsorPolicy.new(context, Sponsor).permitted_attributes)
+          expect(Authz::SponsorPolicy.new(Sponsor, **Authz.context_from_pundit(context)).permitted_attributes).to eq(PunditLegacy::SponsorPolicy.new(context, Sponsor).permitted_attributes)
         end
       end
     end
