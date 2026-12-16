@@ -188,9 +188,14 @@ module AuthzEquivalence
       refused?(pundit) && authz == :deny
     end
 
-    # The rules `asks:` names, plus those controllers ask alongside them.
+    # The rules `asks:` names, plus those controllers ask alongside them where
+    # the Pundit class answers them through ApplicationPolicy's alias. A class
+    # that writes its own new? or edit? names it in asks: when it applies.
     def asked_alongside(rules, legacy)
-      rules | rules.filter_map { ASKED_ALONGSIDE[it] }.select { legacy.public_method_defined?(it) }
+      alongside = rules.filter_map { ASKED_ALONGSIDE[it] }.select do |rule|
+        legacy.public_method_defined?(rule) && legacy.instance_method(rule).owner == ::ApplicationPolicy
+      end
+      rules | alongside
     end
 
     def report(differences)
