@@ -167,6 +167,30 @@ RSpec.describe "Ways to give", type: :request do
       expect(pdf_html).to be_empty
     end
 
+    it "is not available for a demo mode organization" do
+      event.update!(demo_mode: true)
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(response).to have_http_status(:found)
+      expect(pdf_html).to be_empty
+    end
+
+    it "is not available for a financially frozen organization" do
+      event.update!(financially_frozen: true)
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(response).to have_http_status(:found)
+      expect(pdf_html).to be_empty
+    end
+
     it "is not available to people outside the organization" do
       sign_in_with(create(:user))
 
@@ -186,6 +210,18 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response.body).to include("Ways to Give")
       expect(response.body).to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
+    end
+
+    it "leaves it out for a financially frozen organization" do
+      event.update!(financially_frozen: true)
+      reader = create(:user)
+      create(:organizer_position, event:, user: reader, role: :reader)
+      sign_in_with(reader)
+
+      get event_documents_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
     end
 
     it "leaves it out when the ways_to_give_2026_12_16 flag is off" do
