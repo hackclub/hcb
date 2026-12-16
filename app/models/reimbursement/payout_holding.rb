@@ -140,7 +140,6 @@ module Reimbursement
       reverse!
       true
     rescue => e
-      
       # Raise error if not fully reversed and engr need to complete reversal
       half_reversed = reload.reversed?
       Rails.error.report(e, severity: half_reversed ? :error : :warning, context: { reimbursement_payout_holding_id: id, half_reversed: })
