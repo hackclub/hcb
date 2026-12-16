@@ -16,6 +16,9 @@ RSpec.describe StripeCardPolicy, type: :policy do
       "someone else's, frozen by them" => card.call(other, **frozen, last_frozen_by: other),
       "someone else's, canceled"       => card.call(other, stripe_status: "canceled"),
       "a locked user's"                => card.call(create(:user, locked_at: Time.current), **frozen),
+      "someone else's grant card"      => card.call(other, card_grant: CardGrant.new(event:, user: other)),
+      # The org is soft-deleted, so the card's event reads as nil.
+      "someone else's, org deleted"    => card.call(other).tap { it.event = nil },
     }
     if user
       records["the persona's"] = card.call(user)
