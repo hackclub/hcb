@@ -213,6 +213,21 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#edit_integrations" do
+    render_views
+
+    it "shows the MCP server URL" do
+      user = create(:user)
+      create_session(user, verified: true)
+
+      get(:edit_integrations, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("HCB MCP server")
+      expect(response.body).to include(mcp_url)
+    end
+  end
+
   describe "#admin_details_emails" do
     render_views
 
