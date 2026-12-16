@@ -76,13 +76,21 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
   end
 
   describe "set_index? and mark_visited? on someone else's position" do
-    rule_matrix :set_index?, record: someone.call(:member), web: [], v4: []
-    rule_matrix :mark_visited?, record: someone.call(:member), web: [], v4: []
+    describe "set_index?" do
+      rule_matrix :set_index?, record: someone.call(:member), web: [], v4: []
+    end
+    describe "mark_visited?" do
+      rule_matrix :mark_visited?, record: someone.call(:member), web: [], v4: []
+    end
   end
 
   describe "set_index? and mark_visited? on the viewer's own position" do
-    rule_matrix :set_index?, record: own, personas: %i[reader member manager], web: %i[reader member manager], v4: %i[reader member manager]
-    rule_matrix :mark_visited?, record: own, personas: %i[reader member manager], web: %i[reader member manager], v4: %i[reader member manager]
+    describe "set_index?" do
+      rule_matrix :set_index?, record: own, personas: %i[reader member manager], web: %i[reader member manager], v4: %i[reader member manager]
+    end
+    describe "mark_visited?" do
+      rule_matrix :mark_visited?, record: own, personas: %i[reader member manager], web: %i[reader member manager], v4: %i[reader member manager]
+    end
   end
 end
 
@@ -133,19 +141,29 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   end
 
   describe "reading requests" do
-    rule_matrix :index?, record: ->(_event) { OrganizerPositionDeletionRequest }, web: %i[auditor admin], v4: []
-    rule_matrix :show?, record: request_for.call(:member), web: %i[auditor admin], v4: []
+    describe "index?" do
+      rule_matrix :index?, record: ->(_event) { OrganizerPositionDeletionRequest }, web: %i[auditor admin], v4: []
+    end
+    describe "show?" do
+      rule_matrix :show?, record: request_for.call(:member), web: %i[auditor admin], v4: []
+    end
   end
 
   describe "working requests" do
     %i[close? open? assign? unassign?].each do |rule|
-      rule_matrix rule, record: request_for.call(:member), web: %i[admin], v4: []
+      describe rule.to_s do
+        rule_matrix rule, record: request_for.call(:member), web: %i[admin], v4: []
+      end
     end
   end
 
   describe "with an admin:read token" do
-    rule_matrix :show?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: %i[auditor admin admin_pretending]
-    rule_matrix :close?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: []
+    describe "show?" do
+      rule_matrix :show?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: %i[auditor admin admin_pretending]
+    end
+    describe "close?" do
+      rule_matrix :close?, record: request_for.call(:member), v4_scopes: "read write admin:read", v4: []
+    end
   end
 end
 
@@ -159,7 +177,9 @@ RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
 
   describe "cancel?, destroy? and resend?" do
     %i[cancel? destroy? resend?].each do |rule|
-      rule_matrix rule, record: invite.call, web: managers + %i[admin], v4: managers
+      describe rule.to_s do
+        rule_matrix rule, record: invite.call, web: managers + %i[admin], v4: managers
+      end
     end
   end
 
@@ -181,19 +201,33 @@ RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
   end
 
   describe "an invite to someone else" do
-    rule_matrix :show?, record: invite.call, web: %i[auditor admin], v4: []
-    rule_matrix :accept?, record: invite.call, web: [], v4: []
-    rule_matrix :reject?, record: invite.call, web: [], v4: []
+    describe "show?" do
+      rule_matrix :show?, record: invite.call, web: %i[auditor admin], v4: []
+    end
+    describe "accept?" do
+      rule_matrix :accept?, record: invite.call, web: [], v4: []
+    end
+    describe "reject?" do
+      rule_matrix :reject?, record: invite.call, web: [], v4: []
+    end
   end
 
   describe "an invite to the viewer" do
     everyone = AuthorizationMatrix::PERSONAS - %i[signed_out]
 
-    rule_matrix :show?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
-    rule_matrix :accept?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
-    rule_matrix :reject?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
+    describe "show?" do
+      rule_matrix :show?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
+    end
+    describe "accept?" do
+      rule_matrix :accept?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
+    end
+    describe "reject?" do
+      rule_matrix :reject?, record: to_viewer, personas: everyone, web: everyone, v4: everyone
+    end
     # Being invited doesn't let you manage the invite.
-    rule_matrix :cancel?, record: to_viewer, personas: %i[outsider reader member], web: [], v4: []
+    describe "cancel?" do
+      rule_matrix :cancel?, record: to_viewer, personas: %i[outsider reader member], web: [], v4: []
+    end
   end
 end
 
@@ -202,7 +236,9 @@ RSpec.describe OrganizerPositionInvite::LinkPolicy, type: :policy do
 
   describe "managing invite links" do
     %i[index? new? create? deactivate?].each do |rule|
-      rule_matrix rule, record: link, web: managers + %i[admin], v4: managers
+      describe rule.to_s do
+        rule_matrix rule, record: link, web: managers + %i[admin], v4: managers
+      end
     end
   end
 
