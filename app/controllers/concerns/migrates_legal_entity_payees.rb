@@ -4,6 +4,10 @@
 module MigratesLegalEntityPayees
   extend ActiveSupport::Concern
 
+  # Work that moves to the new entity when a payee's entity is replaced.
+  PENDING_PAYMENT_STATES = [:pending_legal_entity, :under_review].freeze
+  ACTIVE_POSITION_STATES = [:under_review, :onboarding, :onboarded, :expired].freeze
+
   private
 
   # The block returns the entity to link to. It runs inside the transaction, so
@@ -79,8 +83,15 @@ module MigratesLegalEntityPayees
         raise ActiveRecord::RecordInvalid, managed_le
       end
 
-      # The replacement has no payee yet when linked, so check the recipient here.
-      if payees.empty? || !payees.map(&:email).uniq.all? { |email| tax_legal_entity.users.exists?(email:) }
+      # The replacement has no payee yet when linked, so check the recipient here,
+      # by the same rule as linking in place: the current recipient's email. Also
+      # check any other payee whose pending work would move onto the replacement.
+      # Other archived payees (an old, mistyped email) keep nothing on it.
+      recipient_emails = [managed_le.managed_recipient_email]
+      recipient_emails += payees.select { |payee| pending_payee_work?(payee) }.map(&:email)
+      recipient_emails.uniq!
+
+      if recipient_emails.any?(&:blank?) || !recipient_emails.all? { |email| tax_legal_entity.users.exists?(email:) }
         managed_le.errors.add(:tax_legal_entity, "must belong to the recipient")
         raise ActiveRecord::RecordInvalid, managed_le
       end
@@ -160,9 +171,9 @@ module MigratesLegalEntityPayees
   # what payee a payment is for is stored on individual payments
   def migrate_pending_payee_assocs(from_le:, to_le:, archive_remaining_payees: false, include_payroll_positions: false)
     from_le.payees.find_each do |payee|
-      pending = payee.payments.where(aasm_state: [:pending_legal_entity, :under_review]).to_a
+      pending = payee.payments.where(aasm_state: PENDING_PAYMENT_STATES).to_a
       active_positions = if include_payroll_positions
-                           payee.payroll_positions.where(aasm_state: [:under_review, :onboarding, :onboarded, :expired])
+                           payee.payroll_positions.where(aasm_state: ACTIVE_POSITION_STATES)
                          else
                            []
                          end
@@ -198,6 +209,11 @@ module MigratesLegalEntityPayees
       # never be paid out, because an archived legal entity is never payable.
       payee.archive! if !payee.archived? && (archive_remaining_payees || pending.any?)
     end
+  end
+
+  def pending_payee_work?(payee)
+    payee.payments.where(aasm_state: PENDING_PAYMENT_STATES).exists? ||
+      payee.payroll_positions.where(aasm_state: ACTIVE_POSITION_STATES).exists?
   end
 
 end
