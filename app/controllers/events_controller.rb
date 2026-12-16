@@ -61,7 +61,7 @@ class EventsController < ApplicationController
   def show
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -181,7 +181,7 @@ class EventsController < ApplicationController
 
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -194,7 +194,7 @@ class EventsController < ApplicationController
   def transactions_list
     begin
       authorize @event
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       return redirect_to root_path, flash: { error: "We couldn’t find that organization!" }
     end
 
@@ -402,6 +402,10 @@ class EventsController < ApplicationController
           @event.plan.mark_inactive!(plan_param) # deactivate old plan and replace it
         end
 
+        # The autosave caller (inline header crop) does not edit
+        # `description`, so returning early skips the NewMissionStatement prompt
+        # and flash redirect intentionally.
+        return head :no_content if params[:autosave] == "true"
 
         if @event.description_previously_changed? && @event.description.present?
           announcement = Announcement::Templates::NewMissionStatement.new(
@@ -423,6 +427,8 @@ class EventsController < ApplicationController
         else
           redirect_back_or_to edit_event_path(@event.slug)
         end
+      elsif params[:autosave] == "true"
+        render json: { errors: @event.errors.full_messages }, status: :unprocessable_content
       else
         # Only the donation settings forms submit a `tab`. Anything else,
         # including a tab this user or organization can't use (see
@@ -570,10 +576,11 @@ class EventsController < ApplicationController
     @paginated_stripe_cards = Kaminari.paginate_array(display_cards).page(page).per(per_page)
 
     if grouped
+      # The viewer's own cards come first, then cardholders with the most active cards
       user_groups = display_cards
                     .group_by(&:user)
                     .reject { |user, _| user.nil? }
-                    .sort_by { |user, _| [user == current_user ? 0 : 1, user.name.to_s] }
+                    .sort_by { |user, cards| [user == current_user ? 0 : 1, -cards.count(&:active?), user.name.to_s.downcase] }
 
       @paginated_user_groups = Kaminari.paginate_array(user_groups).page(page).per(10)
       @cards_by_user = @paginated_user_groups.to_h
@@ -1389,19 +1396,10 @@ class EventsController < ApplicationController
 
     @merchant = params[:merchant]
 
-    @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) do
-      merchants_hash = {}
-
-      @event.merchants.each do |merchant|
-        if merchants_hash.key?(merchant[:id])
-          merchants_hash[merchant[:id]][:count] = merchants_hash[merchant[:id]][:count] + 1
-        else
-          merchants_hash[merchant[:id]] = { name: merchant[:name], count: 1 }
-        end
-      end
-
-      merchants_hash.map { |id, merchant| { id:, name: merchant[:name], count: merchant[:count] } }.sort_by { |merchant| merchant[:count] }.reverse!.first(30)
-    end
+    # The filter menu's frame fetches this on every ledger page render, not
+    # when the Merchant tab is opened, so cache it rather than group the
+    # ledger's card charges on every view.
+    @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) { @event.merchants(limit: 30) }
   end
 
   def request_call
@@ -1434,7 +1432,7 @@ class EventsController < ApplicationController
     # balance is computed over the whole ledger, not the filtered page.
     @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
     @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     return head :not_found
   end
 
@@ -1581,6 +1579,9 @@ class EventsController < ApplicationController
       :holiday_features,
       :public_message,
       :donation_header_image,
+      :donation_header_image_focal_x,
+      :donation_header_image_focal_y,
+      :donation_header_image_zoom,
       :logo,
       :website,
       :background_image,
@@ -1607,6 +1608,7 @@ class EventsController < ApplicationController
           :id,
           :anonymous_donations,
           :cover_donation_fees,
+          :donation_redirect_url,
           :contact_email,
           :generate_monthly_announcement,
           :subevent_plan,
@@ -1656,6 +1658,9 @@ class EventsController < ApplicationController
       :holiday_features,
       :public_message,
       :donation_header_image,
+      :donation_header_image_focal_x,
+      :donation_header_image_focal_y,
+      :donation_header_image_zoom,
       :logo,
       :website,
       :background_image,
@@ -1678,6 +1683,7 @@ class EventsController < ApplicationController
         :id,
         :anonymous_donations,
         :cover_donation_fees,
+        :donation_redirect_url,
         :contact_email,
         :generate_monthly_announcement
       ]
@@ -1721,11 +1727,7 @@ class EventsController < ApplicationController
       @users = @event.users.with_attached_profile_picture.order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
     end
 
-    if @merchant
-      merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
-
-      @merchant_name = merchant.present? ? merchant[:name] : "Merchant #{@merchant}"
-    end
+    @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
   end
 
   def _show_pending_transactions

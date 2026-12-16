@@ -126,4 +126,51 @@ RSpec.describe "Recurring donations", type: :request do
       expect(response.body).not_to include("jane@example.com")
     end
   end
+
+  describe "GET finished" do
+    def finish
+      get finished_event_recurring_donation_path(recurring_donation.event, recurring_donation)
+    end
+
+    # What `create` leaves in the donor's browser. Creating a monthly donation
+    # for real means standing up a whole Stripe subscription.
+    def as_the_donor_who_started(donation)
+      jar = ActionDispatch::Request.new(Rails.application.env_config.deep_dup).cookie_jar
+      jar.encrypted[:donation_redirect] = "RecurringDonation/#{donation.id}"
+      cookies[:donation_redirect] = jar[:donation_redirect]
+    end
+
+    it "shows HCB's page" do
+      finish
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("has been started")
+    end
+
+    context "when the organization redirects its donors" do
+      before { recurring_donation.event.config.update!(donation_redirect_url: "https://example.com/thanks") }
+
+      it "sends the donor to the organization's page" do
+        as_the_donor_who_started(recurring_donation)
+        finish
+
+        expect(response).to have_http_status(:found)
+        expect(response.location).to start_with("https://example.com/thanks?donation_token=")
+      end
+
+      it "shows HCB's page to anyone else who opens the link, which can be guessed" do
+        finish
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("has been started")
+      end
+
+      it "doesn't accept another donation's cookie" do
+        as_the_donor_who_started(RecurringDonation.new(id: recurring_donation.id + 1))
+        finish
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
 end

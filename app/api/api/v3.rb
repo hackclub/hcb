@@ -968,7 +968,9 @@ module Api
     rescue_from ActiveRecord::RecordNotFound do
       error!({ message: "Not found." }, 404)
     end
-    rescue_from Pundit::NotAuthorizedError do
+    # Grape matches by class, not ===, so it can't use Authz::NotAuthorized.
+    # Remove Pundit::NotAuthorizedError with Pundit.
+    rescue_from Pundit::NotAuthorizedError, ActionPolicy::Unauthorized do
       error!({ message: "Not authorized." }, 403)
     end
     rescue_from :all do |e|

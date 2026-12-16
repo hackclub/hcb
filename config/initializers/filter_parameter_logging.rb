@@ -11,5 +11,8 @@ Rails.application.config.filter_parameters += [
   # `routing_number` and `destination_*`, and a bare :ein would redact `being`.
   /\A(us_?)?f?tin\z/i, /\Aein\z/i,
   # Contact details from the public AI safety inquiry form (name, message, ref).
-  /\Aai_safety_inquiry\z/
+  /\Aai_safety_inquiry\z/,
+  # Receipt files MCP clients sent as base64 before upload_receipt switched to
+  # upload URLs (McpService::ReceiptUpload), in case a client still does.
+  /\Afile_base64\z/
 ]

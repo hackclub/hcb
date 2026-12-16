@@ -3,6 +3,13 @@
 <% ct = @canonical_transaction %>
 <% mapped = ct.canonical_event_mapping.present? %>
 
+<% content_for :admin_back do %>
+  <%= link_to ledger_admin_index_path, class: "btn btn-small bg-muted" do %>
+    <%= inline_icon "view-back" %>
+    Back to ledger
+  <% end %>
+<% end %>
+
 <%= turbo_frame_tag(admin_process_frame_id(ct), target: "_top") do %>
   <%# Keeps the page's spacing between sections inside the frame, so it reads the same in the popover. %>
   <div class="space-y-4">

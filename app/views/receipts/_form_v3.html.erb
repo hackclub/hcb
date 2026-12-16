@@ -43,7 +43,7 @@
         <% end %>
         <%# In a receipts gallery or the Receipt Bin, uploading adds one of these per file, until the response replaces the form %>
         <template data-uploading-target="placeholder">
-          <div class="receipt receipt--card receipt--uploading card flex flex-col relative" aria-busy="true">
+          <div class="receipt receipt--card receipt--uploading card flex flex-col relative<%= " receipt--zigzag" if receipt_zigzag_edge? %>" aria-busy="true">
             <span class="receipt__preview receipt__skeleton" aria-hidden="true"></span>
             <footer class="receipt__info">
               <div class="receipt__heading">
@@ -59,7 +59,7 @@
         </template>
 
         <%# The top is one big upload target; the footer below the divider holds the other ways in %>
-        <div class="receipt-ticket<%= " receipt-ticket--in-card" if has_banner %>">
+        <div class="receipt-ticket<%= " receipt-ticket--in-card" if has_banner %><%= " receipt-ticket--zigzag" if receipt_zigzag_edge? %>">
 
           <% if local_assigns[:redirect_url] %>
             <%= form.hidden_field :redirect_url, value: local_assigns[:redirect_url] %>
@@ -76,7 +76,8 @@
 
           <% file_field_id = @ledger_instance.present? ? "file_#{@ledger_instance}" : "file" %>
           <%# The param name; a page with several forms (a reimbursement report's expenses) gives each input its own DOM id %>
-          <% file_input_id = local_assigns[:file_input_id] || file_field_id %>
+          <%# The popover opens over pages with a form of their own (the Receipt Bin), whose input its label would otherwise open %>
+          <% file_input_id = local_assigns[:file_input_id] || (upload_method.to_s.start_with?("transaction_popover") && defined?(receiptable) ? dom_id(receiptable, :popover_receipt_file) : file_field_id) %>
           <%# A valid signed secret lets anyone upload (see ReceiptsController#create), even a signed-in user the policy would refuse %>
           <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) ||
                           (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
@@ -151,7 +152,7 @@
   <% if local_assigns[:enable_linking] && defined?(receiptable) %>
     <%= modal "Select receipt", id: link_modal_id, size: :wide do %>
       <% if ReceiptablePolicy.new(current_user, receiptable).link_modal? %>
-        <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, popover: local_assigns[:popover], streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]) do %>
+        <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, popover: local_assigns[:popover], streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]), loading: :lazy do %>
           <strong>Loading...</strong>
         <% end %>
       <% end %>

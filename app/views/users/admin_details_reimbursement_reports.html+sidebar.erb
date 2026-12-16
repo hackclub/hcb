@@ -1,5 +1,5 @@
 <%= turbo_frame_tag :admin_details_reimbursement_reports do %>
-  <section class="flex flex-col gap-2">
+  <section class="admin-detail-section flex flex-col gap-2">
     <h3 class="eyebrow m-0">Reimbursement reports</h3>
     <% if @reimbursement_reports.present? %>
       <div class="table-container">
@@ -31,7 +31,7 @@
         <%= render "admin/table_footer", collection: @reimbursement_reports, entry_name: "reimbursement reports" %>
       </div>
     <% else %>
-      <%= blankslate "No reimbursement reports" %>
+      <p class="admin-detail-empty">No reimbursement reports</p>
     <% end %>
   </section>
 <% end %>

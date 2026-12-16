@@ -1,8 +1,3 @@
 # frozen_string_literal: true
 
-class CheckPolicy < ApplicationPolicy
-  def show?
-    user&.auditor?
-  end
-
-end
+CheckPolicy = Authz::PunditFacade.for(Authz::CheckPolicy)

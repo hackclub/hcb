@@ -168,6 +168,10 @@ Style/FormatStringToken:
 Style/ClassAndModuleChildren:
   Exclude:
     - 'config/**/*.rb'
+    # Converted policies are defined compactly, so model names in them
+    # resolve to the app's rather than to Authz:: or PunditLegacy:: namespaces.
+    - 'app/policies/authz/**/*_policy.rb'
+    - 'app/policies/pundit_legacy/**/*.rb'
     - 'app/models/ahoy/{event,visit}.rb'
 
 Rails/UnknownEnv:
