@@ -1,11 +1,3 @@
 # frozen_string_literal: true
 
-module Api
-  class DisbursementPolicy < ApplicationPolicy
-    def show?
-      record.event.is_public?
-    end
-
-  end
-
-end
+Api::DisbursementPolicy = Authz::PunditFacade.for(Authz::Api::DisbursementPolicy, base: Api::ApplicationPolicy)
