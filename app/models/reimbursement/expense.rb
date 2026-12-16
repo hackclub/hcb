@@ -63,7 +63,7 @@ module Reimbursement
     set_public_id_prefix :rme
 
     include PublicActivity::Model
-    tracked owner: proc{ |controller, record| controller&.current_user }, recipient: proc { |controller, record| record.user }, event_id: proc { |controller, record| record.event.id }, only: []
+    tracked owner: proc{ |controller, record| controller&.current_user }, recipient: proc { |controller, record| record.user }, event_id: proc { |controller, record| record.event&.id }, only: []
 
     before_validation :set_amount_cents
 
@@ -123,6 +123,31 @@ module Reimbursement
     end
 
     broadcasts_refreshes_to ->(expense) { expense.was_touched? ? :_noop : expense.report }
+
+    # The receipts an expense card shows, oldest first, with everything the
+    # card reads from them (file, uploader, pairings) loaded up front. The
+    # card asks for them several times, and a report shows a card per expense.
+    def receipts_for_display
+      @receipts_for_display ||= self.class.receipts_for_display_scope.where(receiptable: self).to_a.each do |receipt|
+        receipt.association(:receiptable).target = self
+      end
+    end
+
+    # Loads #receipts_for_display for many expenses in one go, for a report's page.
+    def self.preload_receipts_for_display(expenses)
+      return expenses if expenses.empty?
+
+      receipts = receipts_for_display_scope.where(receiptable_type: polymorphic_name, receiptable_id: expenses.map(&:id)).group_by(&:receiptable_id)
+      expenses.each do |expense|
+        loaded = receipts[expense.id] || []
+        loaded.each { |receipt| receipt.association(:receiptable).target = expense }
+        expense.instance_variable_set(:@receipts_for_display, loaded)
+      end
+    end
+
+    def self.receipts_for_display_scope
+      Receipt.with_attached_file.includes(:user, :suggested_pairings).order(created_at: :asc)
+    end
 
     scope :complete, -> { where.not(memo: nil, amount_cents: 0).merge(self.with_receipt) }
 

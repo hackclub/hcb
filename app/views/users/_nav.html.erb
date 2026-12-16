@@ -24,6 +24,26 @@
   <% end %>
 
   <nav class="dock font-medium mt1">
+    <%# The way into the admin area, now that its tools are off the home page. %>
+    <% if Admin::SidebarLayout.enabled_for?(current_user) %>
+      <%# The admin pages pinned on the admin homepage. No counts, so they cost no queries here. %>
+      <% admin_pins = users_nav_admin_pins %>
+      <div class="mb-2">
+        <% if admin_pins.any? %>
+          <%# One admin box around the link and its pins, rather than the link's own. %>
+          <div class="admin-tools flex flex-col">
+            <%= dock_item "Admin", home_admin_index_path, icon: "admin" %>
+            <% admin_pins.each do |card| %>
+              <%= link_to card[:path], class: "dock__item font-normal ml-9 !w-[calc(100%-36px)]", data: { admin_pin: card[:id] } do %>
+                <span class="dock__item-label truncate"><%= card[:name] %></span>
+              <% end %>
+            <% end %>
+          </div>
+        <% else %>
+          <%= dock_item "Admin", home_admin_index_path, icon: "admin", admin: true %>
+        <% end %>
+      </div>
+    <% end %>
     <% users_nav(selected: local_assigns[:selected]).each do |item| %>
       <%= dock_item item[:name],
         item[:path],

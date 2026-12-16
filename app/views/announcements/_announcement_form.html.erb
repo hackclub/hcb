@@ -21,7 +21,7 @@
   <div class="field">
     <%= form.label :content, class: "text-lg" %>
     <%= form.hidden_field :json_content, data: { "tiptap-target": "contentInput" } %>
-    <div class="border-smoke dark:border-0 border-[1px] border-solid rounded-md mt-1 relative dark:border-gray-700" style="border-width:1px;">
+    <div class="editor-field border-smoke dark:border-0 border-[1px] border-solid rounded-md mt-1 relative dark:border-gray-700" style="border-width:1px;">
       <div class="bg-white dark:bg-darkless flex px-2 py-1 rounded-md rounded-b-none dark:border-b-dark border-b-smoke border-b-[1px] border-solid border-0">
         <%= render partial: "announcements/format_menu", locals: { event: announcement.event } %>
       </div>

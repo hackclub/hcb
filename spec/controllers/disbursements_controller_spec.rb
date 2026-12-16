@@ -298,6 +298,29 @@ RSpec.describe DisbursementsController do
       expect(disbursement.source_transaction_category.slug).to eq("donations")
       expect(disbursement.destination_transaction_category.slug).to eq("rent")
     end
+
+    it "sets a repayment transfer's category on both sides and the expense it repaid", versioning: true do
+      expense = create(:canonical_transaction, event: create(:event), amount_cents: -100_00, category_slug: "food-fun")
+      requestor = create(:user)
+      source_event = create(:event, :with_positive_balance)
+      create(:organizer_position, event: source_event, user: requestor)
+      disbursement = DisbursementService::Create.new(
+        name: "Repayment", amount: "100.00", requested_by_id: requestor.id,
+        source_event_id: source_event.id, destination_event_id: expense.event.id,
+        transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id]
+      ).run
+      create_session(create(:user, :make_admin), verified: true)
+
+      expect {
+        post(:set_transaction_categories, params: { disbursement_id: disbursement.id, disbursement: { destination_transaction_category_slug: "rent" } }, format: :html)
+      }.to change { disbursement.versions.count }.by(1)
+
+      disbursement.reload
+      expect(disbursement.source_transaction_category.slug).to eq("rent")
+      expect(disbursement.destination_transaction_category.slug).to eq("rent")
+      expect(disbursement.canonical_pending_transactions.map { |cpt| cpt.category.slug }).to eq(["rent", "rent"])
+      expect(expense.reload.category.slug).to eq("rent")
+    end
   end
 
   describe "#new" do
@@ -569,10 +592,11 @@ RSpec.describe DisbursementsController do
         )
       end
 
-      it "attaches an uploaded receipt to each transfer" do
+      it "attaches an uploaded receipt to both sides of each transfer" do
         repay(file: [fixture_file_upload("receipt.png", "image/png")])
 
-        receipts = Disbursement.last(4).map { |d| d.outgoing_disbursement.ledger_item.receipts.sole }
+        receipts = Disbursement.last(4).flat_map { |d| [d.outgoing_disbursement, d.incoming_disbursement].map { |side| side.ledger_item.receipts.sole } }
+        expect(receipts.size).to eq(8)
         expect(receipts.map { |receipt| receipt.file.byte_size }).to all(eq(File.size(file_fixture("receipt.png"))))
       end
 

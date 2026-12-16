@@ -6,8 +6,7 @@ require "rails_helper"
 #
 # Intent/context that isn't obvious from the code or copy:
 # - It lives outside the authenticated app shell: it skips the global sign-in requirement
-#   and Pundit authorization, and renders with the lightweight "marketing" layout. It's
-#   light-mode only — the funder audience doesn't need dark mode, so it's deferred.
+#   and Pundit authorization, and renders with the lightweight "marketing" layout.
 # - Unlike the rest of the app (which sends a noindex X-Robots-Tag), this page is
 #   *deliberately* indexable — it's public marketing meant to be found in search.
 # - "HCB by Hack Club": Hack Club (legally The Hack Foundation) is the 501(c)(3); HCB is the
@@ -18,7 +17,32 @@ RSpec.describe "Funders landing page", type: :request do
       get funders_path
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Deploy your capital as grants")
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("h1").text).to eq("Fund one project or an entire program.")
+      expect(page.at_css(".ais-hero .ais-button")["href"]).to eq("#talk-to-us")
+      expect(page.at_css(".ais-hero .ais-button + .ais-crosslink a")["href"]).to eq("https://hackclub.com/fiscal-sponsorship")
+      expect(page.at_css("#reporting .ais-ledger__mode-badge").text).to eq("Read-only access")
+    end
+
+    it "links to each visible guide section with and without the FAQ" do
+      [false, true].each do |show_faq|
+        Flipper.enable(MarketingController::COMPARISON_FAQ_FLAG) if show_faq
+        get funders_path
+
+        page = Nokogiri::HTML(response.body)
+        sections = page.css(".ais-content > section").map { |section| "##{section['id']}" }
+        expect(page.css(".ais-index a").map { |link| link["href"] }).to eq(sections)
+        expect(sections.include?("#questions")).to eq(show_faq)
+      end
+    end
+
+    it "shows an accurate, read-only example grant plan before JavaScript loads" do
+      get funders_path
+
+      page = Nokogiri::HTML(response.body)
+      amounts = page.css(".grant-planner input[readonly]").map { |field| field["value"].delete("$,").to_i }
+      expect(amounts.sum).to eq(100_000)
+      expect(page.at_css(".grant-planner output").text).to eq("$100,000")
     end
 
     # The final CTA's inquiry form has name, email and a *required* message. Funders who
@@ -33,6 +57,24 @@ RSpec.describe "Funders landing page", type: :request do
       expect(textarea["required"]).not_to be_nil
       expect(response.body).to include("What are you looking to fund?")
       expect(response.body).to include("budget, and your timeline")
+    end
+
+    it "keeps campaign discovery in the footer" do
+      get funders_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css(".marketing-nav a").map { |link| link["href"] }).to eq([root_path, auth_users_path, "#talk-to-us"])
+      expect(page.css("main a[href*='/for/ai-safety']")).to be_empty
+      expect(page.css(".marketing-footer a").map { |link| link["href"] }).to include(ai_safety_path, ai_safety_grantmakers_path)
+      current = page.css(".marketing-footer a[aria-current=page]")
+      expect(current.map { |a| a.text.squish }).to eq(["For funders"])
+    end
+
+    # A long message plus a bad email used to overflow the 4 KB session cookie and 500.
+    it "redirects, not 500s, on a long message with a bad email" do
+      post funder_inquiry_path, params: { email: "bad", message: "x" * 3_000 }
+
+      expect(response).to have_http_status(:found)
     end
 
     # Signed-out funders are funnelled to "Talk to our team" (which scrolls to the inquiry
@@ -89,13 +131,18 @@ RSpec.describe "Funders landing page", type: :request do
     end
   end
 
-  # The "Where it lands" Ghostty tile is always shown.
-  describe "Ghostty content" do
-    it "shows the Ghostty tile" do
+  describe "project stories" do
+    it "shows Ghostty and only shows Public Grids after approval" do
       get funders_path
 
       expect(response.body).to include("ghostty.org")
       expect(response.body).to include("Ghostty")
+      expect(response.body).not_to include("Public Grids")
+
+      Flipper.enable(MarketingController::PUBLIC_GRIDS_FLAG)
+      get funders_path
+
+      expect(response.body).to include("Public Grids")
     end
   end
 
@@ -145,21 +192,70 @@ RSpec.describe "Funders landing page", type: :request do
   end
 
   describe "POST /for/funders/inquiry" do
-    # The confirmation goes to the funder with the team members in FunderInquiryMailer::CC_USER_IDS
-    # CC'd for follow-up. The shared operations inbox is deliberately not on the thread.
-    it "emails the funder a confirmation without CCing the operations inbox, then redirects" do
-      perform_enqueued_jobs do
-        post funder_inquiry_path, params: { email: "funder@example.com", name: "Ada Lovelace", message: "Interested in regranting." }
+    let(:valid_params) { { email: "ada@example.org", name: "Ada Lovelace", message: "Interested in regranting." } }
+
+    it "records the referral and sends separate emails to the funder and the outreach team" do
+      team = %w[melanie@example.org paul@example.org gary@example.org]
+      allow(User).to receive(:find_by_public_id).and_call_original
+      FunderInquiryMailer::TEAM_USER_IDS.zip(team).each do |id, email|
+        allow(User).to receive(:find_by_public_id).with(id).and_return(build_stubbed(:user, email:))
       end
 
-      mail = ActionMailer::Base.deliveries.last
-      expect(mail).to be_present
-      expect(mail.to).to include("funder@example.com")
-      expect(mail.cc.to_a).not_to include(ApplicationMailer::OPERATIONS_EMAIL)
-      # The confirmation rides on flash, not a query param: a shared or bookmarked
-      # "?inquiry=received" URL would otherwise show the "Thanks" card to whoever opens it.
+      expect do
+        perform_enqueued_jobs do
+          post funder_inquiry_path, params: valid_params.merge(ref: "Newsletter_1", audience: "team", page: "ai_safety")
+        end
+      end.to change(MarketingInquiry, :count).by(1).and change(ActionMailer::Base.deliveries, :size).by(2)
+
+      expect(MarketingInquiry.last).to have_attributes(**valid_params, page: "funders", audience: "funder", ref: "newsletter_1")
+      confirmation, notification = ActionMailer::Base.deliveries.last(2)
+      expect(confirmation.to).to eq(["ada@example.org"])
+      expect(confirmation.reply_to).to match_array(team)
+      expect(confirmation.cc).to be_blank
+      expect(confirmation.bcc).to be_blank
+      expect(notification.to).to match_array(team)
+      expect(notification.reply_to).to eq(["ada@example.org"])
+      expect(notification.subject).to eq("Funder inquiry from Ada Lovelace")
+      [confirmation.text_part, confirmation.html_part].each do |part|
+        expect(part.body.decoded).to include("Hi Ada,")
+        expect(part.body.decoded).not_to include(valid_params[:message])
+      end
+      [notification.text_part, notification.html_part].each do |part|
+        expect(part.body.decoded).to include("/for/funders", "newsletter_1", valid_params[:message])
+      end
+
       expect(response).to redirect_to(funders_path(anchor: "talk-to-us"))
-      expect(flash[:funder_inquiry]).to eq("received")
+      follow_redirect!
+      expect(response.body).to include("We sent a confirmation to your inbox.")
+      expect(response.body).not_to include('id="funder_inquiry_message"')
+      get funders_path
+      expect(response.body).to include('id="funder_inquiry_message"')
+    end
+
+    it "rejects an overlong email without mailing a truncated address" do
+      expect do
+        post funder_inquiry_path, params: valid_params.merge(email: "#{"a" * 246}@example.org")
+      end.not_to have_enqueued_mail(FunderInquiryMailer)
+
+      expect(flash[:funder_form_error]).to include("field" => "email")
+      expect(MarketingInquiry.count).to eq(0)
+    end
+
+    it "keeps a valid ref in the form on arrival and after a validation error" do
+      get funders_path(ref: "Spring_1")
+      expect(Nokogiri::HTML(response.body).at_css('#talk-to-us input[name="ref"]')["value"]).to eq("spring_1")
+
+      post funder_inquiry_path, params: valid_params.merge(ref: "Spring_1", email: "bad")
+      follow_redirect!
+      expect(Nokogiri::HTML(response.body).at_css('#talk-to-us input[name="ref"]')["value"]).to eq("spring_1")
+    end
+
+    it "still queues both emails if the inquiry cannot be saved" do
+      allow(MarketingInquiry).to receive(:create!).and_raise(ActiveRecord::StatementInvalid)
+
+      expect { post funder_inquiry_path, params: valid_params }
+        .to have_enqueued_mail(FunderInquiryMailer, :confirmation)
+        .and have_enqueued_mail(FunderInquiryMailer, :notify_team)
     end
 
     # On a validation error we carry the typed values back via flash so the funder isn't
@@ -168,7 +264,8 @@ RSpec.describe "Funders landing page", type: :request do
     it "rejects an invalid email without sending mail, and carries the values back for prefill" do
       expect do
         post funder_inquiry_path, params: { email: "not-an-email", name: "Ada", message: "Interested in regranting." }
-      end.not_to have_enqueued_mail(FunderInquiryMailer, :inquiry)
+      end.not_to have_enqueued_mail(FunderInquiryMailer)
+      expect(MarketingInquiry.count).to eq(0)
 
       expect(response).to redirect_to(funders_path(anchor: "talk-to-us"))
       expect(flash[:funder_form_error]).to include("field" => "email")
@@ -181,7 +278,8 @@ RSpec.describe "Funders landing page", type: :request do
     it "rejects a missing or blank message without sending mail" do
       expect do
         post funder_inquiry_path, params: { email: "funder@example.com", name: "Ada", message: "   " }
-      end.not_to have_enqueued_mail(FunderInquiryMailer, :inquiry)
+      end.not_to have_enqueued_mail(FunderInquiryMailer)
+      expect(MarketingInquiry.count).to eq(0)
 
       expect(response).to redirect_to(funders_path(anchor: "talk-to-us"))
       expect(flash[:funder_form_error]).to eq("field" => "message", "message" => "Please tell us a bit about what you're looking to fund.")
@@ -189,7 +287,8 @@ RSpec.describe "Funders landing page", type: :request do
 
       expect do
         post funder_inquiry_path, params: { email: "funder@example.com" }
-      end.not_to have_enqueued_mail(FunderInquiryMailer, :inquiry)
+      end.not_to have_enqueued_mail(FunderInquiryMailer)
+      expect(MarketingInquiry.count).to eq(0)
       expect(flash[:funder_form_error]).to include("field" => "message")
     end
 
@@ -198,7 +297,8 @@ RSpec.describe "Funders landing page", type: :request do
     it "asks for a bit more on a too-short note, preserving what they typed" do
       expect do
         post funder_inquiry_path, params: { email: "funder@example.com", name: "Ada", message: "hi there" }
-      end.not_to have_enqueued_mail(FunderInquiryMailer, :inquiry)
+      end.not_to have_enqueued_mail(FunderInquiryMailer)
+      expect(MarketingInquiry.count).to eq(0)
 
       expect(flash[:funder_form_error]["message"]).to start_with("Tell us a bit more")
       expect(flash[:funder_form]).to include("message" => "hi there")
@@ -214,16 +314,18 @@ RSpec.describe "Funders landing page", type: :request do
 
     it "accepts a short note that meets the minimum length" do
       expect do
-        post funder_inquiry_path, params: { email: "funder@example.com", message: "Grants for robotics teams" }
-      end.to have_enqueued_mail(FunderInquiryMailer, :inquiry)
+        post funder_inquiry_path, params: { email: "funder@example.com", message: "Grants for robotics teams", ref: "bad ref" }
+      end.to have_enqueued_mail(FunderInquiryMailer, :confirmation).and have_enqueued_mail(FunderInquiryMailer, :notify_team)
+      expect(MarketingInquiry.last).to have_attributes(name: nil, ref: nil)
     end
 
     # Anti-bot via the invisible_captcha honeypot: :subtitle is hidden from humans, so any
     # value in it marks a bot and the submission is dropped before mail is enqueued.
     it "drops bot submissions that fill the invisible_captcha honeypot" do
       expect do
-        post funder_inquiry_path, params: { email: "bot@example.com", subtitle: "i am a bot" }
-      end.not_to have_enqueued_mail(FunderInquiryMailer, :inquiry)
+        post funder_inquiry_path, params: valid_params.merge(subtitle: "i am a bot")
+      end.not_to have_enqueued_mail(FunderInquiryMailer)
+      expect(MarketingInquiry.count).to eq(0)
     end
   end
 
@@ -247,6 +349,7 @@ RSpec.describe "Funders landing page", type: :request do
 
     it "renders grouped questions and answers, server-side" do
       get funders_faq_path
+      expect(Nokogiri::HTML(response.body).at_css(".marketing-nav .marketing-btn")["href"]).to eq(funders_path(anchor: "talk-to-us"))
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Funder questions, answered")

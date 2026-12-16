@@ -26,6 +26,170 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#index" do
+    render_views
+
+    it "shows what the next weekly charge collects in the admin redesign" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+
+      create(:fee, amount_cents_as_decimal: 1234.5)
+      create(:fee, amount_cents_as_decimal: 100)
+      # Already paid, so nothing is left to collect.
+      paid = create(:fee, amount_cents_as_decimal: 999_00).event
+      create(:canonical_event_mapping, event: paid, canonical_transaction: create(:canonical_transaction, amount_cents: -999_00), fee: create(:fee, reason: :hack_club_fee, amount_cents_as_decimal: 0))
+
+      get :index
+
+      expect(response).to have_http_status(:ok)
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text).to include("Fee revenue")
+      expect(card.text).to include("$13.35")
+      expect(card.text.squish).to include("Collects #{Date.current.next_occurring(:monday).strftime("%A, %b %-d")}", "Orgs 2")
+    end
+
+    it "shows the last weekly collection, the average and a trend of them" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+      FeeRevenue.create!(amount_cents: 100_00, created_at: 2.weeks.ago)
+      FeeRevenue.create!(amount_cents: 300_00, created_at: 1.week.ago)
+      # Not collected yet, so it has no amount to show.
+      FeeRevenue.create!(amount_cents: nil)
+
+      get :index
+
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text.squish).to include("#{1.week.ago.strftime("%b %-d")} $300", "Avg / wk $200")
+      series = JSON.parse(card.at_css("[data-controller='sparkline']")["data-sparkline-data-value"])
+      expect(series.map { |point| point["value"] }).to eq([100_00, 300_00])
+    end
+
+    it "leaves the trend out of the fee revenue card before any fees were collected" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+
+      get :index
+
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text.squish).to include("Orgs 0")
+      expect(card.at_css("[data-controller='sparkline']")).to be_nil
+    end
+
+    it "still redirects to the organizations list without the admin redesign" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :index
+
+      expect(response).to redirect_to(events_admin_index_path)
+    end
+  end
+
+  describe "#set_event" do
+    let(:admin) { create(:user, :make_admin) }
+    let(:event) { create(:event) }
+    let(:canonical_transaction) { create(:canonical_transaction) }
+    let(:ledger_with_popover) { ledger_admin_index_url(exclude_top_ups: 1, popover: transaction_admin_path(canonical_transaction)) }
+
+    before { create_session(admin, verified: true) }
+
+    context "with the admin redesign" do
+      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
+
+      it "returns to the list the popover was opened over, with the popover closed" do
+        request.headers["Referer"] = ledger_with_popover
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(canonical_transaction.reload.event).to eq(event)
+        expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
+        expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
+      end
+
+      it "keeps a checked filter's repeated params when closing the popover" do
+        request.headers["Referer"] = "#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1&popover=#{CGI.escape(transaction_admin_path(canonical_transaction))}"
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(response).to redirect_to("#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1")
+      end
+
+      it "reopens the popover over the list when mapping fails" do
+        allow(CanonicalTransactionService::SetEvent).to receive(:new).and_raise("Mapping failed")
+        request.headers["Referer"] = ledger_with_popover
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(canonical_transaction.reload.event).to be_nil
+        expect(response).to redirect_to(ledger_with_popover)
+        expect(flash[:error]).to eq("Mapping failed")
+      end
+
+      it "says the transaction was unmapped when no organization is picked" do
+        # As in production, where `safely` swallows the blank ledger lookup.
+        allow(Safely).to receive(:raise_envs).and_return([])
+        request.headers["Referer"] = ledger_with_popover
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+
+        expect(flash[:success]).to eq("Unmapped transaction ##{canonical_transaction.id}.")
+      end
+
+      it "stays on the process page when mapping from it" do
+        request.headers["Referer"] = transaction_admin_url(canonical_transaction)
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
+      end
+
+      it "ignores a referrer on another site" do
+        request.headers["Referer"] = "https://example.com/admin/ledger"
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
+      end
+    end
+
+    it "goes to the process page without the admin redesign" do
+      request.headers["Referer"] = ledger_with_popover
+
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+      expect(canonical_transaction.reload.event).to eq(event)
+      expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
+      expect(flash[:success]).to be_nil
+    end
+  end
+
+  describe "#pinned_cards" do
+    render_views
+
+    it "renders only the requested sidebar links and tools, in the order they were pinned, skipping unknown ids" do
+      auditor = create(:user, :make_auditor)
+      Flipper.enable(Admin::SidebarLayout::FLAG, auditor)
+      create_session(auditor, verified: true)
+      expect(Wire).not_to receive(:pending) # the Wires link's count wasn't asked for
+
+      get :pinned_cards, params: { ids: %w[card-ledger card-gone card-pvsa card-flipper card-ledger] }
+
+      expect(response).to have_http_status(:ok)
+      ids = Nokogiri::HTML(response.body).css("turbo-frame#admin_pinned_cards .admin-pinned-grid > div").map { |card| card[:id] }
+      expect(ids).to eq(%w[pinned-card-ledger pinned-card-pvsa pinned-card-flipper])
+    end
+
+    it "isn't there without the admin redesign" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :pinned_cards, params: { ids: %w[card-ledger] }
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "#disbursement_process" do
     render_views
 
@@ -237,6 +401,28 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#reimbursements" do
+    it "shows pending reports oldest first, then closed reports newest first" do
+      admin = create(:user, :make_admin)
+      report = ->(state, requested_days_ago) do
+        create(:reimbursement_report, inviter: admin).tap do |r|
+          r.update_columns(aasm_state: state, reimbursement_requested_at: requested_days_ago.days.ago)
+        end
+      end
+
+      closed_old = report.call("reimbursed", 10)
+      open_new = report.call("submitted", 1)
+      closed_new = report.call("reimbursement_approved", 2)
+      open_old = report.call("submitted", 3)
+
+      create_session(admin, verified: true)
+
+      get :reimbursements
+
+      expect(controller.instance_variable_get(:@reports).to_a).to eq([open_old, open_new, closed_new, closed_old])
+    end
+  end
+
   describe "#fee_revenues" do
     render_views
 
@@ -307,6 +493,28 @@ RSpec.describe AdminController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Money wiring mission statement")
+    end
+
+    it "shows an admin the account and routing numbers" do
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), account_number: "86753091234", routing_number: "123456780")
+
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :ach_start_approval, params: { id: ach_transfer.id }
+
+      expect(response.body).to include(ach_transfer.account_number, ach_transfer.routing_number)
+    end
+
+    it "renders for a non-admin auditor without the account and routing numbers" do
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), account_number: "86753091234", routing_number: "123456780")
+
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :ach_start_approval, params: { id: ach_transfer.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(ach_transfer.account_number)
+      expect(response.body).not_to include(ach_transfer.routing_number)
     end
   end
 
