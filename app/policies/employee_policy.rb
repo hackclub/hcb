@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class EmployeePolicy < ApplicationPolicy
-  # staff?(:write) as well as the role checks, as in Pundit: they're false for
-  # everyone, admins included, once the org is deleted.
+  # staff?(:write) as well as the role checks, which are false for everyone,
+  # admins included, once the org is deleted.
   def new? = staff?(:write) || reader?
   def create? = !record.event.demo_mode && manager?
   def show? = reader? || staff?(:write) || staff?(:read) || employee?

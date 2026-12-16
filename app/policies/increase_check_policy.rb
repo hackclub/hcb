@@ -9,7 +9,7 @@ class IncreaseCheckPolicy < ApplicationPolicy
 
   private
 
-  # Without an org (it was deleted) nobody can. Pundit refused here too.
+  # Without an org (it was deleted) nobody can.
   def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

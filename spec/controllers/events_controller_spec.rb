@@ -282,8 +282,8 @@ RSpec.describe EventsController do
       end
 
       # The maximum_amount filter used to compile to a malformed `$and` query
-      # that raised Ledger::Query::Error inside the action (only Pundit was
-      # rescued), 500ing the page. Amount-range filtering itself is covered in
+      # that raised Ledger::Query::Error inside the action (only authorization
+      # errors were rescued), 500ing the page. Amount-range filtering itself is covered in
       # the query spec.
       it "accepts the maximum_amount filter without raising" do
         item = create(:ledger_item, amount_cents: 100, datetime: Time.current)

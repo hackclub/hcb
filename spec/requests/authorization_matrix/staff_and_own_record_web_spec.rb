@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # Who gets through the web endpoints behind the staff-only and own-record
-# policies, and which rule each endpoint asks, so converting those policies
-# (or switching these controllers to Action Policy) can't change it unnoticed.
+# policies, and which rule each endpoint asks, so a change to those policies
+# or controllers can't change it unnoticed.
 RSpec.describe "Authorization matrix: staff-only and own-record endpoints", type: :request do
   team = %i[reader member manager]
 
