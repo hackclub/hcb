@@ -12,7 +12,7 @@
 <% disputable = Ledger::Item::CanDispute.new(ledger_item:).run.first %>
 <% reversible_disbursement = incoming_disbursement.present? && policy(incoming_disbursement.destination_event).create_transfer? && ledger_item.repaying_repayment.nil? %>
 <% repayable = event.present? && policy(Disbursement.new(destination_event: event)).repay? && Repayment.unrepaid_ledger_items(event).exists?(id: ledger_item.id) %>
-<%# Only offered when there's something of the same amount to match it with. A transfer's sender links it through the incoming side. %>
+<%# Only offered when there's something whose amount fits to match it with. A transfer's sender links it through the incoming side. %>
 <% repayment_item = Repayment.markable_item(ledger_item) %>
 <% markable_repayment = repayment_item.present? && policy(repayment_item).mark_repayment? && Repayment.match_candidates(repayment_item, current_user).exists? %>
 
