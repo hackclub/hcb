@@ -52,7 +52,7 @@
     </div>
   <% end %>
 
-  <% if organizer_signed_in? && @event.tags.any? %>
+  <% if allowed_to?(:view_private_details?, @event) && @event.tags.any? %>
     <div
       data-controller="menu"
       data-menu-append-to-value="turbo-frame#ledger"
