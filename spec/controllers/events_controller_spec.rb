@@ -932,6 +932,7 @@ RSpec.describe EventsController do
         expect(response).to have_http_status(:ok)
         expect(stat_value(response.body, "Total")).to eq(money(50_000))
         expect(stat_value(response.body, "Pending")).to eq(money(50_000))
+        expect(Nokogiri::HTML5(response.body).at_css("tbody tr.clickable td.text-right").text.squish).to include("$80.00 of $500.00 cap")
       end
 
       it "counts an untouched draft with a maximum at its maximum" do
@@ -963,6 +964,7 @@ RSpec.describe EventsController do
 
         expect(stat_value(response.body, "Total")).to eq(money(50_000))
         expect(stat_value(response.body, "Pending")).to eq(money(50_000))
+        expect(Nokogiri::HTML5(response.body).at_css("tbody tr.clickable td.text-right").text.squish).to include("of $500.00 USD cap")
       end
 
       it "adds the Wise quote for a non-USD report that isn't a capped draft" do
@@ -988,6 +990,11 @@ RSpec.describe EventsController do
 
         expect(controller.instance_variable_get(:@pending_breakdown)).to eq(draft: 50_000, submitted: 3_000, processing: 2_000)
         expect(stat_value(response.body, "Pending")).to eq(money(55_000))
+
+        page = Nokogiri::HTML5(response.body)
+        tooltip = page.at_css(".stat.tooltipped")["aria-label"]
+        expect(tooltip).to include("Drafts: $500.00", "Waiting on your review: $30.00", "With HCB: $20.00", "We count the full cap for drafts.")
+        expect(page.at_css('a[href*="status=pending"]').text.strip).to eq("Processing")
       end
 
       it "leaves out reversed reports, which owe nothing" do

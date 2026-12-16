@@ -989,7 +989,7 @@ class EventsController < ApplicationController
     @reports = @reports.includes(:event, :payout_holding, user: { profile_picture_attachment: :blob }).order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
 
     @filter_options = [
-      { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },
+      { key: "status", label: "Status", type: "select", options: ["draft", "review_required", ["Processing", "pending"], "reimbursed", "rejected"] },
       { key_base: "created", label: "Date created", type: "date_range" }
     ]
     @has_filter = helpers.check_filters?(@filter_options, params)
