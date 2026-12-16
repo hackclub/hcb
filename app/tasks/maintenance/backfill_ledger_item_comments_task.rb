@@ -10,6 +10,12 @@ module Maintenance
   # a PublicActivity per comment. Idempotent: a code whose comments have moved
   # drops out of the collection, and re-running after the final deploy picks
   # up stragglers written by old pods during the rollout.
+  #
+  # To check it ran, this should return 0 (in Blazer, say):
+  #
+  #   SELECT COUNT(*) FROM comments
+  #   JOIN hcb_codes ON hcb_codes.id = comments.commentable_id
+  #   WHERE comments.commentable_type = 'HcbCode' AND hcb_codes.ledger_item_id IS NOT NULL
   class BackfillLedgerItemCommentsTask < MaintenanceTasks::Task
     def collection
       HcbCode
