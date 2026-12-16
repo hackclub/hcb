@@ -30,6 +30,19 @@ RSpec.describe "Ways to give", type: :request do
     end
   end
 
+  describe "donor-advised funds" do
+    it "sends the grant to The Hack Foundation, naming the organization, and asks donors to email HCB" do
+      get start_donation_donations_path(event)
+
+      expect(response.body).to include("Donor-advised fund")
+      expect(response.body).to include("Recommend a grant to The Hack Foundation")
+      expect(response.body).to include("Additional comments")
+      expect(response.body).to include("(##{event.id})")
+      expect(response.body).to include("81-2908499")
+      expect(response.body).to include("Please email the HCB Operations team (hcb@hackclub.com)")
+    end
+  end
+
   describe "GET /donations/start/:event_name/ways_to_give" do
     it "opens the other ways to give on the donation page" do
       get ways_to_give_donations_path(event)

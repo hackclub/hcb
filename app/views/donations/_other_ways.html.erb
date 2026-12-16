@@ -5,7 +5,7 @@
     is embedded in an iframe. %>
 <%# Online giving is the form itself, so it's left out here (the PDF keeps it). %>
 <% others = ways_to_give(event).reject { |way| way.key == :online }
-                               .sort_by { |way| %i[check bank_transfer invoice arranged].index(way.key) } %>
+                               .sort_by { |way| %i[check bank_transfer invoice daf arranged].index(way.key) } %>
 
 <% if others.any? %>
   <%# Pulled up into the form card's bottom margin, so it reads as part of the form %>

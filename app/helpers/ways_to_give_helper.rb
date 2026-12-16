@@ -28,9 +28,9 @@ module WaysToGiveHelper
   }.freeze
 
   # Gifts HCB can take but sets up by hand. Donors ask the organization, and the
-  # organization brings in HCB's operations team.
+  # organization brings in HCB's operations team. Donor-advised funds aren't here:
+  # donors recommend those grants themselves (see the :daf way below).
   ARRANGED_GIFTS = [
-    "Donor-advised funds",
     "Stock",
     "Crypto",
     "Workplace giving (like Benevity)",
@@ -40,8 +40,13 @@ module WaysToGiveHelper
   # Where donors mail checks. HCB deposits them to the organization named in the memo.
   CHECK_MAILING_ADDRESS = "The Hack Foundation, 8605 Santa Monica Blvd #86294, West Hollywood, CA 90069"
 
+  # The legal entity donors name on a donor-advised fund grant, and where they
+  # tell HCB to expect one.
+  EIN = "81-2908499"
+  HCB_EMAIL = "hcb@hackclub.com"
+
   # HCB Help Center articles, linked from the donation page. There's none yet for
-  # donor-advised funds, stock, or crypto, so those get the closest one.
+  # stock or crypto, so those get the closest one, and none for donor-advised funds.
   HELP_ARTICLES = {
     bank_transfer: ["More about bank transfers", "https://help.hcb.hackclub.com/en/articles/15409993-what-is-my-account-and-routing-number-and-how-do-i-use-it"],
     check: ["More about checks", "https://help.hcb.hackclub.com/en/articles/15409994-how-do-i-receive-and-deposit-checks"],
@@ -52,7 +57,7 @@ module WaysToGiveHelper
   # HCB's standard fiscal sponsorship line (https://hcb.hackclub.com/branding).
   def ways_to_give_sponsorship_line(event)
     # The word joiner (U+2060) keeps "501(c)(3)" from wrapping between its brackets.
-    "#{event.name} is fiscally sponsored by The Hack Foundation (d.b.a. Hack Club), a 501(c)\u2060(3) nonprofit (EIN: 81-2908499)."
+    "#{event.name} is fiscally sponsored by The Hack Foundation (d.b.a. Hack Club), a 501(c)\u2060(3) nonprofit (EIN: #{EIN})."
   end
 
   def ways_to_give_reference(event)
@@ -113,10 +118,19 @@ module WaysToGiveHelper
                   body: "For companies and sponsors. Ask #{event.name} to send you an invoice, which can be paid by card, ACH, or wire.")
     end
 
+    # The grant goes to The Hack Foundation, not the organization, so the comment
+    # and the email are what tie it to the organization.
+    ways << way(:daf, :orange,
+                icon: "purse",
+                label: "DAF",
+                title: "Donor-advised fund",
+                body: "Recommend a grant to The Hack Foundation, with #{event.name} in the additional comments. Please email the HCB Operations team so they know to expect it.",
+                details: [["Grant recipient", "The Hack Foundation"], ["EIN", EIN], ["Additional comments", reference], ["Email", HCB_EMAIL]])
+
     ways << way(:arranged, :purple,
                 icon: "briefcase",
-                label: "DAF & more",
-                title: "Donor-advised funds, stock, and more",
+                label: "Stock & more",
+                title: "Stock, crypto, and more",
                 body: "Contact #{event.name}. They'll set it up with the HCB Operations team.",
                 items: ARRANGED_GIFTS)
 

@@ -49,6 +49,8 @@
       .way p { margin: 0; color: #3c4858; }
       .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4pt; margin-top: 5pt; }
       .fields.three { grid-template-columns: 1fr 1fr 1fr; }
+      <%# Four short fields, like the donor-advised fund's, share one row, each as wide as it needs. %>
+      .fields.four { grid-template-columns: repeat(4, auto); }
       <%# A long last field, like the mailing address, gets the whole row rather than wrapping in half of it. %>
       .fields:not(.three) .field:last-child:nth-child(odd) { grid-column: 1 / -1; }
       .field { padding: 4pt 8pt; border-radius: 8px; background: #f9fafc; }
@@ -112,7 +114,7 @@
             <% if way.action %><%= link_to way.action[:url], way.action[:url] %><% end %>
           </p>
           <% if way.details.any? %>
-            <div class="fields <%= "three" if way.details.size > 4 %>">
+            <div class="fields <%= way.details.size > 4 ? "three" : ("four" if way.details.size == 4) %>">
               <% way.details.each do |label, value| %>
                 <div class="field">
                   <span><%= label %></span>
