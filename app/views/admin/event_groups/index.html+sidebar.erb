@@ -40,7 +40,7 @@
             <% if group.user == current_user %>
               <span class="muted">You</span>
             <% else %>
-              <%= link_to(group.user.full_name || group.user.email, admin_user_path(group.user)) %>
+              <%= link_to(group.user.full_name || group.user.email, admin_user_path(group.user), data: user_admin_popover_data(group.user)) %>
             <% end %>
           </td>
           <td class="wrap">
