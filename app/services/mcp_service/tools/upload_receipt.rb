@@ -8,36 +8,46 @@ module McpService
       tool_name "upload_receipt"
       title "Upload receipt"
       description <<~DESCRIPTION.squish
-        Uploads a receipt (an image, PDF, or CSV), passed as base64.
+        Uploads a receipt (an image, PDF, or CSV): either an upload_id from sending the file to
+        prepare_receipt_upload's link (best, if you can make HTTP requests), or the file itself as base64.
         With a transaction_id it's attached to that transaction; without one it goes to your Receipt Bin,
         where HCB will try to match it to a transaction automatically.
       DESCRIPTION
       input_schema(
         properties: {
-          file_base64: { type: "string", description: "The file's contents, base64-encoded. A data: URL is also accepted." },
-          filename: { type: "string", description: "The file's name, with its extension (e.g. receipt.pdf)." },
+          upload_id: { type: "string", description: "From uploading the file to prepare_receipt_upload's link. Use this or file_base64." },
+          file_base64: { type: "string", description: "The file's contents, base64-encoded. A data: URL is also accepted. Use this or upload_id." },
+          filename: { type: "string", description: "The file's name, with its extension (e.g. receipt.pdf). Required with file_base64." },
           transaction_id: { type: "string", description: "The transaction (txn_...) to attach the receipt to. Leave out to send it to your Receipt Bin." }
-        },
-        required: ["file_base64", "filename"]
+        }
       )
       annotations(read_only_hint: false, destructive_hint: false, idempotent_hint: false, open_world_hint: false)
 
       class << self
         private
 
-        def perform(context, file_base64:, filename:, transaction_id: nil)
+        def perform(context, upload_id: nil, file_base64: nil, filename: nil, transaction_id: nil)
           hcb_code = nil
           if transaction_id.present?
             hcb_code = find_transaction!(transaction_id)
             context.authorize!(hcb_code, :upload?, policy_class: ReceiptablePolicy)
           end
 
-          bytes = decode(file_base64)
-          io = StringIO.new(bytes)
-          content_type = Marcel::MimeType.for(io, name: filename)
+          file = if upload_id.present?
+                   raise InvalidArgument, "Pass upload_id or file_base64, not both." if file_base64.present?
+
+                   ReceiptUpload.find_upload!(user: context.user, upload_id:)
+                 elsif file_base64.present?
+                   raise InvalidArgument, "filename is required with file_base64." if filename.blank?
+
+                   io = StringIO.new(decode(file_base64))
+                   { io:, filename:, content_type: Marcel::MimeType.for(io, name: filename) }
+                 else
+                   raise InvalidArgument, "Pass upload_id (from prepare_receipt_upload) or file_base64."
+                 end
 
           receipt = Receipt.create!(
-            file: { io:, filename:, content_type: },
+            file:,
             receiptable: hcb_code&.ledger_item,
             user: context.user,
             upload_method: :mcp

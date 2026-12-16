@@ -16,7 +16,7 @@ module McpService
           error_response("You don't have permission to do that.")
         rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
           error_response(e.record&.errors&.full_messages&.to_sentence.presence || e.message)
-        rescue InvalidArgument, Ledger::Query::Error => e
+        rescue InvalidArgument, ReceiptUpload::Error, Ledger::Query::Error => e
           error_response(e.message)
         end
 

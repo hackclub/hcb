@@ -250,4 +250,11 @@ RSpec.describe Rack::Attack, type: :request do
       expect(Rack::Attack.blocklists.fetch("oversized csp reports").block.call(request)).to be_truthy
     end
   end
+
+  describe "mcp/uploads/ip" do
+    it "throttles uploads to receipt links by IP" do
+      expect(discriminator("mcp/uploads/ip", "/mcp/uploads/abc", method: "PUT")).to eq("203.0.113.7")
+      expect(discriminator("mcp/uploads/ip", "/mcp", method: "POST")).to be_nil
+    end
+  end
 end

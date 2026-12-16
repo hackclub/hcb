@@ -10,6 +10,7 @@ module McpService
       Tools::ListTransactions,
       Tools::GetTransaction,
       Tools::ListMissingReceipts,
+      Tools::PrepareReceiptUpload,
       Tools::UploadReceipt,
     ].freeze
 
@@ -18,6 +19,8 @@ module McpService
       and upload receipts for them. Start with list_organizations to find an organization's ID.
       Amounts are in cents; negative amounts are money leaving the organization.
       Transaction IDs look like txn_... and organization IDs like org_...
+      To upload a receipt, use prepare_receipt_upload if you can make HTTP requests, so the file
+      doesn't have to pass through you; otherwise pass it to upload_receipt as base64.
     TEXT
 
     module_function

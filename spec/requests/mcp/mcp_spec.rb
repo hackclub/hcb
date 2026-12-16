@@ -67,7 +67,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt")
+    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "prepare_receipt_upload", "upload_receipt")
   end
 
   describe "list_organizations" do
@@ -293,6 +293,157 @@ RSpec.describe "MCP server", type: :request do
 
       expect(result["isError"]).to be(true)
       expect(Receipt.count).to eq(0)
+    end
+  end
+
+  describe "upload links" do
+    let(:png) { file_fixture("receipt.png").binread }
+
+    def prepare(filename = "receipt.png", **)
+      call_tool("prepare_receipt_upload", { filename: }, **)["structuredContent"]
+    end
+
+    def upload(url, body = png, **)
+      put(url, params: body, headers: { "Content-Type" => "application/octet-stream" }, **)
+      response.parsed_body
+    end
+
+    it "uploads through a link and attaches the receipt" do
+      hcb_code = create_transaction
+      prepared = prepare("costco receipt.png")
+      expect(prepared).to include("method" => "PUT")
+      expect(prepared["curl_example"]).to eq(%(curl -sS -T costco\\ receipt.png "#{prepared["upload_url"]}"))
+
+      uploaded = upload(prepared["upload_url"])
+      expect(response).to have_http_status(:created)
+      expect(uploaded).to include("filename" => "costco receipt.png", "byte_size" => png.bytesize)
+
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id, upload_id: uploaded["upload_id"] })
+
+      expect(result["isError"]).to be_falsey
+      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
+      expect(Receipt.sole.file.filename.to_s).to eq("costco receipt.png")
+      expect(Receipt.sole.file.content_type).to eq("image/png")
+    end
+
+    it "takes the file whatever its Content-Type says" do
+      ["application/json", "image/png", nil].each do |content_type|
+        put prepare["upload_url"], params: png, headers: { "Content-Type" => content_type }.compact
+
+        expect(response).to have_http_status(:created), content_type.inspect
+      end
+    end
+
+    it "keeps the file out of the logs" do
+      logged_params = nil
+      subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged_params = event.payload[:params] }
+
+      upload(prepare["upload_url"])
+
+      expect(logged_params.to_s).not_to include("PNG")
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
+
+    it "sends a receipt with no transaction to the receipt bin" do
+      upload_id = upload(prepare["upload_url"])["upload_id"]
+
+      call_tool("upload_receipt", { upload_id: })
+
+      expect(Receipt.sole).to have_attributes(user:, receiptable: nil)
+    end
+
+    it "only uses each upload once" do
+      upload_id = upload(prepare["upload_url"])["upload_id"]
+      call_tool("upload_receipt", { upload_id: })
+
+      result = call_tool("upload_receipt", { upload_id: })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("already been used")
+      expect(Receipt.count).to eq(1)
+    end
+
+    it "doesn't let another user attach someone's upload" do
+      upload_id = upload(prepare["upload_url"])["upload_id"]
+      other_user = create(:user)
+
+      result = call_tool("upload_receipt", { upload_id: }, token: create(:api_token, user: other_user, scopes: "mcp"))
+
+      expect(result["isError"]).to be(true)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "refuses tampered and expired links" do
+      upload("/mcp/uploads/not-a-real-link")
+      expect(response).to have_http_status(:not_found)
+
+      url = prepare["upload_url"]
+      travel(McpService::ReceiptUpload::LINK_EXPIRY + 1.second) { upload(url) }
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "stops taking uploads once the assistant is disconnected" do
+      url = prepare["upload_url"]
+      token.revoke
+
+      upload(url)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    it "refuses files a receipt can't be" do
+      upload(prepare("notes.txt")["upload_url"], "just some text")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to include("image, a PDF, or a CSV")
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    it "refuses files over HCB's size limit before reading them" do
+      allow(Receipt).to receive(:const_get).and_call_original
+      stub_const("Receipt::MAX_FILE_SIZE", png.bytesize - 1)
+
+      upload(prepare["upload_url"])
+
+      expect(response).to have_http_status(:content_too_large)
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    it "refuses an expired upload_id" do
+      upload_id = upload(prepare["upload_url"])["upload_id"]
+
+      travel McpService::ReceiptUpload::UPLOAD_ID_EXPIRY + 1.second
+      result = call_tool("upload_receipt", { upload_id: }, token: create(:api_token, user:, scopes: "mcp"))
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("invalid or has expired")
+    end
+
+    it "deletes uploads that never became a receipt" do
+      upload_id = upload(prepare["upload_url"])["upload_id"]
+      blob = ActiveStorage::Blob.sole
+      expect(McpService::PurgeUnclaimedUploadJob).to have_been_enqueued.with(blob)
+
+      McpService::PurgeUnclaimedUploadJob.perform_now(blob)
+
+      expect(ActiveStorage::Blob.count).to eq(0)
+      expect(call_tool("upload_receipt", { upload_id: })["isError"]).to be(true)
+    end
+
+    it "keeps uploads that became a receipt" do
+      call_tool("upload_receipt", { upload_id: upload(prepare["upload_url"])["upload_id"] })
+
+      McpService::PurgeUnclaimedUploadJob.perform_now(ActiveStorage::Blob.sole)
+
+      expect(Receipt.sole.file).to be_attached
+    end
+
+    it "asks for one file source" do
+      expect(call_tool("upload_receipt", {}).dig("content", 0, "text")).to include("Pass upload_id")
+      expect(call_tool("upload_receipt", { upload_id: "x", file_base64: "eA==" }).dig("content", 0, "text")).to include("not both")
+      expect(call_tool("upload_receipt", { file_base64: "eA==" }).dig("content", 0, "text")).to include("filename is required")
     end
   end
 end

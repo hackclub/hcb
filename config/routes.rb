@@ -12,6 +12,7 @@ Rails.application.routes.draw do
   # Model Context Protocol server: see McpService::Server and McpOauthController.
   # These sit above the events routes, which would otherwise take /mcp as a slug.
   match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
+  match "mcp/uploads/:token", to: "mcp_uploads#create", via: [:put, :post], as: :mcp_upload, format: false
   post "mcp/oauth/register", to: "mcp_oauth#register", as: :mcp_oauth_register
   get ".well-known/oauth-protected-resource/mcp", to: "mcp_oauth#protected_resource", as: :mcp_protected_resource_metadata
   get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"
