@@ -76,7 +76,8 @@
 
           <% file_field_id = @ledger_instance.present? ? "file_#{@ledger_instance}" : "file" %>
           <%# The param name; a page with several forms (a reimbursement report's expenses) gives each input its own DOM id %>
-          <% file_input_id = local_assigns[:file_input_id] || file_field_id %>
+          <%# The popover opens over pages with a form of their own (the Receipt Bin), whose input its label would otherwise open %>
+          <% file_input_id = local_assigns[:file_input_id] || (upload_method.to_s.start_with?("transaction_popover") && defined?(receiptable) ? dom_id(receiptable, :popover_receipt_file) : file_field_id) %>
           <%# A valid signed secret lets anyone upload (see ReceiptsController#create), even a signed-in user the policy would refuse %>
           <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) ||
                           (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
