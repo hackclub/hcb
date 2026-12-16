@@ -99,13 +99,14 @@
               <% way[:details].each do |label, value| %>
                 <div class="field">
                   <span><%= label %></span>
-                  <strong class="<%= "mono" if value.to_s.match?(/\A[\d\s-]+\z/) %>"><%= value %></strong>
+                  <strong class="<%= "mono" if value.to_s.match?(/\A[\d\s-]+\z/) %>"><%= value == DonationsHelper::HCB_EMAIL ? mail_to(value) : value %></strong>
                 </div>
               <% end %>
             </div>
           <% end %>
           <% if way[:items] %>
             <div class="chips">
+              <%# No lead-in here, unlike the donation page: it wraps the chips onto a second row, and the page has to stay one page. %>
               <% way[:items].each do |item| %><span class="chip"><%= item %></span><% end %>
             </div>
           <% end %>

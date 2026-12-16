@@ -45,7 +45,8 @@
   <% end %>
 </div>
 
-<%= render "donations/other_ways", event: @event if Flipper.enabled?(:ways_to_give_2026_12_16, @event) %>
+<%# Only sits flush under the form when the form is what's above it, not the tiers %>
+<%= render "donations/other_ways", event: @event, attached: !@show_tiers || @tier.present? || params[:tier_id] == "custom" if Flipper.enabled?(:ways_to_give_2026_12_16, @event) %>
 
 <% if params[:tier_id].blank? && (@event.show_top_donors || @event.show_recent_donors) %>
   <div class="mt-5 mb-10 grid <%= @event.show_top_donors && @event.show_recent_donors ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1" %> gap-2">

@@ -1,15 +1,15 @@
 <% bank_details = @event.account_number.present? && policy(@event).account_number? %>
 
 <p class="mt-0">
-  Send donors and sponsors a one-page PDF with every way to give to <%= @event.name %>,
-  including checks and bank transfers. It's also on your
+  Send donors and sponsors a one-page PDF on how to give to <%= @event.name %>,
+  including by check and bank transfer. It's also on your
   <%= link_to "Documents", event_documents_path(@event, anchor: "ways-to-give") %> tab.
 </p>
 
 <% if bank_details %>
   <p>
-    It includes <%= possessive(@event.name) %> account and routing numbers, so only
-    send it to people you trust.
+    It includes <%= possessive(@event.name) %> account and routing numbers, so the file
+    is named "CONFIDENTIAL". Send it to donors you trust, and don't post it publicly.
   </p>
 
   <% if ways_to_give_bank_details_warning?(@event) %>
@@ -23,6 +23,6 @@
   <% end %>
 <% end %>
 
-<%= link_to event_ways_to_give_path(@event, format: :pdf), target: "_blank", class: "btn bg-success mt-2" do %>
+<%= link_to event_ways_to_give_path(@event, format: :pdf), download: "", class: "btn bg-success mt-2" do %>
   <%= inline_icon "download", size: 20 %> Download PDF
 <% end %>

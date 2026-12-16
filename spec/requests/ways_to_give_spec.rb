@@ -78,19 +78,59 @@ RSpec.describe "Ways to give", type: :request do
     end
   end
 
-  describe "donor-advised funds and workplace giving" do
+  describe "donor-advised funds and employer matching" do
     it "sends the gift to The Hack Foundation, naming the organization, and asks donors to email HCB" do
       get start_donation_donations_path(event)
 
-      expect(response.body).to include("Donor-advised funds and workplace giving")
+      expect(response.body).to include("Donor-advised funds and employer matching")
+      expect(response.body).not_to include("workplace giving")
       expect(response.body).to include("Give to The Hack Foundation")
+      expect(response.body).to include("Through platforms such as:")
       expect(response.body).to include("Fidelity Charitable")
       expect(response.body).to include("CyberGrants")
       expect(response.body).to include("Additional comments")
       expect(response.body).to include("(##{event.id})")
       expect(response.body).to include("81-2908499")
       expect(response.body).to include("Please email the HCB Operations team")
-      expect(response.body).to include("hcb@hackclub.com")
+      expect(response.body).to include('<a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>')
+    end
+  end
+
+  describe "the details in the modal" do
+    it "copies each one from a button a keyboard can reach" do
+      get start_donation_donations_path(event)
+
+      copy = Nokogiri::HTML5(response.body).at_css("button[data-controller='clipboard'][data-clipboard-text-value='81-2908499']")
+      expect(copy).to be_present
+      expect(copy["data-action"]).to eq("clipboard#copy")
+      expect(copy.at_css("[data-clipboard-target='label']").text).to eq("Copy")
+      expect(copy["data-clipboard-confirm-text-value"]).to eq("Copied!")
+    end
+
+    it "links the HCB email rather than copying it" do
+      get start_donation_donations_path(event)
+
+      expect(response.body).not_to include('data-clipboard-text-value="hcb@hackclub.com"')
+    end
+  end
+
+  describe "opening the modal from a link" do
+    def dialog
+      Nokogiri::HTML5(response.body).at_css("dialog#ways_to_give")
+    end
+
+    it "is opened by its own controller, so it stays in the page Back restores" do
+      get start_donation_donations_path(event, ways_to_give: true)
+
+      expect(dialog["data-ways-to-give-open-value"]).to eq("true")
+      expect(dialog["data-controller"]).to eq("ways-to-give")
+      expect(dialog["data-turbo-temporary"]).to be_nil
+    end
+
+    it "stays closed without the param" do
+      get start_donation_donations_path(event)
+
+      expect(dialog["data-ways-to-give-open-value"]).to eq("false")
     end
   end
 
@@ -151,6 +191,8 @@ RSpec.describe "Ways to give", type: :request do
       expect(response).to have_http_status(:ok)
       expect(pdf_html.last).to include("Ways to give to")
       expect(pdf_html.last).to include("Powered by HCB")
+      expect(pdf_html.last).to include("Donor-advised funds and employer matching")
+      expect(pdf_html.last).to include('<a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>')
       expect(pdf_html.last).not_to include("111122223333")
       expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
     end
@@ -355,6 +397,19 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response.body).to include("Download PDF")
       expect(response.body).not_to include("This account number can also send money")
+    end
+
+    it "downloads the PDF, and says how to share one with bank details" do
+      allow_any_instance_of(Event).to receive(:column_account_number).and_return(account_number(deposit_only: true))
+
+      get event_donation_overview_path(event)
+
+      link = Nokogiri::HTML5(response.body).at_css("a[href='#{event_ways_to_give_path(event, format: :pdf)}'][download]")
+      expect(link).to be_present
+      expect(link["target"]).to be_nil
+      expect(response.body).to include('is named "CONFIDENTIAL"')
+      expect(response.body).to include("don't post it publicly").or include("don&#39;t post it publicly")
+      expect(response.body).not_to include("every way to give")
     end
 
     it "has no PDF tab when the ways_to_give_2026_12_16 flag is off" do
