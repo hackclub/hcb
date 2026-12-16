@@ -38,6 +38,25 @@ RSpec.describe Authz::ApplicationPolicy do
       expect(policy.apply(:edit?)).to be(false)
     end
 
+    # Action Policy caches each rule's answer on the policy (CachedApply), and
+    # controllers keep one policy per record for the whole request.
+    it "asks the rule again after the record changes, nested checks included" do
+      event = build(:event)
+      policy = policy_class do
+        def show? = !record.demo_mode?
+        def inner? = check?(:show?)
+        def outer? = allowed_to?(:show?) && check?(:inner?)
+      end.new(event, user: nil)
+
+      expect(policy.apply(:outer?)).to be(true)
+
+      event.demo_mode = true
+
+      expect(policy.apply(:show?)).to be(false)
+      expect(policy.apply(:outer?)).to be(false)
+      expect(policy.apply_r(:outer?).reasons.details).to include("authz/test": [:show?])
+    end
+
     it "uses new? and edit? when the policy defines them" do
       policy = policy_class do
         def create? = false

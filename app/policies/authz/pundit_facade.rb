@@ -19,9 +19,8 @@ module Authz
       facade = Class.new(::ApplicationPolicy) do
         define_singleton_method(:authz_class) { authz_class }
 
-        # A fresh Authz policy per call: Action Policy keeps each rule's answer
-        # on the policy, and Pundit reuses this facade for the whole request, so
-        # a shared one would keep answering from before a record changed.
+        # A fresh Authz policy per call, so nothing carries over between checks
+        # while Pundit reuses this facade for the whole request.
         PunditFacade.rules(authz_class).each do |rule|
           define_method(rule) { self.class.authz_class.new(record, **Authz.context_from_pundit(user)).apply(rule) }
         end
