@@ -494,7 +494,7 @@ RSpec.describe MyController do
             get :inbox
 
             expect(response.body).to include("+ Add tag")
-            expect(response.body).to include(ledger_item_toggle_tag_path(charge))
+            expect(response.body).to include(ERB::Util.html_escape(ledger_item_tag_menu_path(charge, create_tag: false)))
             expect(response.body).not_to include("Create tag")
             expect(response.body).not_to include("tags__divider")
           end
