@@ -28,8 +28,7 @@ class Authz::CardGrantPolicy < Authz::ApplicationPolicy
 
   private
 
-  # Admins first: manager? answers false for a record with no org (its org
-  # was deleted), and Pundit let admins through there.
+  # Admins outside the org check, as in Pundit: a grant on a deleted org has no org.
   def admin_or_manager? = staff?(:write) || manager?
 
   # Nil when authorizing a grant built for the #new page.

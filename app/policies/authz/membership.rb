@@ -9,8 +9,9 @@ module Authz
   module Membership
     ROLES = %w[reader member manager].freeze
 
-    # Answers last for the request, in Current.role_at_least_cache, until an
-    # organizer position is saved or deleted.
+    # Answers last for the request or job, in Current.role_at_least_cache,
+    # until an organizer position is saved, deleted or rolled back, or an
+    # organization moves to another parent.
     def self.role_at_least?(user, event, role)
       role = check_role!(role)
       return false if user.nil? || event.nil?
