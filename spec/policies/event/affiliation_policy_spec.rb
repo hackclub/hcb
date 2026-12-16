@@ -3,15 +3,19 @@
 require "rails_helper"
 
 RSpec.describe Event::AffiliationPolicy, type: :policy do
-  rule_matrix :create?,
-              record: ->(event) { event },
-              web: %i[manager parent_manager admin],
-              v4: %i[manager parent_manager]
+  describe "create?" do
+    rule_matrix :create?,
+                record: ->(event) { event },
+                web: %i[manager parent_manager admin],
+                v4: %i[manager parent_manager]
+  end
 
-  rule_matrix :destroy?,
-              record: ->(event) { Event::Affiliation.new(affiliable: event) },
-              web: %i[manager parent_manager admin],
-              v4: %i[manager parent_manager]
+  describe "destroy?" do
+    rule_matrix :destroy?,
+                record: ->(event) { Event::Affiliation.new(affiliable: event) },
+                web: %i[manager parent_manager admin],
+                v4: %i[manager parent_manager]
+  end
 
   describe "an application's affiliations" do
     let(:application) { create(:event_application) }
