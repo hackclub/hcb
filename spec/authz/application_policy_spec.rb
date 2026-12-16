@@ -159,6 +159,16 @@ RSpec.describe Authz::ApplicationPolicy do
       end
     end
 
+    # FOR NOW, for model methods that check staff themselves.
+    it "hands model methods the user as Pundit saw it" do
+      auditor = create(:user, :make_auditor)
+      asks = policy_class { def show? = pundit_user.auditor? }
+
+      expect(asks.new(event, user: auditor).apply(:show?)).to be(true)
+      expect(asks.new(event, user: auditor, api: api("read")).apply(:show?)).to be(false)
+      expect(asks.new(event, user: auditor, api: api("read admin:read")).apply(:show?)).to be(true)
+    end
+
     it "refuses an unknown staff level" do
       asks = policy_class { def show? = staff?(:admin) }
 

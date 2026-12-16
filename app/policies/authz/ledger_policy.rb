@@ -1,12 +1,10 @@
 # frozen_string_literal: true
 
-module Authz
-  class LedgerPolicy < ApplicationPolicy
-    def show? = staff?(:read) || reader?
+class Authz::LedgerPolicy < Authz::ApplicationPolicy
+  def show? = staff?(:read) || reader?
 
-    private
+  private
 
-    def membership_event = record.event || record.card_grant&.event
+  def membership_event = record.event || record.card_grant&.event
 
-  end
 end

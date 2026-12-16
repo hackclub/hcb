@@ -69,6 +69,13 @@ RSpec.describe Authz::PunditFacade do
     expect(facade.new(without_scope, event).staff_read?).to be(false)
   end
 
+  it "keeps helpers given in a block, such as permitted_attributes" do
+    with_helpers = described_class.for(authz_class) { def permitted_attributes = user ? [:name] : [] }
+
+    expect(with_helpers.new(user, event).permitted_attributes).to eq([:name])
+    expect(with_helpers.new(user, event).show?).to be(true)
+  end
+
   it "forwards rules only, never the Authz policy's helpers" do
     policy = facade.new(create(:user, :make_admin), event)
 

@@ -6,9 +6,13 @@ module Authz
   #   EventPolicy = Authz::PunditFacade.for(Authz::EventPolicy)
   #
   # Only `?` rules and Scope are forwarded. Keep `permitted_attributes` and
-  # other helpers on the facade, or move them.
+  # other helpers on the facade, in a block:
+  #
+  #   SponsorPolicy = Authz::PunditFacade.for(Authz::SponsorPolicy) do
+  #     def permitted_attributes = ...
+  #   end
   module PunditFacade
-    def self.for(authz_class)
+    def self.for(authz_class, &helpers)
       Class.new(::ApplicationPolicy) do
         define_singleton_method(:authz_class) { authz_class }
 
@@ -24,6 +28,8 @@ module Authz
             authz_class.new(nil, **Authz.context_from_pundit(user)).apply_scope(scope, type: :active_record_relation)
           end
         end)
+
+        class_eval(&helpers) if helpers
       end
     end
 

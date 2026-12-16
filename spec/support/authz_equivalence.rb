@@ -6,8 +6,13 @@
 # Converting a policy:
 #
 #   1. Move the Pundit class, unchanged, to app/policies/pundit_legacy/ as
-#      PunditLegacy::XPolicy.
-#   2. Write Authz::XPolicy.
+#      `class PunditLegacy::XPolicy < ::ApplicationPolicy`.
+#   2. Write `class Authz::XPolicy < Authz::ApplicationPolicy`.
+#
+#   Both are defined compactly, not inside `module PunditLegacy` or `module
+#   Authz`, so a model name in them (OrganizerPosition, Event) means the app's
+#   model even once Authz::OrganizerPosition exists as a namespace.
+#
 #   3. Point callers at it: `XPolicy = Authz::PunditFacade.for(Authz::XPolicy)`.
 #   4. Add spec/authz/equivalence/x_policy_spec.rb:
 #
@@ -39,12 +44,17 @@
 #
 # Records can be a class, for rules asked as `authorize Model`, or nil.
 # A policy that callers also reach through `policy_class:` with another kind
-# of record (DocumentPolicy asked about an Event) needs those records too.
+# of record (TagPolicy asked about an Event) needs those records too. Where
+# callers ask only some rules about a record, name them, so rules never asked
+# about it aren't compared:
+#
+#   authz_equivalence(asks: { "the org" => %i[create?] }) { |event| { "the org" => event, ... } }
 #
 # A rule that raises on both sides counts as a difference: nothing was
 # compared. If it's meant to raise for these records, say so with
 # `raises: { rule?: "why" }`. A rule that raised with Pundit and denies with
-# Authz (`user.admin?` for a signed-out visitor) matches: both refuse.
+# Authz (`user.admin?` for a signed-out visitor) matches: both refuse. So
+# does a Scope that raised with Pundit and lets nothing through with Authz.
 #
 # Each rule the Pundit class defines itself must allow someone and deny
 # someone across the personas, or the records never reach what it checks.
@@ -72,8 +82,8 @@ module AuthzEquivalence
   COVERAGE_SURFACES = %i[web v4_admin].freeze
 
   Difference = Data.define(:surface, :record, :rule, :pundit, :authz)
-  Setup = Data.define(:records, :org, :raises, :uncovered) do
-    def initialize(records: nil, org: nil, raises: {}, uncovered: {}) = super
+  Setup = Data.define(:records, :org, :raises, :uncovered, :asks) do
+    def initialize(records: nil, org: nil, raises: {}, uncovered: {}, asks: {}) = super
   end
 
   class << self
@@ -114,7 +124,18 @@ module AuthzEquivalence
         "#{name} is still a Pundit class: point it at Authz::PunditFacade.for(Authz::#{name})"
       elsif !spec_path(name).exist?
         "no #{spec_path(name).relative_path_from(Rails.root)}: add one that calls authz_equivalence"
+      elsif (nested = ["PunditLegacy::#{name}", current.authz_class.name].reject { compact?(it) }).any?
+        "define #{nested.join(" and ")} as `class #{nested.first} < ...`, not inside a module"
       end
+    end
+
+    # Whether the class is defined as `class A::B::XPolicy`, so names in it
+    # resolve from the top level rather than inside A. Reads the file the
+    # autoloader expects it in: once a spec's stub_const of the class is
+    # undone, const_source_location points at rspec-mocks instead.
+    def compact?(name)
+      path = Rails.root.join("app/policies/#{name.underscore}.rb")
+      path.exist? && path.read.match?(/^class #{Regexp.escape(name)} </)
     end
 
     # Rules a Pundit class answers, its own and ApplicationPolicy's, that can
@@ -175,7 +196,7 @@ module AuthzEquivalence
     # two classes answer differently for `persona`. Builds the org, persona
     # and records once, then asks on each surface.
     def authz_equivalence_differences(legacy, current, persona:, setup: AuthzEquivalence::Setup.new, surfaces: AuthzEquivalence::SURFACES.keys)
-      authz_equivalence_build(legacy, persona:, setup:).flat_map do |user, records|
+      authz_equivalence_build(legacy, persona:, setup:).flat_map do |user, records, asked|
         # The same records on an org the persona has nothing to do with, so a
         # scope that lets other orgs' rows through shows for members too.
         scoped = legacy.const_defined?(:Scope, false) ? records.values + authz_equivalence_records(legacy, user, setup).values : []
@@ -183,7 +204,7 @@ module AuthzEquivalence
         surfaces.flat_map do |surface|
           context = authz_equivalence_context(user, surface)
           differences = records.flat_map do |label, record|
-            AuthzEquivalence.rules(legacy).filter_map do |rule|
+            asked.fetch(label, AuthzEquivalence.rules(legacy)).filter_map do |rule|
               pundit = AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
               authz = AuthzEquivalence.outcome { current.new(context, record).public_send(rule) }
               next if AuthzEquivalence.same?(pundit, authz, raise_expected: setup.raises.key?(rule))
@@ -203,11 +224,13 @@ module AuthzEquivalence
       seen = rules.index_with { Set.new }
 
       AuthorizationMatrix::PERSONAS.each do |persona|
-        authz_equivalence_build(legacy, persona:, setup:).each do |user, records|
+        authz_equivalence_build(legacy, persona:, setup:).each do |user, records, asked|
           AuthzEquivalence::COVERAGE_SURFACES.each do |surface|
             context = authz_equivalence_context(user, surface)
-            records.each_value do |record|
-              rules.each { |rule| seen[rule] << AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) } }
+            records.each do |label, record|
+              (rules & asked.fetch(label, rules)).each do |rule|
+                seen[rule] << AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
+              end
             end
           end
         end
@@ -219,13 +242,18 @@ module AuthzEquivalence
 
     private
 
-    # [user, records] on each named org, records labelled with the org's name.
+    # [user, records, the rules asked about each record] on each named org,
+    # records labelled with the org's name.
     def authz_equivalence_build(legacy, persona:, setup:)
       authz_equivalence_orgs(setup).map do |name, org|
         event = instance_exec(&org)
         user = authz_user(persona, event)
         records = authz_equivalence_records(legacy, user, setup, event)
-        [user, name ? records.transform_keys { "#{name}: #{it}" } : records]
+        unknown = setup.asks.keys - records.keys
+        raise ArgumentError, "asks: names no record #{unknown.join(", ")}" if unknown.any? && (persona != :signed_out)
+
+        label = ->(key) { name ? "#{name}: #{key}" : key }
+        [user, records.transform_keys(&label), setup.asks.transform_keys(&label)]
       end
     end
 
@@ -272,7 +300,8 @@ module AuthzEquivalence
         rescue => e
           "raises #{e.class}"
         end
-        next if pundit == authz
+        # A Scope that raised let nothing through, so Authz letting nothing through matches.
+        next if pundit == authz || (AuthzEquivalence.raised?(pundit) && authz == [])
 
         AuthzEquivalence::Difference.new(surface:, record: "#{model.name} scope", rule: :resolve, pundit:, authz:)
       end
@@ -281,10 +310,10 @@ module AuthzEquivalence
 
   module DSL
     # The equivalence examples for the facade under test. See the top of this file.
-    def authz_equivalence(org: nil, raises: {}, uncovered: {}, &records)
+    def authz_equivalence(org: nil, raises: {}, uncovered: {}, asks: {}, &records)
       current = described_class
       legacy = AuthzEquivalence.legacy_for(current)
-      setup = AuthzEquivalence::Setup.new(records:, org:, raises:, uncovered:)
+      setup = AuthzEquivalence::Setup.new(records:, org:, raises:, uncovered:, asks:)
 
       unless legacy && current.respond_to?(:authz_class)
         it("is a finished conversion") { expect(AuthzEquivalence.recipe_problem(current.name)).to be_nil }
