@@ -16,8 +16,8 @@
     <%= render "application/callout", type: "warning", title: "This account number can also send money" do %>
       <p class="my-0">
         <%= possessive(@event.name) %> account number isn't deposit-only, so anyone
-        with it could try to debit your account. You can make it deposit-only on the
-        <%= link_to "account number page", account_number_event_path(@event) %>.
+        with it could try to debit your account. Contact HCB Operations at
+        <%= help_email %> to make it deposit-only.
       </p>
     <% end %>
   <% end %>

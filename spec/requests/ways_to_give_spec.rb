@@ -280,6 +280,9 @@ RSpec.describe "Ways to give", type: :request do
       get event_donation_overview_path(event)
 
       expect(response.body).to include("This account number can also send money")
+      # Only admins can change it, so managers are pointed to HCB rather than the account number page.
+      expect(response.body).to match(/Contact HCB Operations at\s+<a[^>]*href="mailto:hcb@hackclub\.com"/)
+      expect(response.body).not_to include("You can make it deposit-only")
     end
 
     it "doesn't warn for a deposit-only account number" do
