@@ -46,6 +46,7 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(response).to redirect_to(legal_entity_path(replacement))
       expect(managed.reload).to be_archived
       expect(managed.tax_legal_entity).to eq(personal)
+      expect(managed.replaced_by).to eq(replacement)
       expect(payee.reload).to be_archived
       expect(replacement).to have_attributes(name: "Orpheus", managing_event: event, entity_type: "corporation", archived_at: nil)
       expect(replacement.payees.sole).to have_attributes(email: recipient.email, display_name: "Orpheus", archived_at: nil)
@@ -54,6 +55,18 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(pending.requires_tax_form).to be(false)
       # Already sent under the old link, so it stays reported under it.
       expect(sent.reload.legal_entity).to eq(managed)
+    end
+
+    it "leaves the old entity reported under its old link" do
+      personal.update!(tin_hash: nil)
+      corporation.update!(tin_hash: "acme-tin")
+      sent = sent_payment
+
+      post relink_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+      expect(managed.reload.tin_hash).to be_nil
+      expect(personal.tax_identification_number.payments).to include(sent)
+      expect(corporation.tax_identification_number.payments).not_to include(sent)
     end
 
     it "doesn't carry the wrongly linked entity's ban onto the replacement" do
@@ -118,6 +131,16 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(sent).to be_sent
       # Payments to a corporation don't need a tax form.
       expect(sent.requires_tax_form).to be(false)
+    end
+
+    it "refuses another active managed entity paying the same recipient" do
+      sibling = create(:legal_entity, :person, managing_event: event)
+      create(:payee, event:, legal_entity: sibling, email: recipient.email)
+
+      post move_payment_admin_legal_entity_path(managed.hashid), params: { payment_id: sent.hashid, destination_legal_entity_id: sibling.hashid }
+
+      expect(flash[:error]).to be_present
+      expect(sent.reload.legal_entity).to eq(managed)
     end
 
     it "refuses a destination paying someone else" do

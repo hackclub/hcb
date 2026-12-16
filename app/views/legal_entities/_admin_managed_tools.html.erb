@@ -21,7 +21,7 @@
     <% end %>
   <% elsif legal_entity.archived? %>
     <% sent_payments = legal_entity.payments.successful_or_sent.order(created_at: :desc).to_a %>
-    <% destinations = legal_entity.sibling_managed_legal_entities.includes(:tax_legal_entity).to_a %>
+    <% destinations = [legal_entity.current_replacement].compact %>
     <% destination_options = destinations.map { |le| ["#{le.name || le.display_name} (#{le.tax_legal_entity ? "tax info from #{le.tax_legal_entity.name}" : "not linked"})", le.hashid] } %>
     <% if sent_payments.any? && destinations.any? %>
       <% admin_tool "mt-6" do %>

@@ -75,7 +75,8 @@ module Admin
       end
 
       payment = @legal_entity.payments.successful_or_sent.find_by_hashid(params[:payment_id])
-      destination = @legal_entity.sibling_managed_legal_entities.find_by_hashid(params[:destination_legal_entity_id])
+      destination = @legal_entity.current_replacement
+      destination = nil unless destination&.hashid == params[:destination_legal_entity_id]
       destination_payee = destination&.managed_payee
 
       if payment.nil? || destination_payee.nil? || destination_payee.archived?

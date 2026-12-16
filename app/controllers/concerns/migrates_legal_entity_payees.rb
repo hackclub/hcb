@@ -120,12 +120,6 @@ module MigratesLegalEntityPayees
     tax_legal_entity.lock!
     old_managed_le.lock!
 
-    # The old entity is left unlinked, so without a TIN its sent payments would
-    # drop out of the recipient's 1099 aggregation. Give it the target's TIN.
-    if old_managed_le.tin_hash.nil? && tax_legal_entity.tin_hash.present?
-      old_managed_le.update!(tin_hash: tax_legal_entity.tin_hash)
-    end
-
     old_managed_le.archive! unless old_managed_le.archived?
 
     new_managed_le = LegalEntity.create!(
@@ -135,6 +129,14 @@ module MigratesLegalEntityPayees
       banned_reason: old_managed_le.banned_reason
     )
     new_managed_le.link_tax_legal_entity!(tax_legal_entity)
+
+    # An unlinked old entity's sent payments belong to the recipient it's being
+    # replaced for, so it takes the target's TIN, or, until the target has one,
+    # is counted through replaced_by (see Tax::IdentificationNumber) and picks
+    # the TIN up when it's set. A relinked one stays reported under its old link.
+    old_managed_le.replaced_by = new_managed_le
+    old_managed_le.tin_hash ||= tax_legal_entity.tin_hash unless old_managed_le.linked_tax_legal_entity?
+    old_managed_le.save!
 
     old_managed_le.payout_methods.each { |payout_method| payout_method.update!(legal_entity: new_managed_le) }
 

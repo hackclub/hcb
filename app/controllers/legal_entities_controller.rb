@@ -49,6 +49,7 @@ class LegalEntitiesController < ApplicationController
         managing_event: @legal_entity.managing_event,
         banned_reason: @legal_entity.effective_banned_reason
       )
+      @legal_entity.update!(replaced_by: new_le)
 
       @legal_entity.payout_methods.each do |method|
         method.update!(legal_entity: new_le)

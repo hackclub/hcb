@@ -80,7 +80,7 @@
     </p>
   <% when :not_archived %>
     <% own_active_entities = legal_entity.users.include?(current_user) ? current_user.legal_entities.reject(&:archived?) : nil %>
-    <% replacement = legal_entity.sibling_managed_legal_entities.first if legal_entity.managed? %>
+    <% replacement = legal_entity.current_replacement if legal_entity.managed? %>
 
     <% if replacement.present? && policy(replacement).show? %>
       <p>

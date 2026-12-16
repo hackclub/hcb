@@ -412,16 +412,25 @@ RSpec.describe LegalEntity, type: :model do
       end
     end
 
-    describe "#sibling_managed_legal_entities" do
-      it "is the event's other active managed entities paying the same recipient" do
-        sibling = create(:legal_entity, :business, managing_event: event)
-        create(:payee, event:, legal_entity: sibling, email: user.email)
-        other_recipient = create(:legal_entity, :business, managing_event: event)
-        create(:payee, event:, legal_entity: other_recipient, email: "someone@example.com")
-        archived = create(:legal_entity, :business, managing_event: event, archived_at: Time.current)
-        create(:payee, event:, legal_entity: archived, email: user.email)
+    describe "#current_replacement" do
+      it "follows replacements to the active entity" do
+        middle = create(:legal_entity, :person, managing_event: event, archived_at: Time.current)
+        latest = create(:legal_entity, :person, managing_event: event)
+        middle.update!(replaced_by: latest)
+        managed.update!(archived_at: Time.current, replaced_by: middle)
 
-        expect(managed.sibling_managed_legal_entities).to contain_exactly(sibling)
+        expect(managed.current_replacement).to eq(latest)
+      end
+
+      it "is nil when the entity was never replaced" do
+        expect(managed.current_replacement).to be_nil
+      end
+
+      it "is nil when the last replacement is archived" do
+        archived = create(:legal_entity, :person, managing_event: event, archived_at: Time.current)
+        managed.update!(archived_at: Time.current, replaced_by: archived)
+
+        expect(managed.current_replacement).to be_nil
       end
     end
 

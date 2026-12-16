@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1736,12 +1736,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
     t.string "entity_type"
     t.bigint "managing_event_id"
     t.string "name"
+    t.bigint "replaced_by_id"
     t.bigint "tax_legal_entity_id"
     t.string "tin_hash"
     t.datetime "updated_at", null: false
     t.index ["managing_event_id"], name: "index_legal_entities_on_managing_event_id"
+    t.index ["replaced_by_id"], name: "index_legal_entities_on_replaced_by_id"
     t.index ["tax_legal_entity_id"], name: "index_legal_entities_on_tax_legal_entity_id"
     t.index ["tin_hash"], name: "index_legal_entities_on_tin_hash"
+    t.check_constraint "replaced_by_id IS NULL OR replaced_by_id <> id", name: "legal_entities_replaced_by_not_self"
     t.check_constraint "tax_legal_entity_id IS NULL OR managing_event_id IS NOT NULL", name: "legal_entities_tax_legal_entity_only_when_managed"
     t.check_constraint "tax_legal_entity_id IS NULL OR tax_legal_entity_id <> id", name: "legal_entities_tax_legal_entity_not_self"
   end
@@ -3346,6 +3349,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120100) do
   add_foreign_key "ledgers", "card_grants"
   add_foreign_key "ledgers", "events"
   add_foreign_key "ledgers", "legal_entities"
+  add_foreign_key "legal_entities", "legal_entities", column: "replaced_by_id"
   add_foreign_key "legal_entities", "legal_entities", column: "tax_legal_entity_id"
   add_foreign_key "lob_addresses", "events"
   add_foreign_key "login_attempts", "logins"

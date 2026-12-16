@@ -122,6 +122,7 @@ RSpec.describe LegalEntitiesController do
       new_le = LegalEntity.where.not(id: legal_entity.id).order(:id).last
 
       expect(legal_entity.reload).to be_archived
+      expect(legal_entity.replaced_by).to eq(new_le)
       expect(new_le.tin_hash).to eq("def")
       expect(payout_method.reload.legal_entity).to eq(new_le)
       expect(response).to redirect_to(legal_entity_path(new_le))
@@ -162,6 +163,8 @@ RSpec.describe LegalEntitiesController do
         new_managed = new_le.linked_managed_legal_entities.sole
 
         expect(managed.reload).to be_archived
+        # It stays linked to the old entity, so it keeps the old TIN.
+        expect(managed).to have_attributes(replaced_by: new_managed, tax_legal_entity: legal_entity, tin_hash: "abc")
         expect(managed_payee.reload).to be_archived
         expect(new_managed.managing_event).to eq(event)
         expect(new_managed.tin_hash).to eq("def")

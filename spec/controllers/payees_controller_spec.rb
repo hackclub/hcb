@@ -292,7 +292,25 @@ RSpec.describe PayeesController do
         post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
 
         expect(managed.reload).to have_attributes(tin_hash: "acme-tin", tax_legal_entity: nil)
+        expect(managed.replaced_by).to eq(business.linked_managed_legal_entities.sole)
         expect(business.tax_identification_number.payments).to include(sent)
+      end
+
+      it "counts sent payments on a replaced entity before the recipient has a TIN, and hands it the TIN once set" do
+        sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
+        business = create(:legal_entity, :business, name: "Acme", users: [user])
+
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+
+        replacement = business.linked_managed_legal_entities.sole
+        expect(managed.reload).to have_attributes(tin_hash: nil, tax_legal_entity: nil, replaced_by: replacement)
+        expect(business.tax_identification_number.payments).to include(sent)
+
+        business.update!(tin_hash: "acme-tin")
+
+        expect(replacement.reload.tin_hash).to eq("acme-tin")
+        expect(managed.reload.tin_hash).to eq("acme-tin")
+        expect(business.reload.tax_identification_number.payments).to include(sent)
       end
 
       it "replaces the managed entity when its own TIN isn't the chosen entity's" do

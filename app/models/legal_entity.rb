@@ -15,20 +15,24 @@
 #  created_at            :datetime         not null
 #  updated_at            :datetime         not null
 #  managing_event_id     :bigint
+#  replaced_by_id        :bigint
 #  tax_legal_entity_id   :bigint
 #
 # Indexes
 #
 #  index_legal_entities_on_managing_event_id    (managing_event_id)
+#  index_legal_entities_on_replaced_by_id       (replaced_by_id)
 #  index_legal_entities_on_tax_legal_entity_id  (tax_legal_entity_id)
 #  index_legal_entities_on_tin_hash             (tin_hash)
 #
 # Foreign Keys
 #
+#  fk_rails_...  (replaced_by_id => legal_entities.id)
 #  fk_rails_...  (tax_legal_entity_id => legal_entities.id)
 #
 # Check Constraints
 #
+#  legal_entities_replaced_by_not_self                (replaced_by_id IS NULL OR replaced_by_id <> id)
 #  legal_entities_tax_legal_entity_not_self           (tax_legal_entity_id IS NULL OR tax_legal_entity_id <> id)
 #  legal_entities_tax_legal_entity_only_when_managed  (tax_legal_entity_id IS NULL OR managing_event_id IS NOT NULL)
 #
@@ -50,6 +54,11 @@ class LegalEntity < ApplicationRecord
   # recipient's own legal entities. See LegalEntity::TaxInformation.
   belongs_to :tax_legal_entity, class_name: "LegalEntity", optional: true, inverse_of: :linked_managed_legal_entities
   has_many :linked_managed_legal_entities, class_name: "LegalEntity", foreign_key: :tax_legal_entity_id, inverse_of: :tax_legal_entity
+
+  # An archived entity points at the one that took over its payees and pending
+  # work. See MigratesLegalEntityPayees#replace_managed_legal_entity!.
+  belongs_to :replaced_by, class_name: "LegalEntity", optional: true, inverse_of: :replaced_legal_entities
+  has_many :replaced_legal_entities, class_name: "LegalEntity", foreign_key: :replaced_by_id, inverse_of: :replaced_by
 
   enum :entity_type, { person: "person", business: "business", corporation: "corporation" }
 
@@ -85,9 +94,12 @@ class LegalEntity < ApplicationRecord
     end
   end
 
-  # Linked managed entities pick up the TIN once it's set, for 1099 aggregation.
+  # Linked managed entities pick up the TIN once it's set, for 1099 aggregation,
+  # and so do the unlinked managed entities they replaced: those keep payments
+  # sent before the replacement, which count toward the same recipient.
   after_update if: -> { tin_hash_previously_changed?(from: nil) } do
     linked_managed_legal_entities.where(tin_hash: nil).find_each { |le| le.update!(tin_hash:) }
+    replaced_legal_entities.managed.where(tin_hash: nil, tax_legal_entity_id: nil).find_each { |le| le.update!(tin_hash:) }
   end
 
   def managed?
@@ -144,16 +156,18 @@ class LegalEntity < ApplicationRecord
     LegalEntity.active_owned_by(managed_recipient)
   end
 
-  # Other active managed entities the same event pays the same recipient through.
-  def sibling_managed_legal_entities
-    email = managed_recipient_email
-    return LegalEntity.none if email.blank?
+  # The active entity that ended up replacing this one, following replacements
+  # of replacements. Nil if it was never replaced or the chain ends archived.
+  def current_replacement
+    seen = [id]
+    le = replaced_by
 
-    LegalEntity.managed
-               .not_archived
-               .where(managing_event_id:)
-               .where.not(id:)
-               .where(id: Payee.not_archived.where(email:).select(:legal_entity_id))
+    while le&.archived? && le.replaced_by_id.present? && seen.exclude?(le.id)
+      seen << le.id
+      le = le.replaced_by
+    end
+
+    le unless le.nil? || le.archived?
   end
 
   # Re-check onboarding for any of this entity's contractor positions that are
