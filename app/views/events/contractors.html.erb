@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "events/nav", selected: :contractors %>
 
-<% if @contractors.empty? && organizer_signed_in? && !params[:q].present? %>
+<% if @contractors.empty? && allowed_to?(:view_private_details?, @event) && !params[:q].present? %>
   <%= render "events/one_pager",
     title: "Contractors",
     screenshots: {

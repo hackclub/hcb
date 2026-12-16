@@ -89,6 +89,9 @@ class EventPolicy < ApplicationPolicy
 
   def bulk_upload_card_grants? = admin_or_manager? && record.plan.card_grants_enabled?
   def promotions? = auditor_or_reader?
+  # Which perks the promotions page offers this viewer.
+  def manager_perks? = admin_or_manager? && is_not_demo_mode? && record.plan.promotions_enabled?
+  def member_perks? = admin_or_member? && is_not_demo_mode? && record.plan.promotions_enabled?
   def reimbursements_pending_review_icon? = show?
   def contractors_pending_review_icon? = show?
   def reimbursements? = auditor_or_reader? && record.plan.reimbursements_enabled?

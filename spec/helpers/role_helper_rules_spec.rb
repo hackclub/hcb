@@ -25,4 +25,33 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       end
     end
   end
+
+  # EventsController#promotions asked OrganizerPosition.role_at_least? for these.
+  {
+    "EventPolicy#manager_perks?" => [:manager_perks?, :manager],
+    "EventPolicy#member_perks?"  => [:member_perks?, :member],
+  }.each do |rule, (rule_name, role)|
+    describe rule do
+      {
+        "an org with promotions"    => -> { authz_org },
+        "a demo org"                => -> { authz_org(:demo_mode) },
+        "a plan without promotions" => -> { authz_org(plan_type: Event::Plan::HackClubAffiliate) },
+      }.each do |org_name, build_org|
+        AuthorizationMatrix::PERSONAS.each do |persona|
+          it "answers like before for #{persona.to_s.tr("_", " ")} on #{org_name}" do
+            event = instance_exec(&build_org)
+            user = authz_user(persona, event)
+            old_answer = OrganizerPosition.role_at_least?(user, event, role) && !event.demo_mode? && event.plan.promotions_enabled?
+
+            expect(EventPolicy.new(event, user:).apply(rule_name)).to eq(old_answer)
+          end
+        end
+      end
+    end
+  end
+
+  it "has an org with promotions where managers get perks" do
+    event = authz_org
+    expect(EventPolicy.new(event, user: authz_user(:manager, event)).apply(:manager_perks?)).to be(true)
+  end
 end

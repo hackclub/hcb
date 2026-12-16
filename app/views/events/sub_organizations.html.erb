@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "events/nav", selected: :sub_organizations %>
 
-<% if organizer_signed_in? %>
+<% if allowed_to?(:view_private_details?, @event) %>
   <%= turbo_stream_from @event, :scoped_tags %>
 <% end %>
 
@@ -80,7 +80,7 @@
       </article>
     </div>
 
-    <% unless organizer_signed_in? %>
+    <% unless allowed_to?(:view_private_details?, @event) %>
       <p class="muted mt-2">Only transparent sub-organizations are listed.</p>
     <% end %>
   <% elsif @search %>

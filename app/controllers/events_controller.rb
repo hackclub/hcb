@@ -476,7 +476,7 @@ class EventsController < ApplicationController
     @announcement = Announcement.new
     @announcement.event = @event
 
-    if organizer_signed_in?
+    if allowed_to?(:view_private_details?, @event)
       @all_announcements = Announcement.saved.where(event: @event).order(published_at: :desc, created_at: :desc)
     else
       @all_announcements = Announcement.published.where(event: @event).order(published_at: :desc, created_at: :desc)
@@ -953,8 +953,8 @@ class EventsController < ApplicationController
 
     @active_teenagers_count = @event.users.active_teenager.count
 
-    @perks_available = OrganizerPosition.role_at_least?(current_user, @event, :manager) && !@event.demo_mode? && @event.plan.promotions_enabled?
-    @member_perks_available = OrganizerPosition.role_at_least?(current_user, @event, :member) && !@event.demo_mode? && @event.plan.promotions_enabled?
+    @perks_available = allowed_to?(:manager_perks?, @event)
+    @member_perks_available = allowed_to?(:member_perks?, @event)
 
     # I'm so sorry, this is awful & temporary
     @is_argosy = @event.plan.is_a?(Event::Plan::Argosy2025) || @event.plan.is_a?(Event::Plan::Argosy2026)
@@ -1782,7 +1782,7 @@ class EventsController < ApplicationController
         !@missing_receipts
     )
 
-    @cacheable = !(organizer_signed_in? || has_filters)
+    @cacheable = !(allowed_to?(:view_private_details?, @event) || has_filters)
   end
 
   def set_timeframe
@@ -1808,7 +1808,7 @@ class EventsController < ApplicationController
   # Status and total paid are computed in Ruby, so contractors are sorted in
   # memory. Without a sort param they stay newest first.
   def sorted_contractors(contractors, columns)
-    column = columns.find { |c| c[:key] == params[:sort] } if organizer_signed_in?
+    column = columns.find { |c| c[:key] == params[:sort] } if allowed_to?(:view_private_details?, @event)
     return contractors unless column
 
     sorted = contractors.sort_by { |c| [column[:sort_by].call(c), c.created_at] }
