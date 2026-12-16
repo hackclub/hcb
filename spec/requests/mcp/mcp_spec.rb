@@ -230,9 +230,21 @@ RSpec.describe "MCP server", type: :request do
       result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id, filename: "receipt.png", file_base64: })
 
       expect(result["isError"]).to be_falsey
-      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "api")
+      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
       expect(Receipt.sole.file.content_type).to eq("image/png")
       expect(result.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.public_id)
+    end
+
+    it "keeps the file out of the logs" do
+      logged_params = nil
+      subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged_params = event.payload[:params] }
+
+      call_tool("upload_receipt", { filename: "receipt.png", file_base64: })
+
+      expect(logged_params.dig("params", "arguments", "file_base64")).to eq("[FILTERED]")
+      expect(logged_params.dig("params", "arguments", "filename")).to eq("receipt.png")
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
     it "sends a receipt with no transaction to the receipt bin" do
@@ -241,6 +253,19 @@ RSpec.describe "MCP server", type: :request do
       expect(result["isError"]).to be_falsey
       expect(Receipt.sole).to have_attributes(user:, receiptable: nil)
       expect(result.dig("structuredContent", "attached_to")).to eq("receipt_bin")
+    end
+
+    it "takes files over the transport's default 4 MiB cap" do
+      large_file = file_fixture("receipt.png").binread + ("\0" * 5.megabytes)
+
+      result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: Base64.strict_encode64(large_file) })
+
+      expect(result["isError"]).to be_falsey
+      expect(Receipt.sole.file.byte_size).to eq(large_file.bytesize)
+    end
+
+    it "lets a receipt at HCB's size limit through the transport" do
+      expect(McpController::MAX_REQUEST_BYTES).to be > (Receipt::MAX_FILE_SIZE * 4 / 3)
     end
 
     it "rejects invalid base64" do

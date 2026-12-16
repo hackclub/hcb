@@ -26,6 +26,10 @@ class ApiAdminContext
     @user.admin_override_pretend? && admin_scope?("read")
   end
 
+  # For Authz policies (see Authz.context_from_pundit).
+  def principal = @user
+  def api_access = Authz::ApiAccess.new(token: @token, resource: @resource)
+
   # Make `api_context == user_record` work from both sides.
   def ==(other)
     @user == (other.is_a?(self.class) ? other.instance_variable_get(:@user) : other)
@@ -44,15 +48,6 @@ class ApiAdminContext
 
   private
 
-  # `admin:read` / `admin:write` grant admin access across the whole API.
-  # `admin:<resource>:read` / `admin:<resource>:write` scopes grant the
-  # same level for one resource only.
-  # Both are checked independently of the `restricted` scope.
-  def admin_scope?(level)
-    scopes = @token&.scopes || []
-
-    scopes.include?("admin:#{level}") ||
-      (@resource.present? && scopes.include?("admin:#{@resource}:#{level}"))
-  end
+  def admin_scope?(level) = api_access.admin_scope?(level)
 
 end

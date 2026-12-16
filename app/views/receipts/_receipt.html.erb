@@ -62,7 +62,7 @@
 
   <% unless defined?(hide_info) %>
     <% added_by_you = current_user.present? && receipt.user == current_user %>
-    <% timestamp_prefix = added_by_you ? "You added #{"and matched with AI " if receipt.suggested_pairings.accepted.any?}" : "Added " %>
+    <% timestamp_prefix = added_by_you ? "You added #{"and matched with AI " if receipt.matched_with_ai?}" : "Added " %>
     <% timestamp_suffix = added_by_you || receipt.user.nil? ? "" : " by #{receipt.user.first_name}" %>
 
     <footer class="receipt__info">

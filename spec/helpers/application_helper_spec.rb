@@ -24,4 +24,15 @@ RSpec.describe ApplicationHelper, type: :helper do
       expect(helper.external_url("http:///path")).to be_nil
     end
   end
+
+  describe "#admin_inspectable_fields" do
+    it "leaves out fields Lockbox decrypts" do
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), bank_name: "Orpheus Savings")
+
+      fields = helper.admin_inspectable_fields(AchTransfer.find(ach_transfer.id))
+
+      expect(fields).not_to include("account_number", "routing_number")
+      expect(fields).to include("id" => ach_transfer.id, "bank_name" => "Orpheus Savings")
+    end
+  end
 end
