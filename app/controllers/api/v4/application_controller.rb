@@ -15,6 +15,8 @@ module Api
 
       after_action :verify_authorized
 
+      authorize :api, through: :authz_api_access
+
       before_action :authenticate!
       before_action :set_expand
       before_action :set_paper_trail_whodunnit
@@ -41,6 +43,11 @@ module Api
 
       def pundit_user
         current_user && ApiAdminContext.new(current_user, current_token, resource: admin_scope_resource)
+      end
+
+      # Never nil, so v4 always checks token scopes for staff access.
+      def authz_api_access
+        Authz::ApiAccess.new(token: current_token, resource: admin_scope_resource)
       end
 
       def authenticate!
