@@ -789,7 +789,7 @@ class AdminController < Admin::BaseController
     disbursement.approve_by_admin(current_user)
 
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise
   rescue => e
     Rails.error.report(e)
@@ -805,7 +805,7 @@ class AdminController < Admin::BaseController
     disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise
   rescue => e
     Rails.error.report(e)

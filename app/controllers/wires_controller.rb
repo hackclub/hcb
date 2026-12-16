@@ -22,7 +22,7 @@ class WiresController < ApplicationController
   def track
     begin
       authorize @wire
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       raise unless Wire.find_signed(params[:s], purpose: :tracking) == @wire
     end
 
