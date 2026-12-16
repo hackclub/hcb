@@ -99,7 +99,7 @@
         <% else %>
           <%= button_to le.person? ? "It's for me" : "It's for #{le.name}", link_tax_legal_entity_payee_path(@payee),
             class: "btn mt-5 w-full",
-            params: { legal_entity_id: le.id },
+            params: { legal_entity_id: le.hashid },
             form: { data: { turbo_confirm: "#{event_name}'s payments to #{@payee.display_name} will be reported under #{le.person? ? "your" : "#{le.name}'s"} tax information. #{cant_change}" } } %>
         <% end %>
       </div>

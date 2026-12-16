@@ -130,7 +130,7 @@ class PayeesController < ApplicationController
   def link_tax_legal_entity
     authorize @payee
 
-    le = LegalEntity.find(params[:legal_entity_id])
+    le = LegalEntity.find_by_hashid!(params[:legal_entity_id])
     authorize le, :link_as_tax_legal_entity?
 
     link_payee_to_tax_legal_entity(@payee) { le }
@@ -139,7 +139,7 @@ class PayeesController < ApplicationController
   def set_legal_entity
     authorize @payee
 
-    le = LegalEntity.find(params[:legal_entity_id])
+    le = LegalEntity.find_by_hashid!(params[:legal_entity_id])
     authorize le
 
     if le.tin_banned?

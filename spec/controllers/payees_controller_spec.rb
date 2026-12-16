@@ -235,6 +235,7 @@ RSpec.describe PayeesController do
         expect(response.body).to include("reports payments to the IRS")
         expect(response.body).to include("Questions?")
         expect(response.body).to include(link_tax_legal_entity_payee_path(payee))
+        expect(response.body).to include(%(name="legal_entity_id" value="#{user.personal_legal_entity.hashid}"))
       end
 
       it "goes to the managed entity once it's linked" do
@@ -250,7 +251,7 @@ RSpec.describe PayeesController do
       it "links the managed entity to the chosen entity" do
         business = create(:legal_entity, :business, name: "Acme", users: [user])
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
 
         expect(managed.reload.tax_legal_entity).to eq(business)
         expect(managed.entity_type).to eq("business")
@@ -264,7 +265,7 @@ RSpec.describe PayeesController do
         position = create(:payroll_position, payee:, aasm_state: "onboarding")
         allow_any_instance_of(Payroll::Position).to receive(:refresh_onboarding_state!)
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.hashid }
 
         expect(response).to redirect_to(onboarding_payroll_position_path(position))
         expect(flash[:success]).to include("reported under your own tax information")
@@ -274,7 +275,7 @@ RSpec.describe PayeesController do
         sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
         business = create(:legal_entity, :business, name: "Acme", users: [user])
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
 
         replacement = business.linked_managed_legal_entities.sole
         expect(response).to redirect_to(legal_entity_path(replacement))
@@ -289,7 +290,7 @@ RSpec.describe PayeesController do
         sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
         business = create(:legal_entity, :business, name: "Acme", users: [user], tin_hash: "acme-tin")
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
 
         expect(managed.reload).to have_attributes(tin_hash: "acme-tin", tax_legal_entity: nil)
         expect(managed.replaced_by).to eq(business.linked_managed_legal_entities.sole)
@@ -300,7 +301,7 @@ RSpec.describe PayeesController do
         sent = create(:payment, payee:).tap { |payment| payment.update_columns(aasm_state: "sent", sent_at: Time.current) }
         business = create(:legal_entity, :business, name: "Acme", users: [user])
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
 
         replacement = business.linked_managed_legal_entities.sole
         expect(managed.reload).to have_attributes(tin_hash: nil, tax_legal_entity: nil, replaced_by: replacement)
@@ -317,7 +318,7 @@ RSpec.describe PayeesController do
         managed.update!(tin_hash: "abc")
         own_form = create(:tax_form, :completed, :manual, legal_entity: managed, source: :manual, tin_hash: "abc")
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.hashid }
 
         replacement = user.personal_legal_entity.linked_managed_legal_entities.sole
         expect(response).to redirect_to(legal_entity_path(replacement))
@@ -330,7 +331,7 @@ RSpec.describe PayeesController do
       it "refuses to link a banned managed entity" do
         managed.update!(banned_reason: "Fraud")
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.hashid }
 
         expect(managed.reload.tax_legal_entity).to be_nil
         expect(response).to redirect_to(legal_entity_path(managed))
@@ -340,7 +341,7 @@ RSpec.describe PayeesController do
       it "refuses an entity that isn't the recipient's" do
         stranger_le = create(:user).personal_legal_entity
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: stranger_le.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: stranger_le.hashid }
 
         expect(managed.reload.tax_legal_entity).to be_nil
       end
@@ -348,7 +349,7 @@ RSpec.describe PayeesController do
       it "refuses a banned entity" do
         business = create(:legal_entity, :business, name: "Acme", users: [user], banned_reason: "Fraud")
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
 
         expect(managed.reload.tax_legal_entity).to be_nil
         expect(response).to redirect_to(choose_legal_entity_payee_path(payee))
@@ -358,7 +359,7 @@ RSpec.describe PayeesController do
       it "refuses anyone but the recipient" do
         create_session(create(:user), verified: true)
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: user.personal_legal_entity.hashid }
 
         expect(managed.reload.tax_legal_entity).to be_nil
       end
@@ -367,7 +368,7 @@ RSpec.describe PayeesController do
         managed.link_tax_legal_entity!(user.personal_legal_entity)
         business = create(:legal_entity, :business, name: "Acme", users: [user])
 
-        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.id }
+        post :link_tax_legal_entity, params: { id: payee.hashid, legal_entity_id: business.hashid }
 
         expect(managed.reload.tax_legal_entity).to eq(user.personal_legal_entity)
       end
