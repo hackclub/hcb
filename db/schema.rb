@@ -2598,12 +2598,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
     t.index ["user_id"], name: "index_reimbursement_reports_on_user_id"
   end
 
-  create_table "repayments", force: :cascade do |t|
+  create_table "repayment_allocations", force: :cascade do |t|
     t.integer "amount_cents", null: false
+    t.datetime "created_at", null: false
+    t.bigint "ledger_item_id", null: false
+    t.jsonb "previous_categories", default: {}, null: false
+    t.bigint "repayment_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ledger_item_id"], name: "index_repayment_allocations_on_ledger_item_id"
+    t.index ["repayment_id", "ledger_item_id"], name: "index_repayment_allocations_on_repayment_id_and_ledger_item_id", unique: true
+    t.index ["repayment_id"], name: "index_repayment_allocations_on_repayment_id"
+    t.check_constraint "amount_cents > 0", name: "repayment_allocations_positive_amount"
+  end
+
+  create_table "repayments", force: :cascade do |t|
+    t.integer "amount_cents"
     t.datetime "created_at", null: false
     t.bigint "created_by_id"
     t.bigint "disbursement_id"
-    t.bigint "ledger_item_id", null: false
+    t.bigint "ledger_item_id"
     t.jsonb "previous_categories", default: {}, null: false
     t.bigint "repaying_ledger_item_id"
     t.datetime "updated_at", null: false
@@ -3398,6 +3411,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120000) do
   add_foreign_key "reimbursement_reports", "legal_entity_payout_methods", on_delete: :nullify
   add_foreign_key "reimbursement_reports", "users"
   add_foreign_key "reimbursement_reports", "users", column: "invited_by_id"
+  add_foreign_key "repayment_allocations", "ledger_items"
+  add_foreign_key "repayment_allocations", "repayments"
   add_foreign_key "repayments", "disbursements"
   add_foreign_key "repayments", "ledger_items"
   add_foreign_key "repayments", "ledger_items", column: "repaying_ledger_item_id"

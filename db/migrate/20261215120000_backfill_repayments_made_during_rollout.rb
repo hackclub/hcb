@@ -1,68 +1,50 @@
 # frozen_string_literal: true
 
-# Each repayment now repays exactly one transaction, so its one allocation
-# moves onto the repayment itself.
-class MergeRepaymentAllocationsIntoRepayments < ActiveRecord::Migration[8.1]
-  # Stop application processes and workers for this migration: old code reads
-  # and writes repayment_allocations. The tables are small, and one transaction
-  # keeps a failed run from leaving repayments half-moved.
-  def migrate(direction)
-    safety_assured { super }
-  end
+# From this release on, repayments are read from their own columns, which
+# BackfillRepaidLedgerItemOnRepayments filled in. Repayments the release before
+# that made while both ran side by side were left blank, so this fills them in
+# too.
+#
+# The columns stay nullable, and repayment_allocations stays, until no release
+# writes a repayment before its allocation: a follow-up makes them required and
+# drops the table.
+class BackfillRepaymentsMadeDuringRollout < ActiveRecord::Migration[8.1]
+  disable_ddl_transaction!
 
   def up
     split = select_value(<<~SQL)
       SELECT COUNT(*) FROM repayments
-      WHERE (SELECT COUNT(*) FROM repayment_allocations WHERE repayment_id = repayments.id) <> 1
+      WHERE ledger_item_id IS NULL
+        AND (SELECT COUNT(*) FROM repayment_allocations WHERE repayment_id = repayments.id) <> 1
     SQL
     if split.to_i.positive?
       raise "#{split} repayments don't repay exactly one transaction; split them into one repayment per transaction first"
     end
 
-    change_table :repayments, bulk: true do |t|
-      t.references :ledger_item, foreign_key: true
-      t.integer :amount_cents
-      t.jsonb :previous_categories, null: false, default: {}
+    # The tables are small, and one statement leaves no repayment half-copied.
+    safety_assured do
+      execute <<~SQL
+        UPDATE repayments
+        SET ledger_item_id = allocations.ledger_item_id,
+            amount_cents = allocations.amount_cents,
+            previous_categories = allocations.previous_categories
+        FROM repayment_allocations allocations
+        WHERE allocations.repayment_id = repayments.id
+          AND repayments.ledger_item_id IS NULL
+      SQL
     end
-
-    execute <<~SQL
-      UPDATE repayments
-      SET ledger_item_id = allocations.ledger_item_id,
-          amount_cents = allocations.amount_cents,
-          previous_categories = allocations.previous_categories
-      FROM repayment_allocations allocations
-      WHERE allocations.repayment_id = repayments.id
-    SQL
-
-    change_table :repayments, bulk: true do |t|
-      t.change_null :ledger_item_id, false
-      t.change_null :amount_cents, false
-      t.check_constraint "amount_cents > 0", name: "repayments_positive_amount"
-    end
-
-    drop_table :repayment_allocations
   end
 
+  # The previous release reads repayment_allocations, and repayments this one
+  # made have none.
   def down
-    create_table :repayment_allocations do |t|
-      t.references :repayment, null: false, foreign_key: true
-      t.references :ledger_item, null: false, foreign_key: true
-      t.integer :amount_cents, null: false
-      t.jsonb :previous_categories, null: false, default: {}
-      t.timestamps
-    end
-    add_index :repayment_allocations, [:repayment_id, :ledger_item_id], unique: true
-    add_check_constraint :repayment_allocations, "amount_cents > 0", name: "repayment_allocations_positive_amount"
-
-    execute <<~SQL
-      INSERT INTO repayment_allocations (repayment_id, ledger_item_id, amount_cents, previous_categories, created_at, updated_at)
-      SELECT id, ledger_item_id, amount_cents, previous_categories, created_at, updated_at FROM repayments
-    SQL
-
-    change_table :repayments, bulk: true do |t|
-      t.remove_check_constraint name: "repayments_positive_amount"
-      t.remove :previous_categories, :amount_cents
-      t.remove_references :ledger_item, foreign_key: true
+    safety_assured do
+      execute <<~SQL
+        INSERT INTO repayment_allocations (repayment_id, ledger_item_id, amount_cents, previous_categories, created_at, updated_at)
+        SELECT id, ledger_item_id, amount_cents, previous_categories, created_at, updated_at FROM repayments
+        WHERE ledger_item_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM repayment_allocations WHERE repayment_id = repayments.id)
+      SQL
     end
   end
 
