@@ -133,6 +133,10 @@ RSpec.describe AuthzEquivalence, type: :policy do
     expect(described_class.legacy_classes).to include(v3)
   end
 
+  it "finds the v3 API's facades too" do
+    expect(described_class.facades).to include(Api::InvoicePolicy, LedgerPolicy)
+  end
+
   it "flags a rule that no persona is allowed, or that nobody is denied" do
     legacy.define_method(:nobody?) { false }
     legacy.define_method(:everybody?) { true }
