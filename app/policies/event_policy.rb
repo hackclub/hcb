@@ -42,6 +42,8 @@ class EventPolicy < ApplicationPolicy
   # for member buttons with no rule of their own.
   def view_private_details? = auditor_or_reader?
   def member_actions? = admin_or_member?
+  # The admin tab in the org's settings.
+  def admin_settings? = staff?(:read)
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?

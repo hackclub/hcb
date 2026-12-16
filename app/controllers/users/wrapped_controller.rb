@@ -31,7 +31,7 @@ module Users
     end
 
     def set_data
-      if auditor_signed_in? && params[:user_email].present?
+      if allowed_to?(:read?, :staff) && params[:user_email].present?
         @user = User.find_by(email: params[:user_email])
       end
       @user ||= current_user

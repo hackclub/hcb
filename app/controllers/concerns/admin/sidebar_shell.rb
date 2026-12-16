@@ -31,7 +31,7 @@ module Admin
     end
 
     def set_admin_sidebar_shell
-      return unless auditor_signed_in? && Admin::SidebarLayout.enabled_for?(current_user)
+      return unless allowed_to?(:read?, :staff) && Admin::SidebarLayout.enabled_for?(current_user)
 
       @admin_sidebar_shell = true
       request.variant = :sidebar

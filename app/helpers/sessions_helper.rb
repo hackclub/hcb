@@ -127,7 +127,7 @@ module SessionsHelper
   # Auditors and admins can flip the activity feed between their own
   # activities and everyone's via MyController#toggle_admin_activities.
   def viewing_all_activities?
-    auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    allowed_to?(:read?, :staff) && cookies[:admin_activities] == "everyone"
   end
 
   def superadmin_signed_in?

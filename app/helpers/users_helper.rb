@@ -230,7 +230,10 @@ module UsersHelper
                 avi + name
               end
 
-    if user && viewer&.auditor? && !options[:disable_admin_menu]
+    # Authz.for, not allowed_to?: mentions also render outside a controller
+    # (MarkdownService, mailers).
+    viewer_authz = Authz.for(viewer)
+    if user && viewer_authz.allowed_to?(:read?, :staff) && !options[:disable_admin_menu]
       button = content_tag(
         :span,
         content,
@@ -243,7 +246,7 @@ module UsersHelper
 
       aria_label = [aria_label, "Click for admin tools"].compact.join(" | ")
 
-      if viewer.admin? && user != viewer && !current_session&.impersonated?
+      if viewer_authz.allowed_to?(:impersonate?, user) && user != viewer && !current_session&.impersonated?
         impersonate_item = link_to(
           safe_join([inline_icon("spy", size: 16), content_tag(:span, "Impersonate", class: "ml1")]),
           impersonate_user_path(user.id),
