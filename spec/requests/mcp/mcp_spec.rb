@@ -20,6 +20,12 @@ RSpec.describe "MCP server", type: :request do
     mcp("tools/call", { name:, arguments: }, **options)["result"]
   end
 
+  # POSTs a file to a receipt upload URL, as `curl -F "file=@receipt.png" "<url>"` would.
+  def upload(url, file = fixture_file_upload("receipt.png", "image/png"))
+    post(url, params: { file: })
+    response.parsed_body
+  end
+
   def create_transaction(amount_cents: -1234, memo: "Test transaction", event: self.event)
     ct = create(:canonical_transaction, amount_cents:, memo:, date: Date.current)
     create(:canonical_event_mapping, event:, canonical_transaction: ct)
@@ -169,7 +175,7 @@ RSpec.describe "MCP server", type: :request do
 
     it "says whether the transaction has a receipt" do
       hcb_code = create_transaction
-      call_tool("upload_receipt", { transaction_id: hcb_code.public_id, filename: "receipt.png", file_base64: Base64.strict_encode64(file_fixture("receipt.png").binread) })
+      upload(call_tool("upload_receipt", { transaction_id: hcb_code.public_id }).dig("structuredContent", "upload_url"))
 
       result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
 
@@ -222,64 +228,123 @@ RSpec.describe "MCP server", type: :request do
   end
 
   describe "upload_receipt" do
-    let(:file_base64) { Base64.strict_encode64(file_fixture("receipt.png").binread) }
-
-    it "attaches the receipt to the transaction" do
-      hcb_code = create_transaction
-
-      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id, filename: "receipt.png", file_base64: })
-
-      expect(result["isError"]).to be_falsey
-      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
-      expect(Receipt.sole.file.content_type).to eq("image/png")
-      expect(result.dig("structuredContent", "attached_to", "transaction_id")).to eq(hcb_code.public_id)
+    def upload_url(transaction_id = nil)
+      call_tool("upload_receipt", { transaction_id: }.compact).dig("structuredContent", "upload_url")
     end
 
-    it "keeps the file out of the logs" do
-      logged_params = nil
-      subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged_params = event.payload[:params] }
+    it "attaches a receipt POSTed to its URL to the transaction" do
+      hcb_code = create_transaction
 
-      call_tool("upload_receipt", { filename: "receipt.png", file_base64: })
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
 
-      expect(logged_params.dig("params", "arguments", "file_base64")).to eq("[FILTERED]")
-      expect(logged_params.dig("params", "arguments", "filename")).to eq("receipt.png")
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "attaches_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(Receipt.count).to eq(0)
+
+      body = upload(result.dig("structuredContent", "upload_url"))
+
+      expect(response).to have_http_status(:created)
+      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
+      expect(Receipt.sole.file.content_type).to eq("image/png")
+      expect(body.dig("attached_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(body.dig("receipt", "id")).to eq(Receipt.sole.public_id)
+    end
+
+    it "takes more than one file on the same URL" do
+      hcb_code = create_transaction
+      url = upload_url(hcb_code.public_id)
+
+      2.times { upload(url) }
+
+      expect(response).to have_http_status(:created)
+      expect(Receipt.where(receiptable: hcb_code.ledger_item).count).to eq(2)
+    end
+
+    it "sends a receipt with no transaction to the receipt bin" do
+      body = upload(upload_url)
+
+      expect(response).to have_http_status(:created)
+      expect(Receipt.sole).to have_attributes(user:, receiptable: nil)
+      expect(body["attached_to"]).to eq("receipt_bin")
+    end
+
+    it "keeps the URL's token out of the logs" do
+      url = upload_url
+      logged = nil
+      subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged = event.payload }
+
+      upload(url)
+
+      expect(logged[:params]["token"]).to eq("[FILTERED]")
+      expect(logged[:path]).to eq("/mcp/receipts?token=[FILTERED]")
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
-    it "sends a receipt with no transaction to the receipt bin" do
-      result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: "data:image/png;base64,#{file_base64}" })
+    it "stops working when the URL expires" do
+      url = upload_url
 
-      expect(result["isError"]).to be_falsey
-      expect(Receipt.sole).to have_attributes(user:, receiptable: nil)
-      expect(result.dig("structuredContent", "attached_to")).to eq("receipt_bin")
-    end
+      travel(McpService::ReceiptUpload::EXPIRES_IN + 1.second) { upload(url) }
 
-    it "takes files over the transport's default 4 MiB cap" do
-      large_file = file_fixture("receipt.png").binread + ("\0" * 5.megabytes)
-
-      result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: Base64.strict_encode64(large_file) })
-
-      expect(result["isError"]).to be_falsey
-      expect(Receipt.sole.file.byte_size).to eq(large_file.bytesize)
-    end
-
-    it "lets a receipt at HCB's size limit through the transport" do
-      expect(McpController::MAX_REQUEST_BYTES).to be > (Receipt::MAX_FILE_SIZE * 4 / 3)
-    end
-
-    it "rejects invalid base64" do
-      result = call_tool("upload_receipt", { filename: "receipt.png", file_base64: "not base64!" })
-
-      expect(result["isError"]).to be(true)
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body["error"]).to include("expired")
       expect(Receipt.count).to eq(0)
     end
 
-    it "returns the receipt's validation errors" do
-      result = call_tool("upload_receipt", { filename: "notes.txt", file_base64: Base64.strict_encode64("just some text") })
+    it "stops working when the token is revoked" do
+      url = upload_url
+      token.revoke
 
-      expect(result["isError"]).to be(true)
-      expect(result.dig("content", 0, "text")).to match(/File .*content type/i)
+      upload(url)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "refuses a URL HCB didn't sign" do
+      upload("/mcp/receipts?token=#{CGI.escape(Rails.application.message_verifier(:something_else).generate({ "api_token_id" => token.id, "ledger_item_id" => nil }))}")
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "checks again that the user can upload when the file arrives" do
+      hcb_code = create_transaction
+      url = upload_url(hcb_code.public_id)
+      user.organizer_positions.find_by!(event:).update!(role: :reader)
+
+      upload(url)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "turns away a file over the size limit before parsing it" do
+      env = Rack::MockRequest.env_for("/mcp/receipts?token=abc", method: "POST", input: "", "CONTENT_TYPE" => "multipart/form-data; boundary=x")
+      env["CONTENT_LENGTH"] = (Receipt::MAX_FILE_SIZE + 2.megabytes).to_s
+      parsed = false
+      app = ->(_env) { parsed = true; [200, {}, []] }
+
+      status, _headers, body = McpReceiptUploadSizeLimit.new(app).call(env)
+
+      expect(status).to eq(413)
+      expect(JSON.parse(body.join)["error"]).to include("too large")
+      expect(parsed).to be(false)
+      expect(Rails.application.middleware.middlewares.index(McpReceiptUploadSizeLimit)).to be < Rails.application.middleware.middlewares.index(Rack::MethodOverride)
+    end
+
+    it "explains how to send the file" do
+      post(upload_url, params: { receipt: "receipt.png" })
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["error"]).to include("multipart/form-data", '"file"')
+    end
+
+    it "returns the receipt's validation errors" do
+      upload(upload_url, Rack::Test::UploadedFile.new(StringIO.new("just some text"), "text/plain", original_filename: "notes.txt"))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to match(/File .*content type/i)
       expect(Receipt.count).to eq(0)
     end
 
@@ -289,10 +354,21 @@ RSpec.describe "MCP server", type: :request do
       create(:canonical_event_mapping, event: other_event, canonical_transaction: ct)
       hcb_code = ct.reload.local_hcb_code
 
-      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id, filename: "receipt.png", file_base64: })
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
 
       expect(result["isError"]).to be(true)
-      expect(Receipt.count).to eq(0)
+      expect(result["structuredContent"]).to be_nil
+    end
+
+    it "refuses transactions the user can only read" do
+      readable_event = create(:event)
+      create(:organizer_position, user:, event: readable_event, role: :reader)
+      hcb_code = create_transaction(event: readable_event)
+
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
     end
   end
 end
