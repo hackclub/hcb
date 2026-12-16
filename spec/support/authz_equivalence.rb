@@ -44,6 +44,11 @@
 #     "flag off" => -> { authz_org },
 #   }
 #
+# Each org is built, and asked about, before the next. Tie state to the org
+# where possible: anything a block sets for everyone stays set for the orgs
+# after it. For state tied to the user, take the org's name as the records
+# block's third argument: `do |event, user, org_name|`.
+#
 # Records can be a class, for rules asked as `authorize Model`, or nil.
 # A policy that callers also reach through `policy_class:` with another kind
 # of record (TagPolicy asked about an Event) needs those records too. Where
@@ -60,6 +65,11 @@
 # A NameError doesn't: it means the PunditLegacy copy names a constant that
 # no longer resolves, so it no longer answers as the original did.
 #
+# A Scope has to be asked about some record, and answer without raising for
+# someone, or nothing was compared (opt out with `uncovered: { resolve:
+# "why" }`). A Scope that raises the same way on both sides is a difference
+# too, unless `raises: { resolve: "why" }` expects it.
+#
 # Asking `update?` or `create?` about a record also asks `edit?` or `new?`,
 # as controllers do.
 #
@@ -68,10 +78,11 @@
 # Opt a rule out with `uncovered: { rule?: "why" }`. A rule `asks:` leaves out
 # for every record is reported either way: nothing compares it.
 #
-# Rules that need arguments, and other public methods such as
-# `permitted_attributes`, aren't compared. The facade doesn't forward them, so
-# the spec fails until they're written on the facade by hand, taking the same
-# arguments.
+# The facade doesn't forward rules that need arguments or other public
+# methods such as `permitted_attributes`, so the spec fails until they're
+# written on the facade by hand, taking the same arguments. The other public
+# methods that take no arguments are then compared like rules, by what they
+# return. Rules that need arguments aren't compared: give them a rule_matrix.
 #
 # The facade defines a Scope when its base has one (ApplicationPolicy does,
 # Api::ApplicationPolicy doesn't). A Pundit class without its own Scope
@@ -114,8 +125,7 @@ module AuthzEquivalence
       dir = Rails.root.join("app/policies").to_s
       Rails.autoloaders.main.eager_load_dir(dir)
       [::ApplicationPolicy, ::Api::ApplicationPolicy].flat_map(&:descendants).select do |policy|
-        policy.respond_to?(:authz_class) && policy.name &&
-          Object.const_source_location(policy.name)&.first&.start_with?(dir)
+        policy.respond_to?(:authz_class) && policy.name && source_file(policy.name)&.start_with?(dir)
       end
     end
 
@@ -161,6 +171,13 @@ module AuthzEquivalence
     # Rules a Pundit class defines itself, which the coverage check asks about.
     def own_rules(policy_class) = rules(policy_class) & policy_class.public_instance_methods(false)
 
+    # Other public methods the Pundit class defines itself that can be called
+    # without arguments (permitted_attributes), compared by what they return.
+    def helpers(policy_class)
+      (policy_class.public_instance_methods(false) - rules(policy_class)).reject { it.end_with?("?") }
+                                                                         .select { policy_class.instance_method(it).parameters.none? { |kind, _| kind.in?(%i[req keyreq]) } }
+    end
+
     # Public methods the Pundit class defines that the facade doesn't answer
     # with the same parameters: rules that take arguments, permitted_attributes.
     def unanswered(legacy, current)
@@ -174,10 +191,23 @@ module AuthzEquivalence
     def outcome
       yield ? :allow : :deny
     rescue => e
-      "raises #{e.class}"
+      raise_outcome(e)
     end
 
-    def raised?(outcome) = outcome.is_a?(String)
+    # What a helper returned, or "raises SomeError".
+    def answer
+      yield
+    rescue => e
+      raise_outcome(e)
+    end
+
+    # "raises SomeError". Every NameError but a NoMethodError reads as
+    # NameError, whatever its class, as none of them is the app refusing.
+    def raise_outcome(error)
+      "raises #{error.is_a?(NameError) && !error.is_a?(NoMethodError) ? NameError : error.class}"
+    end
+
+    def raised?(outcome) = outcome.is_a?(String) && outcome.start_with?("raises ")
 
     # Whether a Pundit raise refused the caller. A NameError is a broken
     # PunditLegacy copy rather than a refusal the app made.
@@ -187,10 +217,14 @@ module AuthzEquivalence
     # Authz denies counts: both refuse. Raising on both sides only counts when
     # expected.
     def same?(pundit, authz, raise_expected: false)
-      return raise_expected || !raised?(pundit) if pundit == authz
+      return alike?(pundit, raise_expected:) if pundit == authz
 
       refused?(pundit) && authz == :deny
     end
+
+    # Whether answers that are equal on both sides compared anything. A raise
+    # on both sides only counts when expected, and never a NameError.
+    def alike?(outcome, raise_expected: false) = raise_expected ? !raised?(outcome) || refused?(outcome) : !raised?(outcome)
 
     # The rules `asks:` names, plus those controllers ask alongside them where
     # the Pundit class answers them through ApplicationPolicy's alias. A class
@@ -217,6 +251,13 @@ module AuthzEquivalence
 
     def parameter_kinds(policy_class, name) = policy_class.instance_method(name).parameters.map(&:first)
 
+    # Nil for a class a spec stubbed whose namespace is gone again.
+    def source_file(name)
+      Object.const_source_location(name)&.first
+    rescue NameError
+      nil
+    end
+
   end
 
   module Helpers
@@ -224,25 +265,30 @@ module AuthzEquivalence
     # two classes answer differently for `persona`. Builds the org, persona
     # and records once, then asks on each surface.
     def authz_equivalence_differences(legacy, current, persona:, setup: AuthzEquivalence::Setup.new, surfaces: AuthzEquivalence::SURFACES.keys)
-      authz_equivalence_build(legacy, persona:, setup:).flat_map do |user, records, asked|
-        # The same records on an org the persona has nothing to do with, so a
-        # scope that lets other orgs' rows through shows for members too.
-        scoped = legacy.const_defined?(:Scope, false) ? records.values + authz_equivalence_records(legacy, user, setup).values : []
+      authz_equivalence_build(legacy, persona:, setup:).flat_map do |user, records, asked, elsewhere|
+        scoped = legacy.const_defined?(:Scope, false) ? records.values + elsewhere : []
 
         surfaces.flat_map do |surface|
           context = authz_equivalence_context(user, surface)
           differences = records.flat_map do |label, record|
-            asked.fetch(label, AuthzEquivalence.rules(legacy)).filter_map do |rule|
+            rules, helpers = authz_equivalence_asked(legacy, asked, label)
+            rules.filter_map do |rule|
               pundit = AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
               authz = AuthzEquivalence.outcome { current.new(context, record).public_send(rule) }
               next if AuthzEquivalence.same?(pundit, authz, raise_expected: setup.raises.key?(rule))
 
               AuthzEquivalence::Difference.new(surface:, record: label, rule:, pundit:, authz:)
+            end + helpers.filter_map do |helper|
+              pundit = AuthzEquivalence.answer { legacy.new(context, record).public_send(helper) }
+              authz = AuthzEquivalence.answer { current.new(context, record).public_send(helper) }
+              next if pundit == authz && AuthzEquivalence.alike?(pundit, raise_expected: setup.raises.key?(helper))
+
+              AuthzEquivalence::Difference.new(surface:, record: label, rule: helper, pundit:, authz:)
             end
           end
-          differences + authz_equivalence_scope_differences(legacy, current, surface, context, scoped)
+          differences + authz_equivalence_scope_differences(legacy, current, surface, context, scoped, raise_expected: setup.raises.key?(:resolve))
         end
-      end
+      end.to_a
     end
 
     # Rules the Pundit class defines itself that never allow, or never deny,
@@ -251,39 +297,56 @@ module AuthzEquivalence
     def authz_equivalence_uncovered(legacy, setup: AuthzEquivalence::Setup.new)
       rules = AuthzEquivalence.own_rules(legacy)
       seen = rules.index_with { Set.new }
+      asked_helpers = AuthzEquivalence.helpers(legacy).index_with { false }
+      own_scope = legacy.const_defined?(:Scope, false)
+      scopes = Set.new
 
       AuthorizationMatrix::PERSONAS.each do |persona|
-        authz_equivalence_build(legacy, persona:, setup:).each do |user, records, asked|
+        authz_equivalence_build(legacy, persona:, setup:, elsewhere: false).each do |user, records, asked|
           AuthzEquivalence::COVERAGE_SURFACES.each do |surface|
             context = authz_equivalence_context(user, surface)
             records.each do |label, record|
-              (rules & asked.fetch(label, rules)).each do |rule|
+              asked_rules, helpers = authz_equivalence_asked(legacy, asked, label)
+              helpers.each { asked_helpers[it] = true }
+              (rules & asked_rules).each do |rule|
                 seen[rule] << AuthzEquivalence.outcome { legacy.new(context, record).public_send(rule) }
               end
             end
+            scopes.merge(authz_equivalence_scope_outcomes(legacy, context, records.values)) if own_scope
           end
         end
       end
 
-      seen.reject { |rule, outcomes| (outcomes.include?(:allow) && outcomes.include?(:deny)) || (setup.uncovered.key?(rule) && outcomes.any?) }
-          .transform_values { it.to_a.map(&:to_s).sort }
+      uncovered = seen.reject { |rule, outcomes| (outcomes.include?(:allow) && outcomes.include?(:deny)) || (setup.uncovered.key?(rule) && outcomes.any?) }
+                      .transform_values { it.to_a.map(&:to_s).sort }
+      asked_helpers.each { |helper, asked| uncovered[helper] = [] unless asked }
+      # A Scope that no record reached, or that raised for everyone, compared nothing.
+      # uncovered: { resolve: } accepts the raising, never no record reaching it.
+      uncovered[:resolve] = scopes.to_a.sort if own_scope && scopes.all? { AuthzEquivalence.raised?(it) } && (scopes.empty? || !setup.uncovered.key?(:resolve))
+      uncovered
     end
 
     private
 
-    # [user, records, the rules asked about each record] on each named org,
-    # records labelled with the org's name.
-    def authz_equivalence_build(legacy, persona:, setup:)
-      authz_equivalence_orgs(setup).map do |name, org|
+    # [user, records, the rules asked about each record, the same records on
+    # another org] on each named org, records labelled with the org's name.
+    # Lazy, so each org is asked about before the next is built.
+    def authz_equivalence_build(legacy, persona:, setup:, elsewhere: true)
+      authz_equivalence_orgs(setup).lazy.map do |name, org|
         event = instance_exec(&org)
         user = authz_user(persona, event)
-        records = authz_equivalence_records(legacy, user, setup, event)
+        records = authz_equivalence_records(legacy, user, setup, event, name)
         unknown = setup.asks.keys - records.keys
         raise ArgumentError, "asks: names no record #{unknown.join(", ")}" if unknown.any? && (persona != :signed_out)
 
         label = ->(key) { name ? "#{name}: #{key}" : key }
         asked = setup.asks.to_h { |key, rules| [label.call(key), AuthzEquivalence.asked_alongside(rules, legacy)] }
-        [user, records.transform_keys(&label), asked]
+        # The same records on an org the persona has nothing to do with, in
+        # the same state, so a scope that lets other orgs' rows through shows
+        # for members too.
+        other = elsewhere && legacy.const_defined?(:Scope, false) ? authz_equivalence_records(legacy, user, setup, instance_exec(&org), name).values : []
+
+        [user, records.transform_keys(&label), asked, other]
       end
     end
 
@@ -295,10 +358,22 @@ module AuthzEquivalence
       end
     end
 
-    def authz_equivalence_org(setup) = instance_exec(&authz_equivalence_orgs(setup).values.first)
+    def authz_equivalence_records(legacy, user, setup, event, org_name)
+      return authz_equivalence_default_records(legacy, event) unless setup.records
 
-    def authz_equivalence_records(legacy, user, setup, event = authz_equivalence_org(setup))
-      setup.records ? instance_exec(event, user, &setup.records) : authz_equivalence_default_records(legacy, event)
+      # The org's name only for a block that takes it: a lambda is strict about
+      # its arguments. Keyword parameters don't count.
+      kinds = setup.records.parameters.map(&:first)
+      takes_name = kinds.include?(:rest) || kinds.count { it.in?(%i[req opt]) } >= 3
+      takes_name ? instance_exec(event, user, org_name, &setup.records) : instance_exec(event, user, &setup.records)
+    end
+
+    # The rules and helpers to ask about the record labelled `label`.
+    def authz_equivalence_asked(legacy, asked, label)
+      helpers = AuthzEquivalence.helpers(legacy)
+      return [AuthzEquivalence.rules(legacy), helpers] unless asked.key?(label)
+
+      [asked.fetch(label) - helpers, asked.fetch(label) & helpers]
     end
 
     def authz_equivalence_context(user, surface)
@@ -321,19 +396,35 @@ module AuthzEquivalence
       { factory.to_s.tr("_", " ") => create(factory, event:) }
     end
 
-    # Compares what each Scope lets through from `records`, one relation per model.
-    def authz_equivalence_scope_differences(legacy, current, surface, context, records)
-      records.grep(ActiveRecord::Base).group_by(&:class).filter_map do |model, rows|
-        relation = model.where(id: rows.map(&:id))
-        pundit, authz = [legacy, current].map do |policy|
-          policy::Scope.new(context, relation).resolve.ids.sort
-        rescue => e
-          "raises #{e.class}"
-        end
-        # A Scope that refused by raising let nothing through, so Authz letting nothing through matches.
-        next if pundit == authz || (AuthzEquivalence.refused?(pundit) && authz == [])
+    # One relation per model in `records`, holding just those rows.
+    def authz_equivalence_relations(records)
+      records.grep(ActiveRecord::Base).group_by(&:class).map { |model, rows| model.where(id: rows.map(&:id)) }
+    end
 
-        AuthzEquivalence::Difference.new(surface:, record: "#{model.name} scope", rule: :resolve, pundit:, authz:)
+    # The ids `policy`'s Scope lets through from `relation`, or "raises SomeError".
+    def authz_equivalence_scope_answer(policy, context, relation)
+      policy::Scope.new(context, relation).resolve.ids.sort
+    rescue => e
+      AuthzEquivalence.raise_outcome(e)
+    end
+
+    # What the Pundit Scope did for each model in `records`: "rows" or "raises SomeError".
+    def authz_equivalence_scope_outcomes(legacy, context, records)
+      authz_equivalence_relations(records).map do |relation|
+        answer = authz_equivalence_scope_answer(legacy, context, relation)
+        AuthzEquivalence.raised?(answer) ? answer : "rows"
+      end
+    end
+
+    # Compares what each Scope lets through from `records`, one relation per model.
+    def authz_equivalence_scope_differences(legacy, current, surface, context, records, raise_expected: false)
+      authz_equivalence_relations(records).filter_map do |relation|
+        pundit, authz = [legacy, current].map { authz_equivalence_scope_answer(it, context, relation) }
+        # A Scope that refused by raising let nothing through, so Authz letting
+        # nothing through matches. Raising on both sides only counts when expected.
+        next if (pundit == authz && AuthzEquivalence.alike?(pundit, raise_expected:)) || (AuthzEquivalence.refused?(pundit) && authz == [])
+
+        AuthzEquivalence::Difference.new(surface:, record: "#{relation.model.name} scope", rule: :resolve, pundit:, authz:)
       end
     end
   end
@@ -367,7 +458,7 @@ module AuthzEquivalence
 
       it "has records where each of its rules allows someone and denies someone" do
         uncovered = authz_equivalence_uncovered(legacy, setup:)
-        described = uncovered.map { |rule, seen| seen.empty? ? "#{rule} is never asked (asks: leaves it out for every record)" : "#{rule} only #{seen.join(", ")}" }
+        described = uncovered.map { |rule, seen| seen.empty? ? "#{rule} is never asked (no record reaches it, or asks: leaves it out for every record)" : "#{rule} only #{seen.join(", ")}" }
         expect(uncovered).to be_empty, "add records that reach these rules (or list them in uncovered:): #{described.join("; ")}"
       end
 
