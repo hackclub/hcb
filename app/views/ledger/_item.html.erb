@@ -68,7 +68,8 @@
   </td>
   <td class="nowrap">
     <span class="flex items-center justify-end">
-      <% if !organizer_signed_in? && item.likely_account_verification_related? %>
+      <%# Some lists of items have no @event; then only staff see private details. %>
+      <% if !(@event ? allowed_to?(:view_private_details?, @event) : allowed_to?(:read?, :staff)) && item.likely_account_verification_related? %>
         <%= redacted_amount %>
       <% else %>
         <%= item.amount.format %>

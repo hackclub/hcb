@@ -27,7 +27,7 @@
   </div>
 
   <strong>Imported transaction name</strong>
-  <pre class="bg-snow mt0"><%= organizer_signed_in? ? @transaction.name : "REDACTED– SIGN IN TO REVEAL" %></pre>
+  <pre class="bg-snow mt0"><%= allowed_to?(:show?, @transaction) ? @transaction.name : "REDACTED– SIGN IN TO REVEAL" %></pre>
 
   <section class="details">
     <p>
