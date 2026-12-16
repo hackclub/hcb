@@ -100,16 +100,17 @@ class RawColumnTransaction < ApplicationRecord
 
   private
 
-  # A disbursement's book transfer carries its HCB code's short code, so the
-  # canonical transaction joins the disbursement's ledger item when it's
-  # created. Ledger::Item#calculate_amount_cents counts unsettled outgoing
-  # pending transactions, so the transfer counts twice unless it settles in
-  # this database transaction instead of at the next
-  # PendingEventMappingEngine::NightlyJob.
+  # A disbursement's book transfer carries its HCB code's short code, so
+  # CanonicalTransaction's before_create already put the canonical transaction
+  # on the disbursement's ledger item. Ledger::Item#calculate_amount_cents
+  # counts unsettled outgoing pending transactions, so the transfer counts
+  # twice unless it settles in this database transaction instead of at the
+  # next PendingEventMappingEngine::NightlyJob.
   def unsettled_disbursement_canonical_pending_transaction(canonical_transaction)
-    pending = CanonicalPendingTransaction.unsettled.where(hcb_code: canonical_transaction.hcb_code, amount_cents: canonical_transaction.amount_cents)
+    ledger_item = canonical_transaction.ledger_item
+    return unless ledger_item&.linked_object_type.in?(%w[Disbursement::Outgoing Disbursement::Incoming])
 
-    pending.outgoing_disbursement.or(pending.incoming_disbursement).first
+    ledger_item.canonical_pending_transactions.unsettled.first
   end
 
   def remote_object_path
