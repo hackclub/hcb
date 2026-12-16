@@ -1,5 +1,5 @@
 <%# locals: (legal_entity:) %>
-<% if legal_entity.managed? && current_user&.admin? %>
+<% if legal_entity.managed? && admin_signed_in? %>
   <% if legal_entity.linked_tax_legal_entity? && !legal_entity.archived? %>
     <% candidates = legal_entity.managed_recipient_legal_entities.where.not(id: legal_entity.tax_legal_entity_id).reject(&:tin_banned?) %>
     <% admin_tool "mt-6" do %>
