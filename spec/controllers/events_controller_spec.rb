@@ -977,6 +977,29 @@ RSpec.describe EventsController do
         expect(stat_value(response.body, "Pending")).to eq(money(62_000))
       end
 
+      it "splits Pending into drafts, reports waiting on review, and reports with HCB" do
+        create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, maximum_amount_cents: 50_000)
+        submitted = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted)
+        create(:reimbursement_expense, report: submitted, value: 30.00, aasm_state: :pending)
+        requested = create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursement_requested)
+        create(:reimbursement_expense, report: requested, value: 20.00, aasm_state: :approved)
+
+        get(:reimbursements, params: { event_id: event.slug })
+
+        expect(controller.instance_variable_get(:@pending_breakdown)).to eq(draft: 50_000, submitted: 3_000, processing: 2_000)
+        expect(stat_value(response.body, "Pending")).to eq(money(55_000))
+      end
+
+      it "leaves out reversed reports, which owe nothing" do
+        reversed = create(:reimbursement_report, user: create(:user), event:, aasm_state: :reversed)
+        create(:reimbursement_expense, report: reversed, value: 30.00, aasm_state: :approved)
+
+        get(:reimbursements, params: { event_id: event.slug })
+
+        expect(stat_value(response.body, "Total")).to eq(money(0))
+        expect(stat_value(response.body, "Pending")).to eq(money(0))
+      end
+
       it "leaves a submitted report with a maximum on the expenses filed" do
         report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted, maximum_amount_cents: 50_000)
         create(:reimbursement_expense, report:, value: 50.00, aasm_state: :pending)

@@ -69,7 +69,8 @@ class Export
               rr.name,
               rr.amount_cents,
               rr.user.name,
-              rr.user.email
+              rr.user.email,
+              rr.maximum_amount_cents
             ]
           )
         end
@@ -79,7 +80,7 @@ class Export
         end
 
         def headers
-          [:date, :status, :name, :amount_cents, :reimbursee_name, :reimbursee_email]
+          [:date, :status, :name, :amount_cents, :reimbursee_name, :reimbursee_email, :maximum_amount_cents]
         end
 
         def event

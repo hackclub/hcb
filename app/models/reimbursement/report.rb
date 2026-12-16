@@ -96,7 +96,6 @@ module Reimbursement
     PENDING_STATES = %w[draft submitted reimbursement_requested].freeze
 
     scope :pending, -> { where(aasm_state: PENDING_STATES) }
-    scope :to_calculate_total, -> { where.not(aasm_state: ["rejected"]) }
     scope :visible, -> { joins(:user).where.not(user: { full_name: nil }, invited_by_id: nil) }
     # view https://github.com/hackclub/hcb/issues/8486 for context behind this scope
 
