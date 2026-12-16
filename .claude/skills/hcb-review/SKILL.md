@@ -64,7 +64,7 @@ Jobs, mailers and services from one domain often live under another domain's pat
 
 ## Step 3: Deep Review & Mandatory Falsification Pass
 
-1. **Triage by risk first.** Review in this order and give the most attention to the first ones: authorization, sessions and API; money movement, ledger and fees; migrations and schema; webhooks, jobs and external calls; then models and services; views, helpers and JS; and last specs, docs and config. On large PRs (>25 files or >800 lines), anything you could not review closely goes in the Coverage section, never silently skipped.
+1. **Triage by risk first.** Review in this order and give the most attention to the first ones: authorization, sessions and API; money movement, ledger and fees; migrations and schema; webhooks, jobs and external calls; then models and services; views, helpers and JS; and last specs, docs and config. Risk order decides how deep you go, never whether a file is read: read the diff of every changed file that people wrote, including views, JS and specs, before giving a verdict. Leave a file unread only when the diff is too large to finish, and name each one in the Coverage section, never silently skipped.
 2. **Trace callers, schema & associations:**
    - Trace changed code to its callers, callees, policies, routes, models, and sibling calculations across the repository (e.g., when a policy changes, check **all** web and API controllers authorizing that model; when a balance/total changes, check every parallel calculation).
    - Verify every new `null: false` column without a default is populated on every create/form/model path, every `.build`/`.create!`/`.update!` attribute exists in `db/schema.rb`, no custom method shadows an ActiveRecord association (`belongs_to`/`has_one`/`has_many`), and explicit/implicit foreign keys match the schema column names.
@@ -114,8 +114,8 @@ In CI and `@claude` mode, never add or remove labels yourself; the workflows own
 
 - **CI mode (`claude-review.yml`):** the workflow's post-step updates the label from the JSON verdict.
 - **Local mode (`/hcb-review`):** skip unless the user explicitly asks to label a GitHub PR.
-- **Interactive `@claude` mode (`claude.yml` on a PR):** after a full PR review (the comment leads with `## ✅ Passed Claude Review` or `## ❌ Failed Claude Review`), end the tracking comment with this marker on its own line. `claude.yml` reads it and syncs the label using `REVIEW.md`'s rules:
+- **Interactive `@claude` mode (`claude.yml` on a PR):** after a full PR review (the comment leads with `## ✅ Passed Claude Review` or `## ❌ Failed Claude Review`), end the tracking comment with this marker on its own line, in backticks as shown. Do not wrap it in an HTML comment; the action strips those from your comment and the label is then never set. `claude.yml` reads it and syncs the label using `REVIEW.md`'s rules:
   ```
-  <!-- hcb-claude-review: verdict=<passed|failed> sha=<full 40-character head SHA you reviewed> coverage=<complete|partial> needs_verification=<count of Needs Human Verification items, 0 if none> -->
+  `hcb-claude-review: verdict=<passed|failed> sha=<full 40-character head SHA you reviewed> coverage=<complete|partial> needs_verification=<count of Needs Human Verification items, 0 if none>`
   ```
   Omit the marker on a narrow or partial question that did not review the whole PR, so the label is left alone.
