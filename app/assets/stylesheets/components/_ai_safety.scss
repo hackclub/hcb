@@ -739,6 +739,7 @@
   margin: 32px 0 0;
 
   &__shell {
+    container-type: inline-size;
     font-family: $font-family;
     font-size: 0.9375rem;
     line-height: 1.5;
@@ -750,7 +751,6 @@
     box-shadow:
       0 1px 2px rgba(0, 0, 0, 0.04),
       0 8px 24px -12px rgba(0, 0, 0, 0.08);
-    overflow: hidden;
 
     :where(h2, h3, label, input, textarea, button) {
       font-family: $font-family;
@@ -767,6 +767,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px 18px;
+    border-radius: 12px 12px 0 0;
     background-color: $white;
     border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   }
@@ -839,7 +840,7 @@
     padding: 0.875rem 1rem;
     background-color: $white;
 
-    @media (min-width: 560px) {
+    @container (min-width: 560px) {
       flex-direction: row;
 
       .stat {
@@ -861,7 +862,7 @@
     }
 
     .stat__value {
-      font-size: clamp(1.25rem, 2.1vw, 1.75rem);
+      font-size: clamp(1.125rem, 4cqi, 1.75rem);
       margin-top: 2px;
     }
   }
@@ -879,7 +880,13 @@
     background-color: $white;
     border: 1px solid rgba(0, 0, 0, 0.12);
 
+    > svg,
+    button {
+      flex-shrink: 0;
+    }
+
     input {
+      min-width: 0;
       min-height: 0;
       height: 100%;
       font-size: 0.875rem;
@@ -888,15 +895,16 @@
       &::placeholder {
         color: $muted;
       }
-
-      &:focus-visible {
-        outline: 0;
-      }
     }
-  }
 
-  &__search-clear {
-    margin-right: -4px;
+    &:focus-within {
+      border-color: $blue;
+      box-shadow: inset 0 0 0 1px $blue;
+    }
+
+    .marketing:has(.mk-ais) & input:focus-visible {
+      outline: 0;
+    }
   }
 
   &__menu-wrap {
@@ -924,13 +932,15 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 4px 10px;
-      min-width: 310px;
+      width: min(330px, calc(100cqi - 24px));
+      right: -44px;
       padding: 8px;
     }
 
     .menu__action {
       width: 100%;
       padding: 6px 10px;
+      white-space: normal;
       border-radius: 6px;
       border: 0;
       background: transparent;
@@ -1032,6 +1042,10 @@
       width: 1%;
     }
 
+    .transaction__memo {
+      overflow: visible;
+    }
+
     &:hover .ais-ledger__memo-btn {
       text-decoration: underline;
     }
@@ -1045,7 +1059,13 @@
     }
   }
 
+  &__desktop {
+    white-space: nowrap;
+  }
+
   &__memo-btn {
+    flex: 1;
+    min-width: 0;
     appearance: none;
     border: 0;
     padding: 0;
@@ -1071,8 +1091,118 @@
   }
 
   &__mobile-sub {
-    margin-top: 2px;
+    display: none;
     color: $muted-text;
+    font-size: 0.8125rem;
+
+    .ais-ledger__avatar {
+      width: 16px;
+      height: 16px;
+      font-size: 0.5rem;
+    }
+  }
+
+  // The guide's sidebar leaves less space than the app's full-width ledger.
+  @container (max-width: 639px) {
+    &__desktop {
+      display: none;
+    }
+
+    &__memo {
+      flex-wrap: wrap;
+      row-gap: 2px;
+
+      .list-badge {
+        margin-left: 4px;
+        padding-inline: 4px;
+      }
+    }
+
+    &__memo-btn {
+      flex-basis: 100%;
+    }
+
+    &__mobile-sub {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      gap: 6px;
+    }
+  }
+
+  @container (max-width: 460px) {
+    &__topbar {
+      padding: 10px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    &__brand {
+      gap: 5px;
+    }
+    &__org {
+      font-size: 0.875rem;
+    }
+    &__mode-badge.badge {
+      padding-inline: 6px;
+      font-size: 0.6875rem;
+    }
+    &__hint {
+      display: none;
+    }
+    &__body {
+      padding: 12px 8px 8px;
+    }
+    &__table-wrap {
+      td,
+      th {
+        padding-inline: 4px;
+      }
+      td:first-child,
+      th:first-child {
+        padding-left: 6px;
+        padding-right: 2px;
+      }
+      td.nowrap,
+      th.text-right {
+        padding-right: 8px;
+      }
+    }
+  }
+
+  @container (max-width: 319px) {
+    &__logo,
+    &__slash {
+      display: none;
+    }
+
+    &__table-wrap table {
+      font-size: 0.8125rem;
+    }
+
+    &__mobile-sub {
+      font-size: 0.75rem;
+      gap: 3px;
+    }
+
+    .statset.ais-ledger__statset {
+      padding: 12px 8px;
+      .stat__label {
+        font-size: 0.75rem;
+      }
+      .stat__value {
+        font-size: 1rem;
+      }
+    }
+
+    &__memo .list-badge {
+      margin-left: 2px;
+      padding-inline: 2px;
+
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
   }
 
   &__avatar {
@@ -1777,20 +1907,6 @@
   .ais-paper .ais-budget,
   .ais-paper .ais-packet {
     padding: 20px;
-  }
-  .ais-ledger {
-    &__topbar {
-      padding: 10px 14px;
-    }
-    &__hint {
-      display: none;
-    }
-    &__body {
-      padding: 14px;
-    }
-    &__menu--filter {
-      min-width: min(290px, calc(100vw - 48px));
-    }
   }
   .ais-rows article {
     grid-template-columns: 1fr;
