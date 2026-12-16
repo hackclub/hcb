@@ -19,10 +19,28 @@ module McpService
       }.compact
     end
 
+    # A card charge YellowPages can't name is named for what Stripe called the
+    # merchant, which is on the charge's raw Stripe transactions: whole Stripe
+    # objects. Like Event#merchants, load those for only the charges that need
+    # them, all in one go.
+    def transactions(items)
+      charges = items.filter_map { |item| item.linked_object if item.linked_object_type == "CardCharge" }
+      unnamed_charges = charges.select { |charge| YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.blank? }
+      ActiveRecord::Associations::Preloader.new(records: unnamed_charges, associations: [:raw_stripe_transactions, :raw_pending_stripe_transaction]).call
+
+      items.map { |item| transaction(item) }
+    end
+
     # `item` is a Ledger::Item that has an HCB code (as every item a ledger shows does).
     def transaction(item)
       hcb_code = item.hcb_code
       event = item.primary_ledger&.event || item.primary_ledger&.card_grant&.event || hcb_code.event
+
+      # Settled transactions before pending ones, as Repayment::Allocation#repaid_category
+      # and TransactionCategoryService#card_charge_category_mapping read them:
+      # recategorizing a settled transaction leaves its pending one's category
+      # behind, so when the two disagree the settled one is current.
+      transaction_category = [*item.canonical_transactions.sort_by(&:id), *item.canonical_pending_transactions.sort_by(&:id)].filter_map(&:category).first
 
       {
         id: hcb_code.public_id,
@@ -37,7 +55,10 @@ module McpService
         receipt_count: item.receipt_count,
         missing_receipt: item.missing_receipt?,
         marked_no_or_lost_receipt: item.marked_no_or_lost_receipt_at.present?,
-        tags: item.tags.map(&:label),
+        author: item.author && user(item.author),
+        category: transaction_category && category(transaction_category.definition),
+        tags: item.tags.map { |item_tag| tag(item_tag) },
+        merchant: (card_charge_merchant(item.linked_object) if item.linked_object_type == "CardCharge"),
         organization: event && { id: event.public_id, name: event.name },
         url: url_helpers.hcb_code_url(hcb_code)
       }
@@ -64,6 +85,15 @@ module McpService
     # `network_id` is the card network's merchant ID (CardCharge#merchant_network_id).
     def merchant(network_id, name)
       { id: network_id, name: }
+    end
+
+    # Named as Event#merchant_name names a merchant: YellowPages first, then
+    # what Stripe called it.
+    def card_charge_merchant(charge)
+      name = YellowPages::Merchant.lookup(network_id: charge.merchant_network_id).name.presence ||
+             charge.merchant_data&.dig("name")&.strip.presence&.titleize
+
+      merchant(charge.merchant_network_id, name)
     end
 
     def receipt(receipt)

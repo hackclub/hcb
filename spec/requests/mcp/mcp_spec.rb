@@ -206,6 +206,60 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("content", 0, "text")).to include('Unknown type: "Outgoing ACH"', "ach_transfer, mailed_check")
     end
 
+    it "gives each transaction's author, category and tags in the shapes its filters take" do
+      hcb_code = create_transaction
+      TransactionCategoryService.new(model: hcb_code.canonical_transactions.sole).set!(slug: "food-fun")
+      tag = create(:tag, event:, label: "Snacks")
+      Ledger::Item::Tag.create!(ledger_item: hcb_code.ledger_item, tag:)
+      hcb_code.ledger_item.update_columns(author_id: user.id)
+      bare = create_transaction
+
+      transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
+
+      expect(transactions[hcb_code.public_id]).to include(
+        "author"   => { "slug" => user.slug, "name" => user.name },
+        "category" => { "slug" => "food-fun", "label" => "Food / fun" },
+        "tags"     => [{ "id" => tag.public_id, "label" => "Snacks" }]
+      )
+      expect(transactions[bare.public_id]).to include("author" => nil, "category" => nil, "tags" => [], "merchant" => nil)
+
+      by_author = call_tool("list_transactions", { query: { author: user.slug } }).dig("structuredContent", "transactions")
+      by_category = call_tool("list_transactions", { query: { category: "food-fun" } }).dig("structuredContent", "transactions")
+      expect(by_author.map { |tx| tx["id"] }).to eq([hcb_code.public_id])
+      expect(by_category.map { |tx| tx["id"] }).to eq([hcb_code.public_id])
+    end
+
+    it "gives a settled transaction's category over its pending one's" do
+      both = create_transaction
+      TransactionCategoryService.new(model: both.canonical_transactions.sole).set!(slug: "food-fun")
+      TransactionCategoryService.new(model: create(:canonical_pending_transaction, ledger_item: both.ledger_item)).set!(slug: "benefits")
+      pending_only = create_transaction
+      TransactionCategoryService.new(model: create(:canonical_pending_transaction, ledger_item: pending_only.ledger_item)).set!(slug: "benefits")
+
+      transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
+
+      expect(transactions[both.public_id]["category"]).to eq("slug" => "food-fun", "label" => "Food / fun")
+      expect(transactions[pending_only.public_id]["category"]).to eq("slug" => "benefits", "label" => "Benefits")
+    end
+
+    it "names a card charge's merchant from YellowPages, or else as Stripe did" do
+      known, unknown = %w[1234567890 UNKNOWN1].map do |network_id|
+        charge = create(:raw_pending_stripe_transaction).card_charge # Stripe calls the merchant "merchant 1"
+        charge.update_columns(merchant_network_id: network_id)
+        hcb_code = create_transaction
+        hcb_code.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: charge.id)
+        hcb_code
+      end
+
+      transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
+
+      expect(transactions[known.public_id]["merchant"]).to eq("id" => "1234567890", "name" => "Rocket Rides")
+      expect(transactions[unknown.public_id]["merchant"]).to eq("id" => "UNKNOWN1", "name" => "Merchant 1")
+
+      by_merchant = call_tool("list_transactions", { query: { merchant: "UNKNOWN1" } }).dig("structuredContent", "transactions")
+      expect(by_merchant.map { |tx| tx["id"] }).to eq([unknown.public_id])
+    end
+
     it "explains an invalid query" do
       result = call_tool("list_transactions", { query: { password: "hunter2" } })
 
@@ -306,6 +360,22 @@ RSpec.describe "MCP server", type: :request do
       expect(result.dig("structuredContent", "receipts").sole).to include("filename" => "receipt.png")
     end
 
+    it "gives the transaction's author, category and merchant" do
+      charge = create(:raw_pending_stripe_transaction).card_charge # Stripe calls the merchant "merchant 1"
+      charge.update_columns(merchant_network_id: "UNKNOWN1")
+      hcb_code = create_transaction
+      TransactionCategoryService.new(model: hcb_code.canonical_transactions.sole).set!(slug: "food-fun")
+      hcb_code.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: charge.id, author_id: user.id)
+
+      result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
+
+      expect(result["structuredContent"]).to include(
+        "author"   => { "slug" => user.slug, "name" => user.name },
+        "category" => { "slug" => "food-fun", "label" => "Food / fun" },
+        "merchant" => { "id" => "UNKNOWN1", "name" => "Merchant 1" }
+      )
+    end
+
     it "reports a missing transaction" do
       result = call_tool("get_transaction", { transaction_id: "txn_doesnotexist" })
 
@@ -325,7 +395,7 @@ RSpec.describe "MCP server", type: :request do
           "status"               => "pending",
           "created"              => Time.current.to_i,
           "authorization_method" => "online",
-          "merchant_data"        => { "name" => "goBILDA", "category" => "bakeries" }
+          "merchant_data"        => { "name" => "goBILDA", "category" => "bakeries", "network_id" => "GOBILDA1" }
         }
       )
       cpt = PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::Stripe.new(raw_pending_stripe_transaction:).run
@@ -347,6 +417,22 @@ RSpec.describe "MCP server", type: :request do
       expect(result["isError"]).to be_falsey
       expect(result.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to eq([charge.local_hcb_code.public_id])
       expect(result.dig("structuredContent", "transactions", 0, "missing_receipt")).to be(true)
+    end
+
+    it "says who made each charge, where, and how it's categorized" do
+      stripe_cardholder = user.stripe_cardholder || create(:stripe_cardholder, user:)
+      stripe_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder:)
+      charge = create_card_authorization(stripe_card)
+
+      result = call_tool("list_missing_receipts")
+
+      # Stripe's "bakeries" is in Food / fun, and YellowPages doesn't know goBILDA
+      expect(result.dig("structuredContent", "transactions").sole).to include(
+        "id"       => charge.local_hcb_code.public_id,
+        "author"   => { "slug" => user.slug, "name" => user.name },
+        "category" => { "slug" => "food-fun", "label" => "Food / fun" },
+        "merchant" => { "id" => "GOBILDA1", "name" => "Go Bilda" }
+      )
     end
   end
 
