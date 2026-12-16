@@ -35,6 +35,13 @@ class EventPolicy < ApplicationPolicy
              :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
 
   def validate_slug? = admin_or_member?
+
+  # For views and controllers moving off role helpers. view_private_details?
+  # is what organizer_signed_in? answers: anything on the org's pages the
+  # public doesn't see. member_actions? is organizer_signed_in?(as: :member),
+  # for member buttons with no rule of their own.
+  def view_private_details? = auditor_or_reader?
+  def member_actions? = admin_or_member?
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
