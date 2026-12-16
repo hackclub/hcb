@@ -25,13 +25,13 @@ class CommentPolicy < ApplicationPolicy
   def edit?
     return false if record.admin_only && !user.auditor?
 
-    user.admin? || (users.include?(user) && record.user == user) || (user.auditor? && record.user == user)
+    user.admin? || (record.user == user && users.include?(user)) || (user.auditor? && record.user == user)
   end
 
   def update?
     return false if record.admin_only && !user.auditor?
 
-    user.admin? || (users.include?(user) && record.user == user) || (user.auditor? && record.user == user)
+    user.admin? || (record.user == user && users.include?(user)) || (user.auditor? && record.user == user)
   end
 
   def set_admin_only?
@@ -47,11 +47,13 @@ class CommentPolicy < ApplicationPolicy
   end
 
   def destroy?
-    user.admin? || (users.include?(user) && record.user == user) || (user.auditor? && record.user == user)
+    user.admin? || (record.user == user && users.include?(user)) || (user.auditor? && record.user == user)
   end
 
 
   def users
+    return @users if defined?(@users)
+
     user_list = []
 
     if record.commentable.respond_to?(:events)
@@ -77,7 +79,7 @@ class CommentPolicy < ApplicationPolicy
       user_list += [record.commentable.author]
     end
 
-    user_list
+    @users = user_list
   end
 
 end
