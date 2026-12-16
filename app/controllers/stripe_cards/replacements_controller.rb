@@ -56,7 +56,7 @@ module StripeCards
     rescue ::StripeCardService::Replace::OrderFailedError => e
       Rails.error.report(e)
       redirect_to @stripe_card, flash: { error: "Your card was canceled, but we couldn't order its replacement. Please contact hcb@hackclub.com and we'll sort it out." }
-    rescue Pundit::NotAuthorizedError
+    rescue Authz::NotAuthorized
       raise
     rescue => e
       Rails.error.report(e)

@@ -11,12 +11,15 @@ RSpec.describe StripeCardPolicy, type: :policy do
       end
     end
     frozen = { stripe_status: "inactive", initially_activated: true }
+    # Inside the window when it can be replaced for expiring
+    expiring = { initially_activated: true, stripe_exp_year: 1.month.from_now.year, stripe_exp_month: 1.month.from_now.month }
     records = {
       "someone else's"                              => card.call(other),
       "someone else's, frozen by them"              => card.call(other, **frozen, last_frozen_by: other),
       "someone else's, canceled"                    => card.call(other, stripe_status: "canceled"),
       "a locked user's"                             => card.call(create(:user, locked_at: Time.current), **frozen),
       "someone else's grant card"                   => card.call(other, card_grant: CardGrant.new(event:, user: other)),
+      "someone else's, expiring"                    => card.call(other, **expiring),
       # The org is soft-deleted, so the card's event reads as nil.
       "someone else's, org deleted"                 => card.call(other).tap { it.event = nil },
       "someone else's, frozen by them, org deleted" => card.call(other, **frozen, last_frozen_by: other).tap { it.event = nil },
@@ -26,6 +29,7 @@ RSpec.describe StripeCardPolicy, type: :policy do
       records["the persona's, canceled"] = card.call(user, stripe_status: "canceled")
       records["the persona's, frozen by themself"] = card.call(user, **frozen, last_frozen_by: user)
       records["the persona's, frozen by someone else"] = card.call(user, **frozen, last_frozen_by: other)
+      records["the persona's, expiring"] = card.call(user, **expiring)
       records["the persona's grant card"] = card.call(user, card_grant: CardGrant.new(event:, user:))
       records["the persona's grant card, awaiting pre-authorization"] =
         card.call(user, card_grant: CardGrant.new(event:, user:, pre_authorization: CardGrant::PreAuthorization.new))
