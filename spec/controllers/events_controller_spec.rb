@@ -1208,6 +1208,19 @@ RSpec.describe EventsController do
       expect(page.text).to include("+1 more")
     end
 
+    it "orders the other cardholders by how many active cards they have" do
+      fewer_active = create(:user, full_name: "Aaron Aardvark")
+      create_card(fewer_active)
+      3.times { create_card(fewer_active, stripe_status: "canceled") }
+      more_active = create(:user, full_name: "Mallory Mole")
+      2.times { create_card(more_active) }
+      create_card(organizer)
+
+      sections = page_for.css("section .mention")
+
+      expect(sections.map { |s| s.text.squish }).to eq([organizer.initial_name, more_active.initial_name, fewer_active.initial_name])
+    end
+
     it "drops the page number when toggling between grid and list" do
       toggle = page_for(page: 2, status: "active").at_css("a.pop[href*='view=list']")
 
