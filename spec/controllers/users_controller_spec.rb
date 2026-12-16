@@ -627,8 +627,9 @@ RSpec.describe UsersController do
       get(:admin_details_payments, params: { id: user.id })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Newer payment", "Older payment", payee.event.name)
-      expect(response.body).not_to include("Someone else's payment")
+      # The page HTML-escapes these, and the event factory's Faker name can carry an apostrophe ("O'Kon")
+      expect(response.body).to include("Newer payment", "Older payment", ERB::Util.html_escape(payee.event.name))
+      expect(response.body).not_to include(ERB::Util.html_escape("Someone else's payment"))
       expect(response.body.index(payment_path(newer))).to be < response.body.index(payment_path(older))
     end
 

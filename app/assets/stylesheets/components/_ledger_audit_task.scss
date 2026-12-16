@@ -1,0 +1,161 @@
+// A ledger audit task (admin/ledger_audits/tasks/show.html+sidebar.erb), on
+// its own page or in an audit's popover. Scoped to `.ledger-audit-task` so
+// none of it reaches the page behind the popover.
+.ledger-audit-task {
+  .hcb_code {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .hcb_code_wrapper {
+    flex: 1;
+    min-width: 440px;
+    margin-top: -16px;
+  }
+
+  .hack_club_hq > div > .card {
+    border: 2px solid var(--primary);
+  }
+
+  .event_wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .event_wrapper .attribute {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .action_row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .hcb_code > div:not(.event_wrapper) > .admin-tools,
+  hr,
+  a.pop,
+  .dispute,
+  .hcb_code_actions {
+    display: none;
+  }
+
+  .h2 {
+    padding-top: 0px;
+  }
+
+  .card {
+    margin-top: 0px;
+  }
+
+  .mb3 {
+    margin-bottom: 0px;
+  }
+
+  // The receipts share the row with two other columns: fit as many cards as
+  // have room, not three.
+  .receipts_wrapper_desktop,
+  .receipts_wrapper_mobile {
+    flex: 1;
+    min-width: 0;
+
+    .grid.receipts_list {
+      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    }
+  }
+
+  @media (max-width: 768px) {
+    .hcb_code {
+      flex-direction: column;
+    }
+
+    .event_wrapper,
+    .hcb_code_wrapper {
+      width: 100%;
+      min-width: 0px;
+    }
+
+    .h2 {
+      padding-left: 0px;
+    }
+
+    .action_row {
+      position: fixed;
+      bottom: 20px;
+      left: 0px;
+      width: 100%;
+      box-shadow:
+        0 20px 25px -5px rgb(0 0 0 / 0.1),
+        0 8px 10px -6px rgb(0 0 0 / 0.1);
+    }
+
+    .receipts_wrapper_desktop {
+      display: none;
+    }
+
+    .details-horiz {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .details-horiz > p {
+      min-width: 136px;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .receipts_wrapper_mobile {
+      display: none;
+    }
+  }
+}
+
+// The organization card beside the transaction.
+.ledger-audit-task__event-link {
+  max-width: 90vw;
+}
+
+.ledger-audit-task .ledger-audit-task__event-card {
+  min-width: 270px;
+
+  .badge {
+    width: fit-content;
+  }
+}
+
+.ledger-audit-task__event-name {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ledger-audit-task__stat {
+  gap: 4px;
+}
+
+.ledger-audit-task__balance-icon {
+  transform: scale(2);
+}
+
+.ledger-audit-task__cards-icon {
+  transform: scale(1.2);
+}
+
+.ledger-audit-task__avatars {
+  max-width: 300px;
+}
+
+.ledger-audit-task__comments {
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}

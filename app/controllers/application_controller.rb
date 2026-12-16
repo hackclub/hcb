@@ -16,6 +16,7 @@ class ApplicationController < ActionController::Base
   before_action :reject_unknown_format, if: -> { request.get? || request.head? }
 
   include Pundit::Authorization
+  include AuthorizationCoexistence
   include SessionsHelper
   include ToursHelper
   include PublicActivity::StoreController
@@ -69,7 +70,7 @@ class ApplicationController < ActionController::Base
   # Force usage of Pundit on actions
   after_action :verify_authorized, unless: -> { controller_path.starts_with?("doorkeeper/") || controller_path.starts_with?("audits1984/") }
 
-  rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
+  rescue_from Authz::NotAuthorized, with: :user_not_authorized
 
   rescue_from ActionView::MissingTemplate, with: :not_found
 

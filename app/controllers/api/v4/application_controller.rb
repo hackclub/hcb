@@ -5,6 +5,7 @@ module Api
     class ApplicationController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
       include Pundit::Authorization
+      include AuthorizationCoexistence
       include PublicActivity::StoreController
       include ErrorHandling
       include AdminScopeCheckable
@@ -13,6 +14,8 @@ module Api
       attr_reader :current_user
 
       after_action :verify_authorized
+
+      authorize :api, through: :authz_api_access
 
       before_action :authenticate!
       before_action :set_expand
@@ -42,9 +45,15 @@ module Api
         current_user && ApiAdminContext.new(current_user, current_token, resource: admin_scope_resource)
       end
 
+      # Never nil, so v4 always checks token scopes for staff access.
+      def authz_api_access
+        Authz::ApiAccess.new(token: current_token, resource: admin_scope_resource)
+      end
+
       def authenticate!
         @current_token = authenticate_with_http_token { |t, _options| ApiToken.find_by(token: t) }
-        unless @current_token&.accessible?
+        # MCP tokens only work on the MCP server (McpController)
+        if @current_token.nil? || !@current_token.accessible? || @current_token.mcp?
           return render json: { error: "invalid_auth" }, status: :unauthorized
         end
 
