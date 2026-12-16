@@ -45,7 +45,7 @@
   <% end %>
 </div>
 
-<%= render "donations/other_ways", event: @event %>
+<%= render "donations/other_ways", event: @event if Flipper.enabled?(:ways_to_give_2026_12_16) %>
 
 <% if params[:tier_id].blank? && (@event.show_top_donors || @event.show_recent_donors) %>
   <div class="mt-5 mb-10 grid <%= @event.show_top_donors && @event.show_recent_donors ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1" %> gap-2">

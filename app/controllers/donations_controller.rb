@@ -103,7 +103,7 @@ class DonationsController < ApplicationController
   end
 
   def ways_to_give
-    return not_found unless @event.donation_page_available?
+    return not_found unless @event.donation_page_available? && Flipper.enabled?(:ways_to_give_2026_12_16)
 
     authorize Donation.new(event: @event)
 

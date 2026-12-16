@@ -16,6 +16,8 @@ RSpec.describe "Ways to give", type: :request do
   end
 
   describe "the donation page" do
+    before { Flipper.enable(:ways_to_give_2026_12_16) }
+
     it "lists the other ways to give without bank details" do
       stub_account_number
 
@@ -28,9 +30,20 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.body).not_to include("111122223333")
       expect(response.body).not_to include("121145349")
     end
+
+    it "leaves them out when the ways_to_give_2026_12_16 flag is off" do
+      Flipper.disable(:ways_to_give_2026_12_16)
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Other ways to give")
+    end
   end
 
   describe "donor-advised funds and workplace giving" do
+    before { Flipper.enable(:ways_to_give_2026_12_16) }
+
     it "sends the gift to The Hack Foundation, naming the organization, and asks donors to email HCB" do
       get start_donation_donations_path(event)
 
@@ -47,6 +60,8 @@ RSpec.describe "Ways to give", type: :request do
   end
 
   describe "GET /donations/start/:event_name/ways_to_give" do
+    before { Flipper.enable(:ways_to_give_2026_12_16) }
+
     it "opens the other ways to give on the donation page" do
       get ways_to_give_donations_path(event)
 
@@ -55,6 +70,14 @@ RSpec.describe "Ways to give", type: :request do
 
     it "is not found when the donation page is disabled" do
       event.update!(donation_page_enabled: false)
+
+      get ways_to_give_donations_path(event)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "is not found when the ways_to_give_2026_12_16 flag is off" do
+      Flipper.disable(:ways_to_give_2026_12_16)
 
       get ways_to_give_donations_path(event)
 

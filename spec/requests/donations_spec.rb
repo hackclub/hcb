@@ -25,6 +25,7 @@ RSpec.describe "Donations", type: :request do
     before { event.update!(donation_page_enabled: true) }
 
     it "shows the form first, then the other ways to give" do
+      Flipper.enable(:ways_to_give_2026_12_16)
       allow(TurnstileService).to receive(:enabled?).and_return(false)
 
       get start_donation_donations_path(event)
