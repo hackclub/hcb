@@ -121,7 +121,7 @@ module MigratesLegalEntityPayees
       name: old_managed_le.name,
       entity_type: old_managed_le.entity_type,
       managing_event: old_managed_le.managing_event,
-      banned_reason: old_managed_le.effective_banned_reason
+      banned_reason: old_managed_le.banned_reason
     )
     new_managed_le.link_tax_legal_entity!(tax_legal_entity)
 
