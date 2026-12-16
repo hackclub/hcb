@@ -30,12 +30,15 @@
     <% if @report.submitted? || @report.draft? %>
       <div class="field event-select-target">
         <%= form.label :event_id, "Organization", class: "mt2" %>
-        <%= form.select(:event_id,
-            admin_signed_in? ?
-              Event.not_demo_mode.reorder(Event::CUSTOM_SORT).map { |event| [event.name, event.id] } :
-              ((@report.event ? [@report.event] : []) + current_user.events.not_hidden.filter_demo_mode(false)).uniq.map { |event| [event.name, event.id] },
-            { prompt: "Select an event…", required: true },
-            { disabled: !policy(@report).change_event? }) %>
+        <% if admin_signed_in? && policy(@report).change_event? %>
+          <%# Admins can pick any organization, so this searches rather than listing every one of them on each page load. %>
+          <%= combobox_tag form.field_name(:event_id), event_search_admin_index_path, selected: @report.event, placeholder: "Select an event…", required: @report.event.present?, class: "!max-w-full" %>
+        <% else %>
+          <%# Everyone else chooses among their own organizations; someone who can't move the report sees only the one it's on. %>
+          <% events = [@report.event].compact %>
+          <% events |= current_user.events.not_hidden.filter_demo_mode(false).select(:id, :name) if policy(@report).change_event? %>
+          <%= combobox_tag form.field_name(:event_id), choices: events.map { |event| { value: event.id.to_s, label: event.name } }, selected: @report.event_id, placeholder: "Select an event…", required: @report.event.present?, disabled: !policy(@report).change_event?, class: "!max-w-full" %>
+        <% end %>
         <% if @report.card_grant.present? %>
           <span class="muted">This reimbursement is backed by a card grant, so it can't be moved to a different organization.</span>
         <% elsif !admin_signed_in? %>

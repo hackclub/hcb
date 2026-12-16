@@ -66,6 +66,8 @@ class OrganizerPosition < ApplicationRecord
   after_destroy :remove_payroll_managers
   after_save -> { Current.role_at_least_cache = nil }
   after_destroy -> { Current.role_at_least_cache = nil }
+  # Forget roles answered inside a transaction that then rolls back
+  after_rollback -> { Current.role_at_least_cache = nil }
   after_create :opt_in_to_reimbursement_reviews, if: :manager?
   after_update :opt_in_to_reimbursement_reviews, if: -> { role_previously_changed?(to: :manager) }
   after_update :opt_out_of_reimbursement_reviews, if: -> { role_previously_changed?(from: :manager) }
