@@ -7,7 +7,7 @@ module Reimbursement
     end
 
     def create?
-      !record.event.demo_mode && (record.event.public_reimbursement_page_available? || admin || OrganizerPosition.role_at_least?(user, record.event, :member))
+      record.event.present? && !record.event.demo_mode && (record.event.public_reimbursement_page_available? || admin || OrganizerPosition.role_at_least?(user, record.event, :member))
     end
 
     def show?
@@ -20,6 +20,11 @@ module Reimbursement
 
     def wise_transfer_breakdown?
       show?
+    end
+
+    # The reimbursee's payout methods, bank details included.
+    def payout_methods?
+      admin || creator
     end
 
     def edit?
@@ -72,7 +77,7 @@ module Reimbursement
     end
 
     def convert_to_wise_transfer?
-      admin && !record.event.financially_frozen?
+      admin && record.event.present? && !record.event.financially_frozen?
     end
 
     def request_changes?
@@ -103,12 +108,32 @@ module Reimbursement
       admin
     end
 
+    def retry?
+      admin
+    end
+
     def reverse?
       admin
     end
 
     def destroy?
       ((manager || creator) && record.draft?) || (admin && !record.reimbursed?)
+    end
+
+    # ReportsController#update drops maximum_amount unless this allows it.
+    def set_maximum_amount?
+      (admin || manager) && details_editable
+    end
+
+    # ReportsController#update drops reviewer_id unless this or
+    # #set_own_reviewer? allows it.
+    def set_reviewer?
+      admin || manager
+    end
+
+    # Card grant recipients may pick their own reviewer.
+    def set_own_reviewer?
+      creator && record.reviewer_assignable_by_creator? && details_editable
     end
 
     private
@@ -139,6 +164,10 @@ module Reimbursement
 
     def unlocked
       !record.locked?
+    end
+
+    def details_editable
+      record.draft? || record.submitted?
     end
 
   end

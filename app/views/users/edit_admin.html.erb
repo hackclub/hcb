@@ -4,6 +4,18 @@
 
 <%= render "users/settings_header", active: "admin" %>
 <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth" class="flex flex-col gap-4">
+  <%= render partial: "application/admin_viewer", locals: { record: @user } %>
+
+  <% admin_tool "p-3" do %>
+    <details>
+      <summary>Audit log</summary>
+
+      <%= turbo_frame_tag :audit_log, src: audit_log_user_path(@user), loading: :lazy do %>
+        <p class="center muted mt3 h3">One moment...</p>
+      <% end %>
+    </details>
+  <% end %>
+
   <% admin_tool "p-3" do %>
     <h3 class="mb2 mt1">User info</h3>
     <section>
@@ -102,6 +114,13 @@
             <%= form.submit "Suppress card locking", data: { turbo_confirm: "Pause card locking for this user and unlock their cards now?" } %>
           </div>
         <% end %>
+        <% if @user.card_locking_suppressed? %>
+          <%= form_with url: card_locking_suppression_user_path(@user), method: :delete, data: { turbo_frame: "_top" } do |form| %>
+            <div class="actions flex">
+              <%= form.submit "Clear suppression", data: { turbo_confirm: "End the suppression now? If this user still has overdue receipts, their cards lock again immediately." } %>
+            </div>
+          <% end %>
+        <% end %>
       <% end %>
     </section>
   <% end %>
@@ -109,7 +128,7 @@
   <% admin_tool "p-3" do %>
     <h3 class="mb2 mt1">Admin transfer limit</h3>
     <section>
-      <p>Admin transfer limit is currently: <strong><%= @limit ? number_to_currency(@limit.amount_cents / 100.0) : "None" %></strong></p>
+      <p>Admin transfer limit is currently: <strong><%= @limit ? render_money(@limit.amount_cents) : "None" %></strong></p>
       <% if superadmin_signed_in? %>
         <%= form_with url: update_admin_transfer_limit_user_path(@user), method: :post, data: { turbo_frame: "_top" } do |form| %>
           <div class="field">

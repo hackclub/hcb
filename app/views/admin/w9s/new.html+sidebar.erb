@@ -1,0 +1,31 @@
+<% title "Upload a W9" %>
+
+<%= form_with(url: admin_w9s_path, class: "fields flex flex-col gap-4") do |form| %>
+  <section class="card flex flex-col gap-3.5 overflow-visible">
+    <h3 class="eyebrow m-0">W9</h3>
+
+    <div class="field">
+      <%= form.label :url, "URL" %>
+      <%= form.text_field :url, placeholder: "drive.google.com", required: true, autofocus: true %>
+    </div>
+
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-4 gap-y-3.5">
+      <div class="field">
+        <%= form.label :signed_at, "Signed on" %>
+        <%= form.date_field :signed_at, value: Time.now, required: true %>
+      </div>
+
+      <div class="field">
+        <%= form.label :email, "User's email address (optional)" %>
+        <%= form.email_field :email, placeholder: "orpheus@hackclub.com", required: false %>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <%# button_tag, not form.submit: `.bg-success` ties on specificity with the
+        dark-mode `input[type=submit]` rule and loses on source order. %>
+    <%= button_tag "Upload W9", name: nil, class: "btn bg-success" %>
+    <%= link_to "Cancel", admin_w9s_path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue" %>
+  </div>
+<% end %>

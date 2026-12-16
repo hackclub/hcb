@@ -6,6 +6,7 @@ module Payroll
 
     CONTRACT_RELEVANT_ATTRIBUTES = %w[title rate_cents rate_unit start_date end_date description combine_contract_attachment].freeze
 
+    skip_before_action :signed_in_user, only: :onboarding
     before_action :set_event, only: [:new, :create]
     before_action :set_position, only: [:show, :edit, :update, :contract, :terminate]
 
@@ -15,7 +16,7 @@ module Payroll
       invoice_policy = policy(@position.invoices.build)
       @can_review = invoice_policy.approve?
       @can_upload_invoice = invoice_policy.on_behalf?
-      @invoices = @position.invoices.includes(:reviewed_by).order(created_at: :desc)
+      @invoices = @position.invoices.includes(:reviewed_by, payment: { current_attempt: { payout: :ledger_item } }).order(created_at: :desc)
       @payments = @position.payee.payments.order(created_at: :desc)
 
       @position.contract&.party(:organizer)&.sync_with_docuseal
@@ -25,10 +26,22 @@ module Payroll
 
     def onboarding
       @position = Payroll::Position.find_by_hashid!(params[:id])
+
+      # The onboarding emails add the invited address as `email`, so pass it
+      # on to fill in the sign-in form.
+      unless signed_in?
+        skip_authorization
+        return redirect_to auth_users_path(return_to: request.original_url, require_reload: true, email: params[:email])
+      end
+
       authorize @position
 
       @contractor_party = @position.contract&.party(:contractor)
       @contractor_party.sync_with_docuseal
+    rescue Authz::NotAuthorized
+      @invited_email = User.new(email: @position.payee.email).redacted_email
+      @return_to = root_path
+      render "users/logout", layout: "login", status: :forbidden
     end
 
     def new
