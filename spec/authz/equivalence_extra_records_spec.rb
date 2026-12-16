@@ -38,13 +38,6 @@ RSpec.describe "Authz conversions on records the equivalence specs don't build",
     end
   end
 
-  def card_charge(cardholder, events:)
-    code = create(:hcb_code, hcb_code: "HCB-600-#{SecureRandom.hex(6)}")
-    Api::Models::CardCharge.find(code.id).tap do
-      allow(it).to receive_messages(stripe_card?: true, stripe_cardholder: cardholder, events:, event: events.first)
-    end
-  end
-
   def expense_on(report, klass = Reimbursement::Expense)
     klass.new(report:).tap { it.association(:event).target = report.event }
   end
@@ -134,36 +127,14 @@ RSpec.describe "Authz conversions on records the equivalence specs don't build",
     end
   end
 
-  # ReceiptsController and ReceiptablesController accept
-  # receiptable_type=Api::Models::CardCharge, an HcbCode subclass. Pundit found
-  # no policy for it (it looks up Api::Models::CardChargePolicy), so only org
-  # members and admins could upload. Authz falls back to the parent model's
-  # policy, so the cardholder may too, as they already could by naming the same
-  # row as an HcbCode.
-  describe "ReceiptablePolicy on a card charge named as Api::Models::CardCharge" do
-    it "lets the cardholder upload, as it does for the same charge as an HcbCode (Pundit denied this)" do
-      cardholder = create(:stripe_cardholder)
-      charge = card_charge(cardholder, events: [create(:event)])
-
-      expect(PunditLegacy::ReceiptablePolicy.new(cardholder.user, charge).upload?).to be_falsey
-      expect(ReceiptablePolicy.new(cardholder.user, charge)).to have_attributes(upload?: true, link?: true, mark_no_or_lost?: true, link_modal?: true)
-    end
-
-    it "still denies someone who is neither the cardholder nor on the org" do
-      charge = card_charge(create(:stripe_cardholder), events: [create(:event)])
-
-      expect(ReceiptablePolicy.new(create(:user), charge).upload?).to be_falsey
-      expect(ReceiptablePolicy.new(nil, charge).upload?).to be_falsey
-    end
-
-    it "answers like Pundit for org members and staff" do
-      event = authz_org
-      %i[reader member manager parent_manager auditor admin admin_pretending].each do |persona|
-        user = authz_user(persona, event)
-        charge = card_charge(create(:stripe_cardholder), events: [event])
-
-        expect(differences(ReceiptablePolicy, { "someone else's charge" => charge }, user)).to be_empty
-      end
+  # Api::Models::CardCharge is the v3 API's read-only HcbCode subclass. Pundit
+  # found no policy for it, so ReceiptablePolicy denied its cardholder; Authz
+  # would fall back to HcbCodePolicy and allow them. The receipt endpoints
+  # don't accept it as a receiptable, so neither answer is ever asked.
+  describe "receipt endpoints" do
+    it "don't take the v3 API's card charge as a receiptable" do
+      expect(ReceiptsController::RECEIPTABLE_TYPE_MAP).not_to have_key("Api::Models::CardCharge")
+      expect(ReceiptablesController::RECEIPTABLE_TYPE_MAP).not_to have_key("Api::Models::CardCharge")
     end
   end
 
