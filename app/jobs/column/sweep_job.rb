@@ -31,6 +31,9 @@ module Column
 
     class MissingCounterpartyError < StandardError; end
     class UnexpectedResponseError < StandardError; end
+    class MissingAccountNumberError < StandardError; end
+
+    LOCK_KEY = Zlib.crc32("Column::SweepJob")
 
     queue_as :low
     # Don't retry: a retry can land after the same-day ACH cutoff or on the
@@ -39,6 +42,20 @@ module Column
 
     def perform
       return unless Time.current.workday?
+
+      with_lock { sweep }
+    end
+
+    private
+
+    def sweep
+      # The balance doesn't reflect a sweep that hasn't settled, so sweeping
+      # again now could move the same money twice. Check before reading the
+      # balance, so a sweep that settles in between is already in it.
+      if (in_flight = in_flight_sweep)
+        Rails.error.unexpected "Column::SweepJob skipped: previous sweep #{in_flight["id"]} is still #{in_flight["status"]}"
+        return
+      end
 
       account = ::ColumnService.get("/bank-accounts/#{ColumnService::Accounts::FS_MAIN}")
       balance = account["balances"]["available_amount"]
@@ -49,13 +66,6 @@ module Column
       end
 
       return if difference.zero?
-
-      # The balance doesn't reflect a sweep that hasn't settled, so sweeping
-      # again now could move the same money twice.
-      if (in_flight = in_flight_sweep)
-        Rails.error.unexpected "Column::SweepJob skipped: previous sweep #{in_flight["id"]} is still #{in_flight["status"]}"
-        return
-      end
 
       needs_approval = difference.negative? && difference.abs > MANUAL_REVIEW_THRESHOLD
       if needs_approval && !Flipper.enabled?(BYPASS_FLAG)
@@ -103,7 +113,20 @@ module Column
       end
     end
 
-    private
+    # Only one sweep decision runs at a time, across processes.
+    def with_lock
+      ActiveRecord::Base.connection_pool.with_connection do |conn|
+        if conn.select_value("SELECT pg_try_advisory_lock(#{LOCK_KEY})")
+          begin
+            yield
+          ensure
+            conn.select_value("SELECT pg_advisory_unlock(#{LOCK_KEY})")
+          end
+        else
+          Rails.error.unexpected "Column::SweepJob skipped: another sweep is already running"
+        end
+      end
+    end
 
     def in_flight_sweep
       params = { bank_account_id: ColumnService::Accounts::FS_MAIN, "created.gte": IN_FLIGHT_LOOKBACK.ago.utc.iso8601, limit: 100 }
@@ -113,9 +136,18 @@ module Column
         transfers = response["transfers"]
         raise UnexpectedResponseError, "Column ACH transfer list response is missing `transfers`" unless transfers.is_a?(Array)
 
-        in_flight = transfers.find { |t| sweep?(t) && IN_FLIGHT_STATUSES.include?(t["status"]) }
+        has_more = response["has_more"]
+        raise UnexpectedResponseError, "Column ACH transfer list response is missing `has_more`" unless [true, false].include?(has_more)
+        raise UnexpectedResponseError, "Column ACH transfer list returned an empty page with more to come" if has_more && transfers.empty?
+
+        sweeps = transfers.select { |t| sweep?(t) }
+        if sweeps.any? { |t| t["id"].blank? || t["status"].blank? }
+          raise UnexpectedResponseError, "Column ACH transfer list has a sweep without an id or status"
+        end
+
+        in_flight = sweeps.find { |t| IN_FLIGHT_STATUSES.include?(t["status"]) }
         return in_flight if in_flight
-        return nil unless response["has_more"] && transfers.any?
+        return nil unless has_more
 
         params[:starting_after] = transfers.last["id"]
       end
@@ -128,9 +160,14 @@ module Column
         transfer["description"].to_s.start_with?("#{COMPANY_ENTRY_DESCRIPTION}:")
     end
 
+    # Sweeps are sent from the sweeps organization's own Column account number,
+    # so the ledger maps both sides to it.
     def account_number_id
       event = Event.find(EventMappingEngine::EventIds::SVB_SWEEPS)
-      event.column_account_number&.column_id || Credentials.fetch(:COLUMN, ColumnService::ENVIRONMENT, :DEFAULT_ACCOUNT_NUMBER)
+      column_id = event.column_account_number&.column_id
+      raise MissingAccountNumberError, "Event ##{event.id} has no Column account number to send sweeps from" if column_id.blank?
+
+      column_id
     end
 
     def money(cents)

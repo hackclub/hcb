@@ -8,12 +8,14 @@ RSpec.describe Column::SweepJob do
 
   before do
     stub_const("ColumnService::Accounts::FS_MAIN", fs_main_id)
-    create(:event, id: EventMappingEngine::EventIds::SVB_SWEEPS)
+    sweeps_event = create(:event, id: EventMappingEngine::EventIds::SVB_SWEEPS)
+    stub_request(:post, "https://api.column.com/bank-accounts/#{fs_main_id}/account-numbers")
+      .to_return(status: 200, body: { id: "acno_sweeps", account_number: "123456789012", routing_number: "121145349", bic: "CLNOUS66" }.to_json, headers: { "Content-Type" => "application/json" })
+    Column::AccountNumber.create!(event: sweeps_event)
 
     allow(Credentials).to receive(:fetch).and_call_original
     allow(Credentials).to receive(:fetch).with(:COLUMN_SWEEP, :COUNTERPARTY_ACCOUNT_NUMBER).and_return("123456789")
     allow(Credentials).to receive(:fetch).with(:COLUMN_SWEEP, :COUNTERPARTY_ROUTING_NUMBER).and_return("021000021")
-    allow(Credentials).to receive(:fetch).with(:COLUMN, ColumnService::ENVIRONMENT, :DEFAULT_ACCOUNT_NUMBER).and_return("acno_default")
 
     allow(Rails.error).to receive(:unexpected)
     stub_transfer_list
@@ -50,7 +52,7 @@ RSpec.describe Column::SweepJob do
       req.headers["Idempotency-Key"] == "column_sweep_2026-12-02" &&
         body["type"] == "CREDIT" &&
         body["amount"] == "100000000" &&
-        body["account_number_id"] == "acno_default" &&
+        body["account_number_id"] == "acno_sweeps" &&
         body["counterparty"] == { "account_number" => "123456789", "routing_number" => "021000021" } &&
         body["company_entry_description"] == "HCB-SWEEP" &&
         body["same_day"] == "true"
@@ -217,5 +219,80 @@ RSpec.describe Column::SweepJob do
     travel_to(Time.utc(2026, 12, 5, 17, 0, 0)) { described_class.perform_now }
 
     expect(balance).not_to have_been_requested
+  end
+
+  it "checks for an in-flight sweep before reading the balance" do
+    balance = stub_balance(described_class::FLOATING_BALANCE - 100_000_00)
+    stub_transfer_list({ transfers: [{ id: "acht_old", status: "SUBMITTED", company_entry_description: "HCB-SWEEP" }], has_more: false })
+
+    run
+
+    expect(balance).not_to have_been_requested
+  end
+
+  it "recognizes a sweep by its description alone" do
+    stub_balance(described_class::FLOATING_BALANCE + 100_000_00)
+    stub_transfer_list({ transfers: [{ id: "acht_old", status: "INITIATED", description: "HCB-SWEEP: Transfer from Column" }], has_more: false })
+    transfer = stub_transfer
+
+    run
+
+    expect(transfer).not_to have_been_requested
+  end
+
+  it "refuses to transfer when the scan hits its page limit" do
+    stub_const("#{described_class}::IN_FLIGHT_MAX_PAGES", 2)
+    stub_balance(described_class::FLOATING_BALANCE + 100_000_00)
+    page = { transfers: [{ id: "acht_payout", status: "SETTLED", company_entry_description: "PAYOUT" }], has_more: true }
+    stub_transfer_list(page, page)
+    transfer = stub_transfer
+
+    expect { run }.to raise_error(described_class::UnexpectedResponseError, /Too many/)
+    expect(transfer).not_to have_been_requested
+  end
+
+  [
+    ["is missing has_more", { transfers: [] }],
+    ["has an empty page with more to come", { transfers: [], has_more: true }],
+    ["has a sweep without a status", { transfers: [{ id: "acht_old", company_entry_description: "HCB-SWEEP" }], has_more: false }],
+  ].each do |label, page|
+    it "refuses to transfer when the transfer list #{label}" do
+      stub_balance(described_class::FLOATING_BALANCE + 100_000_00)
+      stub_transfer_list(page)
+      transfer = stub_transfer
+
+      expect { run }.to raise_error(described_class::UnexpectedResponseError)
+      expect(transfer).not_to have_been_requested
+    end
+  end
+
+  it "refuses to transfer when the sweeps organization has no Column account number" do
+    Column::AccountNumber.delete_all
+    stub_balance(described_class::FLOATING_BALANCE + 100_000_00)
+    transfer = stub_transfer
+
+    expect { run }.to raise_error(described_class::MissingAccountNumberError)
+    expect(transfer).not_to have_been_requested
+  end
+
+  it "skips when another sweep holds the lock" do
+    balance = stub_balance(described_class::FLOATING_BALANCE + 100_000_00)
+    conn = ActiveRecord::Base.connection
+    allow(conn).to receive(:select_value).and_call_original
+    allow(conn).to receive(:select_value).with(/pg_try_advisory_lock/).and_return(false)
+
+    run
+
+    expect(balance).not_to have_been_requested
+    expect(Rails.error).to have_received(:unexpected).with(/another sweep is already running/)
+  end
+
+  it "releases the lock after a run" do
+    stub_balance(described_class::FLOATING_BALANCE)
+
+    run
+
+    expect(ActiveRecord::Base.connection.select_value("SELECT pg_try_advisory_lock(#{described_class::LOCK_KEY})")).to be(true)
+    ActiveRecord::Base.connection.select_value("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
   end
 end

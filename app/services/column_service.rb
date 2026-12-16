@@ -67,10 +67,23 @@ class ColumnService
         params: SENSITIVE_PARAMS_FILTER.filter(params),
         idempotency_key:,
         response_status: e.response_status,
-        response_body: e.response_body.is_a?(Hash) ? SENSITIVE_PARAMS_FILTER.filter(e.response_body) : e.response_body
+        response_body: filter_for_report(e.response_body)
       }
     )
     raise
+  end
+
+  # Hashes and arrays are filtered. Any other body (e.g. a plain-text error
+  # page) is dropped, since it can't be filtered.
+  def self.filter_for_report(body)
+    case body
+    when Hash, Array
+      SENSITIVE_PARAMS_FILTER.filter(body:)[:body]
+    when nil
+      nil
+    else
+      "[OMITTED]"
+    end
   end
 
   def self.transactions(from_date: 1.week.ago, to_date: Date.today, bank_account: Accounts::FS_MAIN)

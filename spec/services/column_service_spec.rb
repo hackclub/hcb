@@ -55,4 +55,12 @@ RSpec.describe ColumnService do
       end
     end
   end
+
+  describe ".filter_for_report" do
+    it "filters bank details in arrays and drops bodies it can't filter" do
+      expect(described_class.filter_for_report([{ "account_number" => "123456789" }])).to eq([{ "account_number" => "[FILTERED]" }])
+      expect(described_class.filter_for_report("account 123456789")).to eq("[OMITTED]")
+      expect(described_class.filter_for_report(nil)).to be_nil
+    end
+  end
 end
