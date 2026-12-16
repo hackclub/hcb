@@ -3,7 +3,7 @@
 <% date = item.datetime.strftime("%b %e, %Y") %>
 <% amount = item.amount.abs.format %>
 
-<tr class="transaction transaction--<%= item.sign %> cursor-pointer hover:bg-blue/5" data-action="click->transaction-selection#toggleRow">
+<tr class="<%= class_names("transaction", "transaction--#{item.sign}", "cursor-pointer hover:bg-blue/5", muted: item.pending?) %>" data-action="click->transaction-selection#toggleRow">
   <td>
     <input type="checkbox"
            aria-label="Repay <%= item.memo %>, <%= amount %> on <%= date %>"
@@ -20,7 +20,7 @@
     </div>
   </td>
   <td><%= date %></td>
-  <td class="transaction__memo transaction__memo--fluid min-w-[12rem]<%= " transaction__memo--pending" if item.pending? %>">
+  <td class="transaction__memo transaction__memo--fluid min-w-[12rem]">
     <div>
       <div class="flex items-center gap-[1ch] min-w-0">
         <%= render "ledger/items/status", ledger_item: item %>
