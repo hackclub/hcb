@@ -22,10 +22,17 @@ module Authz
       has_role && (api.nil? || api.admin_scope?(access))
     end
 
-    # Admins hold every role, as in OrganizerPosition.role_at_least?.
-    def reader?(event = membership_event) = staff?(:write) || Membership.role_at_least?(user, event, :reader)
-    def member?(event = membership_event) = staff?(:write) || Membership.role_at_least?(user, event, :member)
-    def manager?(event = membership_event) = staff?(:write) || Membership.role_at_least?(user, event, :manager)
+    # Admins hold every role, as in OrganizerPosition.role_at_least?, which
+    # also answers false when there's no org, even for admins.
+    #
+    # FOR NOW, while policies convert 1:1 from Pundit. When each policy is
+    # reworked, admins come out of role checks (rules ask staff? themselves)
+    # and the no-org guard goes with them.
+    def reader?(event = membership_event) = role?(event, :reader)
+    def member?(event = membership_event) = role?(event, :member)
+    def manager?(event = membership_event) = role?(event, :manager)
+
+    def role?(event, role) = event.present? && (staff?(:write) || Membership.role_at_least?(user, event, role))
 
     def membership_event = record.event
 

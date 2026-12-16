@@ -38,6 +38,25 @@ RSpec.describe Authz::ApplicationPolicy do
       expect(policy.apply(:edit?)).to be(false)
     end
 
+    # Action Policy caches each rule's answer on the policy (CachedApply), and
+    # controllers keep one policy per record for the whole request.
+    it "asks the rule again after the record changes, nested checks included" do
+      event = build(:event)
+      policy = policy_class do
+        def show? = !record.demo_mode?
+        def inner? = check?(:show?)
+        def outer? = allowed_to?(:show?) && check?(:inner?)
+      end.new(event, user: nil)
+
+      expect(policy.apply(:outer?)).to be(true)
+
+      event.demo_mode = true
+
+      expect(policy.apply(:show?)).to be(false)
+      expect(policy.apply(:outer?)).to be(false)
+      expect(policy.apply_r(:outer?).reasons.details).to include("authz/test": [:show?])
+    end
+
     it "uses new? and edit? when the policy defines them" do
       policy = policy_class do
         def create? = false
@@ -122,6 +141,16 @@ RSpec.describe Authz::ApplicationPolicy do
         expect(answers(create(:user, :make_admin)).values).to all(be(true))
       end
 
+      # FOR NOW, like OrganizerPosition.role_at_least?; goes away when admins
+      # come out of role checks.
+      it "gives nobody a role when there's no org, not even admins" do
+        admin = create(:user, :make_admin)
+        policy = klass.new(nil, user: admin)
+
+        expect(%i[reader_role? member_role? manager_role?].map { policy.apply(it) }).to all(be(false))
+        expect(OrganizerPosition.role_at_least?(admin, nil, :reader)).to be(false)
+      end
+
       it "gives auditors staff read only, and no role" do
         expect(answers(create(:user, :make_auditor))).to eq(staff_read?: true, staff_write?: false, reader_role?: false, member_role?: false, manager_role?: false)
       end
@@ -163,10 +192,9 @@ RSpec.describe Authz::ApplicationPolicy do
         end
       end
 
-      # OrganizerPosition.role_at_least? answers false for everyone, admins
-      # included, when there is no org (a deleted org, a legal entity's ledger).
-      it "gives no one a role, admins included, like role_at_least?",
-         pending: "reader?, member? and manager? let staff?(:write) through before checking there is an org" do
+      # FOR NOW, like OrganizerPosition.role_at_least?: not even admins. Once
+      # admins come out of role checks, this stays true for everyone.
+      it "gives nobody a role" do
         organizer = create(:organizer_position, role: :manager).user
         answers = ->(user) { %i[reader_role? member_role? manager_role?].map { klass.new(nil, user:).apply(it) } }
 
