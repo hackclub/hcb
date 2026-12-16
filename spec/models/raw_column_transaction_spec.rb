@@ -3,6 +3,24 @@
 require "rails_helper"
 
 RSpec.describe RawColumnTransaction, type: :model do
+  describe "#canonize" do
+    def import(transaction_id)
+      described_class.create!(
+        amount_cents: -100,
+        date_posted: Date.current,
+        column_transaction: { "transaction_id" => transaction_id },
+      ).canonical_transaction
+    end
+
+    before do
+      allow(ColumnService).to receive(:ach_transfer).and_return({ "company_name" => "GUSTO", "company_entry_description" => "NET 123456" })
+    end
+
+    it "categorizes a Gusto transaction" do
+      expect(import("acht_gusto").category.slug).to eq("payroll-payroll-taxes")
+    end
+  end
+
   describe "#remote_object" do
     subject(:raw_column_transaction) { described_class.new(column_transaction: { "transaction_id" => transaction_id }) }
 
