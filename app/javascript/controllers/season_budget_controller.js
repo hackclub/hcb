@@ -10,6 +10,11 @@ export default class extends Controller {
     this.calculate()
   }
 
+  reset() {
+    for (const field of this.expenseTargets) field.value = field.defaultValue
+    this.calculate()
+  }
+
   calculate() {
     const expenses = this.expenseTargets.map(field => {
       const cents = parseGrantCents(field.value.trim() || '0')

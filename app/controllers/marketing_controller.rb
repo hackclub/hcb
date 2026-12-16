@@ -106,7 +106,6 @@ class MarketingController < ApplicationController
 
   def booster_clubs
     allow_indexing
-    @compact_nav = true
     @skip_layout_og_tags = true
   end
 

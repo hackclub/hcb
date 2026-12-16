@@ -3,6 +3,15 @@
 require "rails_helper"
 
 RSpec.describe "Booster clubs landing page", type: :system do
+  it "recalculates the goal and restores the example trip" do
+    visit booster_clubs_path
+    fill_in "Bus rental", with: "1410"
+    expect(page).to have_css("#budget output", text: "$2,000")
+    click_button "Reset"
+    expect(page).to have_css("#budget output", text: "$1,000")
+    expect(page).to have_field("Bus rental", with: "$480")
+  end
+
   it "uses native smooth scrolling for in-page links and respects reduced motion" do
     visit booster_clubs_path
 

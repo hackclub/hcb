@@ -16,7 +16,7 @@ RSpec.describe "Booster clubs landing page", type: :request do
     assert_select "header a[href='#talk-to-us']", text: "Talk to our team", count: 1
     assert_select "#talk-to-us a[href='mailto:hcb@hackclub.com']"
     assert_select "a[href=?]", apply_path(ref: "club-fair"), text: "Apply for HCB", count: 2
-    assert_select "main a[href=?]", "#{first_url}?ref=club-fair", text: "For FIRST Robotics →", count: 1
+    assert_select "main a[href=?]", "#{first_url}?ref=club-fair", text: "Explore HCB for FIRST", count: 1
     assert_select "footer a[href=?]", booster_clubs_path
   end
 
@@ -59,6 +59,6 @@ RSpec.describe "Booster clubs landing page", type: :request do
     assert_select "header a[href=?]", root_path, text: /Dashboard/
     assert_select "header a[href=?]", auth_users_path, count: 0
     assert_select "a[href=?]", apply_path, text: "Apply for HCB"
-    assert_select "main a[href=?]", first_url, text: "For FIRST Robotics →"
+    assert_select "main a[href=?]", first_url, text: "Explore HCB for FIRST"
   end
 end

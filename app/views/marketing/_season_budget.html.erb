@@ -5,6 +5,7 @@
 <% goal = (subtotal * 100.0 / (100 - fee_percent)).round(2) %>
 <div class="first-budget" data-controller="season-budget" data-season-budget-fee-value="<%= fee_percent %>">
   <h2><%= title %></h2>
+  <button type="button" id="reset-budget" data-action="season-budget#reset">Reset</button>
   <p>Example costs in US dollars</p>
   <div class="first-budget__expenses">
     <% expenses.each do |icon, name, amount| %>

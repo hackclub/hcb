@@ -14,27 +14,43 @@
   <meta property="og:image" content="<%= image_url(hero_image) %>">
   <meta property="og:image:alt" content="<%= hero_alt %>">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://assets.hackclub.com" crossorigin>
+<% end %>
+
+<% content_for :nav_brand do %>
+  <a href="<%= root_path %>" class="marketing-nav__logo" aria-label="HCB home">
+    <%= image_tag "logo-production.svg", alt: "", height: 34 %>HCB
+  </a>
+<% end %>
+<% content_for :nav_links do %>
+  <a href="#how-it-works" data-turbo="false">How it works</a>
+  <a href="#budget" data-turbo="false">Budget calculator</a>
+  <a href="#questions" data-turbo="false">FAQ</a>
+<% end %>
+
+<% arrow = capture do %>
+  <svg class="mk-booster-arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
 <% end %>
 
 <section class="mk-hero mk-booster-hero">
   <div class="mk-container mk-hero__inner">
     <div class="mk-hero__copy">
-      <h1 class="mk-hero__title">A booster club for your <span>school club.</span></h1>
+      <h1 class="mk-hero__title">A booster <br>club for your <br><span>school club.</span></h1>
       <p class="mk-hero__subtitle">
-        With Hack Club as your fiscal sponsor, you can receive grants and tax-deductible donations, issue debit cards,
-        and reimburse volunteers without starting your own nonprofit.
+        With Hack Club as your fiscal sponsor, you can accept tax-deductible gifts and grants, issue debit cards, and pay volunteers back without starting a nonprofit.
       </p>
       <div class="mk-hero__cta">
-        <%= link_to "Apply for HCB", apply_path(ref: params[:ref]), class: "marketing-btn marketing-btn--primary marketing-btn--lg" %>
-        <a href="#how-it-works" data-turbo="false" class="marketing-btn marketing-btn--ghost marketing-btn--lg">How it works <span aria-hidden="true">↓</span></a>
+        <a href="<%= apply_path(ref: params[:ref]) %>" class="marketing-btn marketing-btn--primary marketing-btn--lg">Apply for HCB <%= arrow %></a>
+        <a href="#how-it-works" data-turbo="false" class="marketing-btn marketing-btn--ghost marketing-btn--lg">How it works <%= arrow %></a>
       </div>
       <p class="mk-booster-hero__first">
-        Running a FIRST team? <%= link_to "For FIRST Robotics →", first_team_guide_url(ref: params[:ref]) %>
+        On a robotics team? <a href="<%= first_team_guide_url(ref: params[:ref]) %>">Explore HCB for FIRST <%= arrow %></a>
       </p>
     </div>
 
     <div class="mk-booster-photo">
+      <svg class="rays" aria-hidden="true" viewBox="0 0 84 86" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round">
+        <path d="M10 41 20 7M30 50 64 15M42 68 78 59"/>
+      </svg>
       <%= image_tag hero_image, alt: hero_alt, fetchpriority: "high", width: 2048, height: 1536 %>
       <%= image_tag "marketing/boba-sticker.webp", class: "mk-booster-photo__sticker", alt: "", width: 492, height: 616 %>
     </div>
@@ -44,10 +60,10 @@
 <section class="mk-section mk-booster-features" id="how-it-works">
   <div class="mk-container">
     <div class="mk-booster-features__heading">
-      <h2 class="mk-section__title">Everything your club gets with HCB</h2>
+      <h2 class="mk-section__title">What your club gets</h2>
       <a href="/brand/hcb-for-school-clubs.pdf" download>
         <%= inline_icon "download", size: 22 %>
-        One-page guide for families (PDF)
+        Family guide (PDF)
       </a>
     </div>
     <nav data-turbo="false" aria-label="Booster club guide" class="mk-booster-features__grid">
@@ -63,7 +79,7 @@
          ].each do |icon, title, description, anchor| %>
         <a href="#<%= anchor %>">
           <%= inline_icon icon, size: 32 %>
-          <strong><%= title %> <span aria-hidden="true">↓</span></strong>
+          <strong><%= title %> <%= arrow %></strong>
           <%= description %>
         </a>
       <% end %>
@@ -78,7 +94,8 @@
 <section class="mk-section mk-booster-example" id="sponsorship">
   <div class="mk-container mk-booster-row">
     <div class="mk-booster-copy">
-      <h2 class="mk-section__title">Why use HCB as your booster club?</h2>
+      <div class="eyebrow">01 / Sponsorship</div>
+      <h2 class="mk-section__title">How fiscal sponsorship works</h2>
       <p class="mk-lead">Your debate team won a $500 grant. The foundation needs a nonprofit tax ID, and the tournament needs a $300 entry fee.</p>
       <p>
         Through <strong>fiscal sponsorship</strong>, your club becomes a project of Hack Club, a 501(c)(3) nonprofit.
@@ -121,6 +138,7 @@
 <section class="mk-section mk-booster-budget" id="budget" data-turbo-permanent>
   <div class="mk-container mk-booster-row">
     <div class="mk-booster-copy">
+      <div class="eyebrow">02 / Trip calculator</div>
       <h2 class="mk-section__title">How much should we raise?</h2>
       <p class="mk-lead">Your debate team made it to the state tournament. Now you need to get 12 students there.</p>
       <p>
@@ -147,7 +165,8 @@
 <section class="mk-section mk-booster-story" id="fundraising">
   <div class="mk-container mk-booster-row">
     <div class="mk-booster-copy">
-      <h2 class="mk-section__title">Give people a reason to chip in</h2>
+      <div class="eyebrow">03 / Fundraising</div>
+      <h2 class="mk-section__title">Give families a goal to rally around</h2>
       <p class="mk-lead">
         “Help 12 students get to the state debate tournament” tells families exactly what their gift will do.
         Add that message and your goal to your club’s donation page.
@@ -162,7 +181,7 @@
         When a local bookstore pledges $250, send an invoice with a description and due date.
         The store can pay by card or bank transfer. Your treasurer can see which sponsors still need a reminder.
       </p>
-      <a href="https://help.hcb.hackclub.com/en/articles/15410000-how-do-i-set-up-and-share-my-donation-page">See how to set up a donation page →</a>
+      <a href="https://help.hcb.hackclub.com/en/articles/15410000-how-do-i-set-up-and-share-my-donation-page">See how to set up a donation page <%= arrow %></a>
     </div>
     <%= image_tag "marketing/club-donations.webp", alt: "An HCB donation page showing progress toward a goal, top donors, and recent gifts", width: 1400, height: 1204, loading: "lazy" %>
   </div>
@@ -172,7 +191,8 @@
   <div class="mk-container mk-booster-row">
     <%= image_tag "marketing/club-tap.jpg", alt: "HCB Mobile showing the amount entry screen for a Tap to Pay donation", width: 1284, height: 2778, loading: "lazy" %>
     <div class="mk-booster-copy">
-      <h2 class="mk-section__title">Turn your phone into a donation box</h2>
+      <div class="eyebrow">04 / Tap to Pay</div>
+      <h2 class="mk-section__title">Collect donations at the door</h2>
       <p class="mk-lead">A grandparent wants to donate at the spring concert. All they have is a card.</p>
       <p>
         Open Tap to Pay in HCB Mobile, enter the amount, and let them tap a contactless card, phone, or watch against your phone.
@@ -180,7 +200,7 @@
       </p>
       <h3>Take care of the receipts, too</h3>
       <p>When you pick up programs from the print shop, snap the receipt in the app. You can check the balance and freeze a missing card from the same phone.</p>
-      <a href="https://help.hcb.hackclub.com/en/articles/15410694-accept-donations-with-tap-to-pay">Set up Tap to Pay →</a>
+      <a href="https://help.hcb.hackclub.com/en/articles/15410694-accept-donations-with-tap-to-pay">Set up Tap to Pay <%= arrow %></a>
     </div>
   </div>
 </section>
@@ -188,7 +208,8 @@
 <section class="mk-section mk-booster-story" id="spending">
   <div class="mk-container mk-booster-row">
     <div class="mk-booster-copy">
-      <h2 class="mk-section__title">Buy supplies without asking parents to front the money</h2>
+      <div class="eyebrow">05 / Spending</div>
+      <h2 class="mk-section__title">Pay for supplies with club funds</h2>
       <p class="mk-lead">
         The theater crew needs lumber this afternoon. Give the set designer a physical card with a spending limit
         so they can pay at the hardware store directly from the club’s balance.
@@ -205,7 +226,7 @@
         If a parent already bought the paint, they can submit the receipt with a short explanation.
         A club manager reviews the request, and the parent can get paid by direct deposit or check.
       </p>
-      <a href="https://help.hcb.hackclub.com/en/articles/15410232-how-do-i-request-a-reimbursement">Walk through a reimbursement →</a>
+      <a href="https://help.hcb.hackclub.com/en/articles/15410232-how-do-i-request-a-reimbursement">Walk through a reimbursement <%= arrow %></a>
     </div>
     <%= image_tag "marketing/club-cards.webp", alt: "HCB cards assigned to individual team members, with active and frozen cards labeled", width: 1400, height: 1174, loading: "lazy" %>
   </div>
@@ -214,6 +235,7 @@
 <section class="mk-section mk-booster-story mk-booster-story--reverse" id="team">
   <div class="mk-container mk-booster-row">
     <div class="mk-booster-copy">
+      <div class="eyebrow">06 / Team roles</div>
       <h2 class="mk-section__title">Let students lead and adults help</h2>
       <p class="mk-lead">Each person signs in with their own account. Choose what they can do based on their job in the club.</p>
       <h3>Managers</h3>
@@ -222,7 +244,7 @@
       <p>A student organizing the science fair can buy poster boards with a club card without having permission to transfer money or change club settings.</p>
       <h3>Readers</h3>
       <p>A faculty sponsor who only needs to check the balance and review transactions can follow along without spending access.</p>
-      <a href="https://help.hcb.hackclub.com/en/articles/15409724-what-can-each-team-role-do-manager-member-and-reader">Compare all three roles →</a>
+      <a href="https://help.hcb.hackclub.com/en/articles/15409724-what-can-each-team-role-do-manager-member-and-reader">Compare all three roles <%= arrow %></a>
     </div>
     <%= image_tag "marketing/club-roles.webp", alt: "The HCB team page showing which people are managers, members, and readers", width: 1400, height: 1090, loading: "lazy" %>
   </div>
@@ -231,6 +253,7 @@
 <section class="mk-section mk-booster-handoff">
   <div class="mk-container mk-booster-row">
     <div class="mk-booster-copy">
+      <div class="eyebrow">07 / Reporting & handoff</div>
       <h2 class="mk-section__title">Where did the money go?</h2>
       <p class="mk-lead">
         At the spring parent meeting, someone asks how much of the fall fundraiser went toward the band trip.
@@ -242,7 +265,7 @@
         Anyone can then view and download transaction amounts, memos, and merchant names.
         Receipts stay private. Review your memos for student details before going public.
       </p>
-      <a href="https://hcb.hackclub.com/hq">Explore Hack Club’s public finances →</a>
+      <a href="https://hcb.hackclub.com/hq">Explore Hack Club’s public finances <%= arrow %></a>
     </div>
     <div class="mk-booster-list">
       <h3>Before the treasurer graduates</h3>
@@ -280,38 +303,38 @@
 <section class="mk-section mk-section--alt" id="questions" data-turbo-permanent>
   <div class="mk-container mk-booster-questions">
     <h2 class="mk-section__title">Common questions</h2>
-    <div class="mk-faq mk-faq--teaser">
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">Do we need a parent board or our own nonprofit?</summary>
-        <p class="mk-faq__a">You can apply as a student-led club without creating a separate nonprofit or recruiting a board for HCB. Ask your advisor what your school requires for fundraising, travel, and purchases.</p>
+    <div>
+      <details>
+        <summary>Do we need a parent board or our own nonprofit?</summary>
+        <p>You can apply as a student-led club without creating a separate nonprofit or recruiting a board for HCB. Ask your advisor what your school requires for fundraising, travel, and purchases.</p>
       </details>
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">Can parents or teachers apply?</summary>
-        <p class="mk-faq__a">Yes. HCB focuses on teen-led projects and also reviews applications from adult-led groups. Tell us what students do, who will manage the money, and how the project benefits your community. <a href="https://help.hcb.hackclub.com/en/articles/15409923-who-can-apply-for-fiscal-sponsorship">Check eligibility</a>.</p>
+      <details>
+        <summary>Can parents or teachers apply?</summary>
+        <p>Yes. HCB focuses on teen-led projects and also reviews applications from adult-led groups. Tell us what students do, who will manage the money, and how the project benefits your community. <a href="https://help.hcb.hackclub.com/en/articles/15409923-who-can-apply-for-fiscal-sponsorship">Check eligibility</a>.</p>
       </details>
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">What if we already have a booster club or PTA?</summary>
-        <p class="mk-faq__a">If the same project already has its own tax-exempt status, it isn’t eligible for HCB fiscal sponsorship. If a PTA or school currently holds your funds, talk with them and HCB about your arrangement before changing where donations go.</p>
+      <details>
+        <summary>What if we already have a booster club or PTA?</summary>
+        <p>If the same project already has its own tax-exempt status, it isn’t eligible for HCB fiscal sponsorship. If a PTA or school currently holds your funds, talk with them and HCB about your arrangement before changing where donations go.</p>
       </details>
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">Can we apply for grants through HCB?</summary>
-        <p class="mk-faq__a">Yes, if the funder accepts fiscally sponsored projects. Your club finds the grant and writes the application. HCB can provide a verification letter explaining your relationship to Hack Club and receive the grant on your behalf. HCB itself doesn’t fund your club.</p>
+      <details>
+        <summary>Can we apply for grants through HCB?</summary>
+        <p>Yes, if the funder accepts fiscally sponsored projects. Your club finds the grant and writes the application. HCB can provide a verification letter explaining your relationship to Hack Club and receive the grant on your behalf. HCB itself doesn’t fund your club.</p>
       </details>
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">Who should a sponsor make a check out to?</summary>
-        <p class="mk-faq__a">For a sponsored club, ask for a U.S. check payable to The Hack Foundation or Hack Club, with your club’s name on the memo line. You can deposit it by photographing both sides in HCB. <a href="https://help.hcb.hackclub.com/en/articles/15409994-how-do-i-receive-and-deposit-checks">See check instructions</a>.</p>
+      <details>
+        <summary>Who should a sponsor make a check out to?</summary>
+        <p>For a sponsored club, ask for a U.S. check payable to The Hack Foundation or Hack Club, with your club’s name on the memo line. You can deposit it by photographing both sides in HCB. <a href="https://help.hcb.hackclub.com/en/articles/15409994-how-do-i-receive-and-deposit-checks">See check instructions</a>.</p>
       </details>
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">Can a parent’s employer match a donation?</summary>
-        <p class="mk-faq__a">It depends on the employer’s program. For companies using Benevity, ask HCB to list your club under The Hack Foundation so parents can choose it when requesting a match. <a href="https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work">Learn about matching gifts</a>.</p>
+      <details>
+        <summary>Can a parent’s employer match a donation?</summary>
+        <p>It depends on the employer’s program. For companies using Benevity, ask HCB to list your club under The Hack Foundation so parents can choose it when requesting a match. <a href="https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work">Learn about matching gifts</a>.</p>
       </details>
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">Do we have to publish our finances to collect donations?</summary>
-        <p class="mk-faq__a">No. Your donation page and Transparency Mode have separate settings. You can share a fundraising goal publicly while keeping transaction details available only to your team.</p>
+      <details>
+        <summary>Do we have to publish our finances to collect donations?</summary>
+        <p>No. Your donation page and Transparency Mode have separate settings. You can share a fundraising goal publicly while keeping transaction details available only to your team.</p>
       </details>
-      <details class="mk-faq__item">
-        <summary class="mk-faq__q">How much does HCB cost?</summary>
-        <p class="mk-faq__a">At HCB’s standard 7% rate, a $1,000 fundraiser leaves $930 for club expenses. <a href="#budget" data-turbo="false">Try the fundraising calculator</a> with your own numbers.</p>
+      <details>
+        <summary>How much does HCB cost?</summary>
+        <p>At HCB’s standard 7% rate, a $1,000 fundraiser leaves $930 for club expenses. <a href="#budget" data-turbo="false">Try the fundraising calculator</a> with your own numbers.</p>
       </details>
     </div>
   </div>
@@ -344,7 +367,7 @@
       Email <%= mail_to "hcb@hackclub.com" %> with a little about your club and what you’re raising money for. We’ll help you get started.
     </p>
     <div class="mk-cta__form center">
-      <%= link_to "Apply for HCB", apply_path(ref: params[:ref]), class: "marketing-btn marketing-btn--primary marketing-btn--lg" %>
+      <a href="<%= apply_path(ref: params[:ref]) %>" class="marketing-btn marketing-btn--primary marketing-btn--lg">Apply for HCB <%= arrow %></a>
     </div>
   </div>
 </section>
