@@ -167,6 +167,7 @@ module DisbursementService
 
       raise UserError, "Choose the transactions you're repaying." if @transfer_type == "repayment" && @repaid_ledger_items.empty?
       raise UserError, "Only repayments can repay transactions." if @transfer_type != "repayment" && @repaid_ledger_items.any?
+      raise UserError, "A repayment transfer repays one transaction. Send one per transaction." if @repaid_ledger_items.size > 1
 
       if @transfer_type == "repayment"
         overrides = [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank
