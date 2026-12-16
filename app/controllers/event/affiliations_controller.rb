@@ -8,7 +8,7 @@ class Event
     before_action :set_metadata, only: [:create, :update]
 
     def create
-      authorize @affiliable, policy_class: AffiliationPolicy
+      authorize! @affiliable, with: Authz::Event::AffiliationPolicy
 
       affiliation = Event::Affiliation.new(
         {
@@ -27,7 +27,7 @@ class Event
     def update
       affiliation = Affiliation.find(params[:id])
 
-      authorize affiliation
+      authorize! affiliation
 
       affiliation.update(name: params[:type], metadata: @metadata)
 
@@ -37,7 +37,7 @@ class Event
     def destroy
       affiliation = Affiliation.find(params[:id])
 
-      authorize affiliation
+      authorize! affiliation
 
       affiliation.destroy!
       redirect_back fallback_location: fallback_location_for(affiliation.affiliable)
