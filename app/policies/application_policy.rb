@@ -5,10 +5,57 @@ class ApplicationPolicy < Authz::Base
   # Authz::ApiAccess in v4, nil on the web.
   authorize :api, optional: true
 
+  # Who may see each field of the record that needs a rule:
+  #
+  #   public_field :purpose                 anyone who can see the record
+  #   sensitive :email, with: :view_email?  whoever that rule allows
+  #   secret :token                         never shown back once issued
+  #
+  # A secret still leaves once, where it's issued (the OAuth token response,
+  # an emailed link), and models read it for their own methods.
+  #
+  # spec/authz/field_declarations_spec.rb fails for an encrypted or
+  # sensitive-looking column that isn't declared, and spec/support/
+  # sensitive_fields.rb for a view that shows a sensitive one its rule
+  # didn't allow.
+  class_attribute :field_rules, instance_writer: false, default: {}.freeze
+
+  class << self
+    def public_field(*fields) = declare_fields(fields, :public)
+    def secret(*fields) = declare_fields(fields, :secret)
+
+    def sensitive(*fields, with:)
+      raise ArgumentError, "with: must name a rule, like :view_email?" unless with.is_a?(Symbol) && with.end_with?("?")
+
+      declare_fields(fields, with)
+    end
+
+    # The model whose fields this policy declares. Override when the
+    # policy's name doesn't match it.
+    def record_class = name.delete_suffix("Policy").constantize
+
+    private
+
+    def declare_fields(fields, rule)
+      self.field_rules = field_rules.merge(fields.index_with { rule }).freeze
+    end
+
+  end
+
   # `allowed_to?` inside a rule looks up top-level policies, even from an
   # Api::V3 policy.
   def authorization_namespace = nil
   def authorization_strict_namespace = true
+
+  def field_visible?(field)
+    rule = field_rules.fetch(field) { raise ArgumentError, "#{self.class.name} doesn't declare #{field}" }
+
+    case rule
+    when :public then true
+    when :secret then false
+    else apply(rule)
+    end
+  end
 
   private
 
