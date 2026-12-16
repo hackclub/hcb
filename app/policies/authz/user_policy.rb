@@ -31,6 +31,6 @@ class Authz::UserPolicy < Authz::ApplicationPolicy
 
   private
 
-  def own_account? = record == user
+  def own_account? = user.present? && record == user
 
 end
