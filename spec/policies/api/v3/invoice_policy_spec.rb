@@ -6,7 +6,7 @@ RSpec.describe Api::V3::InvoicePolicy do
   let(:event) { create(:event) }
   let(:manager) { create(:user).tap { create(:organizer_position, event:, user: it, role: :manager) } }
 
-  # Api::V3::ApplicationPolicy has no new? or edit?, and no default rules.
+  # ApplicationPolicy has no new? or edit?, and no default rules.
   it "answers only create?" do
     policy = described_class.new(event, user: manager)
 
