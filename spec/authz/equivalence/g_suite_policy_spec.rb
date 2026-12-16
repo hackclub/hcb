@@ -10,10 +10,11 @@ RSpec.describe GSuitePolicy, type: :policy do
     pending.association(:revocation).target = GSuite::Revocation.new(aasm_state: "pending")
 
     {
-      "unverified"               => create(:g_suite, event:),
-      "verified"                 => create(:g_suite, event:, aasm_state: "verified"),
-      "verified, revoked"        => revoked,
-      "verified, revocation due" => pending,
+      "unverified"                  => create(:g_suite, event:),
+      "verified"                    => create(:g_suite, event:, aasm_state: "verified"),
+      "verified, revoked"           => revoked,
+      "verified, revocation due"    => pending,
+      "on another org, transparent" => create(:g_suite, event: create(:event, is_public: true), aasm_state: "verified"),
     }
   end
 end
