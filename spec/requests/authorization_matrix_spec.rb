@@ -40,6 +40,54 @@ RSpec.describe "Authorization matrix helpers", type: :request do
     end
   end
 
+  describe "authorizes:" do
+    # What a controller does with an Authz policy: `authorize! record, to: rule`.
+    let(:caller_class) do
+      Class.new do
+        include ActionPolicy::Behaviour
+
+        authorize :user
+        attr_reader :user
+
+        def authorization_namespace = Authz
+      end
+    end
+
+    before do
+      stub_const("Authz::EventPolicy", Class.new(Authz::ApplicationPolicy) do
+        alias_rule :transactions?, to: :show?
+
+        def show? = true
+        def update? = true
+      end)
+    end
+
+    it "finds a rule Action Policy checked through an alias, under the name the controller used" do
+      event = create(:event)
+      checks = authz_checks { caller_class.new.authorize!(event, to: :transactions?) }
+
+      expect(authz_checked?(checks, :transactions?, event)).to be(true)
+      expect(authz_checked?(checks, :transactions?, Event)).to be(true)
+    end
+
+    it "doesn't mistake one rule for another, or one record for another" do
+      event = create(:event)
+      checks = authz_checks { caller_class.new.authorize!(event, to: :show?) }
+
+      expect(authz_checked?(checks, :update?, event)).to be(false)
+      expect(authz_checked?(checks, :no_such_rule?, event)).to be(false)
+      expect(authz_checked?(checks, :show?, create(:event))).to be(false)
+    end
+
+    it "finds a rule Pundit checked" do
+      event = create(:event)
+      checks = authz_checks { Pundit.authorize(create(:user, :make_admin), event, :show?) }
+
+      expect(authz_checked?(checks, :show?, event)).to be(true)
+      expect(authz_checked?(checks, :update?, event)).to be(false)
+    end
+  end
+
   describe "GET /api/v4/organizations/:id with an admin:read token" do
     role_matrix(
       interface: :v4,
