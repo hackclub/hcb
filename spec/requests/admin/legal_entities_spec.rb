@@ -143,6 +143,19 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       expect(sent.reload.legal_entity).to eq(managed)
     end
 
+    it "shows the validation error instead of raising when the payment can't be saved" do
+      allow_any_instance_of(Payment).to receive(:save!) do |payment|
+        payment.errors.add(:base, "Payment is invalid")
+        raise ActiveRecord::RecordInvalid, payment
+      end
+
+      post move_payment_admin_legal_entity_path(managed.hashid), params: { payment_id: sent.hashid, destination_legal_entity_id: replacement.hashid }
+
+      expect(response).to redirect_to(legal_entity_path(managed))
+      expect(flash[:error]).to eq("Payment is invalid")
+      expect(sent.reload.legal_entity).to eq(managed)
+    end
+
     it "refuses a destination paying someone else" do
       other = create(:legal_entity, :person, managing_event: event)
       create(:payee, event:, legal_entity: other, email: "someone@example.com")

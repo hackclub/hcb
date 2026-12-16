@@ -89,6 +89,8 @@ module Admin
       end
 
       redirect_to legal_entity_path(@legal_entity), flash: { success: "Moved the payment for \"#{payment.purpose}\" to #{destination.name}." }
+    rescue ActiveRecord::RecordInvalid => e
+      redirect_to legal_entity_path(@legal_entity), flash: { error: e.record.errors.full_messages.to_sentence }
     end
 
     private
