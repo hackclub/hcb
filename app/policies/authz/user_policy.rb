@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+class Authz::UserPolicy < Authz::ApplicationPolicy
+  def show? = staff?(:read) || own_account?
+
+  def edit? = staff?(:read) || own_account?
+  alias_rule :edit_address?, :edit_payout?, :edit_tax?, :edit_featurepreviews?, :edit_security?,
+             :edit_notifications?, :edit_integrations?, to: :edit?
+
+  # In v4 the pretend override also needs the token's admin read scope.
+  def edit_admin? = staff?(:read) || (own_account? && pundit_user.admin_override_pretend?)
+  alias_rule :toggle_pretend_is_not_admin?, to: :edit_admin?
+
+  def update? = staff?(:write) || own_account?
+  alias_rule :generate_totp?, :enable_totp?, :disable_totp?, :disable_backup_codes?, :delete_profile_picture?,
+             :reset_billing_address?, :start_sms_auth_verification?, :complete_sms_auth_verification?,
+             :receipt_report?, :enable_feature?, :disable_feature?, :logout_session?, :logout_all?, to: :update?
+
+  def generate_backup_codes? = own_account?
+  alias_rule :activate_backup_codes?, to: :generate_backup_codes?
+
+  def admin_details? = staff?(:read)
+  alias_rule :audit_log?, :admin_details_ach_transfers?, :admin_details_check_deposits?, :admin_details_disbursements?,
+             :admin_details_emails?, :admin_details_emburse_cards?, :admin_details_increase_checks?,
+             :admin_details_invoices?, :admin_details_lob_checks?, :admin_details_missing_receipts?,
+             :admin_details_payments?, :admin_details_reimbursement_reports?, :admin_details_stripe_cards?,
+             :admin_details_stripe_transactions?, to: :admin_details?
+
+  def impersonate? = staff?(:write)
+  alias_rule :suppress_card_locking?, :clear_card_locking_suppression?, to: :impersonate?
+
+  private
+
+  def own_account? = user.present? && record == user
+
+end

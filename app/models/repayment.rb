@@ -9,27 +9,33 @@
 # Table name: repayments
 #
 #  id                      :bigint           not null, primary key
+#  amount_cents            :integer
+#  previous_categories     :jsonb            not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
 #  created_by_id           :bigint
 #  disbursement_id         :bigint
+#  ledger_item_id          :bigint
 #  repaying_ledger_item_id :bigint
 #
 # Indexes
 #
 #  index_repayments_on_created_by_id            (created_by_id)
 #  index_repayments_on_disbursement_id          (disbursement_id) UNIQUE
+#  index_repayments_on_ledger_item_id           (ledger_item_id)
 #  index_repayments_on_repaying_ledger_item_id  (repaying_ledger_item_id) UNIQUE
 #
 # Foreign Keys
 #
 #  fk_rails_...  (created_by_id => users.id)
 #  fk_rails_...  (disbursement_id => disbursements.id)
+#  fk_rails_...  (ledger_item_id => ledger_items.id)
 #  fk_rails_...  (repaying_ledger_item_id => ledger_items.id)
 #
 # Check Constraints
 #
 #  repayments_disbursement_or_repaying_ledger_item  (num_nonnulls(disbursement_id, repaying_ledger_item_id) = 1)
+#  repayments_positive_amount                       (amount_cents > 0)
 #
 class Repayment < ApplicationRecord
   # Repayments used to be categorized as this. Now a repayment takes the
@@ -58,6 +64,7 @@ class Repayment < ApplicationRecord
   validates :disbursement_id, uniqueness: true, allow_nil: true
   validates :repaying_ledger_item, uniqueness: { message: "has already been marked as a repayment" }, allow_nil: true
   validates :allocations, presence: true
+  validate :repays_one_transaction, on: :create
   validate :funded_by_a_disbursement_or_a_ledger_item
   validate :disbursement_is_a_repayment
   validate :ledger_items_are_unique
@@ -94,7 +101,7 @@ class Repayment < ApplicationRecord
   def self.repaying_ledger_items(event, user = nil)
     transfers = Disbursement.where(transfer_type: ["transfer", "payment"], source_subledger_id: nil, destination_subledger_id: nil, aasm_state: "deposited")
                             .where.not(source_event_id: event.id)
-    if user.nil? || !DisbursementPolicy.new(user, Disbursement.new(destination_event: event)).repay?
+    if user.nil? || !Authz.for(user).allowed_to?(:repay?, Disbursement.new(destination_event: event))
       transfers = transfers.none
     elsif !user.admin?
       transfers = transfers.where(source_event_id: user.manageable_events.select(:id))
@@ -207,6 +214,12 @@ class Repayment < ApplicationRecord
   # The disbursement checks that the allocations add up to its amount.
   def disbursement_is_a_repayment
     errors.add(:disbursement, "must be a repayment") unless disbursement.nil? || disbursement.transfer_type_repayment?
+  end
+
+  # A repayment's own columns hold its one allocation, ahead of
+  # repayment_allocations going away.
+  def repays_one_transaction
+    errors.add(:allocations, "must repay one transaction") if allocations.reject(&:marked_for_destruction?).size > 1
   end
 
   def ledger_items_are_unique

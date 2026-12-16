@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2615,14 +2615,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
   end
 
   create_table "repayments", force: :cascade do |t|
+    t.integer "amount_cents"
     t.datetime "created_at", null: false
     t.bigint "created_by_id"
     t.bigint "disbursement_id"
+    t.bigint "ledger_item_id"
+    t.jsonb "previous_categories", default: {}, null: false
     t.bigint "repaying_ledger_item_id"
     t.datetime "updated_at", null: false
     t.index ["created_by_id"], name: "index_repayments_on_created_by_id"
     t.index ["disbursement_id"], name: "index_repayments_on_disbursement_id", unique: true
+    t.index ["ledger_item_id"], name: "index_repayments_on_ledger_item_id"
     t.index ["repaying_ledger_item_id"], name: "index_repayments_on_repaying_ledger_item_id", unique: true
+    t.check_constraint "amount_cents > 0", name: "repayments_positive_amount"
     t.check_constraint "num_nonnulls(disbursement_id, repaying_ledger_item_id) = 1", name: "repayments_disbursement_or_repaying_ledger_item"
   end
 
@@ -3412,6 +3417,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_210000) do
   add_foreign_key "repayment_allocations", "ledger_items"
   add_foreign_key "repayment_allocations", "repayments"
   add_foreign_key "repayments", "disbursements"
+  add_foreign_key "repayments", "ledger_items"
   add_foreign_key "repayments", "ledger_items", column: "repaying_ledger_item_id"
   add_foreign_key "repayments", "users", column: "created_by_id"
   add_foreign_key "sponsors", "events"

@@ -58,7 +58,7 @@ class UsersController < ApplicationController
   end
 
   def impersonate
-    authorize current_user
+    authorize! current_user
 
     user = User.find(params[:id])
 
@@ -80,7 +80,7 @@ class UsersController < ApplicationController
   end
 
   def toggle_pretend_is_not_admin
-    authorize current_user
+    authorize! current_user
     current_user.update(pretend_is_not_admin: !current_user.pretend_is_not_admin)
     redirect_to params[:return_to] || root_path, flash: { info: "You're an admin again. Behave." }
   end
@@ -114,7 +114,7 @@ class UsersController < ApplicationController
 
   def logout_all
     user = User.friendly.find(params[:id])
-    authorize user
+    authorize! user
     sign_out_of_all_sessions(user)
     redirect_back_or_to security_user_path(user), flash: { success: "Success" }
   end
@@ -122,7 +122,7 @@ class UsersController < ApplicationController
   def logout_session
     begin
       session = User::Session.find(params[:id])
-      authorize session.user
+      authorize! session.user
 
       session.update(signed_out_at: Time.now, expiration_at: Time.now)
       flash[:success] = "Logged out of session!"
@@ -139,7 +139,7 @@ class UsersController < ApplicationController
 
   def make_oauth_authorization_eternal
     token = ApiToken.find(params[:id])
-    authorize token, :make_eternal?
+    authorize! token, to: :make_eternal?
 
     if token.update(expires_in: nil)
       flash[:success] = "Authorization made eternal."
@@ -157,17 +157,17 @@ class UsersController < ApplicationController
 
   def edit
     set_onboarding
-    authorize @user
+    authorize! @user
   end
 
   def edit_address
     @states = ISO3166::Country.new("US").subdivisions.values.map { |s| [s.translations["en"], s.code] }
     redirect_to edit_user_path(@user) unless @user.stripe_cardholder
-    authorize @user
+    authorize! @user
   end
 
   def reset_billing_address
-    authorize @user
+    authorize! @user
 
     begin
       @user.stripe_cardholder&.reset_billing_address_to_default!
@@ -180,17 +180,17 @@ class UsersController < ApplicationController
   end
 
   def edit_payout
-    authorize @user
+    authorize! @user
   end
 
   def edit_tax
-    authorize @user
+    authorize! @user
 
     @completed_tax_form = @legal_entity.latest_completed_tax_form
   end
 
   def edit_featurepreviews
-    authorize @user
+    authorize! @user
   end
 
   def edit_security
@@ -221,26 +221,26 @@ class UsersController < ApplicationController
                         .order(created_at: :desc)
                         .load
 
-    authorize @user
+    authorize! @user
   end
 
   def edit_notifications
-    authorize @user
+    authorize! @user
   end
 
   def edit_integrations
-    authorize @user
+    authorize! @user
   end
 
   def generate_totp
-    authorize @user
+    authorize! @user
     @user.totp&.mark_expired!
     @user.unverified_totp&.destroy!
     @totp = @user.create_unverified_totp
   end
 
   def enable_totp
-    authorize @user
+    authorize! @user
     @totp = @user.unverified_totp
     if @totp.may_mark_verified? && @totp.verify(params[:code], drift_behind: 15, after: @user.totp&.last_used_at)
       @user.totp&.mark_expired!
@@ -253,30 +253,30 @@ class UsersController < ApplicationController
   end
 
   def disable_totp
-    authorize @user
+    authorize! @user
     @user.totp&.mark_expired!
     redirect_to security_user_path(@user)
   end
 
   def generate_backup_codes
-    authorize @user
+    authorize! @user
     @previewed_backup_codes = @user.generate_backup_codes!
   end
 
   def activate_backup_codes
-    authorize @user
+    authorize! @user
     @user.activate_backup_codes!
     redirect_back_or_to security_user_path(@user)
   end
 
   def disable_backup_codes
-    authorize @user
+    authorize! @user
     @user.disable_backup_codes!
     redirect_back_or_to security_user_path(@user)
   end
 
   def edit_admin
-    authorize @user
+    authorize! @user
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
     @limit_boosts = @limit&.boosts&.last(10)&.reverse || []
@@ -288,66 +288,66 @@ class UsersController < ApplicationController
   end
 
   def audit_log
-    authorize @user
+    authorize! @user
   end
 
   def admin_details
-    authorize @user
+    authorize! @user
 
     @permissions_overview = User::PermissionsOverview.new(user: @user)
     @applications = @user.applications.not_archived
   end
 
   def admin_details_ach_transfers
-    authorize @user
+    authorize! @user
 
     @ach_transfers = @user.ach_transfers.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_check_deposits
-    authorize @user
+    authorize! @user
 
     @check_deposits = @user.check_deposits.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_disbursements
-    authorize @user
+    authorize! @user
 
     @disbursements = @user.disbursements.order(created_at: :desc).includes([:destination_event]).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_emails
-    authorize @user
+    authorize! @user
 
     @messages = @user.messages.order(sent_at: :desc, id: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_emburse_cards
-    authorize @user
+    authorize! @user
 
     @emburse_cards = @user.emburse_cards.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_increase_checks
-    authorize @user
+    authorize! @user
 
     @increase_checks = @user.increase_checks.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_invoices
-    authorize @user
+    authorize! @user
 
     @invoices = @user.invoices.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_lob_checks
-    authorize @user
+    authorize! @user
 
     @lob_checks = @user.checks.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_missing_receipts
-    authorize @user
+    authorize! @user
 
     # What the ledger row renders (see ledger/_item and MyController#inbox)
     @items = @user.card_charges_missing_receipt
@@ -357,7 +357,7 @@ class UsersController < ApplicationController
   end
 
   def admin_details_payments
-    authorize @user
+    authorize! @user
 
     @payments = @user.payments_received
                      .order(created_at: :desc)
@@ -366,7 +366,7 @@ class UsersController < ApplicationController
   end
 
   def admin_details_reimbursement_reports
-    authorize @user
+    authorize! @user
 
     @reimbursement_reports = @user.reimbursement_reports
                                   .order(created_at: :desc)
@@ -375,13 +375,13 @@ class UsersController < ApplicationController
   end
 
   def admin_details_stripe_cards
-    authorize @user
+    authorize! @user
 
     @stripe_cards = @user.stripe_cards.order(created_at: :desc).page(params[:page] || 1).per(safe_per(10))
   end
 
   def admin_details_stripe_transactions
-    authorize @user
+    authorize! @user
 
     # A cardholder's charges span every organization they hold a card for, so
     # this is one of the few queries that legitimately crosses ledgers. The
@@ -394,7 +394,7 @@ class UsersController < ApplicationController
   end
 
   def suppress_card_locking
-    authorize @user
+    authorize! @user
 
     hours = params.fetch(:hours, 24).to_i.clamp(1, 720)
     @user.update!(card_locking_suppressed_until: hours.hours.from_now)
@@ -406,7 +406,7 @@ class UsersController < ApplicationController
   # Ends a suppression early. The job re-evaluates the lock, so a cardholder
   # whose receipts are still overdue is locked again straight away.
   def clear_card_locking_suppression
-    authorize @user
+    authorize! @user
 
     @user.update!(card_locking_suppressed_until: nil)
     User::UpdateCardLockingJob.perform_later(user: @user)
@@ -418,7 +418,7 @@ class UsersController < ApplicationController
     return_to = params[:return_to]
     @states = ISO3166::Country.new("US").subdivisions.values.map { |s| [s.translations["en"], s.code] }
     @user = User.friendly.find(params[:id])
-    authorize @user
+    authorize! @user
 
     @user.assign_attributes(user_params)
 
@@ -543,7 +543,7 @@ class UsersController < ApplicationController
 
   def delete_profile_picture
     @user = User.friendly.find(params[:user_id])
-    authorize @user
+    authorize! @user
 
     @user.profile_picture.purge_later
 
@@ -552,7 +552,7 @@ class UsersController < ApplicationController
   end
 
   def start_sms_auth_verification
-    authorize current_user
+    authorize! current_user
     svc = UserService::EnrollSmsAuth.new(current_user)
     svc.start_verification
     # flash[:info] = "Verifying phone number"
@@ -563,7 +563,7 @@ class UsersController < ApplicationController
   end
 
   def complete_sms_auth_verification
-    authorize current_user
+    authorize! current_user
     params.require(:code)
     svc = UserService::EnrollSmsAuth.new(current_user)
     svc.complete_verification(params[:code])

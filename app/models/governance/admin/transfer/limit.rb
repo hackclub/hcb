@@ -49,10 +49,25 @@ module Governance
         validates :user, uniqueness: true
         validate :user_is_admin, on: :create
 
+        # A transfer may have several approved attempts by the same user if its
+        # amount was increased after approval. Each records the full amount
+        # approved at that time, so only count the largest one per transfer.
+        # Only attempts inside the window count. If a transfer was first
+        # approved before the window and increased inside it, the full
+        # increased amount counts here, even though `Decision` only checked
+        # the increase against the limit.
+        #
         # Includes the parts of approvals that boosts covered. The usual limit
         # had to be used up before a boost was, so this only matters if the
         # usual limit is raised again within the window.
-        monetize def used_amount_cents = approval_attempts.approved.where(created_at: self.class.current_window).sum(:attempted_amount_cents)
+        monetize def used_amount_cents
+          approval_attempts.approved
+                           .where(created_at: self.class.current_window)
+                           .group(:transfer_type, :transfer_id)
+                           .maximum(:attempted_amount_cents)
+                           .values
+                           .sum
+        end
 
         # Never negative, even if the usual limit was lowered after it was used.
         monetize def usual_remaining_amount_cents = [amount_cents - used_amount_cents, 0].max

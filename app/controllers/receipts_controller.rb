@@ -12,7 +12,7 @@ class ReceiptsController < ApplicationController
   def destroy
     @receiptable = @receipt.receiptable
     @hcb_code = @receipt.hcb_code
-    authorize @receipt
+    authorize! @receipt
 
     success = @receipt.destroy
     ReceiptService::MatchLog.record!(receipt: @receipt, kind: "receipt_deleted", user: current_user) if success && @receiptable.nil?
@@ -42,8 +42,8 @@ class ReceiptsController < ApplicationController
 
     @receipt = Receipt.find(params[:receipt_id])
 
-    authorize @receipt
-    authorize @receiptable, policy_class: ReceiptablePolicy
+    authorize! @receipt
+    authorize! @receiptable, with: Authz::ReceiptablePolicy
 
     @receipt.update!(receiptable: @receiptable)
     ReceiptService::MatchLog.record!(receipt: @receipt, kind: "manually_linked", ledger_item: @receiptable, user: current_user) if @receiptable.is_a?(Ledger::Item)
@@ -71,7 +71,7 @@ class ReceiptsController < ApplicationController
   end
 
   def link_modal
-    authorize @receiptable, policy_class: ReceiptablePolicy
+    authorize! @receiptable, with: Authz::ReceiptablePolicy
 
     @receipts = Receipt.in_receipt_bin.with_attached_file.where(user: current_user).order(created_at: :desc)
     @show_link = params[:show_link]
@@ -105,7 +105,7 @@ class ReceiptsController < ApplicationController
 
     begin
       if @receiptable
-        authorize @receiptable, :upload?, policy_class: ReceiptablePolicy
+        authorize! @receiptable, to: :upload?, with: Authz::ReceiptablePolicy
       end
     rescue Authz::NotAuthorized
       raise unless @hcb_code && HcbCode.find_signed(params[:s], purpose: :receipt_upload) == @hcb_code
@@ -203,7 +203,7 @@ class ReceiptsController < ApplicationController
   end
 
   def reverse
-    authorize @receipt
+    authorize! @receipt
     @receiptable = @receipt.receiptable
     @hcb_code = @receipt.hcb_code
 
@@ -280,7 +280,7 @@ class ReceiptsController < ApplicationController
   # (https://github.com/hackclub/hcb/issues/14106).
   RECEIPTABLE_TYPE_MAP = [CanonicalTransaction, Transaction, StripeAuthorization,
                           EmburseTransaction, Reimbursement::Expense, Reimbursement::Expense::Mileage,
-                          Reimbursement::Expense::Fee, Api::Models::CardCharge, Ledger::Item, Payment,
+                          Reimbursement::Expense::Fee, Ledger::Item, Payment,
                           Payroll::Invoice].index_by(&:to_s).freeze
 
   def find_receiptable

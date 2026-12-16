@@ -165,4 +165,20 @@ RSpec.describe Api::V4::TransactionsController do
       end
     end
   end
+
+  describe "an unknown transaction id" do
+    it "answers 404 on update" do
+      patch :update, params: { event_id: event.public_id, id: "txn_unknown", memo: "New memo", format: :json }
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body["error"]).to eq("resource_not_found")
+    end
+
+    it "answers 404 on memo_suggestions" do
+      get :memo_suggestions, params: { event_id: event.public_id, id: "txn_unknown", format: :json }
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body["error"]).to eq("resource_not_found")
+    end
+  end
 end

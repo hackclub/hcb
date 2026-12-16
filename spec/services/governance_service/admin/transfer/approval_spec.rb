@@ -89,4 +89,72 @@ RSpec.describe GovernanceService::Admin::Transfer::Approval do
       expect(approve(1_000_000_00)).to eq(false)
     end
   end
+
+  describe "when a transfer's amount is increased after approval" do
+    let!(:limit) { create(:governance_admin_transfer_limit, amount_cents: 1_000_00) }
+    let(:admin) { limit.user }
+    let(:transfer) do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      create(:wire, event: create(:event, :with_positive_balance))
+    end
+
+    def approve(amount_cents)
+      described_class.new(transfer:, amount_cents:, user: admin).ensure_may_approve!
+    end
+
+    def attempts
+      transfer.approval_attempts.order(:created_at)
+    end
+
+    it "re-approves without using more of the limit when the amount doesn't increase" do
+      approve(400_00)
+      approve(400_00)
+      approve(300_00)
+
+      expect(attempts.map(&:result)).to eq(%w[approved redundantly_approved redundantly_approved])
+      expect(limit.reload.used_amount_cents).to eq(400_00)
+    end
+
+    it "checks only the increase against the remaining limit when the amount goes up" do
+      approve(400_00)
+      approve(900_00)
+
+      expect(attempts.map(&:result)).to eq(%w[approved approved])
+      expect(limit.reload.used_amount_cents).to eq(900_00)
+    end
+
+    it "denies an increase that exceeds the remaining limit" do
+      approve(400_00)
+
+      expect { approve(1_100_00) }.to raise_error(Governance::Admin::Transfer::ApprovalAttempt::DeniedError)
+      expect(attempts.last).to be_denied
+      expect(limit.reload.used_amount_cents).to eq(400_00)
+    end
+
+    it "counts the full amount as used when the earlier approval is outside the window" do
+      travel_to(2.days.ago) { approve(400_00) }
+
+      # Only the $500 increase is checked against the limit...
+      approve(900_00)
+
+      # ...but only the newer attempt is in the window, so all of it counts.
+      expect(attempts.map(&:result)).to eq(%w[approved approved])
+      expect(limit.reload.used_amount_cents).to eq(900_00)
+    end
+
+    it "uses boosts only for the part of the increase the usual limit can't cover" do
+      approve(900_00)
+      sooner = limit.grant_boost(amount_cents: 300_00, duration_in_hours: 24, reason: "One-off grant")
+      later = limit.grant_boost(amount_cents: 500_00, duration_in_hours: 72, reason: "One-off grant")
+
+      # $400 more: $100 fits in the usual limit, and the $300 boost covers the rest
+      approve(1_300_00)
+
+      expect(attempts.map(&:result)).to eq(%w[approved approved])
+      boosts = limit.reload.boosts
+      expect(boosts.find { it.amount_cents == sooner.amount_cents }.expires_at).to be <= Time.current
+      expect(boosts).to include(later)
+    end
+  end
 end
