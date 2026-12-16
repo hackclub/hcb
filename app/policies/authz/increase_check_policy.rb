@@ -9,6 +9,7 @@ class Authz::IncreaseCheckPolicy < Authz::ApplicationPolicy
 
   private
 
-  def can_transfer? = allowed_to?(:create_transfer?, record.event)
+  # Without an org (it was deleted) nobody can. Pundit refused here too.
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end
