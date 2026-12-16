@@ -14,7 +14,7 @@
     <%# On phones, three to a row (or all four), so five wrap 3 + 2 rather than leave one on its own %>
     <div class="flex flex-wrap justify-center gap-y-3 sm:gap-x-4">
       <% others.each do |way| %>
-        <button type="button" class="group <%= others.size == 4 ? "w-1/4" : "w-1/3" %> sm:w-20 flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer font-sans text-xs <%= quiet %>" data-modal="ways_to_give" data-way="<%= way[:key] %>">
+        <button type="button" class="group <%= others.size == 4 ? "w-1/4" : "w-1/3" %> sm:w-20 flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer font-sans text-xs <%= quiet %>" data-modal="ways_to_give" data-panel="ways_to_give_panel_<%= way[:key] %>">
           <span class="inline-flex items-center justify-center w-12 h-12 rounded-full transition-transform group-hover:scale-110 <%= way[:tint] %>"><%= inline_icon way[:icon], size: 28 %></span>
           <%= way[:label] %>
         </button>
@@ -23,14 +23,20 @@
   </div>
 
   <%# Opened by its own controller for `?ways_to_give=true`, not `open:`, which would leave it out of the page Back restores %>
-  <%= modal "Other ways to give", id: "ways_to_give", size: :wide, data: { controller: "ways-to-give", ways_to_give_open_value: params[:ways_to_give].present?, action: "modal:open->ways-to-give#open" } do %>
+  <%# The panels are stacked in one grid cell and only made `invisible`, so the modal stays as tall as the tallest and the tabs don't move when switching %>
+  <% data = {
+       controller: "tabs ways-to-give", action: "modal:open->ways-to-give#open",
+       tabs_default_tab_value: "ways_to_give_panel_#{others.first[:key]}", tabs_hidden_class: "invisible",
+       ways_to_give_open_value: params[:ways_to_give].present?,
+     } %>
+  <%= modal "Other ways to give", id: "ways_to_give", size: :wide, data: do %>
     <div class="sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
       <div class="flex sm:flex-col gap-0.5 sm:gap-1 mb-3 sm:mb-0" role="tablist" aria-label="Ways to give" data-ways-to-give-target="tablist">
         <% others.each_with_index do |way, i| %>
           <button type="button" role="tab" id="ways_to_give_tab_<%= way[:key] %>" aria-controls="ways_to_give_panel_<%= way[:key] %>" aria-selected="<%= i.zero? %>" tabindex="<%= i.zero? ? 0 : -1 %>"
                   class="group flex-1 min-w-0 sm:flex-none flex flex-col sm:flex-row items-center gap-1 sm:gap-3 px-0.5 py-2 sm:p-2 rounded-lg border-0 bg-transparent cursor-pointer font-sans font-bold text-[11px] leading-tight break-words sm:text-base sm:text-left <%= quiet %> aria-selected:!bg-white aria-selected:text-black aria-selected:shadow-border-sm dark:aria-selected:!bg-darkless dark:aria-selected:text-white"
                   style="--way: <%= way[:hex] %>"
-                  data-ways-to-give-target="tab" data-way="<%= way[:key] %>" data-action="ways-to-give#select keydown->ways-to-give#move">
+                  data-tabs-target="btn" data-action="tabs#select keydown->tabs#move">
             <span class="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-full <%= way[:tint] %> group-aria-selected:bg-[color:var(--way)] group-aria-selected:text-white"><%= inline_icon way[:icon], size: 22 %></span>
             <%= way[:label] %>
           </button>
@@ -38,12 +44,11 @@
       </div>
 
       <div>
-        <%# The panels share one grid cell, so the modal stays as tall as the tallest and the tabs don't move when switching %>
         <div class="grid">
           <% others.each_with_index do |way, i| %>
             <%= tag.div role: "tabpanel", id: "ways_to_give_panel_#{way[:key]}", aria: { labelledby: "ways_to_give_tab_#{way[:key]}" },
                         class: ["col-start-1 row-start-1 bg-white dark:bg-darkless rounded-lg shadow-border-sm p-5", { invisible: !i.zero? }],
-                        data: { ways_to_give_target: "panel", way: way[:key] } do %>
+                        data: { tabs_target: "tab" } do %>
               <h3 class="mt-0 mb-2 p-0 border-none text-xl font-bold"><%= way[:title] %></h3>
               <p class="m-0 text-slate dark:text-smoke/80 leading-relaxed"><%= way[:body] %></p>
 

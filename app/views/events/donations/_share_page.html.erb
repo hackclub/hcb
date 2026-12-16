@@ -109,7 +109,7 @@
     </div>
     <% if show_pdf %>
       <div data-tabs-target="tab" id="pdf">
-        <%= render "events/donations/ways_to_give_pdf" %>
+        <%= render "events/donations/ways_to_give_pdf", event: @event %>
       </div>
     <% end %>
   </div>

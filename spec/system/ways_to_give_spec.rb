@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Other ways to give", type: :system do
+  let(:event) { create(:event, donation_page_enabled: true) }
+
+  before { Flipper.enable(:ways_to_give_2026_12_16, event) }
+
+  describe "the modal on the donation page" do
+    let(:selected_tab) { "#ways_to_give [role=tab][aria-selected=true]" }
+
+    it "opens on the tab of the button pressed, and moves between tabs from the keyboard" do
+      visit start_donation_donations_path(event)
+
+      click_on "DAF & matching"
+
+      expect(page).to have_css("dialog#ways_to_give[open]")
+      expect(page).to have_css(selected_tab, text: "DAF & matching", count: 1)
+      # The other panels keep their space, but aren't shown
+      expect(page).to have_css("#ways_to_give [role=tabpanel]", count: 1)
+      expect(page).to have_css("#ways_to_give_panel_daf", text: "Donor-advised funds and employer matching")
+
+      find(selected_tab).send_keys(:end)
+      expect(page).to have_css(selected_tab, text: "Stock & others", count: 1)
+      expect(page).to have_css("#ways_to_give_panel_arranged", text: "Stock, crypto, and others")
+      expect(evaluate_script("document.activeElement.id")).to eq("ways_to_give_tab_arranged")
+
+      find(selected_tab).send_keys(:down)
+      expect(page).to have_css(selected_tab, text: "Check", count: 1)
+      find(selected_tab).send_keys(:up)
+      expect(page).to have_css(selected_tab, text: "Stock & others", count: 1)
+      find(selected_tab).send_keys(:home)
+      expect(page).to have_css(selected_tab, text: "Check", count: 1)
+
+      # The button for another way opens it on that one, not the one it was left on
+      find("#ways_to_give [data-modal-close]").click
+      expect(page).to have_no_css("dialog#ways_to_give[open]")
+      click_on "Invoice"
+      expect(page).to have_css(selected_tab, text: "Invoice", count: 1)
+      expect(page).to have_css("#ways_to_give_panel_invoice")
+    end
+
+    it "opens from a link, and still opens after leaving and coming back" do
+      visit start_donation_donations_path(event, ways_to_give: true)
+
+      expect(page).to have_css("dialog#ways_to_give[open]")
+      # Without the param, so a refresh doesn't open it again
+      expect(page).to have_current_path(start_donation_donations_path(event))
+
+      find("#ways_to_give [data-modal-close]").click
+      expect(page).to have_no_css("dialog#ways_to_give[open]")
+      execute_script("Turbo.visit(#{auth_users_path.to_json})")
+      expect(page).to have_current_path(auth_users_path)
+
+      go_back
+      expect(page).to have_current_path(start_donation_donations_path(event))
+      expect(page).to have_no_css("dialog#ways_to_give[open]")
+      click_on "Bank transfer"
+      expect(page).to have_css("dialog#ways_to_give[open]")
+      expect(page).to have_css(selected_tab, text: "Bank transfer", count: 1)
+
+      refresh
+      expect(page).to have_button("Bank transfer")
+      expect(page).to have_no_css("dialog#ways_to_give[open]")
+    end
+  end
+
+  describe "the Share modal" do
+    let(:manager) { create(:user) }
+
+    before do
+      create(:organizer_position, event:, user: manager, role: :manager, first_time: false)
+      sign_in(manager)
+    end
+
+    it "shows one tab at a time, starting over on the link each time it opens" do
+      visit event_donation_overview_path(event)
+      find("button[data-modal=share_donation_page]").click
+
+      within "#share_donation_page" do
+        expect(page).to have_css("button.active", text: "Link", count: 1)
+        expect(page).to have_no_link("Download PDF")
+
+        click_on "PDF"
+        expect(page).to have_css("button.active", text: "PDF", count: 1)
+        expect(page).to have_link("Download PDF")
+
+        find("[data-modal-close]").click
+      end
+
+      expect(page).to have_no_css("dialog#share_donation_page[open]")
+      find("button[data-modal=share_donation_page]").click
+
+      within "#share_donation_page" do
+        expect(page).to have_css("button.active", count: 1)
+        expect(page).to have_css("button.active", text: "Link")
+        expect(page).to have_no_link("Download PDF")
+      end
+    end
+  end
+end

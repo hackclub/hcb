@@ -123,7 +123,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event, ways_to_give: true)
 
       expect(dialog["data-ways-to-give-open-value"]).to eq("true")
-      expect(dialog["data-controller"]).to eq("ways-to-give")
+      expect(dialog["data-controller"]).to eq("tabs ways-to-give")
       expect(dialog["data-turbo-temporary"]).to be_nil
     end
 
@@ -131,30 +131,6 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(dialog["data-ways-to-give-open-value"]).to eq("false")
-    end
-  end
-
-  describe "GET /donations/start/:event_name/ways_to_give" do
-    it "opens the other ways to give on the donation page" do
-      get ways_to_give_donations_path(event)
-
-      expect(response).to redirect_to(start_donation_donations_path(event, ways_to_give: true))
-    end
-
-    it "is not found when the donation page is disabled" do
-      event.update!(donation_page_enabled: false)
-
-      get ways_to_give_donations_path(event)
-
-      expect(response).to have_http_status(:not_found)
-    end
-
-    it "is not found when the ways_to_give_2026_12_16 flag is off" do
-      Flipper.disable(:ways_to_give_2026_12_16)
-
-      get ways_to_give_donations_path(event)
-
-      expect(response).to have_http_status(:not_found)
     end
   end
 
@@ -178,6 +154,9 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.headers["Cache-Control"]).to include("no-store")
       expect(pdf_html.last).to include("111122223333")
       expect(pdf_html.last).to include("121145349")
+      # The account holder is as the account number page gives it; checks are made out to The Hack Foundation alone.
+      expect(pdf_html.last).to include("#{ERB::Util.html_escape(event.name)} C/O Hack Club")
+      expect(Nokogiri::HTML5(pdf_html.last).css(".field").map { |field| field.text.squish }).to include("Pay to the order of The Hack Foundation")
       expect(response.headers["Content-Disposition"]).to include('filename="CONFIDENTIAL Ways to Give to ')
     end
 

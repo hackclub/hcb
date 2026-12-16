@@ -115,7 +115,7 @@ module DonationsHelper
       if bank_details
         bank_transfer[:body] = "Send an ACH transfer or wire to this account. Include the reference so the donation goes to #{event.name}."
         bank_transfer[:details] = {
-          "Account holder" => "The Hack Foundation",
+          "Account holder" => "#{event.name} C/O Hack Club",
           "Bank"           => "Column N.A.",
           "Routing number" => event.routing_number,
           "Account number" => event.account_number,

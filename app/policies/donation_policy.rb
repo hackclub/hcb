@@ -17,10 +17,6 @@ class DonationPolicy < ApplicationPolicy
     record.event.donation_page_available?
   end
 
-  def ways_to_give?
-    start_donation?
-  end
-
   def make_donation?
     record.event.donation_page_available? && !record.event.demo_mode?
   end

@@ -160,7 +160,7 @@ class DocumentsController < ApplicationController
   def ways_to_give
     authorize @event, policy_class: DocumentPolicy
 
-    @show_bank_details = @event.account_number.present? && policy(@event).account_number?
+    @show_bank_details = DocumentPolicy.new(current_user, @event).ways_to_give_bank_details?
 
     response.headers["Cache-Control"] = "no-store"
 

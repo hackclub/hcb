@@ -1,9 +1,10 @@
 import { Controller } from '@hotwired/stimulus'
 import { openModal } from '../modal'
 
-// The tabs in the "Other ways to give" modal on the donation page.
+// The "Other ways to give" modal on the donation page. Its tabs are the `tabs`
+// controller's; this opens the modal, and on the right one.
 export default class extends Controller {
-  static targets = ['tablist', 'tab', 'panel']
+  static targets = ['tablist']
   static values = { open: Boolean }
 
   // Tabs sit in a row on phones and a column from Tailwind's `sm` up
@@ -38,47 +39,10 @@ export default class extends Controller {
     )
   }
 
-  // `modal:open` carries the button that opened it (app/javascript/modal.js)
+  // `modal:open` carries the button that opened it (app/javascript/modal.js),
+  // which names the panel to open on
   open({ detail }) {
-    this.show(detail?.trigger?.dataset.way)
-  }
-
-  select({ currentTarget }) {
-    this.show(currentTarget.dataset.way)
-  }
-
-  // Either pair of arrows, whichever way the tabs are laid out
-  move(event) {
-    const tabs = this.tabTargets
-    const from = tabs.indexOf(event.currentTarget)
-    const to = {
-      ArrowDown: from + 1,
-      ArrowRight: from + 1,
-      ArrowUp: from - 1,
-      ArrowLeft: from - 1,
-      Home: 0,
-      End: -1,
-    }[event.key]
-    if (to === undefined) return
-
-    event.preventDefault()
-    const next = tabs.at(to % tabs.length)
-    this.show(next.dataset.way)
-    next.focus()
-  }
-
-  show(way) {
-    if (!this.tabTargets.some(tab => tab.dataset.way === way)) return
-
-    this.tabTargets.forEach(tab => {
-      const selected = tab.dataset.way === way
-      tab.setAttribute('aria-selected', selected)
-      tab.tabIndex = selected ? 0 : -1
-    })
-    // `invisible`, not `hidden`: the panels share a grid cell, so the modal
-    // stays as tall as the tallest one
-    this.panelTargets.forEach(panel => {
-      panel.classList.toggle('invisible', panel.dataset.way !== way)
-    })
+    const panel = detail?.trigger?.dataset.panel
+    if (panel) this.element.dataset.tabsDefaultTabValue = panel
   }
 }

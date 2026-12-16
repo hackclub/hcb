@@ -53,6 +53,11 @@ class DocumentPolicy < ApplicationPolicy
       (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?)
   end
 
+  # The PDF only shows the organization's bank details to people who can already see them in the app.
+  def ways_to_give_bank_details?
+    ways_to_give? && record.account_number.present? && EventPolicy.new(user, record).account_number?
+  end
+
   def toggle_archive?
     user.admin?
   end
