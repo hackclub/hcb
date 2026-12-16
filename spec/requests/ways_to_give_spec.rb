@@ -84,15 +84,16 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response.body).to include("Donor-advised funds and employer matching")
       expect(response.body).not_to include("workplace giving")
-      expect(response.body).to include("Give to The Hack Foundation")
+      expect(response.body).to include("Give to The Hack Foundation (EIN 81-2908499)")
       expect(response.body).to include("Through platforms such as:")
       expect(response.body).to include("Fidelity Charitable")
       expect(response.body).to include("CyberGrants")
       expect(response.body).to include("Additional comments")
       expect(response.body).to include("(##{event.id})")
-      expect(response.body).to include("81-2908499")
-      expect(response.body).to include("Please email the HCB Operations team")
-      expect(response.body).to include('<a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>')
+      expect(response.body).to include('Please email the HCB Operations team (<a href="mailto:hcb@hackclub.com">hcb@hackclub.com</a>) so they know to expect it.')
+      # In the text, not in boxes of their own
+      details = Nokogiri::HTML5(response.body).css("#ways_to_give_panel_daf dt").map(&:text)
+      expect(details).to eq(["Recipient", "Additional comments"])
     end
   end
 
@@ -100,7 +101,7 @@ RSpec.describe "Ways to give", type: :request do
     it "copies each one from a button a keyboard can reach" do
       get start_donation_donations_path(event)
 
-      copy = Nokogiri::HTML5(response.body).at_css("button[data-controller='clipboard'][data-clipboard-text-value='81-2908499']")
+      copy = Nokogiri::HTML5(response.body).at_css("button[data-controller='clipboard'][data-clipboard-text-value='The Hack Foundation']")
       expect(copy).to be_present
       expect(copy["data-action"]).to eq("clipboard#copy")
       expect(copy.at_css("[data-clipboard-target='label']").text).to eq("Copy")
@@ -111,6 +112,7 @@ RSpec.describe "Ways to give", type: :request do
       get start_donation_donations_path(event)
 
       expect(response.body).not_to include('data-clipboard-text-value="hcb@hackclub.com"')
+      expect(response.body).not_to include('data-clipboard-text-value="81-2908499"')
     end
   end
 
@@ -378,7 +380,7 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.body).not_to include("This account number can also send money")
     end
 
-    it "downloads the PDF, and says how to share one with bank details" do
+    it "downloads the PDF, and says to share one with bank details only with people you trust" do
       allow_any_instance_of(Event).to receive(:column_account_number).and_return(account_number(deposit_only: true))
 
       get event_donation_overview_path(event)
@@ -386,8 +388,7 @@ RSpec.describe "Ways to give", type: :request do
       link = Nokogiri::HTML5(response.body).at_css("a[href='#{event_ways_to_give_path(event, format: :pdf)}'][download]")
       expect(link).to be_present
       expect(link["target"]).to be_nil
-      expect(response.body).to include('is named "CONFIDENTIAL"')
-      expect(response.body).to include("don't post it publicly").or include("don&#39;t post it publicly")
+      expect(response.body).to include("send it to people you trust")
       expect(response.body).not_to include("every way to give")
     end
 

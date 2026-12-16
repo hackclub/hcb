@@ -58,19 +58,15 @@
                     <div class="flex-1 min-w-48 rounded-lg bg-snow dark:bg-dark px-3 py-2">
                       <dt class="muted text-xs"><%= label %></dt>
                       <dd class="m-0 font-bold">
-                        <% if value == DonationsHelper::HCB_EMAIL %>
-                          <%= mail_to value %>
-                        <% else %>
-                          <%# A real button, so it can be reached and pressed from the keyboard, and says so once it's copied %>
-                          <button type="button" class="w-full mt-0.5 flex items-start justify-between gap-2 rounded bg-transparent border-0 p-0 cursor-pointer font-sans font-bold text-base text-left text-inherit"
-                                  data-controller="clipboard" data-clipboard-text-value="<%= value %>" data-clipboard-confirm-text-value="Copied!" data-action="clipboard#copy">
-                            <span><%= value %></span>
-                            <span class="shrink-0 inline-flex items-center gap-1 mt-0.5 text-xs font-normal muted">
-                              <%= inline_icon "copy", size: 16 %>
-                              <span class="inline-block w-12" data-clipboard-target="label" aria-live="polite">Copy</span>
-                            </span>
-                          </button>
-                        <% end %>
+                        <%# A real button, so it can be reached and pressed from the keyboard, and says so once it's copied %>
+                        <button type="button" class="w-full mt-0.5 flex items-start justify-between gap-2 rounded bg-transparent border-0 p-0 cursor-pointer font-sans font-bold text-base text-left text-inherit"
+                                data-controller="clipboard" data-clipboard-text-value="<%= value %>" data-clipboard-confirm-text-value="Copied!" data-action="clipboard#copy">
+                          <span><%= value %></span>
+                          <span class="shrink-0 inline-flex items-center gap-1 mt-0.5 text-xs font-normal muted">
+                            <%= inline_icon "copy", size: 16 %>
+                            <span class="inline-block w-12" data-clipboard-target="label" aria-live="polite">Copy</span>
+                          </span>
+                        </button>
                       </dd>
                     </div>
                   <% end %>

@@ -99,7 +99,7 @@
               <% way[:details].each do |label, value| %>
                 <div class="field">
                   <span><%= label %></span>
-                  <strong class="<%= "mono" if value.to_s.match?(/\A[\d\s-]+\z/) %>"><%= value == DonationsHelper::HCB_EMAIL ? mail_to(value) : value %></strong>
+                  <strong class="<%= "mono" if value.to_s.match?(/\A[\d\s-]+\z/) %>"><%= value %></strong>
                 </div>
               <% end %>
             </div>

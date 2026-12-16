@@ -152,8 +152,8 @@ module DonationsHelper
       key: :daf, icon: "purse", tint: "bg-orange/10 text-orange", hex: "#ff8c37",
       label: "DAF & matching",
       title: "Donor-advised funds and employer matching",
-      body: "Give to The Hack Foundation, with #{event.name} in any additional comments. Please email the HCB Operations team so they know to expect it.",
-      details: { "Recipient" => "The Hack Foundation", "EIN" => EIN, "Additional comments" => reference, "Email" => HCB_EMAIL },
+      body: safe_join(["Give to The Hack Foundation (EIN #{EIN}), with #{event.name} in any additional comments. Please email the HCB Operations team (", mail_to(HCB_EMAIL), ") so they know to expect it."]),
+      details: { "Recipient" => "The Hack Foundation", "Additional comments" => reference },
       items_label: "Through platforms such as", items: GIVING_PLATFORMS,
       help: { label: "More about employer matching", url: "https://help.hcb.hackclub.com/en/articles/15409997-how-does-corporate-donation-matching-work" },
     }

@@ -17,6 +17,9 @@ RSpec.describe "Other ways to give", type: :system do
 
       expect(page).to have_css("dialog#ways_to_give[open]")
       expect(page).to have_css(selected_tab, text: "DAF & matching", count: 1)
+      boxes = evaluate_script("[...document.querySelectorAll('#ways_to_give [role=tab]')].map(tab => { const { top, bottom } = tab.getBoundingClientRect(); return [top, bottom, getComputedStyle(tab).opacity] })")
+      expect(boxes).to all(satisfy { |top, bottom, opacity| bottom - top >= 36 && opacity == "1" })
+      expect(boxes.each_cons(2)).to all(satisfy { |(_, bottom), (top, _)| top >= bottom })
       # The other panels keep their space, but aren't shown
       expect(page).to have_css("#ways_to_give [role=tabpanel]", count: 1)
       expect(page).to have_css("#ways_to_give_panel_daf", text: "Donor-advised funds and employer matching")
