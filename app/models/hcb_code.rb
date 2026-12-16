@@ -691,11 +691,7 @@ class HcbCode < ApplicationRecord
   end
 
   # A transaction's comments live on its ledger item (#14105); a code without
-  # one keeps its own. Write new comments to `commentable.comments`.
-  def commentable
-    ledger_item || self
-  end
-
+  # one keeps its own.
   def all_comments
     ledger_item ? ledger_item.all_comments : super
   end

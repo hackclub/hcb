@@ -376,7 +376,7 @@ RSpec.describe HcbCode, type: :model do
 
         it "shares comments with the Payment" do
           hcb_code = wire.local_hcb_code
-          hcb_code_comment = create(:comment, commentable: hcb_code.commentable, user:)
+          hcb_code_comment = create(:comment, commentable: hcb_code.ledger_item || hcb_code, user:)
           payment_comment = create(:comment, commentable: payment, user:)
 
           expect(hcb_code.shared_commentable?).to be true
@@ -391,16 +391,6 @@ RSpec.describe HcbCode, type: :model do
           expect(hcb_code.shared_commentable?).to be false
           expect(hcb_code.shared_commentable).to be_nil
         end
-      end
-    end
-
-    describe "#commentable" do
-      it "is the ledger item when the code has one, and the code itself otherwise" do
-        with_item = create(:hcb_code, ledger_item: create(:ledger_item))
-        without_item = create(:hcb_code)
-
-        expect(with_item.commentable).to eq(with_item.ledger_item)
-        expect(without_item.commentable).to eq(without_item)
       end
     end
 

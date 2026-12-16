@@ -122,7 +122,7 @@ class CommentsController < ApplicationController
     @commentable = klass.find(id)
 
     # A transaction's comments live on its ledger item (#14105)
-    @commentable = @commentable.commentable if @commentable.is_a?(HcbCode)
+    @commentable = @commentable.ledger_item || @commentable if @commentable.is_a?(HcbCode)
 
     # On a transfer between two organizations, the form can share the comment
     # with the other side, which puts it on the transfer itself.
