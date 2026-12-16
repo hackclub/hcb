@@ -130,8 +130,7 @@ RSpec.describe Authz::Membership do
   describe "caching" do
     let(:user) { create(:user) }
 
-    # This file has no spec type, so rspec-rails doesn't reset Current. Reset it
-    # before each example too, or answers left by an earlier example show up here.
+    # Each example starts and ends with an empty Current.
     before { Current.reset }
     after { Current.reset }
 
@@ -163,10 +162,6 @@ RSpec.describe Authz::Membership do
     end
 
     def position_for(user, event, role) = create(:organizer_position, event:, user:, role:)
-
-    # As another process, the console or a bulk update would: no callbacks, so
-    # nothing tells this thread's cache.
-    def remove_behind_the_cache(position) = position.update_column(:deleted_at, Time.current)
 
     it "also keeps a no, so a denied check costs one lookup" do
       expect(described_class.role_at_least?(user, child, :member)).to be(false)
@@ -259,14 +254,13 @@ RSpec.describe Authz::Membership do
     end
 
     it "looks again for everyone once any position changes, as one user's change can't keep another's stale" do
-      position = position_for(user, child, :manager)
+      position_for(user, child, :manager)
       colleague = position_for(create(:user), child, :manager).user
       expect(described_class.role_at_least?(user, child, :manager)).to be(true)
 
-      remove_behind_the_cache(position)
       colleague.organizer_positions.sole.update!(role: :member)
 
-      expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+      expect(organizer_position_queries { described_class.role_at_least?(user, child, :manager) }).to be > 0
     end
 
     it "looks again once a removed position is recovered" do
@@ -297,32 +291,35 @@ RSpec.describe Authz::Membership do
     # Each request and each job runs inside the executor, which starts with
     # an empty Current. Nothing here may outlive it.
     it "starts empty for the next request or job" do
-      position = position_for(user, child, :manager)
+      position_for(user, child, :manager)
       expect(described_class.role_at_least?(user, child, :manager)).to be(true)
-      remove_behind_the_cache(position)
 
-      expect(Rails.application.executor.wrap { described_class.role_at_least?(user, child, :manager) }).to be(false)
+      queries = organizer_position_queries do
+        expect(Rails.application.executor.wrap { described_class.role_at_least?(user, child, :manager) }).to be(true)
+      end
+      expect(queries).to be > 0
     end
 
     it "is forgotten when Current resets" do
-      position = position_for(user, child, :manager)
+      position_for(user, child, :manager)
       expect(described_class.role_at_least?(user, child, :manager)).to be(true)
-      remove_behind_the_cache(position)
 
       Current.reset
-      expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+      expect(organizer_position_queries { described_class.role_at_least?(user, child, :manager) }).to be > 0
     end
 
     it "isn't shared with another thread" do
-      position = position_for(user, child, :manager)
+      position_for(user, child, :manager)
       expect(described_class.role_at_least?(user, child, :manager)).to be(true)
-      remove_behind_the_cache(position)
 
       # The other thread reads through this example's transaction.
-      elsewhere = Thread.new do
-        ActiveRecord::Base.connection_pool.with_connection { described_class.role_at_least?(user, child, :manager) }
-      end.value
-      expect(elsewhere).to be(false)
+      queries = organizer_position_queries do
+        elsewhere = Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection { described_class.role_at_least?(user, child, :manager) }
+        end.value
+        expect(elsewhere).to be(true)
+      end
+      expect(queries).to be > 0
     end
 
     describe "staff, who are never answered from the cache" do
@@ -412,20 +409,8 @@ RSpec.describe Authz::Membership do
       end
     end
 
-    describe "what it doesn't notice (the answer stays until the request ends)" do
-      # The examples that use remove_behind_the_cache rely on this.
-      it "is a position changed without callbacks" do
-        position = position_for(user, child, :manager)
-        expect(described_class.role_at_least?(user, child, :manager)).to be(true)
-
-        remove_behind_the_cache(position)
-        expect(described_class.role_at_least?(user, child, :manager)).to be(true)
-      end
-    end
-
-    describe "gaps still to close" do
-      it "looks again once an org further up the tree moves",
-         pending: "only OrganizerPosition saves clear the cache and the key holds just the org's own parent_id, so a manager of a former ancestor keeps the role for the rest of the request" do
+    describe "when the org tree moves or a transaction rolls back" do
+      it "looks again once an org further up the tree moves" do
         position_for(user, parent, :manager)
         expect(described_class.role_at_least?(user, grandchild, :manager)).to be(true)
 
@@ -433,8 +418,7 @@ RSpec.describe Authz::Membership do
         expect(described_class.role_at_least?(user, grandchild, :manager)).to be(false)
       end
 
-      it "looks again once another copy of the org is moved",
-         pending: "the key reads parent_id from the instance in hand, so a copy loaded before the move still finds the old answer" do
+      it "looks again once another copy of the org is moved" do
         position_for(user, parent, :manager)
         expect(described_class.role_at_least?(user, child, :manager)).to be(true)
 
@@ -442,8 +426,7 @@ RSpec.describe Authz::Membership do
         expect(described_class.role_at_least?(user, child, :manager)).to be(false)
       end
 
-      it "looks again once a new position is rolled back",
-         pending: "the cache is cleared on save but not on rollback, so a yes cached inside a failed transaction outlives the position" do
+      it "looks again once a new position is rolled back" do
         expect(described_class.role_at_least?(user, child, :manager)).to be(false)
 
         ActiveRecord::Base.transaction(requires_new: true) do
@@ -453,6 +436,43 @@ RSpec.describe Authz::Membership do
         end
 
         expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+      end
+
+      it "looks again once a position's new role is rolled back" do
+        position = position_for(user, child, :member)
+
+        ActiveRecord::Base.transaction(requires_new: true) do
+          position.update!(role: :manager)
+          expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+          raise ActiveRecord::Rollback
+        end
+
+        expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+      end
+
+      it "looks again once a position's removal is rolled back" do
+        position = position_for(user, child, :member)
+
+        ActiveRecord::Base.transaction(requires_new: true) do
+          position.destroy!
+          expect(described_class.role_at_least?(user, child, :member)).to be(false)
+          raise ActiveRecord::Rollback
+        end
+
+        expect(described_class.role_at_least?(user, child, :member)).to be(true)
+      end
+
+      it "looks again once an org's move is rolled back" do
+        position_for(user, parent, :manager)
+        grandchild
+
+        ActiveRecord::Base.transaction(requires_new: true) do
+          child.update!(parent: nil)
+          expect(described_class.role_at_least?(user, grandchild, :manager)).to be(false)
+          raise ActiveRecord::Rollback
+        end
+
+        expect(described_class.role_at_least?(user, grandchild, :manager)).to be(true)
       end
     end
   end
