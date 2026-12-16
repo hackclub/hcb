@@ -21,8 +21,9 @@ sti_parent_lookup = lambda do |record, namespace: nil, strict_namespace: false, 
 end
 
 # Every lookup stays in Authz, whoever calls it (controllers, policies,
-# channels, ActionPolicy.lookup), so it never finds a class outside Authz. A namespace inside Authz is kept, and strict, so
-# it doesn't fall back to a broader policy. Wrap any probe added here too.
+# channels, ActionPolicy.lookup), so it never finds a class outside Authz. A
+# namespace inside Authz is kept, and strict, so it doesn't fall back to a
+# broader policy. Wrap any probe added here too.
 in_authz = lambda do |probe|
   lambda do |record, namespace: nil, **options|
     namespace = Authz unless namespace.is_a?(Module) && (namespace == Authz || namespace.name&.start_with?("Authz::"))
