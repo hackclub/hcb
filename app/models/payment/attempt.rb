@@ -102,8 +102,12 @@ class Payment
         transitions from: [:pending, :sent, :successful], to: :failed
         after do |reason: nil|
           payment.mark_returned! if payment.may_mark_returned?
-          Payment::AttemptMailer.with(attempt: self, reason:).failed_creator.deliver_later
-          Payment::AttemptMailer.with(attempt: self, reason:).failed_payee.deliver_later
+
+          # Wait for everything to finish first
+          ActiveRecord.after_all_transactions_commit do
+            Payment::AttemptMailer.with(attempt: self, reason:).failed_creator.deliver_later
+            Payment::AttemptMailer.with(attempt: self, reason:).failed_payee.deliver_later
+          end
         end
       end
 

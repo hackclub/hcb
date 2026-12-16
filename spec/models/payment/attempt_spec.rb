@@ -204,6 +204,29 @@ RSpec.describe Payment::Attempt, type: :model do
         expect(attempt).to be_failed
         expect(attempt.payment.reload).to be_sent
       end
+
+      context "inside a caller's transaction" do
+        before { allow(Payment::AttemptMailer).to receive(:with).and_call_original }
+
+        it "emails nobody when the transaction rolls back" do
+          expect {
+            ActiveRecord::Base.transaction do
+              attempt.mark_failed!(reason: "Account closed")
+              raise ActiveRecord::Rollback
+            end
+          }.not_to have_enqueued_mail(Payment::AttemptMailer)
+
+          expect(attempt.reload).to be_sent
+        end
+
+        it "emails the creator and the payee once the transaction commits" do
+          expect {
+            ActiveRecord::Base.transaction do
+              expect { attempt.mark_failed!(reason: "Account closed") }.not_to have_enqueued_mail(Payment::AttemptMailer)
+            end
+          }.to have_enqueued_mail(Payment::AttemptMailer, :failed_creator).and have_enqueued_mail(Payment::AttemptMailer, :failed_payee)
+        end
+      end
     end
   end
 
