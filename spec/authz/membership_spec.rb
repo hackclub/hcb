@@ -130,6 +130,11 @@ RSpec.describe Authz::Membership do
   describe "caching" do
     let(:user) { create(:user) }
 
+    # This file has no spec type, so rspec-rails doesn't reset Current. Reset it
+    # before each example too, or answers left by an earlier example show up here.
+    before { Current.reset }
+    after { Current.reset }
+
     def organizer_position_queries(&block)
       count = 0
       counter = lambda do |*, payload|
@@ -155,6 +160,300 @@ RSpec.describe Authz::Membership do
 
       position.destroy!
       expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+    end
+
+    def position_for(user, event, role) = create(:organizer_position, event:, user:, role:)
+
+    # As another process, the console or a bulk update would: no callbacks, so
+    # nothing tells this thread's cache.
+    def remove_behind_the_cache(position) = position.update_column(:deleted_at, Time.current)
+
+    it "also keeps a no, so a denied check costs one lookup" do
+      expect(described_class.role_at_least?(user, child, :member)).to be(false)
+
+      expect(organizer_position_queries { described_class.role_at_least?(user, child, :member) }).to eq(0)
+    end
+
+    it "keeps each user's answer apart" do
+      position_for(user, child, :manager)
+      stranger = create(:user)
+
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+      expect(described_class::ROLES.map { described_class.role_at_least?(stranger, child, it) }).to all(be(false))
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+    end
+
+    it "keeps each org's answer apart, siblings and unrelated orgs alike" do
+      position_for(user, child, :manager)
+      sibling = create(:event, parent:)
+
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+      [sibling, parent, other].each do |event|
+        expect(described_class::ROLES.map { described_class.role_at_least?(user, event, it) }).to all(be(false))
+      end
+    end
+
+    it "keeps each role's answer apart, whichever is asked first" do
+      position_for(user, child, :member)
+
+      expect(described_class::ROLES.map { described_class.role_at_least?(user, child, it) }).to eq([true, true, false])
+      expect(described_class::ROLES.reverse.map { described_class.role_at_least?(user, child, it) }).to eq([false, true, true])
+
+      Current.reset
+      expect(described_class::ROLES.reverse.map { described_class.role_at_least?(user, child, it) }).to eq([false, true, true])
+    end
+
+    it "answers a role given as a symbol and as a string from the same entry" do
+      position_for(user, child, :member)
+      expect(described_class.role_at_least?(user, child, :member)).to be(true)
+
+      expect(organizer_position_queries { described_class.role_at_least?(user, child, "member") }).to eq(0)
+      expect(Current.role_at_least_cache.size).to eq(1)
+    end
+
+    it "never keeps an answer for a signed-out viewer or a record with no org" do
+      described_class.role_at_least?(nil, child, :reader)
+      described_class.role_at_least?(user, nil, :reader)
+
+      expect(Current.role_at_least_cache).to be_blank
+    end
+
+    it "looks again once a position is created, having first said no" do
+      expect(described_class.role_at_least?(user, child, :reader)).to be(false)
+
+      position_for(user, child, :reader)
+      expect(described_class.role_at_least?(user, child, :reader)).to be(true)
+    end
+
+    # Before the commit, not after it: the rest of the transaction acts on the answer.
+    it "looks again inside the transaction that changes a position" do
+      expect(described_class.role_at_least?(user, child, :member)).to be(false)
+
+      ActiveRecord::Base.transaction(requires_new: true) do
+        position = position_for(user, child, :member)
+        expect(described_class.role_at_least?(user, child, :member)).to be(true)
+
+        position.destroy!
+        expect(described_class.role_at_least?(user, child, :member)).to be(false)
+      end
+    end
+
+    it "looks again once an org above is deleted, taking its positions with it" do
+      position_for(user, parent, :manager)
+      expect(described_class.role_at_least?(user, grandchild, :manager)).to be(true)
+
+      parent.destroy!
+      expect(described_class.role_at_least?(user, grandchild, :manager)).to be(false)
+    end
+
+    it "looks again below an org whose position changed, not only on that org" do
+      position = position_for(user, parent, :manager)
+      expect(described_class.role_at_least?(user, grandchild, :manager)).to be(true)
+
+      position.update!(role: :member)
+      expect(described_class.role_at_least?(user, grandchild, :manager)).to be(false)
+      expect(described_class.role_at_least?(user, grandchild, :reader)).to be(true)
+
+      position.destroy!
+      expect(described_class.role_at_least?(user, grandchild, :reader)).to be(false)
+    end
+
+    it "looks again for everyone once any position changes, as one user's change can't keep another's stale" do
+      position = position_for(user, child, :manager)
+      colleague = position_for(create(:user), child, :manager).user
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+
+      remove_behind_the_cache(position)
+      colleague.organizer_positions.sole.update!(role: :member)
+
+      expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+    end
+
+    it "looks again once a removed position is recovered" do
+      position = position_for(user, child, :member)
+      position.destroy!
+      expect(described_class.role_at_least?(user, child, :member)).to be(false)
+
+      position.recover
+      expect(described_class.role_at_least?(user, child, :member)).to be(true)
+    end
+
+    it "looks again once the org's own parent changes" do
+      position_for(user, parent, :manager)
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+
+      child.update!(parent: nil)
+      expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+    end
+
+    it "takes an org loaded without its parent_id" do
+      position_for(user, parent, :manager)
+      slim = Event.select(:id).find(child.id)
+
+      expect(described_class.role_at_least?(user, slim, :manager)).to be(true)
+      expect(described_class.role_at_least?(create(:user), slim, :reader)).to be(false)
+    end
+
+    # Each request and each job runs inside the executor, which starts with
+    # an empty Current. Nothing here may outlive it.
+    it "starts empty for the next request or job" do
+      position = position_for(user, child, :manager)
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+      remove_behind_the_cache(position)
+
+      expect(Rails.application.executor.wrap { described_class.role_at_least?(user, child, :manager) }).to be(false)
+    end
+
+    it "is forgotten when Current resets" do
+      position = position_for(user, child, :manager)
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+      remove_behind_the_cache(position)
+
+      Current.reset
+      expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+    end
+
+    it "isn't shared with another thread" do
+      position = position_for(user, child, :manager)
+      expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+      remove_behind_the_cache(position)
+
+      # The other thread reads through this example's transaction.
+      elsewhere = Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection { described_class.role_at_least?(user, child, :manager) }
+      end.value
+      expect(elsewhere).to be(false)
+    end
+
+    describe "staff, who are never answered from the cache" do
+      it "gives an admin every role, then nothing once they stop being one" do
+        admin = create(:user, :make_admin)
+        expect(OrganizerPosition.role_at_least?(admin, child, :manager)).to be(true)
+
+        admin.update!(access_level: :user)
+        expect(OrganizerPosition.role_at_least?(admin, child, :manager)).to be(false)
+      end
+
+      it "gives a user every role once they become an admin, whatever was answered before" do
+        expect(OrganizerPosition.role_at_least?(user, child, :manager)).to be(false)
+
+        user.update!(access_level: :admin)
+        expect(OrganizerPosition.role_at_least?(user, child, :manager)).to be(true)
+        expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+      end
+
+      it "follows an admin's pretending, back and forth" do
+        admin = create(:user, :make_admin)
+        expect(OrganizerPosition.role_at_least?(admin, child, :manager)).to be(true)
+
+        admin.update!(pretend_is_not_admin: true)
+        expect(OrganizerPosition.role_at_least?(admin, child, :manager)).to be(false)
+
+        admin.update!(pretend_is_not_admin: false)
+        expect(OrganizerPosition.role_at_least?(admin, child, :manager)).to be(true)
+      end
+
+      it "decides the v4 admin shortcut by each token's scopes, whichever token asked first" do
+        admin = create(:user, :make_admin)
+        with_scope = ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: "admin:write"))
+        without_scope = ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: ""))
+
+        expect(OrganizerPosition.role_at_least?(without_scope, child, :manager)).to be(false)
+        expect(OrganizerPosition.role_at_least?(with_scope, child, :manager)).to be(true)
+        expect(OrganizerPosition.role_at_least?(without_scope, child, :manager)).to be(false)
+      end
+    end
+
+    describe "through a converted policy" do
+      let(:recipient) { create(:payment_recipient, event: child) }
+
+      def allowed?(rule = :show?, as: user) = Pundit.policy(as, recipient).public_send(rule)
+
+      it "answers the Authz policy and OrganizerPosition.role_at_least? from one entry" do
+        position_for(user, child, :member)
+        expect(OrganizerPosition.role_at_least?(user, child, :member)).to be(true)
+
+        expect(organizer_position_queries { expect(allowed?).to be(true) }).to eq(0)
+        expect(organizer_position_queries { expect(Authz::PaymentRecipientPolicy.new(recipient, user:).apply(:destroy?)).to be(true) }).to eq(0)
+      end
+
+      it "follows a position through being added, lowered and removed" do
+        expect(allowed?).to be(false)
+
+        position = position_for(user, child, :member)
+        expect(allowed?).to be(true)
+
+        position.update!(role: :reader)
+        expect(allowed?).to be(false)
+
+        position.update!(role: :manager)
+        expect(allowed?(:destroy?)).to be(true)
+
+        position.destroy!
+        expect(allowed?(:destroy?)).to be(false)
+      end
+
+      it "doesn't hand one user's yes to the next user checked" do
+        position_for(user, child, :manager)
+
+        expect(allowed?).to be(true)
+        expect(allowed?(as: create(:user))).to be(false)
+        expect(allowed?(as: nil)).to be(false)
+      end
+
+      it "gives a v4 admin token its shortcut only with admin:write, whichever token asked first" do
+        admin = create(:user, :make_admin)
+        with_scope = ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: "admin:write"))
+        without_scope = ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: "admin:read"))
+
+        expect(allowed?(as: without_scope)).to be(false)
+        expect(allowed?(as: with_scope)).to be(true)
+        expect(allowed?(as: without_scope)).to be(false)
+      end
+    end
+
+    describe "what it doesn't notice (the answer stays until the request ends)" do
+      # The examples that use remove_behind_the_cache rely on this.
+      it "is a position changed without callbacks" do
+        position = position_for(user, child, :manager)
+        expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+
+        remove_behind_the_cache(position)
+        expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+      end
+    end
+
+    describe "gaps still to close" do
+      it "looks again once an org further up the tree moves",
+         pending: "only OrganizerPosition saves clear the cache and the key holds just the org's own parent_id, so a manager of a former ancestor keeps the role for the rest of the request" do
+        position_for(user, parent, :manager)
+        expect(described_class.role_at_least?(user, grandchild, :manager)).to be(true)
+
+        child.update!(parent: nil)
+        expect(described_class.role_at_least?(user, grandchild, :manager)).to be(false)
+      end
+
+      it "looks again once another copy of the org is moved",
+         pending: "the key reads parent_id from the instance in hand, so a copy loaded before the move still finds the old answer" do
+        position_for(user, parent, :manager)
+        expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+
+        Event.find(child.id).update!(parent: nil)
+        expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+      end
+
+      it "looks again once a new position is rolled back",
+         pending: "the cache is cleared on save but not on rollback, so a yes cached inside a failed transaction outlives the position" do
+        expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+
+        ActiveRecord::Base.transaction(requires_new: true) do
+          position_for(user, child, :manager)
+          expect(described_class.role_at_least?(user, child, :manager)).to be(true)
+          raise ActiveRecord::Rollback
+        end
+
+        expect(described_class.role_at_least?(user, child, :manager)).to be(false)
+      end
     end
   end
 end
