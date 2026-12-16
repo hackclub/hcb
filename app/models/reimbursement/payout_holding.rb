@@ -140,7 +140,12 @@ module Reimbursement
       reverse!
       true
     rescue => e
-      Rails.error.report(e, context: { reimbursement_payout_holding_id: id })
+      
+      # Raise error if not fully reversed and engr need to complete reversal
+      half_reversed = reload.reversed?
+      Rails.error.report(e, severity: half_reversed ? :error : :warning, context: { reimbursement_payout_holding_id: id, half_reversed: })
+      note_half_reversal(e) if half_reversed
+
       false
     end
 
@@ -193,6 +198,23 @@ module Reimbursement
     end
 
     private
+
+    def note_half_reversal(error)
+      unreversed = expense_payouts.reload.reject(&:reversed?)
+      remaining = []
+      remaining << "#{unreversed.size} of #{expense_payouts.size} expense payouts still need reversing" if unreversed.any?
+      remaining << "the report still needs marking as reversed" unless report.reload.reversed?
+
+      Rails.error.handle do
+        report.comments.create!(
+          user: User.system_user,
+          admin_only: true,
+          content: "⚠️ Cancelling this report automatically stopped partway (#{error.class}: #{error.message.truncate(200)}). " \
+                   "The payout holding was reversed, but #{remaining.to_sentence}. " \
+                   "This won't be retried, and the Reverse button no longer works here, so it needs finishing by hand."
+        )
+      end
+    end
 
     def set_and_create_hcb_code
       self.update_column(:hcb_code, "HCB-#{::TransactionGroupingEngine::Calculate::HcbCode::PAYOUT_HOLDING_CODE}-#{id}")
