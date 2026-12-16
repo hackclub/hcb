@@ -89,6 +89,50 @@ RSpec.describe AuthzEquivalence, type: :policy do
     expect(authz_equivalence_differences(legacy, current, persona: :reader, setup: expecting, surfaces: [:web])).to be_empty
   end
 
+  describe ".same?" do
+    it "matches a raise with Pundit where Authz denies, as both refuse" do
+      expect(described_class.same?("raises NoMethodError", :deny)).to be(true)
+    end
+
+    it "doesn't match a raise where the other side allows, or a new raise" do
+      expect(described_class.same?("raises NoMethodError", :allow)).to be(false)
+      expect(described_class.same?(:deny, "raises NoMethodError")).to be(false)
+    end
+  end
+
+  it "asks every persona on each named org" do
+    current = facade_for do
+      define_method(:show?) { reader? }
+      define_method(:update?) { manager? && !record.demo_mode? }
+      define_method(:membership_event) { record }
+    end
+    orgs = AuthzEquivalence::Setup.new(
+      records: setup.records,
+      org: { "live" => -> { authz_org }, "demo" => -> { authz_org(demo_mode: true) } }
+    )
+
+    expect(authz_equivalence_differences(legacy, current, persona: :manager, setup: orgs, surfaces: [:web]).map(&:record).uniq).to eq(["demo: the org"])
+  end
+
+  it "only compares the rules callers ask about a record, when the setup names them" do
+    current = facade_for do
+      define_method(:show?) { reader? }
+      define_method(:update?) { member? }
+      define_method(:membership_event) { record }
+    end
+    asked = AuthzEquivalence::Setup.new(records: setup.records, asks: { "the org" => %i[show?] })
+
+    expect(authz_equivalence_differences(legacy, current, persona: :member, setup: asked, surfaces: [:web])).to be_empty
+    expect { authz_equivalence_differences(legacy, current, persona: :member, setup: AuthzEquivalence::Setup.new(records: setup.records, asks: { "the ogr" => %i[show?] })) }
+      .to raise_error(ArgumentError, /the ogr/)
+  end
+
+  it "finds the v3 API's Pundit versions too" do
+    v3 = stub_const("PunditLegacy::Api::EquivalenceFakePolicy", Class.new(Api::ApplicationPolicy))
+
+    expect(described_class.legacy_classes).to include(v3)
+  end
+
   it "flags a rule that no persona is allowed, or that nobody is denied" do
     legacy.define_method(:nobody?) { false }
     legacy.define_method(:everybody?) { true }
@@ -122,6 +166,21 @@ RSpec.describe AuthzEquivalence, type: :policy do
 
     # A member sees their own org either way; another org's shows the leak.
     expect(differences(current, :member).map(&:rule)).to eq([:resolve])
+  end
+
+  it "matches a Pundit scope that raised with an Authz one that lets nothing through" do
+    legacy::Scope.class_eval { def resolve = user.admin? ? scope : scope.none }
+    current = facade_for do
+      define_method(:show?) { reader? }
+      define_method(:update?) { manager? }
+      define_method(:membership_event) { record }
+    end
+
+    current.authz_class.scope_for(:active_record_relation) { |relation| relation.none }
+    expect(differences(current, :signed_out)).to be_empty
+
+    current.authz_class.scope_for(:active_record_relation) { |relation| user ? relation.none : relation }
+    expect(differences(current, :signed_out).map(&:rule)).to eq([:resolve])
   end
 
   it "asks on every surface by default, and says which one differs" do
