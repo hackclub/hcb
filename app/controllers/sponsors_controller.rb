@@ -2,6 +2,9 @@
 
 class SponsorsController < ApplicationController
   include SetEvent
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :index
 
   before_action :set_sponsor, only: [:show, :edit, :update, :destroy]
   before_action :set_event, only: [:event_index]

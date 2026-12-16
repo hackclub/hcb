@@ -1,0 +1,137 @@
+<% title "#{@user.name}: admin details" %>
+
+<%= turbo_frame_tag :admin_details do %>
+  <div class="flex flex-col gap-4">
+    <%= turbo_frame_tag :admin_details_missing_receipts, src: admin_details_missing_receipts_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's missing receipts…</p>
+    <% end %>
+
+    <section class="admin-detail-section flex flex-col gap-2">
+      <h3 class="eyebrow m-0">Organizations</h3>
+      <% if @user.events.present? %>
+        <div class="table-container">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th class="text-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% @user.events.each do |event| %>
+                  <tr>
+                    <td><%= link_to event.name, event_path(event), data: { turbo_frame: "_top" } %></td>
+                    <td class="text-right"><%= render_money(event.balance_v2_cents) %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      <% else %>
+        <p class="admin-detail-empty">No organizations</p>
+      <% end %>
+    </section>
+
+    <% if @user.email_updates.any? %>
+      <section class="admin-detail-section flex flex-col gap-2">
+        <h3 class="eyebrow m-0">Email updates</h3>
+        <div class="table-container">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>From</th>
+                  <th>To</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% @user.email_updates.confirmed.order(created_at: :desc).each do |update| %>
+                  <tr>
+                    <td><%= format_datetime update.created_at %></td>
+                    <td><%= render_audit_log_value("Email", update.original, color: "primary") %></td>
+                    <td><%= render_audit_log_value("Email", update.replacement, color: "success") %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_stripe_cards, src: admin_details_stripe_cards_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's stripe cards…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_stripe_transactions, src: admin_details_stripe_transactions_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's stripe transactions…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_emburse_cards, src: admin_details_emburse_cards_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's emburse cards…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_invoices, src: admin_details_invoices_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's invoices…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_reimbursement_reports, src: admin_details_reimbursement_reports_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's reimbursement reports…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_check_deposits, src: admin_details_check_deposits_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's check deposits…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_increase_checks, src: admin_details_increase_checks_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's increase checks…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_lob_checks, src: admin_details_lob_checks_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's lob checks…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_ach_transfers, src: admin_details_ach_transfers_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's ACH transfers…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_disbursements, src: admin_details_disbursements_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading user's disbursements…</p>
+    <% end %>
+
+    <%= turbo_frame_tag :admin_details_payments, src: admin_details_payments_user_path(@user), loading: :lazy do %>
+      <p class="muted m0">Loading payments sent to user…</p>
+    <% end %>
+
+    <section class="admin-detail-section flex flex-col gap-2">
+      <h3 class="eyebrow m-0">Applications</h3>
+      <% if @applications.any? %>
+        <div class="table-container">
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% @applications.each do |application| %>
+                  <tr>
+                    <td><%= link_to application.name, submission_application_path(application), data: { turbo_frame: "_top" } %></td>
+                    <td><%= admin_status_badge(application.aasm_state) %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      <% else %>
+        <p class="admin-detail-empty">No applications</p>
+      <% end %>
+    </section>
+  </div>
+<% end %>

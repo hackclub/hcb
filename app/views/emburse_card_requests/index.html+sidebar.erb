@@ -1,0 +1,37 @@
+<% title "Emburse card requests" %>
+
+<% content_for(:admin_actions) do %>
+  <%= link_to export_emburse_card_requests_path, class: "btn" do %>
+    <%= inline_icon "download" %>
+    Export pending requests for Selenium
+  <% end %>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>Creator</th>
+      <th>Name on card</th>
+      <th>Organization</th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @emburse_card_requests.each do |emburse_card_request| %>
+      <tr class="<%= "shade-yellow" if emburse_card_request.under_review? %>">
+        <td><%= emburse_card_request.creator.email %> <span class="muted">#<%= emburse_card_request.creator.id %></span></td>
+        <td><%= emburse_card_request.full_name %></td>
+        <td><%= link_to emburse_card_request.event&.name, emburse_card_request.event %></td>
+        <td><%= admin_status_badge(emburse_card_request.status) %></td>
+        <td><%= link_to "Show", emburse_card_request if emburse_card_request.under_review? %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @emburse_card_requests, entry_name: "card requests" %>
+</div>

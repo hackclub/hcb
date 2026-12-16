@@ -86,7 +86,8 @@ describe SponsorsController do
       get :new, params: { event_id: event.id }
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include(event.name)
+      # HTML-escaped on the page, and the event factory's Faker name can carry an apostrophe ("O'Kon")
+      expect(response.body).to include(ERB::Util.html_escape(event.name))
     end
 
     it "renders for admins without an event" do
