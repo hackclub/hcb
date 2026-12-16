@@ -898,8 +898,13 @@ class Event < ApplicationRecord
     event_tags.where(name: EventTag::Tags::HACKATHON).exists?
   end
 
+  def tag_item_counts
+    @tag_item_counts ||= Ledger::Item::Tag.where(tag_id: tags.select(:id)).group(:tag_id).count
+  end
+
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @tag_item_counts = nil
     @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
