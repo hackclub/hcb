@@ -535,58 +535,24 @@ RSpec.describe DisbursementService::Create, "transfer types" do
   describe "repayments" do
     let!(:expense) { create(:canonical_transaction, event: destination_event, amount_cents: -100_00, category_slug: "food-fun") }
 
-    it "repays several expenses in full, leaving their categories alone" do
-      supplies = create(:canonical_transaction, event: destination_event, amount_cents: -23_45, category_slug: "venue")
-      disbursement = create_disbursement(amount: "123.45", transfer_type: "repayment", repaid_ledger_item_ids: [supplies.ledger_item.id, expense.ledger_item.id, expense.ledger_item.id])
-
-      expect(disbursement.amount).to eq(123_45)
-      expect(disbursement.repayment.allocations.pluck(:ledger_item_id, :amount_cents)).to contain_exactly([expense.ledger_item.id, 100_00], [supplies.ledger_item.id, 23_45])
-      expect(categories(disbursement)).to eq([nil, nil])
-      expect([expense.reload.category.slug, supplies.reload.category.slug]).to eq(["food-fun", "venue"])
-
-      disbursement.mark_rejected!(create(:user, :make_admin))
-
-      expect([expense.reload.category.slug, supplies.reload.category.slug]).to eq(["food-fun", "venue"])
-      expect(Repayment.unrepaid_ledger_items(destination_event)).to include(expense.ledger_item, supplies.ledger_item)
-    end
-
-    it "inherits a category only when every selected expense shares it" do
-      second = create(:canonical_transaction, event: destination_event, amount_cents: -23_45, category_slug: "food-fun")
-      disbursement = create_disbursement(amount: "123.45", transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id, second.ledger_item.id])
-
-      expect(categories(disbursement)).to eq(["food-fun", "food-fun"])
-    end
-
-    it "does not inherit a category when one selected expense is uncategorized" do
+    it "repays one transaction per transfer" do
       second = create(:canonical_transaction, event: destination_event, amount_cents: -23_45)
-      disbursement = create_disbursement(amount: "123.45", transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id, second.ledger_item.id])
-
-      expect(categories(disbursement)).to eq([nil, nil])
-    end
-
-    it "rejects a total that does not cover every selected expense" do
-      second = create(:canonical_transaction, event: destination_event, amount_cents: -23_45)
-
-      expect {
-        create_disbursement(amount: "100.00", transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id, second.ledger_item.id])
-      }.to raise_error(ActiveRecord::RecordInvalid, /must match the selected transaction total\. Review your selection and try again\./)
-      expect(expense.ledger_item.repayments).to be_empty
-      expect(second.ledger_item.repayments).to be_empty
-      expect(expense.reload.category.slug).to eq("food-fun")
-    end
-
-    it "rolls back the whole batch if a later expense has already been repaid" do
-      second = create(:canonical_transaction, event: destination_event, amount_cents: -23_45)
-      create_disbursement(amount: "23.45", transfer_type: "repayment", repaid_ledger_item_ids: [second.ledger_item.id])
       count = Disbursement.count
 
       expect {
         create_disbursement(amount: "123.45", transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id, second.ledger_item.id])
-      }.to raise_error(ActiveRecord::RecordInvalid, /already been repaid/)
-
+      }.to raise_error(DisbursementService::Create::UserError, /repays one transaction/)
       expect(Disbursement.count).to eq(count)
-      expect(expense.ledger_item.repayments).to be_empty
-      expect(expense.reload.category.slug).to eq("food-fun")
+    end
+
+    it "copies its allocation, and an admin's category snapshot, onto the repayment" do
+      requestor.update!(access_level: :admin)
+      disbursement = create_disbursement(transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id], source_transaction_category_slug: "venue")
+
+      allocation = disbursement.repayment.allocations.sole
+      expect(disbursement.repayment.reload.attributes.values_at("ledger_item_id", "amount_cents", "previous_categories"))
+        .to eq([expense.ledger_item.id, 100_00, allocation.previous_categories])
+      expect(allocation.previous_categories).to include("applied_slug" => "venue")
     end
 
     it "gives both sides of the transfer the expense's category" do

@@ -72,7 +72,7 @@ module Api
       require_oauth2_scope "ledgers:read", :missing_receipt
 
       def update
-        @hcb_code = authorize! HcbCode.find_by_public_id(params[:id])
+        @hcb_code = authorize! HcbCode.find_by_public_id!(params[:id])
 
         ActiveRecord::Base.transaction do
           if params.key? :memo
@@ -105,7 +105,7 @@ module Api
       require_oauth2_scope "transactions:write", :update
 
       def memo_suggestions
-        @hcb_code = authorize! HcbCode.find_by_public_id(params[:id]), to: :update?
+        @hcb_code = authorize! HcbCode.find_by_public_id!(params[:id]), to: :update?
 
         @suggested_memos = ::HcbCodeService::SuggestedMemos.new(hcb_code: @hcb_code, event: @event).run.first(4)
       end
