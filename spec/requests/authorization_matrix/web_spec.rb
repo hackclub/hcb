@@ -27,7 +27,7 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
   end
 
   describe "GET /:id/ledger" do
-    role_matrix(interface: :web, allowed: org_members, not_found: %i[signed_out outsider child_manager admin_pretending],
+    role_matrix(interface: :web, allowed: org_members, not_found: %i[signed_out outsider child_manager former_manager admin_pretending],
                 authorizes: ->(event) { [:ledger?, event] }) do |_user, event|
       get event_ledger_path(event)
     end
@@ -82,6 +82,47 @@ RSpec.describe "Authorization matrix: web pages", type: :request do
   describe "GET /reimbursement/reports/:id" do
     role_matrix(interface: :web, allowed: org_members, authorizes: ->(_event) { [:show?, @report] }) do |_user, event|
       get reimbursement_report_path(@report = create(:reimbursement_report, event:))
+    end
+  end
+
+  # A transparent org shows its pages to everyone. What belongs to one person
+  # in it (a grant, a report) stays with the org's own people.
+  describe "on a transparent org" do
+    transparent = -> { authz_org(:with_positive_balance, transparent: true) }
+
+    describe "GET /:id/team" do
+      role_matrix(interface: :web, allowed: AuthorizationMatrix::PERSONAS, org: transparent,
+                  authorizes: ->(event) { [:team?, event] }) do |_user, event|
+        get event_team_path(event)
+      end
+    end
+
+    describe "GET /:id/transfers" do
+      role_matrix(interface: :web, allowed: AuthorizationMatrix::PERSONAS, org: transparent,
+                  authorizes: ->(event) { [:transfers?, event] }) do |_user, event|
+        get event_transfers_path(event)
+      end
+    end
+
+    describe "GET /grants/:id" do
+      role_matrix(interface: :web, allowed: org_members, org: transparent,
+                  authorizes: ->(_event) { [:show?, @card_grant] }) do |_user, event|
+        get card_grant_path(@card_grant = create(:card_grant, event:))
+      end
+    end
+
+    describe "GET /hcb/:id" do
+      role_matrix(interface: :web, allowed: org_members, org: transparent,
+                  authorizes: ->(_event) { [:show?, @hcb_code] }) do |_user, event|
+        get hcb_code_path(@hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code)
+      end
+    end
+
+    describe "GET /reimbursement/reports/:id" do
+      role_matrix(interface: :web, allowed: org_members, org: transparent,
+                  authorizes: ->(_event) { [:show?, @report] }) do |_user, event|
+        get reimbursement_report_path(@report = create(:reimbursement_report, event:))
+      end
     end
   end
 end

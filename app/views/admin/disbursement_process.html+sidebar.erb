@@ -42,6 +42,28 @@
 
     <%= render "events/mission_statement", event: disbursement.source_event, label: "From #{disbursement.source_event.name}" %>
     <%= render "events/mission_statement", event: disbursement.destination_event, label: "To #{disbursement.destination_event.name}" %>
+
+    <%# Receipts live on the transfer's transaction, as on its transaction page %>
+    <% hcb_code = disbursement.local_hcb_code %>
+    <% if hcb_code.accepts_receipts? %>
+      <%= render layout: "admin/review_card", locals: { title: "Receipts" } do %>
+        <div class="receipts-gallery">
+          <%= render "receipts/list_v2", receipts: hcb_code.receipts %>
+          <%# Receipts are attached to the transaction's ledger item, which a transfer doesn't have until it's sent %>
+          <% if hcb_code.ledger_item %>
+            <%# Uploading reloads the page: back to this screen, or to the table it's open over as a popover %>
+            <% after_upload = (request.referrer if turbo_frame_request?) || disbursement_process_admin_path(disbursement) %>
+            <%= render "receipts/form_v3", receiptable: hcb_code.ledger_item, upload_method: "attach_receipt_page", turbo: false, redirect_url: after_upload %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <%= render layout: "admin/review_card", locals: { title: "Comments" } do %>
+      <%= render "comments/list", comments: disbursement.all_comments, viewing_commentable: disbursement %>
+      <%# Posting reloads the page, so it can't stay inside the popover's frame %>
+      <%= render "comments/form", commentable: disbursement, turbo_frame: "_top" %>
+    <% end %>
   </div>
 
   <div class="flex flex-col gap-4 min-w-0">
@@ -102,7 +124,10 @@
         <span class="block text-sm muted leading-snug">Not created yet. When they are, they'll use this category:</span>
 
         <%= form_for(disbursement, url: disbursement_set_transaction_categories_path(disbursement), method: :post, data: { controller: "form" }, html: { class: "m-0" }) do |f| %>
-          <% categories = TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] } %>
+          <%# Repayment is hidden, but stays an option on transfers still under it %>
+          <% definitions = TransactionCategory::Definition.selectable.values %>
+          <% definitions << disbursement.destination_transaction_category.definition if disbursement.destination_transaction_category&.slug == Repayment::CATEGORY_SLUG %>
+          <% categories = definitions.map { |d| [d.label, d.slug] } %>
           <%= select_tag f.field_name(:destination_transaction_category_slug), options_for_select(categories, disbursement.destination_transaction_category&.slug), include_blank: "None", data: { action: "change->form#submit" }, class: "m-0" %>
         <% end %>
       <% else %>

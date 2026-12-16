@@ -21,7 +21,7 @@
 # Contact details submitted on public marketing pages. Readable by admins via the
 # console and Blazer; delete on request.
 class MarketingInquiry < ApplicationRecord
-  PAGES = %w[ai_safety].freeze
+  PAGES = %w[ai_safety funders].freeze
 
   # The one source for the AI safety form's "Which describes you?" options and their labels.
   AUDIENCES = {
