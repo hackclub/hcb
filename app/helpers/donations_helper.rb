@@ -163,13 +163,15 @@ module DonationsHelper
     ways
   end
 
-  # Never an organizer's personal email.
+  # The organization's website, linked only if it's an http(s) URL.
+  # The donation reply-to email is for receipts, so it's never shown here.
   def ways_to_give_contact(event)
-    if event.donation_reply_to_email.present?
-      mail_to(event.donation_reply_to_email)
-    elsif (website = ways_to_give_website(event))
-      link_to(website.delete_prefix("https://").delete_prefix("http://").delete_suffix("/"), website)
-    end
+    uri = URI.parse(event.website.to_s.strip)
+    return unless uri.is_a?(URI::HTTP) && uri.host.present?
+
+    link_to(uri.to_s.delete_prefix("https://").delete_prefix("http://").delete_suffix("/"), uri.to_s)
+  rescue URI::InvalidURIError
+    nil
   end
 
   # Inline SVG, so the PDF renderer doesn't have to fetch anything.
@@ -183,15 +185,5 @@ module DonationsHelper
   def ways_to_give_bank_details_warning?(event)
     account_number = event.column_account_number
     account_number.present? && !account_number.deposit_only?
-  end
-
-  private
-
-  # Only an http(s) URL becomes a link.
-  def ways_to_give_website(event)
-    uri = URI.parse(event.website.to_s.strip)
-    uri.to_s if uri.is_a?(URI::HTTP) && uri.host.present?
-  rescue URI::InvalidURIError
-    nil
   end
 end

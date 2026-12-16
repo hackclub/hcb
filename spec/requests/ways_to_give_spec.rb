@@ -48,6 +48,16 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.body).to include('<a href="https://example.com/">example.com</a>')
     end
 
+    it "doesn't show the reply-to email for donation receipts" do
+      event.update!(donation_reply_to_email: "receipts@example.com", website: nil)
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("receipts@example.com")
+      expect(response.body).to match(/Questions\? Contact .+ directly\./)
+    end
+
     it "doesn't link a website that isn't http(s)" do
       event.update_column(:website, "javascript:alert(1)//https://example.com")
 
