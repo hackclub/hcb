@@ -73,7 +73,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt")
+    expect(names).to contain_exactly("list_organizations", "list_transactions", "list_filter_values", "get_transaction", "list_missing_receipts", "upload_receipt")
   end
 
   describe "list_organizations" do
@@ -157,6 +157,71 @@ RSpec.describe "MCP server", type: :request do
 
     it "refuses organizations the user isn't in" do
       result = call_tool("list_transactions", { organization_id: create(:event).public_id })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
+    end
+  end
+
+  describe "list_filter_values" do
+    before { allow(YellowPages::Merchant).to receive(:lookup).and_return(double(name: nil)) }
+
+    def create_card_charge(network_id)
+      create_transaction.ledger_item.update_columns(linked_object_type: "CardCharge", linked_object_id: CardCharge.create!(merchant_network_id: network_id).id)
+    end
+
+    def filter_values(organization_id = event.public_id)
+      call_tool("list_filter_values", { organization_id: })
+    end
+
+    it "lists the values list_transactions' filters take" do
+      user.update!(full_name: "Mona Manager")
+      member = create(:user, full_name: "Abe Member")
+      create(:organizer_position, user: member, event:, role: :reader)
+      create(:organizer_position, event: create(:event)) # another organization's member
+      snacks = create(:tag, event:, label: "Snacks")
+      travel = create(:tag, event:, label: "Travel", sort_index: 0)
+      create(:tag) # another organization's tag
+      allow(YellowPages::Merchant).to receive(:lookup).with(network_id: "12345").and_return(double(name: "Corner Bakery"))
+      create_card_charge("12345")
+
+      result = filter_values
+
+      expect(result["isError"]).to be_falsey
+      values = result["structuredContent"]
+      expect(values["organization"]).to include("id" => event.public_id)
+      expect(values["you"]).to eq("slug" => user.slug, "name" => "Mona Manager")
+      expect(values["users"]).to eq([{ "slug" => member.slug, "name" => "Abe Member" }, { "slug" => user.slug, "name" => "Mona Manager" }])
+      expect(values["tags"]).to eq([{ "id" => travel.public_id, "label" => "Travel" }, { "id" => snacks.public_id, "label" => "Snacks" }])
+      expect(values["merchants"]).to eq([{ "id" => "12345", "name" => "Corner Bakery" }])
+      expect(values["has_more_merchants"]).to be(false)
+      expect(values["categories"]).to include("slug" => "food-fun", "label" => TransactionCategory::Definition::ALL.fetch("food-fun").label)
+      expect(values["categories"].pluck("slug")).not_to include(Repayment::CATEGORY_SLUG)
+    end
+
+    it "lists a former member who authored one of the organization's transactions" do
+      former_member = create(:user)
+      create(:organizer_position, user: former_member, event:).destroy!
+      create_transaction.ledger_item.update_columns(author_id: former_member.id)
+
+      users = filter_values.dig("structuredContent", "users")
+
+      expect(users.pluck("slug")).to contain_exactly(user.slug, former_member.slug)
+    end
+
+    it "lists only the most charged merchants, and says when there are more" do
+      stub_const("McpService::Tools::ListFilterValues::MERCHANT_LIMIT", 1)
+      2.times { create_card_charge("1") }
+      create_card_charge("2")
+
+      values = filter_values["structuredContent"]
+
+      expect(values["merchants"].pluck("id")).to eq(["1"])
+      expect(values["has_more_merchants"]).to be(true)
+    end
+
+    it "refuses organizations the user isn't in" do
+      result = filter_values(create(:event).public_id)
 
       expect(result["isError"]).to be(true)
       expect(result.dig("content", 0, "text")).to include("permission")

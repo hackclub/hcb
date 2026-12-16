@@ -294,6 +294,18 @@ RSpec.describe EventsController do
         expect(response).to have_http_status(:ok)
       end
 
+      it "offers the members and anyone who authored a transaction in the user filter, by name" do
+        create(:organizer_position, user: create(:user, full_name: "Zed Member"), event:)
+        item = create(:ledger_item, datetime: Time.current)
+        Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+        item.update_columns(author_id: create(:user, full_name: "Abe Former").id)
+
+        get(:ledger, params: { event_id: event.slug })
+
+        users = Nokogiri::HTML5(response.body).css("[data-tabs-target='tab']#user a").map { |link| link.text.squish }
+        expect(users).to eq(["Abe Former", "Zed Member"])
+      end
+
       # The default status filter hides declined/failed/rejected/canceled/
       # released items, but a non-zero amount should trump that: e.g. a
       # declined card charge that still posted a partial hold must still show.
