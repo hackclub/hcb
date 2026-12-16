@@ -8,8 +8,8 @@
       <span class="truncate font-medium"><%= card[:name] %></span>
       <span class="truncate text-xs muted"><%= card[:section] %></span>
     </span>
-    <%# The pin takes the badge's place, so it needs no space of its own. %>
-    <span class="relative shrink-0 flex items-center justify-end min-w-5 h-6">
+    <%# The pin takes the badge's place, so it needs no space of its own. The tile's gap spaces the badge, not its own margin. %>
+    <span class="relative shrink-0 flex items-center justify-end min-w-5 h-6 [&_.badge]:ml-0">
       <% if badge %>
         <span class="flex transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"><%= badge %></span>
       <% end %>
