@@ -293,6 +293,9 @@ class Event < ApplicationRecord
 
   MAX_PARENT_DEPTH = 50
   validate(:parent_id_is_acyclical)
+  # Roles come down the tree, so moving an organization changes them
+  after_save -> { Current.role_at_least_cache = nil }, if: :saved_change_to_parent_id?
+  after_rollback -> { Current.role_at_least_cache = nil }
 
   scope :event_ids_with_pending_fees, -> do
     query = <<~SQL

@@ -12,7 +12,6 @@ class Authz::Event::AffiliationPolicy < Authz::ApplicationPolicy
     return true if staff?(:write)
     return manager?(affiliable) if affiliable.is_a?(Event)
 
-    # Signed out, `user` is nil, and so is the user of an application that has none.
     affiliable.is_a?(Event::Application) && user.present? && user == affiliable.user
   end
 
