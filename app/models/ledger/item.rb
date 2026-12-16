@@ -144,6 +144,10 @@ class Ledger
       CardChargeMailer.with(ledger_item: self).reversed.deliver_later
     end
 
+    # refresh! saves on every map!, and a save that changes nothing still runs
+    # commit callbacks, so only a save that changed something is broadcast.
+    after_update_commit :broadcast_to_ledgers, if: -> { saved_changes.except("updated_at").any? }
+
     scope :missing_receipt, -> { where(receipt_required: true, marked_no_or_lost_receipt_at: nil, receipt_count: 0) }
     scope :unmapped, -> { where.missing(:primary_mapping) }
 
@@ -421,6 +425,18 @@ class Ledger
 
     def pinned?
       primary_mapping&.pinned? || false
+    end
+
+    # Tells every page showing one of these ledgers that this item changed
+    # (ledgers/_ledger subscribes, ledger_stream_controller.js listens). Only
+    # the hashid is sent: each page fetches itself again to redraw the row,
+    # so what a viewer sees is still decided by their own request. Defaults
+    # to the ledgers the item is on now, read fresh rather than from a cached
+    # association.
+    def broadcast_to_ledgers(ledgers = ::Ledger.where(id: ledger_mappings.select(:ledger_id)))
+      ledgers.each do |ledger|
+        Turbo::StreamsChannel.broadcast_action_to(ledger, :items, action: :refresh_ledger_items, attributes: { item: hashid })
+      end
     end
 
     private

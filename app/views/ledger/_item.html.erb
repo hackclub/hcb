@@ -13,8 +13,10 @@
 <% can_upload_receipt = current_user.present? && item.accepts_receipts? && item.hcb_code.present? && ReceiptablePolicy.new(current_user, item).upload? %>
 <% drop_target = receipt_drop && can_upload_receipt %>
 
+<%# data-ledger-row is what ledger_stream_controller.js matches rows by %>
 <tr
   class="<%= class_names("transaction", "transaction--#{item.sign}", item.special_appearance&.css_class, muted: item.pending?) %>"
+  data-ledger-row="<%= item.hashid %>"
   <% if drop_target %>
     data-controller="file-drop"
     data-file-drop-target="dropzone"
@@ -77,7 +79,7 @@
   </td>
   <% if running_balances %>
     <%# Every item on the page is on the ledger the balances were summed over, so a missing key is a bug %>
-    <td class="nowrap text-right hidden sm:table-cell"><%= render_money running_balances.fetch(item.id) %></td>
+    <td class="nowrap text-right hidden sm:table-cell" data-running-balance><%= render_money running_balances.fetch(item.id) %></td>
   <% end %>
   <% if show_author %>
     <td class="hidden sm:table-cell pr-4">
