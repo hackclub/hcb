@@ -36,7 +36,7 @@ class LegalEntitiesController < ApplicationController
     ActiveRecord::Base.transaction do
       @legal_entity.lock!
 
-      # Collected before archive!, which archives them too.
+      # Each is archived and replaced below, once the new entity exists.
       linked_managed_les = @legal_entity.linked_managed_legal_entities.not_archived.to_a
 
       @legal_entity.archive!

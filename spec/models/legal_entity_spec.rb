@@ -386,12 +386,12 @@ RSpec.describe LegalEntity, type: :model do
       expect(target.tax_identification_number.payments).to include(payment)
     end
 
-    it "is archived along with the linked entity" do
+    it "isn't archived along with the linked entity" do
       managed.link_tax_legal_entity!(target)
 
       target.archive!
 
-      expect(managed.reload).to be_archived
+      expect(managed.reload).not_to be_archived
     end
 
     it "freezes the payee's email" do

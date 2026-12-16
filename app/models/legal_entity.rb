@@ -210,11 +210,11 @@ class LegalEntity < ApplicationRecord
     person? ? "Personal" : (name.presence || "Business")
   end
 
+  # Doesn't touch linked managed entities: their payees belong to other
+  # organizations, so archiving them alone would strand those payments. Callers
+  # replace them (see MigratesLegalEntityPayees#replace_managed_legal_entity!).
   def archive!
-    transaction do
-      update!(archived_at: Time.current)
-      linked_managed_legal_entities.not_archived.find_each(&:archive!)
-    end
+    update!(archived_at: Time.current)
   end
 
   def archived?
