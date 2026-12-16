@@ -221,6 +221,10 @@ RSpec.describe AuthzEquivalence, type: :policy do
   # in, so that superclass has to move with them or the copy answers
   # inherited rules (show?, edit?) differently from the original and the
   # equivalence check compares against the wrong thing.
+  #
+  # Their conversions drop that superclass on purpose: callers ask none of the
+  # rules it added (edit? and the application rules), so their PunditLegacy
+  # copies inherit ::ApplicationPolicy and each PR says so.
   describe "Pundit policies that don't inherit ApplicationPolicy directly" do
     let(:dir) { Rails.root.join("app/policies").to_s }
     let(:unusual) do
@@ -241,7 +245,11 @@ RSpec.describe AuthzEquivalence, type: :policy do
       end
 
       names = pundit.map(&own_name)
-      expected = names.index_with { |name| unusual[name] || (name.start_with?("Api::") ? "Api::ApplicationPolicy" : "ApplicationPolicy") }
+      expected = pundit.to_h do |policy|
+        name = own_name.call(policy)
+        superclass = unusual[name] unless policy.name.start_with?("PunditLegacy::")
+        [name, superclass || (name.start_with?("Api::") ? "Api::ApplicationPolicy" : "ApplicationPolicy")]
+      end
       expect(pundit.to_h { |policy| [own_name.call(policy), own_name.call(policy.superclass)] }).to eq(expected)
       expect(names).to include(*unusual.keys)
     end
