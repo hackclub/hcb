@@ -280,7 +280,7 @@ class ReceiptsController < ApplicationController
   # (https://github.com/hackclub/hcb/issues/14106).
   RECEIPTABLE_TYPE_MAP = [CanonicalTransaction, Transaction, StripeAuthorization,
                           EmburseTransaction, Reimbursement::Expense, Reimbursement::Expense::Mileage,
-                          Reimbursement::Expense::Fee, Api::Models::CardCharge, Ledger::Item, Payment,
+                          Reimbursement::Expense::Fee, Ledger::Item, Payment,
                           Payroll::Invoice].index_by(&:to_s).freeze
 
   def find_receiptable
