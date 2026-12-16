@@ -71,8 +71,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
     # A constant that stopped resolving when the class moved to PunditLegacy
     # (compact definitions lose the namespace's lexical scope) isn't a refusal
     # the app made: before the move, managers were allowed.
-    it "doesn't match when the Pundit copy raises NameError, which the original didn't",
-       pending: "same? treats any raise as a refusal, so a moved copy that broke hides an Authz rule that denies too much" do
+    it "doesn't match when the Pundit copy raises NameError, which the original didn't" do
       legacy.define_method(:update?) do
         next false if user.nil?
 
@@ -87,8 +86,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
       expect(problems(current)).to include(["the org", :update?])
     end
 
-    it "doesn't match a Scope that raised for everyone with one that lets nothing through",
-       pending: "a Scope has no coverage check, and a raise now matches an empty scope, so nothing is compared" do
+    it "doesn't match a Scope that raised for everyone with one that lets nothing through" do
       legacy.const_set(:Scope, Class.new(ApplicationPolicy::Scope) { def resolve = scope.where(id: NoLongerResolves.all) })
       current = faithful
       current.authz_class.scope_for(:active_record_relation) { |relation| relation.none }
@@ -110,8 +108,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
       expect(authz_equivalence_uncovered(legacy, setup: asked).keys).to eq([:update?])
     end
 
-    it "reports a rule left out for every record even when it's listed in uncovered:",
-       pending: "uncovered: silences the only check that notices a rule asks: removed from every record" do
+    it "reports a rule left out for every record even when it's listed in uncovered:" do
       current = facade_for do
         define_method(:show?) { reader? }
         define_method(:update?) { true } # everyone
@@ -122,8 +119,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
       expect(problems(current, setup: asked)).not_to be_empty
     end
 
-    it "asks edit? and new? wherever update? and create? are asked, as controllers do",
-       pending: "asks: drops ApplicationPolicy's aliases unless they're named, and the coverage check only knows the class's own rules" do
+    it "asks edit? and new? wherever update? and create? are asked, as controllers do" do
       current = facade_for do
         define_method(:show?) { reader? }
         define_method(:update?) { manager? }
@@ -178,8 +174,7 @@ RSpec.describe AuthzEquivalence, type: :policy do
 
     # Fixed either by refusing such a block in PunditFacade.for or by the
     # check reporting it.
-    it "doesn't let the block answer a rule in place of the Authz policy",
-       pending: "a rule redefined in the block is what the check compares, so the Authz rule that allowed_to? and authorize! use goes unchecked" do
+    it "doesn't let the block answer a rule in place of the Authz policy" do
       reported = begin
         current = facade_for(proc { def show? = OrganizerPosition.role_at_least?(user, record, :reader) }) do
           define_method(:show?) { true } # everyone, for Action Policy callers
