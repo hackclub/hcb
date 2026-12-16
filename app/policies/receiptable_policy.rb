@@ -5,12 +5,6 @@ class ReceiptablePolicy < ApplicationPolicy
     return false if user.nil?
     return true if user.admin?
 
-    if record.is_a?(::Ledger::Item)
-      primary_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
-      return true if primary_event.present? && OrganizerPosition.role_at_least?(user, primary_event, :member)
-      return true if record.linked_object_type == "CardCharge" && record.author_id == user.id && record.hcb_code&.stripe_card?
-    end
-
     present_in_events? || Pundit.policy(user, authorizable).try(:receiptable_upload?)
   end
 
