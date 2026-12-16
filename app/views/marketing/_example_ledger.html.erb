@@ -1,6 +1,6 @@
-<%# locals: (grantmaker: false) %>
+<%# locals: () %>
 <%# Read-only example using fictional transactions. Keep the layout in sync with ledgers/ledger. %>
-<% ledger = ai_safety_example_ledger %>
+<% ledger = marketing_example_ledger %>
 <% fmt = ->(cents, signed: false) do
      sign = cents.negative? ? "-" : (signed && cents.positive? ? "+" : "")
      "#{sign}$#{ActiveSupport::NumberHelper.number_to_delimited(format("%.2f", cents.abs / 100.0))}"
@@ -16,7 +16,7 @@
      }
    end %>
 
-<figure class="ais-ledger"
+<figure id="ledger" class="ais-ledger"
         aria-label="Example HCB ledger for <%= ledger[:org_name] %>"
         data-controller="ais-ledger"
         data-ais-ledger-export-value="<%= export_rows.to_json %>">
@@ -29,11 +29,7 @@
         <span class="ais-ledger__slash" aria-hidden="true">/</span>
         <span class="ais-ledger__org"><%= ledger[:org_name] %></span>
       </div>
-      <% if grantmaker %>
-        <span class="badge bg-muted m-0 ais-ledger__mode-badge">Read-only access</span>
-      <% else %>
-        <span class="ais-ledger__hint">Click any row to inspect</span>
-      <% end %>
+      <span class="badge bg-muted m-0 ais-ledger__mode-badge">Read-only access</span>
     </div>
 
     <div class="ais-ledger__body">

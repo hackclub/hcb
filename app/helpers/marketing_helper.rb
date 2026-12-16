@@ -677,7 +677,7 @@ module MarketingHelper
   end
 
   # Fictional transactions shared by the AI safety and funder guides.
-  def ai_safety_example_ledger
+  def marketing_example_ledger
     people = {
       ak: { initials: "AK", name: "Ananya Krishnan", first_name: "Ananya", color: "#2c90d9" },
       ms: { initials: "MS", name: "Maya Sato", first_name: "Maya", color: "#4cb0e6" },

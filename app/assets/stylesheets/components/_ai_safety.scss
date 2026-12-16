@@ -812,12 +812,6 @@
     text-overflow: ellipsis;
   }
 
-  &__hint {
-    font-size: 0.75rem;
-    color: $muted-text;
-    white-space: nowrap;
-  }
-
   &__mode-badge {
     flex-shrink: 0;
   }
@@ -1146,9 +1140,6 @@
       padding-inline: 6px;
       font-size: 0.6875rem;
     }
-    &__hint {
-      display: none;
-    }
     &__body {
       padding: 12px 8px 8px;
     }
@@ -1283,7 +1274,6 @@
       color: $smoke;
     }
 
-    &__hint,
     &__mobile-sub {
       color: $muted;
     }
