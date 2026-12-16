@@ -94,22 +94,20 @@
           <%= form.text_area :description, placeholder: "A short description of your organization’s goals.", disabled: %>
         </div>
       </div>
-      <div class="md:flex items-end">
-        <div class="float-left flex gap-3 items-start flex-1 max-w-xl mr-auto">
-          <%= inline_icon "info", size: 24, class: "muted" %>
-          <p class="h5 muted m0">
-            Your logo is displayed on the
-            <%= link_to "donation page",
-              event.donation_page_available? ? start_donation_donations_path(event) : { tab: "donations" },
-              target: event.donation_page_available? ? "_blank" : nil %>
-            and your
-            <%= link_to "public reimbursement page",
-              event.public_reimbursement_page_available? ? reimbursement_start_reimbursement_report_path(event) : { tab: "reimbursements" },
-              target: event.public_reimbursement_page_available? ? "_blank" : nil %>. Organization banners are visible on the homepage only.
-          </p>
-        </div>
-        <%= form.submit "Update", disabled:, class: "md:ml-3 mt-2 md:mt-0" %>
+      <div class="flex gap-3 items-start max-w-xl">
+        <%= inline_icon "info", size: 24, class: "muted" %>
+        <p class="h5 muted m0">
+          Your logo is displayed on the
+          <%= link_to "donation page",
+            event.donation_page_available? ? start_donation_donations_path(event) : { tab: "donations" },
+            target: event.donation_page_available? ? "_blank" : nil %>
+          and your
+          <%= link_to "public reimbursement page",
+            event.public_reimbursement_page_available? ? reimbursement_start_reimbursement_report_path(event) : { tab: "reimbursements" },
+            target: event.public_reimbursement_page_available? ? "_blank" : nil %>. Organization banners are visible on the homepage only.
+        </p>
       </div>
+      <%= form.submit "Update", disabled:, class: "mt-4" %>
     </div>
   </div>
 
@@ -156,7 +154,7 @@
       <% unless !winter?(override_preference: true) %>
         <div class="field field--checkbox">
           <%= form.check_box :holiday_features, disabled:, switch: true %>
-          <%= form.label :holiday_features, "Enable Holiday Features ⛄ for Transparency Mode" %>
+          <%= form.label :holiday_features, "Enable holiday features ⛄ for Transparency Mode" %>
         </div>
       <% end %>
     </div>

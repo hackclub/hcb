@@ -72,8 +72,10 @@ class PublicActivity::Activity
         end
       end
 
-      User.admin.each do |user|
-        streams << [user, "activities"]
+      # Every auditor-role user can switch the feed to "everyone", so each of
+      # them needs the firehose stream, not only admins.
+      User.auditor.each do |user|
+        streams << [user, "admin_activities"]
       end
 
       streams.uniq.each do |stream|

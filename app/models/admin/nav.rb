@@ -320,6 +320,10 @@ module Admin
             path: emails_admin_index_path
           ),
           make_item(
+            name: "Receipts",
+            path: receipts_admin_index_path
+          ),
+          make_item(
             name: "Referral Programs",
             path: referral_programs_admin_index_path
           ),

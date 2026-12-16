@@ -19,7 +19,15 @@ module Api
       end
 
       def orgs
-        @orgs ||= paginate(Event.indexable.by_category(params[:category]).order(created_at: :asc))
+        @orgs ||= begin
+          base = Event.indexable.by_category(params[:category])
+          paginate(
+            Event.where(id: base.select(:id))
+                 .includes(:event_tags, :plan, :ledger, users: { profile_picture_attachment: :blob })
+                 .with_attached_logo.with_attached_donation_header_image.with_attached_background_image
+                 .order(created_at: :asc)
+          )
+        end
       end
 
       def activities
@@ -62,7 +70,7 @@ module Api
             ]
 }
           ]
-        ).execute(ledgers: [org.ledger], preloads: [:canonical_transactions, :canonical_pending_transactions, :receipts])
+        ).execute(ledgers: [org.ledger], preloads: [:canonical_transactions, :canonical_pending_transactions])
       end
 
       def transactions
@@ -960,7 +968,9 @@ module Api
     rescue_from ActiveRecord::RecordNotFound do
       error!({ message: "Not found." }, 404)
     end
-    rescue_from Pundit::NotAuthorizedError do
+    # Grape matches by class, not ===, so it can't use Authz::NotAuthorized.
+    # Remove Pundit::NotAuthorizedError with Pundit.
+    rescue_from Pundit::NotAuthorizedError, ActionPolicy::Unauthorized do
       error!({ message: "Not authorized." }, 403)
     end
     rescue_from :all do |e|

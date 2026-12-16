@@ -38,7 +38,7 @@
   <%= form_with model: @donation do |form| %>
     <div class="field mb2">
       <%= form.label :name, "Donor's name" %>
-      <%= form.text_field :name, value: @donation.name(show_anonymous: true), placeholder: "John Smith", required: true, autofocus: true, autocomplete: "off" %>
+      <%= form.text_field :name, value: @donation.name(show_anonymous: true), required: true, autofocus: true, autocomplete: "off" %>
     </div>
     <div class="field field--checkbox mb2">
       <%= form.check_box :anonymous, checked: @donation.anonymous? || @donation.recurring_donation&.anonymous?, style: "margin-left: 0;" %>
