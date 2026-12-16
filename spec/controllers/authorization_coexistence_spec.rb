@@ -77,6 +77,10 @@ RSpec.describe AuthorizationCoexistence do
         head :ok
       end
 
+      define_method(:forbidden) do
+        raise Authz::Forbidden
+      end
+
       define_method(:unchecked) do
         head :ok
       end
@@ -123,7 +127,7 @@ RSpec.describe AuthorizationCoexistence do
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup pundit_allowed action_policy_skipped pundit_skipped unchecked
+        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup pundit_allowed action_policy_skipped pundit_skipped forbidden unchecked
            pundit_denied pundit_denied_and_rescued action_policy_asked_only action_policy_lookup_rescued action_policy_unknown_rule action_policy_non_predicate_rule action_policy_denied_in_a_view pundit_denied_in_a_view].each do |action|
           get action, to: "anonymous##{action}"
           post action, to: "anonymous##{action}"
@@ -192,6 +196,10 @@ RSpec.describe AuthorizationCoexistence do
 
     describe "an Action Policy denial" do
       include_examples "a web denial", :action_policy_denied
+    end
+
+    describe "a denial with no policy" do
+      include_examples "a web denial", :forbidden
     end
 
     it "counts a denial the action rescues as a check" do
@@ -294,6 +302,10 @@ RSpec.describe AuthorizationCoexistence do
         head :ok
       end
 
+      define_method(:forbidden) do
+        raise Authz::Forbidden
+      end
+
       define_method(:unchecked) do
         head :ok
       end
@@ -318,7 +330,7 @@ RSpec.describe AuthorizationCoexistence do
 
     before do
       routes.draw do
-        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup unchecked
+        %w[action_policy_allowed action_policy_denied action_policy_denied_and_rescued action_policy_lookup forbidden unchecked
            pundit_denied pundit_skipped action_policy_skipped action_policy_lookup_rescued].each do |action|
           get action, to: "api/v4/application##{action}"
         end
@@ -346,6 +358,10 @@ RSpec.describe AuthorizationCoexistence do
 
     describe "an Action Policy denial" do
       include_examples "a v4 denial", :action_policy_denied
+    end
+
+    describe "a denial with no policy" do
+      include_examples "a v4 denial", :forbidden
     end
 
     it "counts a denial the action rescues as a check" do

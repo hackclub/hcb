@@ -7,7 +7,7 @@
       <%= tag.label %>
       <%= "✓" if item.tags.include?(tag) %>
     <% end %>
-    <% if policy(tag).destroy? %>
+    <% if allowed_to?(:destroy?, tag) %>
       <%= button_to event_tag_path(event, tag), class: "menu__action", method: :delete, title: "Delete this tag", form: { "data-turbo" => "true", "data-turbo-confirm" => tag.removal_confirmation_message, "data-turbo-confirm-danger" => true } do %>
         <%= inline_icon "delete", size: 18, style: "margin: 0" %>
       <% end %>

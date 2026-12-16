@@ -21,19 +21,10 @@ RSpec.describe "Api::V3 organizations", type: :request do
   end
 
   describe "GET /organizations/:id" do
-    it "answers a Pundit denial with 403" do
-      allow(Pundit).to receive(:authorize).and_raise(Pundit::NotAuthorizedError)
-
-      get "/api/v3/organizations/#{event.slug}"
-
-      expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body).to eq("message" => "Not authorized.")
-    end
-
-    # Grape matches errors by class, so the v3 API names both gems' denials.
-    it "answers an Action Policy denial the same" do
+    # A private org is 404 before the policy is asked, so stub the denial.
+    it "answers a denial with 403" do
       policy = Class.new(ActionPolicy::Base) { authorize :user, allow_nil: true }.new(event, user: nil)
-      allow(Pundit).to receive(:authorize).and_raise(ActionPolicy::Unauthorized.new(policy, :show?))
+      allow_any_instance_of(Authz::Checker).to receive(:authorize!).and_raise(ActionPolicy::Unauthorized.new(policy, :show?))
 
       get "/api/v3/organizations/#{event.slug}"
 
@@ -42,7 +33,7 @@ RSpec.describe "Api::V3 organizations", type: :request do
     end
 
     it "doesn't answer Action Policy's other errors as a denial" do
-      allow(Pundit).to receive(:authorize).and_raise(ActionPolicy::NotFound.new(event))
+      allow_any_instance_of(Authz::Checker).to receive(:authorize!).and_raise(ActionPolicy::NotFound.new(event))
 
       get "/api/v3/organizations/#{event.slug}"
 
