@@ -13,6 +13,7 @@ class Authz::PaymentPolicy < Authz::ApplicationPolicy
   def new? = allowed_to?(:new_payment?, record, with: Authz::EventPolicy)
   def create? = allowed_to?(:create_payment?, record, with: Authz::EventPolicy)
 
+  # `with:` so a deleted org (nil) is still asked, and refused, as Pundit did.
   def cancel? = allowed_to?(:create_payment?, record.event, with: Authz::EventPolicy)
   alias_rule :retry?, to: :cancel?
 

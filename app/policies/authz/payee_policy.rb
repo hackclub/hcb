@@ -5,6 +5,7 @@ class Authz::PayeePolicy < Authz::ApplicationPolicy
   # org of this policy.
   def index? = allowed_to?(:create_payment?, record, with: Authz::EventPolicy)
 
+  # `with:` so a deleted org (nil) is still asked, and refused, as Pundit did.
   def create? = allowed_to?(:create_payment?, record.event, with: Authz::EventPolicy)
 
   def update? = staff?(:write) || manager?
