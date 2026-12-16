@@ -12,10 +12,13 @@ RSpec.describe StripeCardPolicy, type: :policy do
     end
     frozen = { stripe_status: "inactive", initially_activated: true }
     records = {
-      "someone else's"                 => card.call(other),
-      "someone else's, frozen by them" => card.call(other, **frozen, last_frozen_by: other),
-      "someone else's, canceled"       => card.call(other, stripe_status: "canceled"),
-      "a locked user's"                => card.call(create(:user, locked_at: Time.current), **frozen),
+      "someone else's"                              => card.call(other),
+      "someone else's, frozen by them"              => card.call(other, **frozen, last_frozen_by: other),
+      "someone else's, canceled"                    => card.call(other, stripe_status: "canceled"),
+      "a locked user's"                             => card.call(create(:user, locked_at: Time.current), **frozen),
+      "someone else's grant card"                   => card.call(other, card_grant: CardGrant.new(event:, user: other)),
+      "someone else's, org deleted"                 => card.call(other).tap { it.event = nil },
+      "someone else's, frozen by them, org deleted" => card.call(other, **frozen, last_frozen_by: other).tap { it.event = nil },
     }
     if user
       records["the persona's"] = card.call(user)
