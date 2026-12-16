@@ -520,6 +520,16 @@ RSpec.describe EventsController do
       expect(link.parent.text).to include("header image")
     end
 
+    it "shows the organization's API ID on the integrations tab" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "integrations" })
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.at_css("#organization_id")["value"]).to eq(event.public_id)
+    end
+
     it "lists managers as reimbursement reviewers, letting parent organization managers be opted in" do
       manager = create(:user, full_name: "Morgan Manager")
       other_manager = create(:user, full_name: "Avery Lee")
