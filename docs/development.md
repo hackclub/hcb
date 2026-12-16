@@ -15,7 +15,7 @@ We recommend using GitHub Codespaces to get an instance running. It should work 
 Once HCB is running locally, log in to your local instance using the email `admin@bank.engineering`. Use [Letter Opener](https://github.com/ryanb/letter_opener) to access the development email outbox and retrieve the login code. Letter Opener can be accessed at [`localhost:3000/letter_opener`](localhost:3000/letter_opener).
 
 ## Code style
-Thank you for contributing! Please make sure to follow the code style guide [here](/dev-docs/code_style.md).
+Thank you for contributing! Please make sure to follow the code style guide [here](/docs/code_style.md).
 
 ### Quickstart with GitHub Codespaces
 

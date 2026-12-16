@@ -31,7 +31,7 @@ HCB is operated by The Hack Foundation, d.b.a Hack Club, a 501(c)(3) public char
 ## Engineering and open source
 
 - [GitHub: hackclub/hcb](https://github.com/hackclub/hcb): The full application is open source under the AGPL-3.0 license, with 10,000+ commits from 50+ contributors. Stack includes Rails, PostgreSQL, Stripe, Column, and Twilio.
-- [Developer documentation](https://github.com/hackclub/hcb/tree/main/dev-docs): Setup instructions, code style, testing, OAuth flows, and contribution guidelines. Supports GitHub Codespaces, Docker, and native development.
+- [Developer documentation](https://github.com/hackclub/hcb/tree/main/docs): Setup instructions, code style, testing, OAuth flows, and contribution guidelines. Supports GitHub Codespaces, Docker, and native development.
 - [HCB API v3](https://hcb.hackclub.com/docs/api/v3): Public REST API documentation for programmatic access to organizations, transactions, cards, donations, and more.
 - [HCB Engineering Blog & Changelog](https://hcb-engr.hackclub.dev/): Monthly engineering newsletter and product changelog covering new features, infrastructure work, and technical deep-dives on payments, security, and nonprofit tooling.
 - [HCB is now open source](https://hackclub.com/fiscal-sponsorship/open-source/): March 2025 announcement post with context on the codebase going public, contributor stats, and HCB's transparency philosophy.

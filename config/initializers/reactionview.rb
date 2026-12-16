@@ -8,7 +8,7 @@
 # A view can also declare UI state the browser owns with `<%# herb:state %>`
 # and change it from `data-herb-*` attributes, so a form that shows, hides or
 # requires fields as you fill it in needs no JavaScript of its own. See
-# dev-docs/guides/herb_views.md.
+# docs/guides/herb_views.md.
 ReActionView.configure do |config|
   config.intercept_erb = true
   # Templates that ship inside gems (Blazer, Flipper UI, ...) aren't ours to fix.

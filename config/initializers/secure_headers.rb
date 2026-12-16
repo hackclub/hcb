@@ -4,7 +4,7 @@
 #   * The inline bootstrap scripts that remain (Plaid, HelpScout, FullStory, the
 #     console banner) are nonced, and no `on*=` attributes are left.
 #   * `'unsafe-eval'` was only there for Alpine.js, which our herb views replaced
-#     (see dev-docs/guides/herb_views.md).
+#     (see docs/guides/herb_views.md).
 #
 # Note that a nonce makes browsers ignore `'unsafe-inline'` entirely, so the two
 # cannot be mixed as a fallback.

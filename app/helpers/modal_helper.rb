@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module ModalHelper
-  # A native <dialog>, opened by any element with `data-modal="<id>"`. See dev-docs/guides/modals.md.
+  # A native <dialog>, opened by any element with `data-modal="<id>"`. See docs/guides/modals.md.
   def modal(title = nil, id:, size: nil, external_link: nil, open: false, **attributes, &)
     attributes[:class] = token_list("modal modal--scroll bg-snow", { "modal--#{size}" => size }, attributes[:class])
     # It's opened non-modally (app/javascript/modal.js), so this is what tells screen readers the page behind is out of reach

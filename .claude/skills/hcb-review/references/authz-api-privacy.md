@@ -1,6 +1,6 @@
 # Authorization, API & Privacy Invariants
 
-Owning guides: `dev-docs/guides/authentication.md`, `dev-docs/v4-api/standards.md`, `dev-docs/v4-api/scopes.md`.
+Owning guides: `docs/guides/authentication.md`, `docs/v4-api/standards.md`, `docs/v4-api/scopes.md`.
 
 ## Sessions, Verification, Account Lock & Login
 - **Verified-only default sessions (`app/models/user/session.rb`, `app/helpers/sessions_helper.rb`):** `current_user` and `signed_in?` return verified users only. Unverified shadow sessions are admitted only on explicit `signed_in_or_unverified_user` / `allow_unverified: true` paths and must never hold organizer, auditor, or admin access. Verify `session.verified? == user.verified?` parity on verification changes.
@@ -28,11 +28,11 @@ Owning guides: `dev-docs/guides/authentication.md`, `dev-docs/v4-api/standards.m
 - **API v3 (`app/api/api/v3.rb`, Grape, unauthenticated read-only):** No automatic `verify_authorized`; every route must explicitly authorize via `Pundit.authorize(nil, [:api, record], ...)`. Discovery lists require `Event.indexable`; direct lookups allow `Event.transparent` (except `/activities/:id`, which requires `Event.indexable`).
 - **API v4 four-layer gate (`app/controllers/api/v4/application_controller.rb`, `app/models/api_admin_context.rb`):**
   1. **Pundit + `ApiAdminContext`:** Never call bare `current_user.admin?`, `auditor?`, or `admin_override_pretend?` in v4 controllers or views; always use `can_admin?(:read/:write)`, `require_admin_scope!`, or `policy(...)` so token admin scopes are enforced (`admin:write` does **not** imply `admin:read`). Override `admin_scope_resource` for resource-scoped admin endpoints.
-  2. **`require_oauth2_scope`:** Per-action scope checks apply to tokens carrying `restricted` (by design, see `dev-docs/v4-api/scopes.md`); they never replace Pundit, `require_admin_scope!`, or `require_trusted_oauth_app!`. `:read` and `:write` are independent. Restricted tokens are deny-by-default: a new action that should work for them must declare its scope.
+  2. **`require_oauth2_scope`:** Per-action scope checks apply to tokens carrying `restricted` (by design, see `docs/v4-api/scopes.md`); they never replace Pundit, `require_admin_scope!`, or `require_trusted_oauth_app!`. `:read` and `:write` are independent. Restricted tokens are deny-by-default: a new action that should work for them must declare its scope.
   3. **`require_trusted_oauth_app!`:** Required for high-trust first-party capabilities (ephemeral keys, in-person payment intents).
   4. **Org membership & PII:** Org endpoints must use `*_in_v4?` policy actions (never public-only access), expose `public_id`s (never raw DB IDs), and gate user PII via `expand_pii` (never leak parent-org emails to child-org members via ancestor positions).
 - **Render-only guards:** `require_admin_scope!` and `require_trusted_oauth_app!` render a 403 but do not raise. Used as a `before_action` they halt the chain; called inline, the caller must `return if performed?`.
-- **v4 response standards (`dev-docs/v4-api/standards.md`):** New endpoints and fields follow the checklist there: `object_shape` and the canonical partial for each object, `expand` for associations (no embedded arrays of objects), shallow routes (never nest resources in the URL), the cursor pagination envelope with `limit` capped at 100, money as integer `*_cents`, and the standard `{ error, messages }` error shape. Partials declare strict locals.
+- **v4 response standards (`docs/v4-api/standards.md`):** New endpoints and fields follow the checklist there: `object_shape` and the canonical partial for each object, `expand` for associations (no embedded arrays of objects), shallow routes (never nest resources in the URL), the cursor pagination envelope with `limit` capped at 100, money as integer `*_cents`, and the standard `{ error, messages }` error shape. Partials declare strict locals.
 - **Backwards compatibility:** Existing v3/v4 endpoints (used by live clients including HCB Mobile) must not make optional params required (turning 200s into 400/422), drop response fields/fallbacks, or alter pagination/expand shapes without versioning.
 
 ## Public/Transparent Privacy & Leak Boundaries

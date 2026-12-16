@@ -20,7 +20,7 @@ robotics teams and more. We use it to run
 our [fiscal sponsorship program](https://hackclub.com/fiscal-sponsorship/); we
 provide high schoolers with a 501(c)(3) status-backed restricted fund for their
 organization. Behind the scenes, HCB is a Ruby on Rails application (learn more
-by reading [our documentation](/dev-docs)).
+by reading [our documentation](/docs)).
 
 <img width="1377" alt="Screenshot of Hack Club HQ's finances on HCB" src="https://github.com/user-attachments/assets/2d3e23b7-265a-4ba2-9d0d-f8bef2435557">
 
@@ -31,7 +31,7 @@ by reading [our documentation](/dev-docs)).
 - [Security](#i-found-a-security-vulnerability-what-should-i-do)
 - [Quick start](#quick-start)
 - [Contributing](#contributing)
-- [Documentation](https://github.com/hackclub/hcb/blob/main/dev-docs/)
+- [Documentation](https://github.com/hackclub/hcb/blob/main/docs/)
 
 ## I found a security vulnerability! What should I do?
 
@@ -41,13 +41,13 @@ report the vulnerability. To learn more about security bounties, visit https://h
 ## Quick start
 
 To run HCB in a development environment, follow the setup instructions in
-our [documentation](/dev-docs/development.md). We support development through
+our [documentation](/docs/development.md). We support development through
 Codespaces, Docker, and a native setup.
 
 ## Contributing
 
 We are so excited for you to join the codebase! We have getting-started
-documentation in the [`dev-docs` folder](/dev-docs/development.md).
+documentation in the [`docs` folder](/docs/development.md).
 
 All contributors are expected to follow the Hack
 Club [Code of Conduct](https://hackclub.com/conduct) and Hack

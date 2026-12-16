@@ -1,6 +1,6 @@
 # Money Movement, Governance & Banking Invariants
 
-Owning guides: `dev-docs/guides/wires.md`, `dev-docs/guides/contracts.md`, `dev-docs/guides/reimbursements_transaction_engine.md`.
+Owning guides: `docs/guides/wires.md`, `docs/guides/contracts.md`, `docs/guides/reimbursements_transaction_engine.md`.
 
 ## Outbound Rails & Pending Holds
 Rails: `AchTransfer`, `Wire`, `IncreaseCheck` (Column checks), `WiseTransfer` (sent manually by staff in Wise; HCB calls the Wise API only for quotes, with no transfer API or webhooks), `PaypalTransfer`, `Disbursement`.

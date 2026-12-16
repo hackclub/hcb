@@ -1,6 +1,6 @@
 # Ledger, Accounting, Fees & Metrics Invariants
 
-Owning guides: `dev-docs/guides/fees.md`, `dev-docs/guides/fronted_transactions.md`, `dev-docs/guides/intrafi-sweeps.md`, `dev-docs/guides/transaction_imports.md`. Where a guide and the code disagree (for example the fee reason list), the code (`app/models/fee.rb`, the engines) is the source of truth; flag the stale guide as `P3`.
+Owning guides: `docs/guides/fees.md`, `docs/guides/fronted_transactions.md`, `docs/guides/intrafi-sweeps.md`, `docs/guides/transaction_imports.md`. Where a guide and the code disagree (for example the fee reason list), the code (`app/models/fee.rb`, the engines) is the source of truth; flag the stale guide as `P3`.
 
 ## Bank-Statement Truth & Net-to-Zero Accounts
 - **Every money movement appears on a bank statement:** Internal moves (org transfers, fees, reimbursements, Stripe fee refunds) are paired Column book transfers between FS Main and FS Operating — one negative leg and one positive leg, each mapped to its org.

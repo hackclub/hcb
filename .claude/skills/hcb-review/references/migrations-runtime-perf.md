@@ -1,6 +1,6 @@
 # Migrations, Runtime, Database & Performance Invariants
 
-No dev-docs guide owns migrations; `strong_migrations` is configured (`config/initializers/strong_migrations.rb`) and CI runs each new migration plus its rollback.
+No guide in `docs/` owns migrations; `strong_migrations` is configured (`config/initializers/strong_migrations.rb`) and CI runs each new migration plus its rollback.
 
 ## Zero-Downtime Schema Migrations (`db/migrate/`, `db/functions/`)
 Always test every migration against one question: **will the previous deploy's running code continue working during and after the migration?**

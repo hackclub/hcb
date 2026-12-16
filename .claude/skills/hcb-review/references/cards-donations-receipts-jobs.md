@@ -1,6 +1,6 @@
 # Cards, Donations, Receipts, Mailboxes & Background Jobs
 
-Owning guides: `dev-docs/guides/card_transactions.md`, `dev-docs/guides/stripe_payouts.md`, `dev-docs/guides/stripe_service_fees.md`, `dev-docs/guides/receipt_matching.md`, `dev-docs/guides/long_running_jobs.md`.
+Owning guides: `docs/guides/card_transactions.md`, `docs/guides/stripe_payouts.md`, `docs/guides/stripe_service_fees.md`, `docs/guides/receipt_matching.md`, `docs/guides/long_running_jobs.md`.
 
 ## Stripe Issuing Cards & Real-Time Authorization
 - **2-second real-time auth contract (`app/controllers/stripe_controller.rb`, `StripeAuthorizationService::Webhook::HandleIssuingAuthorizationRequest`):** Stripe never retries `issuing_authorization.request` and auto-declines on timeout/error. Reject external HTTP calls, N+1 or unbounded queries, or any other work whose cost is not bounded on this path. Return metadata inline; keep ledger writes, notifications, and one-time-use freezing async on `issuing_authorization.created` (`:critical`).
@@ -31,7 +31,7 @@ Owning guides: `dev-docs/guides/card_transactions.md`, `dev-docs/guides/stripe_p
 - **Mailboxes & mailers:** Enforce Pundit in inbound mailboxes (`HcbCodeMailbox`, `CommentMailbox`), bounce without leaking record existence, read `part.decoded` (not raw bytes), inherit `ApplicationMailer` (keeps `MailDeliveryJob` SES throttling), and keep `EARMUFFED_USER_IDS` production-only.
 
 ## Sidekiq, Continuations, Cron, `safely` & `MaintenanceTasks`
-- **Deploys restart Sidekiq (25s timeout):** Jobs are at-least-once and restart from the beginning unless fanned out or using `ActiveJob::Continuable` (`dev-docs/guides/long_running_jobs.md`). With `Continuable`: checkpoint `<20s`, store run-wide state in cursor, **never** checkpoint inside a DB transaction, and set `resume_errors_after_advancing = false` when intentional errors must fail the run.
+- **Deploys restart Sidekiq (25s timeout):** Jobs are at-least-once and restart from the beginning unless fanned out or using `ActiveJob::Continuable` (`docs/guides/long_running_jobs.md`). With `Continuable`: checkpoint `<20s`, store run-wide state in cursor, **never** checkpoint inside a DB transaction, and set `resume_errors_after_advancing = false` when intentional errors must fail the run.
 - **Exception handling & queues:** **Never** `rescue`, `discard_on`, or `retry_on` `Exception` (breaks `Sidekiq::Shutdown` and continuation interrupts). Remember later `discard_on`/`retry_on` declarations take precedence. Isolate per-record errors in `find_each` sweeps so one poison record doesn't starve higher IDs. Assign queues intentionally (`critical`, `default`, `low`, `metrics` capsule).
 - **Cron (`config/schedule.yml`, `config/initializers/sidekiq.rb`):** Schedules are UTC. sidekiq-cron's `reschedule_grace_period` is sized to outlast a Sidekiq restart; do not shorten it, or lengthen the shutdown timeout without raising it. Jobs that use an AppSignal check-in call the finish-only `Appsignal::CheckIn.cron(...)` at the end of `perform` (never the block form); do not demand a check-in where a job has none.
 - **`safely` (`safely_block`):** Allowed only for best-effort/telemetry/per-record isolation — never financial, auth, or required-state invariants; callers must handle `nil` return in production.

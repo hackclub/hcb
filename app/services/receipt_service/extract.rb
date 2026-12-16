@@ -3,7 +3,7 @@
 module ReceiptService
   # Reads a receipt's text (OCR, or the file's own) into FEATURES and a suggested memo, with an LLM, and saves them on
   # the receipt. This reading is the baseline that ReceiptService::Match's model is measured against, so the prompt,
-  # model and request below are kept as they always were. See dev-docs/guides/receipt_matching.md.
+  # model and request below are kept as they always were. See docs/guides/receipt_matching.md.
   class Extract
     # What each feature of a receipt means. PROMPT lists all of them, and the matcher's purpose (Match) the ones
     # its model reads to match, so the guidance is the same words in both.

@@ -9,7 +9,7 @@ module ReceiptService
   # `apprentice_mode: { when: }` allows it, a model reads the receipt's file alongside it, on the same candidates. The
   # two answers are compared and reported to Coolhand, so the model can be measured against this code before it
   # serves anything.
-  # See dev-docs/guides/receipt_matching.md.
+  # See docs/guides/receipt_matching.md.
   #
   # The model gets the receipt's file and the candidates (listed in its prompt), and nothing the OCR or the
   # extraction produced, and none of this class's code, so the two paths are independent readings of the same

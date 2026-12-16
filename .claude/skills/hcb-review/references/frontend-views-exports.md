@@ -1,8 +1,8 @@
 # Frontend, Views, Turbo, CSS & Exports Invariants
 
-Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-docs/guides/modals.md`.
+Owning guides: `docs/code_style.md`, `docs/guides/herb_views.md`, `docs/guides/modals.md`.
 
-## Partials & Code Style (`dev-docs/code_style.md`)
+## Partials & Code Style (`docs/code_style.md`)
 - **Strict locals:** Partials declare `<%# locals: (...) %>`; optional locals get a `nil` (or literal) default. Adding, renaming or removing a required local raises at render time for every caller that does not pass it, so grep every `render` of a changed partial (including Turbo Stream, mailer and jbuilder callers). A missing required local on a reachable path is `P1`. New partials without strict locals, or using `local_assigns`/instance variables instead, are `P3`.
 - **Full-path render calls:** `render "events/nav"` and `render "stripe_cards/stripe_card", stripe_card: @stripe_card`, not `render "nav"` or `render @record` / collection shorthand (Herb lint only catches the short-string form).
 - **Small conventions (`P3`, mention at most once):** prefer `.presence` over `present? ? x : nil`; sentence case in UI copy; an empty `<th>` gets a comment saying what the column is for.
@@ -10,13 +10,13 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 ## Herb / ReActionView & Helpers
 - **Render-time validation is test-only:** CI's Herb lint parses every view (`parser-no-errors`), so broken tag structure is caught, but `.herb.yml` enables only an opt-in rule set and `config/initializers/reactionview.rb` validates at render time (`:raise`) only in test. Views with no spec coverage get no render-time check, so read changed `.html.erb` templates closely for semantic problems and unsafe output.
 - **Client state is not server validation:** In reactive views, hidden sections still submit their inputs and still enforce `required`; only `disabled` (e.g. on a `<fieldset>`) excludes them. Never trust which form section was visible client-side.
-- **Reactive-view constraints (`dev-docs/guides/herb_views.md`):** Do not read reactive state inside helper calls; pass literal hashes to `tag.*`/`content_tag`/`link_to`; use literal defaults when an action sets a literal; reactive state does not reach inside an open `<dialog>` modal. Keep gem and npm `reactionview` versions locked together.
+- **Reactive-view constraints (`docs/guides/herb_views.md`):** Do not read reactive state inside helper calls; pass literal hashes to `tag.*`/`content_tag`/`link_to`; use literal defaults when an action sets a literal; reactive state does not reach inside an open `<dialog>` modal. Keep gem and npm `reactionview` versions locked together.
 - **Two JS pipelines & helpers:** Sprockets (`app/assets/javascripts/`: jQuery, `jquery_ujs`, `global.js`, `ui.js`) coexists with Webpack (`app/javascript/`: Turbo, Stimulus, React). ESLint and Prettier cover only `app/javascript/`, so read Sprockets JS changes manually. With `include_all_helpers = false`, new helper modules only reach other controllers' views if included in `ApplicationHelper` or the target controller.
 - **Route helpers (`config/routes.rb`):** Verify every `_path`/`_url` call passes all required params (`:id`, `:organization_id`, `:event_id`) and respects shallow nesting.
 - **Partials & `.try` predicates:** Prefer locals over `@ivars` inside reusable partials (avoids `NoMethodError` from Turbo Stream or alternate callers), and verify `.try(:method)` calls include `?` on boolean predicates (e.g., `.try(:locked?)`, not `.try(:locked)`).
 
 ## Turbo, Modals & Broadcasts
-- **Modals (`dev-docs/guides/modals.md`):** `<dialog>` modals move to the end of `<body>` while open, making them frame-agnostic (links/forms navigate the page, not the frame). Flag `<form>` modals nested inside another `<form>` or depending on surrounding Herb reactive state.
+- **Modals (`docs/guides/modals.md`):** `<dialog>` modals move to the end of `<body>` while open, making them frame-agnostic (links/forms navigate the page, not the frame). Flag `<form>` modals nested inside another `<form>` or depending on surrounding Herb reactive state.
 - **Turbo Frames & custom streams:** Frame responses need a matching frame ID or `_top`. Custom Turbo Stream actions are implemented either in the `turbo:before-stream-render` handler (`app/assets/javascripts/ui.js`) or as `Turbo.StreamActions.*` (e.g. `open_modal` in `app/javascript/modal.js`); a new action needs its Ruby helper and one of those JS implementations. Keep `popover_history.js` imported before Turbo.
 - **Broadcasts have no `current_user` (P0 leak risk):** `broadcasts_refreshes_to` is safe (each viewer re-renders with their own permissions). `broadcast_replace_to` / `broadcast_append_to` renders **once** for all subscribers, so a broadcast partial must never branch on `current_user`, viewer role, or private fields.
 
