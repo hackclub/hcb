@@ -15,6 +15,6 @@ class Authz::AchTransferPolicy < Authz::ApplicationPolicy
 
   private
 
-  def can_transfer? = allowed_to?(:create_transfer?, record.event)
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end
