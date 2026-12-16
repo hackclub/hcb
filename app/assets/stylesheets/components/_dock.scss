@@ -64,6 +64,20 @@ summary.dock__item {
   transition: transform 0.125s;
 }
 
+// The admin sidebar nav. Its icons sit flush, and since it stacks many
+// sections it closes them up tighter.
+.dock--admin {
+  .dock__item > svg:first-child {
+    padding: 0;
+  }
+
+  @media (min-width: 48em) {
+    details.dock[open] {
+      padding-bottom: 0.5rem;
+    }
+  }
+}
+
 .dock__section {
   font-size: 12px;
   font-weight: 700;
@@ -74,6 +88,18 @@ summary.dock__item {
 
   &:empty {
     display: none;
+  }
+
+  // Group eyebrow headings get a divider rule beneath them; in-section
+  // sub-labels (no `data-nav-group-header`) do not.
+  &[data-nav-group-header] {
+    // Span the full nav width (matching the item hover background) while
+    // keeping the label aligned: swap the `mx-1` margins for padding.
+    margin-left: 0;
+    margin-right: 0;
+    padding: 0 0.25rem 0.5rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid map-get($palette, smoke);
   }
 }
 
@@ -118,7 +144,8 @@ summary.dock__item {
 
   padding: 0.25rem 0.5rem;
 
-  details &:not(:has(svg)) {
+  // Nested links without a leading icon; a trailing pin icon doesn't count.
+  details &:not(:has(> svg:first-child)) {
     padding-left: 0.75rem;
     margin-left: 1.75rem !important;
   }

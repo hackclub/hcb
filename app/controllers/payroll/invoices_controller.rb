@@ -3,7 +3,7 @@
 module Payroll
   class InvoicesController < ApplicationController
     before_action :set_position, only: [:new, :create]
-    before_action :set_invoice, only: [:approve, :reject, :cancel]
+    before_action :set_invoice, only: [:show, :approve, :reject, :cancel]
 
     def new
       @invoice = @position.invoices.build
@@ -60,6 +60,15 @@ module Payroll
       render_form_error
     end
 
+    # The invoice's own page, where reviewers check the uploaded files against
+    # the amount that will actually be paid, and approve or reject it.
+    def show
+      authorize @invoice
+      @position = @invoice.payroll_position
+      # Oldest first, so the original invoice comes before any later additions
+      @receipts = @invoice.receipts.with_attached_file.includes(:user).order(created_at: :asc)
+    end
+
     def approve
       authorize @invoice
 
@@ -71,7 +80,7 @@ module Payroll
         flash[:error] = insufficient_balance_message(@event)
       end
 
-      redirect_to contractor_page
+      redirect_to payroll_invoice_path(@invoice)
     end
 
     def reject
@@ -83,7 +92,7 @@ module Payroll
         flash[:error] = already_reviewed_message
       end
 
-      redirect_to contractor_page
+      redirect_to payroll_invoice_path(@invoice)
     end
 
     def cancel

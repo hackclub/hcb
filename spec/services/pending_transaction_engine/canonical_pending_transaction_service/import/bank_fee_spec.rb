@@ -16,6 +16,16 @@ describe PendingTransactionEngine::CanonicalPendingTransactionService::Import::B
         described_class.new.run
       end.to change { CanonicalPendingTransaction.count }.by(1)
     end
+
+    it "categorizes it as a fiscal sponsorship fee" do
+      create(:raw_pending_bank_fee_transaction, date_posted: Date.current)
+
+      described_class.new.run
+
+      pending_transaction = CanonicalPendingTransaction.last
+      expect(pending_transaction.category.slug).to eq("fiscal-sponsorship-fees")
+      expect(pending_transaction.category_mapping).to be_automatic
+    end
   end
 
   context "when there are previously processed raw pending bank fee transactions" do

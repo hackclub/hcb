@@ -221,7 +221,8 @@
     <%= render "static_pages/index/explore" %>
   <% end %>
 
-  <% if auditor_signed_in? %>
+  <%# With the admin redesign, admin tools live on the admin homepage instead. %>
+  <% if auditor_signed_in? && !Admin::SidebarLayout.enabled_for?(current_user) %>
     <%= turbo_frame_tag(:admin_tools, src: admin_tools_path, loading: :eager, target: "_top", class: "w-full") do %>
       <p>Loading admin tools</p>
     <% end %>
