@@ -1607,6 +1607,7 @@ class AdminController < Admin::BaseController
         "receipts.extracted_merchant_name ILIKE :pattern",
         "receipts.extracted_merchant_url ILIKE :pattern",
         "receipts.extracted_merchant_zip_code ILIKE :pattern",
+        "receipts.extracted_invoice_number ILIKE :pattern",
         "receipts.suggested_memo ILIKE :pattern",
       ]
 
