@@ -1062,6 +1062,61 @@ RSpec.describe AdminController do
         expect(body).to include("Account closed")
         expect(body).not_to include("Recipient bank rejected it")
       end
+
+      context "when the report can't be cancelled yet" do
+        let(:admin) { create(:user, :make_admin) }
+        let(:wise_transfer) { create_sent_wise_transfer(event: create(:event), user: admin) }
+        let!(:payout_holding) do
+          create_session(admin, verified: true)
+          map_outgoing!(wise_transfer)
+          attach_payout_holding(wise_transfer)
+        end
+
+        before do
+          allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!).and_raise(ArgumentError, "must have settled expense payouts")
+        end
+
+        def map_refund(**params)
+          refund = create(:canonical_transaction, amount_cents: 127_50)
+          post :set_wise_transfer_return, params: { id: refund.id, wise_transfer_id: wise_transfer.id, **params }
+          expect(flash[:error]).to be_nil
+          expect(refund.reload.hcb_code).to eq(wise_transfer.hcb_code)
+        end
+
+        it "emails the failure once, however many refunds are mapped" do
+          expect {
+            map_refund(reason: "Account closed")
+          }.to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+            .with(params: a_hash_including(reason: "Account closed", cancelled: false), args: [])
+
+          expect {
+            map_refund
+          }.not_to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+
+          expect(payout_holding.reload).to be_failed
+        end
+
+        it "doesn't repeat the failure email ops sent by marking the transfer failed" do
+          expect {
+            wise_transfer.mark_failed!("Recipient bank rejected it")
+          }.to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+            .with(params: a_hash_including(cancelled: false), args: [])
+
+          expect {
+            map_refund
+          }.not_to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+        end
+
+        it "emails the cancellation when a later refund finds the report can be cancelled" do
+          map_refund(reason: "Account closed")
+          allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!)
+
+          expect {
+            map_refund
+          }.to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+            .with(params: a_hash_including(reason: "Account closed", cancelled: true), args: [])
+        end
+      end
     end
 
     it "lets an unexpected error raise, and emails nobody about the failure it rolled back" do

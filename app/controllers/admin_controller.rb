@@ -1547,6 +1547,10 @@ class AdminController < Admin::BaseController
         Ledger::Mapping.map_primary!(ledger:, ledger_item:, mapped_by: current_user)
       end
 
+      # A transfer that had already failed, from its process page or an earlier
+      # refund, has emailed the report's user about it.
+      already_notified = wise_transfer.failed?
+
       # A reason entered here replaces the one given when the transfer was marked failed.
       reason = params[:reason].presence || wise_transfer.return_reason
       if wise_transfer.may_mark_failed?
@@ -1555,7 +1559,7 @@ class AdminController < Admin::BaseController
         wise_transfer.update!(return_reason: reason)
       end
 
-      wise_transfer.cancel_reimbursement(reason, returned: true)
+      wise_transfer.cancel_reimbursement(reason, returned: true, already_notified:)
 
       redirect_after_mapping(canonical_transaction)
     end

@@ -162,6 +162,31 @@ RSpec.describe WiseTransfer do
         expect(payout_holding.report.comments).to be_empty
       end
 
+      it "doesn't repeat the failure email to a user who's had it when the report still can't be cancelled" do
+        transfer = create_deposited_transfer
+        payout_holding = attach_payout_holding(transfer)
+        transfer.mark_failed!("Account closed", refunded: true)
+        allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!).and_raise(ArgumentError, "must have settled expense payouts")
+
+        expect {
+          transfer.cancel_reimbursement("Account closed", returned: true, already_notified: true)
+        }.not_to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+
+        expect(payout_holding.reload).to be_failed
+      end
+
+      it "emails the cancellation to a user who's already had the failure email" do
+        transfer = create_deposited_transfer
+        attach_payout_holding(transfer)
+        transfer.mark_failed!("Account closed", refunded: true)
+        allow_any_instance_of(Reimbursement::PayoutHolding).to receive(:reverse!)
+
+        expect {
+          transfer.cancel_reimbursement("Account closed", returned: true, already_notified: true)
+        }.to have_enqueued_mail(ReimbursementMailer, :wise_transfer_failed)
+          .with(params: a_hash_including(cancelled: true), args: [])
+      end
+
       it "does nothing for a transfer that isn't a reimbursement" do
         transfer = create_deposited_transfer
 

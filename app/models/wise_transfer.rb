@@ -354,7 +354,9 @@ class WiseTransfer < ApplicationRecord
     canonical_pending_transaction&.settled? || false
   end
 
-  def cancel_reimbursement(reason, returned:)
+  # `already_notified`: the report's user has been emailed about this failure
+  # before, so they're only emailed again if the report is now cancelled.
+  def cancel_reimbursement(reason, returned:, already_notified: false)
     payout_holding = reimbursement_payout_holding
     return if payout_holding.nil?
 
@@ -373,6 +375,8 @@ class WiseTransfer < ApplicationRecord
           )
         end
       end
+
+      next if already_notified && !cancelled
 
       ReimbursementMailer.with(reimbursement_payout_holding: payout_holding, reason:, cancelled:, returned:).wise_transfer_failed.deliver_later
     end
