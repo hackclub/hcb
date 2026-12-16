@@ -183,6 +183,26 @@ RSpec.describe LegalEntitiesController do
       end
     end
 
+    context "on a managed legal entity holding a legacy TaxBandits form" do
+      let(:event) { create(:event) }
+      let(:managed) { create(:legal_entity, :business, managing_event: event, tin_hash: "abc") }
+      let!(:managed_payee) { create(:payee, event:, legal_entity: managed, email: user.email) }
+      let!(:legacy_form) do
+        # Forms like this predate the rule that managed entities only hold manual forms.
+        build(:tax_form, :completed, legal_entity: managed, tin_hash: "xyz", entity_type: :business)
+          .tap { |form| form.save!(validate: false) }
+      end
+
+      it "sends the recipient to choose who's being paid instead of raising" do
+        post :replace, params: { id: managed.hashid, new_tax_form_id: legacy_form.hashid }
+
+        expect(managed.reload).not_to be_archived
+        expect(legacy_form.reload.legal_entity).to eq(managed)
+        expect(flash[:error]).to be_present
+        expect(response).to redirect_to(choose_legal_entity_payee_path(managed_payee))
+      end
+    end
+
     it "refuses a tax form for a different kind of entity" do
       personal_form = create(:tax_form, :completed, legal_entity:, tin_hash: "ghi", entity_type: :person)
 

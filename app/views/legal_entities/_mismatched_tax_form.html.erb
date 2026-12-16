@@ -21,9 +21,21 @@
 <% end %>
 
 <% entity_type_matches = mismatched.entity_type == legal_entity.entity_type %>
+<%# A managed entity only holds forms its organization entered (see Tax::Form#legal_entity_can_hold_form). %>
+<% managed_needs_choice = legal_entity.managed? && !mismatched.manual? %>
+<% can_switch = entity_type_matches && !managed_needs_choice %>
+<% managed_payee = legal_entity.managed_payee if managed_needs_choice %>
 
 <ul>
-  <% if entity_type_matches %>
+  <% if managed_payee.present? %>
+    <li>
+      <strong>Choose who's being paid</strong>:
+      Pick this if your TIN changed. <%= legal_entity.managing_event.name %> manages this legal entity,
+      so choose (or create) the legal entity that should receive these payments.
+    </li>
+  <% end %>
+
+  <% if can_switch %>
     <li>
       <strong>Switch to new TIN</strong>:
       Pick this if your TIN for <%= legal_entity.name %> changed to <%= masked_tin_tag mismatched, viewable: show_tin %>.
@@ -50,7 +62,11 @@
 </ul>
 
 <div class="flex justify-start gap-5 items-center">
-  <% if entity_type_matches %>
+  <% if managed_payee.present? %>
+    <%= link_to "Choose who's being paid", choose_legal_entity_payee_path(managed_payee), class: "btn", data: { turbo_frame: "_top" } %>
+  <% end %>
+
+  <% if can_switch %>
     <%= button_to "Switch to new TIN", replace_legal_entity_path(legal_entity), class: "btn", params: { new_tax_form_id: mismatched.hashid }, form: { data: { turbo_frame: "_top" } } %>
   <% end %>
 
