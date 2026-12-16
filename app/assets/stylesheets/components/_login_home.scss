@@ -98,28 +98,17 @@
   }
 
   .login-projects {
-    display: flex;
-    margin: 0 0 6cqi 1%;
+    display: grid;
+    grid-template-columns: 1fr 1.6fr 1fr;
+    gap: 1.5%;
+    margin-top: 5cqi;
 
     img {
-      width: 34%;
-      aspect-ratio: 3 / 2;
+      width: 100%;
+      height: 23cqi;
       object-fit: cover;
-      border: clamp(3px, 1cqi, 6px) solid white;
-      border-radius: 8px;
-      box-shadow: 0 3px 10px #15243e26;
-      transform: rotate(-6deg);
-    }
-
-    img:nth-child(2) {
-      width: 38%;
-      margin: -2% -5% 0;
-      transform: rotate(2deg);
-      z-index: 1;
-    }
-
-    img:last-child {
-      transform: rotate(7deg);
+      object-position: center 25%;
+      border-radius: 2cqi;
     }
   }
 
@@ -251,7 +240,7 @@
     .login-stage {
       grid-template-columns: 100%;
       grid-template-areas: 'panel' 'pitch';
-      gap: 40px;
+      gap: 28px;
       padding: 16px 0 44px;
     }
     .login-benefits {
