@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class MyController < ApplicationController
-  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed] # do not force pundit
+  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed, :organizations, :grants, :transactions, :spending] # do not force pundit
   skip_before_action :signed_in_user, only: [:cards, :reimbursements]
   before_action :signed_in_or_unverified_user, only: [:cards, :reimbursements]
   before_action :set_reimbursement_reports, only: [:reimbursements, :reimbursements_section, :reimbursements_icon]
@@ -37,6 +37,43 @@ class MyController < ApplicationController
     cards_by_event = @stripe_cards.includes(:card_grant, :user, :stripe_cardholder, personalization_design: { logo_attachment: :blob }, event: [:plan, { logo_attachment: :blob }]).group_by(&:event)
     # Organizations with the most active cards come first
     @cards_by_event = cards_by_event.sort_by { |event, cards| [-cards.count(&:active?), event.name.downcase] }.to_h
+  end
+
+  # Every organization the user is on, sortable, with the hidden ones: the
+  # new homepage only lists the first few.
+  def organizations
+    service = StaticPageService::Index.new(current_user:)
+
+    @events = service.events.to_a
+    @visible_events, @hidden_events = @events.partition { |event| event.hidden_at.nil? }
+    @active_card_counts = service.active_card_counts(@events)
+    @organizer_positions = service.organizer_positions.not_hidden
+    @show_event_reorder_tip = current_user.organizer_positions.where.not(sort_index: nil).none?
+  end
+
+  def grants
+    grants = current_user.card_grants.includes(:ledger, :reimbursement_report, stripe_card: :card_grant, event: { logo_attachment: :blob }).order(created_at: :desc)
+
+    @invitations = grants.not_activated.to_a
+    @active_grants = grants.activated.to_a
+    @past_grants = grants.where.not(status: :active).to_a
+  end
+
+  # Every charge on the user's own cards, across organizations and grants.
+  def transactions
+    @transactions = StaticPageService::Home.card_transactions(current_user).page(params[:page]).per(50)
+  end
+
+  # The homepage's spending section, for one timeframe.
+  def spending
+    @timeframe = StaticPageService::Home.timeframe(params[:timeframe])
+    start_date = StaticPageService::Home.start_date(@timeframe)
+
+    @sources = BreakdownEngine::Sources.new(current_user, start_date:).run
+    @merchants = BreakdownEngine::Merchants.new(current_user, start_date:).run
+    @categories = BreakdownEngine::Categories.new(current_user, start_date:).run
+
+    render partial: "static_pages/home/spending"
   end
 
   def tasks

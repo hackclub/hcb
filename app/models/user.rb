@@ -518,6 +518,11 @@ class User < ApplicationRecord
   # and settled alike: what the Receipt Bin lists, and what card locking counts
   # (its outstanding pile is the settled, enforcement-era part of this; see
   # CardLocking::CardholderBehavior). The item's own missing receipt logic.
+  # The spending overview homepage, in feature preview.
+  def new_homepage?
+    Flipper.enabled?(:user_homepage_2026_12_16, self)
+  end
+
   def card_charges_missing_receipt
     Ledger::Item.card_charges_for_cardholder(id).missing_receipt
   end

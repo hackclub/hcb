@@ -1,0 +1,83 @@
+<%# locals: () %>
+<%# MyController#spending renders this into the homepage's "spending" frame; its timeframe links re-render it in place. %>
+
+<%= turbo_frame_tag "spending", class: "flex flex-col gap-4" do %>
+  <div class="flex justify-between items-center">
+    <h2 class="user-home-section m-0">Where your money went</h2>
+    <div data-controller="menu">
+      <button
+        class="whitespace-nowrap homepage-eyebrow my-0 border-0 bg-transparent flex items-center cursor-pointer"
+        data-action="menu#toggle"
+        data-menu-target="toggle">
+        <span><%= @timeframe %></span>
+        <%= inline_icon "down-caret", size: 20 %>
+      </button>
+      <div class="menu__content menu__content--2 menu__content--compact h5 -mt-2 ml-1" data-menu-target="content">
+        <% StaticPageService::Home::TIMEFRAMES.each_key do |option| %>
+          <%= link_to option, my_spending_path(timeframe: option), data: { turbo_frame: "spending", action: "click->menu#close" } %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <% if @sources.empty? %>
+    <div class="card card--breakdown text-center py-8">
+      <h3 class="m-0 mb-1">No card spending in this timeframe</h3>
+      <p class="muted m-0">Charges on your cards will show up here. Try a longer timeframe.</p>
+    </div>
+  <% else %>
+    <% total = @sources.sum(&:amount_cents) %>
+    <div class="homepage-row">
+      <div class="card card--breakdown flex-1 min-w-0 flex flex-col gap-3">
+        <div>
+          <h3 class="m-0">By organization and grant</h3>
+          <p class="muted m-0 text-sm"><%= render_money total %> in total</p>
+        </div>
+        <% @sources.first(BreakdownEngine::Sources::LIMIT).each do |source| %>
+          <% share = source.amount_cents * 100.0 / total %>
+          <%= link_to source.grant? ? card_grant_path(source.card_grant) : event_path(source.event), class: "flex flex-col gap-1 no-underline text-inherit group" do %>
+            <div class="flex items-center gap-2 min-w-0">
+              <% if source.grant? %>
+                <%= inline_icon "bag", size: 20, class: "muted shrink-0" %>
+              <% elsif source.event.logo.attached? %>
+                <%= image_tag source.event.logo, width: 20, height: 20, class: "rounded shrink-0", alt: "" %>
+              <% else %>
+                <%= inline_icon "card", size: 20, class: "muted shrink-0" %>
+              <% end %>
+              <span class="truncate flex-1 group-hover:underline">
+                <%= source.name %>
+                <% if source.grant? %><span class="muted">&bull; grant from <%= source.event.name %></span><% end %>
+              </span>
+              <span class="font-bold tabular-nums shrink-0"><%= render_money source.amount_cents %></span>
+            </div>
+            <div class="bg-smoke dark:bg-darkless rounded-full h-2 overflow-hidden" role="presentation">
+              <div class="<%= source.grant? ? "bg-blue" : "bg-primary" %> h-full rounded-full" style="width: <%= share.round(1) %>%"></div>
+            </div>
+          <% end %>
+        <% end %>
+        <% if @sources.size > BreakdownEngine::Sources::LIMIT %>
+          <% rest = @sources.drop(BreakdownEngine::Sources::LIMIT) %>
+          <p class="muted m-0 text-sm">
+            And <%= render_money rest.sum(&:amount_cents) %> across <%= rest.size %> more
+          </p>
+        <% end %>
+      </div>
+
+      <% if @categories.any? %>
+        <div class="card card--breakdown flex-1 min-w-0">
+          <h3 class="m-0 mb-2">Categories</h3>
+          <%= react_component "home/Categories", { data: @categories }, { camelize_props: false } %>
+        </div>
+      <% end %>
+    </div>
+
+    <% if @merchants.any? %>
+      <div class="card card--breakdown">
+        <h3 class="m-0 mb-2">Top merchants</h3>
+        <div style="width: calc(100% + 20px)">
+          <%= react_component "home/Merchants", { data: @merchants }, { camelize_props: false } %>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

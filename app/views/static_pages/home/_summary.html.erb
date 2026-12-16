@@ -1,0 +1,39 @@
+<%# locals: () %>
+
+<% this_month = @home.spent_this_month_cents %>
+<% last_month = @home.spent_last_month_cents %>
+<% charges = @home.charges_this_month_count %>
+
+<section>
+  <h2 class="user-home-section mt-0 mb-1">Card spending</h2>
+  <p class="muted mt-0 mb-3 text-sm">
+    Charges on cards in your name, across your organizations and grants, minus refunds.
+    Reimbursements and transfers aren't included.
+  </p>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="card card--breakdown flex flex-col gap-1">
+      <span class="muted font-medium">Spent in <%= Date.current.strftime("%B") %></span>
+      <span class="text-3xl font-bold tabular-nums"><%= render_money this_month %></span>
+      <span class="muted text-sm"><%= pluralize charges, "charge" %> so far this month</span>
+    </div>
+    <div class="card card--breakdown flex flex-col gap-1">
+      <span class="muted font-medium">Spent in <%= 1.month.ago.strftime("%B") %></span>
+      <span class="text-3xl font-bold tabular-nums"><%= render_money last_month %></span>
+      <span class="muted text-sm">
+        <% if last_month > 0 && Date.current.day > 1 %>
+          <% pace = (this_month.to_f / last_month * 100).round %>
+          You've spent <%= pace %>% of last month's total so far
+        <% else %>
+          The whole of last month
+        <% end %>
+      </span>
+    </div>
+    <%= link_to my_inbox_path, class: "card card--breakdown card--hover flex flex-col gap-1 no-underline text-inherit" do %>
+      <span class="muted font-medium">Missing receipts</span>
+      <span class="text-3xl font-bold tabular-nums <%= "warning" if @home.missing_receipts_count > 0 %>"><%= @home.missing_receipts_count %></span>
+      <span class="muted text-sm">
+        <%= @home.missing_receipts_count > 0 ? "Upload them from your receipt inbox" : "You're all caught up" %>
+      </span>
+    <% end %>
+  </div>
+</section>

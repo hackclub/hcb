@@ -1,0 +1,56 @@
+<%# locals: (title: "Your organizations") %>
+<%# The organization grid: on the homepage, and on /my/organizations with the new homepage. %>
+<h2 class="user-home-section mb-2 flex items-center w-full">
+  <span><%= title %></span>
+  <% if @show_event_reorder_tip && @events.any? %>
+    <% if @events.size > 1 %>
+      <%= link_to "https://blog.hcb.hackclub.com/posts/re-order-your-homepage-247413", class: "muted flex items-center justify-end h6 ml-auto", target: "_blank" do %>
+        <%= inline_icon "hand-pointer-solid", size: 18, class: "mr1" %> Drag to reorder
+      <% end %>
+    <% end %>
+  <% end %>
+</h2>
+
+<% if @events.any? %>
+  <ul
+    class="grid grid--medium-narrow text-left w-100 mt0"
+    data-controller="sortable event-sort"
+    data-sortable-append-to-value="body"
+    data-event-sort-organizer-positions-value="<%= @organizer_positions.pluck(:id).to_json %>"
+    data-action="sortable:stop->event-sort#sort">
+
+    <%= render partial: "events/event_card", collection: @visible_events, as: :event, locals: { active_card_counts: @active_card_counts } %>
+
+    <%= link_to apply_path do %>
+      <li class="card card--hover bold font-brand flex items-center justify-center align-center h-full" style="max-width: calc(100vw - 2rem)">
+        <div class="center">
+          <div class="pop success mx-auto flex mb-1">
+            <%= inline_icon "plus", size: 28 %>
+          </div>
+          New organization
+        </div>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+
+<% if @hidden_events.any? %>
+  <details class="w-full text-left">
+    <summary><h4 class="inline-block pb-0 mb-2 border-none muted">Hidden organizations</h4></summary>
+    <ul class="grid grid--medium-narrow text-left mt-0">
+      <%= render partial: "events/event_card", collection: @hidden_events, as: :event, locals: { active_card_counts: @active_card_counts } %>
+    </ul>
+  </details>
+<% end %>
+
+<% if @events.empty? %>
+  <div class="center mt0 mb0 pt4 pb4 slate bold h3 mx-auto rounded-lg border flex flex-col w-full items-center justify-center">
+    <span>
+      You aren't a part of an organization yet, looking to start one?
+    </span>
+    <%= link_to apply_path, class: "btn bg-success mt2" do %>
+      <%= inline_icon "plus" %>
+      New organization
+    <% end %>
+  </div>
+<% end %>

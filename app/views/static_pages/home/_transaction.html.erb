@@ -1,0 +1,44 @@
+<%# locals: (item:) %>
+<%# One charge on the user's own card: on the homepage and on /my/transactions. %>
+
+<% ledger = item.primary_ledger %>
+<% card_grant = ledger&.card_grant %>
+<% event = card_grant&.event || ledger&.event %>
+
+<%= link_to ledger_item_path(item),
+      style: "min-height:60px",
+      class: "homepage-transaction clickable items-center gap-3",
+      data: ledger_item_popover_data(item) do %>
+  <% if card_grant %>
+    <span class="shrink-0 w-8 h-8 rounded-lg bg-smoke dark:bg-darkless flex items-center justify-center muted" title="Grant card">
+      <%= inline_icon "bag", size: 20 %>
+    </span>
+  <% elsif event&.logo&.attached? %>
+    <%= image_tag event.logo, width: 32, height: 32, class: "shrink-0 rounded-lg", alt: "" %>
+  <% else %>
+    <span class="shrink-0 w-8 h-8 rounded-lg bg-smoke dark:bg-darkless flex items-center justify-center muted">
+      <%= inline_icon "card", size: 20 %>
+    </span>
+  <% end %>
+
+  <div class="min-w-0 flex-1">
+    <span class="truncate block"><%= item.memo %></span>
+    <div class="muted truncate text-sm">
+      <% unless item.settled? %>
+        <span class="<%= item.declined? ? "error" : "" %>"><%= item.status_text %></span> &bull;
+      <% end %>
+      <%= card_grant ? "#{card_grant.purpose.presence || "Grant"} (#{event&.name})" : event&.name %>
+      &bull;
+      <%= item.datetime > 24.hours.ago ? "Today" : "#{time_ago_in_words(item.datetime)} ago" %>
+    </div>
+  </div>
+
+  <% if item.missing_receipt? %>
+    <span class="shrink-0 warning tooltipped tooltipped--w" aria-label="Missing a receipt">
+      <%= inline_icon "receipt", size: 20 %>
+    </span>
+  <% end %>
+  <span class="shrink-0 text-sm font-bold tabular-nums <%= item.declined? || item.reversed? ? "muted line-through" : (item.amount_cents > 0 ? "success" : "") %>">
+    <%= render_money item.amount_cents %>
+  </span>
+<% end %>

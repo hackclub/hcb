@@ -17,6 +17,8 @@ class StaticPagesController < ApplicationController
 
     return redirect_to auth_users_path(require_reload: true, signup: params[:signup]) unless signed_in?
 
+    return render_home if current_user.new_homepage?
+
     @service = StaticPageService::Index.new(current_user:)
 
     # Load once and split in Ruby; the view previously re-queried (and
@@ -238,6 +240,26 @@ class StaticPagesController < ApplicationController
     render json: {
       event_id: nil
     }
+  end
+
+  private
+
+  # The new homepage: an overview of the user's own spending, with their to-dos,
+  # grants and a few organizations. Organizations and grants past what fits
+  # here have their own pages (/my/organizations, /my/grants).
+  def render_home
+    @home = StaticPageService::Home.new(current_user:)
+    index_service = StaticPageService::Index.new(current_user:)
+
+    @visible_events = index_service.events.not_hidden.limit(StaticPageService::Home::ORGANIZATIONS_LIMIT + 1).to_a
+    @events_count = current_user.events.count
+    @active_card_counts = index_service.active_card_counts(@visible_events)
+
+    @invites = index_service.invites
+    @invite_requests = index_service.invite_requests
+    @applications = index_service.applications
+
+    render :home
   end
 
 end

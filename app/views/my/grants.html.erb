@@ -1,0 +1,67 @@
+<% title "Grants" %>
+<% page_md %>
+<%= render "users/nav", selected: :grants %>
+
+<h1 class="heading flex items-center border-0 mb-1">
+  Grants
+  <%= badge_for @active_grants.size, class: "bg-muted" %>
+</h1>
+<p class="muted mt-0 mb-6">
+  Grants are money an organization sends you to spend on a card for a purpose.
+</p>
+
+<% if @invitations.any? %>
+  <h2 class="user-home-section mb-2">Invitations</h2>
+  <div class="card p-0 py-1 flex flex-col mb-8">
+    <% @invitations.each do |grant| %>
+      <%= render "static_pages/home/todo_row",
+            href: card_grant_path(grant),
+            badge: "success",
+            title: "#{render_money grant.amount} grant from #{grant.event.name}#{" for #{grant.purpose}" if grant.purpose.present?}",
+            subtitle: grant.expiration_at.future? ? "Spend by #{format_date grant.expiration_at}" : "Expired #{time_ago_in_words(grant.expiration_at)} ago",
+            cta: "Activate" %>
+    <% end %>
+  </div>
+<% end %>
+
+<% if @active_grants.any? %>
+  <h2 class="user-home-section mb-2">Active</h2>
+  <div class="mixed-grid grid--spacious mb-8">
+    <% @active_grants.each do |grant| %>
+      <div>
+        <%= render "stripe_cards/stripe_card", stripe_card: grant.stripe_card, headless: true, href: card_grant_path(grant) %>
+        <div class="flex items-baseline justify-between gap-2 mt-1">
+          <strong class="truncate"><%= grant.purpose.presence || "Grant from #{grant.event.name}" %></strong>
+          <span class="tabular-nums shrink-0"><strong><%= render_money grant.balance_cents %></strong> <span class="muted">left</span></span>
+        </div>
+        <div class="muted text-sm">
+          From <%= grant.event.name %>
+          <% if grant.expiration_at.future? %>&bull; spend by <%= format_date grant.expiration_at %><% end %>
+        </div>
+      </div>
+    <% end %>
+    <% if @active_grants.size.odd? %>
+      <div></div>
+    <% end %>
+  </div>
+<% elsif @invitations.none? %>
+  <%= blankslate "You don't have any active grants." %>
+<% end %>
+
+<% if @past_grants.any? %>
+  <details>
+    <summary><h2 class="user-home-section inline-block my-0">Past grants</h2> <span class="muted">(<%= @past_grants.size %>)</span></summary>
+    <div class="card p-0 py-1 flex flex-col mt-2">
+      <% @past_grants.each do |grant| %>
+        <%= link_to card_grant_path(grant), class: "homepage-transaction clickable items-center gap-3", style: "min-height:56px" do %>
+          <%= status_badge grant.status_badge_type %>
+          <div class="min-w-0 flex-1">
+            <strong class="block truncate"><%= grant.purpose.presence || "Grant" %> from <%= grant.event.name %></strong>
+            <span class="muted text-sm block truncate"><%= grant.state_text %> &bull; <%= render_money grant.amount %> granted <%= format_date grant.created_at %></span>
+          </div>
+          <%= inline_icon "view-forward", size: 20, class: "muted shrink-0" %>
+        <% end %>
+      <% end %>
+    </div>
+  </details>
+<% end %>

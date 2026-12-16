@@ -120,6 +120,10 @@ Rails.application.routes.draw do
     post "receipt_report", to: "users#receipt_report", as: :trigger_receipt_report
 
     get "cards", to: "my#cards", as: :my_cards
+    get "organizations", to: "my#organizations", as: :my_organizations
+    get "grants", to: "my#grants", as: :my_grants
+    get "transactions", to: "my#transactions", as: :my_transactions
+    get "spending", to: "my#spending", as: :my_spending # Loaded as a Turbo frame on the home page
     get "cards/shipping", to: "stripe_cards#shipping", as: :my_cards_shipping
   end
 

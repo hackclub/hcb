@@ -2,7 +2,8 @@
 
 class FeaturesController < ApplicationController
   FEATURES = { # the keys are current feature flags, the values are emojis that show when-enabled.
-    sudo_mode_2015_07_21: %w[🔐 🔒 🔑 🔓]
+    sudo_mode_2015_07_21: %w[🔐 🔒 🔑 🔓],
+    user_homepage_2026_12_16: %w[🏠 📊 💸 💳]
   }.freeze
 
   before_action :set_actor_and_feature
