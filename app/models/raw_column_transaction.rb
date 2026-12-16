@@ -42,6 +42,8 @@ class RawColumnTransaction < ApplicationRecord
         canonical_pending_transaction: raw_pending_column_transaction.canonical_pending_transaction
       ).run!
     end
+
+    TransactionCategoryService.new(model: ct).sync_from_gusto!
   end
 
   def memo

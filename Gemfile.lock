@@ -19,6 +19,8 @@ GEM
     Ascii85 (2.0.1)
     aasm (5.5.0)
       concurrent-ruby (~> 1.0)
+    action_policy (0.7.8)
+      ruby-next-core (>= 1.0)
     action_text-trix (2.1.19)
       railties
     actioncable (8.1.4.1)
@@ -829,6 +831,7 @@ GEM
       rubocop (>= 1.72.1, < 2.0)
       rubocop-ast (>= 1.38.0, < 2.0)
     ruby-limiter (2.3.0)
+    ruby-next-core (1.2.1)
     ruby-progressbar (1.13.0)
     ruby-vips (2.3.0)
       ffi (~> 1.12)
@@ -898,6 +901,8 @@ GEM
       activerecord (>= 7.1)
     terser (1.2.6)
       execjs (>= 0.3.0, < 3)
+    test-prof (1.7.0)
+      logger
     thor (1.5.0)
     tilt (2.6.1)
     timeout (0.6.1)
@@ -974,6 +979,7 @@ PLATFORMS
 
 DEPENDENCIES
   aasm
+  action_policy (= 0.7.8)
   active_storage_validations (= 3.0.1)
   activejob-traffic_control
   acts_as_paranoid (~> 0.11.0)
@@ -1078,7 +1084,7 @@ DEPENDENCIES
   pstore
   public_activity (>= 3.0.2)
   puma (~> 7.2)
-  pundit
+  pundit (= 2.5.2)
   rack-attack
   rack-cors
   rack-mini-profiler (~> 3.3)
@@ -1112,6 +1118,7 @@ DEPENDENCIES
   strong_migrations (~> 2)
   suo!
   terser (~> 1.2)
+  test-prof (~> 1.7)
   turbo-rails (~> 2.0.17)
   twilio-ruby
   validates_email_format_of

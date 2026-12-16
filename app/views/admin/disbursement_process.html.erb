@@ -106,10 +106,13 @@
               html: { class: "m-0" }
             ) do |f| %>
 
+          <%# Repayment is hidden, but stays an option on transfers still under it %>
+          <% definitions = TransactionCategory::Definition.selectable.values %>
+          <% definitions << @disbursement.destination_transaction_category.definition if @disbursement.destination_transaction_category&.slug == Repayment::CATEGORY_SLUG %>
           <%= select_tag(
                 f.field_name(:destination_transaction_category_slug),
                 options_for_select(
-                  TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] },
+                  definitions.map { |d| [d.label, d.slug] },
                   @disbursement.destination_transaction_category&.slug,
                 ),
                 include_blank: "None",
