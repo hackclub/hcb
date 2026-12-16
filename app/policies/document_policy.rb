@@ -47,7 +47,7 @@ class DocumentPolicy < ApplicationPolicy
   end
 
   def ways_to_give?
-    !(record&.unapproved? || record&.pending?) && record.plan.donations_enabled? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?)
+    Flipper.enabled?(:ways_to_give_2026_12_16, record) && !(record&.unapproved? || record&.pending?) && record.plan.donations_enabled? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?)
   end
 
   def toggle_archive?

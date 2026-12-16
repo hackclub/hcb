@@ -5,6 +5,8 @@ require "rails_helper"
 RSpec.describe "Ways to give", type: :request do
   let(:event) { create(:event, donation_page_enabled: true) }
 
+  before { Flipper.enable(:ways_to_give_2026_12_16, event) }
+
   def sign_in_with(user)
     allow_any_instance_of(SessionsHelper)
       .to receive(:find_current_session)
@@ -16,8 +18,6 @@ RSpec.describe "Ways to give", type: :request do
   end
 
   describe "the donation page" do
-    before { Flipper.enable(:ways_to_give_2026_12_16) }
-
     it "lists the other ways to give without bank details" do
       stub_account_number
 
@@ -35,6 +35,15 @@ RSpec.describe "Ways to give", type: :request do
       Flipper.disable(:ways_to_give_2026_12_16)
 
       get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Other ways to give")
+    end
+
+    it "leaves them out for an organization the flag isn't enabled for" do
+      other_event = create(:event, donation_page_enabled: true)
+
+      get start_donation_donations_path(other_event)
 
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Other ways to give")
@@ -70,8 +79,6 @@ RSpec.describe "Ways to give", type: :request do
   end
 
   describe "donor-advised funds and workplace giving" do
-    before { Flipper.enable(:ways_to_give_2026_12_16) }
-
     it "sends the gift to The Hack Foundation, naming the organization, and asks donors to email HCB" do
       get start_donation_donations_path(event)
 
@@ -88,8 +95,6 @@ RSpec.describe "Ways to give", type: :request do
   end
 
   describe "GET /donations/start/:event_name/ways_to_give" do
-    before { Flipper.enable(:ways_to_give_2026_12_16) }
-
     it "opens the other ways to give on the donation page" do
       get ways_to_give_donations_path(event)
 
@@ -150,6 +155,18 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
     end
 
+    it "is not available when the ways_to_give_2026_12_16 flag is off" do
+      Flipper.disable(:ways_to_give_2026_12_16)
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(response).to have_http_status(:found)
+      expect(pdf_html).to be_empty
+    end
+
     it "is not available to people outside the organization" do
       sign_in_with(create(:user))
 
@@ -169,6 +186,18 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response.body).to include("Ways to Give")
       expect(response.body).to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
+    end
+
+    it "leaves it out when the ways_to_give_2026_12_16 flag is off" do
+      Flipper.disable(:ways_to_give_2026_12_16)
+      reader = create(:user)
+      create(:organizer_position, event:, user: reader, role: :reader)
+      sign_in_with(reader)
+
+      get event_documents_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
     end
   end
 
@@ -200,6 +229,15 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response.body).to include("Download PDF")
       expect(response.body).not_to include("This account number can also send money")
+    end
+
+    it "has no PDF tab when the ways_to_give_2026_12_16 flag is off" do
+      Flipper.disable(:ways_to_give_2026_12_16)
+
+      get event_donation_overview_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Download PDF")
     end
   end
 end
