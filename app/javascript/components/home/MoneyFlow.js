@@ -12,14 +12,15 @@ import { USDollar, USDollarNoCents } from '../../common/money'
 import { useDarkMode } from './utils'
 
 // Node kinds come from BreakdownEngine::MoneyFlow: income → hub → expense, plus a
-// balance node on whichever side makes the two sides add up. Internal transfers
-// go on to a further column of the organizations they went to.
+// net income node on the right when income is higher. When spending is higher the
+// right side is taller than the left, as nothing stands in for the balance spent.
+// Internal transfers go on to a further column of the organizations they went to.
 // Green/red passes contrast on both card surfaces, but its colorblind separation is
 // only at the floor, so sides must also stay distinguishable by position and labels.
 const COLORS = {
   income: '#0f9d74',
   hub: '#8492a6',
-  balance: '#8492a6',
+  net_income: '#8492a6',
   expense: '#ec3750',
   destination: '#ec3750',
 }
@@ -37,8 +38,18 @@ const AMOUNT_CHARACTER_WIDTH = 6.5
 const formatShare = share =>
   share < 0.001 ? '<0.1%' : `${(share * 100).toFixed(share < 0.01 ? 1 : 0)}%`
 
-const shareOf = (node, hub) =>
-  hub && hub.value > 0 && node !== hub ? node.value / hub.value : null
+const sumValues = links => links.reduce((sum, link) => sum + link.value, 0)
+
+// A share of its own side's total: the two sides don't add up when spending is
+// higher, and the hub's value is the taller side's. Links into the hub are
+// income; every other node and link is on the spending side.
+const shareOf = (item, hub) => {
+  if (!hub || item === hub) return null
+  const isIncome =
+    item.source !== undefined ? item.target === hub : item.kind === 'income'
+  const total = sumValues(isIncome ? hub.targetLinks : hub.sourceLinks)
+  return total > 0 ? item.value / total : null
+}
 
 const truncate = (text, maxCharacters) =>
   text.length > maxCharacters
@@ -94,7 +105,7 @@ function layout(data, width) {
     .nodeAlign(sankeyLeft)
     .nodeWidth(NODE_WIDTH)
     .nodePadding(NODE_PADDING)
-    // Keep the engine's ordering (largest first, "Other" and "Balance" last)
+    // Keep the engine's ordering (largest first, "Other" and "Net income" last)
     .nodeSort(null)
     .linkSort(null)
     .extent([
@@ -436,7 +447,7 @@ MoneyFlow.propTypes = {
           'income',
           'hub',
           'expense',
-          'balance',
+          'net_income',
           'destination',
         ]),
         breakdown: PropTypes.arrayOf(

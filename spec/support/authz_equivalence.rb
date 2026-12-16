@@ -55,10 +55,16 @@
 # `raises: { rule?: "why" }`. A rule that raised with Pundit and denies with
 # Authz (`user.admin?` for a signed-out visitor) matches: both refuse. So
 # does a Scope that raised with Pundit and lets nothing through with Authz.
+# A NameError doesn't: it means the PunditLegacy copy names a constant that
+# no longer resolves, so it no longer answers as the original did.
+#
+# Asking `update?` or `create?` about a record also asks `edit?` or `new?`,
+# as controllers do.
 #
 # Each rule the Pundit class defines itself must allow someone and deny
 # someone across the personas, or the records never reach what it checks.
-# Opt a rule out with `uncovered: { rule?: "why" }`.
+# Opt a rule out with `uncovered: { rule?: "why" }`. A rule `asks:` leaves out
+# for every record is reported either way: nothing compares it.
 #
 # Rules that need arguments, and other public methods such as
 # `permitted_attributes`, aren't compared. The facade doesn't forward them, so
@@ -80,6 +86,9 @@ module AuthzEquivalence
 
   # Surfaces the coverage check asks on: one with and one without staff powers.
   COVERAGE_SURFACES = %i[web v4_admin].freeze
+
+  # Rules controllers ask alongside these, through ApplicationPolicy's aliases.
+  ASKED_ALONGSIDE = { update?: :edit?, create?: :new? }.freeze
 
   Difference = Data.define(:surface, :record, :rule, :pundit, :authz)
   Setup = Data.define(:records, :org, :raises, :uncovered, :asks) do
@@ -166,12 +175,27 @@ module AuthzEquivalence
 
     def raised?(outcome) = outcome.is_a?(String)
 
-    # Whether Authz answered as Pundit did. Pundit raising where Authz denies
-    # counts: both refuse. Raising on both sides only counts when expected.
+    # Whether a Pundit raise refused the caller. A NameError is a broken
+    # PunditLegacy copy rather than a refusal the app made.
+    def refused?(outcome) = raised?(outcome) && outcome != "raises NameError"
+
+    # Whether Authz answered as Pundit did. Pundit refusing by raising where
+    # Authz denies counts: both refuse. Raising on both sides only counts when
+    # expected.
     def same?(pundit, authz, raise_expected: false)
       return raise_expected || !raised?(pundit) if pundit == authz
 
-      raised?(pundit) && authz == :deny
+      refused?(pundit) && authz == :deny
+    end
+
+    # The rules `asks:` names, plus those controllers ask alongside them where
+    # the Pundit class answers them through ApplicationPolicy's alias. A class
+    # that writes its own new? or edit? names it in asks: when it applies.
+    def asked_alongside(rules, legacy)
+      alongside = rules.filter_map { ASKED_ALONGSIDE[it] }.select do |rule|
+        legacy.public_method_defined?(rule) && legacy.instance_method(rule).owner == ::ApplicationPolicy
+      end
+      rules | alongside
     end
 
     def report(differences)
@@ -219,8 +243,9 @@ module AuthzEquivalence
 
     # Rules the Pundit class defines itself that never allow, or never deny,
     # anyone across the personas: the records don't reach what they check.
+    # A rule listed in uncovered: is still reported if it was never asked.
     def authz_equivalence_uncovered(legacy, setup: AuthzEquivalence::Setup.new)
-      rules = AuthzEquivalence.own_rules(legacy) - setup.uncovered.keys
+      rules = AuthzEquivalence.own_rules(legacy)
       seen = rules.index_with { Set.new }
 
       AuthorizationMatrix::PERSONAS.each do |persona|
@@ -236,7 +261,7 @@ module AuthzEquivalence
         end
       end
 
-      seen.reject { |_rule, outcomes| outcomes.include?(:allow) && outcomes.include?(:deny) }
+      seen.reject { |rule, outcomes| (outcomes.include?(:allow) && outcomes.include?(:deny)) || (setup.uncovered.key?(rule) && outcomes.any?) }
           .transform_values { it.to_a.map(&:to_s).sort }
     end
 
@@ -253,7 +278,8 @@ module AuthzEquivalence
         raise ArgumentError, "asks: names no record #{unknown.join(", ")}" if unknown.any? && (persona != :signed_out)
 
         label = ->(key) { name ? "#{name}: #{key}" : key }
-        [user, records.transform_keys(&label), setup.asks.transform_keys(&label)]
+        asked = setup.asks.to_h { |key, rules| [label.call(key), AuthzEquivalence.asked_alongside(rules, legacy)] }
+        [user, records.transform_keys(&label), asked]
       end
     end
 
@@ -300,8 +326,8 @@ module AuthzEquivalence
         rescue => e
           "raises #{e.class}"
         end
-        # A Scope that raised let nothing through, so Authz letting nothing through matches.
-        next if pundit == authz || (AuthzEquivalence.raised?(pundit) && authz == [])
+        # A Scope that refused by raising let nothing through, so Authz letting nothing through matches.
+        next if pundit == authz || (AuthzEquivalence.refused?(pundit) && authz == [])
 
         AuthzEquivalence::Difference.new(surface:, record: "#{model.name} scope", rule: :resolve, pundit:, authz:)
       end
@@ -332,7 +358,8 @@ module AuthzEquivalence
 
       it "has records where each of its rules allows someone and denies someone" do
         uncovered = authz_equivalence_uncovered(legacy, setup:)
-        expect(uncovered).to be_empty, "add records that reach these rules (or list them in uncovered:): #{uncovered.map { |rule, seen| "#{rule} only #{seen.join(", ")}" }.join("; ")}"
+        described = uncovered.map { |rule, seen| seen.empty? ? "#{rule} is never asked (asks: leaves it out for every record)" : "#{rule} only #{seen.join(", ")}" }
+        expect(uncovered).to be_empty, "add records that reach these rules (or list them in uncovered:): #{described.join("; ")}"
       end
 
       AuthorizationMatrix::PERSONAS.each do |persona|
