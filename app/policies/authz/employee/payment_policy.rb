@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 class Authz::Employee::PaymentPolicy < Authz::ApplicationPolicy
-  def create? = employee? || manager?
-  def review? = manager?
+  # staff?(:write) as well as manager?, as in Pundit: manager? is false for
+  # everyone, admins included, once the org is deleted.
+  def create? = employee? || staff?(:write) || manager?
+  def review? = staff?(:write) || manager?
   def stub? = employee? || manager? || staff?(:read)
 
   private

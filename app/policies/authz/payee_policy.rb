@@ -5,9 +5,10 @@ class Authz::PayeePolicy < Authz::ApplicationPolicy
   # org of this policy.
   def index? = allowed_to?(:create_payment?, record, with: Authz::EventPolicy)
 
-  def create? = allowed_to?(:create_payment?, record.event)
+  # `with:` so a deleted org (nil) is still asked, and refused, as Pundit did.
+  def create? = allowed_to?(:create_payment?, record.event, with: Authz::EventPolicy)
 
-  def update? = manager?
+  def update? = staff?(:write) || manager?
   alias_rule :archive?, to: :update?
 
   def choose_legal_entity? = user.present? && (staff?(:read) || user.email == record.email)
