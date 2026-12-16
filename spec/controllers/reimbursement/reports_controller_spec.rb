@@ -219,7 +219,7 @@ RSpec.describe Reimbursement::ReportsController do
     render_views
 
     context "when the report is backed by a card grant" do
-      it "disables the organization select and explains why" do
+      it "disables the organization picker and explains why" do
         admin = create(:user, :make_admin)
         event = create(:event)
         card_grant = create(:card_grant, event:, user: admin, sent_by: admin)
@@ -228,30 +228,76 @@ RSpec.describe Reimbursement::ReportsController do
         create_session(admin, verified: true)
 
         get(:edit, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        picker = Nokogiri::HTML5(response.body).at_css(".combobox")
 
         expect(response).to have_http_status(:ok)
-        expect(select_tag).to be_present
-        expect(select_tag).to include('disabled="disabled"')
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_present
+        expect(picker["data-combobox-url-value"]).to be_nil
+        expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
         expect(response.body).to include("backed by a card grant")
       end
     end
 
     context "when the report is not backed by a card grant" do
-      it "leaves the organization select enabled" do
+      it "gives an admin a search picker rather than a list of every organization" do
         admin = create(:user, :make_admin)
-        event = create(:event)
+        event = create(:event, name: "Current Org")
+        create(:event, name: "Unrelated Org")
         report = create(:reimbursement_report, user: admin, event:)
 
         create_session(admin, verified: true)
 
         get(:edit, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        page = Nokogiri::HTML5(response.body)
+        picker = page.at_css(".combobox")
 
         expect(response).to have_http_status(:ok)
-        expect(select_tag).to be_present
-        expect(select_tag).not_to include("disabled")
+        expect(page.at_css('select[name="reimbursement_report[event_id]"]')).to be_nil
+        expect(picker["data-combobox-url-value"]).to eq(event_search_admin_index_path)
+        expect(picker["data-combobox-label-value"]).to eq("Current Org")
+        expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
+        expect(response.body).not_to include("Unrelated Org")
         expect(response.body).not_to include("backed by a card grant")
+      end
+
+      it "lets a manager pick among their own organizations" do
+        manager = create(:user)
+        event = create(:event, name: "Current Org")
+        other_event = create(:event, name: "Other Org")
+        create(:event, name: "Unrelated Org")
+        create(:organizer_position, user: manager, event:, role: :manager)
+        create(:organizer_position, user: manager, event: other_event, role: :manager)
+        report = create(:reimbursement_report, user: manager, event:)
+
+        create_session(manager, verified: true)
+
+        get(:edit, params: { id: report.id })
+        picker = Nokogiri::HTML5(response.body).at_css(".combobox")
+
+        expect(response).to have_http_status(:ok)
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_nil
+        expect(picker["data-combobox-url-value"]).to be_nil
+        expect(JSON.parse(picker["data-combobox-choices-value"]).pluck("label")).to contain_exactly("Current Org", "Other Org")
+        expect(picker["data-combobox-label-value"]).to eq("Current Org")
+        expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
+      end
+
+      it "shows a submitter who cannot move the report only its organization, disabled" do
+        submitter = create(:user)
+        event = create(:event, name: "Current Org")
+        other_event = create(:event, name: "Other Org")
+        create(:organizer_position, user: submitter, event:, role: :member)
+        create(:organizer_position, user: submitter, event: other_event, role: :member)
+        report = create(:reimbursement_report, user: submitter, event:)
+
+        create_session(submitter, verified: true)
+
+        get(:edit, params: { id: report.id })
+        picker = Nokogiri::HTML5(response.body).at_css(".combobox")
+
+        expect(response).to have_http_status(:ok)
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_present
+        expect(JSON.parse(picker["data-combobox-choices-value"]).pluck("label")).to eq(["Current Org"])
       end
     end
 
@@ -1132,19 +1178,19 @@ RSpec.describe Reimbursement::ReportsController do
     end
 
     context "when the viewer is the creator of a report with no event" do
-      it "renders the edit icon and leaves the organization select enabled" do
+      it "renders the edit icon and leaves the organization picker enabled" do
         creator = create(:user)
         report = create(:reimbursement_report, user: creator, event: nil)
 
         create_session(creator, verified: true)
 
         get(:show, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        picker = Nokogiri::HTML5(response.body).at_css("dialog#edit .combobox")
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Edit this report&#39;s properties.")
-        expect(select_tag).to be_present
-        expect(select_tag).not_to include("disabled")
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_nil
+        expect(picker.at_css('input[role="combobox"]')["required"]).to be_nil
       end
     end
 

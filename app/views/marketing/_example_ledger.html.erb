@@ -1,7 +1,6 @@
-<%# locals: (grantmaker: false) %>
-<%# Interactive UI clone of HCB's real ledger (events/ledger + ledgers/ledger + shared_popover)
-    using Meridian Eval Lab's example transactions. %>
-<% ledger = ai_safety_example_ledger %>
+<%# locals: () %>
+<%# Read-only example using fictional transactions. Keep the layout in sync with ledgers/ledger. %>
+<% ledger = marketing_example_ledger %>
 <% fmt = ->(cents, signed: false) do
      sign = cents.negative? ? "-" : (signed && cents.positive? ? "+" : "")
      "#{sign}$#{ActiveSupport::NumberHelper.number_to_delimited(format("%.2f", cents.abs / 100.0))}"
@@ -12,13 +11,12 @@
        type: row[:humanized_type],
        memo: row[:description],
        amount_usd: format("%.2f", row[:cents] / 100.0),
-       running_balance_usd: format("%.2f", row[:balance_cents] / 100.0),
        author: row[:author]&.dig(:name),
        tags: row[:tags]
      }
    end %>
 
-<figure class="ais-ledger"
+<figure id="ledger" class="ais-ledger"
         aria-label="Example HCB ledger for <%= ledger[:org_name] %>"
         data-controller="ais-ledger"
         data-ais-ledger-export-value="<%= export_rows.to_json %>">
@@ -31,11 +29,7 @@
         <span class="ais-ledger__slash" aria-hidden="true">/</span>
         <span class="ais-ledger__org"><%= ledger[:org_name] %></span>
       </div>
-      <% if grantmaker %>
-        <span class="badge bg-muted m-0 ais-ledger__mode-badge">Read-only access</span>
-      <% else %>
-        <span class="ais-ledger__hint">Click any row to inspect</span>
-      <% end %>
+      <span class="badge bg-muted m-0 ais-ledger__mode-badge">Read-only access</span>
     </div>
 
     <div class="ais-ledger__body">
@@ -57,24 +51,32 @@
       </div>
 
       <div class="ais-ledger__toolbar">
-        <div class="input input-group max-w-none h-[36px] ais-ledger__search">
+        <form class="input input-group max-w-none h-[36px] ais-ledger__search" role="search" data-action="submit->ais-ledger#submitSearch">
           <%= inline_icon "search", size: 20, "aria-hidden": true %>
           <input type="text"
                  placeholder="Type / to search..."
                  aria-label="Search example transactions"
                  autocomplete="off"
+                 enterkeyhint="search"
                  class="bg-transparent"
                  data-ais-ledger-target="search"
-                 data-action="input->ais-ledger#filter keydown.esc->ais-ledger#clearSearch">
+                 data-action="input->ais-ledger#updateSearchButtons keydown.esc->ais-ledger#clearSearch">
           <button type="button"
-                  class="pop muted w-7 h-7 ais-ledger__search-clear"
+                  class="pop muted w-7 h-7"
                   aria-label="Clear search"
                   hidden
                   data-ais-ledger-target="searchClear"
                   data-action="click->ais-ledger#clearSearch">
-            <%= inline_icon "view-close", size: 20 %>
+            <%= inline_icon "view-close", size: 24 %>
           </button>
-        </div>
+          <button type="submit"
+                  class="pop muted w-7 h-7 -mr-1"
+                  aria-label="Search"
+                  hidden
+                  data-ais-ledger-target="searchSubmit">
+            <%= inline_icon "enter", size: 24 %>
+          </button>
+        </form>
 
         <div class="ais-ledger__menu-wrap">
           <button type="button"
@@ -166,11 +168,10 @@
           <thead>
             <tr>
               <th><span class="sr-only">Type</span></th>
-              <th scope="col" class="ais-ledger__date hidden sm:table-cell">Date</th>
+              <th scope="col" class="ais-ledger__date ais-ledger__desktop">Date</th>
               <th scope="col">Memo</th>
               <th scope="col" class="text-right">Amount</th>
-              <th scope="col" class="text-right hidden sm:table-cell">Running balance</th>
-              <th class="hidden sm:table-cell"><span class="sr-only">Author</span></th>
+              <th class="ais-ledger__desktop"><span class="sr-only">Author</span></th>
             </tr>
           </thead>
           <tbody>
@@ -188,47 +189,32 @@
                     <%= inline_icon row[:icon], size: 24 %>
                   </div>
                 </td>
-                <td class="hidden sm:table-cell">
+                <td class="ais-ledger__desktop">
                   <time datetime="<%= row[:iso_date] %>"><%= row[:date] %></time>
                 </td>
                 <td class="transaction__memo transaction__memo--fluid">
-                  <div class="flex-wrap sm:flex-nowrap">
-                    <div class="contents sm:block flex-auto min-w-0">
-                      <div class="flex items-center gap-[1ch] w-full min-w-0">
-                        <div class="min-w-0 overflow-hidden text-ellipsis">
-                          <button type="button"
-                                  class="ais-ledger__memo-btn"
-                                  data-modal="ais_ledger_popover"
-                                  data-ais-ledger-id="<%= row[:id] %>"
-                                  data-ais-ledger-title="<%= row[:popover_title] %>">
-                            <%= row[:description] %>
-                          </button>
-                        </div>
-                      </div>
-                      <div class="block sm:hidden text-xs muted leading-snug ais-ledger__mobile-sub">
-                        <%= row[:date] %><% if row[:author] %> · <%= row[:author][:name] %><% end %>
-                      </div>
-                    </div>
-
-                    <div class="contents">
-                      <% if row[:comments].any? %>
-                        <span class="list-badge tooltipped tooltipped--w" aria-label="<%= pluralize(row[:comments].size, "comment") %>">
-                          <%= inline_icon "post", size: 20, "aria-hidden": true %><%= row[:comments].size %>
-                        </span>
+                  <div class="ais-ledger__memo">
+                    <button type="button"
+                            class="ais-ledger__memo-btn"
+                            data-modal="ais_ledger_popover"
+                            data-ais-ledger-id="<%= row[:id] %>"
+                            data-ais-ledger-title="<%= row[:popover_title] %>">
+                      <%= row[:description] %>
+                    </button>
+                    <div class="ais-ledger__mobile-sub">
+                      <% if row[:author] %>
+                        <div class="ais-ledger__avatar" style="background-color: <%= row[:author][:color] %>" title="<%= row[:author][:name] %>"><%= row[:author][:initials] %></div>
                       <% end %>
-                      <% if row[:receipts].any? %>
-                        <span class="list-badge tooltipped tooltipped--w" aria-label="<%= pluralize(row[:receipts].size, "receipt") %>">
-                          <%= inline_icon "payment-docs", size: 20, "aria-hidden": true %><%= row[:receipts].size %>
-                        </span>
-                      <% end %>
+                      <time datetime="<%= row[:iso_date] %>"><%= row[:date].split(",").first %></time>
                     </div>
+                    <%= list_badge_for row[:comments].size, "comment", "post", optional: true %>
+                    <%= list_badge_for row[:receipts].size, "receipt", "payment-docs", optional: true %>
                   </div>
                 </td>
                 <td class="nowrap">
                   <span class="flex items-center justify-end"><%= fmt.call(row[:cents]) %></span>
                 </td>
-                <td class="nowrap text-right hidden sm:table-cell"><%= fmt.call(row[:balance_cents]) %></td>
-                <td class="hidden sm:table-cell pr-4">
+                <td class="ais-ledger__desktop pr-4">
                   <% if row[:author] %>
                     <div class="flex items-center justify-center tooltipped tooltipped--w" aria-label="<%= row[:author][:name] %>">
                       <span class="ais-ledger__avatar" style="background-color: <%= row[:author][:color] %>" aria-hidden="true">
@@ -433,13 +419,7 @@
   </dialog>
 
   <figcaption class="ais-ledger__caption">
-    <span>
-      <% if grantmaker %>
-        Example read-only HCB ledger for <%= ledger[:org_name] %>. Click any transaction to inspect details and receipts.
-      <% else %>
-        Example HCB ledger for <%= ledger[:org_name] %>. Click any transaction to inspect details and receipts.
-      <% end %>
-    </span>
-    <a href="https://hcb.hackclub.com/hq" target="_blank" rel="noopener">Explore a live public ledger <%= inline_icon "external-arrow", size: 16 %></a>
+    <span>Open a transaction to see its details and any attached receipts.</span>
+    <a href="https://hcb.hackclub.com/hq/ledger" target="_blank" rel="noopener">View Hack Club HQ’s live ledger <%= inline_icon "external-arrow", size: 16 %></a>
   </figcaption>
 </figure>
