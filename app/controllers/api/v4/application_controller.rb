@@ -16,6 +16,9 @@ module Api
       after_action :verify_authorized
 
       authorize :api, through: :authz_api_access
+      # Action Policy registers these only if helper_method exists when it's
+      # included, which it doesn't yet on ActionController::API. Views need them.
+      helper_method :allowed_to?, :authorized_scope
 
       before_action :authenticate!
       before_action :set_expand

@@ -7,8 +7,8 @@ RSpec.describe SensitiveFields, type: :controller do
   render_views
 
   # spec/support/sensitive_fields.rb declares AchTransfer#routing_number,
-  # visible if AchTransferPolicy#view_account_routing_numbers? (admins and
-  # managers).
+  # visible if Authz::AchTransferPolicy#view_account_routing_numbers? (admins
+  # and managers).
   controller(ApplicationController) do
     skip_after_action :verify_authorized
 
@@ -19,11 +19,13 @@ RSpec.describe SensitiveFields, type: :controller do
       when "unchecked"
         render inline: "<%= @transfer.routing_number %>"
       when "checked"
+        render inline: "<% if allowed_to?(:view_account_routing_numbers?, @transfer) %><%= @transfer.routing_number %><% end %>"
+      when "checked_through_pundit"
         render inline: "<% if policy(@transfer).view_account_routing_numbers? %><%= @transfer.routing_number %><% end %>"
       when "ignores_answer"
-        render inline: "<% policy(@transfer).view_account_routing_numbers? %><%= @transfer.routing_number %>"
+        render inline: "<% allowed_to?(:view_account_routing_numbers?, @transfer) %><%= @transfer.routing_number %>"
       when "checked_in_controller"
-        @show_numbers = policy(@transfer).view_account_routing_numbers?
+        @show_numbers = allowed_to?(:view_account_routing_numbers?, @transfer)
         render inline: "<%= @transfer.routing_number if @show_numbers %>"
       when "none"
         render plain: @transfer.routing_number
@@ -43,20 +45,29 @@ RSpec.describe SensitiveFields, type: :controller do
     create_session(manager, verified: true)
 
     expect { get :index, params: { transfer_id: transfer.id, view: "unchecked" } }
-      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number without asking AchTransferPolicy#view_account_routing_numbers\? first/)
+      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number without asking Authz::AchTransferPolicy#view_account_routing_numbers\? first/)
   end
 
   it "raises when a view shows the field after its rule said no" do
     create_session(member, verified: true)
 
     expect { get :index, params: { transfer_id: transfer.id, view: "ignores_answer" } }
-      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number but AchTransferPolicy#view_account_routing_numbers\? denies this viewer/)
+      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number but Authz::AchTransferPolicy#view_account_routing_numbers\? denies this viewer/)
   end
 
   it "shows the field after its rule said yes" do
     create_session(manager, verified: true)
 
     get :index, params: { transfer_id: transfer.id, view: "checked" }
+
+    expect(response.body).to eq(transfer.routing_number)
+  end
+
+  # Remove with Pundit.
+  it "counts the rule asked through a Pundit facade" do
+    create_session(manager, verified: true)
+
+    get :index, params: { transfer_id: transfer.id, view: "checked_through_pundit" }
 
     expect(response.body).to eq(transfer.routing_number)
   end
