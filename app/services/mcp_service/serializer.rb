@@ -43,6 +43,29 @@ module McpService
       }
     end
 
+    # The shapes below are what list_transactions' filters take, so a value
+    # read off a transaction (or list_filter_values) can go straight into a
+    # query: author takes the slug, tag the ID, category the slug and merchant
+    # the ID.
+
+    def user(user)
+      { slug: user.slug, name: user.name }
+    end
+
+    def tag(tag)
+      { id: tag.public_id, label: tag.label }
+    end
+
+    # `definition` is a TransactionCategory::Definition.
+    def category(definition)
+      { slug: definition.slug, label: definition.label }
+    end
+
+    # `network_id` is the card network's merchant ID (CardCharge#merchant_network_id).
+    def merchant(network_id, name)
+      { id: network_id, name: }
+    end
+
     def receipt(receipt)
       {
         id: receipt.public_id,

@@ -6,14 +6,20 @@ module McpService
       DEFAULT_LIMIT = 25
       MAX_LIMIT = 100
 
+      # Every status a listed transaction can have. An intended item has no
+      # transactions yet, which Ledger::Query#execute leaves out, and a released
+      # card charge always comes to $0, which SetLedgerFilters::VISIBLE leaves out.
+      STATUSES = (Ledger::Item.statuses.keys - %w[intended released]).freeze
+
       tool_name "list_transactions"
       title "List transactions"
       description <<~DESCRIPTION.squish
         Lists transactions, newest first (pending ones on top), from one organization or,
         without organization_id, from all of your organizations.
         Amounts are in cents: negative is money leaving the organization, positive is money coming in.
-        Filter with `query`, a MongoDB-style filter. Fields: memo, amount_cents, datetime, status
-        (pending, settled, reversed, declined, canceled, ...), receipt_required, receipt_count,
+        $0 transactions are only listed when pending, settled or reversed, so most declined card charges aren't.
+        Filter with `query`, a MongoDB-style filter. Fields: memo, amount_cents, datetime,
+        status (#{STATUSES.join(", ")}), receipt_required, receipt_count,
         marked_no_or_lost_receipt_at, author (a user's slug), category (a category slug).
         Operators: $eq, $ne, $gt, $gte, $lt, $lte, $in, $nin, $not, $and, $or, $nor, and
         $search (full-text, memo only). Dates are ISO 8601.
