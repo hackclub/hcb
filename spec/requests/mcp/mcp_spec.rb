@@ -199,6 +199,20 @@ RSpec.describe "MCP server", type: :request do
       expect(checks_and_donations.dig("structuredContent", "transactions").map { |tx| tx["id"] }).to match_array([*checks, donation].map(&:public_id))
     end
 
+    it "gives each transaction the type its type filter takes" do
+      check = create_transaction
+      check.ledger_item.update_columns(linked_object_type: "IncreaseCheck")
+      bank = create_transaction
+
+      transactions = call_tool("list_transactions", { organization_id: event.public_id }).dig("structuredContent", "transactions").index_by { |tx| tx["id"] }
+
+      expect(transactions[check.public_id]).to include("type" => "mailed_check", "type_label" => "Mailed check")
+      expect(transactions[bank.public_id]).to include("type" => nil, "type_label" => "Bank account transaction")
+
+      by_type = call_tool("list_transactions", { query: { type: transactions[check.public_id]["type"] } }).dig("structuredContent", "transactions")
+      expect(by_type.map { |tx| tx["id"] }).to eq([check.public_id])
+    end
+
     it "lists the types for an unknown one" do
       result = call_tool("list_transactions", { query: { type: "Outgoing ACH" } })
 

@@ -11,6 +11,11 @@ module McpService
     # Each type with the classes it covers (mailed_check is both Check and IncreaseCheck).
     TYPES = SetLedgerFilters::TYPE_PREDICATES.transform_values { |predicate| Array(predicate[:"$in"] || predicate.fetch(:"$eq")) }.freeze
 
+    # The type each class is filtered as, so a transaction can show the value its
+    # `type` filter takes. Bank account transactions and the classes no type
+    # covers (e.g. StripeServiceFee) have none.
+    TYPE_BY_CLASS = TYPES.flat_map { |type, classes| classes.map { |klass| [klass, type] } }.to_h.freeze
+
     # `tags` are the tags of the organizations being searched.
     def initialize(tags:)
       @tags = tags
