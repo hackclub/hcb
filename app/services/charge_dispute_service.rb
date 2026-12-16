@@ -25,9 +25,8 @@ class ChargeDisputeService
     payment.canonical_pending_transactions.each { |cpt| cpt.update(fronted: false) }
 
     return unless usd?("take the disputed amount from the organization")
-    return if topup(:withdrawal)
 
-    create_topup(:withdrawal, amount_cents: @dispute[:amount], description: "Dispute of #{payment_name}")
+    ensure_topup(:withdrawal, amount_cents: @dispute[:amount], description: "Dispute of #{payment_name}")
   end
 
   def reinstate
@@ -36,7 +35,7 @@ class ChargeDisputeService
     record_status
     return unless usd?("pay the disputed amount back to the organization")
     # Only pay back what was withdrawn here, not disputes ops handled by hand
-    return unless topup(:withdrawal)
+    return unless withdrawn?
     return Rails.error.unexpected("Dispute #{@dispute[:id]} had its funds reinstated without a win") unless @dispute[:status] == "won"
 
     StripeService::Payout.create(
@@ -56,13 +55,12 @@ class ChargeDisputeService
     record_status
     return unless @dispute[:status] == "lost"
     return unless usd?("charge the organization the dispute fee")
-    return unless topup(:withdrawal)
-    return if topup(:fee)
+    return unless withdrawn?
 
     fee_cents = Array(@dispute[:balance_transactions]).sum { |balance_transaction| balance_transaction[:fee].to_i }
     return unless fee_cents.positive?
 
-    create_topup(:fee, amount_cents: fee_cents, description: "Fee for the lost dispute of #{payment_name}")
+    ensure_topup(:fee, amount_cents: fee_cents, description: "Fee for the lost dispute of #{payment_name}")
   end
 
   private
@@ -84,14 +82,15 @@ class ChargeDisputeService
     return true if @dispute[:currency] == "usd"
 
     notify_ops(manual_step)
-    Rails.error.unexpected("Charge dispute #{@dispute[:id]} isn't in USD, so it must be handled manually")
     false
   end
 
   def record_status
     return if payment.stripe_dispute_status.in?(%w[won lost]) && !@dispute[:status].in?(%w[won lost])
 
-    payment.update!(stripe_dispute_status: @dispute[:status])
+    # Skips validations, so an old payment that no longer passes them can't
+    # stop the money from moving
+    payment.update_attribute(:stripe_dispute_status, @dispute[:status])
   end
 
   def notify_ops(manual_step)
@@ -108,13 +107,35 @@ class ChargeDisputeService
     StripeTopup.where("metadata @> ?", { stripe_dispute_id: @dispute[:id], purpose: }.to_json).first
   end
 
-  def create_topup(purpose, amount_cents:, description:)
-    StripeTopup.create!(
-      amount_cents:,
-      statement_descriptor: payment.short_code_memo,
-      description:,
-      metadata: { stripe_dispute_id: @dispute[:id], purpose:, hcb_code: payment.local_hcb_code.hcb_code }
-    )
+  # Whether the disputed amount was taken from the organization here. A
+  # withdrawal top-up that never reached Stripe is sent again first, so a win
+  # never pays out (nor a loss charges a fee on) money that wasn't withdrawn; if
+  # it still can't be sent, this raises, and Stripe redelivers the event.
+  def withdrawn?
+    withdrawal = topup(:withdrawal)
+    return false if withdrawal.nil?
+
+    withdrawal.create_on_stripe!
+    true
+  end
+
+  # Tops up Stripe once per dispute and purpose, however many times (or however
+  # concurrently) Stripe delivers the event. The payment's row lock serializes
+  # the check and the create, and a top-up whose Stripe call failed last time is
+  # retried, rather than taken as done.
+  def ensure_topup(purpose, amount_cents:, description:)
+    stripe_topup = payment.with_lock do
+      topup(purpose) || StripeTopup.create!(
+        amount_cents:,
+        statement_descriptor: payment.short_code_memo,
+        description:,
+        metadata: { stripe_dispute_id: @dispute[:id], purpose:, hcb_code: payment.local_hcb_code.hcb_code }
+      )
+    end
+
+    # A new top-up was sent to Stripe as the lock's transaction committed; this
+    # retries one an earlier delivery created but couldn't send
+    stripe_topup.create_on_stripe!
   end
 
 end
