@@ -4,7 +4,7 @@ module Api
   module V4
     class EventsController < ApplicationController
       before_action :set_event, except: [:index, :create_sub_organization]
-      skip_after_action :verify_authorized, only: [:index]
+      skip_verify_authorized only: [:index]
 
       def index
         @events = current_user.events.not_hidden.includes(:parent, :plan).with_attached_logo.with_attached_background_image.order("organizer_positions.created_at DESC")

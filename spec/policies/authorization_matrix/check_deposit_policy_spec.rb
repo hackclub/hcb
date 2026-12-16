@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Who may do what with a check deposit, on the web and in v4.
-RSpec.describe CheckDepositPolicy, type: :policy do
+RSpec.describe Authz::CheckDepositPolicy, type: :policy do
   theirs = ->(event) { CheckDeposit.new(event:, created_by: create(:user)) }
   mine = ->(event, user) { CheckDeposit.new(event:, created_by: user) }
   on_the_org = %i[reader member manager parent_reader parent_member parent_manager]

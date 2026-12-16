@@ -14,7 +14,7 @@ RSpec.describe "Authorization matrix for contacts, tags, follows and announcemen
     allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
   end
 
-  # AnnouncementPolicy#edit? compares the author with HCB's system user.
+  # Authz::AnnouncementPolicy#edit? compares the author with HCB's system user.
   system_user = -> { allow(User).to receive(:system_user).and_return(create(:user)) }
 
   describe "GET /contacts/:id on a transparent org" do

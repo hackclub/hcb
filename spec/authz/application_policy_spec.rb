@@ -28,7 +28,7 @@ RSpec.describe Authz::ApplicationPolicy do
       expect(policy.apply(:index?)).to be(true)
     end
 
-    it "answers new? with create? and edit? with update?, like Pundit's base" do
+    it "answers new? with create? and edit? with update?" do
       policy = policy_class do
         def create? = true
         def update? = false
@@ -85,7 +85,6 @@ RSpec.describe Authz::ApplicationPolicy do
       asks_about_event = policy_class { def show? = allowed_to?(:show?, record.event) }
       policy = asks_about_event.new(build(:organizer_position), user: nil)
 
-      # Never the Pundit EventPolicy
       hide_const("Authz::EventPolicy")
       expect { policy.apply(:show?) }.to raise_error(ActionPolicy::NotFound)
 
@@ -95,10 +94,9 @@ RSpec.describe Authz::ApplicationPolicy do
   end
 
   describe "looking up other policies" do
-    it "never falls back to the Pundit policy of a namespaced model" do
-      # A namespaced model with only a Pundit policy.
+    it "never falls back to a policy outside Authz for a namespaced model" do
       stub_const("AuthzLookup::Widget", Class.new(ApplicationRecord) { self.table_name = "users" })
-      stub_const("AuthzLookup::WidgetPolicy", Class.new(::ApplicationPolicy))
+      stub_const("AuthzLookup::WidgetPolicy", Class.new(described_class))
       policy = policy_class.new(nil, user: nil)
 
       [AuthzLookup::Widget.new, AuthzLookup::Widget, AuthzLookup::Widget.all, :"authz_lookup/widget"].each do |target|
@@ -182,9 +180,9 @@ RSpec.describe Authz::ApplicationPolicy do
     end
 
     # FOR NOW, for model methods that check staff themselves.
-    it "hands model methods the user as Pundit saw it" do
+    it "hands model methods the user with the token's admin scopes" do
       auditor = create(:user, :make_auditor)
-      asks = policy_class { def show? = pundit_user.auditor? }
+      asks = policy_class { def show? = scoped_user.auditor? }
 
       expect(asks.new(event, user: auditor).apply(:show?)).to be(true)
       expect(asks.new(event, user: auditor, api: api("read")).apply(:show?)).to be(false)
@@ -274,15 +272,15 @@ RSpec.describe Authz::ApplicationPolicy do
     end
   end
 
-  describe "#pundit_user" do
+  describe "#scoped_user" do
     let(:event) { create(:event) }
-    let(:asks) { policy_class { def show? = pundit_user.auditor? } }
+    let(:asks) { policy_class { def show? = scoped_user.auditor? } }
 
     def api(user, scopes, resource: nil) = Authz::ApiAccess.new(token: create(:api_token, user:, scopes:), resource:)
 
     it "isn't a rule, and callers can't reach it" do
-      expect(described_class.private_method_defined?(:pundit_user)).to be(true)
-      expect(Authz::PunditFacade.rules(asks)).to eq([:show?])
+      expect(described_class.private_method_defined?(:scoped_user)).to be(true)
+      expect(AuthorizationMatrix.rules(asks)).to eq([:show?])
     end
 
     it "answers staff checks as ApiAdminContext does for every persona and v4 scope" do
@@ -293,8 +291,8 @@ RSpec.describe Authz::ApplicationPolicy do
         nobody: create(:user),
       }
       both = policy_class do
-        def show? = pundit_user.auditor?
-        def update? = pundit_user.admin?
+        def show? = scoped_user.auditor?
+        def update? = scoped_user.admin?
       end
 
       users.each do |name, user|
@@ -319,7 +317,7 @@ RSpec.describe Authz::ApplicationPolicy do
     end
 
     it "is nil for a signed-out caller, in v4 too" do
-      signed_out = policy_class { def show? = pundit_user.nil? }
+      signed_out = policy_class { def show? = scoped_user.nil? }
 
       expect(signed_out.new(event, user: nil).apply(:show?)).to be(true)
       expect(signed_out.new(event, user: nil, api: Authz::ApiAccess.new(token: nil, resource: nil)).apply(:show?)).to be(true)

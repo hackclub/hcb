@@ -2,13 +2,13 @@
 
 require "rails_helper"
 
-RSpec.describe LedgerPolicy, type: :policy do
+RSpec.describe Authz::LedgerPolicy, type: :policy do
   describe "#show?" do
     let(:event) { create(:event) }
     let(:ledger) { event.ledger }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, ledger).show? }
+    subject { described_class.new(ledger, user: user).apply(:show?) }
 
     context "as a signed-in user with no organizer position" do
       it "is denied" do

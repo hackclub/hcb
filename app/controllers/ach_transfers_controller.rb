@@ -7,7 +7,7 @@ class AchTransfersController < ApplicationController
   before_action :set_ach_transfer, except: [:new, :create, :validate_routing_number]
   before_action :set_event, only: [:new, :create]
   skip_before_action :signed_in_user, except: [:validate_routing_number]
-  skip_after_action :verify_authorized, only: [:validate_routing_number]
+  skip_verify_authorized only: [:validate_routing_number]
 
   # GET /ach_transfers/1
   def show

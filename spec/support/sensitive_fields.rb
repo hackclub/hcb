@@ -20,8 +20,8 @@ module SensitiveFields
     rule = visible_if
     policy = ActionPolicy.lookup(model, namespace: Authz, strict_namespace: true)
 
-    # Every check reaches the rule through apply_r: allowed_to?, authorize!,
-    # and the Pundit facades. Keep the answer for this request.
+    # Every check reaches the rule through apply_r: allowed_to? and
+    # authorize!. Keep the answer for this request.
     policy.prepend(Module.new do
       define_method(:apply_r) do |asked|
         super(asked).tap { |result| SensitiveFields.answers[[record, rule]] = result.value if asked == rule }

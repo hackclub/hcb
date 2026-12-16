@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Spending controls cap what a member can spend, and an allowance raises the
 # cap, so who may set either decides who can move money on a card.
-RSpec.describe OrganizerPosition::Spending::ControlPolicy, type: :policy do
+RSpec.describe Authz::OrganizerPosition::Spending::ControlPolicy, type: :policy do
   control_on = ->(role) { ->(event) { OrganizerPosition::Spending::Control.new(organizer_position: create(:organizer_position, event:, role:)) } }
   managers = %i[manager parent_manager]
 
@@ -104,11 +104,11 @@ RSpec.describe OrganizerPosition::Spending::ControlPolicy, type: :policy do
   it "index? denies a signed-out visitor on a control whose position has no user" do
     control = OrganizerPosition::Spending::Control.new(organizer_position: OrganizerPosition.new(event: create(:event), role: :member))
 
-    expect(described_class.new(nil, control).index?).to be(false)
+    expect(described_class.new(control, user: nil).apply(:index?)).to be(false)
   end
 end
 
-RSpec.describe OrganizerPosition::Spending::Control::AllowancePolicy, type: :policy do
+RSpec.describe Authz::OrganizerPosition::Spending::Control::AllowancePolicy, type: :policy do
   managers = %i[manager parent_manager]
   # Built as OrganizerPosition::Spending::Control::AllowancesController#create builds it.
   allowance_on = lambda do |role|

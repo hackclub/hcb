@@ -4,8 +4,7 @@ module Api
   module V4
     class ApplicationController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
-      include Pundit::Authorization
-      include AuthorizationCoexistence
+      include Authorization
       include PublicActivity::StoreController
       include ErrorHandling
       include AdminScopeCheckable
@@ -42,10 +41,6 @@ module Api
 
       def info_for_paper_trail
         { api_token_id: current_token&.id }
-      end
-
-      def pundit_user
-        current_user && ApiAdminContext.new(current_user, current_token, resource: admin_scope_resource)
       end
 
       # Never nil, so v4 always checks token scopes for staff access.

@@ -43,12 +43,8 @@ module AccountPolicyMatrix
   end
 
   module Helpers
-    # Every rule the policy under test answers, as a Pundit class or an Authz one.
-    def account_policy_rules
-      return Authz::PunditFacade.rules(described_class) if described_class < ActionPolicy::Base
-
-      described_class.public_instance_methods.select { it.end_with?("?") } - Object.public_instance_methods
-    end
+    # Every rule the policy under test answers.
+    def account_policy_rules = AuthorizationMatrix.rules(described_class)
 
     # The rules a signed-out visitor passes about `record`.
     def rules_passing_signed_out(rules, record)
@@ -62,7 +58,7 @@ RSpec.configure do |config|
   config.include AccountPolicyMatrix::Helpers, account_matrix: true
 end
 
-RSpec.describe UserPolicy, :account_matrix, type: :policy do
+RSpec.describe Authz::UserPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   pages = %i[show? edit? edit_address? edit_payout? edit_tax? edit_featurepreviews? edit_security? edit_notifications? edit_integrations?]
   admin_page = %i[edit_admin? toggle_pretend_is_not_admin?]
@@ -110,7 +106,7 @@ RSpec.describe UserPolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe User::EmailUpdatePolicy, :account_matrix, type: :policy do
+RSpec.describe Authz::User::EmailUpdatePolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   rules = %i[verify? authorize_change?]
   someone_elses = ->(_event, _user) { User::EmailUpdate.new(user: create(:user)) }
@@ -134,7 +130,7 @@ RSpec.describe User::EmailUpdatePolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe LegalEntityPolicy, :account_matrix, type: :policy do
+RSpec.describe Authz::LegalEntityPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   rules = %i[show? replace? set_legal_entity? switch? show_masked_tin? create? new?]
   someone_elses = ->(_event, _user) { create(:legal_entity_user).legal_entity }
@@ -152,7 +148,7 @@ RSpec.describe LegalEntityPolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe Tax::FormPolicy, :account_matrix, type: :policy do
+RSpec.describe Authz::Tax::FormPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   taxpayer_only = %i[update_electronic_consent? create_legal_entity? switch_legal_entity? discard? download?]
   form_rules = %i[show? electronic_consent? completed?] + taxpayer_only
@@ -182,7 +178,7 @@ RSpec.describe Tax::FormPolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe LegalEntity::PayoutMethodPolicy, :account_matrix, type: :policy do
+RSpec.describe Authz::LegalEntity::PayoutMethodPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   rules = %i[create? new? update? edit? set_default? archive?]
   method_on = ->(entity) { LegalEntity::PayoutMethod.new(legal_entity: entity) }

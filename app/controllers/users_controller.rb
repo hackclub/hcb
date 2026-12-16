@@ -22,22 +22,22 @@ class UsersController < ApplicationController
   # mirrors an unverified target — otherwise the admin is locked out.
   skip_before_action :signed_in_user, only: [:webauthn_options, :unimpersonate]
   skip_before_action :redirect_to_onboarding, only: [:edit, :update, :logout, :unimpersonate]
-  skip_after_action :verify_authorized, only: [:show,
-                                               :revoke_oauth_application,
-                                               :edit_address,
-                                               :edit_payout,
-                                               :impersonate,
-                                               :delete_profile_picture,
-                                               :webauthn_options,
-                                               :logout,
-                                               :unimpersonate,
-                                               :receipt_report,
-                                               :edit_featurepreviews,
-                                               :edit_security,
-                                               :edit_notifications,
-                                               :edit_admin,
-                                               :complete_sms_auth_verification,
-                                               :start_sms_auth_verification]
+  skip_verify_authorized only: [:show,
+                                :revoke_oauth_application,
+                                :edit_address,
+                                :edit_payout,
+                                :impersonate,
+                                :delete_profile_picture,
+                                :webauthn_options,
+                                :logout,
+                                :unimpersonate,
+                                :receipt_report,
+                                :edit_featurepreviews,
+                                :edit_security,
+                                :edit_notifications,
+                                :edit_admin,
+                                :complete_sms_auth_verification,
+                                :start_sms_auth_verification]
   before_action :set_shown_private_feature_previews, only: [:edit, :edit_featurepreviews, :edit_security, :edit_admin]
   before_action :set_user, only: [
     :show, :edit, :edit_address, :edit_payout, :edit_tax, :edit_featurepreviews,

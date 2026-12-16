@@ -91,7 +91,7 @@ class Authz::EventPolicy < Authz::ApplicationPolicy
   # them: a page that exists only for organizations with a private roster
   # gives away that the roster is there.
   def sub_organizations?
-    (is_public || auditor_or_reader?) && (record.subevents_enabled? || record.visible_subevents(pundit_user).exists?)
+    (is_public || auditor_or_reader?) && (record.subevents_enabled? || record.visible_subevents(scoped_user).exists?)
   end
   alias_rule :async_sub_organization_rows?, to: :sub_organizations?
 
