@@ -38,11 +38,24 @@ RSpec.describe "Authz policies in controllers" do
         event.demo_mode = true
         render json: [before, allowed_to?(:show?, event, with: policy)]
       end
+
+      # authorize! and allowance_to skip `apply` and go straight to apply_r.
+      define_method(:changed_record_authorize) do
+        event = Event.find(params[:id])
+        authorize! event, to: :show?, with: policy
+        before = allowance_to(:show?, event, with: policy).value
+        event.demo_mode = true
+        after = allowance_to(:show?, event, with: policy).value
+        authorize! event, to: :show?, with: policy
+        render json: [before, after, "authorized"]
+      rescue ActionPolicy::Unauthorized
+        render json: [before, after, "unauthorized"]
+      end
     end
 
     before do
       routes.draw do
-        %w[staff new_records changed_record].each { get it, to: "anonymous##{it}" }
+        %w[staff new_records changed_record changed_record_authorize].each { get it, to: "anonymous##{it}" }
       end
     end
 
@@ -80,10 +93,16 @@ RSpec.describe "Authz policies in controllers" do
       expect(response.parsed_body).to eq([false, true])
     end
 
-    it "asks the rule again after the record changes, as Pundit does", pending: "Action Policy keeps each rule's first answer on the policy it memoizes per record (CachedApply), so a second check in the same request answers from before the change" do
+    it "asks the rule again after the record changes, as Pundit does" do
       get :changed_record, params: { id: create(:event).id }
 
       expect(response.parsed_body).to eq([true, false])
+    end
+
+    it "asks again after the record changes through authorize! and allowance_to too" do
+      get :changed_record_authorize, params: { id: create(:event).id }
+
+      expect(response.parsed_body).to eq([true, false, "unauthorized"])
     end
   end
 
