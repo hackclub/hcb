@@ -22,6 +22,50 @@ RSpec.describe CanonicalTransaction, type: :model do
     end
   end
 
+  describe "a card charge" do
+    let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let(:raw_pending_stripe_transaction) { create(:raw_pending_stripe_transaction, amount_cents: -5_00, date_posted: Date.current, stripe_card:) }
+    let!(:cpt) do
+      PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::Stripe.new(raw_pending_stripe_transaction:).run.tap do |cpt|
+        PendingEventMappingEngine::Map::Single::Stripe.new(canonical_pending_transaction: cpt).run
+      end
+    end
+
+    def import_stripe_transaction(*traits, amount_cents:)
+      raw_stripe_transaction = create(:raw_stripe_transaction, *traits, amount_cents:, stripe_card:, stripe_authorization_id: raw_pending_stripe_transaction.stripe_transaction_id)
+      hashed_transaction = create(:hashed_transaction, raw_stripe_transaction:)
+      TransactionEngine::CanonicalTransactionService::Import::All.new.run
+      hashed_transaction.reload.canonical_transaction
+    end
+
+    it "settles its authorization in the same database transaction, so the ledger item never counts the charge twice" do
+      ledger_item = cpt.ledger_item
+      amounts = []
+      allow_any_instance_of(Ledger::Item).to receive(:refresh!).and_wrap_original do |m, *args|
+        m.call(*args).tap { amounts << m.receiver.amount_cents if m.receiver.id == ledger_item.id }
+      end
+
+      ct = import_stripe_transaction(amount_cents: -5_00)
+
+      expect(ct.canonical_pending_transaction).to eq(cpt)
+      expect(ct.ledger_item).to eq(ledger_item)
+      expect(amounts).to be_present
+      expect(amounts).to all(eq(-5_00))
+    end
+
+    it "emails the cardholder when it settles for a different amount than was authorized" do
+      expect { import_stripe_transaction(amount_cents: -6_00) }.to have_enqueued_mail(CanonicalPendingTransactionMailer, :notify_settled)
+    end
+
+    it "leaves a refund alone, since the charge's capture already settled it" do
+      capture = import_stripe_transaction(amount_cents: -5_00)
+      refund = import_stripe_transaction(:refund, amount_cents: 5_00)
+
+      expect(cpt.reload.canonical_transactions).to contain_exactly(capture)
+      expect(refund.canonical_pending_transaction).to be_nil
+    end
+  end
+
   describe "friendly_memo" do
     it "does not permit empty string" do
       canonical_transaction.friendly_memo = ""

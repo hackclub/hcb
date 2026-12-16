@@ -16,5 +16,16 @@ module Authz
       super.tap { |rule| raise ActionPolicy::UnknownRule.new(self, activity) unless respond_to?(rule) }
     end
 
+    # Ask the rule every time. Action Policy keeps one policy per record for
+    # the request and caches each rule's answer on it (CachedApply), so after
+    # the record changes a second check would answer from before the change.
+    # Pundit asks again. Clear before super: a rule that checks its own
+    # record calls apply_r again, and CachedApply writes into this hash after.
+    # (A `cache :rule` store, if one is ever added, would still need its own.)
+    def apply_r(rule)
+      @__rules_cache__ = nil
+      super
+    end
+
   end
 end

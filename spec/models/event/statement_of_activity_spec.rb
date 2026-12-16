@@ -541,13 +541,14 @@ RSpec.describe Event::StatementOfActivity do
         user = create(:user)
         create(:organizer_position, user:, event: event_a, role: :manager)
         create(:organizer_position, user:, event: event_b, role: :member)
-        # The sender's side takes the expense's category, the recipient's becomes a repayment.
+        # Both sides take the expense's category, so the three net to one expense under it.
         RepaymentService::Mark.new(ledger_item: incoming.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: user).run
 
         instance = described_class.new(group, start_date_param: "1970-01-01")
         result = instance.transactions_by_category
 
-        expect(result[supplies]).to eq([outgoing])
+        expect(result[supplies]).to contain_exactly(expense, outgoing, incoming)
+        expect(instance.category_totals["project-supplies"]).to eq(-10_00)
         expect(result).not_to have_key(described_class::INTRA_ORG_TRANSFER)
         expect(instance.total_revenue).to eq(0)
         expect(instance.total_expense).to eq(-10_00)
@@ -567,6 +568,49 @@ RSpec.describe Event::StatementOfActivity do
         expect(instance.transactions_by_category[described_class::INTRA_ORG_TRANSFER]).to contain_exactly(outgoing, incoming.reload)
         expect(instance.total_revenue).to eq(0)
         expect(instance.total_expense).to eq(0)
+      end
+
+      it "nets out a mistaken repayment when the original organization repays the outgoing repayment" do
+        group = create(:event_group)
+        event_b = create(:event)
+        group.memberships.create!(event: event_a)
+        group.memberships.create!(event: event_b)
+
+        expense = create(:canonical_transaction, amount_cents: -10_00, category_slug: "project-supplies")
+        create(:canonical_event_mapping, event: event_a, canonical_transaction: expense)
+
+        first = create(:disbursement, :deposited, source_event: event_b, event: event_a, amount: 10_00, source_transaction_category: supplies, destination_transaction_category: supplies)
+        first.update_columns(transfer_type: "repayment")
+        first_out = create_disbursement_transaction(disbursement: first, event: event_b, hcb_code: first.outgoing_hcb_code, amount_cents: -10_00, category_slug: "project-supplies")
+        first_in = create_disbursement_transaction(disbursement: first, event: event_a, hcb_code: first.incoming_hcb_code, amount_cents: 10_00, category_slug: "project-supplies")
+        [[first_out, first.outgoing_disbursement], [first_in, first.incoming_disbursement]].each do |transaction, side|
+          transaction.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
+        end
+        first.build_repayment.tap { |r| r.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 10_00) }.save!
+
+        reversal = create(:disbursement, :deposited, source_event: event_a, event: event_b, amount: 10_00, source_transaction_category: supplies, destination_transaction_category: supplies)
+        reversal.update_columns(transfer_type: "repayment")
+        reversal_out = create_disbursement_transaction(disbursement: reversal, event: event_a, hcb_code: reversal.outgoing_hcb_code, amount_cents: -10_00, category_slug: "project-supplies")
+        reversal_in = create_disbursement_transaction(disbursement: reversal, event: event_b, hcb_code: reversal.incoming_hcb_code, amount_cents: 10_00, category_slug: "project-supplies")
+        [[reversal_out, reversal.outgoing_disbursement], [reversal_in, reversal.incoming_disbursement]].each do |transaction, side|
+          transaction.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
+        end
+        reversal.build_repayment.tap { |r| r.allocations.build(repaid_ledger_item: first_out.ledger_item.reload, amount_cents: 10_00) }.save!
+
+        soa_a = described_class.new(event_a, start_date_param: "1970-01-01")
+        expect(soa_a.total_revenue).to eq(0)
+        expect(soa_a.total_expense).to eq(-10_00)
+        expect(soa_a.category_totals["project-supplies"]).to eq(-10_00)
+
+        soa_b = described_class.new(event_b, start_date_param: "1970-01-01")
+        expect(soa_b.total_revenue).to eq(0)
+        expect(soa_b.total_expense).to eq(0)
+        expect(soa_b.category_totals["project-supplies"]).to eq(0)
+
+        soa_group = described_class.new(group, start_date_param: "1970-01-01")
+        expect(soa_group.total_revenue).to eq(0)
+        expect(soa_group.total_expense).to eq(-10_00)
+        expect(soa_group.category_totals["project-supplies"]).to eq(-10_00)
       end
     end
   end

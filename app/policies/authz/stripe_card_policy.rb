@@ -31,8 +31,7 @@ class Authz::StripeCardPolicy < Authz::ApplicationPolicy
 
   private
 
-  # Admins first: manager? answers false for a card with no org (its org was
-  # deleted), and Pundit let admins through there.
+  # Admins outside the org check, as in Pundit: a card on a deleted org has no org.
   def admin_or_manager? = staff?(:write) || manager?
 
   def member_and_cardholder? = member? && cardholder?
