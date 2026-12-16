@@ -86,6 +86,44 @@ RSpec.describe Tax::FormsController do
 
         expect(response).to redirect_to(legal_entity_path(managed))
       end
+
+      context "when a co-owner of the business is paid through it too" do
+        let(:co_owner) { create(:user) }
+        let(:business) { create(:legal_entity, :business, name: "Acme", users: [user, co_owner]) }
+        let(:co_owner_managed) { create(:legal_entity, :business, managing_event: event) }
+        let!(:co_owner_payee) { create(:payee, event:, legal_entity: co_owner_managed, email: co_owner.email) }
+        let(:form) { create(:tax_form, :completed, legal_entity: business, external_service: :manual) }
+
+        before do
+          create(:payment, payee: co_owner_payee)
+          co_owner_managed.link_tax_legal_entity!(business)
+          allow_any_instance_of(LegalEntity).to receive(:refresh_pending_contractors_payments!)
+          business.update!(electronic_consent: true)
+        end
+
+        it "doesn't send the user to the co-owner's managed entity" do
+          get :completed, params: { id: form.hashid }
+
+          expect(response).to redirect_to(legal_entity_path(business))
+        end
+
+        it "doesn't send the user to the co-owner's onboarding" do
+          create(:payroll_position, payee: co_owner_payee, aasm_state: "onboarding")
+          allow_any_instance_of(LegalEntity).to receive(:payable?).and_return(true)
+
+          get :completed, params: { id: form.hashid }
+
+          expect(response).to redirect_to(legal_entity_path(business))
+        end
+
+        it "still sends the user to their own managed entity" do
+          managed.link_tax_legal_entity!(business)
+
+          get :completed, params: { id: form.hashid }
+
+          expect(response).to redirect_to(legal_entity_path(managed))
+        end
+      end
     end
   end
 

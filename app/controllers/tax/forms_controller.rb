@@ -122,7 +122,16 @@ module Tax
       le = @form.legal_entity
       return le if le.tax_form_required_by_own_payments?
 
-      le.linked_managed_legal_entities.not_archived.find(&:tax_form_required_by_own_payments?) || le
+      own_linked_managed_legal_entities.find(&:tax_form_required_by_own_payments?) || le
+    end
+
+    # A business can have several owners, and each is paid through their own
+    # managed entities. Only send the current user to the ones paying them, which
+    # are the ones they can open (LegalEntityPolicy#member?).
+    def own_linked_managed_legal_entities
+      @own_linked_managed_legal_entities ||= @form.legal_entity.linked_managed_legal_entities.not_archived.select do |le|
+        le.managed_recipient_email == current_user.email
+      end
     end
 
     def set_form
@@ -131,11 +140,15 @@ module Tax
     end
 
     def pending_payroll_position
-      @pending_payroll_position ||= Payroll::Position.onboarding
-                                                     .joins(:payee)
-                                                     .where(payees: { legal_entity_id: [@form.legal_entity.id, *@form.legal_entity.linked_managed_legal_entities.not_archived.ids] })
-                                                     .order(:created_at)
-                                                     .last
+      return @pending_payroll_position if defined?(@pending_payroll_position)
+
+      # On a linked managed entity, only positions paying the current user, as
+      # Payroll::PositionPolicy#onboarding? checks the payee's email there.
+      onboarding = Payroll::Position.onboarding.joins(:payee)
+      own = onboarding.where(payees: { legal_entity_id: @form.legal_entity.id })
+      linked = onboarding.where(payees: { legal_entity_id: own_linked_managed_legal_entities.map(&:id), email: current_user.email })
+
+      @pending_payroll_position = own.or(linked).order(:created_at).last
     end
 
   end
