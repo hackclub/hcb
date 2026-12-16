@@ -29,7 +29,7 @@ RSpec.describe AdminController do
   describe "#index" do
     render_views
 
-    it "shows what the next weekly charge collects in the admin redesign" do
+    it "shows the uncharged fee balance in the admin redesign, matching the fee revenues page" do
       admin = create(:user, :make_admin)
       Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
@@ -46,7 +46,11 @@ RSpec.describe AdminController do
       card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
       expect(card.text).to include("Fee revenue")
       expect(card.text).to include("$13.35")
-      expect(card.text.squish).to include("Collects #{Date.current.next_occurring(:monday).strftime("%A, %b %-d")}", "Orgs 2")
+      expect(card.text.squish).to include("Uncharged · next charge #{Date.current.next_occurring(:monday).strftime("%a, %b %-d")}", "Orgs 2")
+
+      get :fee_revenues
+
+      expect(response.body).to include("Uncharged fee balance: $13.35")
     end
 
     it "shows the last weekly collection, the average and a trend of them" do
