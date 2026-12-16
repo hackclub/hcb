@@ -5,10 +5,10 @@
 <%= render layout: "admin/review_screen", locals: { record: wire, back: ["wires", wires_admin_index_path] } do %>
   <%= render layout: "admin/review_header", locals: { amount: Money.from_cents(wire.amount_cents, wire.currency).format, state_badge: admin_process_state_badge(wire), event: wire.event, show_frozen: true } do %>
     <% if wire.column_id.present? %>
-      <%= link_to("https://dashboard.column.com/app/transfers/edit/intl-wire/#{wire.column_id}", class: "btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0", target: "_blank") do %>
+      <a href="https://dashboard.column.com/app/transfers/edit/intl-wire/<%= wire.column_id %>" class="btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0" target="_blank">
         <%= inline_icon "column" %>
         Column <span class="font-mono opacity-75"><%= wire.column_id %></span>
-      <% end %>
+      </a>
     <% end %>
     <% transaction_popover = admin_popover_data_for(wire) %>
     <%= link_to ledger_item_path(wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
