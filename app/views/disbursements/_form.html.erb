@@ -166,7 +166,7 @@
              form.select(
                field,
                options_for_select(
-                 TransactionCategory::Definition::ALL.map { |_, d| [d.label, d.slug] }
+                 TransactionCategory::Definition.selectable.map { |_, d| [d.label, d.slug] }
                ),
                include_blank: "Based on transfer type"
              )
