@@ -11,8 +11,8 @@ require "rails_helper"
 #   UPDATE_BASELINE=1 bin/rspec spec/authz/field_declarations_spec.rb
 RSpec.describe "Authz field declarations" do
   baseline_path = Rails.root.join("spec/authz/undeclared_fields.txt")
-  sensitive_name = /email|phone|account_number|routing|bic_code|iban|ssn|tax_id|\btin\b|birthday|date_of_birth|address|password|token|secret|last4/
-  not_sensitive = /_at\z|_id\z|_bidx\z|_ciphertext\z|_check\z|verified|bypassed|enabled|notification|should_be/
+  sensitive_name = /email|phone|account_number|routing|bic_code|iban|ssn|tax_id|\btin\b|(?:\A|_)tel\z|birthday|date_of_birth|address|password|token|secret|last4/
+  not_sensitive = /_at\z|(?<!tax)_id\z|_bidx\z|_ciphertext\z|_check\z|verified|bypassed|enabled|notification|should_be/
 
   let(:baseline) { baseline_path.read.lines.map(&:strip).reject { it.empty? || it.start_with?("#") }.to_set }
 
@@ -71,6 +71,15 @@ RSpec.describe "Authz field declarations" do
     unknown = declaring_policies.flat_map do |policy|
       model = policy.record_class
       policy.field_rules.keys.reject { model.method_defined?(it) }.map { "#{policy.name}: #{model.name}##{it}" }
+    end
+
+    expect(unknown).to be_empty
+  end
+
+  it "names a rule its policy has for every sensitive field" do
+    unknown = declaring_policies.flat_map do |policy|
+      rules = policy.field_rules.values.uniq - %i[public secret]
+      rules.reject { policy.method_defined?(it) || policy.lookup_alias(it) }.map { "#{policy.name}##{it}" }
     end
 
     expect(unknown).to be_empty

@@ -301,6 +301,11 @@ RSpec.describe Authz::ApplicationPolicy do
       expect { declaring.new(nil, user: nil).field_visible?(:email) }.to raise_error(ArgumentError, /doesn't declare email/)
     end
 
+    it "needs a sensitive field's rule to be a rule" do
+      expect { policy_class { sensitive :memo, with: :public } }.to raise_error(ArgumentError, /must name a rule/)
+      expect { policy_class { sensitive :memo, with: "view?" } }.to raise_error(ArgumentError, /must name a rule/)
+    end
+
     it "keeps a subclass's declarations off its parent" do
       child = Class.new(declaring) { secret :memo }
 

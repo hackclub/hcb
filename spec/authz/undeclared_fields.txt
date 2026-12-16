@@ -1,6 +1,7 @@
 # Fields that look sensitive but aren't declared in an Authz policy yet.
 # This list may only shrink. See field_declarations_spec.rb.
 AchTransfer#recipient_email
+AchTransfer#recipient_tel
 Ahoy::Message#content
 Ahoy::Visit#visit_token
 Ahoy::Visit#visitor_token

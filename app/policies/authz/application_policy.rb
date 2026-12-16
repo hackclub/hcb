@@ -10,7 +10,10 @@ module Authz
     #
     #   public_field :purpose                 anyone who can see the record
     #   sensitive :email, with: :view_email?  whoever that rule allows
-    #   secret :token                         nobody, in any view or API
+    #   secret :token                         never shown back once issued
+    #
+    # A secret still leaves once, where it's issued (the OAuth token response,
+    # an emailed link), and models read it for their own methods.
     #
     # spec/authz/field_declarations_spec.rb fails for an encrypted or
     # sensitive-looking column that isn't declared, and spec/support/
@@ -20,8 +23,13 @@ module Authz
 
     class << self
       def public_field(*fields) = declare_fields(fields, :public)
-      def sensitive(*fields, with:) = declare_fields(fields, with)
       def secret(*fields) = declare_fields(fields, :secret)
+
+      def sensitive(*fields, with:)
+        raise ArgumentError, "with: must name a rule, like :view_email?" unless with.is_a?(Symbol) && with.end_with?("?")
+
+        declare_fields(fields, with)
+      end
 
       # The model whose fields this policy declares. Override when the
       # policy's name doesn't match it.
