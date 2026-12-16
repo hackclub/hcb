@@ -1,7 +1,4 @@
-<%# Sent by the organization to its donors, so it may include the organization's bank
-    details. It's the organization's page, not a letter from HCB: it opens with the
-    organization's logo (from its settings) and name, with no Hack Club letterhead.
-    HCB is credited in the footer. %>
+<%# Sent by the organization to its donors, so it may include the organization's bank details. %>
 <%# Invoices are left out: the organization sends those itself, and the page has to stay one page. %>
 <% ways = ways_to_give(@event, bank_details: @show_bank_details).reject { |way| way.key == :invoice } %>
 <% contact = ways_to_give_contact(@event) %>
@@ -12,16 +9,13 @@
     <meta charset="utf-8">
     <title>Ways to give to <%= @event.name %></title>
     <style>
-      <%# The app's own font stack, colors, radii and borders (app/assets/stylesheets), so this reads as part of HCB. %>
       body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #1f2d3d; margin: 0; padding: 10pt 12pt 44pt; -webkit-font-smoothing: antialiased; }
       strong { font-weight: 600; }
       a { color: #338eda; }
 
-      <%# Like the donation page's header (events/landing/_header) %>
       .hero { display: flex; align-items: center; gap: 18pt; }
       .hero-text { flex: 1; }
       .org-logo { width: 56pt; height: 56pt; border-radius: 8px; object-fit: cover; }
-      <%# Plain sentence case above the name. No small spaced-out capitals. %>
       .lead-in { font-size: 12.5pt; font-weight: 500; line-height: 1.25; color: #8492a6; }
       h1 { font-size: 23pt; font-weight: 700; letter-spacing: -0.02em; line-height: 1.125; margin: 0 0 4pt; }
       .lede { margin: 0; color: #3c4858; }
@@ -30,22 +24,17 @@
 
       .mono { font-family: ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, Consolas, monospace; }
 
-      <%# Cards, round icons, tiles and pills as on the donation page's "Other ways to give" (donations/_other_ways) %>
       .ways { display: flex; flex-direction: column; gap: 7pt; margin-top: 16pt; }
       .way { display: flex; gap: 10pt; padding: 7pt 12pt 8pt; border: 0.5px solid rgba(0, 0, 0, 0.2); border-radius: 8px; page-break-inside: avoid; }
       .way-icon { flex-shrink: 0; width: 28pt; height: 28pt; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
       .way-body { flex: 1; }
       .way h3 { font-size: 12.5pt; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; margin: 0 0 1pt; }
       .way p { margin: 0; color: #3c4858; }
-      <%# The bank details warning sits in the bank transfer card's title row, in the colors of the app's
-          warning callout (application/_callout). %>
       .way-head { display: flex; justify-content: space-between; align-items: center; gap: 10pt; }
       .warning { display: flex; align-items: center; gap: 4pt; flex-shrink: 0; padding: 1pt 8pt 1pt 5pt; border: 1px solid #ff8c37; border-radius: 999px; font-size: 9pt; white-space: nowrap; }
       .warning svg { flex-shrink: 0; color: #ff8c37; }
       .warning strong { color: #ff8c37; }
       .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4pt; margin-top: 5pt; }
-      <%# Three or four columns are each as wide as they need, so a long value like the reference isn't
-          wrapped while short ones beside it sit in half-empty tiles. %>
       .fields.three { grid-template-columns: repeat(3, auto); }
       .fields.four { grid-template-columns: repeat(4, auto); }
       <%# A long last field, like the mailing address, gets the whole row rather than wrapping in half of it. %>
@@ -56,8 +45,7 @@
       .chips { display: flex; flex-wrap: wrap; gap: 4pt; margin-top: 5pt; }
       .chip { padding: 2pt 7pt; border-radius: 999px; background: #f9fafc; font-size: 9.5pt; }
 
-      <%# Pinned to the bottom of the page, like the letters' footers. The body's bottom padding keeps
-          the cards clear of it: a page that's too full spills onto a second one and is shrunk to fit. %>
+      <%# The body's bottom padding keeps the cards clear of the fixed footer: a page that's too full spills onto a second one and is shrunk to fit. %>
       .footer { position: fixed; bottom: 0; left: 12pt; right: 12pt; padding-top: 8pt; border-top: 0.5px solid rgba(0, 0, 0, 0.2); font-size: 9.5pt; line-height: 1.4; color: #8492a6; display: flex; justify-content: space-between; align-items: center; gap: 18pt; }
       .hcb { display: flex; align-items: center; gap: 7pt; white-space: nowrap; }
       .hcb img { width: 24pt; height: 24pt; }

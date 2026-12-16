@@ -1,8 +1,6 @@
 <%# locals: (event:) %>
 
-<%# A row of round buttons under the donation form, one per other way to give. Each
-    opens the modal on its own tab, so the form stays the focus. Hidden when the page
-    is embedded in an iframe. %>
+<%# A button per other way to give, each opening the modal on its own tab. %>
 <%# Online giving is the form itself, so it's left out here (the PDF keeps it). %>
 <% others = ways_to_give(event).reject { |way| way.key == :online }
                                .sort_by { |way| %i[check bank_transfer invoice daf arranged].index(way.key) } %>
@@ -23,7 +21,6 @@
 
   <%= modal "Other ways to give", id: "ways_to_give", size: :wide, open: params[:ways_to_give].present?, data: { controller: "ways-to-give", action: "modal:open->ways-to-give#open" } do %>
     <div class="sm:grid sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
-      <%# A column beside the panel, or a row above it on phones %>
       <div class="flex sm:flex-col gap-1 mb-3 sm:mb-0" role="tablist" aria-label="Ways to give">
         <% others.each_with_index do |way, i| %>
           <button type="button" role="tab" id="ways_to_give_tab_<%= way.key %>" aria-controls="ways_to_give_panel_<%= way.key %>" aria-selected="<%= i.zero? %>" tabindex="<%= i.zero? ? 0 : -1 %>"

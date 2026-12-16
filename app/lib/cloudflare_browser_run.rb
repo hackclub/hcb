@@ -34,9 +34,8 @@ module CloudflareBrowserRun
   end
   private_class_method :render
 
-  # In development without Cloudflare credentials, print with a local Chrome instead,
-  # so PDFs can be previewed. Chrome's command line can't set the scale, so the page
-  # is zoomed with CSS, which shrinks it the same way.
+  # In development without Cloudflare credentials, print with a local Chrome.
+  # Its command line can't set the scale, so the page is zoomed with CSS instead.
   def self.use_local_chrome?
     Rails.env.development? && Credentials.fetch(:CLOUDFLARE, :ACCOUNT_ID).blank?
   end

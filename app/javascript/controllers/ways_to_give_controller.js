@@ -1,7 +1,6 @@
 import { Controller } from '@hotwired/stimulus'
 
-// The "Other ways to give" modal on the donation page: a tab per way to give,
-// starting on the one whose button opened the modal.
+// The tabs in the "Other ways to give" modal on the donation page.
 export default class extends Controller {
   static targets = ['tab', 'panel']
 
@@ -14,7 +13,7 @@ export default class extends Controller {
     this.show(currentTarget.dataset.way)
   }
 
-  // Arrow keys move between tabs, which sit in a row on phones and a column otherwise
+  // Tabs sit in a row on phones and a column otherwise
   move(event) {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
       event.key
