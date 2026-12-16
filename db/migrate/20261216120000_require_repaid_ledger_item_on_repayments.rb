@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Every release since BackfillRepaymentsMadeDuringRollout sets a repayment's
+# Every release since RequireRepaymentsBackfilled sets a repayment's
 # repaid transaction and amount when it inserts it, so they can be required.
 #
 # A validated NOT NULL check lets SET NOT NULL skip its full scan under an
