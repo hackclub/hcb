@@ -15,7 +15,7 @@
 <%= tag.meta name: "admin-redesign", content: "true" if Admin::SidebarLayout.enabled_for?(current_user) %>
 
 <%# Don't let the system theme override a page that requests a specific theme. %>
-<%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || @dark || bare %>
+<%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || (@dark && @is_dark) || bare %>
 <%= javascript_include_tag "application", 'data-turbo-track': "reload", defer: true %>
 <%= javascript_include_tag "bundle", 'data-turbo-track': "reload", defer: true %>
 

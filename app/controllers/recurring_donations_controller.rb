@@ -14,9 +14,6 @@ class RecurringDonationsController < ApplicationController
   skip_before_action :redirect_to_onboarding
   embeddable_donation_page only: [:create, :pay, :finished]
 
-  # As with one-time donations, embedded forms can't rely on a session cookie.
-  skip_before_action :verify_authenticity_token, only: :create
-
   # The monthly half of the donation form, gated for the same reason as the
   # one-time one: saving a RecurringDonation creates a Stripe subscription and
   # with it a PaymentIntent for card testers to work against.
