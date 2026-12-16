@@ -16,7 +16,10 @@ module Reimbursement
     def create
       @event = Event.find(report_params[:event_id])
       user = User.create_with(creation_method: :reimbursement_report).find_or_create_by!(email: report_params[:email])
-      @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: organizer_signed_in? ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
+      create_params = report_params.except(:email, :receipt_id, :value)
+      # The public reimbursement form must not be able to promise itself a maximum.
+      create_params = create_params.except(:maximum_amount) unless organizer_signed_in?(as: :member)
+      @report = @event.reimbursement_reports.build(create_params.merge(user:, inviter: organizer_signed_in? ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
 
       authorize @report
 

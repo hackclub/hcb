@@ -594,6 +594,31 @@ RSpec.describe Reimbursement::Report, type: :model do
 
         expect(report.committed_amount_cents).to eq(10_000)
       end
+
+      # A manager can lower the maximum while the report is submitted.
+      it "caps a submitted report at a maximum lowered below what was filed" do
+        report = report_with_expense(:submitted, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
+
+        expect(report.committed_amount_cents).to eq(50_000)
+      end
+    end
+
+    context "when the report is non-USD and past draft" do
+      def eur_report(maximum_amount_cents: nil)
+        report = report_with_expense(:submitted, 70_000, maximum_amount_cents:, expense_state: :pending)
+        report.update!(currency: "EUR")
+        allow(report).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(80_000, "USD"))
+        report
+      end
+
+      it "reports the Wise quote in USD cents" do
+        expect(eur_report.committed_amount_cents).to eq(80_000)
+      end
+
+      # The submit guard skips non-USD reports, so one can be submitted above its maximum.
+      it "caps the Wise quote at the maximum" do
+        expect(eur_report(maximum_amount_cents: 50_000).committed_amount_cents).to eq(50_000)
+      end
     end
   end
 end

@@ -44,6 +44,27 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#create" do
+    let(:event) { create(:event, public_reimbursement_page_enabled: true) }
+
+    def create_report(maximum_amount: "500.00")
+      post(:create, params: { reimbursement_report: { event_id: event.id, email: "someone@example.com", report_name: "Supplies", maximum_amount: } })
+      event.reimbursement_reports.last
+    end
+
+    it "ignores a maximum sent through the public reimbursement form" do
+      expect(create_report.maximum_amount_cents).to be_nil
+    end
+
+    it "keeps a maximum set by a member of the organization" do
+      member = create(:user)
+      create(:organizer_position, user: member, event:, role: :member)
+      create_session(member, verified: true)
+
+      expect(create_report.maximum_amount_cents).to eq(500_00)
+    end
+  end
+
   describe "#show" do
     render_views
 

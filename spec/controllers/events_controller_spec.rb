@@ -965,6 +965,18 @@ RSpec.describe EventsController do
         expect(stat_value(response.body, "Pending")).to eq(money(50_000))
       end
 
+      it "adds the Wise quote for a non-USD report that isn't a capped draft" do
+        create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, currency: "EUR", maximum_amount_cents: 50_000)
+        quoted = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted, currency: "EUR")
+        create(:reimbursement_expense, report: quoted, value: 100.00, aasm_state: :pending)
+        allow_any_instance_of(Reimbursement::Report).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(12_000, "USD"))
+
+        get(:reimbursements, params: { event_id: event.slug })
+
+        expect(stat_value(response.body, "Total")).to eq(money(62_000))
+        expect(stat_value(response.body, "Pending")).to eq(money(62_000))
+      end
+
       it "leaves a submitted report with a maximum on the expenses filed" do
         report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted, maximum_amount_cents: 50_000)
         create(:reimbursement_expense, report:, value: 50.00, aasm_state: :pending)

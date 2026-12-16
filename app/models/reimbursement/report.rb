@@ -301,34 +301,24 @@ module Reimbursement
       expenses.approved.to_sum.sum(:amount_cents)
     end
 
-    # A draft's expenses are whatever the reimbursee has typed in so far, so an
-    # organizer-set maximum is the only figure that means anything until the
-    # report is submitted.
-    def committed_to_maximum?
-      draft? && maximum_amount_cents.present?
-    end
-
     # How much of the event's balance this report has a claim on, in USD cents.
+    # Only meaningful for USD reports and non-USD pending ones; paid-out
+    # non-USD reports are valued by their payout holding.
     #
-    # Matches `amount_cents` everywhere except a draft carrying a maximum. An
-    # untouched report reads as $0 there, and one filled past its maximum reads
-    # above what could ever be paid out, so neither number describes what the
-    # event is on the hook for — the maximum does.
+    # A draft's expenses are whatever the reimbursee has typed so far, so a
+    # capped draft counts at its maximum. Past draft, the claim is the filed
+    # amount (the Wise quote for non-USD) but never above the maximum: the
+    # submit guard skips non-USD reports, and a manager can lower the maximum
+    # on a submitted report, yet ReportsController#admin_approve refuses to pay above
+    # it either way. `maximum_amount_cents` is in USD.
     #
-    # This applies to non-USD reports too. `amount_to_reimburse_cents` and
-    # `exceeds_maximum_amount?` only enforce maximums on USD reports, but
-    # `Reimbursement::ReportsController` checks the Wise total against the
-    # maximum before approving a transfer, so ops enforce it either way.
-    # `maximum_amount_cents` is denominated in USD, which is what that check
-    # compares against.
-    #
-    # Deliberately separate from `amount_cents`: that one gates
-    # `exceeds_maximum_amount?` and is what the reimbursee is shown as their
-    # requested amount, and neither should move.
+    # Separate from `amount_cents`, which gates `exceeds_maximum_amount?` and is
+    # shown to the reimbursee as their requested amount.
     def committed_amount_cents
-      return maximum_amount_cents if committed_to_maximum?
+      return maximum_amount_cents if draft? && maximum_amount_cents
 
-      amount_cents
+      claim = currency == "USD" ? amount_cents : cached_wise_transfer_quote_amount.cents
+      maximum_amount_cents ? [claim, maximum_amount_cents].min : claim
     end
 
     def fees_charged_cents
