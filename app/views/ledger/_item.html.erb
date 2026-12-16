@@ -14,7 +14,7 @@
 <% drop_target = receipt_drop && can_upload_receipt %>
 
 <tr
-  class="transaction transaction--<%= item.sign %> <%= item.special_appearance&.css_class %>"
+  class="<%= class_names("transaction", "transaction--#{item.sign}", item.special_appearance&.css_class, muted: item.pending?) %>"
   <% if drop_target %>
     data-controller="file-drop"
     data-file-drop-target="dropzone"
@@ -29,7 +29,7 @@
     </div>
   </td>
   <td class="hidden sm:table-cell"><%= date %></td>
-  <td class="transaction__memo transaction__memo--fluid<%= " transaction__memo--pending" if item.pending? %>">
+  <td class="transaction__memo transaction__memo--fluid">
     <%# On mobile the row wraps so the badges sit on the subtitle line instead of taking their own column %>
     <div class="flex-wrap sm:flex-nowrap">
       <div class="contents sm:block flex-auto min-w-0">
