@@ -12,6 +12,8 @@ class GSuiteAccountPolicy < ApplicationPolicy
   def reject? = staff?(:write)
   def toggle_suspension? = admin_or_manager?
   def unmanage? = staff?(:write) && Flipper.enabled?(:unmanage_gsuite_account, user)
+  # Staff, or whoever the account's backup email belongs to.
+  def view_backup_email? = staff?(:read) || record.backup_email == user&.email
 
   private
 

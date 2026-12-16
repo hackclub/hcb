@@ -12,6 +12,14 @@ class OrganizerPositionInvitePolicy < ApplicationPolicy
   def change_position_role? = admin_or_manager? && !record.signee?
   def send_contract? = staff?(:write)
 
+  # Attributes an invite form may set. Asked about the OrganizerPositionInvite class.
+  def permitted_attributes
+    attrs = [:email, :role, :enable_controls, :initial_control_allowance_amount]
+    attrs.push(:cosigner_email, :include_videos, :is_signee) if staff?(:write)
+
+    attrs
+  end
+
   private
 
   def admin_or_manager? = staff?(:write) || manager?

@@ -14,13 +14,13 @@
         </div>
       </div>
     </div>
-    <% if organizer_signed_in? %>
+    <% if allowed_to?(:view_private_details?, @event) %>
       <div class="flex flex-wrap g1 h-fit justify-end w-full">
         <%= render "organizer_positions/actions", organizer_position: %>
       </div>
     <% end %>
   </div>
-  <% if organizer_signed_in? %>
+  <% if allowed_to?(:view_private_details?, @event) %>
     <div class="organizer-position__contact-block g1 flex muted">
       <p class="m0">
         <%= copy_to_clipboard(organizer_position.user.email, class: "inline-flex items-center g1 line-height-0", tooltip_direction: "e") do %>
@@ -28,7 +28,7 @@
           <%= organizer_position.user.email %>
         <% end %>
       </p>
-      <% if auditor_signed_in? %>
+      <% if allowed_to?(:read?, :staff) %>
         <p class="organizer-position__contact-block-separator h3 m0 leading-none">•</p>
         <p class="warning m0">
           <%= copy_to_clipboard(organizer_position.user.phone_number, class: "inline-flex items-center g1 line-height-0") do %>
@@ -43,7 +43,7 @@
   <%# This empty div pushes the content below to the bottom of the card. %>
   <div class="mt-auto"></div>
 
-  <% if auditor_signed_in? %>
+  <% if allowed_to?(:read?, :staff) %>
     <br>
     <div class="warning m0">
       Last active:
@@ -62,7 +62,7 @@
       by <%= organizer_position.organizer_position_invite.sender.name %>
     </p>
     <% user_mention organizer_position.organizer_position_invite.sender %>
-    <% if admin_signed_in? %>
+    <% if allowed_to?(:write?, :staff) %>
       <div class="line-height-0 tooltipped tooltipped--w" aria-label="<%= (organizer_position.fiscal_sponsorship_contract.present? ? organizer_position.fiscal_sponsorship_contract.signed? ? "Contract signee" : "Pending signature, click to manage this contract" : "No contract signature") %>">
         <div class="warning">
           <% if organizer_position.fiscal_sponsorship_contract&.signed? %>
