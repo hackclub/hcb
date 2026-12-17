@@ -8,10 +8,7 @@
 
 <%= form_with(
       model: @wise_transfer,
-      local: true,
-      html: {
-        "x-data": "wise_form(#{{ currency: @wise_transfer.currency, account_type: @wise_transfer.account_type }.to_json})"
-      }
+      local: true
     ) do |form| %>
 
   <%= form_errors(@wise_transfer, "wise transfer", "We couldn't update this") %>
@@ -43,7 +40,7 @@
     <%= form.text_field :payment_for, placeholder: "Event venue", required: true %>
   </div>
 
-  <%= render partial: "wise_transfers/currency_specific_details", locals: { form:, disabled: false, preselect: true } %>
+  <%= render partial: "wise_transfers/currency_specific_details", locals: { form:, disabled: false, initial_account_type: @wise_transfer.account_type.to_s } %>
 
   <div class="actions inline-block mt1">
     <%= form.submit "Update Wise transfer" %>

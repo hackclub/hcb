@@ -63,17 +63,6 @@ module Admin
       ]
     end
 
-    def section_names
-      [
-        "Spending",
-        "Ledger",
-        "Incoming Money",
-        "Organizations",
-        "Payroll",
-        "Misc"
-      ]
-    end
-
     memo_wise(:sections)
 
     def active_section
@@ -127,6 +116,11 @@ module Admin
             count: ->{ Wire.pending.count }
           ),
           make_item(
+            name: "Wire Lookup",
+            path: wire_lookup_admin_index_path,
+            count: ->{ 0 }
+          ),
+          make_item(
             name: "Wise Transfers",
             path: wise_transfers_admin_index_path,
             count: ->{ WiseTransfer.pending.count }
@@ -160,7 +154,8 @@ module Admin
           ),
           make_item(
             name: "Ledger Items",
-            path: ledger_items_admin_index_path
+            path: ledger_items_admin_index_path,
+            count: ->{ Ledger::Item.unmapped.count }
           ),
           make_item(
             name: "Raw Transactions",
@@ -266,6 +261,10 @@ module Admin
           make_item(
             name: "Tax Forms",
             path: admin_tax_forms_path
+          ),
+          make_item(
+            name: "Tax1099 Import",
+            path: new_admin_tax1099_import_path
           )
         ]
       )
@@ -275,10 +274,6 @@ module Admin
       Section.new(
         name: "Misc",
         items: [
-          make_item(
-            name: "Blazer",
-            path: blazer_path
-          ),
           make_item(
             name: "Flipper",
             path: flipper_path
@@ -318,6 +313,10 @@ module Admin
           make_item(
             name: "Emails",
             path: emails_admin_index_path
+          ),
+          make_item(
+            name: "Receipts",
+            path: receipts_admin_index_path
           ),
           make_item(
             name: "Referral Programs",

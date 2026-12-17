@@ -24,6 +24,7 @@ module DisbursementService
       fronted: false,
       source_transaction_category_slug: nil,
       destination_transaction_category_slug: nil,
+      payment_category_slug: nil,
       category_assignment_strategy: "manual",
       transfer_type: nil,
       repaid_ledger_item_id: nil
@@ -44,9 +45,10 @@ module DisbursementService
       @fronted = fronted
       @source_transaction_category_slug = source_transaction_category_slug
       @destination_transaction_category_slug = destination_transaction_category_slug
+      @payment_category_slug = payment_category_slug
       @category_assignment_strategy = category_assignment_strategy
       @transfer_type = transfer_type
-      @repaid_ledger_item = Ledger::Item.find(repaid_ledger_item_id) if repaid_ledger_item_id.present?
+      @repaid_ledger_item = Ledger::Item.find(repaid_ledger_item_id) if repaid_ledger_item_id
     end
 
     def run
@@ -57,19 +59,24 @@ module DisbursementService
 
       @source_event.with_lock do
         if @source_subledger_id.present?
-          raise UserError, "You don't have enough money to make this disbursement." unless Subledger.find(@source_subledger_id).balance_cents >= amount_cents || requested_by_admin?
+          raise UserError, "You don't have enough money to make this disbursement." unless Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents || requested_by_admin?
         else
           raise UserError, "You don't have enough money to make this disbursement." unless ample_balance?(amount_cents, @source_event) || requested_by_admin?
         end
 
         ActiveRecord::Base.transaction do
-          disbursement = Disbursement.create!(attrs)
+          # Two transfers repaying the same transaction at once would both
+          # fit in what's left to repay without this.
+          @repaid_ledger_item&.lock!
 
-          if @repaid_ledger_item
-            # Two transfers repaying the same transaction at once would both
-            # pass the "already repaid" check without this.
-            @repaid_ledger_item.lock!
-            disbursement.repayments.create!(repaid_ledger_item: @repaid_ledger_item, amount_cents:).apply_categories!
+          disbursement = Disbursement.new(attrs)
+          disbursement.build_repayment(repaid_ledger_item: @repaid_ledger_item, amount_cents:) if @repaid_ledger_item
+          disbursement.save!
+          # An admin's override replaces the repaid expense's category across
+          # its chain, so it stays on one category with the transfer.
+          if disbursement.repayment && repayment_category_override.present?
+            disbursement.repayment.snapshot_categories!(applied_slug: repayment_category_override)
+            Repayment::Chain.new(@repaid_ledger_item).set_category!(slug: repayment_category_override)
           end
 
           # 1. Create the raw pending transactions
@@ -154,27 +161,58 @@ module DisbursementService
       raise UserError, "Choose what kind of transfer this is." unless Disbursement.transfer_types.key?(@transfer_type)
 
       raise UserError, "Choose the transaction you're repaying." if @transfer_type == "repayment" && @repaid_ledger_item.nil?
+      raise UserError, "Only repayments can repay transactions." if @transfer_type != "repayment" && @repaid_ledger_item
+
+      if @transfer_type == "repayment"
+        overrides = [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank
+        raise UserError, "A repayment's two sides share one category." if overrides.uniq.size > 1
+      end
+
+      if @transfer_type == "payment"
+        # Admins can pick any category, or set each side with the overrides.
+        categorized = if requested_by&.admin?
+                        slugs = [@payment_category_slug, @source_transaction_category_slug, @destination_transaction_category_slug].compact_blank
+                        (@payment_category_slug.present? || (@source_transaction_category_slug.present? && @destination_transaction_category_slug.present?)) &&
+                          slugs.all? { |slug| TransactionCategory::Definition::ALL.key?(slug) }
+                      else
+                        TransactionCategory::Definition.payment_selectable.key?(@payment_category_slug)
+                      end
+        raise UserError, "Choose a category for this payment." unless categorized
+      end
     end
 
     # An explicit slug (from admins, or HCB-created transfers like card grants)
     # wins over the one implied by the transfer type.
     def source_transaction_category_slug
+      return repayment_category_slug if @transfer_type == "repayment"
       return @source_transaction_category_slug if @source_transaction_category_slug.present?
 
       case @transfer_type
       when "transfer" then "internal-transfer"
-      # The source takes on the expense, so it gets the expense's category.
-      when "repayment" then Repayment.new(repaid_ledger_item: @repaid_ledger_item).repaid_category&.slug
+      when "payment" then @payment_category_slug
       end
     end
 
     def destination_transaction_category_slug
+      return repayment_category_slug if @transfer_type == "repayment"
       return @destination_transaction_category_slug if @destination_transaction_category_slug.present?
 
       case @transfer_type
       when "transfer" then "internal-transfer"
-      when "repayment" then Repayment::CATEGORY_SLUG
+      when "payment" then @payment_category_slug
       end
+    end
+
+    # Both sides of a repayment take the repaid transaction's category, or
+    # none if it has none, unless an admin overrode it.
+    def repayment_category_slug
+      return repayment_category_override if repayment_category_override.present?
+
+      Repayment.new(repaid_ledger_item: @repaid_ledger_item).repaid_category&.slug
+    end
+
+    def repayment_category_override
+      [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank.first
     end
 
     def source_transaction_category

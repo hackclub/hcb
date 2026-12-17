@@ -22,7 +22,7 @@ module Payoutable
 
     # Cancels the transfer if possible, whether it's under review or already in transit
     # This method should be overwritten in specific classes
-    def cancel!
+    def cancel!(canceled_by = nil)
       raise NotImplementedError, "The #{self.class.name} model includes Payoutable, but hasn't implemented its own version of cancel!"
     end
   end

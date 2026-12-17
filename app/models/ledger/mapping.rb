@@ -16,7 +16,6 @@
 # Indexes
 #
 #  index_ledger_mappings_on_ledger_and_item          (ledger_id,ledger_item_id) UNIQUE
-#  index_ledger_mappings_on_ledger_id                (ledger_id)
 #  index_ledger_mappings_on_ledger_id_and_pinned_at  (ledger_id,pinned_at)
 #  index_ledger_mappings_on_ledger_item_id           (ledger_item_id)
 #  index_ledger_mappings_on_mapped_by_id             (mapped_by_id)
@@ -70,9 +69,15 @@ class Ledger
       end
 
       Ledger::Mapping.find_or_initialize_by(ledger_item:, on_primary_ledger: true).tap do |mapping|
+        # A remap moves an already-mapped item to a different primary ledger. The
+        # initial mapping (new record) and a re-map to the same ledger aren't.
+        remapped = mapping.persisted? && mapping.ledger_id != ledger&.id
+
         mapping.ledger = ledger
         mapping.mapped_by = mapped_by
         mapping.save!
+
+        ledger_item.prune_tags_outside_event! if remapped
       end
     end
 

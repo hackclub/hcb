@@ -65,7 +65,7 @@ module Reimbursement
                   payout_holding.save!
                   payout_holding.mark_sent!
                 rescue => e
-                  check.mark_rejected!
+                  check.mark_rejected!(User.system_user)
                   payout_holding.increase_check = check
                   payout_holding.save!
                   payout_holding.mark_failed!
@@ -74,7 +74,6 @@ module Reimbursement
                     reimbursement_payout_holding: payout_holding,
                     reason: message
                   ).check_failed.deliver_later
-                  Rails.error.unexpected "[reimbursements / check issuing] #{message}. report ID: #{payout_holding.report.id}"
                 end
               end
             when LegalEntity::PayoutMethod::AchTransfer
@@ -112,7 +111,11 @@ module Reimbursement
                 Rails.error.unexpected "🚨 WiseTransfer payout holding (#{payout_holding.id}) created more than 20 minutes ago but still unsent."
               end
             else
-              raise ArgumentError, "🚨⚠️ unsupported payout method!"
+              # Reported rather than raised so one holding with a missing or
+              # unexpected payout method doesn't abort the batch for everyone else.
+              Rails.error.handle do
+                raise ArgumentError, "🚨⚠️ unsupported payout method for payout holding #{payout_holding.id}!"
+              end
             end
           end
         end

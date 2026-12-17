@@ -21,6 +21,7 @@
 #  increase_status         :string
 #  memo                    :string
 #  payment_for             :string
+#  recipient_company       :string
 #  recipient_email         :string
 #  recipient_name          :string
 #  send_email_notification :boolean          default(FALSE)
@@ -29,6 +30,7 @@
 #  column_id               :string
 #  event_id                :bigint           not null
 #  increase_id             :string
+#  ledger_id               :bigint           not null
 #  payment_recipient_id    :bigint
 #  user_id                 :bigint
 #
@@ -36,13 +38,16 @@
 #
 #  index_increase_checks_on_column_id             (column_id) UNIQUE
 #  index_increase_checks_on_event_id              (event_id)
+#  index_increase_checks_on_ledger_id             (ledger_id)
 #  index_increase_checks_on_payment_recipient_id  (payment_recipient_id)
 #  index_increase_checks_on_transaction_id        ((((increase_object -> 'deposit'::text) ->> 'transaction_id'::text)))
+#  index_increase_checks_on_updated_at            (updated_at)
 #  index_increase_checks_on_user_id               (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class IncreaseCheck < ApplicationRecord
@@ -125,11 +130,16 @@ class IncreaseCheck < ApplicationRecord
   }.freeze
 
   has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user, optional: true
 
   def payment_recipient_attributes
-    %i[address_line1 address_line2 address_city address_state address_zip]
+    %i[recipient_company address_line1 address_line2 address_city address_state address_zip]
   end
 
   has_one :canonical_pending_transaction
@@ -161,6 +171,7 @@ class IncreaseCheck < ApplicationRecord
 
   after_update if: -> { column_status_previously_changed?(to: "settled") } do
     payment_attempt&.mark_successful!
+    create_activity(key: "increase_check.deposited", owner: nil)
   end
 
   aasm timestamps: true, whiny_persistence: true do
@@ -169,13 +180,14 @@ class IncreaseCheck < ApplicationRecord
     state :rejected
 
     event :mark_approved do
-      after do
+      after do |approved_by = nil|
         if self.send_email_notification
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: 30.days).perform_later(self)
           IncreaseCheck::RemindUndepositedRecipientJob.set(wait: (180 - 30).days).perform_later(self)
         end
 
         canonical_pending_transaction.update(fronted: true)
+        create_activity(key: "increase_check.approved", owner: approved_by)
       end
       transitions from: :pending, to: :approved
 
@@ -187,9 +199,11 @@ class IncreaseCheck < ApplicationRecord
     end
 
     event :mark_rejected do
-      after do
+      after do |rejected_by = nil|
         canonical_pending_transaction.decline!
-        create_activity(key: "increase_check.rejected")
+        # An explicit `owner: nil` overrides the `tracked` default (the
+        # check's sender), so a rejection with no actor is logged ownerless.
+        create_activity(key: "increase_check.rejected", owner: rejected_by)
         employee_payment&.mark_rejected!(send_email: false) # Operations will manually reach out
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
       end
@@ -200,6 +214,8 @@ class IncreaseCheck < ApplicationRecord
   validates :amount, numericality: { greater_than: 0, message: "can't be zero!" }
   validates :memo, length: { in: 1..40 }, on: :create
   validates :recipient_name, length: { in: 1..250 }
+  validates :recipient_company, length: { maximum: 40 } # Column's limit for `payee_company`
+  normalizes :recipient_company, with: ->(recipient_company) { recipient_company.strip.presence }
   validates_presence_of :memo, :payment_for, :recipient_name, :address_line1, :address_city, :address_zip
   validates_presence_of :address_state, message: "Please select a state!"
   validates :address_state, inclusion: { in: US_STATES.values, message: "This isn't a valid US state!", allow_blank: true }
@@ -328,21 +344,21 @@ class IncreaseCheck < ApplicationRecord
     "#{address_line1} #{address_line2} - #{address_city}, #{address_state} #{address_zip}"
   end
 
-  def send_check!
+  def send_check!(approved_by: User.system_user)
     return unless may_mark_approved?
 
     send_column!
 
-    mark_approved!
+    mark_approved!(approved_by)
   end
 
   def can_cancel?
     pending? || (approved? && can_stop?)
   end
 
-  def cancel!
+  def cancel!(canceled_by = nil)
     if pending?
-      mark_rejected!
+      mark_rejected!(canceled_by)
     elsif approved?
       stop!
     end
@@ -368,6 +384,10 @@ class IncreaseCheck < ApplicationRecord
 
   private
 
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
+
   def send_column!(idempotency_key = self.id.to_s)
     account_number_id = (event.column_account_number || event.create_column_account_number)&.column_id
 
@@ -380,6 +400,7 @@ class IncreaseCheck < ApplicationRecord
                                       mail_check_request: {
                                         message: "Check from #{event.name}",
                                         memo:,
+                                        payee_company: recipient_company,
                                         payee_address: {
                                           line_1: address_line1,
                                           line_2: address_line2,
@@ -396,7 +417,7 @@ class IncreaseCheck < ApplicationRecord
                                           postal_code: "90069",
                                           country_code: "US",
                                         },
-                                      }
+                                      }.compact
 
     update!(
       column_id: column_check["id"],
