@@ -1769,6 +1769,7 @@ class EventsController < ApplicationController
       params[:q].blank? &&
         params[:page].blank? &&
         params[:per].blank? &&
+        cookies[per_page_cookie_key].blank? &&
         @user.nil? &&
         @tag.blank? &&
         @type.blank? &&

@@ -125,12 +125,28 @@ class ApplicationController < ActionController::Base
     current_user if auditor_signed_in?
   end
 
+  # A `per` param is remembered in a cookie for this controller action, so
+  # picking a page size once sticks on later visits to the same list.
   def safe_per(default, max: 200)
-    (params[:per] || default).to_i.clamp(1, max)
+    if params[:per].present?
+      per = params[:per].to_i.clamp(1, max)
+      if per == default
+        cookies.delete(per_page_cookie_key)
+      else
+        cookies.permanent[per_page_cookie_key] = per
+      end
+      per
+    else
+      (cookies[per_page_cookie_key] || default).to_i.clamp(1, max)
+    end
   end
   helper_method :safe_per
 
   private
+
+  def per_page_cookie_key
+    "per_page_#{controller_path.tr("/", "_")}_#{action_name}"
+  end
 
   def redirect_to_onboarding
     if current_user&.onboarding?
