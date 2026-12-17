@@ -1,65 +1,35 @@
 # frozen_string_literal: true
 
 class DocumentPolicy < ApplicationPolicy
-  def common_index?
-    user.auditor?
-  end
+  # index?, fiscal_sponsorship_letter? and verification_letter? are asked
+  # about the org; common_index? about the class; the rest about a document.
+  def common_index? = staff?(:read)
+  def index? = staff?(:read) || reader?(record)
+  def create? = staff?(:write)
+  def show? = staff?(:read)
+  def update? = staff?(:write)
+  def destroy? = staff?(:write)
 
-  def index?
-    # `record` in this context is an Event
-    user.auditor? || OrganizerPosition.role_at_least?(user, record, :reader)
-  end
+  # Signed out, Pundit raised before reaching the document's org.
+  def download? = user.present? && (staff?(:read) || record.event.nil? || reader?)
 
-  def new?
-    user.admin?
-  end
-
-  def create?
-    user.admin?
-  end
-
-  def show?
-    user.auditor?
-  end
-
-  def edit?
-    user.admin?
-  end
-
-  def update?
-    user.admin?
-  end
-
-  def destroy?
-    user.admin?
-  end
-
-  def download?
-    user.auditor? || record.event.nil? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def fiscal_sponsorship_letter?
-    !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?)
-  end
-
-  def verification_letter?
-    !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?) && record.account_number.present?
-  end
+  def fiscal_sponsorship_letter? = letter?
+  def verification_letter? = letter? && record.account_number.present?
 
   def ways_to_give?
     Flipper.enabled?(:ways_to_give_2026_12_16, record) &&
       !(record&.unapproved? || record&.pending?) && !record.demo_mode? && !record.financially_frozen? &&
       record.plan.donations_enabled? &&
-      (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?)
+      (reader?(record) || staff?(:read))
   end
 
   # The PDF only shows the organization's bank details to people who can already see them in the app.
-  def ways_to_give_bank_details?
-    ways_to_give? && record.account_number.present? && EventPolicy.new(user, record).account_number?
-  end
+  def ways_to_give_bank_details? = ways_to_give? && record.account_number.present? && allowed_to?(:account_number?, record)
 
-  def toggle_archive?
-    user.admin?
-  end
+  def toggle_archive? = staff?(:write)
+
+  private
+
+  def letter? = !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (reader?(record) || staff?(:read))
 
 end

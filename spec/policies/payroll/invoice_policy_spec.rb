@@ -17,28 +17,28 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
 
   describe "#on_behalf?" do
     it "is allowed for an organizer who can review the position" do
-      expect(described_class.new(organizer, invoice).on_behalf?).to eq(true)
+      expect(described_class.new(invoice, user: organizer).apply(:on_behalf?)).to eq(true)
     end
 
     it "is denied for the contractor themselves, even when they can review the position" do
       create(:legal_entity_user, legal_entity:, user: organizer)
 
-      policy = described_class.new(organizer, invoice)
-      expect(policy.on_behalf?).to eq(false)
-      expect(policy.create?).to eq(true)
+      policy = described_class.new(invoice, user: organizer)
+      expect(policy.apply(:on_behalf?)).to eq(false)
+      expect(policy.apply(:create?)).to eq(true)
     end
 
     it "is denied for a user with no permissions on the event" do
-      expect(described_class.new(create(:user), invoice).on_behalf?).to eq(false)
+      expect(described_class.new(invoice, user: create(:user)).apply(:on_behalf?)).to eq(false)
     end
 
     it "is denied before the position has finished onboarding" do
       position.update_column(:aasm_state, "onboarding")
 
-      policy = described_class.new(organizer, invoice)
-      expect(policy.on_behalf?).to eq(false)
-      expect(policy.new?).to eq(false)
-      expect(policy.create?).to eq(false)
+      policy = described_class.new(invoice, user: organizer)
+      expect(policy.apply(:on_behalf?)).to eq(false)
+      expect(policy.apply(:new?)).to eq(false)
+      expect(policy.apply(:create?)).to eq(false)
     end
   end
 
@@ -47,18 +47,18 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       create(:legal_entity_user, legal_entity:, user: organizer)
       position.update_column(:aasm_state, "terminated")
 
-      policy = described_class.new(organizer, invoice)
-      expect(policy.approve?).to eq(false)
-      expect(policy.reject?).to eq(false)
+      policy = described_class.new(invoice, user: organizer)
+      expect(policy.apply(:approve?)).to eq(false)
+      expect(policy.apply(:reject?)).to eq(false)
     end
 
     it "is denied for the person the payee was invited as, even before they join its legal entity" do
       organizer.update!(email: payee.email)
 
-      policy = described_class.new(organizer, invoice)
-      expect(policy.approve?).to eq(false)
-      expect(policy.reject?).to eq(false)
-      expect(policy.on_behalf?).to eq(false)
+      policy = described_class.new(invoice, user: organizer)
+      expect(policy.apply(:approve?)).to eq(false)
+      expect(policy.apply(:reject?)).to eq(false)
+      expect(policy.apply(:on_behalf?)).to eq(false)
     end
   end
 
@@ -69,7 +69,7 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
 
     it "is allowed for anyone who can see the contractor's page" do
       [organizer, role_on_event(:reader), role_on_event(:member), create(:user, access_level: :auditor), create(:user, access_level: :admin)].each do |user|
-        expect(described_class.new(user, invoice).show?).to eq(true), "expected #{user.access_level} user to see the invoice"
+        expect(described_class.new(invoice, user: user).apply(:show?)).to eq(true), "expected #{user.access_level} user to see the invoice"
       end
     end
 
@@ -78,7 +78,7 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       create(:legal_entity_user, legal_entity:, user: contractor)
 
       [create(:user), nil, contractor].each do |user|
-        expect(described_class.new(user, invoice).show?).to eq(false)
+        expect(described_class.new(invoice, user: user).apply(:show?)).to eq(false)
       end
     end
   end
@@ -88,15 +88,15 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       create(:legal_entity_user, legal_entity:, user: contractor = create(:user))
       position.update_column(:aasm_state, "terminated")
 
-      expect(described_class.new(contractor, invoice).cancel?).to eq(true)
+      expect(described_class.new(invoice, user: contractor).apply(:cancel?)).to eq(true)
     end
 
     it "is denied for an organizer who can review the position" do
-      expect(described_class.new(organizer, invoice).cancel?).to eq(false)
+      expect(described_class.new(invoice, user: organizer).apply(:cancel?)).to eq(false)
     end
 
     it "is denied for a user with no relation to the position" do
-      expect(described_class.new(create(:user), invoice).cancel?).to eq(false)
+      expect(described_class.new(invoice, user: create(:user)).apply(:cancel?)).to eq(false)
     end
   end
 end

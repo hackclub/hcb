@@ -7,7 +7,7 @@ class LegalEntity
     before_action :require_unlocked_method, only: [:update, :archive]
 
     def create
-      authorize LegalEntity::PayoutMethod.new(legal_entity:), :create?
+      authorize! LegalEntity::PayoutMethod.new(legal_entity:), to: :create?
 
       service = LegalEntity::PayoutMethodService::Update.new(
         legal_entity:,
@@ -35,7 +35,7 @@ class LegalEntity
     end
 
     def update
-      authorize @payout_method
+      authorize! @payout_method
 
       service = LegalEntity::PayoutMethodService::Update.new(
         legal_entity: @payout_method.legal_entity,
@@ -55,7 +55,7 @@ class LegalEntity
     end
 
     def set_default
-      authorize @payout_method
+      authorize! @payout_method
 
       @payout_method.update!(default: true)
       flash[:success] = "Default payout method updated."
@@ -63,7 +63,7 @@ class LegalEntity
     end
 
     def archive
-      authorize @payout_method
+      authorize! @payout_method
 
       # A default method can only be removed when it's the user's last active
       # method; otherwise they must promote another method to default first.
@@ -130,7 +130,7 @@ class LegalEntity
       @payout_method = scope.find_by(id: params[:id])
       return if @payout_method
 
-      skip_authorization
+      skip_verify_authorized!
       flash[:error] = "Payout method not found."
       redirect_back_or_to settings_payouts_path
     end
