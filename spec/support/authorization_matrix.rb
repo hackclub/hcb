@@ -223,7 +223,7 @@ module AuthorizationMatrix
     # allowed_redirect: a Regexp for the path of a redirect that means "allowed"
     # authorizes:       ->(event) { [:rule?, record] }, run after the request:
     #                   the request must have checked that rule on that record
-    #                   (with either gem, aliases resolved), so a page that
+    #                   (aliases resolved), so a page that
     #                   checks the wrong thing fails
     def role_matrix(interface:, allowed:, not_found: [], pending: {}, personas: PERSONAS, org: nil, denied_flash: nil, allowed_redirect: nil, authorizes: nil, &request)
       authz_check_personas!(allowed + not_found + pending.keys + personas)

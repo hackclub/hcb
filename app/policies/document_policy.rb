@@ -10,7 +10,7 @@ class DocumentPolicy < ApplicationPolicy
   def update? = staff?(:write)
   def destroy? = staff?(:write)
 
-  # Signed out, Pundit raised before reaching the document's org.
+  # Signed-out visitors can't, even for a document with no org.
   def download? = user.present? && (staff?(:read) || record.event.nil? || reader?)
 
   def fiscal_sponsorship_letter? = letter?
