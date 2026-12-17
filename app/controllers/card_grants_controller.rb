@@ -263,7 +263,7 @@ class CardGrantsController < ApplicationController
 
     @frame = params[:frame].present?
 
-    if organizer_signed_in? && !@frame
+    if allowed_to?(:view_private_details?, @event) && !@frame
       # If trying to view spending page outside a frame, redirect to the show page
       return redirect_to @card_grant
     end

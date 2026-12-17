@@ -14,6 +14,9 @@ class CardGrantPolicy < ApplicationPolicy
 
   def view_email? = staff?(:read) || member?
 
+  # Whether the grant page offers the support form.
+  def contact_support? = cardholder? || staff?(:write) || member?
+
   def activate? = (staff?(:write) || (cardholder? && authorized_to_activate?)) && record.active?
   def cancel? = (admin_or_manager? || cardholder?) && record.active?
 

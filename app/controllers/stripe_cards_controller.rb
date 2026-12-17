@@ -68,7 +68,7 @@ class StripeCardsController < ApplicationController
   def show
     @card = StripeCard.includes(:event, :user).find(params[:id])
 
-    if @card.card_grant.present? && !auditor_signed_in?
+    if @card.card_grant.present? && !allowed_to?(:grant_card_page?, @card)
       authorize! @card.card_grant
       return redirect_to card_grant_path(@card.card_grant, frame: params[:frame])
     end

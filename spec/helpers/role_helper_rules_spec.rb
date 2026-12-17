@@ -25,4 +25,47 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       end
     end
   end
+
+  # Card checks that also let the cardholder in. Each persona asks about a card
+  # or grant someone else holds; "cardholder" holds it and has no other role.
+  describe "card rules" do
+    grant = ->(event, holder) { CardGrant.new(event:, user: holder) }
+    card = lambda do |event, holder|
+      StripeCard.new(event:, stripe_cardholder: StripeCardholder.new(user: holder)).tap { it.association(:user).target = holder }
+    end
+    emburse_card = ->(event, holder) { EmburseCard.new(event:, user: holder) }
+    pre_authorization = lambda do |event, holder|
+      CardGrant::PreAuthorization.new.tap do
+        it.association(:event).target = event
+        it.association(:user).target = holder
+      end
+    end
+
+    {
+      "CardGrantPolicy#show?"                                => [grant, ->(record) { organizer_signed_in?(record.event) || record.user == current_user }],
+      "CardGrantPolicy#contact_support?"                     => [grant, ->(record) { record.user == current_user || organizer_signed_in?(record.event, as: :member) }],
+      "StripeCardPolicy#transactions?"                       => [card, ->(record) { organizer_signed_in?(record.event) || record.user == current_user }],
+      "StripeCardPolicy#view_cardholder_address?"            => [card, ->(record) { record.user == current_user || auditor_signed_in? }],
+      "StripeCardPolicy#grant_card_page?"                    => [card, ->(_record) { auditor_signed_in? }],
+      "StripeCardPolicy#enable_cash_withdrawal?"             => [card, ->(_record) { admin_signed_in? }],
+      "EmburseCardPolicy#view_on_emburse?"                   => [emburse_card, ->(record) { record.user == current_user || auditor_signed_in? }],
+      "CardGrant::PreAuthorizationPolicy#organizer_approve?" => [pre_authorization, ->(record) { OrganizerPosition.role_at_least?(current_user, record.event, :manager) }],
+    }.each do |rule, (build_record, helper_answer)|
+      describe rule do
+        policy_class, rule_name = rule.split("#")
+
+        (AuthorizationMatrix::PERSONAS + %i[cardholder]).each do |persona|
+          it "answers like the helper for #{persona.to_s.tr("_", " ")}" do
+            event = authz_org
+            user = persona == :cardholder ? create(:user) : authz_user(persona, event)
+            holder = persona == :cardholder ? user : create(:user)
+            record = build_record.call(event, holder)
+            allow(helper).to receive_messages(signed_in?: user.present?, current_user: user)
+
+            expect(policy_class.constantize.new(record, user:).apply(rule_name.to_sym)).to eq(helper.instance_exec(record, &helper_answer))
+          end
+        end
+      end
+    end
+  end
 end

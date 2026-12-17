@@ -6,6 +6,13 @@ class StripeCardPolicy < ApplicationPolicy
   def shipping? = staff?(:read) || reader?
   def transactions? = staff?(:read) || reader? || cardholder?
 
+  # The cardholder's shipping and billing address.
+  def view_cardholder_address? = staff?(:read) || cardholder?
+
+  # Whether a grant card opens on its own page. Everyone else goes to the
+  # grant: StripeCardsController#show and PopoverHelper#stripe_card_popover_data.
+  def grant_card_page? = staff?(:read)
+
   def freeze? = admin_or_manager? || member_and_cardholder? || grantee?
 
   def defrost?
