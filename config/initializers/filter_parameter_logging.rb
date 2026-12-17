@@ -15,6 +15,7 @@ Rails.application.config.filter_parameters += [
   # Receipts given to the MCP server, which can show card numbers: links
   # given to upload_receipt_from_url (which often work without signing in),
   # and the base64 files clients sent before upload_receipt switched to
-  # upload URLs (McpService::ReceiptUpload), in case one still does.
-  /\Afile_url\z/, /\Afile_base64\z/
+  # upload URLs (McpService::ReceiptUpload), in case one still does, and the
+  # download links ChatGPT sends for files attached in the chat.
+  /\Afile_url\z/, /\Afile_base64\z/, /\Adownload_url\z/
 ]
