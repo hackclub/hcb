@@ -18,7 +18,7 @@ module Api
                       Event.includes(:event_tags).where({ event_tags: { name: EventTag::Tags::CLIMATE, purpose: :directory } }),
                     )
         orgs = Event.where(id: orgs.select(:id))
-                    .includes(:event_tags)
+                    .includes(:event_tags, :plan)
                     .with_attached_logo.with_attached_background_image
 
         @organizations = paginate(orgs.reorder(name: :asc))

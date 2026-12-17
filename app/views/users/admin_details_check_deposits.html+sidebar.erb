@@ -1,0 +1,35 @@
+<%= turbo_frame_tag :admin_details_check_deposits do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Deposited checks</h3>
+    <% if @check_deposits.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Rejection reason</th>
+                <th class="text-right">Amount</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @check_deposits.each do |check| %>
+                <tr>
+                  <td><%= admin_status_badge(check.increase_status) %></td>
+                  <td class="wrap"><%= check.rejection_reason %></td>
+                  <td class="text-right"><%= render_money check.amount_cents %></td>
+                  <td><%= format_datetime check.created_at %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @check_deposits, entry_name: "check deposits" %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty">No check deposits</p>
+    <% end %>
+  </section>
+<% end %>
