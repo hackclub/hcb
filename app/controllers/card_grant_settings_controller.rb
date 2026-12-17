@@ -3,7 +3,7 @@
 class CardGrantSettingsController < ApplicationController
   def update
     card_grant_setting = CardGrantSetting.find(params[:id])
-    authorize card_grant_setting
+    authorize! card_grant_setting
     card_grant_setting.update!(card_grant_setting_params)
     redirect_back_or_to edit_event_path(card_grant_setting.event.slug, tab: "card_grants")
   end
