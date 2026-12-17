@@ -50,7 +50,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       "EventPolicy#view_your_cards_link?"                    => [org, ->(record) { organizer_signed_in?(record) }],
       "CardGrantPolicy#show?"                                => [grant, ->(record) { organizer_signed_in?(record.event) || record.user == current_user }],
       "CardGrantPolicy#contact_support?"                     => [grant, ->(record) { record.user == current_user || organizer_signed_in?(record.event, as: :member) }],
-      "CardGrantPolicy#view_as_organizer?"                   => [grant, ->(record) { organizer_signed_in?(record.event) }],
+      "CardGrantPolicy#view_as_team?"                   => [grant, ->(record) { organizer_signed_in?(record.event) }],
       "CardGrantPolicy#view_pre_authorization_details?"      => [grant, ->(record) { organizer_signed_in?(record.event) }],
       "CardGrantPolicy#view_grant_details?"                  => [grant, ->(record) { organizer_signed_in?(record.event) }],
       "CardGrantPolicy#grant_controls?"                      => [grant, ->(record) { organizer_signed_in?(record.event, as: :member) }],

@@ -224,7 +224,7 @@ class CardGrantsController < ApplicationController
 
     authorize! @card_grant
 
-    if @card_grant.pre_authorization&.unauthorized? && !allowed_to?(:view_as_organizer?, @card_grant)
+    if @card_grant.pre_authorization&.unauthorized? && !allowed_to?(:view_as_team?, @card_grant)
       return redirect_to card_grant_pre_authorizations_path(@card_grant)
     end
 
@@ -263,7 +263,7 @@ class CardGrantsController < ApplicationController
 
     @frame = params[:frame].present?
 
-    if allowed_to?(:view_as_organizer?, @card_grant) && !@frame
+    if allowed_to?(:view_as_team?, @card_grant) && !@frame
       # If trying to view spending page outside a frame, redirect to the show page
       return redirect_to @card_grant
     end

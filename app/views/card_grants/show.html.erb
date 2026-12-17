@@ -1,5 +1,5 @@
 <% title "Grant to #{@card_grant.user.name}" %>
-<% if allowed_to?(:view_as_organizer?, @card_grant) %>
+<% if allowed_to?(:view_as_team?, @card_grant) %>
   <%= render "events/nav", selected: :card_grants %>
 <% else %>
   <%= render "users/nav", selected: :cards %>
