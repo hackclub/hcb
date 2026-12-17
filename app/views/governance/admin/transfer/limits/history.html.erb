@@ -1,0 +1,32 @@
+<%= turbo_frame_tag "transfer_limit_history" do %>
+  <section class="table-container bg-[rgba(255, 255, 255, 0.125)] mt-6">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Transfer Limit</th>
+          <th class="text-right">Set By</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @history.each do |version| %>
+          <% changes = version.changeset %>
+          <% changer = @changers[version.whodunnit.to_s] %>
+          <tr>
+            <td>
+              <%= version.created_at.strftime("%b %-d, %Y") %>
+            </td>
+            <td class="py-[10px]">
+              <%= render_money(changes["amount_cents"]&.last) %>
+            </td>
+            <td class="text-right">
+              <%= user_mention changer, default_name: "Unknown" %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+
+  <%= paginate @history, params: { target_user_id: @user.id } %>
+<% end %>

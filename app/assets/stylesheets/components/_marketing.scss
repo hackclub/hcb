@@ -1,0 +1,1364 @@
+// Shared marketing layout, navigation, forms, and funder FAQ.
+
+$mk-ink: $black; // #1f2d3d
+$mk-bg: $snow; // #f9fafc
+
+// Hack Club's brand typeface, served from the HC CDN (same source the app bundle uses).
+// Used for marketing headings; body stays on the system stack for readability.
+@font-face {
+  font-family: 'Phantom Sans';
+  src:
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Regular.woff2')
+      format('woff2'),
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Regular.woff')
+      format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Phantom Sans';
+  src:
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Bold.woff2')
+      format('woff2'),
+    url('https://assets.hackclub.com/fonts/Phantom_Sans_0.8/Bold.woff')
+      format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+// ---------------------------------------------------------------- base / layout
+.marketing {
+  --mk-nav-h: 64px; // sticky nav height; sticky-header + scroll-margin offsets all derive from this
+  background: $mk-bg;
+  color: $mk-ink;
+}
+
+// Resets wrapped in :where() so their specificity is element-only. Otherwise
+// `.marketing p`/`.marketing h2` (0,1,1) silently beat single-class component margins
+// like `.mk-cta__brandline` or `.marketing-form__hint` (0,1,0), eating their spacing.
+:where(.marketing) {
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    font-family:
+      'Phantom Sans',
+      #{$font-family};
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: $mk-ink;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.marketing__main {
+  flex: 1 1 auto;
+}
+
+.mk-container {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.mk-section {
+  padding: clamp(56px, 7.5vw, 104px) 0;
+
+  &--alt {
+    background: $snow-dark;
+  }
+}
+
+.mk-section__head {
+  max-width: 640px;
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+
+.mk-section__title {
+  font-size: clamp(1.75rem, 3.4vw, 2.6rem);
+  text-wrap: balance;
+}
+
+.mk-lead {
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+  line-height: 1.6;
+  color: $slate;
+  text-wrap: pretty;
+
+  // Space stacked lead paragraphs (the global reset zeroes <p> margins).
+  & + & {
+    margin-top: 1em;
+  }
+
+  strong {
+    color: $mk-ink;
+    font-weight: 600;
+  }
+}
+
+.mk-eyebrow {
+  font-family: $mono;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: $red;
+  margin-bottom: 14px;
+
+  // Lightened enough to clear AA contrast (≈4.5:1) on the dark band.
+  &--light {
+    color: lighten($red, 22%);
+  }
+}
+
+.mk-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+// ---------------------------------------------------------------- buttons
+// Squared, flat fills on HCB's own radius + shadow tokens — deliberately the same
+// language as the in-app button (components/_buttons.scss), not a pill with a gradient
+// fill and a colored glow (which read as generic SaaS rather than HCB).
+.marketing-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-lg);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  transition:
+    box-shadow 0.12s ease,
+    background-color 0.12s ease;
+
+  &--sm {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 0.9375rem;
+  }
+
+  &--lg {
+    height: 50px;
+    padding: 0 24px;
+    font-size: 1.0625rem;
+  }
+
+  &--primary {
+    color: #fff;
+    background-color: $red;
+    box-shadow:
+      inset 0 0 0 0.5px rgba($black, 0.2),
+      var(--shadow-sm);
+
+    &:hover,
+    &:focus-visible {
+      // Keep the text white on hover — re-stated here so it beats the app's
+      // global `a:hover` colour rule (which otherwise wins by specificity).
+      color: #fff;
+      background-color: darken($red, 6%);
+      box-shadow:
+        inset 0 0 0 0.5px rgba($black, 0.2),
+        var(--shadow-md);
+    }
+  }
+
+  &--ghost {
+    color: $mk-ink;
+    background: $white;
+    box-shadow: var(--shadow-border-sm);
+
+    &:hover,
+    &:focus-visible {
+      color: $mk-ink;
+      background: darken($white, 4%);
+      box-shadow: var(--shadow-border-md);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- email form
+.marketing-form {
+  width: 100%;
+
+  &__row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  // `& &__input` (0,2,0) beats the app's global `input[type=…]/textarea` rule (0,1,1),
+  // which otherwise imposes a 6px radius, a border, and a 24rem max-width on our fields.
+  & &__input {
+    flex: 1 1 240px;
+    min-width: 0;
+    max-width: none;
+    height: 50px;
+    padding: 0 18px;
+    font-size: 1.0625rem;
+    color: $mk-ink;
+    background: $white;
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-border-sm);
+    transition: box-shadow 0.12s ease;
+
+    &::placeholder {
+      color: $muted;
+    }
+
+    // Border-less, so the ring sits right on the field's edge.
+    &:focus {
+      @include focus-ring(inset);
+    }
+  }
+
+  &__hint {
+    margin-top: 18px;
+    font-size: 0.85rem;
+    color: $muted;
+  }
+
+  // Stacked name + email + message + submit (the final CTA's inquiry form).
+  &--detailed {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    .marketing-form__input {
+      flex: none;
+      width: 100%;
+    }
+  }
+
+  // Labelled message field: the label + prompt tell funders what to put in the (required)
+  // note, so the team has something to research before replying.
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: left;
+  }
+
+  &__label {
+    margin: 6px 0 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: $mk-ink;
+  }
+
+  &__prompt {
+    margin: 0 0 6px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: $muted;
+  }
+
+  // Inline field error (server-side validation). Sits directly under the field it's
+  // about, so the fix is obvious; the field itself gets a red ring via --invalid.
+  &__error {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 4px 2px 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: darken($red, 12%);
+
+    svg {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      margin-top: 0.5px;
+      color: $red;
+    }
+  }
+
+  & &__input--invalid,
+  & &__input--invalid:focus {
+    box-shadow:
+      inset 0 0 0 1.5px $red,
+      0 0 0 4px rgba($red, 0.12);
+  }
+
+  & &__textarea {
+    height: auto;
+    min-height: 104px;
+    padding: 14px 22px;
+    line-height: 1.5;
+    resize: vertical;
+    font-family: inherit;
+  }
+
+  &__submit {
+    width: 100%;
+    margin-top: 2px;
+  }
+}
+
+// ---------------------------------------------------------------- nav
+.marketing-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba($snow, 0.8);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  box-shadow: inset 0 -1px 0 rgba($black, 0.07);
+
+  &__inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  &__logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: $mk-ink;
+    flex-shrink: 0;
+
+    img {
+      display: block;
+    }
+  }
+
+  &__actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  &__login {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: $slate;
+    text-decoration: none;
+
+    &:hover {
+      color: $mk-ink;
+    }
+
+    // Save room for the primary CTA on small phones.
+    @media (max-width: 430px) {
+      display: none;
+    }
+  }
+
+  &__dashboard {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 38px;
+    padding: 0 14px 0 8px;
+    // Pill on purpose: it wraps a circular avatar, so the concentric radius reads
+    // right. (The AI tell was the gradient pill *CTA*, not avatar chips.)
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: $mk-ink;
+    text-decoration: none;
+    background: $white;
+    box-shadow: var(--shadow-border-sm);
+    transition: box-shadow 0.12s ease;
+
+    &:hover {
+      box-shadow: var(--shadow-border-md);
+    }
+
+    img {
+      border-radius: 999px;
+    }
+  }
+
+  &__arrow {
+    color: $muted;
+  }
+}
+
+.mk-funders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  // Flex (not grid) so a partial last row centers instead of clinging to the left. A fixed flex-basis
+  // gives grid-like columns; justify-content centers every row, including an incomplete one.
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  row-gap: 36px;
+
+  li {
+    flex: 0 0 50%; // 2 per row
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px; // column gutter
+  }
+
+  @media (min-width: 600px) {
+    li {
+      flex-basis: 33.3333%; // 3 per row
+    }
+  }
+  @media (min-width: 920px) {
+    li {
+      flex-basis: 25%; // 4 per row -> 12 logos fill three even rows
+    }
+  }
+
+  // Render every logo as one uniform silhouette (ignoring each brand's own colors) so the wall reads
+  // evenly. Every asset is transparent, so `brightness(0)` gives a clean black shape; hover animates
+  // to `brightness(1)` (the untouched asset) to reveal the real brand color.
+  img {
+    max-height: 28px; // kept well below the section heading so the logos read as a supporting row
+    max-width: 100%;
+    width: auto;
+    filter: brightness(0);
+    opacity: 0.5;
+    transition:
+      filter 0.2s ease,
+      opacity 0.15s ease;
+  }
+
+  li:hover img {
+    filter: brightness(1);
+    opacity: 1;
+  }
+
+  // Some supplied logos carry heavy transparent padding (e.g. Hewlett: content fills <45% of its
+  // canvas), so they render small at the shared height. Boost those to match optically. (A
+  // tightly-cropped asset would let us drop this.)
+  img.mk-funders__logo--boost {
+    max-height: 52px; // scaled with the base height above to keep Hewlett optically matched
+  }
+
+  // Square or stacked marks read small at the shared height; very wide wordmarks read large.
+  img.mk-funders__logo--tall {
+    max-height: 38px;
+  }
+
+  img.mk-funders__logo--wide {
+    max-height: 22px;
+  }
+}
+
+// ---------------------------------------------------------------- comparison
+.mk-table-wrap {
+  // `clip` clips to the border-radius (keeping the rounded corners) WITHOUT creating a scroll
+  // container, so the sticky <thead> still sticks to the viewport. `hidden`/`auto` would trap
+  // the sticky header; `visible` would let the opaque header square off (and leak through) the
+  // rounded corners. table-layout is fixed so nothing overflows horizontally; mobile is cards.
+  position: relative; // containing block for the stuck-state sentinel
+  overflow: clip;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 0 1px var(--edge);
+  background: var(--sheet);
+}
+
+// A zero-footprint marker at the top of the table; the controller watches it to know when the
+// sticky header has parked under the nav.
+.mk-table__sentinel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+// Once the header is stuck under the nav, give it a drop shadow so it reads as a floating bar,
+// distinct from the rows scrolling beneath it. (At rest it sits flush in the rounded card.)
+.mk-table-wrap.is-stuck thead th {
+  box-shadow: 0 6px 11px -7px rgba($black, 0.32);
+}
+
+.mk-table-wrap.is-stuck thead .mk-table__hcb {
+  box-shadow:
+    inset 0 3px 0 $red,
+    0 6px 11px -7px rgba($black, 0.32);
+}
+
+// Closing note under the comparison table: invites funders who already give through a
+// DAF or foundation to use HCB alongside it (not instead of it). A left-aligned callout
+// card with a bold hook so it reads as an aside, not another paragraph of body copy.
+.mk-compare-note {
+  margin: 28px 0 0;
+  padding: 20px 24px;
+  text-align: left;
+  background: $white;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-border-sm);
+
+  &__lead {
+    margin: 0 0 4px;
+    font-weight: 600;
+    font-size: 1.05rem;
+    color: $mk-ink;
+  }
+
+  &__body {
+    margin: 0;
+    color: $slate;
+    line-height: 1.6;
+  }
+
+  // Variant with the team avatar cluster (the FAQ page's "didn't find your answer" card).
+  &--team {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+
+    @media (max-width: 480px) {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+}
+
+// Compact overlapping avatar cluster (mirrors the app's `.avatar-row`: faces overlap, separated by
+// a white ring). Decorative, so the images carry empty alt and the wrapper is aria-hidden.
+.mk-avatar-stack {
+  display: flex;
+  flex: 0 0 auto;
+
+  &__img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 2px $white;
+
+    & + & {
+      margin-left: -10px;
+    }
+  }
+}
+
+.mk-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--small);
+
+  th,
+  td {
+    padding: 14px 10px;
+    border-bottom: 1px solid var(--edge);
+    overflow-wrap: break-word;
+    white-space: normal; // override the app's global `th { white-space: nowrap }`
+    vertical-align: middle;
+    text-align: left;
+  }
+
+  thead th {
+    // Sticky column headers: stay visible while scrolling a long (expanded) table. They
+    // park just below the sticky marketing nav, with an opaque background so rows
+    // pass cleanly underneath.
+    position: sticky;
+    top: var(--mk-nav-h);
+    z-index: 2;
+    background: var(--sheet);
+    font-size: var(--small);
+    font-weight: 600;
+    color: var(--copy);
+  }
+
+  tbody th {
+    font-weight: 600;
+    color: var(--copy);
+  }
+
+  td {
+    color: var(--copy);
+  }
+
+  tbody tr:last-child th,
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  // Highlighted HCB column: a soft tint + a red accent on the header — no heavy box.
+  &__hcb {
+    background: rgba($red, 0.06);
+    color: var(--ink);
+
+    strong {
+      color: var(--accent); // deeper red so values clear AA on the tint
+    }
+  }
+
+  thead .mk-table__hcb {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--sheet));
+    box-shadow: inset 0 3px 0 $red;
+  }
+
+  // Desktop layout; on mobile the table becomes stacked cards (below). Option values are
+  // centered only on desktop — on mobile they're right-aligned within each card.
+  @media (min-width: 641px) {
+    th:first-child,
+    td:first-child {
+      width: 31%; // a bit more room for the label column so dimension names wrap less
+    }
+
+    thead th:not(:first-child),
+    td:not(:first-child) {
+      text-align: center;
+    }
+  }
+}
+
+// "Compare against" segmented control (mobile only): pick which alternative sits beside HCB.
+.mk-compare-switch {
+  display: none;
+}
+
+.mk-compare-switch__label {
+  display: block;
+  margin-bottom: 8px;
+  font-family: $mono;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--copy);
+}
+
+.mk-compare-switch__track {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--quiet);
+  border-radius: var(--radius-lg);
+}
+
+.mk-compare-switch__opt {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--copy);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+
+  &.is-active {
+    background: var(--sheet);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--edge);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+// Comparison table on small screens: the "compare against" control picks one alternative, and each
+// dimension shows HCB beside it as two equal cards, so the two values sit side by side.
+@media (max-width: 640px) {
+  // The segmented control appears only once JS can drive it (no-JS keeps the full table).
+  .mk-table-wrap.is-enhanced .mk-compare-switch {
+    display: block;
+    margin-bottom: 18px;
+  }
+
+  .mk-table-wrap {
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .mk-table,
+  .mk-table tbody,
+  .mk-table tr,
+  .mk-table th,
+  .mk-table td {
+    display: block;
+    width: auto;
+  }
+
+  .mk-table thead {
+    display: none;
+  }
+
+  // Show HCB vs. the chosen alternative: hide the other one (only once JS sets data-compare).
+  .mk-table-wrap[data-compare='pf'] .mk-table tbody td[data-label='DAF'],
+  .mk-table-wrap[data-compare='daf']
+    .mk-table
+    tbody
+    td[data-label='Foundation'] {
+    display: none;
+  }
+
+  // Likewise hide the non-selected alternative's explanation in the expanded detail.
+  .mk-table-wrap[data-compare='pf']
+    .mk-compare-detail__vehicle[data-vehicle='daf'],
+  .mk-table-wrap[data-compare='daf']
+    .mk-compare-detail__vehicle[data-vehicle='pf'] {
+    display: none;
+  }
+
+  // Each dimension is a card: a full-width label header, then HCB and the alternative as two cards.
+  .mk-table tbody tr.mk-compare-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+    align-items: stretch;
+    background: var(--sheet);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 0 0 1px var(--edge);
+    padding: 4px 14px 14px;
+    margin-bottom: 14px;
+  }
+
+  .mk-table tbody tr.mk-compare-row:last-of-type {
+    margin-bottom: 0;
+  }
+
+  // Dimension label spans both columns; the toggle is a full-width accordion (chevron at the edge).
+  .mk-table tbody th[scope='row'] {
+    grid-column: 1 / -1;
+    padding: 14px 2px 12px;
+    border-bottom: 0; // drop the base table-cell rule so no stray line sits above the value cards
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .mk-table tbody th[scope='row'] .mk-table__toggle {
+    justify-content: space-between;
+  }
+
+  // Equal-height value cards (grid stretch): HCB is the tinted hero, the alternative is neutral.
+  .mk-table tbody td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start; // keep the label row pinned to the top, so both cards' labels line up
+    column-gap: 8px;
+    padding: 11px 12px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-md);
+    background: var(--quiet);
+    color: var(--ink);
+    font-weight: 500;
+    line-height: 1.4;
+
+    // Status chip then label share the top line; the value wraps to its own line below.
+    &::before {
+      content: attr(data-label);
+      font-family: $mono;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: var(--copy);
+    }
+  }
+
+  .mk-table tbody tr:not(.mk-compare-row, .mk-table__detail) td {
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-bottom: 4px;
+  }
+
+  .mk-cell__v {
+    order: 2;
+    flex: 0 0 100%;
+    margin-top: 5px;
+  }
+
+  .mk-table tbody td.mk-table__hcb {
+    background: rgba($red, 0.06);
+    border-color: rgba($red, 0.22);
+    color: var(--accent);
+
+    &::before {
+      color: var(--accent);
+    }
+  }
+
+  .mk-table tbody td.mk-table__hcb .mk-table__hcb-sub {
+    display: block;
+    margin-top: 3px;
+    color: var(--copy);
+  }
+
+  // At-a-glance status chip (favorable / partial / unfavorable), inline after the vehicle label. The
+  // "no" mark is a dash, not an ✗, so the chip never reads as a close button.
+  .mk-table tbody td[data-status]::after {
+    order: -1; // chip sits before the vehicle label
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .mk-table tbody td[data-status='yes']::after {
+    content: '\2713'; // check
+    background: var(--edge);
+    color: var(--copy);
+  }
+
+  .mk-table tbody td[data-status='partial']::after {
+    content: '~';
+    background: rgba($yellow, 0.25);
+    color: var(--ink);
+  }
+
+  .mk-table tbody td[data-status='no']::after {
+    content: '\2013'; // en dash (not a cross, so it doesn't read as a close button)
+    background: rgba($black, 0.06);
+    color: var(--copy);
+  }
+
+  // HCB is the recommended option: a filled red chip, cohesive with its red card, so it reads as best.
+  .mk-table tbody td.mk-table__hcb[data-status='yes']::after {
+    background: $red;
+    color: white;
+  }
+}
+
+// ------------------------------------------------- comparison table interactivity
+// The comparison table's detail rows ship expanded in the HTML (so AI crawlers and
+// no-JS visitors get every fact + source); `funders-compare` adds `is-enhanced` and
+// collapses them, then toggles per row. Affordances (chevron, pointer cursor) are
+// gated on `is-enhanced` so a no-JS visitor never sees a control that does nothing.
+
+// Answer-first interceptor line above the table — also a clean, citable passage for AI.
+.mk-compare-lead {
+  margin: 0 0 22px;
+  color: var(--copy);
+  font-size: 1.05rem;
+  line-height: 1.6;
+
+  strong {
+    color: var(--ink);
+  }
+}
+
+.mk-compare-disclaimer {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: darken($muted, 18%); // legal "not tax advice" line must clear AA
+}
+
+// Each row label becomes a full-width toggle button; plain text until JS enhances it.
+.mk-table__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: 3px;
+  }
+}
+
+.mk-table__chevron {
+  display: none; // shown only once enhanced (see .is-enhanced below)
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); // expanded → points down
+  opacity: 0.45;
+  transition: transform 0.18s ease;
+}
+
+// Collapsed → chevron points right.
+.mk-table__toggle[aria-expanded='false'] .mk-table__chevron {
+  transform: rotate(-45deg);
+}
+
+// Secondary clause on an HCB value (e.g. "one simple fee"): its own muted line under the
+// headline value, so a separator never dangles at the end of a wrapped line.
+.mk-table__hcb-sub {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  font-size: 0.82em;
+  line-height: 1.3;
+  color: var(--copy);
+}
+
+.is-enhanced {
+  .mk-table__toggle {
+    cursor: pointer;
+  }
+
+  // Hover affordance so the row reads as clickable.
+  .mk-table__toggle:hover {
+    color: var(--ink);
+
+    .mk-table__chevron {
+      opacity: 0.8;
+    }
+  }
+
+  .mk-table__chevron {
+    display: inline-block;
+  }
+}
+
+// Collapsed detail rows: beat the mobile `tr { display: block }` rule further down.
+.mk-table tbody tr.mk-table__detail[hidden] {
+  display: none;
+}
+
+.mk-table__detail td {
+  // The expanded explanation, set off as a tinted sub-panel with a clear whitespace gap below, so
+  // each label-and-detail pair reads as one group, plainly separate from the next row.
+  padding: 16px 20px;
+  text-align: left;
+  background: var(--quiet);
+  border-bottom: 14px solid var(--sheet);
+}
+
+// Group an expanded row with its detail so the detail clearly belongs to the label ABOVE it: drop
+// the divider between the row and its detail. (Desktop; the stacked mobile cards join via their
+// own rules below.)
+@media (min-width: 641px) {
+  .mk-table tbody tr.mk-compare-row:has(+ .mk-table__detail:not([hidden])) > th,
+  .mk-table
+    tbody
+    tr.mk-compare-row:has(+ .mk-table__detail:not([hidden]))
+    > td {
+    border-bottom-color: transparent;
+  }
+}
+
+// The expanded detail is one short, labeled explanation per vehicle (HCB / Foundation / DAF).
+.mk-compare-detail {
+  display: grid;
+  gap: 16px;
+}
+
+.mk-compare-detail__vehicle-name {
+  margin: 0 0 3px;
+  font-family: $mono;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--copy);
+}
+
+.mk-compare-detail__vehicle[data-vehicle='hcb']
+  .mk-compare-detail__vehicle-name {
+  color: var(--accent);
+}
+
+.mk-compare-detail .mk-compare-detail__text {
+  max-width: 64ch;
+  margin: 4px 0 0;
+  color: var(--copy);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-table__chevron {
+    transition: none;
+  }
+}
+
+// Mobile (cards): the expanded detail is a card joined to the summary above it (shared squared
+// corners), so the full-width prose reads as that dimension opened up, not a separate card.
+@media (max-width: 640px) {
+  .mk-table tbody tr.mk-table__detail:not([hidden]) {
+    background: var(--sheet);
+    box-shadow: 0 0 0 1px var(--edge);
+    border-radius: var(--radius-xl);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    margin: 0 0 14px;
+    padding: 0 14px 14px;
+  }
+
+  .mk-table tbody tr.mk-table__detail td {
+    display: block;
+    padding: 12px 0 0; // top padding so the prose clears the values it expands from
+    text-align: left;
+    background: none;
+    border: 0; // not a value card: drop the card border/radius so the prose isn't boxed
+    border-radius: 0;
+
+    &::before {
+      content: none;
+    }
+  }
+
+  .mk-table tbody tr.mk-compare-row:has(+ tr.mk-table__detail:not([hidden])) {
+    margin-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+
+// ---------------------------------------------------------------- funder FAQ
+// Q&A on the dedicated /for/funders/faq page and the short teaser on the main page. Plain,
+// fully-visible Q&A (no JS) so every answer is server-rendered, extractable, and scannable.
+
+// FAQ page: a wide editorial layout with a sticky, scroll-tracked table-of-contents rail.
+.mk-faq-page {
+  max-width: 1040px;
+}
+
+.mk-faq-page__head {
+  max-width: 720px;
+}
+
+.mk-faq-layout {
+  display: grid;
+  gap: clamp(32px, 5vw, 64px);
+  align-items: start;
+
+  @media (min-width: 900px) {
+    grid-template-columns: 216px minmax(0, 1fr);
+  }
+}
+
+// Sticky TOC rail (desktop only; narrow screens skim the content directly).
+.mk-faq-toc {
+  display: none;
+
+  @media (min-width: 900px) {
+    position: sticky;
+    top: calc(var(--mk-nav-h) + 24px);
+    display: block;
+    align-self: start;
+  }
+}
+
+.mk-faq-toc__label {
+  margin: 0 0 14px;
+  font-family: $mono;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: darken($muted, 18%); // clears AA contrast on snow
+}
+
+.mk-faq-toc__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-faq-toc__link {
+  display: flex;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  color: $slate;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-decoration: none;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    color: $mk-ink;
+    background: rgba($black, 0.04);
+  }
+
+  &.is-active {
+    color: darken($red, 14%); // the table's already-validated AA red
+    background: rgba($red, 0.07);
+    font-weight: 600;
+  }
+}
+
+.mk-faq-toc__num {
+  flex: 0 0 auto;
+  padding-top: 1px;
+  font-family: $mono;
+  font-size: 0.72rem;
+  color: darken($muted, 18%);
+}
+
+.mk-faq-toc__link.is-active .mk-faq-toc__num {
+  color: darken($red, 14%);
+}
+
+// Smooth in-page jumps for marketing anchor links (the TOC, "talk to us", etc.).
+.marketing {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing {
+    scroll-behavior: auto;
+  }
+}
+
+.mk-faq {
+  display: grid;
+  gap: 40px;
+}
+
+// The topic is a mono section label (not another bold heading), so it never competes with the
+// bold questions below it. A hairline rule sets the section off.
+.mk-faq__topic {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid rgba($black, 0.09);
+  scroll-margin-top: calc(
+    var(--mk-nav-h) + 16px
+  ); // clear the sticky nav when jumped to
+}
+
+.mk-faq__topic-num {
+  flex: 0 0 auto;
+  font-family: $mono;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: $red;
+}
+
+.mk-faq__topic-text {
+  font-family: $mono;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: darken($muted, 16%);
+}
+
+.mk-faq__item {
+  padding: 16px 0;
+  border-bottom: 1px solid rgba($black, 0.07);
+}
+
+.mk-faq__group .mk-faq__item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.mk-faq__q {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: $mk-ink;
+  scroll-margin-top: calc(
+    var(--mk-nav-h) + 16px
+  ); // clear the sticky nav when a question is deep-linked
+}
+
+.mk-faq__a {
+  max-width: 68ch;
+  margin: 0;
+  color: $slate;
+  line-height: 1.65;
+}
+
+// Meta links under an answer or a comparison detail row (Sources and Related share one treatment so
+// they read as siblings): a small mono label + subtle dotted-underline links. Shared by the FAQ page
+// and the comparison table so a citation looks the same everywhere.
+// Two columns: the mono label sits in a fixed left column and the links stack in the right one, so a
+// second citation aligns under the first instead of wrapping back under the label.
+.mk-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 5px;
+  align-items: baseline;
+  margin: 12px 0 0;
+}
+
+.mk-meta__label {
+  font-family: $mono;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: darken($muted, 18%); // clears AA contrast on snow
+}
+
+.mk-meta__link {
+  grid-column: 2; // every link shares the right column, so they stack and align
+  justify-self: start;
+  font-size: 0.85rem;
+  color: darken(
+    $muted,
+    18%
+  ); // AA-legible: these are citation/cross-link affordances funders click
+  // Dotted underline via text-decoration (not border-bottom) so it hugs the text uniformly, even
+  // when a long citation wraps to a second line.
+  text-decoration: underline dotted rgba($black, 0.4);
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: $mk-ink;
+    text-decoration-color: $mk-ink;
+  }
+}
+
+// Footer (disclaimer + "didn't find your answer" card) sits in the content column, set off from
+// the Q&A with clear space so the bottom of the page doesn't feel crowded.
+.mk-faq-content .mk-compare-disclaimer {
+  margin-top: 44px;
+}
+
+.mk-faq__back {
+  color: inherit;
+  text-decoration: none;
+
+  &::before {
+    content: '← ';
+  }
+}
+
+// ---------------------------------------------------------------- footer
+.marketing-footer {
+  background: $darker;
+  color: rgba($snow, 0.7);
+  padding: clamp(56px, 7vw, 88px) 0 40px;
+
+  &__inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: grid;
+    gap: 48px;
+    grid-template-columns: 1fr;
+
+    @media (min-width: 860px) {
+      grid-template-columns: 1.3fr 2fr;
+    }
+  }
+
+  &__brand {
+    max-width: 320px;
+
+    img {
+      display: block;
+      margin-bottom: 16px;
+    }
+
+    p {
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: rgba($snow, 0.6);
+    }
+  }
+
+  &__social {
+    display: flex;
+    gap: 18px;
+    margin-top: 20px;
+
+    a {
+      font-size: 0.9rem;
+      color: rgba($snow, 0.7);
+      text-decoration: none;
+
+      &:hover {
+        color: $snow;
+      }
+    }
+  }
+
+  &__cols {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 32px;
+
+    @media (min-width: 620px) {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    h3 {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba($snow, 0.6);
+      margin: 0 0 14px;
+      font-weight: 600;
+    }
+
+    a {
+      display: block;
+      font-size: 0.95rem;
+      color: rgba($snow, 0.72);
+      text-decoration: none;
+      margin-bottom: 10px;
+
+      &:hover {
+        color: $snow;
+      }
+    }
+  }
+
+  &__legal {
+    max-width: 1120px;
+    margin: clamp(40px, 6vw, 64px) auto 0;
+    padding: 28px 24px 0;
+    border-top: 1px solid rgba($snow, 0.1);
+
+    p {
+      font-size: 0.8rem;
+      line-height: 1.6;
+      color: rgba($snow, 0.6);
+      margin: 0 0 10px;
+      max-width: 760px;
+    }
+  }
+}

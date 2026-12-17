@@ -1,0 +1,29 @@
+<%# locals: () %>
+
+<%# Shared marketing header. Auth-aware (rendered per-request). Reused by all
+    /for/* landing pages — keep it page-agnostic. %>
+<header class="marketing-nav">
+  <nav class="marketing-nav__inner" aria-label="Primary">
+    <% logo_env = Rails.env.local? ? "development" : Rails.env %>
+    <% if content_for?(:nav_brand) %>
+      <%= yield :nav_brand %>
+    <% else %>
+      <a href="<%= root_path %>" class="marketing-nav__logo" aria-label="HCB home">
+        <%= image_tag "logo-#{logo_env}.svg", alt: "HCB", height: 30 %>
+      </a>
+    <% end %>
+
+    <div class="marketing-nav__actions">
+      <% if signed_in? %>
+        <a href="<%= root_path %>" class="marketing-nav__dashboard">
+          <%= avatar_for current_user, size: 26 %>
+          <span>Dashboard</span>
+          <span class="marketing-nav__arrow" aria-hidden="true">&rarr;</span>
+        </a>
+      <% else %>
+        <a href="<%= auth_users_path %>" class="marketing-nav__login">Log in</a>
+        <a href="<%= content_for(:contact_path) || "#talk-to-us" %>" class="marketing-btn marketing-btn--sm marketing-btn--primary">Talk to our team</a>
+      <% end %>
+    </div>
+  </nav>
+</header>
