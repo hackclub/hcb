@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 class DonationMailer < ApplicationMailer
+  # Raised in place of sending a receipt without its PDF, when the caller asked to retry (see receipt_pdf).
+  class ReceiptPdfUnavailable < StandardError; end
+
+  self.delivery_job = DeliveryJob
+
   before_action :set_donation
   before_action :set_emails, except: [:donor_receipt, :refunded]
 
@@ -42,8 +47,12 @@ class DonationMailer < ApplicationMailer
 
   def receipt_pdf
     html = ApplicationController.render(template: "donations/receipt", formats: :pdf, layout: false, assigns: { donation: @donation })
-    CloudflareBrowserRun.pdf(html)
+    CloudflareBrowserRun.pdf(html, fit_to_one_page: true)
   rescue => e
+    # The PDF renderer is remote and its failures usually pass, so with retry_pdf the email waits
+    # for DeliveryJob to try again. Without it, or for any other failure, the email goes out alone.
+    raise ReceiptPdfUnavailable if params[:retry_pdf] && e.is_a?(Faraday::Error)
+
     Rails.error.report(e, context: { donation_id: @donation.id })
     nil
   end

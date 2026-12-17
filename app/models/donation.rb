@@ -208,7 +208,7 @@ class Donation < ApplicationRecord
   def send_receipt!
     return unless email.present?
 
-    DonationMailer.with(donation: self).donor_receipt.deliver_later
+    DonationMailer.with(donation: self, retry_pdf: true).donor_receipt.deliver_later
   end
 
   def arrival_date
