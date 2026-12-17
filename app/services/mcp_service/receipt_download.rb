@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 module McpService
-  # Downloads the file at the link a model gives upload_receipt. A model can't
-  # write a whole file out as a tool argument, and assistants without a shell
-  # (claude.ai, ChatGPT) can't send one anywhere themselves, but they can all
-  # pass along a link to one.
+  # Downloads the file at the link a model gives upload_receipt_from_url. A
+  # model can't write a whole file out as a tool argument, and assistants
+  # without a shell (claude.ai, ChatGPT) can't send one to an upload URL (see
+  # ReceiptUpload), but they can all pass along a link to one.
   #
   # Whoever talks to the model picks the link, so it's fetched through
   # SsrfFilter: http(s) only, public IP addresses only (checked again on every

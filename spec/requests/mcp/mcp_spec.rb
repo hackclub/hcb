@@ -7,10 +7,7 @@ RSpec.describe "MCP server", type: :request do
   let(:event) { create(:event, name: "Hack Club HQ") }
   let(:token) { create(:api_token, user:, scopes: "mcp") }
 
-  before do
-    create(:organizer_position, user:, event:)
-    allow(Resolv).to receive(:getaddresses).and_call_original
-  end
+  before { create(:organizer_position, user:, event:) }
 
   def mcp(method, params = {}, token: self.token)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
@@ -23,11 +20,10 @@ RSpec.describe "MCP server", type: :request do
     mcp("tools/call", { name:, arguments: }, **options)["result"]
   end
 
-  # Serves a file at `url` for upload_receipt to download. SsrfFilter looks up
-  # the host itself before connecting, so that answers with a public address.
-  def stub_file(url = "https://files.example.com/receipt.png", body: file_fixture("receipt.png").binread, content_type: "image/png", headers: {})
-    allow(Resolv).to receive(:getaddresses).with(URI(url).host).and_return(["93.184.215.14"])
-    stub_request(:get, url).to_return(body:, headers: { "Content-Type" => content_type }.merge(headers))
+  # POSTs a file to a receipt upload URL, as `curl -F "file=@receipt.png" "<url>"` would.
+  def upload(url, file = fixture_file_upload("receipt.png", "image/png"))
+    post(url, params: { file: })
+    response.parsed_body
   end
 
   def create_transaction(amount_cents: -1234, memo: "Test transaction", event: self.event)
@@ -77,7 +73,7 @@ RSpec.describe "MCP server", type: :request do
   it "lists the tools" do
     names = mcp("tools/list").dig("result", "tools").map { |tool| tool["name"] }
 
-    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt")
+    expect(names).to contain_exactly("list_organizations", "list_transactions", "get_transaction", "list_missing_receipts", "upload_receipt", "upload_receipt_from_url")
   end
 
   describe "list_organizations" do
@@ -190,8 +186,7 @@ RSpec.describe "MCP server", type: :request do
 
     it "says whether the transaction has a receipt" do
       hcb_code = create_transaction
-      stub_file
-      call_tool("upload_receipt", { file_url: "https://files.example.com/receipt.png", transaction_id: hcb_code.public_id })
+      upload(call_tool("upload_receipt", { transaction_id: hcb_code.public_id }).dig("structuredContent", "upload_url"))
 
       result = call_tool("get_transaction", { transaction_id: hcb_code.public_id })
 
@@ -244,10 +239,164 @@ RSpec.describe "MCP server", type: :request do
   end
 
   describe "upload_receipt" do
+    def upload_url(transaction_id = nil)
+      call_tool("upload_receipt", { transaction_id: }.compact).dig("structuredContent", "upload_url")
+    end
+
+    it "attaches a receipt POSTed to its URL to the transaction" do
+      hcb_code = create_transaction
+
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+
+      expect(result["isError"]).to be_falsey
+      expect(result.dig("structuredContent", "attaches_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(Receipt.count).to eq(0)
+
+      body = upload(result.dig("structuredContent", "upload_url"))
+
+      expect(response).to have_http_status(:created)
+      expect(Receipt.sole).to have_attributes(user:, receiptable: hcb_code.ledger_item, upload_method: "mcp")
+      expect(Receipt.sole.file.content_type).to eq("image/png")
+      expect(body.dig("attached_to", "transaction_id")).to eq(hcb_code.public_id)
+      expect(body.dig("receipt", "id")).to eq(Receipt.sole.public_id)
+    end
+
+    it "takes more than one file on the same URL" do
+      hcb_code = create_transaction
+      url = upload_url(hcb_code.public_id)
+
+      2.times { upload(url) }
+
+      expect(response).to have_http_status(:created)
+      expect(Receipt.where(receiptable: hcb_code.ledger_item).count).to eq(2)
+    end
+
+    it "sends a receipt with no transaction to the receipt bin" do
+      body = upload(upload_url)
+
+      expect(response).to have_http_status(:created)
+      expect(Receipt.sole).to have_attributes(user:, receiptable: nil)
+      expect(body["attached_to"]).to eq("receipt_bin")
+    end
+
+    it "keeps the URL's token out of the logs" do
+      url = upload_url
+      logged = nil
+      subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged = event.payload }
+
+      upload(url)
+
+      expect(logged[:params]["token"]).to eq("[FILTERED]")
+      expect(logged[:path]).to eq("/mcp/receipts?token=[FILTERED]")
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
+
+    it "stops working when the URL expires" do
+      url = upload_url
+
+      travel(McpService::ReceiptUpload::EXPIRES_IN + 1.second) { upload(url) }
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body["error"]).to include("expired")
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "stops working when the token is revoked" do
+      url = upload_url
+      token.revoke
+
+      upload(url)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "refuses a URL HCB didn't sign" do
+      upload("/mcp/receipts?token=#{CGI.escape(Rails.application.message_verifier(:something_else).generate({ "api_token_id" => token.id, "ledger_item_id" => nil }))}")
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "checks again that the user can upload when the file arrives" do
+      hcb_code = create_transaction
+      url = upload_url(hcb_code.public_id)
+      user.organizer_positions.find_by!(event:).update!(role: :reader)
+
+      upload(url)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "turns away a file over the size limit before parsing it" do
+      env = Rack::MockRequest.env_for("/mcp/receipts?token=abc", method: "POST", input: "", "CONTENT_TYPE" => "multipart/form-data; boundary=x")
+      env["CONTENT_LENGTH"] = (Receipt::MAX_FILE_SIZE + 2.megabytes).to_s
+      parsed = false
+      app = ->(_env) { parsed = true; [200, {}, []] }
+
+      status, _headers, body = McpReceiptUploadSizeLimit.new(app).call(env)
+
+      expect(status).to eq(413)
+      expect(JSON.parse(body.join)["error"]).to include("too large")
+      expect(parsed).to be(false)
+      expect(Rails.application.middleware.middlewares.index(McpReceiptUploadSizeLimit)).to be < Rails.application.middleware.middlewares.index(Rack::MethodOverride)
+    end
+
+    it "explains how to send the file" do
+      post(upload_url, params: { receipt: "receipt.png" })
+
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["error"]).to include("multipart/form-data", '"file"')
+    end
+
+    it "returns the receipt's validation errors" do
+      upload(upload_url, Rack::Test::UploadedFile.new(StringIO.new("just some text"), "text/plain", original_filename: "notes.txt"))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to match(/File .*content type/i)
+      expect(Receipt.count).to eq(0)
+    end
+
+    it "refuses transactions the user can't upload to" do
+      other_event = create(:event)
+      ct = create(:canonical_transaction, amount_cents: -100)
+      create(:canonical_event_mapping, event: other_event, canonical_transaction: ct)
+      hcb_code = ct.reload.local_hcb_code
+
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+
+      expect(result["isError"]).to be(true)
+      expect(result["structuredContent"]).to be_nil
+    end
+
+    it "refuses transactions the user can only read" do
+      readable_event = create(:event)
+      create(:organizer_position, user:, event: readable_event, role: :reader)
+      hcb_code = create_transaction(event: readable_event)
+
+      result = call_tool("upload_receipt", { transaction_id: hcb_code.public_id })
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
+    end
+  end
+
+  describe "upload_receipt_from_url" do
     let(:file_url) { "https://files.example.com/receipt.png" }
 
+    before { allow(Resolv).to receive(:getaddresses).and_call_original }
+
+    # Serves a file at `url` for upload_receipt_from_url to download. SsrfFilter looks up
+    # the host itself before connecting, so that answers with a public address.
+    def stub_file(url = "https://files.example.com/receipt.png", body: file_fixture("receipt.png").binread, content_type: "image/png", headers: {})
+      allow(Resolv).to receive(:getaddresses).with(URI(url).host).and_return(["93.184.215.14"])
+      stub_request(:get, url).to_return(body:, headers: { "Content-Type" => content_type }.merge(headers))
+    end
+
     def upload_receipt(file_url: self.file_url, **arguments)
-      call_tool("upload_receipt", { file_url:, **arguments })
+      call_tool("upload_receipt_from_url", { file_url:, **arguments })
     end
 
     def error_text(result)

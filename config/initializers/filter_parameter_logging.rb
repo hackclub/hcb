@@ -12,8 +12,9 @@ Rails.application.config.filter_parameters += [
   /\A(us_?)?f?tin\z/i, /\Aein\z/i,
   # Contact details from the public AI safety inquiry form (name, message, ref).
   /\Aai_safety_inquiry\z/,
-  # Receipts given to the MCP server's upload_receipt, which can show card
-  # numbers: links to them (which often work without signing in), and the
-  # base64 files clients sent before it took links, in case one still does.
+  # Receipts given to the MCP server, which can show card numbers: links
+  # given to upload_receipt_from_url (which often work without signing in),
+  # and the base64 files clients sent before upload_receipt switched to
+  # upload URLs (McpService::ReceiptUpload), in case one still does.
   /\Afile_url\z/, /\Afile_base64\z/
 ]

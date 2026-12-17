@@ -37,12 +37,18 @@ class McpController < ActionController::API
     self.response_body = body
   end
 
+  # Whether `token` may act through the MCP server. McpReceiptsController
+  # checks the same for the token an upload URL was made for.
+  def self.usable_token?(token)
+    token.present? && token.accessible? && token.mcp? && !token.user.locked?
+  end
+
   private
 
   def authenticate!
     token = authenticate_with_http_token { |t, _options| ApiToken.find_by(token: t) }
 
-    unless token&.accessible? && token.mcp? && !token.user.locked?
+    unless self.class.usable_token?(token)
       # Points MCP clients at the metadata that tells them how to sign in.
       response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{mcp_protected_resource_metadata_url}", scope="#{SCOPE}")
       return render json: { error: "invalid_token" }, status: :unauthorized
