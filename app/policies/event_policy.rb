@@ -104,6 +104,7 @@ class EventPolicy < ApplicationPolicy
   end
 
   def donation_overview? = show? && donation_page?
+  alias_rule :donations?, :recurring_donations?, to: :donation_overview?
   def donation_page? = record.approved? && record.plan.donations_enabled? && record.donation_page_enabled?
   def invoices? = show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   def export_invoices? = invoices? && auditor_or_reader?
