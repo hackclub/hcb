@@ -68,6 +68,22 @@ RSpec.describe "MCP server", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(body.dig("result", "serverInfo", "name")).to eq("hcb")
+    expect(body.dig("result", "serverInfo")).not_to have_key("icons")
+  end
+
+  it "advertises light and dark HCB icons in serverInfo" do
+    allow(Rails.application.config).to receive(:force_ssl).and_return(true)
+
+    body = mcp("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "rspec", version: "1.0" } })
+    icons = body.dig("result", "serverInfo", "icons")
+
+    expect(icons).to contain_exactly(
+      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-original\.svg\z}, "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "light"),
+      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-original\.png\z}, "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "light"),
+      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-dark\.svg\z}, "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "dark"),
+      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-dark\.png\z}, "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "dark")
+    )
+    expect(mcp("server/discover").dig("result", "_meta", "io.modelcontextprotocol/serverInfo", "icons")).to eq(icons)
   end
 
   it "lists the tools" do
