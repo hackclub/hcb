@@ -21,21 +21,31 @@ module PendingTransactionEngine
           }
           cpt = ::CanonicalPendingTransaction.create!(attrs)
 
-          TransactionCategoryService.new(model: cpt).set!(slug: "donations", assignment_strategy: "automatic")
+          TransactionCategoryService.new(model: cpt).set!(slug: category_slug, assignment_strategy: "automatic")
 
           cpt
         end
 
         private
 
+        # An invoice repaying a personal transaction isn't a donation: it takes
+        # the category of the charge it repays (or none, if that has none).
+        def category_slug
+          return "donations" unless personal_transaction
+
+          personal_transaction.repaid_category&.slug
+        end
+
+        def personal_transaction
+          @raw_pending_invoice_transaction.invoice&.personal_transaction
+        end
+
         def existing_canonical_pending_transaction
           @existing_canonical_pending_transaction ||= ::CanonicalPendingTransaction.where(raw_pending_invoice_transaction_id: @raw_pending_invoice_transaction.id).first
         end
 
         def fee_waived?
-          return true if @raw_pending_invoice_transaction.invoice&.personal_transaction.present?
-
-          false
+          personal_transaction.present?
         end
 
       end

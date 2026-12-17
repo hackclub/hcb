@@ -9,26 +9,34 @@ module Api
       before_action :set_tag, only: [:show, :destroy]
 
       def index
-        authorize @event, :index_in_v4?
-        @tags = @event.tags.order(created_at: :desc)
+        authorize! @event, to: :index_in_v4?
+        @tags = @event.tags.reorder(created_at: :desc)
       end
 
+      require_oauth2_scope("tags:read", :index)
+
       def show
-        authorize @tag
+        authorize! @tag
       end
+
+      require_oauth2_scope("tags:read", :show)
 
       def create
         @tag = @event.tags.build(params.permit(:label, :color, :emoji))
-        authorize @tag
+        authorize! @event, with: TagPolicy
         @tag.save!
         render :show, status: :created
       end
 
+      require_oauth2_scope("tags:write", :create)
+
       def destroy
-        authorize @tag
+        authorize! @tag
         @tag.destroy!
         render json: { message: "Tag successfully deleted" }, status: :ok
       end
+
+      require_oauth2_scope("tags:write", :destroy)
 
       private
 

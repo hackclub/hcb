@@ -6,10 +6,13 @@ class Event
 
     def perform(application)
       @application = application
-      return if @application.draft?
+      airrecord = @application.airtable_record
+
+      # If there's already an Airtable record, we want to make sure it stays up to date
+      # This can happen when an application is submitted and then archived, which marks it as a draft again
+      return if @application.draft? && airrecord.nil?
 
       # If Airtable record already exists, update it and move on! (no concerns for race conditions)
-      airrecord = @application.airtable_record
       return update_airtable(airrecord) if airrecord.present?
 
       # Airtable record doesn't exist, let's create it! Lock Application to prevent duplicate new Airtable records
@@ -42,7 +45,7 @@ class Event
       airrecord["Team Size"] = @application.team_size
       airrecord["Planning Duration"] = @application.planning_duration
       airrecord["Currently fiscally sponsored?"] = @application.currently_fiscally_sponsored? ? "Yes" : "No"
-      airrecord["Previously applied?"] = @application.currently_fiscally_sponsored? ? "Yes" : "No"
+      airrecord["Previously applied?"] = @application.previously_applied? ? "Yes" : "No"
       airrecord["Committed Amount"] = @application.committed_amount.to_f if @application.committed_amount.present?
       airrecord["Annual Budget"] = @application.annual_budget.to_f if @application.annual_budget.present?
       airrecord["Funding Source"] = @application.funding_source
@@ -50,8 +53,8 @@ class Event
       airrecord["Accommodations"] = @application.accessibility_notes
       airrecord["Political Activity"] = @application.political_description
       airrecord["Referral Code"] = @application.referral_code
-      airrecord["HCB Status"] = @application.aasm_state.humanize unless @application.draft?
-      airrecord["Synced from HCB at"] = Time.current
+      airrecord["HCB Status"] = @application.aasm_state.humanize
+      airrecord["Archived?"] = @application.archived?
 
       if @application.affiliations.any?(&:is_first?)
         airrecord["Org Type"] = "FIRST/Robotics"
@@ -59,6 +62,8 @@ class Event
         airrecord["Org Type"] = "Robotics"
       elsif @application.affiliations.any?(&:is_hack_club?)
         airrecord["Org Type"] = "Hack Club"
+      elsif @application.affiliations.any?(&:is_destination_imagination?)
+        airrecord["Org Type"] = "Destination Imagination"
       end
 
       if @application.event.present?

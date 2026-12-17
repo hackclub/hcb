@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<%# Marketing pages opt out of the app theme. The guides handle system colors in its own CSS. %>
+<html lang="en" data-dark="false">
+  <head>
+    <%= render "layouts/head", force_light: true %>
+  </head>
+  <body class="marketing">
+    <%= render "marketing/nav" %>
+    <main class="marketing__main">
+      <%= yield %>
+    </main>
+    <%= render "marketing/footer" %>
+  </body>
+</html>

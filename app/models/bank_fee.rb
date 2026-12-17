@@ -27,6 +27,7 @@ class BankFee < ApplicationRecord
 
   include AASM
   include HasBookTransfer
+  include HasHcbCode
 
   include Hashid::Rails
   hashid_config salt: ""
@@ -34,6 +35,7 @@ class BankFee < ApplicationRecord
   include PublicIdentifiable
   set_public_id_prefix :bfe
 
+  has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
   belongs_to :fee_revenue, optional: true
 
@@ -78,10 +80,6 @@ class BankFee < ApplicationRecord
 
   def canonical_pending_transaction
     canonical_pending_transactions.first
-  end
-
-  def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code:)
   end
 
   def canonical_pending_transactions
