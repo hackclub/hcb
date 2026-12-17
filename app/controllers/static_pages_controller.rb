@@ -57,7 +57,7 @@ class StaticPagesController < ApplicationController
   end
 
   def admin_tools
-    unless auditor_signed_in?
+    unless allowed_to?(:view_home_admin_tools?, :staff)
       redirect_to(root_path, flash: { error: "You are not authorized to visit this page." })
       return
     end

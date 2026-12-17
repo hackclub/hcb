@@ -88,6 +88,7 @@ Rails.application.routes.draw do
       member do
         patch :set_default
         patch :archive
+        patch :complete_details
       end
     end
     get "settings/previews", to: "users#edit_featurepreviews"
@@ -750,7 +751,7 @@ Rails.application.routes.draw do
 
   use_doorkeeper scope: "api/v4/oauth" do
     skip_controllers :authorized_applications
-    controllers applications: "oauth_applications"
+    controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
 

@@ -40,7 +40,7 @@ class EventsController < ApplicationController
           .strict_loading
           .map { |event| serialize_event(event, member: true) }
 
-        if auditor_signed_in?
+        if allowed_to?(:list_every_organization?, Event)
           events.concat(
             Event
               .excluding(@current_user.events)
@@ -202,7 +202,7 @@ class EventsController < ApplicationController
 
     set_cacheable
 
-    @order_by = auditor_signed_in? && params[:order_by] || "date"
+    @order_by = allowed_to?(:order_transactions?, @event) && params[:order_by] || "date"
 
     @pending_transactions = _show_pending_transactions
     @all_transactions = TransactionGroupingEngine::Transaction::All.new(
@@ -242,7 +242,7 @@ class EventsController < ApplicationController
     @transactions = Kaminari.paginate_array(@all_transactions).page(page).per(per_page)
     TransactionGroupingEngine::Transaction::AssociationPreloader.new(transactions: @transactions, event: @event).run!
 
-    render layout: !turbo_frame_request? && auditor_signed_in?
+    render layout: !turbo_frame_request? && allowed_to?(:view_transactions_list_as_page?, @event)
   end
 
   def balance_by_date
@@ -284,7 +284,7 @@ class EventsController < ApplicationController
     when "readers"
       @filter = "reader"
     when "active_teenagers"
-      @filter = "active_teenagers" if auditor_signed_in?
+      @filter = "active_teenagers" if allowed_to?(:filter_active_teenagers?, @event)
     end
 
     @q = params[:q] || ""
@@ -377,7 +377,7 @@ class EventsController < ApplicationController
     process_hidden_param!(fixed_event_params)
     process_hidden_param!(fixed_user_event_params)
 
-    plan_param = admin_signed_in? ? fixed_event_params[:plan] : nil
+    plan_param = allowed_to?(:change_admin_settings?, @event) ? fixed_event_params[:plan] : nil
     fixed_event_params.delete(:plan)
 
     begin
@@ -388,7 +388,7 @@ class EventsController < ApplicationController
           raise ActiveRecord::Rollback
         end
 
-        @event.update(admin_signed_in? ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
+        @event.update(allowed_to?(:change_admin_settings?, @event) ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
       end
 
       if updated
@@ -470,7 +470,7 @@ class EventsController < ApplicationController
     @announcement = Announcement.new
     @announcement.event = @event
 
-    if organizer_signed_in?
+    if allowed_to?(:view_announcement_drafts?, @event)
       @all_announcements = Announcement.saved.where(event: @event).order(published_at: :desc, created_at: :desc)
     else
       @all_announcements = Announcement.published.where(event: @event).order(published_at: :desc, created_at: :desc)
@@ -519,7 +519,7 @@ class EventsController < ApplicationController
 
     if @q
       # Last four digits are hidden from non-organizers, so they must not be searchable either
-      searchable = organizer_signed_in? ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
+      searchable = allowed_to?(:view_card_number?, @event) ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
       all_stripe_cards = all_stripe_cards.where(searchable, q: "%#{StripeCard.sanitize_sql_like(@q)}%")
     end
 
@@ -951,8 +951,8 @@ class EventsController < ApplicationController
 
     @active_teenagers_count = @event.users.active_teenager.count
 
-    @perks_available = OrganizerPosition.role_at_least?(current_user, @event, :manager) && !@event.demo_mode? && @event.plan.promotions_enabled?
-    @member_perks_available = OrganizerPosition.role_at_least?(current_user, @event, :member) && !@event.demo_mode? && @event.plan.promotions_enabled?
+    @perks_available = allowed_to?(:claim_manager_perks?, @event)
+    @member_perks_available = allowed_to?(:claim_member_perks?, @event)
 
     # I'm so sorry, this is awful & temporary
     @is_argosy = @event.plan.is_a?(Event::Plan::Argosy2025) || @event.plan.is_a?(Event::Plan::Argosy2026)
@@ -1447,7 +1447,7 @@ class EventsController < ApplicationController
 
     # Unlike the old transactions page, every filter is safe here: the running
     # balance is computed over the whole ledger, not the filtered page.
-    @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
+    @show_running_balance = allowed_to?(:view_running_balances?, @event) && current_user.running_balance_enabled?
     @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
   rescue Authz::NotAuthorized
     return head :not_found
@@ -1465,7 +1465,7 @@ class EventsController < ApplicationController
     when "donations" then @event.approved? && @event.plan.donations_enabled?
     when "reimbursements" then @event.approved? && @event.plan.reimbursements_enabled?
     when "card_grants" then @event.approved? && @event.plan.card_grants_enabled?
-    when "admin" then auditor_signed_in?
+    when "admin" then allowed_to?(:view_admin_settings?, @event)
     else SETTINGS_TABS.include?(tab)
     end
   end
@@ -1790,7 +1790,7 @@ class EventsController < ApplicationController
         !@missing_receipts
     )
 
-    @cacheable = !(organizer_signed_in? || has_filters)
+    @cacheable = !(allowed_to?(:view_team_ledger?, @event) || has_filters)
   end
 
   def set_timeframe
@@ -1816,7 +1816,7 @@ class EventsController < ApplicationController
   # Status and total paid are computed in Ruby, so contractors are sorted in
   # memory. Without a sort param they stay newest first.
   def sorted_contractors(contractors, columns)
-    column = columns.find { |c| c[:key] == params[:sort] } if organizer_signed_in?
+    column = columns.find { |c| c[:key] == params[:sort] } if allowed_to?(:contractor_details?, @event)
     return contractors unless column
 
     sorted = contractors.sort_by { |c| [column[:sort_by].call(c), c.created_at] }
