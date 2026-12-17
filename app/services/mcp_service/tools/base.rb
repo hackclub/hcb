@@ -39,7 +39,7 @@ module McpService
         end
 
         def serialize_transactions(items)
-          items.map { |item| Serializer.transaction(item) }
+          Serializer.transactions(items)
         end
 
       end

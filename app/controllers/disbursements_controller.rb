@@ -70,7 +70,7 @@ class DisbursementsController < ApplicationController
     # Unlisted ones would otherwise only be reachable by typing the exact slug.
     own_destination_events = own_events.or(current_user.readable_events.accepting_public_transfers)
 
-    base = if admin_signed_in?
+    base = if allowed_to?(:choose_any_organization?, Disbursement)
              Event.select(:name, :id, :demo_mode, :slug, :is_public, :hidden_at, :financially_frozen).reorder(Event::CUSTOM_SORT).includes(:plan)
            elsif sending
              own_events
@@ -93,7 +93,7 @@ class DisbursementsController < ApplicationController
     # Apply fuzzy search if query present
     if q.present?
       sql = "name ILIKE :name OR slug ILIKE :slug"
-      sql += " OR CAST(id AS TEXT) ILIKE :id" if admin_signed_in?
+      sql += " OR CAST(id AS TEXT) ILIKE :id" if allowed_to?(:search_organizations_by_id?, Disbursement)
       base = base.where(sql, name: "%#{q}%", slug: "%#{q}%", id: "%#{q}%")
     end
 
@@ -126,10 +126,10 @@ class DisbursementsController < ApplicationController
 
     options = events.map do |e|
       disabled_message = nil
-      disabled_message = "Insufficient balance" if sending && !admin_signed_in? && e.balance_available <= 0
+      disabled_message = "Insufficient balance" if sending && !allowed_to?(:skip_balance_check?, Disbursement) && e.balance_available <= 0
       disabled_message = "HCB transfers disabled" if sending && !allowed_to?(:create_transfer?, e)
       # Balances are expensive to compute, so only show the user's own.
-      balance = helpers.render_money_short(e.balance_available) if admin_signed_in? || own_event_ids.include?(e.id)
+      balance = helpers.render_money_short(e.balance_available) if allowed_to?(:view_all_balances?, Disbursement) || own_event_ids.include?(e.id)
 
       option = {
         value: e.public_id,
@@ -182,7 +182,7 @@ class DisbursementsController < ApplicationController
 
     authorize! @disbursement
 
-    if admin_signed_in? && disbursement_params["scheduled_on(1i)"].present?
+    if allowed_to?(:set_scheduled_date?, @disbursement) && disbursement_params["scheduled_on(1i)"].present?
       scheduled_on = Date.new(disbursement_params["scheduled_on(1i)"].to_i,
                               disbursement_params["scheduled_on(2i)"].to_i,
                               disbursement_params["scheduled_on(3i)"].to_i)
@@ -219,7 +219,7 @@ class DisbursementsController < ApplicationController
       end
       # Each transfer checks the balance for itself, but the balance doesn't
       # go down until they're all committed, so the total is checked here.
-      unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || admin_signed_in?
+      unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || allowed_to?(:skip_balance_check?, @disbursement)
         raise DisbursementService::Create::UserError, "You don't have enough money to make this disbursement."
       end
     end
@@ -263,7 +263,7 @@ class DisbursementsController < ApplicationController
 
     flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each transaction." : "Transfer successfully requested."
 
-    if admin_signed_in?
+    if allowed_to?(:return_to_admin_list?, @disbursement)
       redirect_to disbursements_admin_index_path
     else
       redirect_to event_transfers_path(@source_event)
@@ -413,27 +413,7 @@ class DisbursementsController < ApplicationController
 
   # Only allow a trusted parameter "white list" through.
   def disbursement_params
-    attributes = [
-      :source_event_id,
-      :event_id,
-      :amount,
-      :name,
-      :scheduled_on,
-      :transfer_type,
-      :payment_category_slug, # only used by payments
-      { repaid_ledger_item_ids: [] },
-      { file: [] }
-    ]
-
-    if admin_signed_in?
-      attributes.push(
-        :should_charge_fee,
-        :source_transaction_category_slug,
-        :destination_transaction_category_slug
-      )
-    end
-
-    params.require(:disbursement).permit(attributes)
+    params.require(:disbursement).permit(policy_for(record: Disbursement).permitted_attributes)
   end
 
   # Use callbacks to share common setup or constraints between actions.

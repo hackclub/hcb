@@ -19,7 +19,7 @@ RSpec.describe AdminController, type: :controller do
   end
 
   describe "#receipts" do
-    let!(:coffee) { create_receipt(filename: "coffee-shop.png", extracted_merchant_name: "Blue Bottle", extracted_total_amount_cents: 1234) }
+    let!(:coffee) { create_receipt(filename: "coffee-shop.png", extracted_merchant_name: "Blue Bottle", extracted_total_amount_cents: 1234, extracted_invoice_number: "INV-7781") }
     let!(:hardware) { create_receipt(filename: "IMG_0042.png", extracted_merchant_url: "acehardware.com", extracted_merchant_zip_code: "05482", suggested_memo: "Plywood for the booth") }
 
     it "lists every receipt, newest first" do
@@ -34,6 +34,7 @@ RSpec.describe AdminController, type: :controller do
       "the merchant name"     => ["blue bott", :coffee],
       "the merchant URL"      => ["acehardware", :hardware],
       "the merchant zip code" => ["05482", :hardware],
+      "the invoice number"    => ["inv-7781", :coffee],
       "the suggested memo"    => ["plywood", :hardware],
       "the total amount"      => ["$12.34", :coffee],
     }.each do |field, (query, match)|
