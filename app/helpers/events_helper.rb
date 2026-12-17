@@ -366,7 +366,7 @@ module EventsHelper
     children << tag.span("BETA", class: "badge bg-info text-xs ml-3") if beta
     children = safe_join(children)
 
-    if admin && !allowed_to?(:read?, :staff)
+    if admin && !allowed_to?(:view_admin_dock_items?, :staff)
       return ""
     end
 
