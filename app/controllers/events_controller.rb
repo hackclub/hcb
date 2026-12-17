@@ -223,7 +223,7 @@ class EventsController < ApplicationController
       subledger: @subledger
     ).run
 
-    if (@minimum_amount || @maximum_amount) && !organizer_signed_in?
+    if (@minimum_amount || @maximum_amount) && !allowed_to?(:view_verification_deposits?, @event)
       @all_transactions.reject!(&:likely_account_verification_related?)
     end
 
@@ -1828,7 +1828,7 @@ class EventsController < ApplicationController
   # to anyone who can view a public organization, that a given address was
   # paid. Everyone else only searches the recipient's name.
   def search_recipients(relation)
-    if organizer_signed_in?
+    if allowed_to?(:search_recipient_emails?, @event)
       relation.search_recipient(params[:q])
     else
       relation.public_search_recipient(params[:q])

@@ -97,6 +97,9 @@ class EventPolicy < ApplicationPolicy
   alias_rule :view_order_card_button?, to: :admin_or_member?
   def documentation? = auditor_or_reader? && record.plan.documentation_enabled?
   def statements? = show?
+  # Account verification deposits in the org's transaction lists and statements,
+  # and the comments and merchant details in its transaction exports.
+  alias_rule :view_verification_deposits?, :export_transaction_details?, to: :auditor_or_reader?
   def statement_of_activity? = show? && staff?(:read)
   def async_balance? = show?
   def async_sub_organization_balance? = sub_organizations?
@@ -132,6 +135,9 @@ class EventPolicy < ApplicationPolicy
   def new_payment? = payments? && new_transfer?
   def create_payment? = payments? && create_transfer?
   def transfers_in_v4? = show_in_v4? && transfers?
+  # The org's saved recipients to pick from on the transfer forms, and
+  # matching recipients' emails when searching the transfers and payments pages.
+  alias_rule :choose_saved_recipients?, :search_recipient_emails?, to: :auditor_or_reader?
 
   def card_grant_overview?
     (is_public || auditor_or_reader?) && (record.plan.card_grants_enabled? || record.card_grants.any?)

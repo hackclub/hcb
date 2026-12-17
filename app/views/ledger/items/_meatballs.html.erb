@@ -22,8 +22,8 @@
 <% allowable_on_card = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant, with: CardGrantPolicy) && !card_grant.merchant_lock.include?(merchant["network_id"]) %>
 <% allowable_on_event = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, card_grant.event, with: EventPolicy) && !card_grant.event.card_grant_setting.merchant_lock.include?(merchant["network_id"]) %>
 
-<%# A transfer's sender can link it as a repayment without being a member here; everything else is for members. %>
-<% disputable = flaggable = pinnable = open_invoice = reversible_disbursement = repayable = allowable_on_card = allowable_on_event = false unless organizer_signed_in?(as: :member) %>
+<%# A transfer's sender can link it as a repayment without being a member here; everything else is for members (pin? is the item's member rule). %>
+<% disputable = flaggable = pinnable = open_invoice = reversible_disbursement = repayable = allowable_on_card = allowable_on_event = false unless allowed_to?(:pin?, ledger_item) %>
 
 <% if disputable || flaggable || pinnable || open_invoice || reversible_disbursement || repayable || markable_repayment || allowable_on_card || allowable_on_event %>
   <div data-controller="menu" data-menu-placement-value="bottom-end">
