@@ -316,7 +316,16 @@ class EventsController < ApplicationController
     elsif @filter
       @all_positions = @all_positions.where(role: @filter)
     end
-    @positions = @all_positions.includes(:event, :fiscal_sponsorship_contract, user: { profile_picture_attachment: :blob }, organizer_position_invite: [:sender, :user]).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
+    @positions = @all_positions.includes(:event, :fiscal_sponsorship_contract, user: { profile_picture_attachment: :blob }, organizer_position_invite: [:event, :sender, :user]).page(params[:page]).per(safe_per(@view == "list" ? 20 : 10))
+
+    user_ids = @positions.map(&:user_id)
+    @active_card_counts = StripeCard.active.where(event: @event).joins(:stripe_cardholder).where(stripe_cardholders: { user_id: user_ids }).group("stripe_cardholders.user_id").count
+    @pending_removal_position_ids = OrganizerPositionDeletionRequest.under_review.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
+    if auditor_signed_in?
+      session_last_seen_at = User::Session.not_impersonated.where(user_id: user_ids).group(:user_id).maximum(:last_seen_at)
+      token_last_used_at = ApiToken.from_trusted_application.where(user_id: user_ids).group(:user_id).maximum(:last_used_at)
+      @last_seen_at_by_user_id = user_ids.index_with { |id| [session_last_seen_at[id], token_last_used_at[id]].compact.max }
+    end
 
     if @event.parent
       # `ancestor_organizer_positions` covers this organization as well as its
@@ -341,8 +350,8 @@ class EventsController < ApplicationController
       end.sort_by { |user, role| [-OrganizerPosition.roles[role], user.name.to_s] }.to_h
     end
 
-    @invites = @event.organizer_position_invites.pending.includes(:sender)
-    @invite_requests = @event.organizer_position_invite_requests.pending.includes(requester: { profile_picture_attachment: :blob })
+    @invites = @event.organizer_position_invites.pending.includes(:sender, :user)
+    @invite_requests = @event.organizer_position_invite_requests.pending.includes(link: :event, requester: { profile_picture_attachment: :blob })
     @invite_links = @event.organizer_position_invite_links.active
   end
 
