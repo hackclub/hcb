@@ -111,6 +111,11 @@ class EventPolicy < ApplicationPolicy
   def sponsors? = invoices? && auditor_or_reader?
   def account_number? = (staff?(:read) || manager?) && record.plan.account_number_enabled?
   def toggle_event_tag? = staff?(:write)
+  # The admin settings tab's fields (plan, risk level, point of contact and
+  # the rest), and update taking the full list of params.
+  alias_rule :change_admin_settings?, to: :admin?
+  # The Approve, Mark as pending and Reject buttons on the admin review page.
+  alias_rule :approve_or_reject?, to: :admin?
   def audit_log? = staff?(:read)
   def termination? = staff?(:read)
   def can_invite_user? = admin_or_manager?

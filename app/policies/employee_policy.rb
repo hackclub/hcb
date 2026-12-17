@@ -9,6 +9,9 @@ class EmployeePolicy < ApplicationPolicy
   def onboard? = staff?(:write)
   def terminate? = staff?(:write) || manager?
   def destroy? = (staff?(:write) || manager?) && record.onboarding?
+  # After terminating or deleting an employee, admins go back to the admin
+  # employees list.
+  alias_rule :return_to_admin_list?, to: :admin?
 
   private
 

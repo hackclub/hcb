@@ -7,4 +7,8 @@
 #
 # and are asked as `allowed_to?(:view_admin_sidebar?, :staff)`.
 class StaffPolicy < ApplicationPolicy
+  # Turning any feature flag on or off for a user or org, not only the betas
+  # FeaturesController lists.
+  alias_rule :toggle_any_feature_flag?, to: :admin?
+
 end

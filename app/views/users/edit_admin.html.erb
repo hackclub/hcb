@@ -55,10 +55,12 @@
           <p>
             <%= link_to "Impersonate", impersonate_user_path(@user.id), data: { turbo_confirm: "Are you sure?", turbo_method: :post, turbo_frame: "_top" } unless current_session&.impersonated? %>
           </p>
+        <% end %>
 
+        <% if allowed_to?(:change_admin_settings?, @user) %>
           <div class="field field--checkbox">
             <%= form.label :locked, "Lock user from signing into HCB (also freezes all of their active cards)" %>
-            <%= form.check_box :locked, checked: @user.locked?, disabled: !admin_signed_in? %>
+            <%= form.check_box :locked, checked: @user.locked?, disabled: !allowed_to?(:change_admin_settings?, @user) %>
           </div>
 
           <div class="field field--checkbox">
@@ -104,7 +106,7 @@
       <% if @user.card_locking_suppressed? %>
         <p>Card locking is suppressed until <%= format_datetime @user.card_locking_suppressed_until %>.</p>
       <% end %>
-      <% if admin_signed_in? && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
+      <% if allowed_to?(:suppress_card_locking?, @user) && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
         <%= form_with url: suppress_card_locking_user_path(@user), method: :post, data: { turbo_frame: "_top" } do |form| %>
           <div class="field">
             <%= form.label :hours, "Suppress card locking for (hours)" %>

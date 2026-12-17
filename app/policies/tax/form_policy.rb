@@ -11,6 +11,10 @@ class Tax::FormPolicy < ApplicationPolicy
   def update_electronic_consent? = in_entity?(record.legal_entity)
   alias_rule :create_legal_entity?, :switch_legal_entity?, :discard?, :download?, to: :update_electronic_consent?
 
+  # A person's own information, so its own rule.
+  # Asked with Tax::Form: importing W-9s and W-8s collected through Tax1099.
+  def import_from_tax1099? = staff?(:write)
+
   private
 
   def in_entity?(legal_entity) = user.present? && legal_entity.emails.include?(user.email)

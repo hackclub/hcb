@@ -2,11 +2,17 @@
 
 class DocumentPolicy < ApplicationPolicy
   # index?, fiscal_sponsorship_letter? and verification_letter? are asked
-  # about the org; common_index? about the class; the rest about a document.
+  # about the org; common_index? about the class, and create? too from the
+  # upload buttons; the rest about a document.
   def common_index? = staff?(:read)
   def index? = staff?(:read) || reader?(record)
   def create? = staff?(:write)
   def show? = staff?(:read)
+  # The page's download, edit, archive and destroy buttons. The page also
+  # shows them to whoever uploaded the document.
+  alias_rule :view_actions?, to: :auditor?
+  # A common document's page, rather than its download.
+  alias_rule :open_common_document_page?, to: :admin?
   def update? = staff?(:write)
   def destroy? = staff?(:write)
 

@@ -383,7 +383,7 @@ class EventsController < ApplicationController
     process_hidden_param!(fixed_event_params)
     process_hidden_param!(fixed_user_event_params)
 
-    plan_param = admin_signed_in? ? fixed_event_params[:plan] : nil
+    plan_param = allowed_to?(:change_admin_settings?, @event) ? fixed_event_params[:plan] : nil
     fixed_event_params.delete(:plan)
 
     begin
@@ -394,7 +394,7 @@ class EventsController < ApplicationController
           raise ActiveRecord::Rollback
         end
 
-        @event.update(admin_signed_in? ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
+        @event.update(allowed_to?(:change_admin_settings?, @event) ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
       end
 
       if updated
