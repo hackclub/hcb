@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Api::V4::IdempotencyKeyable do
   controller(Api::V4::ApplicationController) do
     def create
-      skip_authorization
+      skip_verify_authorized!
 
       raise Errors::IdempotencyKeyMismatch, "Idempotency-Key was already used with different parameters" if params[:mismatch]
 
