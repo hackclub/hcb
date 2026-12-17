@@ -186,10 +186,11 @@ class Ledger
     # A flat subscription takes a charge near the last amount (a price change)
     # or near the most common one (back to the usual price after a dip).
     def amount_fits?(amount_cents)
-      return true if variable_amount?
+      return true if variable_amount? || (amount_cents - self.amount_cents).abs <= AMOUNT_TOLERANCE * self.amount_cents
 
-      usual = ledger_items.group(:amount_cents).count.max_by { |_amount, count| count }&.first&.abs
-      [self.amount_cents, usual].compact.any? { |price| (amount_cents - price).abs <= AMOUNT_TOLERANCE * price }
+      prices = ledger_items.includes(linked_object: :raw_stripe_transactions).map { |item| item.linked_object.amount_cents }
+      usual = prices.tally.max_by { |_amount, count| count }&.first
+      usual && (amount_cents - usual).abs <= AMOUNT_TOLERANCE * usual
     end
 
     def lapsed?
@@ -203,7 +204,9 @@ class Ledger
 
     # The confidence signals, each between 0 and 1. See WEIGHTS.
     def signals
-      items = ledger_items.includes(linked_object: :stripe_card).order(:datetime, :id).to_a
+      items = ledger_items.includes(linked_object: [:stripe_card, :raw_stripe_transactions]).order(:datetime, :id).to_a
+      return WEIGHTS.transform_values { 0.0 } if items.size < 2
+
       charges = items.map(&:linked_object)
       gaps = items.each_cons(2).map { |a, b| (b.datetime - a.datetime) / 1.day }
       cycles = gaps.map { |gap| [(gap / cadence_days).round, 1].max }
@@ -213,7 +216,7 @@ class Ledger
       {
         charges: [items.size - 1, 5].min / 5.0,
         regularity: [1 - (off_by / (TIMING_TOLERANCE * cadence_days)), 0].max,
-        amount: share.call(items.map(&:amount_cents)),
+        amount: share.call(charges.map(&:amount_cents)),
         category: charges.last.merchant_category.in?(SUBSCRIPTION_CATEGORIES) ? 1.0 : 0.0,
         card: share.call(charges.map { |charge| charge.stripe_card&.stripe_cardholder_id }),
         no_skips: cycles.empty? ? 1.0 : cycles.count(1).to_f / cycles.size,
@@ -299,11 +302,11 @@ class Ledger
     end
 
     # Replays the charges that still spend money, after one leaves, and deletes
-    # the subscription when none are left.
+    # the subscription when fewer than two remain to establish a pattern.
     def recompute!
       with_lock do
         items = ledger_items.subscription_eligible.order(:datetime, :id).includes(linked_object: [:stripe_card, :raw_stripe_transactions]).to_a
-        if items.empty?
+        if items.size < 2
           destroy!
         else
           replay(items)

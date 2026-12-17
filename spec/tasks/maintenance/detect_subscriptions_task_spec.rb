@@ -15,7 +15,7 @@ RSpec.describe Maintenance::DetectSubscriptionsTask do
 
   def run_task
     task = described_class.new
-    task.collection.each { |ledger_and_merchant| task.process(ledger_and_merchant) }
+    task.collection.each { |ledger| task.process(ledger) }
   end
 
   it "detects a subscription from charges in any order" do
@@ -78,6 +78,7 @@ RSpec.describe Maintenance::DetectSubscriptionsTask do
   it "skips merchants with fewer than two online charges on a ledger" do
     settle(300.days.ago)
 
-    expect(described_class.new.collection).to be_empty
+    expect(Ledger::Subscription::Detect).not_to receive(:rebuild)
+    run_task
   end
 end

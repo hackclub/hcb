@@ -1,15 +1,19 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "test_prof/recipes/rspec/let_it_be"
 
 RSpec.describe Ledger::Subscription::Detect do
   include_context "card locking charges"
 
   before { travel_to(Time.zone.local(2026, 11, 1, 12)) }
 
-  let(:stripe_card) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
+  # Share the expensive settlement setup, but load fresh records in each example.
+  let_it_be(:user, refind: true) { create(:user) }
+  let_it_be(:event, refind: true) { create(:event, plan_type: Event::Plan::Standard) }
+  let_it_be(:stripe_card, refind: true) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:) }
   let(:someone_elses) { create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder), event:) }
-  let(:start) { 300.days.ago }
+  let_it_be(:start) { Time.zone.local(2026, 11, 1, 12) - 300.days }
 
   # Settles a charge `day` days after the start and runs detection on it, as
   # the job does. Returns the charge's subscription, if any.
@@ -69,6 +73,29 @@ RSpec.describe Ledger::Subscription::Detect do
       next_expected_at: be_within(1.second).of(start + 91.days)
     )
     expect(Ledger::Subscription.sole.ledger_items.count).to eq(3)
+  end
+
+  it "uses the captured price for matching and scoring even after partial refunds" do
+    items = [0, 30, 60, 90].map { |day| settle(day) }
+    items.first.update_columns(amount_cents: -10_00)
+    items.last.update_columns(amount_cents: -5_00)
+
+    described_class.rebuild(ledger: event.ledger, merchant_key: "vercel-1")
+
+    subscription = Ledger::Subscription.sole
+    expect(subscription.ledger_items).to match_array(items)
+    expect(subscription).to have_attributes(variable_amount: false, amount_cents: 20_00)
+    expect(subscription.signals[:amount]).to eq(1.0)
+  end
+
+  it "falls back to the network ID when the merchant name is blank" do
+    [0, 30].each { |day| settle(day) }
+    item = settle(60)
+    allow(item.linked_object).to receive(:merchant_data).and_return({ "name" => " " })
+
+    described_class.new(item).run
+
+    expect(item.reload.subscription.name).to eq("vercel-1")
   end
 
   it "detects other cadences, with a skipped cycle" do
@@ -280,7 +307,7 @@ RSpec.describe Ledger::Subscription::Detect do
   end
 
   context "with a monthly subscription due on day 90" do
-    let!(:subscription) { [0, 30, 60].map { |day| charge(day) }.last }
+    let_it_be(:subscription, refind: true) { [0, 30, 60].map { |day| charge(day) }.last }
 
     it "links a late charge and keeps the billing day" do
       expect(charge(101)).to eq(subscription)
@@ -550,14 +577,15 @@ RSpec.describe Ledger::Subscription::Detect do
       expect(Ledger::Subscription.count).to eq(0)
     end
 
-    it "recomputes from the charges that still spend money" do
+    it "releases the remaining charge when only one eligible charge is left" do
       last, middle = subscription.ledger_items.order(datetime: :desc).first(2)
       last.update_columns(amount_cents: 0)
 
       Ledger::Mapping.map_primary!(ledger: create(:event).ledger, ledger_item: middle, mapped_by: create(:user))
       perform_enqueued_jobs(only: Ledger::Subscription::RecomputeJob)
 
-      expect(subscription.reload).to have_attributes(amount_cents: 20_00, last_charged_at: be_within(1.second).of(start))
+      expect(Ledger::Subscription.exists?(subscription.id)).to be(false)
+      expect(Ledger::Item.where(subscription_id: subscription.id)).to be_empty
     end
 
     it "does not link a charge that moved to another organization while it was being detected" do
@@ -582,11 +610,9 @@ RSpec.describe Ledger::Subscription::Detect do
       canonical_pending_transaction = PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::Stripe.new(raw_pending_stripe_transaction:).run
       PendingEventMappingEngine::Map::Single::Stripe.new(canonical_pending_transaction:).run
       raw_stripe_transaction = create(:raw_stripe_transaction, stripe_card:, stripe_authorization_id: raw_pending_stripe_transaction.stripe_transaction_id, amount_cents: 45_00)
-      canonical_transaction = create(:canonical_transaction, amount_cents: -45_00, transaction_source: raw_stripe_transaction, date: Date.current)
 
       expect {
-        create(:canonical_event_mapping, canonical_transaction:, event:)
-        CanonicalPendingTransactionService::Settle.new(canonical_transaction:, canonical_pending_transaction:).run!
+        create(:canonical_transaction, amount_cents: -45_00, transaction_source: raw_stripe_transaction, date: Date.current)
       }.to have_enqueued_job(Ledger::Subscription::DetectJob).exactly(:once)
       expect(canonical_pending_transaction.reload.ledger_item).to be_settled
     end

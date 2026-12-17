@@ -104,7 +104,7 @@ class Ledger
       private
 
       def link_to_existing
-        amount_cents = @item.amount_cents.abs
+        amount_cents = @charge.amount_cents
         subscription = @ledger.subscriptions.where(merchant_key: @merchant_key).includes(:payment_rail)
                               .select { |s| same_cardholder?(s.payment_rail) ? s.due?(@item.datetime) && s.amount_fits?(amount_cents) : takes_over?(s, amount_cents) }
                               .min_by { |s| [same_cardholder?(s.payment_rail) ? 0 : 1, s.payment_rail == @rail ? 0 : 1, (s.amount_cents - amount_cents).abs, (s.next_expected_at - @item.datetime).abs] }
@@ -165,7 +165,7 @@ class Ledger
       end
 
       def same_amount(items)
-        items.select { |item| item.amount_cents == @item.amount_cents }
+        items.select { |item| item.linked_object.amount_cents == @charge.amount_cents }
       end
 
       # This merchant's unlinked online charges on the ledger, up to this one.
@@ -227,7 +227,7 @@ class Ledger
       def variable(items)
         cadence_days, chain = Subscription::CADENCES.keys.filter_map do |days|
           charges, _skips = walk_chain(items, days, 1, tolerance: Subscription::TIMING_TOLERANCE)
-          [days, charges] if charges.size >= MIN_CHARGES && charges.map(&:amount_cents).tally.values.max <= charges.size * MAX_REPEATED_AMOUNT_SHARE
+          [days, charges] if charges.size >= MIN_CHARGES && charges.map { |item| item.linked_object.amount_cents }.tally.values.max <= charges.size * MAX_REPEATED_AMOUNT_SHARE
         end.max_by { |days, charges| [charges.size, -charges.each_cons(2).sum { |a, b| off_by(a, b, days) } / days] }
 
         create(chain, variable_amount: true, cadence_days:) if chain
@@ -241,7 +241,7 @@ class Ledger
         subscription = Subscription.new(
           ledger: @ledger,
           merchant_key: @merchant_key,
-          name: YellowPages::Merchant.lookup(network_id: @merchant_key).name || @charge.merchant_data&.dig("name") || @merchant_key,
+          name: YellowPages::Merchant.lookup(network_id: @merchant_key).name.presence || @charge.merchant_data&.dig("name").presence || @merchant_key,
           variable_amount:,
           cadence_days:
         )

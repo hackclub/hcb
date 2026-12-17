@@ -88,7 +88,7 @@
 
   <%= render partial: "ledger/items/linked_object", locals: { ledger_item: @item } %>
 
-  <% if @item.subscription.present? %>
+  <% if current_user&.auditor? && @item.subscription.present? %>
     <%= render "ledger/subscriptions/subscription", subscription: @item.subscription, current_ledger_item: @item %>
     <%= render partial: "application/admin_viewer", locals: { record: @item.subscription } %>
   <% end %>
