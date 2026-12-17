@@ -52,6 +52,9 @@ class ApplicationPolicy < Authz::Base
   def auditor_or_reader? = staff?(:read) || reader?
   def admin_or_member? = staff?(:write) || member?
   def admin_or_manager? = staff?(:write) || manager?
+  # Staff only: auditors (admins count), or admins.
+  def auditor? = staff?(:read)
+  def admin? = staff?(:write)
 
   # `allowed_to?` inside a rule looks up top-level policies, even from an
   # Api::V3 policy.

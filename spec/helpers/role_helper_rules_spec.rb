@@ -11,8 +11,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "auditor_or_reader?"                                     => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
     "admin_or_member?"                                       => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
     "admin_or_manager?"                                      => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
-    "StaffPolicy#read?"                                      => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:read?) }],
-    "StaffPolicy#write?"                                     => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:write?) }],
+    "auditor?"                                               => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor?) }],
+    "admin?"                                                 => [->(_event) { admin_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin?) }],
     "EventPolicy#view_verification_deposits?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_verification_deposits?) }],
     "EventPolicy#export_transaction_details?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:export_transaction_details?) }],
     "CanonicalTransactionPolicy#view_verification_deposits?" => [
