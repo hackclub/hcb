@@ -241,7 +241,7 @@ class Disbursement < ApplicationRecord
   # Override Commentable#all_comments to include comments from both sides of the disbursement
   def all_comments
     sides = [outgoing_disbursement.local_hcb_code, incoming_disbursement.local_hcb_code]
-    Comment.where(commentable: [self, *sides, *sides.map(&:ledger_item)].compact)
+    Comment.where(commentable: [self, *sides.map { |hcb_code| hcb_code.ledger_item || hcb_code }])
   end
 
   def events

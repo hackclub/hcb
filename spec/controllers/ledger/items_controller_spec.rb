@@ -540,4 +540,22 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
     end
   end
+
+  context "as an auditor" do
+    before { create_session(create(:user, :make_auditor), verified: true) }
+
+    describe "GET #show" do
+      it "lists the item's comments and posts new ones to the item" do
+        item = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code.ledger_item
+        comment = create(:comment, commentable: item, content: "On the item")
+
+        get :show, params: { id: item.hashid }
+
+        expect(response).to be_successful
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css("#comment-#{comment.hashid}")).to be_present
+        expect(page.at_css("form[action='#{ledger_item_comments_path(item)}']")).to be_present
+      end
+    end
+  end
 end
