@@ -494,7 +494,7 @@ RSpec.describe MyController do
             get :inbox
 
             expect(response.body).to include("+ Add tag")
-            expect(response.body).to include(ledger_item_toggle_tag_path(charge))
+            expect(response.body).to include(ERB::Util.html_escape(ledger_item_tag_menu_path(charge, create_tag: false)))
             expect(response.body).not_to include("Create tag")
             expect(response.body).not_to include("tags__divider")
           end
@@ -571,11 +571,43 @@ RSpec.describe MyController do
       expect(page.css("nav[aria-label='Pagination']")).to be_empty
     end
 
+    it "shows only the latest 10 charges in the cards page preview" do
+      create(:organizer_position, user:, event:)
+      11.times { |i| create_settled_card_charge(user:, settled_at: (i + 1).days.ago) }
+
+      get :missing_receipts_list, params: { preview: 1 }
+
+      expect(response.parsed_body.css("tr.transaction").size).to eq(10)
+      expect(response.body).to include("Showing 10 of 11")
+
+      get :missing_receipts_list
+
+      expect(response.parsed_body.css("tr.transaction").size).to eq(11)
+      expect(response.body).not_to include("Showing")
+    end
+
     it "renders nothing when no charge is missing a receipt" do
       get :missing_receipts_list
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to be_blank
+    end
+  end
+
+  describe "GET #tasks" do
+    render_views
+
+    it "lists the user's incomplete tasks with their transaction memo and link" do
+      user = sign_in_verified
+      hcb_code = create(:canonical_pending_transaction).local_hcb_code
+      Task::Receiptable::Upload.create!(taskable: hcb_code, assignee: user)
+      Task::Receiptable::Upload.create!(taskable: hcb_code, assignee: user, complete: true)
+
+      get :tasks
+
+      expect(response).to have_http_status(:ok)
+      incomplete = response.parsed_body.css("a[href$='#{hcb_code_path(hcb_code)}']:has(input[type=checkbox]:not([checked]))")
+      expect(incomplete.map { |link| link.at_css(".bold").text }).to eq(["Upload receipt for #{hcb_code.memo}"])
     end
   end
 
