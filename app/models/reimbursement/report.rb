@@ -380,7 +380,7 @@ module Reimbursement
     def team_review_required?
       return false if event.nil?
 
-      user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
+      user.admin? || !Authz.for(user).allowed_to?(:review_report?, self) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
     end
 
     def reviewer_selectable?

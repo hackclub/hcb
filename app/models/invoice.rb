@@ -219,7 +219,7 @@ class Invoice < ApplicationRecord
   # definition order, and the notification email links to the ledger item, so
   # it has to exist before the mail job is enqueued.
   after_create_commit -> {
-    unless OrganizerPosition.role_at_least?(creator, event, :manager)
+    unless Authz.for(creator).allowed_to?(:send_without_notifying_managers?, self)
       InvoiceMailer.with(invoice: self).notify_organizers_sent.deliver_later
     end
   }
