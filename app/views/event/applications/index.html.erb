@@ -3,7 +3,9 @@
 <h1 class="border-0 m-0 p-0 text-4xl">My <span class="text-primary">applications</span></h1>
 <% if @applications.any? %>
   <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
-    <%= render partial: "event/applications/application_card", collection: @applications, as: :application %>
+    <% @applications.each do |application| %>
+      <%= render partial: "event/applications/application_card", locals: { application: } %>
+    <% end %>
   </div>
 <% else %>
   <p class="muted">Start a new application to apply for fiscal sponsorship. Your drafts will appear here.</p>
