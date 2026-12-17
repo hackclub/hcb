@@ -90,7 +90,7 @@ module Api
 
             tags.each do |tag|
               authorize! tag, to: :toggle_tag?
-              raise Pundit::NotAuthorizedError unless policy(ledger_item).toggle_tag?(tag)
+              raise Authz::Forbidden unless policy_for(record: ledger_item).toggle_tag?(tag)
             end
 
             ledger_item.tags = tags

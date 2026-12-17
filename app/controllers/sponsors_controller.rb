@@ -95,8 +95,7 @@ class SponsorsController < ApplicationController
 
   # Only allow a trusted parameter "white list" through.
   def sponsor_params
-    # see pundit readme for details on permitted_attributes
-    params.require(:sponsor).permit(policy(Sponsor).permitted_attributes)
+    params.require(:sponsor).permit(policy_for(record: Sponsor).permitted_attributes)
   end
 
 end
