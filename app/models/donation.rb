@@ -44,11 +44,13 @@
 #
 # Indexes
 #
-#  index_donations_on_event_id               (event_id)
-#  index_donations_on_fee_reimbursement_id   (fee_reimbursement_id)
-#  index_donations_on_payout_id              (payout_id)
-#  index_donations_on_recurring_donation_id  (recurring_donation_id)
-#  index_donations_on_updated_at             (updated_at)
+#  index_donations_on_event_id                  (event_id)
+#  index_donations_on_fee_reimbursement_id      (fee_reimbursement_id)
+#  index_donations_on_payout_id                 (payout_id)
+#  index_donations_on_recurring_donation_id     (recurring_donation_id)
+#  index_donations_on_stripe_payment_intent_id  (stripe_payment_intent_id)
+#  index_donations_on_updated_at                (updated_at)
+#  index_donations_on_url_hash                  (url_hash)
 #
 # Foreign Keys
 #

@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
 class MyController < ApplicationController
-  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed] # do not force pundit
+  skip_verify_authorized only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed]
   skip_before_action :signed_in_user, only: [:cards, :reimbursements]
   before_action :signed_in_or_unverified_user, only: [:cards, :reimbursements]
   before_action :set_reimbursement_reports, only: [:reimbursements, :reimbursements_section, :reimbursements_icon]
 
   def activities
     @before = params[:before] || Time.now
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    # The admin homepage's "See all" passes `scope=everyone` to show everyone's
+    # activity without changing the saved preference.
+    @activities_scope = "everyone" if auditor_signed_in? && params[:scope] == "everyone"
+    if viewing_all_activities? || @activities_scope == "everyone"
       @activities = PublicActivity::Activity.all.before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
       @activities = PublicActivity::Activity.for_user(current_user).before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
@@ -211,9 +214,9 @@ class MyController < ApplicationController
   end
 
   def feed
-    @event_follows = current_user.event_follows
-    @all_announcements = Announcement.published.where(event: @event_follows.map(&:event)).order(published_at: :desc, created_at: :desc)
-    @announcements = @all_announcements.page(params[:page]).per(10)
+    @event_follows = current_user.event_follows.includes(event: { logo_attachment: :blob })
+    @all_announcements = Announcement.published.where(event_id: @event_follows.select(:event_id)).order(published_at: :desc, created_at: :desc)
+    @announcements = @all_announcements.includes(:event, author: { profile_picture_attachment: :blob }).page(params[:page]).per(10)
   end
 
   private
