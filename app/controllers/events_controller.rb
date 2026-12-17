@@ -940,6 +940,7 @@ class EventsController < ApplicationController
     end
 
     @transfers = Kaminari.paginate_array(all_transfers.flatten.sort_by { |o| o.created_at }.reverse!).page(params[:page]).per(safe_per(100))
+    preload_transfer_rows(@transfers.to_a)
 
     @filter_options = transfer_filter_options
     helpers.validate_filter_options(@filter_options, params)
@@ -1828,6 +1829,10 @@ class EventsController < ApplicationController
     else
       relation.public_search_recipient(params[:q])
     end
+  end
+
+  def preload_transfer_rows(records)
+    ActiveRecord::Associations::Preloader.new(records:, associations: { ledger_item: { primary_ledger: :event } }).call
   end
 
   def wire_cents_by_state(wires)
