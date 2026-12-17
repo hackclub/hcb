@@ -6,7 +6,7 @@ class InvoicePolicy < ApplicationPolicy
   def index?
     return true if staff?(:read)
 
-    event_ids = record.map(&:sponsor).map(&:event).pluck(:id)
+    event_ids = record.includes(:sponsor).filter_map { |r| r.sponsor&.event_id }
     same_event = event_ids.uniq.size == 1 # a sanity check that all the invoices are on one org
     event = ::Event.find(event_ids.first)
     return false unless event.plan.invoices_enabled?
