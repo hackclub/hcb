@@ -4,17 +4,46 @@
 <% repaid = ledger_item.amount_cents.negative? %>
 <% event = ledger_item.primary_ledger.event %>
 <% splittable = !repaid && Repayment.splittable?(ledger_item, current_user) %>
-<%= modal repaid ? "Which transaction repaid this?" : (splittable ? "Which expenses did this repay?" : "Which expense did this repay?"), id: "mark_repayment_#{ledger_item.hashid}", size: :wide, data: (splittable ? { controller: "repayment-selection transaction-selection", transaction_selection_transactions_value: [], repayment_selection_amount: ledger_item.amount_cents.abs } : {}) do %>
+<% amount = ledger_item.amount.abs.format %>
+<% if splittable %>
+  <% title = "Which expenses did this repay?" %>
+  <% selection = {
+       controller: "repayment-selection transaction-selection",
+       action: "transaction-selection:change->repayment-selection#selectionChanged",
+       repayment_selection_cents_value: ledger_item.amount_cents,
+       repayment_selection_recipient_value: event.name,
+       repayment_selection_sender_value: ledger_item.linked_object.source_event.name
+     } %>
+<% else %>
+  <% title = repaid ? "Which transaction repaid this?" : "Which expense did this repay?" %>
+<% end %>
+
+<%= modal title, id: "mark_repayment_#{ledger_item.hashid}", size: :wide, data: selection do %>
   <p class="muted mt-0">
     <% if repaid %>
       Pick the money that came in to pay this expense back. Only settled transactions of up to <%= render_money(ledger_item.unrepaid_cents) %>, what's left to repay, are shown.
+    <% elsif splittable %>
+      Pick one or more settled <%= event.name %> expenses this <%= amount %> transfer paid back.
+      One expense needs at least <%= amount %> left to repay.
+      Several must add up to exactly <%= amount %> left to repay; HCB will reverse this transfer and request one repayment transfer for each.
     <% else %>
-      <% if splittable %>Pick one or more settled <%= event.name %> expenses this <%= ledger_item.amount.abs.format %> transfer paid back. One expense needs at least <%= ledger_item.amount.abs.format %> left to repay. Several must add up to exactly <%= ledger_item.amount.abs.format %> left to repay; HCB will reverse this transfer and request one repayment transfer for each.<% else %>Pick the <%= event.name %> expense this money paid back. Only settled expenses with at least <%= ledger_item.amount.abs.format %> left to repay are shown.<% end %>
+      Pick the <%= event.name %> expense this money paid back. Only settled expenses with at least <%= amount %> left to repay are shown.
     <% end %>
   </p>
 
   <%= turbo_frame_tag "repayment_candidates", src: candidates_ledger_item_repayment_path(ledger_item), loading: :lazy do %>
     <%= render "application/loading_container", klass: "py-8" %>
   <% end %>
-  <% if splittable %><%= render "ledger/repayments/selection" %><%= form_with url: ledger_item_repayment_path(ledger_item), method: :post, data: { repayment_selection_target: "form", turbo_frame: "_top" } do %><div class="flex justify-end mt-4"><%= submit_tag "Select expenses", class: "btn", disabled: true, data: { repayment_selection_target: "submit" } %></div><% end %><% end %>
+
+  <% if splittable %>
+    <%= render "disbursements/selection", heading: "Selected expenses", separate_summary: true %>
+
+    <footer class="flex flex-col sm:flex-row sm:items-center gap-3">
+      <strong class="flex-1 text-balance" tabindex="-1" aria-live="polite" data-transaction-selection-target="summary" data-repayment-selection-target="summary"></strong>
+      <%= form_with url: ledger_item_repayment_path(ledger_item), data: { repayment_selection_target: "form", turbo_frame: "_top", turbo_confirm_danger: true } do %>
+        <div data-repayment-selection-target="ids"></div>
+        <%= submit_tag "Select expenses", class: "btn w-full", disabled: true, data: { repayment_selection_target: "submit", disable_with: false } %>
+      <% end %>
+    </footer>
+  <% end %>
 <% end %>

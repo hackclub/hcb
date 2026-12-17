@@ -1,16 +1,55 @@
 import { Controller } from '@hotwired/stimulus'
+import { USDollar } from '../common/money'
 
 export default class extends Controller {
-  static targets = ['summary', 'submit', 'form']
-  changed() {
-    const checks = [...this.element.querySelectorAll('input[type=checkbox]:checked')]
-    const total = checks.reduce((sum, c) => sum + Math.round(Number(c.dataset.transactionSelectionAmountParam) * 100), 0)
-    const transfer = Number(this.element.dataset.repaymentSelectionAmount || 0)
-    const fits = checks.length === 1 ? total >= transfer : total === transfer
-    this.submitTarget.disabled = !checks.length || !fits
-    this.submitTarget.value = checks.length === 1 && fits ? 'Link to expense' : checks.length > 1 && fits ? `Reverse and request ${checks.length} repayments` : 'Select expenses'
-    this.summaryTarget.textContent = `${checks.length} selected · $${(total / 100).toFixed(2)}${fits ? ' · Matches transfer' : ` of $${(transfer / 100).toFixed(2)} · Pick more expenses to reach transfer amount`}`
-    this.formTarget.querySelectorAll('input[name="other_ledger_item_ids[]"]').forEach(e => e.remove())
-    checks.forEach(c => { const i = document.createElement('input'); i.type='hidden'; i.name='other_ledger_item_ids[]'; i.value=c.value; this.formTarget.append(i) })
+  static targets = ['summary', 'submit', 'form', 'ids']
+  static values = { cents: Number, recipient: String, sender: String }
+
+  selectionChanged(event) {
+    event.preventDefault()
+    const { transactions, cents } = event.detail
+    const count = transactions.length
+    const amount = USDollar.format(this.centsValue / 100)
+    const total = USDollar.format(cents / 100)
+    const link = count === 1 && cents >= this.centsValue
+    const split = count > 1 && cents === this.centsValue
+
+    let summary
+    if (!count) {
+      summary = `Pick one expense (at least ${amount}) or several totaling ${amount}`
+    } else if (link) {
+      summary = `${total} left to repay · Ready to link to this ${amount} transfer`
+    } else {
+      let hint = 'Matches transfer'
+      if (cents < this.centsValue)
+        hint = `Pick more expenses to reach ${amount}`
+      if (cents > this.centsValue) hint = `Remove expenses to match ${amount}`
+      summary = `${total} of ${amount} · ${hint}`
+    }
+    this.summaryTarget.textContent = `${count} selected · ${summary}`
+    this.submitTarget.disabled = !link && !split
+    this.submitTarget.value = link
+      ? 'Link to expense'
+      : split
+        ? `Reverse and request ${count} repayments`
+        : 'Select expenses'
+
+    if (link) {
+      this.formTarget.dataset.turboConfirm = transactions[0].confirm
+    } else if (split) {
+      this.formTarget.dataset.turboConfirm = `Replace this ${amount} transfer with ${count} repayments? HCB will request a ${amount} transfer from ${this.recipientValue} back to ${this.senderValue}, plus ${count} new repayment transfers from ${this.senderValue} to ${this.recipientValue}, one per expense. Each repayment takes its expense's category, there is no fiscal sponsorship fee, and neither organization's balance will change. HCB staff will review these transfers together and approve or reject them all at once.`
+    } else {
+      delete this.formTarget.dataset.turboConfirm
+    }
+
+    this.idsTarget.replaceChildren(
+      ...transactions.map(({ id }) => {
+        const input = document.createElement('input')
+        input.type = 'hidden'
+        input.name = 'other_ledger_item_ids[]'
+        input.value = id
+        return input
+      })
+    )
   }
 }

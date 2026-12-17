@@ -1,16 +1,24 @@
 <%# The reject-with-a-reason card shared by the admin process screens. %>
-<%# locals: (url:, noun: "transfer") %>
+<%# locals: (url:, noun: "transfer", split_count: nil) %>
 <%= render layout: "admin/review_card", locals: { title: "Reject" } do %>
   <%= form_with(model: false, local: true, url:, method: :post, class: "flex flex-col gap-3.5 overflow-visible", data: { turbo_frame: "_top" }) do |form| %>
     <div class="field">
       <%= form.label :comment, "Reason" %>
       <span class="block text-sm muted leading-snug">Shared with the organizer, so explain why. Markdown supported.</span>
+      <% if split_count %>
+        <span class="block text-sm muted leading-snug">Added to all <%= split_count %> transfers in this set.</span>
+      <% end %>
       <%= form.text_area :comment, rows: 3 %>
     </div>
 
     <div>
-      <%= button_tag "Reject #{noun}", name: nil, class: "btn btn--destroy",
-            data: { turbo_confirm: "Reject this #{noun}? The organizer will see your reason.", turbo_confirm_danger: true } %>
+      <% confirm = if split_count
+                     "Reject all #{split_count} transfers in this repayment split? The original transfer will stay as it is, and the user can try again."
+                   else
+                     "Reject this #{noun}? The organizer will see your reason."
+                   end %>
+      <%= button_tag (split_count ? "Reject all #{split_count} transfers" : "Reject #{noun}"), name: nil, class: "btn btn--destroy",
+            data: { turbo_confirm: confirm, turbo_confirm_danger: true } %>
     </div>
   <% end %>
 <% end %>

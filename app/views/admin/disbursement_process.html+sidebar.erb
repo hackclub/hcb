@@ -13,6 +13,13 @@
     <% end %>
   <% end %>
 
+  <% group = disbursement.review_group.order(:id).to_a %>
+  <% if group.many? %>
+    <div class="lg:col-span-full">
+      <%= render "admin/repayment_split", disbursement:, group: %>
+    </div>
+  <% end %>
+
   <div class="flex flex-col gap-4 min-w-0">
     <%= render layout: "admin/review_card", locals: { title: "Disbursement" } do %>
       <div class="details m0">
@@ -76,7 +83,7 @@
       <% end %>
     <% elsif disbursement.pending? %>
       <% if can_reject %>
-        <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement" %>
+        <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement", split_count: (group.size if group.many?) %>
       <% else %>
         <%= render layout: "admin/review_card" do %>
           <p class="m0 muted">You don't have permission to reject this transfer.</p>
@@ -94,7 +101,7 @@
         <% if can_approve %>
           <div class="flex flex-wrap items-center gap-2">
             <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(disbursement), method: :post, class: "contents", data: { turbo_frame: "_top" }) do %>
-              <%= button_tag "Approve disbursement", name: nil, class: "btn bg-success" %>
+              <%= button_tag (group.many? ? "Approve all #{group.size} transfers" : "Approve disbursement"), name: nil, class: "btn bg-success" %>
             <% end %>
           </div>
         <% else %>
@@ -103,7 +110,7 @@
       <% end %>
 
       <% if can_reject %>
-        <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement" %>
+        <%= render "admin/review_reject", url: disbursement_reject_admin_path(disbursement), noun: "disbursement", split_count: (group.size if group.many?) %>
       <% else %>
         <%= render layout: "admin/review_card" do %>
           <p class="m0 muted">You don't have permission to reject this transfer.</p>

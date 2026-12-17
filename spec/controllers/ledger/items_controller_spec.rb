@@ -22,6 +22,28 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       create_session(member_user, verified: true)
     end
 
+    describe "the repayment menu" do
+      include_context "a splittable transfer"
+
+      it "opens the multi-expense picker from a transfer" do
+        pizza
+
+        get :show, params: { id: incoming_item.hashid }
+
+        expect(response.body).to include("This was a repayment", "Which expenses did this repay?", "Selected expenses")
+        expect(Nokogiri::HTML5(response.body).at_css('input[value="Select expenses"][disabled]')).to be_present
+      end
+
+      it "keeps the expense-side picker single choice" do
+        create(:canonical_transaction, event:, amount_cents: 60_00)
+
+        get :show, params: { id: pizza.hashid }
+
+        expect(response.body).to include("Mark as repaid", "Which transaction repaid this?")
+        expect(response.body).not_to include("Selected expenses")
+      end
+    end
+
     describe "PATCH #rename" do
       it "updates the memo and responds with a turbo stream" do
         patch :rename, params: { item_id: item.hashid, ledger_item: { memo: "New memo" } }

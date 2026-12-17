@@ -193,6 +193,28 @@ RSpec.describe AdminController do
   describe "#disbursement_process" do
     render_views
 
+    context "for a repayment split" do
+      include_context "a splittable transfer"
+
+      let(:event) { create(:event) }
+      let(:user) { create(:organizer_position, event:, role: :member).user }
+      let(:admin) { create(:user, :make_admin) }
+
+      [true, false].each do |sidebar|
+        it "explains joint review and labels both actions with sidebar=#{sidebar}" do
+          Flipper.enable(Admin::SidebarLayout::FLAG, admin) if sidebar
+          create_session(admin, verified: true)
+
+          get :disbursement_process, params: { id: split.second.id }
+
+          expect(response.body).to include("Part of a repayment split set", disbursement_process_admin_path(original))
+          expect(response.body).to include("Reversing:", "Repayment:", "(this transfer)", "all 3 transfers in the set together")
+          expect(response.body).to include("Approve all 3 transfers", "Reject all 3 transfers", "Added to all 3 transfers in this set.")
+          expect(response.body).to include("Reject all 3 transfers in this repayment split?")
+        end
+      end
+    end
+
     it "renders mission statements for the source and destination events" do
       admin = create(:user, :make_admin)
       source_event = create(:event, description: "Source mission statement")
@@ -204,6 +226,7 @@ RSpec.describe AdminController do
       get :disbursement_process, params: { id: disbursement.id }
 
       expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Part of a repayment split set", "Approve all", "Reject all")
       expect(response.body).to include("Source mission statement")
       expect(response.body).to include("Destination mission statement")
       expect(response.body).to include("Approval history")

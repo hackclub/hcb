@@ -138,49 +138,50 @@
 
 <h3>Instructions</h3>
 
+<% group = @disbursement.review_group.order(:id).to_a %>
+<% if group.many? %>
+  <%= render "admin/repayment_split", disbursement: @disbursement, group: %>
+<% end %>
+
 <% if @disbursement.rejected? %>
   <p>Nothing more to do here. ✨</p>
-<% elsif @disbursement.pending? %>
-  <% if allowed_to?(:reject?, @disbursement) %>
-    <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
-      <div class="field">
-        <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-        <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
-      </div>
-      <%= form.submit "Reject disbursement",
-        class: "admin-bg-orange",
-        data: { turbo_confirm: "Are you sure you want to reject this disbursement?", turbo_confirm_danger: true } %>
-    <% end %>
-  <% else %>
-    <p class="muted">You don't have permission to reject this disbursement.</p>
-  <% end %>
 <% else %>
-  <p>This is a human review check.</p>
+  <% unless @disbursement.pending? %>
+    <p>This is a human review check.</p>
 
-  <% if @disbursement.scheduled_on.present? %>
-    <br>
-    <small>When approved, this disbursement will automatically send on <%= @disbursement.scheduled_on.strftime("%Y-%m-%d") %>.</small>
-  <% end %>
+    <% if @disbursement.scheduled_on.present? %>
+      <br>
+      <small>When approved, this disbursement will automatically send on <%= @disbursement.scheduled_on.strftime("%Y-%m-%d") %>.</small>
+    <% end %>
 
-  <% if allowed_to?(:approve?, @disbursement) %>
-    <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(@disbursement), method: :post) do |form| %>
-      <%= form.submit "Approve disbursement" %>
+    <% if allowed_to?(:approve?, @disbursement) %>
+      <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(@disbursement), method: :post) do |form| %>
+        <%= form.submit(group.many? ? "Approve all #{group.size} transfers" : "Approve disbursement") %>
+      <% end %>
     <% end %>
   <% end %>
 
   <% if allowed_to?(:reject?, @disbursement) %>
-    <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
-      <div class="field">
-        <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
-        <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
-      </div>
-      <%= form.submit "Reject disbursement",
-        class: "admin-bg-orange",
-        data: { turbo_confirm: "Are you sure you want to reject this disbursement?", turbo_confirm_danger: true } %>
+    <% if group.many? %>
+      <%= render "admin/review_reject", url: disbursement_reject_admin_path(@disbursement), split_count: group.size %>
+    <% else %>
+      <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
+        <div class="field">
+          <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
+          <%= form.text_area :comment, style: "width: 400px;", placeholder: "(Markdown supported)" %>
+        </div>
+        <%= form.submit "Reject disbursement",
+          class: "admin-bg-orange",
+          data: { turbo_confirm: "Are you sure you want to reject this disbursement?", turbo_confirm_danger: true } %>
+      <% end %>
     <% end %>
   <% end %>
 
-  <% if !allowed_to?(:approve?, @disbursement) || !allowed_to?(:reject?, @disbursement) %>
+  <% if @disbursement.pending? %>
+    <% unless allowed_to?(:reject?, @disbursement) %>
+      <p class="muted">You don't have permission to reject this disbursement.</p>
+    <% end %>
+  <% elsif !allowed_to?(:approve?, @disbursement) || !allowed_to?(:reject?, @disbursement) %>
     <p class="muted">You don't have permission to approve or reject this disbursement.</p>
   <% end %>
 <% end %>

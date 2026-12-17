@@ -33,11 +33,12 @@ export default class extends Controller {
       transactionSelectionMemoParam: memo,
       transactionSelectionDateParam: date,
       transactionSelectionAmountParam: amount,
+      transactionSelectionConfirmParam: confirm,
     } = target.dataset
     const transactions = this.transactionsValue.filter(
       transaction => transaction.id !== id
     )
-    if (target.checked) transactions.push({ id, memo, date, amount })
+    if (target.checked) transactions.push({ id, memo, date, amount, confirm })
     this.transactionsValue = transactions
     this.refresh()
   }
@@ -71,7 +72,6 @@ export default class extends Controller {
       (sum, transaction) => sum + Math.round(Number(transaction.amount) * 100),
       0
     )
-    this.summaryTarget.textContent = `${transactions.length} selected · ${USDollar.format(cents / 100)}`
     this.reviewTarget.hidden = transactions.length === 0
     this.listTarget.replaceChildren(
       ...transactions.map(transaction => {
@@ -87,6 +87,10 @@ export default class extends Controller {
         return row
       })
     )
-    this.dispatch('change', { detail: transactions })
+    // A picker can supply its own summary, including whether the selection fits.
+    const event = this.dispatch('change', { detail: { transactions, cents } })
+    if (!event.defaultPrevented) {
+      this.summaryTarget.textContent = `${transactions.length} selected · ${USDollar.format(cents / 100)}`
+    }
   }
 }

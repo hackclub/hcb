@@ -1,13 +1,21 @@
-<div class="card mt-4 p-3">
+<%# locals: (heading: "Selected transactions", separate_summary: false) %>
+
+<%= tag.div class: "card mt-4 p-3", hidden: separate_summary, data: { transaction_selection_target: ("review" if separate_summary) } do %>
   <div class="flex flex-wrap items-center gap-2">
-    <strong class="flex-1" tabindex="-1" aria-live="polite" data-transaction-selection-target="summary"></strong>
+    <% if separate_summary %>
+      <h3 class="text-base flex-1 m-0"><%= heading %></h3>
+    <% else %>
+      <strong class="flex-1" tabindex="-1" aria-live="polite" data-transaction-selection-target="summary"></strong>
+    <% end %>
     <button type="button" class="btn btn-small" data-action="transaction-selection#clear">Clear selection</button>
   </div>
-  <div data-transaction-selection-target="review" hidden>
-    <h3 class="text-base mt-3 mb-2">Selected transactions</h3>
-    <ul class="list-none p-0 m-0 max-h-48 overflow-y-auto" aria-label="Selected transactions" data-transaction-selection-target="list"></ul>
-  </div>
-</div>
+  <%= tag.div hidden: !separate_summary, data: { transaction_selection_target: ("review" unless separate_summary) } do %>
+    <% unless separate_summary %>
+      <h3 class="text-base mt-3 mb-2"><%= heading %></h3>
+    <% end %>
+    <ul class="list-none p-0 m-0 <%= separate_summary ? "max-h-80 sm:max-h-48" : "max-h-48" %> overflow-y-auto" aria-label="<%= heading %>" data-transaction-selection-target="list"></ul>
+  <% end %>
+<% end %>
 
 <template data-transaction-selection-target="template">
   <li class="flex items-center gap-2 py-2 border-t border-slate/10">

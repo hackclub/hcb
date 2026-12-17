@@ -18,6 +18,32 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
     describe "GET #candidates" do
       render_views
 
+      context "for a splittable transfer" do
+        include_context "a splittable transfer"
+
+        it "offers smaller expenses as labelled checkboxes, including the remaining amount for a partly repaid expense" do
+          deposit = create(:canonical_transaction, event:, amount_cents: 10_00)
+          RepaymentService::Mark.new(ledger_item: deposit.ledger_item.reload, other_ledger_item_hashid: pizza.hashid, created_by: user).run
+          tape
+
+          get :candidates, params: { item_id: incoming_item.hashid }
+
+          page = Nokogiri::HTML5(response.body)
+          expect(page.css('input[type="checkbox"]').pluck("value")).to match_array([pizza.hashid, tape.hashid])
+          box = page.at_css("input[value='#{pizza.hashid}']")
+          expect(box["aria-label"]).to include("Select #{pizza.memo}, $50.00 left to repay on")
+          expect(box["data-transaction-selection-amount-param"]).to eq("50.00")
+          expect(page.text).to include("$50.00 left to repay")
+          expect(page.text).not_to include("Choose")
+        end
+
+        it "shows the expense empty state" do
+          get :candidates, params: { item_id: incoming_item.hashid }
+
+          expect(response.body).to include("No matching expenses")
+        end
+      end
+
       it "lists unused income of up to the expense's amount for an expense" do
         income
         smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
@@ -37,6 +63,8 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
         get :candidates, params: { item_id: income.ledger_item.hashid }
 
         expect(response.body).to include(%(value="#{expense.ledger_item.hashid}"))
+        expect(response.body).to include(">Choose</button>")
+        expect(response.body).not_to include("transaction-selection")
       end
 
       it "renders each candidate as a ledger row with a Choose button" do

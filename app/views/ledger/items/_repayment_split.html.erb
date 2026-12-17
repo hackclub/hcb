@@ -1,0 +1,36 @@
+<%# locals: (ledger_item:, transfer:, group:) %>
+
+<% reversal = group.find(&:transfer_type_transfer?) %>
+<% return unless reversal %>
+<% repayments = group.select(&:transfer_type_repayment?) %>
+<% original = transfer.repayment_split_of || transfer %>
+<%# Stay on the ledger being viewed. The reversal runs in the opposite direction. %>
+<% transfers = [original, *group] %>
+<% items = ledger_item.primary_ledger.items
+                      .where(linked_object_type: ["Disbursement::Incoming", "Disbursement::Outgoing"], linked_object_id: transfers.map(&:id))
+                      .index_by(&:linked_object_id) %>
+<% links = transfers.index_with do |related|
+     item = items[related.id]
+     if item && allowed_to?(:show?, item)
+       link_to related.name, ledger_item_path(item), target: "_top"
+     else
+       "A transaction in #{ledger_item.primary_ledger.event.name}"
+     end
+   end %>
+<% names = safe_join(repayments.map { |repayment| links.fetch(repayment) }, ", ") %>
+
+<p>
+  <% if transfer == reversal %>
+    <strong>Reverses</strong>
+    <span><%= links.fetch(original) %> (split into <%= repayments.size %> repayments: <%= names %>)</span>
+  <% elsif transfer != original %>
+    <strong>Replaces</strong>
+    <span><%= links.fetch(original) %> (part of <%= repayments.size %> repayments, reversed by <%= links.fetch(reversal) %>)</span>
+  <% elsif reversal.reviewing? %>
+    <strong>Repayment split</strong>
+    <span>In review: <%= links.fetch(reversal) %> and <%= repayments.size %> repayments (<%= names %>)</span>
+  <% else %>
+    <strong>Replaced by</strong>
+    <span><%= repayments.size %> repayments (<%= names %>), reversed by <%= links.fetch(reversal) %></span>
+  <% end %>
+</p>

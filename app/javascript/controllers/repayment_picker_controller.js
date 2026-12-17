@@ -25,7 +25,7 @@ export default class extends Controller {
   }
 
   selectionChanged({ detail }) {
-    this.dispatch('select', { detail })
+    this.dispatch('select', { detail: detail.transactions })
   }
 
   done() {

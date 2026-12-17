@@ -1,0 +1,21 @@
+<%# locals: (disbursement:, group:) %>
+
+<% original = disbursement.repayment_split_of %>
+<%= render layout: "admin/review_card", locals: { title: "Repayment split" } do %>
+  <p class="m-0">
+    Part of a repayment split set created via "This was a repayment" on <%= link_to original.name, disbursement_process_admin_path(original), target: "_top" %>.
+  </p>
+  <ul class="list-none p-0 m-0 flex flex-col gap-2">
+    <% group.each do |transfer| %>
+      <li class="break-words">
+        <strong><%= transfer.transfer_type_transfer? ? "Reversing" : "Repayment" %>:</strong>
+        <%= link_to transfer.name, disbursement_process_admin_path(transfer), target: "_top" %>
+        (<%= render_money(transfer.amount) %>, <%= transfer.state_text %>)
+        <% if transfer == disbursement %>
+          <strong>(this transfer)</strong>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <p class="m-0 bold">Approving or rejecting this transfer approves or rejects all <%= group.size %> transfers in the set together.</p>
+<% end %>

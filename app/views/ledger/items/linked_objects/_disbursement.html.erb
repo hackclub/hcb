@@ -147,7 +147,11 @@
     <% end %>
 
     <p class="my0 italic">
-      HCB transfers are immediately reflected in your account balance.
+      <% if disbursement.reviewing? && disbursement.repayment_split_of_id && disbursement.disbursement.transfer_type_transfer? %>
+        Part of a repayment split awaiting HCB staff review. Neither organization's balance will change once approved.
+      <% else %>
+        HCB transfers are immediately reflected in your account balance.
+      <% end %>
     </p>
   </section>
 </article>

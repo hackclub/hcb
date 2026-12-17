@@ -14,6 +14,58 @@ RSpec.describe "ledger/items/_repayments" do
     end
   end
 
+  context "when a transfer repaid multiple expenses" do
+    include_context "a splittable transfer"
+
+    let(:user) { create(:organizer_position, event:, role: :member).user }
+    let(:reversal) { split.first }
+    let(:repayment) { split.second }
+
+    before { split }
+
+    it "links the active set on the original while in review" do
+      create(:disbursement, :rejected, repayment_split_of: original, name: "Old attempt")
+
+      render partial: "ledger/items/repayments", locals: { ledger_item: incoming_item }
+
+      expect(rendered).to include("Repayment split", "In review:", "and 2 repayments")
+      expect(rendered).to include(ledger_item_path(reversal.outgoing_disbursement.ledger_item))
+      expect(rendered).to include(ledger_item_path(repayment.incoming_disbursement.ledger_item))
+      expect(rendered).not_to include("Old attempt", "Replaced by")
+    end
+
+    it "lists the approved replacements and reversal on the original" do
+      original.repayment_split_transfers.update_all(aasm_state: "pending")
+
+      render partial: "ledger/items/repayments", locals: { ledger_item: incoming_item }
+
+      expect(rendered).to include("Replaced by", "2 repayments", "reversed by", reversal.name, repayment.name)
+    end
+
+    it "links the original and repayments from the reversal" do
+      render partial: "ledger/items/repayments", locals: { ledger_item: reversal.outgoing_disbursement.ledger_item }
+
+      expect(rendered).to include("Reverses", "split into 2 repayments", ledger_item_path(incoming_item), repayment.name)
+    end
+
+    it "shows what a repayment replaces alongside what it repays" do
+      render partial: "ledger/items/repayments", locals: { ledger_item: repayment.incoming_disbursement.ledger_item }
+
+      expect(rendered).to include("Replaces", ledger_item_path(incoming_item), "part of 2 repayments", reversal.name, "Repays", ledger_item_path(pizza))
+    end
+
+    it "hides transfer names and links without permission" do
+      without_partial_double_verification do
+        allow(view).to receive(:allowed_to?).with(:show?, anything).and_return(false)
+      end
+
+      render partial: "ledger/items/repayments", locals: { ledger_item: incoming_item }
+
+      expect(rendered).to include("A transaction in #{event.name}")
+      expect(rendered).not_to include("href=", reversal.name, repayment.name)
+    end
+  end
+
   context "when the repayment was marked between two transactions on the ledger" do
     before do
       RepaymentService::Mark.new(ledger_item: income.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: create(:organizer_position, event:, role: :member).user).run

@@ -15,17 +15,35 @@
 <% confirm += " #{transfer ? "Both sides of the transfer from #{transfer.source_event.name}" : "The money in"} will be #{category ? "categorized as #{category.label}" : "left without a category"}, like the expense." %>
 <% confirm += " This can't be undone." %>
 
-<%# The ledger's own row, so the picker reads like the ledger it was opened from; the block adds the Choose column. Rows here are picked, not worked on, so none takes dropped receipts. %>
-<%= render layout: "ledger/item", locals: { item: candidate, show_author: false, receipt_drop: false } do %>
-  <% if splittable %>
-    <td><input type="checkbox" name="other_ledger_item_ids[]" value="<%= candidate.hashid %>" data-transaction-selection-target="checkbox" data-action="change->transaction-selection#toggle change->repayment-selection#changed" data-transaction-selection-id-param="<%= candidate.hashid %>" data-transaction-selection-memo-param="<%= candidate.memo %>" data-transaction-selection-date-param="<%= date %>" data-transaction-selection-amount-param="<%= format('%.2f', unrepaid_cents.fetch(candidate.id) / 100.0) %>" aria-label="Select <%= candidate.memo %>, <%= render_money(unrepaid_cents.fetch(candidate.id)) %> left to repay on <%= date %>"></td>
-  <% else %>
+<% if splittable %>
+  <% cents = unrepaid_cents.fetch(candidate.id) %>
+  <% remaining = "#{render_money(cents)} left to repay" %>
+  <% hint = remaining if cents < -candidate.amount_cents %>
+<% end %>
+
+<%# Keep the ledger's row, but don't take dropped receipts in a picker. %>
+<%= render layout: "ledger/item", locals: { item: candidate, show_author: false, receipt_drop: false, selectable: splittable, amount_hint: hint } do %>
   <td class="text-right">
-    <%= button_to "Choose",
-                  ledger_item_repayment_path(ledger_item),
-                  params: { other_ledger_item_id: candidate.hashid },
-                  class: "btn btn-small",
-                  aria: { label: "Choose #{candidate.memo}, #{candidate.amount.abs.format} on #{date}" },
-                  form: { data: { turbo_frame: "_top", turbo_confirm: confirm, turbo_confirm_danger: true } } %>
-  </td><% end %>
+    <% if splittable %>
+      <%= check_box_tag "other_ledger_item_ids[]", candidate.hashid, false,
+                        id: nil,
+                        aria: { label: "Select #{candidate.memo}, #{remaining} on #{date}" },
+                        data: {
+                          transaction_selection_target: "checkbox",
+                          action: "change->transaction-selection#toggle",
+                          transaction_selection_id_param: candidate.hashid,
+                          transaction_selection_memo_param: candidate.memo,
+                          transaction_selection_date_param: date,
+                          transaction_selection_amount_param: format("%.2f", cents / 100.0),
+                          transaction_selection_confirm_param: confirm
+                        } %>
+    <% else %>
+      <%= button_to "Choose",
+                    ledger_item_repayment_path(ledger_item),
+                    params: { other_ledger_item_id: candidate.hashid },
+                    class: "btn btn-small",
+                    aria: { label: "Choose #{candidate.memo}, #{candidate.amount.abs.format} on #{date}" },
+                    form: { data: { turbo_frame: "_top", turbo_confirm: confirm, turbo_confirm_danger: true } } %>
+    <% end %>
+  </td>
 <% end %>
