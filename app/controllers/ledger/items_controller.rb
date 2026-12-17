@@ -111,7 +111,7 @@ class Ledger
       @event = tag.event
 
       authorize! tag
-      raise Pundit::NotAuthorizedError unless policy(@item).toggle_tag?(tag)
+      raise Authz::Forbidden unless policy_for(record: @item).toggle_tag?(tag)
 
       removed = false
       if @item.tags.exists?(tag.id)

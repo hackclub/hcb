@@ -2,9 +2,8 @@
 
 require "rails_helper"
 
-# permitted_attributes lives on the Pundit facade, copied by hand: the
-# equivalence spec checks it exists, not what it answers.
-RSpec.describe SponsorPolicy, type: :policy do
+# permitted_attributes isn't a rule, so the equivalence spec doesn't ask it.
+RSpec.describe Authz::SponsorPolicy, type: :policy do
   describe "#permitted_attributes" do
     # Only staff may move a contact to another org (event_id). In v4 that
     # needs admin:write, and "pretend not to be admin" is ignored.
@@ -19,7 +18,7 @@ RSpec.describe SponsorPolicy, type: :policy do
 
         AuthzEquivalence::SURFACES.each do |surface, scopes|
           context = scopes ? authz_v4_context(user, scopes:) : user
-          attrs = described_class.new(context, Sponsor).permitted_attributes
+          attrs = described_class.new(Sponsor, **Authz.context_from_pundit(context)).permitted_attributes
 
           expect(attrs.include?(:event_id)).to eq(staff_on.fetch(persona, []).include?(surface)), "#{persona} on #{surface}: #{attrs.inspect}"
           # Goes when PunditLegacy::SponsorPolicy does.

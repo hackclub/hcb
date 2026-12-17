@@ -21,7 +21,7 @@ class TagsController < ApplicationController
 
     if params[:ledger_item_id].present?
       ledger_item = Ledger::Item.find_by_hashid!(params[:ledger_item_id])
-      raise Pundit::NotAuthorizedError unless policy(ledger_item).toggle_tag?(tag)
+      raise Authz::Forbidden unless policy_for(record: ledger_item).toggle_tag?(tag)
 
       suppress(ActiveRecord::RecordNotUnique) do
         ledger_item.tags << tag
