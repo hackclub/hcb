@@ -2,10 +2,44 @@
 
 require "rails_helper"
 
+# What the role helpers and OrganizerPosition.role_at_least? answered before
+# they were deleted, kept as the answers the rules that replaced them give.
+module DeletedRoleHelpers
+  def auditor_signed_in? = signed_in? && current_user&.auditor?
+  def admin_signed_in? = signed_in? && current_user&.admin?
+  def superadmin_signed_in? = signed_in? && current_user&.superadmin? && !current_session&.impersonated?
+
+  # Auditors pass as readers, and admins up to member but not manager.
+  def organizer_signed_in?(event = @event, as: :reader)
+    return true if auditor_signed_in? && as == :reader
+    return true if admin_signed_in? && as == :member
+    return false unless signed_in? && event.present?
+
+    required = OrganizerPosition.roles.fetch(as.to_s)
+    event.ancestor_organizer_positions.any? do |position|
+      next false unless position.user_id == current_user.id
+      next position.manager? if as.to_s == "member" && position.event_id != event.id
+
+      OrganizerPosition.roles.fetch(position.role) >= required
+    end
+  end
+
+  # Admins pass every role.
+  def role_at_least?(user, event, role)
+    return false unless user.present? && event.present? && role.present?
+    return true if user.admin?
+
+    Authz::Membership.role_at_least?(user, event, role)
+  end
+end
+
 # The rules that replace role helpers in views must answer what the helper
-# answers today, for every kind of viewer.
+# answered, for every kind of viewer.
 RSpec.describe "Rules that replace role helpers", type: :helper do
   include AuthorizationMatrix::Helpers
+  include DeletedRoleHelpers
+
+  before { helper.extend(DeletedRoleHelpers) }
 
   # Records on the org each row is asked about. A transaction's orgs come from
   # its mappings, so the code here is given its one org directly.
@@ -19,7 +53,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   {
     "auditor_or_reader?"                                               => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
     "admin_or_member?"                                                 => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
-    "admin_or_manager?"                                                => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
+    "admin_or_manager?"                                                => [->(event) { role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
     "auditor?"                                                         => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor?) }],
     "admin?"                                                           => [->(_event) { admin_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin?) }],
     "EventPolicy#view_as_team?"                                        => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_as_team?) }],
@@ -102,11 +136,11 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     # A card's last four digits and a grant's fraud check are org data, so
     # auditors see them now too.
     "StripeCardPolicy#view_card_number?"                                => [
-      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :reader) || auditor_signed_in? },
+      ->(event) { role_at_least?(current_user, event, :reader) || auditor_signed_in? },
       ->(event, user) { StripeCardPolicy.new(StripeCard.new(event:), user:).apply(:view_card_number?) }
     ],
     "CardGrant::PreAuthorizationPolicy#view_pre_authorization_details?" => [
-      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :reader) || auditor_signed_in? },
+      ->(event) { role_at_least?(current_user, event, :reader) || auditor_signed_in? },
       ->(event, user) { CardGrant::PreAuthorizationPolicy.new(with_event.call(CardGrant::PreAuthorization.new, event), user:).apply(:view_pre_authorization_details?) }
     ],
     "CardGrantPolicy#view_settings_button?"                             => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { CardGrantPolicy.new(CardGrant.new(event:), user:).apply(:view_settings_button?) }],
@@ -123,7 +157,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "InvoicePolicy#hosted?"                       => [->(event) { organizer_signed_in?(event) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:hosted?) }],
     "InvoicePolicy#refund?"                       => [->(_event) { admin_signed_in? }, ->(_event, user) { InvoicePolicy.new(Invoice.new, user:).apply(:refund?) }],
     "RecurringDonationPolicy#view_donor_popover?" => [->(_event) { current_user&.admin? || false }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:view_donor_popover?) }],
-    "RecurringDonationPolicy#cancel_for_donor?"   => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:cancel_for_donor?) }],
+    "RecurringDonationPolicy#cancel_for_donor?"   => [->(event) { role_at_least?(current_user, event, :manager) }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:cancel_for_donor?) }],
   ).merge(
     "EventPolicy#view_verification_deposits?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_verification_deposits?) }],
     "EventPolicy#export_transaction_details?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:export_transaction_details?) }],
@@ -132,11 +166,11 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       ->(event, user) { CanonicalTransactionPolicy.new(CanonicalTransaction.new.tap { it.association(:event).target = event }, user:).apply(:view_verification_deposits?) }
     ],
     "CanonicalTransactionPolicy#rename_memo?"                => [
-      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :member) },
+      ->(event) { role_at_least?(current_user, event, :member) },
       ->(event, user) { CanonicalTransactionPolicy.new(CanonicalTransaction.new.tap { it.association(:event).target = event }, user:).apply(:rename_memo?) }
     ],
     "CanonicalPendingTransactionPolicy#rename_memo?"         => [
-      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :member) },
+      ->(event) { role_at_least?(current_user, event, :member) },
       ->(event, user) { CanonicalPendingTransactionPolicy.new(CanonicalPendingTransaction.new.tap { it.association(:event).target = event }, user:).apply(:rename_memo?) }
     ],
     "Ledger::ItemPolicy#view_verification_deposits?"         => [
@@ -154,6 +188,15 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     ],
     "HcbCodePolicy#view_admin_only_comments?"                => [->(_event) { auditor_signed_in? }, ->(_event, user) { HcbCodePolicy.new(HcbCode.new, user:).apply(:view_admin_only_comments?) }],
     "EmburseTransactionPolicy#view_receipts?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EmburseTransactionPolicy.new(EmburseTransaction.new(event:), user:).apply(:view_receipts?) }],
+  ).merge(
+    # Models and services that asked OrganizerPosition.role_at_least? about a
+    # transfer's requester, an invoice's creator, a sub-organization's creator
+    # and a repayment's linker.
+    "DisbursementPolicy#front?"                                       => [->(event) { role_at_least?(current_user, event, :manager) }, ->(event, user) { DisbursementPolicy.new(Disbursement.new(destination_event: event), user:).apply(:front?) }],
+    "DisbursementPolicy#request_as_receiving_team?"                   => [->(event) { role_at_least?(current_user, event, :reader) }, ->(event, user) { DisbursementPolicy.new(Disbursement.new(destination_event: event), user:).apply(:request_as_receiving_team?) }],
+    "InvoicePolicy#send_without_notifying_managers?"                  => [->(event) { role_at_least?(current_user, event, :manager) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:send_without_notifying_managers?) }],
+    "EventPolicy#create_sub_organization_without_notifying_managers?" => [->(event) { role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:create_sub_organization_without_notifying_managers?) }],
+    "EventPolicy#link_money_in_as_repayment?"                         => [->(event) { role_at_least?(current_user, event, :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:link_money_in_as_repayment?) }],
   ).each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
@@ -202,7 +245,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       "StripeCardPolicy#open_grant_card_page?"               => [card, ->(_record) { auditor_signed_in? }],
       "StripeCardPolicy#enable_cash_withdrawal?"             => [card, ->(_record) { admin_signed_in? }],
       "EmburseCardPolicy#view_on_emburse?"                   => [emburse_card, ->(record) { record.user == current_user || auditor_signed_in? }],
-      "CardGrant::PreAuthorizationPolicy#organizer_approve?" => [pre_authorization, ->(record) { OrganizerPosition.role_at_least?(current_user, record.event, :manager) }],
+      "CardGrant::PreAuthorizationPolicy#organizer_approve?" => [pre_authorization, ->(record) { role_at_least?(current_user, record.event, :manager) }],
     }.each do |rule, (build_record, helper_answer)|
       describe rule do
         policy_class, rule_name = rule.split("#")
@@ -329,7 +372,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
           it "answers like before for #{persona.to_s.tr("_", " ")} on #{org_name}" do
             event = instance_exec(&build_org)
             user = authz_user(persona, event)
-            old_answer = OrganizerPosition.role_at_least?(user, event, role) && !event.demo_mode? && event.plan.promotions_enabled?
+            old_answer = role_at_least?(user, event, role) && !event.demo_mode? && event.plan.promotions_enabled?
 
             expect(EventPolicy.new(event, user:).apply(rule_name)).to eq(old_answer)
           end
@@ -456,9 +499,9 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       [EventPolicy, :record_as_inviter?, org, ->(record) { organizer_signed_in?(record) }],
       [EventPolicy, :return_to_org_reimbursements?, org, ->(record) { admin_signed_in? || organizer_signed_in?(record) }],
       [EventPolicy, :view_org_nav_on_own_reports?, org, ->(_record) { auditor_signed_in? }],
-      [Reimbursement::ReportPolicy, :review_report?, report, ->(record) { OrganizerPosition.role_at_least?(current_user, record.event, :manager) || admin_signed_in? }],
-      [Reimbursement::ReportPolicy, :review_report?, orgless_report, ->(record) { OrganizerPosition.role_at_least?(current_user, record.event, :manager) || admin_signed_in? }, "with no org"],
-      [Reimbursement::ReportPolicy, :skip_choosing_reviewer?, report, ->(record) { OrganizerPosition.role_at_least?(current_user, record.event, :manager) }],
+      [Reimbursement::ReportPolicy, :review_report?, report, ->(record) { role_at_least?(current_user, record.event, :manager) || admin_signed_in? }],
+      [Reimbursement::ReportPolicy, :review_report?, orgless_report, ->(record) { role_at_least?(current_user, record.event, :manager) || admin_signed_in? }, "with no org"],
+      [Reimbursement::ReportPolicy, :skip_choosing_reviewer?, report, ->(record) { role_at_least?(current_user, record.event, :manager) }],
       [Reimbursement::ReportPolicy, :use_hcb_review_controls?, report, ->(_record) { admin_signed_in? }],
       [Reimbursement::ReportPolicy, :move_to_any_org?, report, ->(_record) { admin_signed_in? }],
       [Reimbursement::ReportPolicy, :move_expenses_to_any_org?, report, ->(_record) { admin_signed_in? }],
@@ -470,8 +513,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       [Reimbursement::ReportPolicy, :payout_methods?, report, ->(_record) { admin_signed_in? }],
       [Reimbursement::ReportPolicy, :destroy?, submitted_report, ->(_record) { current_user&.admin? || false }, "on a submitted report"],
       [Reimbursement::ReportPolicy, :destroy?, requested_report, ->(_record) { current_user&.admin? || false }, "on a report sent to HCB for review"],
-      [Reimbursement::ExpensePolicy, :review_expense?, expense, ->(record) { OrganizerPosition.role_at_least?(current_user, record.report.event, :manager) || admin_signed_in? }],
-      [Reimbursement::ExpensePolicy, :review_expense?, orgless_expense, ->(record) { OrganizerPosition.role_at_least?(current_user, record.report.event, :manager) || admin_signed_in? }, "with no org"],
+      [Reimbursement::ExpensePolicy, :review_expense?, expense, ->(record) { role_at_least?(current_user, record.report.event, :manager) || admin_signed_in? }],
+      [Reimbursement::ExpensePolicy, :review_expense?, orgless_expense, ->(record) { role_at_least?(current_user, record.report.event, :manager) || admin_signed_in? }, "with no org"],
       [Reimbursement::ExpensePolicy, :admin_move?, expense, ->(_record) { admin_signed_in? }],
     ].each do |policy_class, rule, build_record, helper_answer, context|
       describe [policy_class.name, "##{rule}", (" #{context}" if context)].join do
@@ -540,7 +583,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     [
       # Auditors now see Hack Club HQ's totals, money flow and yearly insights,
       # like the rest of an org's data.
-      [EventPolicy, :view_full_history?, org, ->(record) { OrganizerPosition.role_at_least?(current_user, record, :reader) || auditor_signed_in? }],
+      [EventPolicy, :view_full_history?, org, ->(record) { role_at_least?(current_user, record, :reader) || auditor_signed_in? }],
       [EventPolicy, :view_create_announcement_button?, org, ->(record) { organizer_signed_in?(record, as: :member) }],
       [EventPolicy, :view_order_card_button?, org, ->(record) { organizer_signed_in?(record, as: :member) }],
       [EventPolicy, :view_send_invoice_button?, org, ->(record) { organizer_signed_in?(record, as: :member) }],

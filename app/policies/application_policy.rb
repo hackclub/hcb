@@ -88,8 +88,8 @@ class ApplicationPolicy < Authz::Base
     has_role && (api.nil? || api.admin_scope?(access))
   end
 
-  # Admins hold every role, as in OrganizerPosition.role_at_least?, which
-  # also answers false when there's no org, even for admins.
+  # Admins hold every role, but nobody holds one on a record with no org,
+  # not even admins.
   #
   # FOR NOW, while policies convert 1:1 from Pundit. When each policy is
   # reworked, admins come out of role checks (rules ask staff? themselves)

@@ -183,6 +183,14 @@ class EventPolicy < ApplicationPolicy
     admin_or_manager? || (Flipper.enabled?(:member_subevent_creation, record) && member?)
   end
 
+  # The parent's managers are emailed about sub-organizations created by
+  # anyone who isn't one. Asked as the creator, about the parent.
+  alias_rule :create_sub_organization_without_notifying_managers?, to: :admin_or_manager?
+
+  # Marking an expense as repaid by money in on the org's own ledger that
+  # isn't a transfer (Repayment.repaying_ledger_items).
+  alias_rule :link_money_in_as_repayment?, to: :admin_or_member?
+
   def donation_overview? = show? && donation_page?
   def donation_page? = record.approved? && record.plan.donations_enabled? && record.donation_page_enabled?
   # Donor names (anonymous ones too) and emails on the donations page and in
