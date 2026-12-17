@@ -849,6 +849,7 @@ class EventsController < ApplicationController
     end
 
     @transfers = Kaminari.paginate_array(all_transfers.flatten.sort_by { |o| o.created_at }.reverse!).page(params[:page]).per(safe_per(100))
+    preload_transfer_rows(@transfers.reject { |transfer| transfer.is_a?(Payment) })
 
     @filter_options = transfer_filter_options
     helpers.validate_filter_options(@filter_options, params)
