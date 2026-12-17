@@ -1,6 +1,6 @@
 <div class="card pt1 pb1">
   <div class="flex g2 justify-between items-center">
-    <% if organizer_signed_in? %>
+    <% if allowed_to?(:view_email?, organizer_position_invite) %>
       <p class="h4 m0">
         <strong>
           <%= copy_to_clipboard(organizer_position_invite.user.email, tooltip_direction: "e") do %>
@@ -15,7 +15,7 @@
     <% end %>
 
     <div class="flex g1 items-center">
-      <% if admin_signed_in? %>
+      <% if allowed_to?(:manage_contract?, organizer_position_invite) %>
         <% contract = organizer_position_invite.contract %>
         <% if contract&.pending? || contract&.sent? %>
           <div class="flex">
@@ -62,7 +62,7 @@
         <% end %>
       <% end %>
 
-      <% if organizer_signed_in? %>
+      <% if allowed_to?(:view_actions?, organizer_position_invite) %>
         <%= pop_icon_to "email",
                         organizer_position_invite_resend_path(organizer_position_invite.id),
                         size: 24,
