@@ -32,7 +32,7 @@ RSpec.describe CardGrantsController do
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Activate your grant card")
+      expect(response.body).to include("Accept your grant")
       expect(response.body).not_to include("Billing address")
     end
 
@@ -150,7 +150,7 @@ RSpec.describe CardGrantsController do
 
     it "links the grantee to the reimbursement report once converted" do
       card_grant = create(:card_grant, event:)
-      card_grant.update_columns(user_id: card_grant.stripe_card.user.id, status: :canceled)
+      card_grant.update_columns(user_id: card_grant.stripe_card.user.id, status: :converted_to_reimbursement)
       card_grant.stripe_card.update_columns(stripe_status: "canceled")
       create(:reimbursement_report, event:, user: card_grant.user.reload, card_grant:)
       create_session(card_grant.user, verified: true)
@@ -174,7 +174,7 @@ RSpec.describe CardGrantsController do
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("to activate this grant")
+      expect(response.body).to include("to accept this grant")
       expect(response.body).to include("status bg-info")
       expect(response.body).not_to include("Virtual card")
     end
@@ -787,6 +787,178 @@ RSpec.describe CardGrantsController do
       expect(response).to redirect_to(card_grant_path(card_grant))
 
       expect(card_grant.reload.balance).to eq(Money.new(12_34, :usd))
+    end
+  end
+
+  describe "#accept_as_reimbursement" do
+    def setup_grant(*traits, reimbursement_conversions_enabled: true, **overrides)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant_setting, event:, reimbursement_conversions_enabled:)
+      create(
+        :card_grant,
+        :pending_invite,
+        *traits,
+        **{ event:, amount_cents: 10_00 }.merge(overrides)
+      )
+    end
+
+    it "opens a reimbursement report and redirects to it" do
+      card_grant = setup_grant
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+      create_session(card_grant.user, verified: true)
+
+      expect do
+        post(:accept_as_reimbursement, params: { id: card_grant.hashid })
+      end.to change(Reimbursement::Report, :count).by(1)
+
+      report = card_grant.reload.reimbursement_report
+      expect(report).to be_present
+      expect(response).to redirect_to(report)
+      expect(flash[:success]).to eq("Opened a reimbursement report for your grant.")
+    end
+
+    it "redirects idempotently to the existing reimbursement report on retry even after conversion" do
+      card_grant = setup_grant
+      existing = create(:reimbursement_report, event: card_grant.event, user: card_grant.user, card_grant:)
+      card_grant.update_column(:status, CardGrant.statuses[:converted_to_reimbursement])
+      create_session(card_grant.user, verified: true)
+
+      expect do
+        post(:accept_as_reimbursement, params: { id: card_grant.hashid })
+      end.not_to change(Reimbursement::Report, :count)
+
+      expect(response).to redirect_to(existing)
+    end
+
+    it "does not authorize acceptance when reimbursement reports are disabled on the event" do
+      card_grant = setup_grant(reimbursement_conversions_enabled: false)
+      create_session(card_grant.user, verified: true)
+
+      expect do
+        post(:accept_as_reimbursement, params: { id: card_grant.hashid })
+      end.not_to change(Reimbursement::Report, :count)
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    it "does not authorize acceptance once a virtual card has been activated" do
+      # Converting an activated grant is `#convert_to_reimbursement_report`, not this action.
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant_setting, event:)
+      card_grant = create(:card_grant, event:, amount_cents: 10_00)
+      create_session(card_grant.user, verified: true)
+
+      expect do
+        post(:accept_as_reimbursement, params: { id: card_grant.hashid })
+      end.not_to change(Reimbursement::Report, :count)
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    it "does not authorize acceptance while pre-authorization is outstanding" do
+      card_grant = setup_grant(pre_authorization_required: true)
+      expect(card_grant.pre_authorization).to be_draft
+      create_session(card_grant.user, verified: true)
+
+      expect do
+        post(:accept_as_reimbursement, params: { id: card_grant.hashid })
+      end.not_to change(Reimbursement::Report, :count)
+
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+  end
+
+  describe "#show" do
+    def render_show(reimbursement_conversions_enabled: true)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant_setting, event:, reimbursement_conversions_enabled:)
+      card_grant = create(:card_grant, :pending_invite, event:, amount_cents: 10_00, instructions: "Buy **pizza**", purpose: "Pizza")
+      create_session(card_grant.user, verified: true)
+      get(:show, params: { id: card_grant.hashid })
+      expect(response).to have_http_status(:ok)
+      response.parsed_body
+    end
+
+    it "renders the card-only invitation when reimbursement reports are disabled" do
+      body = render_show(reimbursement_conversions_enabled: false)
+      expect(body.css("form[action*='activate']").length).to eq(1)
+      expect(body.css("input[name='terms'][required]").length).to eq(1)
+      expect(body.to_s).not_to include("accept_as_reimbursement")
+    end
+
+    it "renders the radio-card picker with a disabled default CTA when reimbursement reports are enabled" do
+      body = render_show(reimbursement_conversions_enabled: true)
+      form = body.css("form[action*='activate']").sole
+      expect(form.css("input[type='radio'][name='acceptance_method']").map { |r| r["value"] }).to eq(%w[card reimbursement])
+      expect(form.css("input[name='purpose'][required]").length).to eq(1)
+      expect(form.css("input[name='policy'][required]").length).to eq(1)
+      # Card Issuing Terms live in a disabled/hidden fieldset until Virtual card is chosen.
+      terms_fieldset = form.css("fieldset").sole
+      expect(terms_fieldset.get_attribute("hidden")).not_to be_nil
+      expect(terms_fieldset.get_attribute("disabled")).not_to be_nil
+      expect(terms_fieldset.css("input[type='checkbox'][name='terms'][required]").length).to eq(1)
+
+      placeholder = form.css("button[type='button']").sole
+      expect(placeholder.text.strip).to eq("Select an option to continue")
+      expect(placeholder.get_attribute("disabled")).not_to be_nil
+
+      submits = form.css("button[type='submit']")
+      expect(submits.map { |s| s.text.strip }).to eq(["Get a virtual card", "Open a reimbursement"])
+      expect(submits[0].get_attribute("formaction")).to include("/activate")
+      expect(submits[0].get_attribute("disabled")).not_to be_nil
+      expect(submits[1].get_attribute("formaction")).to include("/accept_as_reimbursement")
+      expect(submits[1].get_attribute("disabled")).not_to be_nil
+      expect(submits[1].get_attribute("data-turbo-confirm")).to be_present
+      expect(body.to_s.scan("Buy <strong>pizza</strong>").length).to eq(1)
+    end
+
+    it "renders a converted grant safely even if its reimbursement report was soft-deleted" do
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant_setting, event:)
+      card_grant = create(:card_grant, :pending_invite, event:, amount_cents: 10_00)
+      report = create(:reimbursement_report, event:, user: card_grant.user, card_grant:)
+      card_grant.update_column(:status, CardGrant.statuses[:converted_to_reimbursement])
+      report.destroy!
+      create_session(card_grant.user, verified: true)
+
+      get(:show, params: { id: card_grant.hashid })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("This grant was converted into a reimbursement report")
+      expect(response.body).to include("Converted on")
+      expect(response.body).not_to include("View reimbursement report")
+    end
+  end
+
+  describe "#activate" do
+    it "refuses to activate a card unless the Card Issuing Terms are agreed to" do
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant_setting, event:)
+      card_grant = create(:card_grant, :pending_invite, event:, amount_cents: 10_00)
+      create_session(card_grant.user, verified: true)
+
+      post(:activate, params: { id: card_grant.hashid })
+
+      expect(card_grant.reload.stripe_card).to be_nil
+      expect(flash[:error]).to eq("You must agree to the Card Issuing Terms to activate a virtual card.")
+    end
+  end
+
+  describe "#edit_actions" do
+    it "renders the converted-grant blankslate without calling a removed predicate" do
+      member = create(:user)
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user: member, event:, role: :member)
+      create(:card_grant_setting, event:)
+      card_grant = create(:card_grant, :pending_invite, event:, amount_cents: 10_00)
+      create(:reimbursement_report, event:, user: card_grant.user, card_grant:)
+      card_grant.update_column(:status, CardGrant.statuses[:converted_to_reimbursement])
+      create_session(member, verified: true)
+
+      get(:edit_actions, params: { event_id: event.friendly_id, id: card_grant.hashid })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("converted into a reimbursement report")
     end
   end
 end

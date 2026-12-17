@@ -10,7 +10,12 @@ class CardGrantPolicy < ApplicationPolicy
   def spending? = record.event.is_public? || staff?(:read) || reader?
 
   def edit_purpose? = (staff?(:read) || member?) && record.active?
-  alias_rule :edit_actions?, :edit_usage_restrictions?, :edit_expiration?, :edit_balance?, :edit_topup?, :edit_withdraw?, to: :edit_purpose?
+
+  # Viewable regardless of status so canceled/converted grants can show the
+  # "no further actions" blankslate; each action inside is gated separately.
+  def edit_actions? = staff?(:read) || member?
+
+  alias_rule :edit_usage_restrictions?, :edit_expiration?, :edit_balance?, :edit_topup?, :edit_withdraw?, to: :edit_purpose?
 
   def view_email? = staff?(:read) || member?
 
@@ -18,7 +23,12 @@ class CardGrantPolicy < ApplicationPolicy
   def cancel? = (admin_or_manager? || cardholder?) && record.active?
 
   def convert_to_reimbursement_report?
-    (admin_or_manager? || cardholder?) && record.active? && record.card_grant_setting.reimbursement_conversions_enabled?
+    (admin_or_manager? || (cardholder? && record.stripe_card_id.present?)) && record.active? && record.card_grant_setting.reimbursement_conversions_enabled?
+  end
+
+  def accept_as_reimbursement?
+    (staff?(:write) || (cardholder? && authorized_to_activate?)) &&
+      record.active? && record.stripe_card_id.nil? && record.allows_reimbursement_acceptance?
   end
 
   def disable_pre_authorization? = admin_or_manager? && record.pre_authorization_required?

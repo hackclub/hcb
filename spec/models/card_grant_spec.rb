@@ -16,7 +16,7 @@ RSpec.describe CardGrant, type: :model do
     let!(:returned) { create(:card_grant, event:).tap { |grant| grant.update!(status: :canceled) } }
     let!(:converted) do
       create(:card_grant, event:).tap do |grant|
-        grant.update!(status: :canceled)
+        grant.update!(status: :converted_to_reimbursement)
         create(:reimbursement_report, event:, user: grant.user, card_grant: grant)
       end
     end
@@ -87,6 +87,160 @@ RSpec.describe CardGrant, type: :model do
 
       expect(card_grant).to respond_to(:ledger)
       expect(card_grant.ledger).to be_a(Ledger)
+    end
+  end
+
+  describe "#allows_reimbursement_acceptance?" do
+    before do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+    end
+
+    it "mirrors the event's reimbursement_conversions_enabled setting" do
+      event = create(:event)
+      setting = create(:card_grant_setting, event:, reimbursement_conversions_enabled: false)
+      card_grant = create(:card_grant, event:)
+
+      expect(card_grant.allows_reimbursement_acceptance?).to be(false)
+
+      setting.update!(reimbursement_conversions_enabled: true)
+      expect(card_grant.reload.allows_reimbursement_acceptance?).to be(true)
+    end
+
+    it "defaults to true when no setting exists yet" do
+      event = create(:event)
+      expect(event.card_grant_setting).to be_nil
+
+      card_grant = event.card_grants.build
+
+      expect(card_grant.allows_reimbursement_acceptance?).to be(true)
+    end
+  end
+
+  describe "#create_stripe_card" do
+    it "does not issue a card once the grant is no longer active" do
+      event = create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate)
+      create(:card_grant_setting, event:)
+      card_grant = create(:card_grant, :pending_invite, event:, amount_cents: 10_00)
+      card_grant.convert_to_reimbursement_report!(accepted_by: card_grant.user)
+
+      expect(StripeCardService::Create).not_to receive(:new)
+      card_grant.create_stripe_card("127.0.0.1")
+
+      expect(card_grant.reload.stripe_card).to be_nil
+    end
+  end
+
+  describe "#convert_to_reimbursement_report!" do
+    let(:event) { create(:event, :with_positive_balance, plan_type: Event::Plan::HackClubAffiliate) }
+
+    before { create(:card_grant_setting, event:) }
+
+    def pending_grant(**overrides)
+      create(:card_grant, :pending_invite, event:, amount_cents: 10_00, **overrides)
+    end
+
+    it "transitions into the converted state, returns funds, and opens a report" do
+      grant = pending_grant
+
+      expect { grant.convert_to_reimbursement_report!(accepted_by: grant.user) }
+        .to change(Reimbursement::Report, :count).by(1)
+
+      expect(grant.reload).to be_converted_to_reimbursement
+      expect(grant).not_to be_canceled
+      expect(grant.balance.cents).to eq(0)
+      expect(grant.reimbursement_report.name).to eq("Reimbursement for grant")
+    end
+
+    it "skips the reimbursement invitation email when the recipient accepts their own grant" do
+      grant = pending_grant
+
+      expect do
+        grant.convert_to_reimbursement_report!(accepted_by: grant.user)
+      end.not_to have_enqueued_mail(ReimbursementMailer, :invitation)
+    end
+
+    it "sends the reimbursement invitation email when an organizer converts a grant" do
+      grant = pending_grant
+
+      expect do
+        grant.convert_to_reimbursement_report!(accepted_by: grant.sent_by)
+      end.to have_enqueued_mail(ReimbursementMailer, :invitation)
+    end
+
+    it "attributes the returned funds to the accepting user rather than the system user" do
+      grant = pending_grant
+
+      grant.convert_to_reimbursement_report!(accepted_by: grant.user)
+
+      expect(grant.withdrawal_disbursements.last.requested_by).to eq(grant.user)
+    end
+
+    it "guards against a double conversion so retries can't spawn a second report" do
+      grant = pending_grant
+      grant.convert_to_reimbursement_report!(accepted_by: grant.user)
+
+      expect { grant.convert_to_reimbursement_report!(accepted_by: grant.user) }
+        .to raise_error(ArgumentError, /already/)
+      expect(Reimbursement::Report.where(card_grant: grant).count).to eq(1)
+    end
+
+    it "refuses to convert a grant with no remaining balance" do
+      grant = pending_grant
+      grant.zero!(requested_by: grant.user)
+
+      expect { grant.convert_to_reimbursement_report!(accepted_by: grant.user) }
+        .to raise_error(ArgumentError, /non-zero balance/)
+    end
+
+    it "passes canceled_by when canceling an already-activated stripe card" do
+      grant = create(:card_grant, event:, amount_cents: 10_00)
+      expect_any_instance_of(StripeCard).to receive(:cancel!).with(canceled_by: grant.user)
+
+      grant.convert_to_reimbursement_report!(accepted_by: grant.user)
+      expect(grant.reimbursement_report.name).to eq("Reimbursement for previously issued card grant")
+    end
+  end
+
+  describe "#state / #state_text" do
+    before do
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+    end
+
+    it "reports converted grants as success via the explicit AASM state" do
+      event = create(:event)
+      card_grant = create(:card_grant, event:)
+      create(:reimbursement_report, event:, user: card_grant.user, card_grant:)
+      card_grant.update_column(:status, CardGrant.statuses[:converted_to_reimbursement])
+
+      card_grant.reload
+      expect(card_grant).to be_converted_to_reimbursement
+      expect(card_grant).not_to be_canceled
+      expect(card_grant.state).to eq("success")
+      expect(card_grant.state_text).to eq("Converted to reimbursement")
+    end
+
+    it "still treats legacy canceled grants with a reimbursement report as converted before backfill" do
+      event = create(:event)
+      card_grant = create(:card_grant, event:)
+      create(:reimbursement_report, event:, user: card_grant.user, card_grant:)
+      card_grant.update_column(:status, CardGrant.statuses[:canceled])
+
+      card_grant.reload
+      expect(card_grant).to be_converted_to_reimbursement_report
+      expect(card_grant.state).to eq("success")
+      expect(card_grant.state_text).to eq("Converted to reimbursement")
+      expect(event.card_grants.filter_by_state("converted_to_reimbursement")).to include(card_grant)
+    end
+
+    it "does not read a plain canceled grant as converted" do
+      event = create(:event)
+      card_grant = create(:card_grant, :pending_invite, event:)
+      card_grant.update_column(:status, CardGrant.statuses[:canceled])
+
+      expect(card_grant.reload).not_to be_converted_to_reimbursement
+      expect(card_grant).not_to be_converted_to_reimbursement_report
+      expect(card_grant.state).to eq("muted")
+      expect(card_grant.state_text).to eq("Returned")
     end
   end
 

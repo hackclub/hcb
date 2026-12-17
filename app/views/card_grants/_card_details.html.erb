@@ -18,7 +18,7 @@
     <%= turbo_frame_tag "grant_card" do %>
     <div class="card grant-panel">
       <div class="grant-panel__art">
-        <div class="<%= "scale-[0.98] transition-transform hover:scale-1" if card_grant.canceled? %>">
+        <div class="<%= "scale-[0.98] transition-transform hover:scale-1" if card_grant.canceled? || card_grant.converted_to_reimbursement_report? %>">
           <%= render "stripe_cards/stripe_card", stripe_card:, headless: true %>
         </div>
         <% if owner %>

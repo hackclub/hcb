@@ -162,8 +162,9 @@ RSpec.describe CardGrantPolicy, type: :policy do
       rule_matrix :activate?, record: with_pre_authorization.call("approved"), org: with_card_grants, web: signed_in
     end
 
+    # Before a card is activated, the grantee accepts it as a reimbursement instead.
     describe "convert_to_reimbursement_report?" do
-      rule_matrix :convert_to_reimbursement_report?, record: own, org: with_card_grants, web: signed_in
+      rule_matrix :convert_to_reimbursement_report?, record: own, org: with_card_grants, web: managers + %i[admin]
     end
 
     describe "convert_to_reimbursement_report? when the org turned conversions off" do

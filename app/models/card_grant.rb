@@ -71,7 +71,28 @@ class CardGrant < ApplicationRecord
   has_one :card_grant_setting, through: :event, required: true
   alias_method :setting, :card_grant_setting
 
-  enum :status, { active: 0, canceled: 1, expired: 2 }, default: :active
+  enum :status, { active: 0, canceled: 1, expired: 2, converted_to_reimbursement: 3 }, default: :active
+
+  include AASM
+
+  aasm column: :status, enum: true, whiny_persistence: true do
+    state :active, initial: true
+    state :canceled
+    state :expired
+    state :converted_to_reimbursement
+
+    event :mark_canceled do
+      transitions from: :active, to: :canceled
+    end
+
+    event :mark_expired do
+      transitions from: :active, to: :expired
+    end
+
+    event :mark_converted_to_reimbursement do
+      transitions from: :active, to: :converted_to_reimbursement
+    end
+  end
 
   has_one :pre_authorization
   has_one :reimbursement_report, class_name: "Reimbursement::Report"
@@ -131,7 +152,11 @@ class CardGrant < ApplicationRecord
   scope :accepted, -> { active.not_suspected_fraud.joins(:stripe_card).merge(StripeCard.active) }
   scope :frozen, -> { active.not_suspected_fraud.joins(:stripe_card).merge(StripeCard.where(stripe_status: "inactive")) }
   scope :returned, -> { canceled.where.missing(:reimbursement_report) }
-  scope :converted_to_reimbursement, -> { canceled.joins(:reimbursement_report) }
+  scope :converted_to_reimbursement_reports, -> {
+    converted_to_reimbursement.or(
+      canceled.where(id: Reimbursement::Report.with_deleted.where.not(card_grant_id: nil).select(:card_grant_id))
+    )
+  }
 
   # statuses shown in the status filter that each map to their scope
   FILTERABLE_STATES = {
@@ -145,7 +170,9 @@ class CardGrant < ApplicationRecord
   }.freeze
 
   scope :filter_by_state, ->(state) {
-    if FILTERABLE_STATES.key?(state)
+    if state == "converted_to_reimbursement"
+      converted_to_reimbursement_reports
+    elsif FILTERABLE_STATES.key?(state)
       public_send(state)
     else
       all
@@ -163,6 +190,8 @@ class CardGrant < ApplicationRecord
   def state
     if suspected_fraud?
       "error"
+    elsif converted_to_reimbursement_report?
+      "success"
     elsif canceled? || expired?
       "muted"
     elsif pending_invite?
@@ -201,8 +230,16 @@ class CardGrant < ApplicationRecord
     :muted
   end
 
+  # Covers both grants converted under the dedicated status and historical
+  # `canceled` rows until Maintenance::BackfillConvertedCardGrantStatusTask runs.
   def converted_to_reimbursement_report?
-    canceled? && reimbursement_report.present?
+    converted_to_reimbursement? || (canceled? && reimbursement_report.present?)
+  end
+
+  def allows_reimbursement_acceptance?
+    return setting.reimbursement_conversions_enabled? unless setting.nil?
+
+    CardGrantSetting.column_defaults["reimbursement_conversions_enabled"]
   end
 
   def suspected_fraud?
@@ -306,17 +343,16 @@ class CardGrant < ApplicationRecord
   def cancel!(canceled_by = User.system_user, expired: false)
     raise ArgumentError, "Grant is already #{status}" unless active?
 
-    zero!(custom_memo: "Returning #{expired ? "expired" : "canceled"} grant to #{user.name}", requested_by: canceled_by) if balance > 0
+    return_remaining_balance!(requested_by: canceled_by, reason: expired ? "expired" : "canceled")
 
-    update!(status: :canceled) unless expired
-    update!(status: :expired) if expired
+    expired ? mark_expired! : mark_canceled!
 
     stripe_card&.cancel!(canceled_by:)
   end
 
   def create_stripe_card(ip_address)
     self.with_lock do
-      return if stripe_card.present?
+      return if stripe_card.present? || !active?
 
       begin
         self.stripe_card = StripeCardService::Create.new(
@@ -381,21 +417,33 @@ class CardGrant < ApplicationRecord
     versions.where_object_changes_to(...).last&.created_at
   end
 
-  def convert_to_reimbursement_report!
-    raise ArgumentError, "card grant should have a non-zero balance" if balance.zero?
-    raise ArgumentError, "card grant should have a positive balance" unless balance.positive?
+  def convert_to_reimbursement_report!(accepted_by: User.system_user)
+    report = with_lock do
+      raise ArgumentError, "Grant is already #{status}" unless active?
+      raise ArgumentError, "card grant should have a non-zero balance" if balance.zero?
+      raise ArgumentError, "card grant should have a positive balance" unless balance.positive?
 
-    maximum_amount_cents = balance.cents
+      maximum_amount_cents = balance.cents
 
-    cancel!
+      return_remaining_balance!(requested_by: accepted_by, reason: "converted")
 
-    event.reimbursement_reports.create!(
-      user:,
-      report_name: "Reimbursement for #{purpose.presence || "previously issued card grant"}",
-      maximum_amount_cents:,
-      inviter: sent_by,
-      card_grant: self
-    )
+      mark_converted_to_reimbursement!
+
+      default_subject = stripe_card.present? ? "previously issued card grant" : "grant"
+
+      event.reimbursement_reports.create!(
+        user:,
+        report_name: "Reimbursement for #{purpose.presence || default_subject}",
+        maximum_amount_cents:,
+        inviter: sent_by,
+        card_grant: self,
+        skip_invitation_email: accepted_by == user
+      )
+    end
+
+    stripe_card&.cancel!(canceled_by: accepted_by)
+
+    report
   end
 
   private
@@ -440,6 +488,10 @@ class CardGrant < ApplicationRecord
     if self.invite_message.nil?
       self.invite_message = setting.invite_message
     end
+  end
+
+  def return_remaining_balance!(requested_by:, reason:)
+    zero!(custom_memo: "Returning #{reason} grant to #{user.name}", requested_by:) if balance > 0
   end
 
 end

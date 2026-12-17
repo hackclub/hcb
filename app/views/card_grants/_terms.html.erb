@@ -1,0 +1,28 @@
+<%# locals: (card_grant:, form:, include_card_terms: false) %>
+
+<%= form.label :purpose, class: "grant-pledge__row" do %>
+  <%= form.check_box :purpose, required: true %>
+  <span>
+    I will only use this grant for its intended purpose
+    <% if card_grant.purpose.present? %>
+      (<strong><%= card_grant.purpose %></strong>)
+    <% end %>
+    and adhere to the instructions provided by <%= card_grant.event.name %><%= " above" if card_grant.instructions.present? %>
+  </span>
+<% end %>
+
+<%= form.label :policy, class: "grant-pledge__row" do %>
+  <%= form.check_box :policy, required: true %>
+  <span>
+    I will abide by the <%= link_to "Code of Conduct", "https://hackclub.com/conduct", target: :_blank, rel: "noopener" %> and understand that fraudulent activity will result in a ban
+  </span>
+<% end %>
+
+<% if include_card_terms %>
+  <%= form.label :terms, class: "grant-pledge__row" do %>
+    <%= form.check_box :terms, required: true %>
+    <span>
+      I agree to the <%= link_to "Card Issuing Terms", "https://stripe.com/legal/issuing/celtic-authorized-user-terms", target: :_blank, rel: "noopener" %>
+    </span>
+  <% end %>
+<% end %>

@@ -956,7 +956,8 @@ $grant-upload-height: 11.5rem;
   cursor: pointer;
   transition: background-color 0.125s ease-in-out;
 
-  + .grant-pledge__row {
+  + .grant-pledge__row,
+  &--bordered {
     @include grant-hairline(top);
   }
 
@@ -991,5 +992,96 @@ $grant-upload-height: 11.5rem;
 
   .btn {
     flex: 0 0 auto;
+  }
+}
+
+// Radio-card picker when a grant can be redeemed as either a virtual card or a
+// reimbursement report. Lives inside `.grant-pledge` above the pledge rows.
+.grant-choice__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 1.25rem;
+  @include grant-hairline(bottom);
+
+  @media (max-width: 40em) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.grant-choice__option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 1rem 1.125rem;
+  border: 1.5px solid $grant-hairline;
+  border-radius: var(--radius-md);
+  font-weight: 400;
+  line-height: 1.45;
+  cursor: pointer;
+  transition:
+    border-color 0.125s ease-in-out,
+    background-color 0.125s ease-in-out;
+
+  html[data-dark='true'] & {
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  &:hover {
+    background-color: rgba(140, 150, 165, 0.06);
+  }
+
+  &:has(input:focus-visible) {
+    @include focus-ring;
+  }
+
+  &:has(input:checked) {
+    border-color: map-get($palette, success);
+    background-color: rgba(map-get($palette, success), 0.06);
+  }
+
+  input[type='radio'] {
+    flex: 0 0 auto;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: map-get($palette, success);
+    cursor: pointer;
+  }
+}
+
+.grant-choice__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.grant-choice__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.grant-choice__desc {
+  margin: 0.125rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.grant-choice__list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.125rem;
+  font-size: 0.875rem;
+  color: $slate;
+
+  html[data-dark='true'] & {
+    color: $smoke-dark;
+  }
+
+  li + li {
+    margin-top: 0.125rem;
   }
 }

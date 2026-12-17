@@ -7,10 +7,15 @@
 <%# `state` is the one place that knows whether the grant can be spent right
     now, so the badge, the meter and the date all key off it. %>
 <% state = card_grant.state %>
-<% spendable = state == "success" %>
-<% ended = card_grant.canceled? || card_grant.expired? %>
+<% spendable = card_grant.active? && state == "success" %>
+<% ended = card_grant.canceled? || card_grant.expired? || card_grant.converted_to_reimbursement_report? %>
 <%# When the grant ended if it has, otherwise when it will. %>
-<% deadline = (card_grant.last_time_change_to(status: card_grant.status.to_sym) if ended) || card_grant.expiration_at %>
+<% ended_at = if card_grant.converted_to_reimbursement_report?
+                card_grant.last_time_change_to(status: :converted_to_reimbursement) || card_grant.last_time_change_to(status: :canceled)
+              elsif ended
+                card_grant.last_time_change_to(status: card_grant.status.to_sym)
+              end %>
+<% deadline = ended_at || card_grant.expiration_at %>
 <% days_left = (deadline.to_date - Date.current).to_i %>
 
 <section class="card card--background-image grant-hero mt-4"
@@ -45,7 +50,9 @@
 
     <div class="grant-hero__aside">
       <p class="grant-hero__soft m-0">
-        <% if card_grant.canceled? %>
+        <% if card_grant.converted_to_reimbursement_report? %>
+          Converted on
+        <% elsif card_grant.canceled? %>
           Canceled on
         <% elsif card_grant.expired? %>
           Expired on

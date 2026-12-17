@@ -274,6 +274,10 @@ class CardGrantsController < ApplicationController
   def activate
     authorize! @card_grant
 
+    unless params[:terms] == "1"
+      return redirect_to @card_grant, flash: { error: "You must agree to the Card Issuing Terms to activate a virtual card." }
+    end
+
     unless @card_grant.user.phone_number_verified_or_bypassed?
       settings_path = current_user == @card_grant.user ? my_settings_path : edit_user_path(@card_grant.user)
       return redirect_to @card_grant, flash: { error: { "text" => "Please verify your phone number before activating your grant card.", "link_text" => "Go to settings", "link" => settings_path } }
@@ -286,6 +290,27 @@ class CardGrantsController < ApplicationController
     redirect_to @card_grant, flash: { error: "This card could not be activated: #{e.message}" }
   rescue Errors::StripeInvalidNameError => e
     redirect_to @card_grant, flash: { error: e.message }
+  end
+
+  def accept_as_reimbursement
+    if @card_grant.reimbursement_report.present? && (@card_grant.user == current_user || current_user.admin?)
+      authorize! @card_grant.reimbursement_report, to: :show?
+      return redirect_to @card_grant.reimbursement_report, flash: { success: "Opened a reimbursement report for your grant." }
+    end
+
+    authorize! @card_grant
+
+    report = @card_grant.with_lock do
+      next @card_grant.reimbursement_report if @card_grant.reimbursement_report
+
+      # Re-authorize on the locked, reloaded record so a concurrent activation can't be converted.
+      authorize! @card_grant
+      @card_grant.convert_to_reimbursement_report!(accepted_by: current_user)
+    end
+
+    redirect_to report, flash: { success: "Opened a reimbursement report for your grant." }
+  rescue ArgumentError, DisbursementService::Create::UserError => e
+    redirect_to @card_grant, flash: { error: "This grant could not be opened as a reimbursement: #{e.message}" }
   end
 
   def cancel
@@ -322,9 +347,11 @@ class CardGrantsController < ApplicationController
   def convert_to_reimbursement_report
     authorize! @card_grant
 
-    report = @card_grant.convert_to_reimbursement_report!
+    report = @card_grant.convert_to_reimbursement_report!(accepted_by: current_user)
 
     redirect_to report, flash: { success: "Grant converted into a reimbursement report." }
+  rescue ArgumentError, DisbursementService::Create::UserError => e
+    redirect_to @card_grant, flash: { error: "This grant could not be converted into a reimbursement report: #{e.message}" }
   end
 
   def toggle_one_time_use

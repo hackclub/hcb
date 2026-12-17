@@ -10,7 +10,7 @@
 <% stripe_card = @card_grant.stripe_card %>
 <%# Once a grant is over there's nothing left to do in order, so the grantee's
     numbered steps give way to plain headings. %>
-<% ended = @card_grant.canceled? || @card_grant.expired? %>
+<% ended = @card_grant.canceled? || @card_grant.expired? || @card_grant.converted_to_reimbursement_report? %>
 <% steps = own && !ended %>
 
 <%= render partial: "card_grants/hero", locals: { card_grant: @card_grant } %>
