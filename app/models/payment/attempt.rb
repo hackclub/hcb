@@ -203,19 +203,19 @@ class Payment
 
     def other_attempts_failed
       if Payment::Attempt.active.where(payment:).excluding(self).any?
-        errors.add(:base, "all other attempts for this payment must be failed, rejected, or canceled before creating a new attempt")
+        errors.add(:base, "All other attempts for this payment must be failed, rejected, or canceled before creating a new attempt.")
       end
     end
 
     def terminal_states_freeze_attempt
       if (failed? || successful? || rejected? || canceled?) && !aasm_state_changed?
-        errors.add(:base, "failed, successful, rejected, or canceled payment attempts cannot be updated")
+        errors.add(:base, "Failed, successful, rejected, or canceled payment attempts cannot be updated.")
       end
     end
 
     def transfer_matches_payout_method
       if payout.present? && PAYOUT_METHOD_TRANSFER_MAPPING[payout_method.details.class] != payout.class
-        errors.add(:base, "transfer type must match payout method")
+        errors.add(:base, "Transfer type must match the payout method.")
       end
     end
 

@@ -65,10 +65,10 @@
       <h4 class="mb1">Review payment</h4>
       <span class="muted block h5 mb1">And optionally include a note.</span>
       <%= form.text_area :review_message, placeholder: "Keep up the good work!", required: false, class: "mb1 mt1 h-36" %>
-      <button class="btn bg-success w-100" name="approved" value="true">
+      <button class="btn bg-success w-100" name="approved" value="true" data-turbo-confirm="Approve this payment of <%= render_money payment.amount_cents %> to <%= payment.employee.user.name %>?">
         Approve payment
       </button>
-      <button class="btn bg-error w-100 mt1" name="rejected" value="true">
+      <button class="btn bg-error w-100 mt1" name="rejected" value="true" data-turbo-confirm="Reject this payment?" data-turbo-confirm-danger="true">
         Reject payment
       </button>
     <% end %>

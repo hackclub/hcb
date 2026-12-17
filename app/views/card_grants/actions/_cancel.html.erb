@@ -2,7 +2,7 @@
 
 <% cancel_tooltip = allowed_to?(:cancel?, card_grant) ? "Cancel this grant and return funds to the organization" : "You don't have permission to perform this action" %>
 <% cancel_path = cancel_event_card_grant_path(id: card_grant.hashid, event_id: @event.slug) %>
-<% cancel_data = { turbo: true, turbo_frame: "_top", turbo_confirm: "Are you sure? This will irreversibly transfer the remaining balance on this grant BACK to your account.", turbo_confirm_danger: true } %>
+<% cancel_data = { turbo: true, turbo_frame: "_top", turbo_confirm: "This will permanently cancel this card grant and return its remaining balance to #{@event.name}.", turbo_confirm_danger: true } %>
 
 <% if variant.to_s == "control" %>
   <%= button_to cancel_path,

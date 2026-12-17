@@ -26,7 +26,7 @@ module Api
         if @wire.usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS
           return render json: {
             error: "invalid_operation",
-            messages: ["Wire transfers above the sudo mode threshold of #{ApplicationController.helpers.render_money(SudoModeHandler::THRESHOLD_CENTS)} are not allowed via API."]
+            messages: ["Wire transfers above #{ApplicationController.helpers.render_money(SudoModeHandler::THRESHOLD_CENTS)} are not allowed via the API."]
           }, status: :bad_request
         end
 

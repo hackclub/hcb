@@ -18,8 +18,8 @@
   <% elsif payout_method&.kind == "international_wire" %>
     You'll receive an international wire transfer of <%= render_money @payment.amount_cents %> USD from us in approximately 2-3 business days.
   <% else %>
-    We don't have a payout method on file for you, <%= link_to "please configure one here", settings_payouts_url %>
-    to receive the  <%= render_money @payment.amount_cents %> reimbursement.
+    We don't have a payout method on file for you. <%= link_to "Configure a payout method", settings_payouts_url %>
+    to receive your <%= render_money @payment.amount_cents %> payment.
   <% end %>
 </p>
 

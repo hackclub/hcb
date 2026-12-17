@@ -169,15 +169,15 @@ class User
       return if actual_user.nil?
 
       if verified? && !actual_user.verified?
-        errors.add(:verified, "session cannot be verified for an unverified user")
+        errors.add(:base, "Session cannot be verified for an unverified user.")
       elsif !verified? && actual_user.verified?
-        errors.add(:verified, "session cannot be unverified for a verified user")
+        errors.add(:base, "Session cannot be unverified for a verified user.")
       end
     end
 
     def user_is_unlocked
       if user&.locked? && !impersonated?
-        errors.add(:user, "Your HCB account has been locked.")
+        errors.add(:base, "Your HCB account has been locked.")
       end
     end
 

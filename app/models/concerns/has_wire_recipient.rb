@@ -30,7 +30,7 @@ module HasWireRecipient
 
     validate do
       if bank_country == "US"
-        errors.add(:recipient_country, "International wires can not be sent to US bank accounts, please send an ACH transfer instead.")
+        errors.add(:base, "International wires cannot be sent to US bank accounts. Please send an ACH transfer instead.")
       end
     end
 
@@ -71,7 +71,7 @@ module HasWireRecipient
 
     validate on: :create do
       if recipient_information[:purpose_code].present? && RESTRICTED_PURPOSE_CODES[recipient_country.to_sym]&.include?(recipient_information[:purpose_code])
-        errors.add(:purpose_code, "can not be used on HCB, please use a more specific purpose code or contact us.")
+        errors.add(:purpose_code, "cannot be used on HCB. Please use a more specific purpose code or contact us.")
       end
     end
 
@@ -166,20 +166,20 @@ module HasWireRecipient
       when "DZ"
         fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "For invoices: reason for the invoice (e.g., invoice for health services). Otherwise provide a general reason for payment." }
       when "GY"
-        fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "8-digit Transit Code is mandatory (format: TRANSIT CODE: XXXXXXXX). Funds paid to the Guyana Revenue Authority requires a reference (format: YYMMDD/RRRRRRRRRRRR), which can be obtained from the Guyana Revenue Authority." }
+        fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "8-digit Transit Code is mandatory (format: TRANSIT CODE: XXXXXXXX). Funds paid to the Guyana Revenue Authority require a reference (format: YYMMDD/RRRRRRRRRRRR), which can be obtained from the Guyana Revenue Authority." }
       when "ID"
         fields << { type: :text_field, key: "phone", label: "Phone number associated with account" }
       when "IN"
         fields << LEGAL_TYPE_FIELD
         fields << { type: :text_field, key: "phone", label: "Phone number associated with account" }
-        fields << { type: :text_field, key: "local_bank_code", label: "Local bank code", description: "11-character IFSC codes" }
+        fields << { type: :text_field, key: "local_bank_code", label: "Local bank code", description: "11-character IFSC code" }
         fields << { type: :text_area, key: "purpose_code", label: "Purpose code", description: "A 5-character purpose of payment code, beginning with 'P'.", refer_to: "https://cdn.hackclub.com/019ecca2-62ce-75c8-a16a-40e2d557434e/ASAP840212FL.pdf", reimbursement_default: "S1099" }
       when "JO"
         fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "Payment purpose must be clearly identified" }
         fields << { type: :text_area, key: "purpose_code", label: "Purpose code", description: "A 4-digit purpose of payment code.", refer_to: "https://www.cbj.gov.jo/EchoBusv3.0/SystemAssets/PDFs/1%D8%A7%D9%84%D8%BA%D8%B1%D8%B6%20%D9%85%D9%86%20%D8%A7%D9%84%D8%AA%D8%AD%D9%88%D9%8A%D9%84%D8%A7%D8%AA%200%D8%A7%D9%84%D9%85%D8%A7%D9%84%D9%8A%D8%A9-20191029.pdf" }
       when "KG"
         fields << { type: :text_field, key: "local_bank_code", label: "Local bank code", description: "6-digit BIK code" }
-        fields << { type: :text_area, key: "purpose_code", label: "Purpose code", description: "A 8-digit purpose of payment code", reimbursement_default: "55501000" }
+        fields << { type: :text_area, key: "purpose_code", label: "Purpose code", description: "An 8-digit purpose of payment code", reimbursement_default: "55501000" }
       when "KR"
         fields << { type: :text_field, key: "phone", label: "Phone number associated with account" }
         fields << LEGAL_TYPE_FIELD
@@ -196,7 +196,7 @@ module HasWireRecipient
       when "NE"
         fields << { type: :text_field, key: "phone", label: "Phone number associated with account" }
       when "NP"
-        fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "9-digit Permanent Account Number (PAN) is required for (i) payments related to social media content and software development by individuals or corporations or equivalent and (ii) payments related to any consultancy services would apply to individual only." }
+        fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "9-digit Permanent Account Number (PAN) is required for (i) payments related to social media content and software development by individuals, corporations, or equivalent and (ii) payments related to any consultancy services for individuals only." }
       when "NZ"
         fields << { type: :text_field, key: "local_bank_code", label: "Local bank code", description: "6-digit NZ Clearing Code" }
       when "PE"
@@ -216,7 +216,7 @@ module HasWireRecipient
       when "ZM"
         fields << { type: :text_field, key: "local_bank_code", label: "Local bank code", description: "6-digit branch code" }
       when "ZA"
-        fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "For tax payments, include unique 19 character Payment Reference Number(PRN) (e.g., /PRN/xxxxxxxxxxxxxxxxxxx)" }
+        fields << { type: :text_area, key: "remittance_info", label: "Remittance information", description: "For tax payments, include a unique 19-character Payment Reference Number (PRN) (e.g., /PRN/xxxxxxxxxxxxxxxxxxx)" }
       end
       return fields
     end

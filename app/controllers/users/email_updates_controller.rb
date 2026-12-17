@@ -37,7 +37,7 @@ module Users
       end
     rescue ActiveRecord::RecordNotFound => e
       skip_verify_authorized!
-      return redirect_to root_path, flash: { error: "This authorization token has expired, please request another." }
+      return redirect_to root_path, flash: { error: "This verification link has expired. Please request another." }
     rescue ActiveRecord::RecordInvalid => e
       return redirect_to root_path, flash: { error: @request.errors.full_messages.to_sentence }
     end

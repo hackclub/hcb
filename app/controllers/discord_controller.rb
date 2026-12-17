@@ -135,7 +135,7 @@ class DiscordController < ApplicationController
     if current_user.update(discord_id: nil)
       flash[:success] = "Successfully unlinked your Discord user"
     else
-      flash[:error] = event.errors.full_messages.to_sentence
+      flash[:error] = current_user.errors.full_messages.to_sentence
     end
   rescue => e
     Rails.error.unexpected("Exception unlinking discord user: #{e.message}")

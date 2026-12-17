@@ -151,13 +151,13 @@ class Contract
       return if contract.nil? || role.nil?
 
       unless contract.permitted_roles.include?(role)
-        errors.add(:role, "#{role} is not a valid party for a #{contract.model_name.human.downcase}")
+        errors.add(:role, "is not a valid party for a #{contract.model_name.human.downcase}")
       end
     end
 
     def signee_is_user
       if signee? && user.nil?
-        errors.add(:base, "signee parties must have a user on HCB")
+        errors.add(:base, "Signee parties must have a user on HCB.")
       end
     end
 

@@ -7,7 +7,7 @@ function showConfirm(
 ) {
   return swal({
     title,
-    text: message,
+    text: message === title ? '' : message,
     buttons: ['Cancel', confirmText],
     dangerMode,
   }).then(v => !!v)

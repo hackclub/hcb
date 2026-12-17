@@ -181,7 +181,7 @@ class InvoicesController < ApplicationController
       flash[:success] = "Invoice has been un-archived."
       redirect_to @invoice
     else
-      flash[:error] = "Something went wrong while trying to archive this invoice!"
+      flash[:error] = "Something went wrong while trying to unarchive this invoice!"
       redirect_to @invoice
     end
   end
@@ -207,7 +207,7 @@ class InvoicesController < ApplicationController
       redirect_to ledger_item_path(@invoice.ledger_item), flash: { success: "The refund process has been queued for this invoice." }
     else
       Invoice::RefundJob.set(wait: 1.day).perform_later(@invoice, Monetize.parse(params[:amount]).cents, current_user)
-      redirect_to ledger_item_path(@invoice.ledger_item), flash: { success: "This invoice hasn't settled, it's being queued to refund when it settles." }
+      redirect_to ledger_item_path(@invoice.ledger_item), flash: { success: "This invoice hasn't settled yet; it's queued to refund once it settles." }
     end
   end
 

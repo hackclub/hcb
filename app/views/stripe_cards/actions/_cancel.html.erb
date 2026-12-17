@@ -4,7 +4,7 @@
                   method: :post,
                   form_class: "contents",
                   class: "btn bg-error btn--list-item",
-                  data: { turbo: true, turbo_frame: "_top", turbo_confirm: "Are you sure you want to do this? Unlike freezing a card, this can't be reversed.", turbo_confirm_danger: true } do %>
+                  data: { turbo: true, turbo_frame: "_top", turbo_confirm: "Permanently cancel this card? Unlike freezing a card, this cannot be undone and any recurring charges on it will be declined.", turbo_confirm_danger: true } do %>
       <%= inline_icon "flame" %>
       <div>
         <p><strong>Burn</strong></p>

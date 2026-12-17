@@ -38,7 +38,7 @@
             Add <%= report.expenses.any? ? "another" : "an" %> expense
           </div>
         <% elsif !report.closed? %>
-          <%= link_to reimbursement_report_reject_path(report_id: report.id), class: "btn bg-error", data: { turbo: true, turbo_method: :post } do %>
+          <%= link_to reimbursement_report_reject_path(report_id: report.id), class: "btn bg-error", data: { turbo: true, turbo_method: :post, turbo_confirm: "Reject and close this reimbursement report?", turbo_confirm_danger: true } do %>
             <%= inline_icon "thumbsdown" %>
             Reject & close report
           <% end %>

@@ -75,7 +75,7 @@
 <p>This transfer's status is <b><%= @paypal_transfer.aasm.current_state.to_s.humanize(capitalize: false) %></b>.</p>
 
 <% if @paypal_transfer.may_mark_approved? %>
-  <%= button_to "💸 Approve and send transfer", approve_paypal_transfer_path(@paypal_transfer), method: :post, data: { turbo_confirm: "Have you manually sent this transfer? HCB doesn't programmatically send PayPal transfers." } %>
+  <%= button_to "💸 Mark transfer as sent", approve_paypal_transfer_path(@paypal_transfer), method: :post, data: { turbo_confirm: "Have you manually sent this transfer? HCB doesn't programmatically send PayPal transfers." } %>
 <% end %>
 
 <% if @paypal_transfer.may_mark_rejected? %>
@@ -90,7 +90,7 @@
 <% end %>
 
 <% if @paypal_transfer.may_mark_failed? %>
-  <%= button_to "Mark failed", mark_failed_paypal_transfer_path(@paypal_transfer) %>
+  <%= button_to "Mark failed", mark_failed_paypal_transfer_path(@paypal_transfer), data: { turbo_confirm: "Mark this PayPal transfer as failed?", turbo_confirm_danger: true } %>
 <% end %>
 
 <%= render "governance/admin/transfer/approval_attempts/history", transfer: @paypal_transfer %>

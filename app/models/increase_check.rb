@@ -217,9 +217,9 @@ class IncreaseCheck < ApplicationRecord
   validates :recipient_company, length: { maximum: 40 } # Column's limit for `payee_company`
   normalizes :recipient_company, with: ->(recipient_company) { recipient_company.strip.presence }
   validates_presence_of :memo, :payment_for, :recipient_name, :address_line1, :address_city, :address_zip
-  validates_presence_of :address_state, message: "Please select a state!"
-  validates :address_state, inclusion: { in: US_STATES.values, message: "This isn't a valid US state!", allow_blank: true }
-  validates :address_zip, format: { with: /\A\d{5}(?:[-\s]\d{4})?\z/, message: "This isn't a valid ZIP code." }
+  validates_presence_of :address_state, message: "must be selected"
+  validates :address_state, inclusion: { in: US_STATES.values, message: "isn't a valid US state", allow_blank: true }
+  validates :address_zip, format: { with: /\A\d{5}(?:[-\s]\d{4})?\z/, message: "isn't a valid ZIP code" }
 
   validates_email_format_of :recipient_email, allow_nil: true, if: :recipient_email_changed?
   validates_presence_of :recipient_email, on: :create
@@ -227,7 +227,7 @@ class IncreaseCheck < ApplicationRecord
 
   validate on: :create do
     if amount > event.balance_available_v2_cents
-      errors.add(:amount, "You don't have enough money to send this transfer! Your balance is #{ApplicationController.helpers.render_money(event.balance_available_v2_cents)}.")
+      errors.add(:base, "You don't have enough money to send this transfer! Your balance is #{ApplicationController.helpers.render_money(event.balance_available_v2_cents)}.")
     end
   end
 

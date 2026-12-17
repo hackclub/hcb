@@ -19,7 +19,7 @@ module StripeCards
       end
 
       if @card.canceled?
-        flash[:error] = "Card has been canceled, it can't be activated."
+        flash[:error] = "This card has been canceled and can't be activated."
         skip_verify_authorized!
         redirect_back fallback_location: new_stripe_cards_activation_path and return
       end

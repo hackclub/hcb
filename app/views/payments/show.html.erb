@@ -87,7 +87,7 @@
 
     <% if @payment.may_mark_canceled? %>
       <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
-        <% cancel_button = button_to "Cancel payment", cancel_payment_path(@payment), class: "btn bg-error #{"disabled" unless allowed_to?(:cancel?, @payment)}" %>
+        <% cancel_button = button_to "Cancel payment", cancel_payment_path(@payment), class: "btn bg-error #{"disabled" unless allowed_to?(:cancel?, @payment)}", data: { turbo_confirm: "Cancel this payment? This cannot be undone.", turbo_confirm_danger: true } %>
         <% if allowed_to?(:cancel?, @payment) %>
           <%= cancel_button %>
         <% else %>
@@ -102,7 +102,7 @@
   <% if @payment.aasm_state == "pending_legal_entity" %>
     <%= render "application/callout", type: "info", title: "Payee setup required", class: "mt-4" do %>
       <% days_remaining = [90 - (Date.current - @payment.created_at.to_date).to_i, 0].max %>
-      <%= @payment.payee.display_name %> has <%= pluralize(days_remaining, "day") %> left to provide their payout information until this payment is canceled. We've sent them an email with instructions.
+      <%= @payment.payee.display_name %> has <%= pluralize(days_remaining, "day") %> left to provide their payout information before this payment is canceled. We've sent them an email with instructions.
     <% end %>
   <% end %>
 
@@ -127,7 +127,7 @@
   <% end %>
 
   <% if @payment.attempts.any? && !@payment.attempts.any?(&:active?) %>
-    <%= button_to "Retry payment", retry_payment_path(@payment), class: "btn mt-2" %>
+    <%= button_to "Retry payment", retry_payment_path(@payment), class: "btn mt-2", data: { turbo_confirm: "Retry this payment using the payee's current payout method?" } %>
   <% end %>
 
   <% if @payment.receipts.any? %>

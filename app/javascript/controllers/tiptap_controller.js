@@ -101,10 +101,14 @@ export default class extends Controller {
       const draft = data.get('announcement[draft]')
 
       if (draft === 'false') {
-        const confirmed = await showConfirm(
-          `Are you sure you would like to publish this announcement and notify ${this.followersValue} follower${this.followersValue === 1 ? '' : 's'}?`,
-          { confirmText: 'Publish' }
-        )
+        const message =
+          this.followersValue > 0
+            ? `This will publish the announcement and notify ${this.followersValue} ${this.followersValue === 1 ? 'follower' : 'followers'}.`
+            : 'This will publish the announcement on your organization page.'
+        const confirmed = await showConfirm(message, {
+          title: 'Publish announcement?',
+          confirmText: 'Publish',
+        })
         if (!confirmed) return
       }
     }

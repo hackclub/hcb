@@ -53,10 +53,10 @@ module InvoicesHelper
       title = "Funds available since "
       date = invoice.canonical_transactions.pluck(:date).max
     elsif invoice.payout_creation_queued_at && invoice.payout.nil?
-      title = "Transfer scheduled "
+      title = "Transfer scheduled for "
       date = invoice.payout_creation_queued_for
     elsif invoice.payout_creation_queued_at && invoice.payout.present?
-      title = "Funds should be available "
+      title = "Funds should be available from "
       date = invoice.arrival_date
     end
 

@@ -296,7 +296,7 @@ class Contract < ApplicationRecord
 
   def one_non_void_contract
     if contractable.contracts.not_voided.excluding(self).any?
-      self.errors.add(:base, "source already has a contract!")
+      self.errors.add(:base, "This record already has an active contract.")
     end
   end
 

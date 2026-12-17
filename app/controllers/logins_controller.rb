@@ -81,7 +81,7 @@ class LoginsController < ApplicationController
     resp = LoginCodeService::Request.new(email: @email, ip_address: request.remote_ip, user_agent: request.user_agent).run
 
     if resp[:error].present?
-      flash[:error] = resp[:error]
+      flash[:error] = resp[:error].is_a?(ActiveModel::Errors) ? resp[:error].full_messages.to_sentence : resp[:error]
       return redirect_to auth_users_path
     end
 
@@ -102,7 +102,7 @@ class LoginsController < ApplicationController
     resp = LoginCodeService::Request.new(email: @email, sms: true, ip_address: request.remote_ip, user_agent: request.user_agent).run
 
     if resp[:error].present?
-      flash[:error] = resp[:error]
+      flash[:error] = resp[:error].is_a?(ActiveModel::Errors) ? resp[:error].full_messages.to_sentence : resp[:error]
       return redirect_to auth_users_path
     end
 
@@ -268,7 +268,7 @@ class LoginsController < ApplicationController
         @referral_program = @referral_link&.program
         unless valid_browser_token?
           # error! browser token doesn't match the cookie.
-          flash[:error] = "This doesn't seem to be the browser who began this login; please ensure cookies are enabled."
+          flash[:error] = "This doesn't seem to be the browser that started this login; please ensure cookies are enabled."
           redirect_to auth_users_path
         end
       elsif session[:auth_email]

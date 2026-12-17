@@ -102,7 +102,7 @@ class GSuiteAccountsController < ApplicationController
       flash[:success] = "#{@g_suite_account.address} has been successfully #{@g_suite_account.suspended? ? 'suspended' : 're-activated'}."
       redirect_to event_g_suite_overview_path(event_id: @event.slug)
     else
-      flash[:error] = "Something went wrong while trying to #{@g_suite_account.suspended? ? 'suspended' : 're-activate'} #{@g_suite_account.address}."
+      flash[:error] = "Something went wrong while trying to #{@g_suite_account.suspended? ? 'suspend' : 're-activate'} #{@g_suite_account.address}."
       redirect_to event_g_suite_overview_path(event_id: @event.slug)
     end
   end

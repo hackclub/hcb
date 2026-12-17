@@ -227,13 +227,13 @@ class User < ApplicationRecord
 
     calculated_age = age_on(Date.current)
     if calculated_age && calculated_age < 13
-      errors.add(:birthday, "You must be at least 13 years old")
+      errors.add(:base, "You must be at least 13 years old.")
     end
   end
 
   validates :full_name, format: {
     with: /\A[a-zA-ZàáâäãåąčćęèéêëėįìíîïłńòóôöõøùúûüųūÿýżźñçčšžÀÁÂÄÃÅĄĆČĖĘÈÉÊËÌÍÎÏĮŁŃÒÓÔÖÕØÙÚÛÜŲŪŸÝŻŹÑßÇŒÆČŠŽ∂ð.,'-]+ [a-zA-ZàáâäãåąčćęèéêëėįìíîïłńòóôöõøùúûüųūÿýżźñçčšžÀÁÂÄÃÅĄĆČĖĘÈÉÊËÌÍÎÏĮŁŃÒÓÔÖÕØÙÚÛÜŲŪŸÝŻŹÑßÇŒÆČŠŽ∂ð.,' -]+\z/,
-    message: "must contain your first and last name, and only contain characters in the latin alphabet.", allow_blank: true,
+    message: "must contain your first and last name, and only contain characters in the Latin alphabet.", allow_blank: true,
   }
 
   validates :email, uniqueness: true, presence: true
@@ -250,7 +250,7 @@ class User < ApplicationRecord
   validates :preferred_name, length: { maximum: 30 }
   validates :preferred_name, format: {
     with: /\A[a-zA-ZàáâäãåąčćęèéêëėįìíîïłńòóôöõøùúûüųūÿýżźñçčšžÀÁÂÄÃÅĄĆČĖĘÈÉÊËÌÍÎÏĮŁŃÒÓÔÖÕØÙÚÛÜŲŪŸÝŻŹÑßÇŒÆČŠŽ∂ð.,' -]+\z/,
-    message: "must only contain characters in the latin alphabet.", allow_blank: true,
+    message: "must only contain characters in the Latin alphabet.", allow_blank: true,
   }, if: :preferred_name_changed?
 
   validates(:session_validity_preference, presence: true, inclusion: { in: SessionsHelper::SESSION_DURATION_OPTIONS.values })
@@ -838,7 +838,7 @@ class User < ApplicationRecord
     if persisted? && phone_number_changed? && phone_number_verified_was
       errors.add(:phone_number, "can't be changed while it's your only second authentication factor. Add another factor or disable two-factor authentication first.")
     elsif !phone_number_verified?
-      errors.add(:use_two_factor_authentication, "can not be enabled without a second authentication factor")
+      errors.add(:use_two_factor_authentication, "cannot be enabled without a second authentication factor")
     end
   end
 

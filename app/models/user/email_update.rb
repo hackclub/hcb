@@ -115,7 +115,7 @@ class User
 
     def non_existing_email
       if User.where(email: replacement).any?
-        errors.add(:email, "is currently in use on HCB, please use another address")
+        errors.add(:email, "is currently in use on HCB. Please use another address.")
       end
     end
 

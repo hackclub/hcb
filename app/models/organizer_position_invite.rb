@@ -116,12 +116,12 @@ class OrganizerPositionInvite < ApplicationRecord
     # Lock the invite so concurrent accepts (e.g. a double-click) can't each create an OrganizerPosition
     with_lock do
       if cancelled?
-        self.errors.add(:base, "was canceled!")
+        self.errors.add(:base, "This invite was canceled.")
         return false
       end
 
       if accepted?
-        self.errors.add(:base, "already accepted!")
+        self.errors.add(:base, "This invite has already been accepted.")
         return false
       end
 
@@ -131,7 +131,7 @@ class OrganizerPositionInvite < ApplicationRecord
       end
 
       if pending_signature? && application_contract.nil?
-        self.errors.add(:base, "requires a signed contract!")
+        self.errors.add(:base, "This invite requires a signed contract.")
         return false
       end
 
@@ -171,12 +171,12 @@ class OrganizerPositionInvite < ApplicationRecord
 
   def reject
     if cancelled?
-      self.errors.add(:base, "was canceled!")
+      self.errors.add(:base, "This invite was canceled.")
       return false
     end
 
     if rejected?
-      self.errors.add(:base, "already rejected!")
+      self.errors.add(:base, "This invite has already been rejected.")
       return false
     end
 

@@ -91,12 +91,12 @@ module Api
         @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         if @stripe_card.canceled?
-          return render json: { error: "Card is already cancelled" }, status: :unprocessable_content
+          return render json: { error: "Card is already canceled." }, status: :unprocessable_content
         end
 
         begin
           @stripe_card.cancel!(canceled_by: current_user)
-          render json: { success: "Card cancelled successfully" }
+          render json: { success: "Card canceled successfully." }
         rescue => e
           render json: { error: "Failed to cancel card", message: e.message }, status: :internal_server_error
         end
@@ -106,7 +106,7 @@ module Api
         @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         return render json: { error: "not_authorized" }, status: :forbidden unless current_token.application&.trusted?
-        return render json: { error: "invalid_operation", messages: ["card must be virtual"] }, status: :bad_request unless @stripe_card.virtual?
+        return render json: { error: "invalid_operation", messages: ["Card must be virtual."] }, status: :bad_request unless @stripe_card.virtual?
 
         @ephemeral_key = @stripe_card.ephemeral_key(nonce: params[:nonce], stripe_version: params[:stripe_version] || "2020-03-02")
 

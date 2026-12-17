@@ -339,7 +339,7 @@ class Receipt < ApplicationRecord
 
   def has_owner
     if user.nil? && receiptable.nil?
-      errors.add(:base, "must belong to a user, a transaction, or both.")
+      errors.add(:base, "Receipt must belong to a user, a transaction, or both.")
     end
 
   end

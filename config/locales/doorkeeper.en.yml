@@ -19,7 +19,7 @@ en:
               secured_uri: 'must be an HTTPS/SSL URI.'
               forbidden_uri: 'is forbidden by the server.'
             scopes:
-              not_match_configured: "doesn't match configured on the server."
+              not_match_configured: "doesn't match those configured on the server."
 
   doorkeeper:
     applications:
@@ -32,17 +32,17 @@ en:
         cancel: 'Cancel'
         authorize: 'Authorize'
       form:
-        error: 'Whoops! Check your form for possible errors'
+        error: 'Please check the form for errors.'
       help:
         confidential: 'Application will be used where the client secret can be kept confidential. Native mobile apps and Single Page Apps are considered non-confidential.'
         redirect_uri: 'Use one line per URI'
-        blank_redirect_uri: "Leave it blank if you configured your provider to use Client Credentials, Resource Owner Password Credentials or any other grant type that doesn't require redirect URI."
+        blank_redirect_uri: "Leave it blank if you configured your provider to use Client Credentials, Resource Owner Password Credentials, or any other grant type that doesn't require a redirect URI."
         scopes: 'Separate scopes with spaces. Leave blank to use the default scopes.'
       edit:
         title: 'Edit application'
       index:
         title: 'Your applications'
-        new: 'New Application'
+        new: 'New application'
         name: 'Name'
         callback_url: 'Callback URL'
         confidential: 'Confidential?'
@@ -51,7 +51,7 @@ en:
           'yes': 'Yes'
           'no': 'No'
       new:
-        title: 'New Application'
+        title: 'New application'
       show:
         title: 'Application: %{name}'
         application_id: 'UID'
@@ -59,7 +59,7 @@ en:
         secret_hashed: 'Secret hashed'
         scopes: 'Scopes'
         confidential: 'Confidential'
-        callback_urls: 'Callback urls'
+        callback_urls: 'Callback URLs'
         actions: 'Actions'
         not_defined: 'Not defined'
 
@@ -86,7 +86,7 @@ en:
       index:
         title: 'Your authorized applications'
         application: 'Application'
-        created_at: 'Created At'
+        created_at: 'Created at'
         date_format: '%Y-%m-%d %H:%M:%S'
 
     pre_authorization:
@@ -98,8 +98,8 @@ en:
         invalid_request:
           unknown: 'The request is missing a required parameter, includes an unsupported parameter value, or is otherwise malformed.'
           missing_param: 'Missing required parameter: %{value}.'
-          request_not_authorized: 'Request need to be authorized. Required parameter for authorizing request is missing or invalid.'
-        invalid_redirect_uri: "The requested redirect uri is malformed or doesn't match client redirect URI."
+          request_not_authorized: 'Request needs to be authorized. A required parameter for authorizing the request is missing or invalid.'
+        invalid_redirect_uri: "The requested redirect URI is malformed or doesn't match the client redirect URI."
         unauthorized_client: 'The client is not authorized to perform this request using this method.'
         access_denied: 'The resource owner or authorization server denied the request.'
         invalid_scope: 'The requested scope is invalid, unknown, or malformed.'
@@ -122,11 +122,11 @@ en:
         unsupported_grant_type: 'The authorization grant type is not supported by the authorization server.'
 
         invalid_token:
-          revoked: "The access token was revoked"
-          expired: "The access token expired"
-          unknown: "The access token is invalid"
+          revoked: "The access token was revoked."
+          expired: "The access token expired."
+          unknown: "The access token is invalid."
         revoke:
-          unauthorized: "You are not authorized to revoke this token"
+          unauthorized: "You are not authorized to revoke this token."
 
         forbidden_token:
           missing_scope: 'Access to this resource requires scope "%{oauth_scopes}".'
@@ -145,7 +145,7 @@ en:
 
     layouts:
       admin:
-        title: 'Doorkeeper'
+        title: 'HCB OAuth'
         nav:
           oauth2_provider: 'OAuth2 Provider'
           applications: 'Applications'

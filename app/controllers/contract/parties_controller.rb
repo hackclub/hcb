@@ -13,7 +13,7 @@ class Contract
           raise
         else
           skip_verify_authorized!
-          return redirect_to auth_users_path(return_to: contract_party_path(@party)), flash: { info: "To continue, please sign in with the email that you received the invitation with." }
+          return redirect_to auth_users_path(return_to: contract_party_path(@party)), flash: { info: "To continue, please sign in with the email address where you received this invitation." }
         end
       end
 

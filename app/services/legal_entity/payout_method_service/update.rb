@@ -89,7 +89,7 @@ class LegalEntity
 
       def apply_business_rules
         if @payout_method.details.nil?
-          @payout_method.errors.add(:base, "is invalid. Please choose another method.")
+          @payout_method.errors.add(:base, "This payout method is invalid. Please choose another method.")
         elsif @make_default && @payout_method.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && (reason = self.class.wise_unavailable_reason(@legal_entity))
           @payout_method.errors.add(:base, reason)
         end

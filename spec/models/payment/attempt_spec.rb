@@ -23,7 +23,7 @@ RSpec.describe Payment::Attempt, type: :model do
       it "is invalid" do
         new_attempt = build(:payment_attempt, payment:)
         expect(new_attempt).not_to be_valid
-        expect(new_attempt.errors[:base]).to include(/all other attempts for this payment must be failed/)
+        expect(new_attempt.errors[:base]).to include(/All other attempts for this payment must be failed/)
       end
     end
 
@@ -41,7 +41,7 @@ RSpec.describe Payment::Attempt, type: :model do
 
       it "is invalid" do
         attempt.valid?(:update)
-        expect(attempt.errors[:base]).to include(/failed, successful, rejected, or canceled payment attempts cannot be updated/)
+        expect(attempt.errors[:base]).to include(/Failed, successful, rejected, or canceled payment attempts cannot be updated/)
       end
     end
 
@@ -59,7 +59,7 @@ RSpec.describe Payment::Attempt, type: :model do
 
       it "is invalid" do
         attempt.valid?(:update)
-        expect(attempt.errors[:base]).to include(/failed, successful, rejected, or canceled payment attempts cannot be updated/)
+        expect(attempt.errors[:base]).to include(/Failed, successful, rejected, or canceled payment attempts cannot be updated/)
       end
     end
   end
@@ -210,7 +210,7 @@ RSpec.describe Payment::Attempt, type: :model do
           attempt = build(:payment_attempt, payout_method:)
           allow(attempt).to receive(:payout).and_return(double("payout", present?: true, class: payout_class))
           attempt.valid?
-          expect(attempt.errors[:base]).not_to include("transfer type must match payout method")
+          expect(attempt.errors[:base]).not_to include("Transfer type must match the payout method.")
         end
       end
     end
@@ -221,7 +221,7 @@ RSpec.describe Payment::Attempt, type: :model do
         attempt = build(:payment_attempt, payout_method:)
         allow(attempt).to receive(:payout).and_return(double("payout", present?: true, class: AchTransfer))
         attempt.valid?
-        expect(attempt.errors[:base]).to include("transfer type must match payout method")
+        expect(attempt.errors[:base]).to include("Transfer type must match the payout method.")
       end
     end
 
