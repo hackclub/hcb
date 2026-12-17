@@ -901,8 +901,13 @@ class Event < ApplicationRecord
     event_tags.where(name: EventTag::Tags::HACKATHON).exists?
   end
 
+  def tag_item_counts
+    @tag_item_counts ||= Ledger::Item::Tag.where(tag_id: tags.select(:id)).group(:tag_id).count
+  end
+
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @tag_item_counts = nil
     @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
@@ -1119,9 +1124,11 @@ class Event < ApplicationRecord
   end
 
   def point_of_contact_history
-    @point_of_contact_history ||= versions
-                                  .filter_map { |v| v.changeset["point_of_contact_id"].presence }
-                                  .filter_map { |(old_id, _new_id)| User.find_by(id: old_id) }
+    @point_of_contact_history ||= begin
+      old_ids = versions.where_attribute_changes(:point_of_contact_id).filter_map { |v| v.object_changes["point_of_contact_id"]&.first }
+      users_by_id = User.where(id: old_ids).index_by(&:id)
+      users_by_id.values_at(*old_ids).compact
+    end
   end
 
   def has_discord_guild?

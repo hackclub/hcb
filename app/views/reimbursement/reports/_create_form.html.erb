@@ -1,7 +1,7 @@
-<%= modal id: defined?(receipt) ? "create_#{receipt.id}" : defined?(modal_id) ? modal_id : "create_reimbursement_report" do %>
-  <%= form_with(model: Reimbursement::Report, method: :post, html: { class: "[&_input]:max-w-full [&_textarea]:!max-w-full" }) do |form| %>
+<% form_html = capture do %>
+  <%= form_with(model: Reimbursement::Report, method: :post, data: { turbo_frame: ("_top" if local_assigns[:in_frame]) }, html: { class: "[&_input]:max-w-full [&_textarea]:!max-w-full" }) do |form| %>
     <% if defined?(receipt) %>
-      <%= modal_header "Get reimbursed" %>
+      <%= modal_header "Get reimbursed" unless local_assigns[:in_frame] %>
     <% else %>
       <%= modal_header "Start a report" %>
     <% end %>
@@ -117,5 +117,13 @@
     <div class="tooltipped tooltipped--e inline-block" aria-label="<%= @event&.demo_mode? ? "You don't have access to this feature at the moment." : "This will start your reimbursement report." %>">
       <%= form.submit "Start report", class: "mt2", disabled: @event && !allowed_to?(:create?, @event.reimbursement_reports.build) %>
     </div>
+  <% end %>
+<% end %>
+
+<% if local_assigns[:in_frame] %>
+  <%= form_html %>
+<% else %>
+  <%= modal id: defined?(receipt) ? "create_#{receipt.id}" : defined?(modal_id) ? modal_id : "create_reimbursement_report" do %>
+    <%= form_html %>
   <% end %>
 <% end %>
