@@ -953,8 +953,8 @@ class EventsController < ApplicationController
 
     @active_teenagers_count = @event.users.active_teenager.count
 
-    @perks_available = allowed_to?(:manager_perks?, @event)
-    @member_perks_available = allowed_to?(:member_perks?, @event)
+    @perks_available = allowed_to?(:claim_manager_perks?, @event)
+    @member_perks_available = allowed_to?(:claim_member_perks?, @event)
 
     # I'm so sorry, this is awful & temporary
     @is_argosy = @event.plan.is_a?(Event::Plan::Argosy2025) || @event.plan.is_a?(Event::Plan::Argosy2026)

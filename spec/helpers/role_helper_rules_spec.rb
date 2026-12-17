@@ -50,8 +50,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
 
   # EventsController#promotions asked OrganizerPosition.role_at_least? for these.
   {
-    "EventPolicy#manager_perks?" => [:manager_perks?, :manager],
-    "EventPolicy#member_perks?"  => [:member_perks?, :member],
+    "EventPolicy#claim_manager_perks?" => [:claim_manager_perks?, :manager],
+    "EventPolicy#claim_member_perks?"  => [:claim_member_perks?, :member],
   }.each do |rule, (rule_name, role)|
     describe rule do
       {
@@ -74,6 +74,6 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
 
   it "has an org with promotions where managers get perks" do
     event = authz_org
-    expect(EventPolicy.new(event, user: authz_user(:manager, event)).apply(:manager_perks?)).to be(true)
+    expect(EventPolicy.new(event, user: authz_user(:manager, event)).apply(:claim_manager_perks?)).to be(true)
   end
 end

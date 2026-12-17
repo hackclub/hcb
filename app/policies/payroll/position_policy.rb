@@ -20,7 +20,7 @@ class Payroll::PositionPolicy < ApplicationPolicy
   def terminate? = org_allows?(:contractors?) && org_allows?(:create_transfer?)
 
   # Staff open the signed contract's document page; everyone else downloads it.
-  def view_contract_document? = staff?(:read)
+  alias_rule :view_contract_document?, to: :auditor?
 
   def onboarding?
     return false if user.nil?
