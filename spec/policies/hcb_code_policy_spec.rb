@@ -16,7 +16,7 @@ RSpec.describe HcbCodePolicy, type: :policy do
     end
 
     def show?(user, record = hcb_code)
-      described_class.new(user, record).show?
+      described_class.new(record, user:).apply(:show?)
     end
 
     context "when signed out" do

@@ -17,7 +17,7 @@ module Api
       def removal_request
         @deletion_request = @organizer_position.organizer_position_deletion_requests.build(submitted_by: current_user)
 
-        authorize @deletion_request, :create?
+        authorize! @deletion_request, to: :create?
 
         @deletion_request.reason = params.require(:reason)
         @deletion_request.save!
