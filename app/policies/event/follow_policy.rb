@@ -1,3 +1,7 @@
 # frozen_string_literal: true
 
-Event::FollowPolicy = Authz::PunditFacade.for(Authz::Event::FollowPolicy)
+class Event::FollowPolicy < ApplicationPolicy
+  def create? = user == record.user
+  def destroy? = user == record.user || manager?
+
+end

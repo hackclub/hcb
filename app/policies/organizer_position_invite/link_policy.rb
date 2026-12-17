@@ -1,3 +1,13 @@
 # frozen_string_literal: true
 
-OrganizerPositionInvite::LinkPolicy = Authz::PunditFacade.for(Authz::OrganizerPositionInvite::LinkPolicy)
+class OrganizerPositionInvite::LinkPolicy < ApplicationPolicy
+  def index? = admin_or_manager?
+  def show? = true
+  def create? = admin_or_manager?
+  def deactivate? = admin_or_manager?
+
+  private
+
+  def admin_or_manager? = staff?(:write) || manager?
+
+end

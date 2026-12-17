@@ -5,11 +5,11 @@ class DocumentsController < ApplicationController
 
   before_action :set_event, only: [:index, :new, :fiscal_sponsorship_letter, :verification_letter], if: -> { params[:id] || params[:event_id] }
   before_action :set_document, except: [:common_index, :index, :new, :create, :fiscal_sponsorship_letter, :verification_letter]
-  skip_after_action :verify_authorized, only: [:index]
+  skip_verify_authorized only: [:index]
 
   def common_index
-    authorize @active_documents = Document.common.active
-    authorize @archived_documents = Document.common.archived
+    authorize! @active_documents = Document.common.active
+    authorize! @archived_documents = Document.common.archived
 
     # With the admin redesign, this renders inside the admin shell (it's in the
     # admin nav, and only auditors can see it).
@@ -22,14 +22,14 @@ class DocumentsController < ApplicationController
     @archived_documents = @event.documents.includes(:user).archived.order(created_at: :desc)
     @archived_common_documents = Document.common.archived.order(created_at: :desc)
 
-    authorize @event, policy_class: DocumentPolicy
+    authorize! @event, with: DocumentPolicy
   end
 
   def new
     # documents whose event_id is nil is shared across
     # all events
     @document = Document.new(event: @event.presence)
-    authorize @document
+    authorize! @document
 
     # Also loaded into the modal on the common documents list, which takes the form's frame from the page
     render_in_admin_shell if admin_shell?(@document)
@@ -38,7 +38,7 @@ class DocumentsController < ApplicationController
   def create
     @document = Document.new(document_params)
     @document.user = current_user
-    authorize @document
+    authorize! @document
 
     if @document.save
       flash[:success] = "Document successfully added"
@@ -55,12 +55,12 @@ class DocumentsController < ApplicationController
   def show
     # For common documents (event_id: nil), redirect non-admin users to the download URL
     if @document.common? && !admin_signed_in?
-      authorize @document, :download?
+      authorize! @document, to: :download?
       redirect_to document_download_path(@document)
       return
     end
 
-    authorize @document
+    authorize! @document
 
     return unless admin_shell?(@document)
 
@@ -73,14 +73,14 @@ class DocumentsController < ApplicationController
   end
 
   def edit
-    authorize @document
+    authorize! @document
 
     render_in_admin_shell if admin_shell?(@document)
   end
 
   def update
     @document.assign_attributes(document_params)
-    authorize @document
+    authorize! @document
 
     if @document.save
       flash[:success] = "Document successfully updated"
@@ -93,7 +93,7 @@ class DocumentsController < ApplicationController
   end
 
   def toggle_archive
-    authorize @document
+    authorize! @document
 
     if @document.active?
       @document.mark_archive!(current_user)
@@ -107,7 +107,7 @@ class DocumentsController < ApplicationController
   end
 
   def destroy
-    authorize @document
+    authorize! @document
 
     @document.destroy!
 
@@ -116,7 +116,7 @@ class DocumentsController < ApplicationController
   end
 
   def download
-    authorize @document
+    authorize! @document
 
     redirect_to url_for(@document.file)
 
@@ -128,7 +128,7 @@ class DocumentsController < ApplicationController
   end
 
   def fiscal_sponsorship_letter
-    authorize @event, policy_class: DocumentPolicy
+    authorize! @event, with: DocumentPolicy
 
     respond_to do |format|
       format.pdf do
@@ -142,7 +142,7 @@ class DocumentsController < ApplicationController
   end
 
   def verification_letter
-    authorize @event, policy_class: DocumentPolicy
+    authorize! @event, with: DocumentPolicy
 
     @contract_signers = @event.organizer_positions.where(is_signee: true).includes(:user).map(&:user)
 

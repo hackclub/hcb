@@ -2,9 +2,8 @@
 
 require "rails_helper"
 
-# Who can see, spend from and manage a card grant. Pins the rules themselves,
-# so they stay pinned once PunditLegacy::CardGrantPolicy and its equivalence
-# spec are gone. create? is in card_grant_policy_spec.rb.
+# Who can see, spend from and manage a card grant. create? is in
+# card_grant_policy_spec.rb.
 RSpec.describe CardGrantPolicy, type: :policy do
   staff_and_org = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   org = %i[reader member manager parent_reader parent_member parent_manager]
@@ -188,16 +187,16 @@ RSpec.describe CardGrantPolicy, type: :policy do
     end
 
     it "is still visible to auditors and its grantee, and to nobody else" do
-      expect(described_class.new(create(:user, :make_auditor), orphan).show?).to be(true)
-      expect(described_class.new(orphan.user, orphan).show?).to be(true)
-      expect(described_class.new(create(:user), orphan).show?).to be(false)
-      expect(described_class.new(nil, orphan).show?).to be(false)
+      expect(described_class.new(orphan, user: create(:user, :make_auditor)).apply(:show?)).to be(true)
+      expect(described_class.new(orphan, user: orphan.user).apply(:show?)).to be(true)
+      expect(described_class.new(orphan, user: create(:user)).apply(:show?)).to be(false)
+      expect(described_class.new(orphan, user: nil).apply(:show?)).to be(false)
     end
 
     it "can't be managed by whoever sent it" do
-      policy = described_class.new(orphan.sent_by, orphan)
+      policy = described_class.new(orphan, user: orphan.sent_by)
 
-      expect([policy.update?, policy.topup?, policy.withdraw?, policy.cancel?, policy.disable_pre_authorization?]).to all(be(false))
+      expect([policy.apply(:update?), policy.apply(:topup?), policy.apply(:withdraw?), policy.apply(:cancel?), policy.apply(:disable_pre_authorization?)]).to all(be(false))
     end
 
     # As with Pundit, an admin can still cancel or change the grant.
@@ -205,7 +204,7 @@ RSpec.describe CardGrantPolicy, type: :policy do
       it "still allows #{rule} for an admin" do
         admin = create(:user, :make_admin)
 
-        expect(described_class.new(admin, orphan).public_send(rule)).to be(true)
+        expect(described_class.new(orphan, user: admin).apply(rule)).to be(true)
       end
     end
   end

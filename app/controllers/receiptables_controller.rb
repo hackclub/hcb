@@ -75,11 +75,11 @@ class ReceiptablesController < ApplicationController
   end
 
   def authorize_receiptable
-    # Always run the policy, even for the signed link, so that Pundit's
+    # Always run the policy, even for the signed link, so that
     # `verify_authorized` can stay on: an action that forgets to authorize now
     # fails loudly rather than silently allowing the request through.
     begin
-      authorize @receiptable, :mark_no_or_lost?, policy_class: ReceiptablePolicy
+      authorize! @receiptable, to: :mark_no_or_lost?, with: ReceiptablePolicy
     rescue Authz::NotAuthorized
       raise unless from_signed_link?
     end

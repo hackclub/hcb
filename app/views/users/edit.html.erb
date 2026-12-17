@@ -121,7 +121,7 @@
   <% title "Account settings" %>
   <% page_md %>
   <%= render "users/nav", selected: :settings_home %>
-  <% disabled = !policy(@user).update? %>
+  <% disabled = !allowed_to?(:update?, @user) %>
   <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth">
     <%= render "users/settings_header", active: "general" unless @onboarding %>
     <section>
