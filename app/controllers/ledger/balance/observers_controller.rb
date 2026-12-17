@@ -7,7 +7,7 @@ class Ledger
 
       def create
         @observer = @ledger.balance_observers.find_or_initialize_by(user: current_user)
-        authorize @observer
+        authorize! @observer
 
         if @observer.update(amount_cents: Monetize.parse(params[:amount]).cents)
           flash[:success] = "You'll be emailed when the balance drops below #{helpers.render_money @observer.amount_cents}."
@@ -20,7 +20,7 @@ class Ledger
 
       def destroy
         @observer = @ledger.balance_observers.find_by!(user: current_user)
-        authorize @observer
+        authorize! @observer
 
         @observer.destroy!
         flash[:success] = "Balance alert removed."

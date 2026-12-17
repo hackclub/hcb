@@ -1,7 +1,7 @@
 <%# locals: (ledger:) %>
 
 <% observer = ledger.balance_observers.find_or_initialize_by(user: current_user) %>
-<% if policy(observer).create? %>
+<% if allowed_to?(:create?, observer) %>
   <% form_id = dom_id(ledger, :balance_observer_form) %>
   <h3 class="mb1" id="low_balance_alert_heading">Low balance alert</h3>
   <div class="card mb3">

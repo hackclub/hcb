@@ -8,7 +8,7 @@ RSpec.describe Ledger::Balance::ObserverPolicy, type: :policy do
   let(:observer) { build(:ledger_balance_observer, ledger: event.ledger, user:) }
 
   describe "#create?" do
-    subject { described_class.new(user, observer).create? }
+    subject { described_class.new(observer, user:).apply(:create?) }
 
     it "is denied without access to the ledger" do
       is_expected.to eq(false)
@@ -40,9 +40,9 @@ RSpec.describe Ledger::Balance::ObserverPolicy, type: :policy do
       manager = create(:user)
       create(:organizer_position, user: manager, event:, role: :manager)
 
-      expect(described_class.new(user, observer).destroy?).to eq(true)
-      expect(described_class.new(manager, observer).destroy?).to eq(false)
-      expect(described_class.new(nil, build(:ledger_balance_observer, user: nil)).destroy?).to eq(false)
+      expect(described_class.new(observer, user:).apply(:destroy?)).to eq(true)
+      expect(described_class.new(observer, user: manager).apply(:destroy?)).to eq(false)
+      expect(described_class.new(build(:ledger_balance_observer, user: nil), user: nil).apply(:destroy?)).to eq(false)
     end
   end
 end
