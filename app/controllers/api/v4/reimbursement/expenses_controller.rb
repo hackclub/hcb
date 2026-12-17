@@ -8,20 +8,20 @@ module Api
 
         def index
           @report = ::Reimbursement::Report.find_by_public_id!(params[:report_id])
-          authorize @report, :show?
+          authorize! @report, to: :show?
           expenses = @report.expenses.includes(:report).order(:expense_number)
           @expenses = paginate_cursor(expenses.to_a, &:public_id)
         end
 
         def show
-          authorize @expense
+          authorize! @expense
         end
 
         def create
           @report = ::Reimbursement::Report.find_by_public_id!(params[:report_id])
           @expense = @report.expenses.build(expense_attrs)
 
-          authorize @expense
+          authorize! @expense
 
           @expense.save!
 
@@ -38,7 +38,7 @@ module Api
         end
 
         def update
-          authorize @expense
+          authorize! @expense
 
           @expense.update!(expense_attrs)
 
@@ -56,7 +56,7 @@ module Api
 
 
         def destroy
-          authorize @expense
+          authorize! @expense
           @expense.destroy!
           render json: { message: "Expense successfully deleted" }, status: :ok
         end

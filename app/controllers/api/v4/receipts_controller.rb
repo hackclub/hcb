@@ -17,12 +17,12 @@ module Api
 
         @receipts = case receiptable
                     when HcbCode, ::Reimbursement::Expense
-                      authorize receiptable, :show?
+                      authorize! receiptable, to: :show?
                       receiptable.receipts.with_attached_file.includes(user: { profile_picture_attachment: :blob })
                     when User
-                      raise Pundit::NotAuthorizedError unless receiptable == current_user
+                      raise Authz::Forbidden unless receiptable == current_user
 
-                      skip_authorization
+                      skip_verify_authorized!
                       Receipt.in_receipt_bin.with_attached_file.includes(user: { profile_picture_attachment: :blob }).where(user: receiptable)
                     else
                       raise ActiveRecord::RecordNotFound

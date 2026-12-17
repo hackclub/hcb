@@ -9,15 +9,15 @@ module Api
         def index
           if params[:organization_id]
             @event = Event.find_by_public_id!(params[:organization_id])
-            authorize @event, :show_in_v4?
+            authorize! @event, to: :show_in_v4?
             reports = @event.reimbursement_reports
             reports = reports.visible unless params[:show_hidden_reports] == "true"
             reports = reports.order(created_at: :desc)
           else
             user = params[:user_id] ? User.find_by_public_id!(params[:user_id]) : current_user
-            raise Pundit::NotAuthorizedError unless user == current_user || current_user&.admin?
+            raise Authz::Forbidden unless user == current_user || current_user&.admin?
 
-            skip_authorization
+            skip_verify_authorized!
             reports = user.reimbursement_reports.order(created_at: :desc)
           end
 
@@ -25,7 +25,7 @@ module Api
         end
 
         def show
-          authorize @report
+          authorize! @report
         end
 
         def create
@@ -47,7 +47,7 @@ module Api
             )
           )
 
-          authorize @report
+          authorize! @report
 
           @report.save!
 
@@ -55,7 +55,7 @@ module Api
         end
 
         def update
-          authorize @report
+          authorize! @report
 
           update_params = params.require(:reimbursement_report).permit(
             :name,
@@ -66,16 +66,16 @@ module Api
 
           if update_params[:organization_id]
             @report.event = Event.find_by_public_id!(update_params.delete(:organization_id))
-            authorize @report, :change_event?
+            authorize! @report, to: :change_event?
           end
 
           if update_params[:reviewer_id]
-            authorize @report, :set_reviewer?
+            authorize! @report, to: :set_reviewer?
             @report.reviewer = User.find_by_public_id!(update_params.delete(:reviewer_id))
           end
 
           if update_params.key?(:maximum_amount_cents)
-            authorize @report, :set_maximum_amount?
+            authorize! @report, to: :set_maximum_amount?
           end
 
           @report.update!(update_params)
@@ -84,13 +84,13 @@ module Api
         end
 
         def destroy
-          authorize @report
+          authorize! @report
           @report.destroy!
           render json: { message: "Reimbursement report successfully deleted" }, status: :ok
         end
 
         def submit
-          authorize @report
+          authorize! @report
 
           @report.mark_submitted!
           render :show
@@ -99,7 +99,7 @@ module Api
         end
 
         def draft
-          authorize @report
+          authorize! @report
 
           @report.mark_draft!
           render :show
