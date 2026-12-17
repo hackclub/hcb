@@ -299,7 +299,7 @@ class EventsController < ApplicationController
     when "readers"
       @filter = "reader"
     when "active_teenagers"
-      @filter = "active_teenagers" if allowed_to?(:read?, :staff)
+      @filter = "active_teenagers" if allowed_to?(:filter_active_teenagers?, @event)
     end
 
     @q = params[:q] || ""
