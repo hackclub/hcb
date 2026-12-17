@@ -3,7 +3,7 @@
 module Users
   class WrappedController < ApplicationController
     include UsersHelper
-    skip_after_action :verify_authorized
+    skip_verify_authorized
     # Check access before set_data, which computes any metrics not yet cached.
     before_action :require_wrapped_access
     before_action :set_data
@@ -64,7 +64,7 @@ module Users
           contractorEarnings: Metric::User::ContractorEarnings.from(@user).metric,
           contractorsPaid: Metric::User::ContractorsPaid.from(@user).metric
         },
-        organizations: @user.events.to_h do |event|
+        organizations: @user.events.with_attached_logo.to_h do |event|
           [
             event.name,
             {

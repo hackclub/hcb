@@ -37,7 +37,7 @@ RSpec.describe Admin::SidebarNav do
 
       active_section = instance.sections.filter(&:active?).sole
       expect(instance.active_section).to eq(active_section)
-      expect(active_section.name).to eq("Incoming")
+      expect(active_section.name).to eq("Revenue")
 
       active_item = instance.sections.flat_map(&:items).filter(&:active?).sole
       expect(active_item.name).to eq("Donations")
@@ -73,8 +73,8 @@ RSpec.describe Admin::SidebarNav do
       helpers = Rails.application.routes.url_helpers
 
       expected = [
-        ["Feature Flags", helpers.flipper_path, "flag"],
-        ["Receipts", helpers.my_inbox_path, "receipt"]
+        ["Flipper", helpers.flipper_path, "flag"],
+        ["Blazer", helpers.blazer_path, "analytics"]
       ]
 
       expect(instance.resources.map { |item| [item.name, item.path, item.icon] }).to eq(expected)
@@ -151,7 +151,7 @@ RSpec.describe Admin::SidebarNav do
         /admin/fee_revenues /admin/google_workspaces /admin/hcb_codes /admin/increase_checks /admin/invoices
         /admin/ledger /admin/ledger_audits /admin/ledger_items /admin/legal_entities
         /admin/new_teenagers_leaderboard /admin/payments /admin/payroll_positions /admin/pending_ledger
-        /admin/raw_intrafi_transactions /admin/raw_transactions /admin/recurring_donations
+        /admin/raw_intrafi_transactions /admin/raw_transactions /admin/receipts /admin/recurring_donations
         /admin/referral_programs /admin/reimbursements /admin/sponsors
         /admin/stripe_card_personalization_designs /admin/stripe_cards /admin/tax1099_imports/new
         /admin/tax_forms /admin/unknown_merchants /admin/users /admin/wire_lookup /admin/wires
@@ -206,7 +206,7 @@ RSpec.describe Admin::SidebarNav do
     it "gives every sidebar link its own pin id" do
       pin_ids = described_class.new(page_title: "").pinnable_items.map(&:pin_id)
 
-      expect(pin_ids).to include("card-ledger", "card-feature-flags", "card-receipts")
+      expect(pin_ids).to include("card-ledger", "card-flipper", "card-blazer")
       expect(pin_ids).to eq(pin_ids.uniq)
     end
   end

@@ -39,7 +39,7 @@ module PopoverHelper
     # Everyone else gets the HCB code popover instead — otherwise the injected
     # frame id (lit_…) wouldn't match the HCB page's frame (txn_…) and the
     # popover would render empty.
-    if policy(item).show?
+    if allowed_to?(:show?, item)
       popover_data(
         title: title || item.pretty_title,
         src: item.popover_path,
@@ -185,6 +185,27 @@ module PopoverHelper
     # Invoices param to their friendly_id slug, but invoice_process looks them
     # up with a plain find, so it needs the numeric id.
     public_send(screen[:path], record.is_a?(::Invoice) ? record.id : record)
+  end
+
+  # A user's admin settings, from admin tables. Its two columns get the wide
+  # popover. Only the redesign's `+sidebar` settings page renders the frame.
+  def user_admin_popover_data(user)
+    return {} unless user && admin_popovers_enabled? && Admin::SidebarLayout.enabled_for?(current_user)
+
+    path = admin_user_path(user)
+    popover_data(
+      title: user.name,
+      subtitle: user.email,
+      src: path,
+      frame_id: user_admin_frame_id(user),
+      state_url: path,
+      external_link: path,
+      size: "lg"
+    )
+  end
+
+  def user_admin_frame_id(user)
+    "user_admin_#{user.id}"
   end
 
   def recurring_donation_popover_data(recurring_donation)

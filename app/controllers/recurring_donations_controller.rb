@@ -2,6 +2,7 @@
 
 class RecurringDonationsController < ApplicationController
   include SetEvent
+  include DonationRedirect
   include TurnstileProtection
 
   before_action :set_event, only: [:create, :pay, :finished]
@@ -29,9 +30,10 @@ class RecurringDonationsController < ApplicationController
       params.require(:recurring_donation).permit(:name, :email, :amount, :message, :anonymous, :fee_covered).merge(event: @event, tax_deductible:)
     )
 
-    authorize @recurring_donation
+    authorize! @recurring_donation
 
     if @recurring_donation.save
+      remember_donor_for_redirect(@recurring_donation)
       redirect_to pay_event_recurring_donation_path(@event, @recurring_donation)
     else
       @monthly = true
@@ -46,7 +48,10 @@ class RecurringDonationsController < ApplicationController
     return redirect_to start_donation_donations_path(@event) unless @recurring_donation&.incomplete?
   end
 
-  def finished; end
+  def finished
+    # An organization can send its donors to its own page instead of this one
+    redirect_donor_to_organization(@recurring_donation)
+  end
 
   def show
     # Handle the Stripe redirect after the user changes their payment method.
@@ -129,13 +134,13 @@ class RecurringDonationsController < ApplicationController
   def set_recurring_donation_by_hashid
     @recurring_donation = @event.recurring_donations.find_by_hashid!(params[:id])
 
-    authorize @recurring_donation
+    authorize! @recurring_donation
   end
 
   def set_recurring_donation_by_url_hash
     @recurring_donation = RecurringDonation.find_by!(url_hash: params[:id])
 
-    authorize @recurring_donation
+    authorize! @recurring_donation
   end
 
 end

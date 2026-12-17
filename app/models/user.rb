@@ -718,8 +718,17 @@ class User < ApplicationRecord
     manageable_events.not_hidden.not_demo_mode
   end
 
-  def reimbursement_event_options
-    events.not_demo_mode.or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id))).uniq.pluck(:name, :id)
+  # Organizations this user can start a reimbursement report for themselves on:
+  # the ones they're on, plus ones with a public reimbursement page that they've
+  # filed a report with before.
+  def reimbursement_report_events
+    Event.where(id: events.not_demo_mode.select(:id))
+         .or(Event.where(id: reimbursement_events.where(public_reimbursement_page_enabled: true).select(:id)))
+  end
+
+  # Organizations this user can issue themselves a card on. Readers can't.
+  def stripe_card_events
+    events.not_demo_mode.where.not(id: reader_events.select(:id))
   end
 
   def show_first_dashboard?

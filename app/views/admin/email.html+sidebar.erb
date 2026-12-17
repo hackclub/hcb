@@ -7,7 +7,7 @@ page gets a title and the message's details around it.
 
 <% if @message.user %>
   <% content_for(:admin_actions) do %>
-    <%= link_to admin_user_path(@message.user), class: "btn bg-muted" do %>
+    <%= link_to admin_user_path(@message.user), class: "btn bg-muted", data: user_admin_popover_data(@message.user) do %>
       <%= inline_icon "person" %>
       User
     <% end %>
