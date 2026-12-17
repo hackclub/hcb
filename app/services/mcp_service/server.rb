@@ -33,7 +33,11 @@ module McpService
     BLAZER_INSTRUCTIONS = <<~TEXT.squish
       HCB Blazer runs ad-hoc PostgreSQL queries in HCB's read-only Blazer sandbox, audited under your account.
       Always include a LIMIT when querying large tables, and avoid SELECT * on wide tables.
-      You can inspect tables and columns via information_schema.tables and information_schema.columns.
+      Check information_schema.tables and information_schema.columns instead of assuming table or column names.
+      Key HCB schema conventions: organizations are stored in `events` (memberships in `organizer_positions`);
+      current transactions and receipt tracking live in `ledger_items`, joined to organizations via
+      `ledger_mappings` and `ledgers` (prefer these over legacy `hcb_codes` / `canonical_event_mappings`);
+      monetary amounts are in integer cents; and many integer status/role/type columns are Rails enums.
     TEXT
 
     module_function
