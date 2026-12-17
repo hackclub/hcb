@@ -104,7 +104,7 @@ RSpec.describe OrganizerPosition::Spending::ControlPolicy, type: :policy do
   it "index? denies a signed-out visitor on a control whose position has no user" do
     control = OrganizerPosition::Spending::Control.new(organizer_position: OrganizerPosition.new(event: create(:event), role: :member))
 
-    expect(described_class.new(nil, control).index?).to be(false)
+    expect(described_class.new(control, user: nil).apply(:index?)).to be(false)
   end
 end
 

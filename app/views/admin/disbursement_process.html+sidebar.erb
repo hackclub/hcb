@@ -67,8 +67,8 @@
   </div>
 
   <div class="flex flex-col gap-4 min-w-0">
-    <% can_approve = policy(disbursement).approve? %>
-    <% can_reject = policy(disbursement).reject? %>
+    <% can_approve = allowed_to?(:approve?, disbursement) %>
+    <% can_reject = allowed_to?(:reject?, disbursement) %>
 
     <% if disbursement.rejected? %>
       <%= render layout: "admin/review_card" do %>
