@@ -240,23 +240,6 @@ class EventsController < ApplicationController
     @transactions = Kaminari.paginate_array(@all_transactions).page(page).per(per_page)
     TransactionGroupingEngine::Transaction::AssociationPreloader.new(transactions: @transactions, event: @event).run!
 
-    if show_running_balance?
-      offset = page * per_page
-
-      initial_subtotal = if @all_transactions.count > offset
-                           TransactionGroupingEngine::Transaction::RunningBalanceAssociationPreloader.new(transactions: @all_transactions, event: @event).run!
-                           # sum up transactions on pages after this one to get the initial subtotal
-                           @all_transactions.slice(offset...).sum(&:amount)
-                         else
-                           # this is the last page, so start from 0
-                           0
-                         end
-
-      @transactions.reverse.reduce(initial_subtotal) do |running_total, transaction|
-        transaction.running_balance = running_total + transaction.amount
-      end
-    end
-
     render layout: !turbo_frame_request? && auditor_signed_in?
   end
 
@@ -1769,15 +1752,6 @@ class EventsController < ApplicationController
     ).run
     PendingTransactionEngine::PendingTransaction::AssociationPreloader.new(pending_transactions:, event: @event).run!
     pending_transactions
-  end
-
-  def show_running_balance?
-    # don't support running balance if tag or search query are present because these filter the query of all transactions, which
-    # breaks the running balance computation
-    return false if @tag.present?
-    return false if params[:q].present?
-
-    @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
   end
 
   def set_cacheable
