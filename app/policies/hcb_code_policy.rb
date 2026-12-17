@@ -12,7 +12,13 @@ class HcbCodePolicy < ApplicationPolicy
   # be resolved has a nil owner, so without the first clause the two compare
   # equal and an anonymous request is treated as the purchaser.
   def user_made_purchase? = user.present? && record.stripe_card? && record.stripe_cardholder&.user == user
-  alias_rule :receiptable_upload?, to: :user_made_purchase?
+
+  # Who may attach receipts to this code, through ReceiptablePolicy: members of
+  # any event the code is on, plus the cardholder, who need not be a member.
+  alias_rule :receiptable_upload?, to: :attach_receipt?
+
+  # Who may delete a receipt attached to this code, through ReceiptPolicy.
+  def receipt_destroy? = member?
 
   private
 

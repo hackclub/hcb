@@ -10,18 +10,8 @@ class ReceiptPolicy < ApplicationPolicy
       return record.user == user
     end
 
-    # the receipt is on a reimbursement report. people making reports may not be in the organization.
-    if record.receiptable.instance_of?(Reimbursement::Expense)
-      return (record.receiptable.report.user == user || manager?(record.receiptable.event)) && unlocked?
-    end
-
-    # any members of events should be able to modify receipts.
-    event = receiptable_event
-    if event
-      return member?(event) && unlocked?
-    end
-
-    false
+    # who may delete a receipt attached to a record is up to that record's own policy.
+    receiptable_allows?(:receipt_destroy?) && unlocked?
   end
 
   def link? = record.receiptable.nil? && record.user == user
@@ -29,16 +19,16 @@ class ReceiptPolicy < ApplicationPolicy
 
   private
 
-  # Ledger::Item deliberately has no generic `event` method (it can be mapped
-  # onto more than one ledger), so resolve its event the same way
-  # Ledger::ItemPolicy does instead of assuming a single association.
-  def receiptable_event
-    receiptable = record.receiptable
-    if receiptable.is_a?(::Ledger::Item)
-      receiptable.primary_ledger&.event || receiptable.primary_ledger&.card_grant&.event
-    else
-      receiptable.event
+  # The receiptable's own policy decides, when it has the rule.
+  def receiptable_allows?(rule_name)
+    policy = policy_for(record: record.receiptable, allow_nil: true)
+    rule = begin
+      policy&.resolve_rule(rule_name)
+    rescue ActionPolicy::UnknownRule
+      nil
     end
+
+    rule.present? && policy.apply(rule)
   end
 
   def unlocked? = !record&.receiptable.try(:locked)
