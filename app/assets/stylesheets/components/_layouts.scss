@@ -88,6 +88,11 @@
       @apply flex-1 w-full p-2 px-5;
       overflow-y: auto;
     }
+
+    // Show only the first callout the user hasn't dismissed.
+    .sidebar--callouts > :not([hidden]) ~ * {
+      display: none;
+    }
   }
 }
 

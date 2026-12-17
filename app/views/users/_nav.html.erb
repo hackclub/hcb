@@ -67,13 +67,23 @@
     <% end %>
   </nav>
 
-  <% if show_wrapped_nudge? %>
-    <% wrapped_style = "background-color: #ec3750; background-image: url('https://cdn.hackclub.com/01a23f03-0c67-7371-8b28-084ec4f021cb/super-top-secret.svg'); background-size: 300px; background-position: 0px -10px; background-repeat: repeat; color: white;" %>
-    <%= render layout: "application/dismissible_callout",
-               locals: { key: "hide_hcb_wrapped_#{Metric.year}", id: "bank-wrapped-dialog", article_style: wrapped_style } do %>
-      Check out your <%= link_to "/wrapped", target: "_blank", class: "primary nowrap", style: "color: white;", id: "bank-wrapped-link", data: { dismissible_target: "link" } do %><strong>HCB Wrapped</strong><% end %> for <%= Metric.year %>!
+  <div class="sidebar--callouts">
+    <% if show_wrapped_nudge? %>
+      <% wrapped_style = "background-color: #ec3750; background-image: url('https://cdn.hackclub.com/01a23f03-0c67-7371-8b28-084ec4f021cb/super-top-secret.svg'); background-size: 300px; background-position: 0px -10px; background-repeat: repeat; color: white;" %>
+      <%= render layout: "application/dismissible_callout",
+                 locals: { key: "hide_hcb_wrapped_#{Metric.year}", id: "bank-wrapped-dialog", article_style: wrapped_style } do %>
+        Check out your <%= link_to "/wrapped", target: "_blank", class: "primary nowrap", style: "color: white;", id: "bank-wrapped-link", data: { dismissible_target: "link" } do %><strong>HCB Wrapped</strong><% end %> for <%= Metric.year %>!
+      <% end %>
     <% end %>
-  <% end %>
+
+    <% if signed_in? && local_assigns[:selected] != :settings_integrations %>
+      <%= render layout: "application/dismissible_callout",
+                 locals: { key: "hide_hcb_mcp", id: "hcb-mcp-dialog", article_class: "bg-gradient-to-r from-violet-800 to-purple text-white text-sm" } do %>
+        Ask Claude or ChatGPT about your spending.
+        <%= link_to "Set up HCB MCP", settings_integrations_path(anchor: "mcp"), class: "block mt-1 bold !text-white", data: { dismissible_target: "link" } %>
+      <% end %>
+    <% end %>
+  </div>
 
   <% if (current_user&.is_teenager? && current_user&.only_card_grant_user?) %>
     <%= render partial: "users/card_grant_conversion_callout" %>

@@ -85,6 +85,13 @@
         turbo: true,
         global_paste: true
       } %>
+  <p class="flex items-center gap-1 mt-2 mb-0 h5 muted">
+    <%= inline_icon "rep", size: 28, class: "ai dark:text-violet-300 shrink-0" %>
+    <span>
+      Upload receipts from Claude or ChatGPT.
+      <%= link_to "Set up HCB MCP", settings_integrations_path(anchor: "mcp"), class: "nowrap bold ai dark:!text-violet-300" %>
+    </span>
+  </p>
 </div>
 
 <%= render partial: "receipts/blankslate", locals: { count: @receipts.size } %>

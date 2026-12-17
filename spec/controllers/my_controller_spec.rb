@@ -43,6 +43,7 @@ RSpec.describe MyController do
       get :cards
 
       expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.at_css("#hcb-mcp-dialog")).to be_nil
     end
 
     context "for a verified user" do
