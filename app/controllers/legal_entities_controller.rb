@@ -60,10 +60,6 @@ class LegalEntitiesController < ApplicationController
       )
       @legal_entity.update!(replaced_by: new_le)
 
-      @legal_entity.payout_methods.each do |method|
-        method.update!(legal_entity: new_le)
-      end
-
       new_tax_form.update!(legal_entity: new_le)
 
       # The taxpayer's TIN changed, not their bank account. Carry the payout methods
