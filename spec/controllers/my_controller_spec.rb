@@ -571,6 +571,21 @@ RSpec.describe MyController do
       expect(page.css("nav[aria-label='Pagination']")).to be_empty
     end
 
+    it "shows only the latest 10 charges in the cards page preview" do
+      create(:organizer_position, user:, event:)
+      11.times { |i| create_settled_card_charge(user:, settled_at: (i + 1).days.ago) }
+
+      get :missing_receipts_list, params: { preview: 1 }
+
+      expect(response.parsed_body.css("tr.transaction").size).to eq(10)
+      expect(response.body).to include("Showing 10 of 11")
+
+      get :missing_receipts_list
+
+      expect(response.parsed_body.css("tr.transaction").size).to eq(11)
+      expect(response.body).not_to include("Showing")
+    end
+
     it "renders nothing when no charge is missing a receipt" do
       get :missing_receipts_list
 

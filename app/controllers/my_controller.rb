@@ -52,6 +52,11 @@ class MyController < ApplicationController
                            .order(datetime: :desc)
                            .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
 
+    if params[:preview].present?
+      @missing_count = @missing.count
+      @missing = @missing.limit(10)
+    end
+
     if @missing.any?
       render :missing_receipts_list, layout: !request.xhr?
     else
