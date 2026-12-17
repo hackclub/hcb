@@ -1,6 +1,8 @@
 <% payment_term = @donation.tax_deductible ? "gift" : "payment" %>
 <% period = " for the month of #{@donation.receipt_month}" if @donation.recurring? %>
 <% receipt_date = @donation.receipt_date %>
+<!DOCTYPE html>
+<html lang="en">
 <head>
   <title><%= @donation.event.name %> <%= @donation.tax_deductible ? "Gift Acknowledgement" : "Payment Receipt" %></title>
   <meta charset="utf-8" />
@@ -15,9 +17,7 @@
     }
 
     .centerImage {
-      position: relative;
-      top: 50%;
-      transform: translateY(-50%);
+      vertical-align: middle;
     }
 
     .bold {
@@ -38,7 +38,8 @@
   <br />
   <div class="container">
     <br />
-    <div style="height: 80px;">
+    <%# the line-height is what .centerImage centers the logo against %>
+    <div style="height: 80px; line-height: 80px;">
         <p style="margin: 0; float: right; font-size: 11pt; line-height: 1.5">
           <span class="bold">Hack Club</span><br />
           <span style="white-space: nowrap;">8605 Santa Monica Boulevard #86294</span><br />
@@ -103,3 +104,4 @@
     </p>
   </div>
 </body>
+</html>
