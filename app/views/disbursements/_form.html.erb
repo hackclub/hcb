@@ -46,7 +46,7 @@
         controller: "swap-organizations",
         action: "combobox:change->swap-organizations#refresh",
         swap_organizations_disabled_value: disabled,
-        swap_organizations_sources_value: (current_user.disbursement_source_events.map(&:public_id) unless admin_signed_in?)
+        swap_organizations_sources_value: (current_user.disbursement_source_events.map(&:public_id) unless allowed_to?(:choose_any_organization?, disbursement))
       } do %>
     <h3 class="mb-2">Organizations</h3>
     <div class="card mb-4 relative overflow-visible">
@@ -136,7 +136,7 @@
         <%= form.select :payment_category_slug,
                         options_for_select(TransactionCategory::Definition.payment_selectable.values.map { |d| [d.label, d.slug] }, params.dig(:disbursement, :payment_category_slug)),
                         { include_blank: "Choose a category" },
-                        required: !admin_signed_in?, class: "!max-w-full", disabled: %>
+                        required: !allowed_to?(:leave_payment_category_blank?, disbursement), class: "!max-w-full", disabled: %>
       </div>
 
       <div class="field flex items-center justify-between">
@@ -152,7 +152,7 @@
   </div>
 
   <div data-scroll-seek-target="section">
-    <% if admin_signed_in? %>
+    <% if allowed_to?(:set_admin_options?, disbursement) %>
       <% admin_tool do %>
         <h3 class="mb-2">Admin</h3>
 

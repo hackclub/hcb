@@ -39,4 +39,42 @@ class DisbursementPolicy < ApplicationPolicy
   def reject? = staff?(:write)
   def set_transaction_categories? = staff?(:write)
 
+  # The transfer form's org pickers (asked with Disbursement in the org
+  # search): every org to send from or to, searching orgs by ID, and every
+  # org's balance.
+  alias_rule :choose_any_organization?, :search_organizations_by_id?, :view_all_balances?, to: :admin?
+  # Sending more than the source org has: orgs with no balance can still be
+  # picked to send from, and a repayment of several transactions skips the
+  # check on their total. DisbursementService::Create skips its own check for
+  # admins too.
+  alias_rule :skip_balance_check?, to: :admin?
+  # The form's Admin section: the fee, each side's category and the scheduled
+  # date. A payment's category can be left blank, since each side's can be
+  # set there instead.
+  alias_rule :set_admin_options?, :set_scheduled_date?, :leave_payment_category_blank?, to: :admin?
+  # The Admin step in the form's outline.
+  alias_rule :view_admin_step?, to: :auditor?
+  # After sending, go back to the admin transfers list.
+  alias_rule :return_to_admin_list?, to: :admin?
+  # Mark fulfilled and Reject on a pending transfer's page.
+  alias_rule :process_transfer?, to: :admin?
+
+  # Attributes the transfer form may set. Asked about the Disbursement class.
+  def permitted_attributes
+    attrs = [
+      :source_event_id,
+      :event_id,
+      :amount,
+      :name,
+      :scheduled_on,
+      :transfer_type,
+      :payment_category_slug, # only used by payments
+      { repaid_ledger_item_ids: [] },
+      { file: [] }
+    ]
+    attrs.push(:should_charge_fee, :source_transaction_category_slug, :destination_transaction_category_slug) if staff?(:write)
+
+    attrs
+  end
+
 end
