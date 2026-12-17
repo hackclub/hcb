@@ -58,6 +58,10 @@ en:
         slug: "URL"
         discord_guild_id: "Discord server"
         demo_mode: "Playground Mode"
+      event/config:
+        donation_redirect_url: "Donation redirect URL"
+      event/configuration:
+        donation_redirect_url: "Donation redirect URL"
       user:
         full_name: "Legal name"
         discord_id: "Discord account"

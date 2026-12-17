@@ -1,4 +1,4 @@
-<%= form_with model: @comment&.new_record? ? [@comment.commentable, @comment] : @comment || [commentable, Comment.new], data: { turbo_frame: turbo_frame_request_id } do |form| %>
+<%= form_with model: @comment&.new_record? ? [@comment.commentable, @comment] : @comment || [commentable, Comment.new], data: { turbo_frame: local_assigns.fetch(:turbo_frame) { turbo_frame_request_id } } do |form| %>
   <%= form.hidden_field :redirect_url, value: url_for(only_path: false) %>
   <%= form_errors @comment || Comment.new, "comment", (@comment&.persisted? ? "We couldn't update your" : "We couldn't save your") %>
 
@@ -57,7 +57,7 @@
     </div>
 
     <% if commentable.shared_commentable? && !@comment&.persisted? %>
-      <% disbursement = commentable.outgoing_disbursement || commentable.incoming_disbursement %>
+      <% shared_label = commentable.shared_commentable_label %>
       <div>
         <%= form.hidden_field :commentable_type, value: commentable.class.to_s %>
         <%= form.hidden_field :commentable_id, value: commentable.id %>
@@ -65,18 +65,18 @@
         <%= dropdown_button form:,
                             options: [
                               ["Add comment", "private", "Only visible to #{commentable.event&.name || 'this organization'}"],
-                              ["Share with #{disbursement.counterparty_label}", "shared", "Visible to both organizations"]
+                              ["Share with #{shared_label}", "shared", commentable.payment ? "Also visible to the payee" : "Visible to both organizations"]
                             ],
                             button_class: "bg-info",
                             button_icon: "send",
                             name: "comment_target",
-                            template: ->(value) { value == "shared" ? "Share with #{disbursement.counterparty_label}" : "Add comment" },
-                            button_options: { disabled: !policy(commentable.comments.build).create? } %>
+                            template: ->(value) { value == "shared" ? "Share with #{shared_label}" : "Add comment" },
+                            button_options: { disabled: !allowed_to?(:create?, commentable.comments.build) } %>
       </div>
     <% else %>
       <%= form.hidden_field :commentable_type, value: commentable&.class %>
       <%= form.hidden_field :commentable_id, value: commentable&.id %>
-      <%= form.button type: "submit", name: "commit", value: local_assigns[:submit_text] || "Add comment", class: "btn bg-info", disabled: !policy(commentable.comments.build).create? do %>
+      <%= form.button type: "submit", name: "commit", value: local_assigns[:submit_text] || "Add comment", class: "btn bg-info", disabled: !allowed_to?(:create?, commentable.comments.build) do %>
         <%= inline_icon "send" %>
         <span><%= local_assigns[:submit_text] || "Add comment" %></span>
       <% end %>

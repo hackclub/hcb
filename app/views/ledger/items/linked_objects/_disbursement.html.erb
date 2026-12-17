@@ -55,7 +55,7 @@
     <div>
       <strong>Direction</strong>
       <% counterparty_item = disbursement.counterparty.ledger_item %>
-      <% link_to_counterparty = counterparty_item.present? && Ledger::ItemPolicy.new(current_user, counterparty_item).show? %>
+      <% link_to_counterparty = counterparty_item.present? && Authz.for(current_user).allowed_to?(:show?, counterparty_item, with: Ledger::ItemPolicy) %>
       <% if disbursement.is_a?(Disbursement::Outgoing) %>
         <% if link_to_counterparty %>
           <%= link_to "Outgoing →", ledger_item_path(counterparty_item), class: "tooltipped tooltipped--n text-nowrap", "aria-label": "View incoming transfer on #{destination.name}" %>
@@ -108,11 +108,11 @@
     <% else %>
       <p>
         <strong>From</strong>
-        <%= link_to_if EventPolicy.new(current_user, source).show?, source.name, source, target: "_top" %>
+        <%= link_to_if Authz.for(current_user).allowed_to?(:show?, source, with: EventPolicy), source.name, source, target: "_top" %>
       </p>
       <p>
         <strong>To</strong>
-        <%= link_to_if EventPolicy.new(current_user, destination).show?, destination.name, destination, target: "_top" %>
+        <%= link_to_if Authz.for(current_user).allowed_to?(:show?, destination, with: EventPolicy), destination.name, destination, target: "_top" %>
       </p>
     <% end %>
 

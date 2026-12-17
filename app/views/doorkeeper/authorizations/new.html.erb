@@ -9,48 +9,77 @@
 %>
 <% @hide_footer = true %>
 
-<h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
+<% if @pre_auth.client.uid == McpService::OauthApplication::UID %>
+  <%# Every MCP client shares this application and any app can sign in through it, so say where the user is being sent back to %>
+  <% redirect_uri = URI.parse(@pre_auth.redirect_uri) %>
+  <% destination = if McpService::OauthApplication.loopback?(redirect_uri)
+                     "an app on this computer"
+                   elsif redirect_uri.scheme == "https"
+                     redirect_uri.host
+                   else
+                     "the app that opens #{redirect_uri.scheme}:// links"
+                   end %>
 
-<section class="mb-2 p-3">
-  <% oauth_app = @pre_auth.client.application %>
-  <div class="flex items-start">
-    <span class="muted mr2"><%= inline_icon "private-outline" %></span>
-    <% if oauth_app.trusted? %>
-      <p class="mt0"><%= @pre_auth.client.name %> is a trusted app created by HCB.</p>
-    <% elsif oauth_app.owner.present? %>
-      <p class="mt0"><%= @pre_auth.client.name %> is a third-party app managed by <%= oauth_app.owner.name.presence || oauth_app.owner.email %>.</p>
-    <% else %>
-      <p class="mt0"><%= @pre_auth.client.name %> is a third-party app.</p>
-    <% end %>
-  </div>
+  <h2 class="border-none center regular mt5 mb2">Connect an AI app to your HCB account?</h2>
 
-  <%
-    scope_descriptions = {
-      "read" => "View your account, organizations, cards, and transactions",
-      "write" => "Modify your organizations, cards, and funds",
-      "admin:read" => "View administrative HCB data",
-      "admin:write" => "Perform administrative actions on HCB",
-      "admin:comments:read" => "View internal admin comments",
-      "admin:comments:write" => "Post internal admin comments"
-    }
-    requested_scopes = @pre_auth.scopes.to_a
-  %>
-  <div class="flex items-start">
-    <span class="muted mr2"><%= inline_icon "important" %></span>
-    <% if requested_scopes.any? %>
-      <div>
-        <p class="mt0 mb1"><%= @pre_auth.client.name %> is requesting permission to:</p>
-        <ul class="mt0 pl3">
-          <% requested_scopes.each do |scope| %>
-            <li><%= scope_descriptions[scope] || scope.humanize %></li>
-          <% end %>
-        </ul>
-      </div>
-    <% else %>
-      <p class="mt0"><%= @pre_auth.client.name %> will be able to access your basic HCB account information.</p>
-    <% end %>
-  </div>
-</section>
+  <section class="mb-2 p-3">
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+      <p class="mt0">It will be able to see your organizations' transactions and upload receipts.</p>
+    </div>
+
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+      <p class="mt0">
+        You'll be sent back to <strong><%= destination %></strong>.
+        Only connect if you started this there and trust it.
+      </p>
+    </div>
+  </section>
+<% else %>
+  <h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
+
+  <section class="mb-2 p-3">
+    <% oauth_app = @pre_auth.client.application %>
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "private-outline" %></span>
+      <% if oauth_app.trusted? %>
+        <p class="mt0"><%= @pre_auth.client.name %> is a trusted app created by HCB.</p>
+      <% elsif oauth_app.owner.present? %>
+        <p class="mt0"><%= @pre_auth.client.name %> is a third-party app managed by <%= oauth_app.owner.name.presence || oauth_app.owner.email %>.</p>
+      <% else %>
+        <p class="mt0"><%= @pre_auth.client.name %> is a third-party app.</p>
+      <% end %>
+    </div>
+
+    <%
+      scope_descriptions = {
+        "read" => "View your account, organizations, cards, and transactions",
+        "write" => "Modify your organizations, cards, and funds",
+        "admin:read" => "View administrative HCB data",
+        "admin:write" => "Perform administrative actions on HCB",
+        "admin:comments:read" => "View internal admin comments",
+        "admin:comments:write" => "Post internal admin comments"
+      }
+      requested_scopes = @pre_auth.scopes.to_a
+    %>
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+      <% if requested_scopes.any? %>
+        <div>
+          <p class="mt0 mb1"><%= @pre_auth.client.name %> is requesting permission to:</p>
+          <ul class="mt0 pl3">
+            <% requested_scopes.each do |scope| %>
+              <li><%= scope_descriptions[scope] || scope.humanize %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% else %>
+        <p class="mt0"><%= @pre_auth.client.name %> will be able to access your basic HCB account information.</p>
+      <% end %>
+    </div>
+  </section>
+<% end %>
 
 <div class="flex flex-col gap-2 px-3">
   <%= button_to "Cancel", oauth_authorization_path, method: :delete, class: "w-full btn bg-muted", params: {

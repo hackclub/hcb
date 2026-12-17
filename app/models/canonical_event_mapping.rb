@@ -47,7 +47,12 @@ class CanonicalEventMapping < ApplicationRecord
     FeeEngine::Create.new(canonical_event_mapping: self).run
   end
 
-  after_commit do
+  # Not on destroy: remapping a transaction (CanonicalTransactionService::SetEvent)
+  # destroys the old mapping and creates the new one in one transaction. The
+  # destroyed mapping's commit callback would run first and write the old event
+  # back onto the HCB code, and the new mapping's would then skip the write,
+  # since its HCB code already holds the new event in memory.
+  after_save_commit do
     canonical_transaction.local_hcb_code&.write_event_and_subledger_id(event, subledger)
   end
 

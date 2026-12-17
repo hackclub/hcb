@@ -5,7 +5,7 @@ module StripeCards
     # Form for activating a card
     def new
       @pattern = current_user.stripe_cardholder&.stripe_cards&.where(initially_activated: false)&.first&.id
-      skip_authorization
+      skip_verify_authorized!
     end
 
     # Submit a last4 for activation
@@ -14,17 +14,17 @@ module StripeCards
 
       if @card.nil?
         flash[:error] = "Card not found"
-        skip_authorization
+        skip_verify_authorized!
         redirect_back fallback_location: new_stripe_cards_activation_path and return
       end
 
       if @card.canceled?
         flash[:error] = "This card has been canceled and can't be activated."
-        skip_authorization
+        skip_verify_authorized!
         redirect_back fallback_location: new_stripe_cards_activation_path and return
       end
 
-      authorize @card, :activate?
+      authorize! @card, to: :activate?
 
       if @card.initially_activated?
         # Handle cards issued before activation feature launch

@@ -9,20 +9,20 @@ module Api
         preloads = [:last_frozen_by, { personalization_design: { logo_attachment: :blob }, user: { profile_picture_attachment: :blob }, event: [:parent, :plan, { logo_attachment: :blob, background_image_attachment: :blob }] }]
         if params[:event_id].present?
           set_api_event
-          authorize @event, :card_overview_in_v4?
+          authorize! @event, to: :card_overview_in_v4?
           @stripe_cards = @event.stripe_cards.includes(preloads).order(created_at: :desc)
         else
-          skip_authorization
+          skip_verify_authorized!
           @stripe_cards = current_user.stripe_cards.includes(preloads).order(created_at: :desc)
         end
       end
 
       def show
-        @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
       end
 
       def transactions
-        @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         @hcb_codes = @stripe_card.local_hcb_codes.order(created_at: :desc)
         @hcb_codes = @hcb_codes.joins(:ledger_item).merge(Ledger::Item.missing_receipt) if params[:missing_receipts] == "true"
@@ -32,7 +32,7 @@ module Api
 
       def create
         event = Event.find_by_public_id(params[:card][:organization_id]) || Event.friendly.find(params[:card][:organization_id])
-        authorize event, :create_stripe_card?, policy_class: ::EventPolicy
+        authorize! event, to: :create_stripe_card?, with: EventPolicy
 
         card = params.require(:card).permit(
           :organization_id,
@@ -82,13 +82,13 @@ module Api
             activate
           end
         else
-          skip_authorization
+          skip_verify_authorized!
           render json: { error: "Invalid status" }, status: :unprocessable_content
         end
       end
 
       def cancel
-        @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         if @stripe_card.canceled?
           return render json: { error: "Card is already canceled." }, status: :unprocessable_content
@@ -103,7 +103,7 @@ module Api
       end
 
       def ephemeral_keys
-        @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         return render json: { error: "not_authorized" }, status: :forbidden unless current_token.application&.trusted?
         return render json: { error: "invalid_operation", messages: ["Card must be virtual."] }, status: :bad_request unless @stripe_card.virtual?
@@ -116,7 +116,7 @@ module Api
       end
 
       def freeze
-        @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         if @stripe_card.canceled?
           return render json: { error: "Card is canceled." }, status: :unprocessable_content
@@ -131,7 +131,7 @@ module Api
       end
 
       def defrost
-        @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         if @stripe_card.stripe_status == "active"
           return render json: { error: "Card is already active." }, status: :unprocessable_content
@@ -142,7 +142,7 @@ module Api
       end
 
       def activate
-        @stripe_card = authorize StripeCard.find_by_public_id!(params[:id])
+        @stripe_card = authorize! StripeCard.find_by_public_id!(params[:id])
 
         if params[:last4].blank?
           return render json: { error: "Last four digits are required." }, status: :unprocessable_content

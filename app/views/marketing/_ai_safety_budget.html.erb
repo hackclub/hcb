@@ -1,0 +1,27 @@
+<%# locals: (grantmaker: false, markdown: false) %>
+<div id="fees" data-controller="grant-fee" class="ais-budget">
+  <% if markdown && !grantmaker %>
+    <h2>Fees</h2>
+  <% end %>
+  <p class="ais-budget__terms"><strong>7% of incoming grants and donations,</strong> taken once as funds arrive. No minimum or annual fee.</p>
+  <p data-grant-fee-target="example">On a $500,000 grant, $465,000 goes to <%= grantmaker ? "the project" : "your work" %>.</p>
+  <div class="mk-ais-calculator" data-grant-fee-target="calculator" hidden>
+    <label for="grant-amount">Grant amount (USD)</label>
+    <div class="ais-amount">
+      <span aria-hidden="true">$</span>
+      <input id="grant-amount" inputmode="decimal" value="500,000" aria-describedby="grant-error"
+             data-grant-fee-target="amount" data-action="input->grant-fee#calculate blur->grant-fee#format">
+      <span class="ais-amount__icon" aria-hidden="true"><%= inline_icon "pen", size: 14 %></span>
+    </div>
+    <p id="grant-error" data-grant-fee-target="error" aria-live="polite" hidden>Enter a grant amount up to 12 digits (for example 500,000 or 2M).</p>
+    <div aria-live="polite" aria-atomic="true">
+      <p class="ais-sum">HCB fee (7%, one-time) <span data-grant-fee-target="fee"></span></p>
+      <p class="ais-sum">Project budget <strong data-grant-fee-target="net"></strong></p>
+    </div>
+  </div>
+  <details>
+    <summary>Are there any other fees?</summary>
+    <p><strong>For most projects, no.</strong> Setup, legal review, monthly service and cards are included.</p>
+    <p>Outgoing wires have a $500 minimum, waived for larger projects. Some international services, like UK employer-of-record payroll, are available at cost.</p>
+  </details>
+</div>
