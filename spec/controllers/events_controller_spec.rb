@@ -2414,4 +2414,40 @@ RSpec.describe EventsController do
       end
     end
   end
+
+  describe "#users_filter" do
+    render_views
+
+    let(:organizer) { create(:user, full_name: "Olive Organizer") }
+    let(:author) { create(:user, full_name: "Aaron Author") }
+    let(:event) { create(:event) }
+
+    before do
+      create(:organizer_position, user: organizer, event:)
+      item = create(:ledger_item, datetime: Time.current)
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      # `author_id` is derived on refresh, so set it after mapping
+      item.update_columns(author_id: author.id)
+    end
+
+    it "lists the ledger's authors and the organization's members, keeping the other filters in the links" do
+      create_session(organizer, verified: true)
+
+      get(:users_filter, params: { event_id: event.slug, user: author.friendly_id, direction: "expenses" })
+
+      links = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a")
+      expect(links.map { |link| link.text.strip }).to eq(["Aaron Author", "Olive Organizer"])
+      expect(links.first["href"]).to eq(event_ledger_path(event, direction: "expenses", page: 1, user: author.friendly_id))
+      expect(links.first["class"]).to include("menu__action--active")
+      expect(links.last["class"]).not_to include("menu__action--active")
+    end
+
+    it "is not available signed out" do
+      event.update!(is_public: true)
+
+      get(:users_filter, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end

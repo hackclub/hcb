@@ -1398,10 +1398,17 @@ class EventsController < ApplicationController
 
     @merchant = params[:merchant]
 
-    # The filter menu's frame fetches this on every ledger page render, not
-    # when the Merchant tab is opened, so cache it rather than group the
-    # ledger's card charges on every view.
+    # Cached rather than grouping the ledger's card charges every time a
+    # filter menu's Merchant tab is opened.
     @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) { @event.merchants(limit: 30) }
+  end
+
+  def users_filter
+    @use_card_grant_ledgers = params[:card_grants].present?
+    authorize! @event, to: @use_card_grant_ledgers ? :card_grant_overview? : :ledger?
+    return head :not_found unless signed_in?
+
+    set_ledger_filters
   end
 
   def request_call
