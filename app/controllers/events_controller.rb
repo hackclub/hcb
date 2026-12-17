@@ -754,7 +754,7 @@ class EventsController < ApplicationController
 
     @recurring_donations = @event.recurring_donations.includes(:donations).active.order(created_at: :desc)
 
-    @donations = @all_donations.page(page).per(per_page)
+    @donations = @all_donations.includes(ledger_item: { primary_ledger: :event }).page(page).per(per_page)
 
     @recurring_donations_monthly_sum = @recurring_donations.sum(0) { |donation| donation[:amount] }
 
