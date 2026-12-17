@@ -322,7 +322,7 @@ class EventsController < ApplicationController
 
       @indirect_access = ancestor_ops.group_by(&:user).filter_map do |user, user_ops|
         # Inheriting from an ancestor is all-or-nothing (see
-        # OrganizerPosition.role_at_least?): managers inherit their full role,
+        # Authz::Membership): managers inherit their full role,
         # everyone else only inherits read access.
         inherited_role = user_ops.any?(&:manager?) ? "manager" : "reader"
 
