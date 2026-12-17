@@ -213,7 +213,7 @@ module Reimbursement
     # Backs the organization combobox on the "Start a report" form when no
     # organization is chosen yet (e.g. from /my/reimbursements).
     def new_event_search
-      skip_authorization # only lists organizations the user can already report to
+      skip_verify_authorized! # only lists organizations the user can already report to
 
       q = params[:q].to_s.strip.presence
       events = current_user.reimbursement_report_events
