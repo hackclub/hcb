@@ -65,7 +65,9 @@ class StaticPagesController < ApplicationController
     # With the admin redesign, these tools live on the admin homepage.
     return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
 
-    @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
+      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    end
   end
 
   def mobile
