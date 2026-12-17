@@ -12,6 +12,8 @@ module Api
         @wires = paginate_cursor(@event.wires.includes(:event, user: { profile_picture_attachment: :blob }).order(created_at: :desc).to_a, &:public_id)
       end
 
+      require_oauth2_scope "transactions:read", :index
+
       def show
         @wire = authorize! Wire.find_by_public_id!(params[:id]), to: :show_in_v4?
       end

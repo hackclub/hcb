@@ -22,6 +22,7 @@ RSpec.describe Api::V4::DisbursementsController do
 
       expect(response).to have_http_status(:created)
       disbursement = Disbursement.last
+      expect(response.headers["Location"]).to end_with("/api/v4/transfers/#{disbursement.public_id}")
       expect(disbursement.transfer_type).to eq("transfer")
       expect(disbursement.source_transaction_category.slug).to eq("internal-transfer")
     end
@@ -82,6 +83,29 @@ RSpec.describe Api::V4::DisbursementsController do
       get :show, params: { id: disbursement.public_id }, as: :json
 
       expect(response).to have_http_status(:forbidden)
+    end
+
+    it "returns 404 for an unknown ID" do
+      get :show, params: { id: "xfr_notreal" }, as: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "lets a restricted token through with transactions:read" do
+      authenticate(user, scopes: "restricted transactions:read")
+
+      get :show, params: { id: disbursement.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without transactions:read" do
+      authenticate(user, scopes: "restricted read")
+
+      get :show, params: { id: disbursement.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
     end
   end
 end

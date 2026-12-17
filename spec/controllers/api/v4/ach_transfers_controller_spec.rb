@@ -72,5 +72,28 @@ RSpec.describe Api::V4::AchTransfersController do
 
       expect(response).to have_http_status(:forbidden)
     end
+
+    it "returns 404 for an unknown ID" do
+      get :show, params: { id: "ach_notreal" }, as: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "lets a restricted token through with transactions:read" do
+      authenticate(user, scopes: "restricted transactions:read")
+
+      get :show, params: { id: ach_transfer.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without transactions:read" do
+      authenticate(user, scopes: "restricted read")
+
+      get :show, params: { id: ach_transfer.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
   end
 end

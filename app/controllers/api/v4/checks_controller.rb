@@ -12,6 +12,8 @@ module Api
         @checks = @event.increase_checks.includes(user: { profile_picture_attachment: :blob }).order(created_at: :desc)
       end
 
+      require_oauth2_scope "transactions:read", :index
+
       def show
         @check = authorize! IncreaseCheck.find_by_public_id!(params[:id]), to: :show_in_v4?
       end

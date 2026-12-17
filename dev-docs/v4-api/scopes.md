@@ -13,6 +13,7 @@ This document explains how OAuth 2.0 scopes work in the HCB v4 API: the permissi
 - [The `restricted` Scope & Gradual Rollout](#the-restricted-scope--gradual-rollout)
 - [Declaring Scope Requirements](#declaring-scope-requirements)
 - [Scope Naming Conventions](#scope-naming-conventions)
+- [Transaction & Transfer Scopes](#transaction--transfer-scopes)
 - [Adding a New Scope](#adding-a-new-scope)
 - [Admin Scopes](#admin-scopes)
 
@@ -136,6 +137,22 @@ Guidelines:
 
 ---
 
+## Transaction & Transfer Scopes
+
+Reading money movement is split across two scopes, depending on whether the request goes through the ledger or addresses a transfer directly. They are **independent**: holding one does not grant the other.
+
+| Scope | Grants | Endpoints |
+|-------|--------|-----------|
+| `ledgers:read` | Reading transactions through the ledger | `GET /organizations/:id/transactions`, `GET /transactions/:id`, `GET /user/transactions/missing_receipt` |
+| `transactions:read` | Reading a transfer by its own ID, and listing an organization's checks and wires | `GET /ach_transfers/:id`, `GET /checks/:id`, `GET /wires/:id`, `GET /transfers/:id`, `GET /checks`, `GET /wires` |
+| `transactions:write` | Editing a transaction | `PATCH /organizations/:organization_id/transactions/:id` |
+| `transfers:write` | Creating a transfer between organizations | `POST /organizations/:id/transfers` |
+
+A transaction returned by `GET /transactions/:id` (under `ledgers:read`) embeds the same transfer object that the transfer endpoints return (under `transactions:read`). An integration that only follows up on transfers it created, such as polling the `Location` returned by `POST /organizations/:id/transfers`, needs `transactions:read` and not `ledgers:read`.
+
+Creating an ACH transfer, check, or wire has no declared scope yet, so those actions are unreachable with a `restricted` token.
+
+---
 
 ## Adding a New Scope
 

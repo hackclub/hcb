@@ -32,7 +32,7 @@ module Api
           category_assignment_strategy: "automatic"
         ).run
 
-        render :show, status: :created, location: api_v4_transaction_path(@disbursement)
+        render :show, status: :created, location: api_v4_disbursement_path(@disbursement.public_id)
       end
 
       require_oauth2_scope "transfers:write", :create
