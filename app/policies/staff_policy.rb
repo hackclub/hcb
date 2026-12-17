@@ -7,6 +7,8 @@
 #
 # and are asked as `allowed_to?(:view_admin_sidebar?, :staff)`.
 class StaffPolicy < ApplicationPolicy
+  # Admin-only items in the org, user and settings navs.
+  alias_rule :view_admin_dock_items?, to: :auditor?
   # The orange admin tools boxes that `admin_tool` draws around staff UI.
   alias_rule :view_admin_tools?, to: :auditor?
 
