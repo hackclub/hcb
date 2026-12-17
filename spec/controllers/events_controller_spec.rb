@@ -2440,6 +2440,7 @@ RSpec.describe EventsController do
       expect(links.first["href"]).to eq(event_ledger_path(event, direction: "expenses", page: 1, user: author.friendly_id))
       expect(links.first["class"]).to include("menu__action--active")
       expect(links.last["class"]).not_to include("menu__action--active")
+      expect(response.headers["Cache-Control"]).to eq("max-age=300, private")
     end
 
     it "is not available signed out" do
