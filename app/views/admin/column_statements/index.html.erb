@@ -21,7 +21,7 @@
   <tbody>
     <% @statements.each do |statement| %>
       <tr>
-        <td><%= statement.start_date.strftime("%B, %Y") %></td>
+        <td><%= statement.start_date.strftime("%B %Y") %></td>
         <td><%= statement.start_date.strftime("%Y-%m-%d") %></td>
         <td><%= statement.end_date.strftime("%Y-%m-%d") %></td>
         <td><%= render_money statement.starting_balance %></td>

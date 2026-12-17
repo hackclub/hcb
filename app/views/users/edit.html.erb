@@ -193,9 +193,8 @@
           <% if @user.email_updates.active.any? %>
             <p style="max-width: 420px;">
               <small>
-                You've requested to update your email to <%= mail_to @user.email_updates.active.first.replacement %>.
-                To continue, click on the verification and authorization links in both your new and old email inboxes
-                respectively.
+                You've requested to update your email to <strong><%= @user.email_updates.active.first.replacement %></strong>.
+                To continue, click the confirmation links sent to both your old and new email addresses.
               </small>
             </p>
           <% end %>

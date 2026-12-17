@@ -214,10 +214,11 @@ function SearchAndResults() {
                 parent: `results: ${searchedFor}`,
                 jsx: (
                   <span style={{ color: '#8492a6' }}>
-                    Error: {data.error} Try again?
+                    Error: {String(data.error).replace(/\.?$/, '.')} Try again?
                   </span>
                 ),
                 name: 'error',
+                error: true,
                 label: 'Search...',
                 keywords: 'search',
                 icon: <Icon glyph="important" size={16} color="#8492a6" />,
@@ -235,7 +236,7 @@ function SearchAndResults() {
                 name: generatedActions.length > 0 ? 'new search' : 'error',
                 jsx: (
                   <span style={{ color: '#8492a6' }}>
-                    Not what you were looking for? Make a new search.
+                    Not what you were looking for? Start a new search.
                   </span>
                 ),
                 label: 'Search...',
@@ -258,6 +259,7 @@ function SearchAndResults() {
               </span>
             ),
             name: 'error',
+            error: true,
             label: 'Search...',
             keywords: 'error',
             icon: <Icon glyph="important" size={16} color="#8492a6" />,
@@ -278,10 +280,8 @@ function SearchAndResults() {
         defaultPlaceholder={'Search for organizations, pages, actions...'}
         placeholder={
           searched && actions.filter(x => x.id == 'result').length > 0
-            ? `Successfully found ${
-                actions.filter(x => x.id == 'result').length
-              } result${
-                actions.filter(x => x.id == 'result').length > 1 ? 's' : ''
+            ? `Found ${actions.filter(x => x.id == 'result').length} result${
+                actions.filter(x => x.id == 'result').length === 1 ? '' : 's'
               }.`
             : searched && actions.filter(x => x.error).length > 0
               ? searchedFor

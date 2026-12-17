@@ -47,7 +47,7 @@
         Recent transactions
       </h3>
       <p class="m-0 mb-4 muted">
-        You haven’t made any transactions yet. When you do, they’ll show up here.
+        <%= organizer_signed_in? ? "You haven’t made any transactions yet. When you do, they’ll show up here." : "This organization hasn’t made any transactions yet." %>
       </p>
     </div>
   </div>

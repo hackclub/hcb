@@ -134,14 +134,14 @@
               <%= card_grant_setting_fields.label :merchant_lock, "Approved merchant IDs" %>
               <%= card_grant_setting_fields.text_field :merchant_lock, placeholder: "123456789", class: "w-100 fit", value: event.card_grant_setting.merchant_lock.join(", "), disabled: %>
               <p class="h5 muted mt-0 mb-2">
-                Provide a comma-separated list of merchant network IDs to lock all card grants issued from this event to.
+                Provide a comma-separated list of merchant network IDs to lock all card grants issued from this organization to.
               </p>
             </div>
 
             <div class="field">
               <%= card_grant_setting_fields.label :category_lock, "Approved merchant categories" %>
               <%= card_grant_setting_fields.text_field :category_lock, placeholder: "fast_food_restaurants", value: event.card_grant_setting.category_lock.join(", "), disabled: %>
-              <p class="h5 muted mt-0 mb-2">Provide a comma-separated list of <a href="https://stripe.com/docs/issuing/categories">merchant categories</a> to lock all card grants issued from this event to.</p>
+              <p class="h5 muted mt-0 mb-2">Provide a comma-separated list of <a href="https://stripe.com/docs/issuing/categories">merchant categories</a> to lock all card grants issued from this organization to.</p>
             </div>
 
             <div class="field mb-0">
@@ -166,14 +166,14 @@
               <%= card_grant_setting_fields.label :banned_merchants, "Blocked merchant IDs" %>
               <%= card_grant_setting_fields.text_field :banned_merchants, placeholder: "123456789", class: "w-100 fit", value: event.card_grant_setting.banned_merchants.join(", "), disabled: %>
               <p class="h5 muted mt-0 mb-2">
-                Provide a comma-separated list of merchant network IDs to block across all grants issued from this event.
+                Provide a comma-separated list of merchant network IDs to block across all grants issued from this organization.
               </p>
             </div>
 
             <div class="field">
               <%= card_grant_setting_fields.label :banned_categories, "Blocked merchant categories" %>
               <%= card_grant_setting_fields.text_field :banned_categories, placeholder: "fast_food_restaurants", value: event.card_grant_setting.banned_categories.join(", "), disabled: %>
-              <p class="h5 muted mt-0 mb-0">Provide a comma-separated list of <a href="https://stripe.com/docs/issuing/categories">merchant categories</a> to block across all grants issued from this event.</p>
+              <p class="h5 muted mt-0 mb-0">Provide a comma-separated list of <a href="https://stripe.com/docs/issuing/categories">merchant categories</a> to block across all grants issued from this organization.</p>
             </div>
 
           </div>
@@ -182,7 +182,7 @@
         <div class="border-top border-bottom card__banner card__darker secondary my-4">
           <p class="h4 mt-0 mb-1 muted">These locks work in tandem:</p>
           <ul class="m-0 h5 muted">
-            <li>If a transaction matches with any of the <strong class="text-primary">blocked merchants</strong>, it will be declined before any other checks are applied.</li>
+            <li>If a transaction matches any of the <strong class="text-primary">blocked merchants</strong>, it will be declined before any other checks are applied.</li>
             <li>If you have no <strong class="text-green">allowed merchants</strong> set, all transactions will be allowed.</li>
             <li>If you have one lock set, only transactions matching that lock will be allowed.</li>
             <li>If you have multiple locks set, transactions that match any of those locks will be allowed.</li>

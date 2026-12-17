@@ -15,7 +15,7 @@ export default class extends Controller {
   static values = {
     enabled: { type: Boolean, default: false },
     locked: { type: Boolean, default: false },
-    memo: { type: String, default: 'Untitled Expense' },
+    memo: { type: String, default: 'Untitled expense' },
   }
 
   connect() {
@@ -25,7 +25,7 @@ export default class extends Controller {
       } else {
         field.readOnly = !this.enabledValue
         field.addEventListener('dblclick', () => this.edit())
-        this.#addTooltip(field, 'Double-click to edit...')
+        this.#addTooltip(field, 'Double-click to edit')
       }
     }
 
@@ -80,7 +80,7 @@ export default class extends Controller {
         field.disabled = true
       } else {
         field.readOnly = true
-        this.#addTooltip(field, 'Double-click to edit...')
+        this.#addTooltip(field, 'Double-click to edit')
       }
     }
 
@@ -146,7 +146,7 @@ export default class extends Controller {
     if (!this.lockedValue && this.hasButtonTarget) {
       this.buttonTarget.ariaLabel =
         this.enabledValue && !this.lockedValue
-          ? 'Save edits'
+          ? 'Save changes'
           : 'Edit this expense'
     }
   }

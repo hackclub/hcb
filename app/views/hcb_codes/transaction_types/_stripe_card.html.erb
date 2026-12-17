@@ -26,10 +26,15 @@
           withdrawal from
         </span>
         <%= humanized_merchant_name @hcb_code.stripe_merchant %>
+      <% elsif @hcb_code.stripe_refund? %>
+        <span class="regular muted">Refund from </span>
+        <%= humanized_merchant_name @hcb_code.stripe_merchant %>
+        <span class="regular muted"> for </span>
+        <span class="regular"><%= render_money(renderable_amount_cents) %></span>
       <% else %>
         <span class="regular muted">Purchase at </span>
         <%= humanized_merchant_name @hcb_code.stripe_merchant %>
-        <span class="regular muted"> <%= @hcb_code.stripe_refund? ? "refunded" : "for" %> </span>
+        <span class="regular muted"> for </span>
         <span class="regular"><%= render_money(renderable_amount_cents) %></span>
       <% end %>
 

@@ -113,7 +113,7 @@ RSpec.describe User::Session, type: :model do
 
         activity = PublicActivity::Activity.sole
         rendered = rendered_text(activity.render(ApplicationController.renderer, current_user: user))
-        expect(rendered).to eq("You logged into HCB less than a minute ago")
+        expect(rendered).to eq("You signed in to HCB less than a minute ago")
       end
     end
 

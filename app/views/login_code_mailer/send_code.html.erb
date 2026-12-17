@@ -1,10 +1,12 @@
 <p>Hi 👋,</p>
 
-<p>You requested a login code for <a href="https://hackclub.com?utm_source=hcb&utm_medium=email&utm_campaign=hcb-login-code">HCB</a>. It's here:</p>
+<p>You requested a login code for <%= link_to "HCB", root_url %>. Here's your code:</p>
 
 <pre style="text-align:center;background-color:#ebebeb;padding:8px 0;font-size:1.5em;border-radius:4px"><b><%= @pretty_login_code %></b></pre>
 <p>It will expire in 15 minutes.</p>
 
 <p>Tip: you can triple-click the box to copy-paste the whole thing, including the dash in the middle.</p>
 
-<p>- the HCB team</p>
+<p>If you didn't request this code, you can safely ignore this email.</p>
+
+<p>Best,<br>The HCB Team</p>

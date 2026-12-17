@@ -131,11 +131,11 @@
       {
         icon: "copy",
         title: "Keep financial records clean",
-        description: "Track every invoice you've sent, monitor payment status, stay organized as your organization grows."
+        description: "Track every invoice you've sent, monitor payment status, and stay organized as your organization grows."
       }
     ] do %>
     <% content_for :caption do %>
-      <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/invoices" target="_blank" class="underline">how we do invoices on HQ!</a></span>
+      <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/invoices" target="_blank" class="underline">how Hack Club HQ uses invoices</a>.</span>
     <% end %>
     <% if organizer_signed_in?(as: :member) %>
       <%= link_to new_event_invoice_path(event_id: @event.slug),

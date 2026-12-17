@@ -26,7 +26,7 @@ export default class extends Controller {
       if (!response.ok) return
 
       const data = await response.json()
-      value = data.team_name
+      if (data.team_name) value = data.team_name
     } catch {
       // silently ignore lookup failures
     } finally {
@@ -38,9 +38,9 @@ export default class extends Controller {
     this.teamNameTarget.disabled = loading
 
     if (loading) {
-      this.teamNameTarget.value = 'Loading...'
+      this.teamNameTarget.value = 'Loading…'
     } else {
-      this.teamNameTarget.value = value
+      this.teamNameTarget.value = value ?? ''
     }
   }
 }

@@ -142,6 +142,8 @@ function TourStep({
       ></div>
 
       <button
+        type="button"
+        aria-label="Skip tour"
         className="pop border-none cursor-pointer muted"
         style={{
           position: 'absolute',

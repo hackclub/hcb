@@ -92,8 +92,13 @@ class PreviewLink extends React.Component {
               style={{ maxWidth: '100%' }}
               ref={c => (this.inputField = c)}
             />
-            <button className="pop ml-auto" onClick={this.handleCopy}>
-              <Icon glyph="copy" size={24} />
+            <button
+              type="button"
+              className="pop ml-auto"
+              aria-label={this.state.copy ? 'Copied!' : 'Copy donation link'}
+              onClick={this.handleCopy}
+            >
+              <Icon glyph={this.state.copy ? 'checkmark' : 'copy'} size={24} />
             </button>
           </div>
         </div>
@@ -167,10 +172,11 @@ class PreviewLink extends React.Component {
           </div>
           <div className="flex items-center mb-2">
             <span style={{ fontWeight: 600, marginRight: '0.5rem' }}>
-              Mark as &quot;receiving goods for this donation?&quot;
+              Pre-check &quot;Receiving goods or services for this
+              donation&quot;?
               <a
                 className="tooltipped tooltipped--w link--ignore inline-flex align-middle"
-                aria-label="Per IRS guidelines, for a contribution to be tax-deductible in the US, you agree that no goods or services will be provided in return for this gift. Please leave this box blank if making a tax-deductible donation that you will receive no goods or services for."
+                aria-label="Per IRS guidelines, donations are only tax-deductible in the US if no goods or services are provided in return. Leave this off for standard tax-deductible donations."
               >
                 <Icon glyph="info" size={16} className="ml-1" />
               </a>

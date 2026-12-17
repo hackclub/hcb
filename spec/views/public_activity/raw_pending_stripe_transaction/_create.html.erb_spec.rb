@@ -52,7 +52,7 @@ RSpec.describe "public_activity/raw_pending_stripe_transaction/_create" do
     html = render_activity(raw)
 
     expect(ledger_item.linked_object).to be_stripe_refund
-    expect(html.text.squish).to include("You was refunded $20.00 from #{ledger_item.memo} for Hack Club HQ")
+    expect(html.text.squish).to include("You were refunded $20.00 from #{ledger_item.memo} for Hack Club HQ")
     expect(html.css("a").map { |a| a["href"] }).to include(ledger_item_path(ledger_item))
   end
 

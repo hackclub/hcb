@@ -4,9 +4,9 @@
                     label
                   elsif allowed_to?(:toggle_one_time_use?, card_grant)
                     if card_grant.one_time_use
-                      "Allow for unlimited authorizations on this card"
+                      "Allow unlimited purchases on this card"
                     else
-                      "Lock the card after one purchase"
+                      "Freeze the card after one purchase"
                     end
                   else
                     "You don't have permission to perform this action"
@@ -19,7 +19,7 @@
               data: { turbo: true, turbo_frame: "_top" } do %>
   <%= inline_icon "private", size: 20 %>
   <div>
-    <p><%= card_grant.one_time_use ? "Disable" : "Enable" %> one time use</p>
+    <p><%= card_grant.one_time_use ? "Disable" : "Enable" %> one-time use</p>
     <p class="text-sm opacity-60"><%= totu_tooltip %></p>
   </div>
 <% end %>

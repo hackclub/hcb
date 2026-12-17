@@ -58,7 +58,8 @@
       <% elsif subscription[:average_date_difference] > 360 && subscription[:average_date_difference] < 370 %>
         <% label += "Annually" %>
       <% else %>
-        <% label += "Every #{subscription[:average_date_difference].ceil} days" %>
+        <% days = subscription[:average_date_difference].ceil %>
+        <% label += days == 1 ? "Daily" : "Every #{pluralize(days, "day")}" %>
       <% end %>
       <% if (ct.date + subscription[:average_date_difference].days) < Time.now + 2.days %>
         <% label += ", expected soon" %>

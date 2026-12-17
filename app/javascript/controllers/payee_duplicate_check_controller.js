@@ -59,10 +59,15 @@ export default class extends Controller {
   render(payees) {
     const nodes = []
     payees.forEach((payee, i) => {
-      if (i > 0)
-        nodes.push(
-          document.createTextNode(i === payees.length - 1 ? ', and ' : ', ')
-        )
+      if (i > 0) {
+        const sep =
+          i === payees.length - 1
+            ? payees.length === 2
+              ? ' and '
+              : ', and '
+            : ', '
+        nodes.push(document.createTextNode(sep))
+      }
       const link = document.createElement('a')
       link.href = payee.select_url
       link.className = 'underline font-medium'

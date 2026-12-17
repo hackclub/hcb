@@ -56,13 +56,13 @@
     <br />
     <p style="margin-top: 2rem;"><%= Time.now.strftime("%B #{Time.now.day.ordinalize}, %Y") %></p>
     <br />
-    <p style="font-size: 12.5pt;"><span class="bold"><%= @event.name %> Sub-organization Confirmation</span></p>
+    <p style="font-size: 12.5pt;"><span class="bold"><%= @event.name %> Fiscal Sponsorship Confirmation</span></p>
     <br />
 
     <div style="line-height: 1.5;">
       <p>To whom it may concern,</p>
       <p>
-        This letter is to verify that The Hack Foundation (d.b.a. Hack Club) is acting as the nonprofit <a href="https://en.wikipedia.org/wiki/Fiscal_sponsorship">fiscal sponsor</a> for <%= @event.name %>
+        This letter verifies that The Hack Foundation (d.b.a. Hack Club) has served as the nonprofit <a href="https://en.wikipedia.org/wiki/Fiscal_sponsorship">fiscal sponsor</a> for <%= @event.name %>
         since <%= fs_date.strftime("%B #{fs_date.day.ordinalize}, %Y") %>.
       </p>
       <p>

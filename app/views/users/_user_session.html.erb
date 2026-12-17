@@ -52,11 +52,11 @@
 
   <p class="regular italic muted text-sm m-0 mt-1">
     <% if session.signed_out_at.present? %>
-      Signed out at <%= local_time_ago session.signed_out_at %>
+      Signed out <%= local_time_ago session.signed_out_at %>
     <% elsif session.expired? %>
       Expired <%= local_time_ago session.expiration_at %>
     <% else %>
-      Logged in <%= local_time_ago session.created_at %>
+      Signed in <%= local_time_ago session.created_at %>
       <% if session.last_reauthenticated_at %>
         <span class="tooltipped tooltipped--n" aria-label="The last time you confirmed access">
           (last authenticated <%= local_time_ago(session.last_reauthenticated_at) %>)

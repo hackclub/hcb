@@ -83,7 +83,7 @@ RSpec.describe "Stripe card personalization logos", type: :system do
       visit_cards_overview
 
       click_on "Order a card", match: :first
-      within("#order_card") { find("label", text: "Plastic").click }
+      within("#order_card") { find("label", text: "Physical").click }
 
       within("#order_card") do
         expect(page).to have_text("Card design")

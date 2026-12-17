@@ -79,7 +79,7 @@
 
     <div class="field mb2">
       <%= form.label :email, "Your email" %>
-      <span class="muted block h5"><%= @event.name %> will send <%= @monthly ? "receipts" : "a receipt" %> here for your tax records, and may use it to communicate with you.</span>
+      <span class="muted block h5">We'll send <%= @monthly ? "receipts" : "a receipt" %> here for your tax records. <%= @event.name %> may also use your email to communicate with you.</span>
       <%= form.email_field :email, required: true, autocomplete: "off", pattern: "[^\\s@]+@[^\\s@]+\\.([a-zA-Z]{2,}|xn--[a-zA-Z0-9\\-]+)", title: "Enter a full email address" %>
       <% donation.errors.messages_for(:email).each do |message| %>
         <div class="primary"><%= message %></div>
@@ -119,8 +119,8 @@
       <%= tag.div hidden: @confirm, data: ({ donation_confirm_target: "fields" } if @confirm) do %>
       <div class="field field--checkbox mb0">
         <%= form.check_box :goods, style: "margin-left: 0;", checked: !donation&.tax_deductible %>
-        <%= form.label :goods, "I'm receiving goods for this donation.", style: "display: inline; flex-grow: 1;", checked: !donation.tax_deductible %>
-        <a class="tooltipped tooltipped--w link--ignore flex" aria-label='Per IRS guidelines, for a contribution to be tax-deductible<%= " in the US" unless @event.country_US? %>, you agree that no goods or services will be provided in return for this gift. Please leave this box blank if making a tax-deductible donation that you will receive no goods or services for.' tabindex="0">
+        <%= form.label :goods, "I'm receiving goods or services for this donation.", style: "display: inline; flex-grow: 1;", checked: !donation.tax_deductible %>
+        <a class="tooltipped tooltipped--w link--ignore flex" aria-label='Per IRS guidelines, a contribution is only tax-deductible<%= " in the US" unless @event.country_US? %> if no goods or services are provided in return. Leave this box unchecked if you are not receiving anything in return for your gift.' tabindex="0">
           <%= inline_icon "info", width: 24 %>
         </a>
       </div>
@@ -132,7 +132,7 @@
           <%= form.label :fee_covered, style: "display: inline; flex-grow: 1;" do %>
             <span data-donation-form-target="fee"></span>
           <% end %>
-          <a class="tooltipped tooltipped--w link--ignore flex" aria-label="By clicking this box, you are covering credit card processing and fiscal sponsorship fees." tabindex="0">
+          <a class="tooltipped tooltipped--w link--ignore flex" aria-label="By checking this box, you agree to cover credit card processing and fiscal sponsorship fees." tabindex="0">
             <%= inline_icon "info", width: 24 %>
           </a>
         </div>

@@ -49,7 +49,7 @@
       <% label = "Outgoing #{local_assigns[:special_appearance]&.[]("title") || "transfer"}" %>
       <% icon = inline_icon "door-leave" %>
     <% else %>
-      <% label = local_assigns[:special_appearance][:title] %>
+      <% label = local_assigns[:special_appearance]&.[]("title") || "Incoming transfer" %>
       <% icon = inline_icon(local_assigns[:special_appearance]&.[]("icon") || "door-enter") %>
     <% end %>
   <% elsif Rails.cache.fetch("tx_#{tx.hcb_code}/card_grant", expires_in: 12.hours) { tx.local_hcb_code.card_grant? } %>

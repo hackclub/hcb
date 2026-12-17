@@ -29,10 +29,15 @@
           withdrawal from
         </span>
         <%= humanized_merchant_name card_charge.stripe_merchant_data %>
+      <% elsif card_charge.stripe_refund? %>
+        <span class="regular muted">Refund from </span>
+        <%= humanized_merchant_name card_charge.stripe_merchant_data %>
+        <span class="regular muted"> for </span>
+        <span class="regular"><%= render_money(renderable_amount_cents) %></span>
       <% else %>
         <span class="regular muted">Purchase at </span>
         <%= humanized_merchant_name card_charge.stripe_merchant_data %>
-        <span class="regular muted"> <%= card_charge.stripe_refund? ? "refunded" : "for" %> </span>
+        <span class="regular muted"> for </span>
         <span class="regular"><%= render_money(renderable_amount_cents) %></span>
       <% end %>
 

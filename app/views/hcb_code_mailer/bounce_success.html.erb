@@ -6,7 +6,7 @@
 
 <% if @renamed_to %>
   <p>
-    We've <%= "also" if @receipts_count > 0 %> renamed the transaction to <i>"<%= @renamed_to %>"</i>.
+    We've <%= "also " if @receipts_count > 0 %>renamed the transaction to <i>"<%= @renamed_to %>"</i>.
   </p>
 <% end %>
 
@@ -18,7 +18,13 @@
 
 <% if @tagged_with.any? %>
   <p>
-    <%= @receipts_count > 0 && @renamed_to ? "Lastly, we've" : @receipts_count > 0 ? "We've also" : "We've" %>
+    <%= if @receipts_count > 0 && @renamed_to
+          "Lastly, we've"
+        elsif @receipts_count > 0 || @renamed_to
+          "We've also"
+        else
+          "We've"
+        end %>
     tagged it with
     <%= @tagged_with.to_sentence %>.
   </p>

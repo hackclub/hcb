@@ -13,6 +13,6 @@
 
     <%= yield %>
 
-    <button type="button" class="btn w-fit" data-action="announcement-modal#<%= type %>"><%= block.present? ? "Edit" : "Add" %></button>
+    <button type="button" class="btn w-fit" data-action="announcement-modal#<%= type %>"><%= block.present? ? "Save" : "Add" %></button>
   </div>
 <% end %>

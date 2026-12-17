@@ -16,7 +16,7 @@ RSpec.describe LoginsController do
       get(:new)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(
-        "You’re currently signed into HCB, would you like to head to your dashboard?"
+        "You’re currently signed in to HCB. Would you like to head to your dashboard?"
       )
     end
 

@@ -87,14 +87,14 @@
 
     <div class="h4 leading-[1.125] mb2 mt-1 flex justify-between item-center">
       <span class="flex items-center gap-1 whitespace-nowrap tabular-nums">
-        <%= inline_icon "payment", size: 16, class: "muted align-middle", 'aria-label': "Dollar sign", style: "transform: scale(2)" %>
+        <%= inline_icon "payment", size: 16, class: "muted align-middle", 'aria-label': "Balance", style: "transform: scale(2)" %>
         <%= turbo_frame_tag "event_balance_#{event.public_id}", src: event_async_balance_path(event), data: { turbo_permanent: true, controller: "cached-frame", action: "turbo:frame-render->cached-frame#cache" }, loading: :lazy do %>
           —
         <% end %>
       </span>
       <% if local_assigns[:show_date_stat] %>
         <span class="flex items-center gap-1 tabular-nums">
-          <%= inline_icon "event-add", size: 20, class: "muted align-middle", 'aria-label': "Cards", style: "transform: scale(1.2)" %>
+          <%= inline_icon "event-add", size: 20, class: "muted align-middle", 'aria-label': "Created", style: "transform: scale(1.2)" %>
           <%= time_ago_in_words(event.created_at).sub("about ", "").sub("over ", "").sub("almost ", "") %> ago
         </span>
       <% else %>

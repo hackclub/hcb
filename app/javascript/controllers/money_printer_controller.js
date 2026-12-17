@@ -94,22 +94,82 @@ const PHRASES = {
 // the rest are absurd-scale universals. Kept current for early 2026.
 const EQUIVALENTS = [
   // Hack Club / YSWS (paths are relative to the ysws-docs repo):
-  { emoji: '✈️', label: 'hackathon flights', price: 200 }, // economics/hcb/README.md:141
-  { emoji: '🛠️', label: 'weighted projects funded', price: 85 }, // economics/basics-of-the-economy.md:19
-  { emoji: '⌨️', label: 'hours of teen coding', price: 8.5 }, // economics/basics-of-the-economy.md:19
-  { emoji: '🚀', label: 'YSWS program starter budgets', price: 1000 }, // economics/basics-of-the-economy.md:5
-  { emoji: '🍕', label: 'reimbursed hackathon meals', price: 20 }, // policies/travel-and-event-attendance-policy.md:57
-  { emoji: '🔧', label: 'employee hardware budgets', price: 2000 }, // economics/basics-of-the-economy.md:7
-  { emoji: '📦', label: 'international packages shipped', price: 14 }, // shipping-physical-things.md:13
-  { emoji: '✉️', label: 'sticker letters mailed out', price: 3 }, // shipping-physical-things.md:13
+  {
+    emoji: '✈️',
+    singular: 'hackathon flight',
+    label: 'hackathon flights',
+    price: 200,
+  }, // economics/hcb/README.md:141
+  {
+    emoji: '🛠️',
+    singular: 'weighted project funded',
+    label: 'weighted projects funded',
+    price: 85,
+  }, // economics/basics-of-the-economy.md:19
+  {
+    emoji: '⌨️',
+    singular: 'hour of teen coding',
+    label: 'hours of teen coding',
+    price: 8.5,
+  }, // economics/basics-of-the-economy.md:19
+  {
+    emoji: '🚀',
+    singular: 'YSWS program starter budget',
+    label: 'YSWS program starter budgets',
+    price: 1000,
+  }, // economics/basics-of-the-economy.md:5
+  {
+    emoji: '🍕',
+    singular: 'reimbursed hackathon meal',
+    label: 'reimbursed hackathon meals',
+    price: 20,
+  }, // policies/travel-and-event-attendance-policy.md:57
+  {
+    emoji: '🔧',
+    singular: 'employee hardware budget',
+    label: 'employee hardware budgets',
+    price: 2000,
+  }, // economics/basics-of-the-economy.md:7
+  {
+    emoji: '📦',
+    singular: 'international package shipped',
+    label: 'international packages shipped',
+    price: 14,
+  }, // shipping-physical-things.md:13
+  {
+    emoji: '✉️',
+    singular: 'sticker letter mailed out',
+    label: 'sticker letters mailed out',
+    price: 3,
+  }, // shipping-physical-things.md:13
   // Absurd-scale universals, for the bit:
-  { emoji: '🧸', label: 'Labubus', price: 30 },
-  { emoji: '🌭', label: 'Costco hot dog combos', price: 1.5 },
-  { emoji: '🧋', label: 'boba teas', price: 6 },
-  { emoji: '🌯', label: 'Chipotle burritos', price: 10 },
-  { emoji: '🎧', label: 'years of Spotify Premium', price: 143.88 },
-  { emoji: '🥤', label: 'Erewhon smoothies', price: 20 },
-  { emoji: '📱', label: 'iPhones', price: 999 },
+  { emoji: '🧸', singular: 'Labubu', label: 'Labubus', price: 30 },
+  {
+    emoji: '🌭',
+    singular: 'Costco hot dog combo',
+    label: 'Costco hot dog combos',
+    price: 1.5,
+  },
+  { emoji: '🧋', singular: 'boba tea', label: 'boba teas', price: 6 },
+  {
+    emoji: '🌯',
+    singular: 'Chipotle burrito',
+    label: 'Chipotle burritos',
+    price: 10,
+  },
+  {
+    emoji: '🎧',
+    singular: 'year of Spotify Premium',
+    label: 'years of Spotify Premium',
+    price: 143.88,
+  },
+  {
+    emoji: '🥤',
+    singular: 'Erewhon smoothie',
+    label: 'Erewhon smoothies',
+    price: 20,
+  },
+  { emoji: '📱', singular: 'iPhone', label: 'iPhones', price: 999 },
 ]
 
 export default class extends Controller {
@@ -219,10 +279,10 @@ export default class extends Controller {
     this.equivalents = []
     if (this.hasEquivalentTarget) {
       const dollars = Math.abs(this.netDeltaValue) / 100
-      this.equivalents = EQUIVALENTS.map(
-        e =>
-          `that's ${count.format(Math.round(dollars / e.price))} ${e.label} ${e.emoji}`
-      )
+      this.equivalents = EQUIVALENTS.map(e => {
+        const n = Math.round(dollars / e.price)
+        return `that's ${count.format(n)} ${n === 1 ? e.singular : e.label} ${e.emoji}`
+      })
       this.equivalentTarget.textContent = this.equivalents[0]
     }
 

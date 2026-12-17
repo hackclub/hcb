@@ -78,7 +78,7 @@ export function Guide() {
         >
           @card
         </kbd>{' '}
-        tags to narrow down your search. To search, click enter.
+        tags to narrow down your search. Press Enter to search.
       </span>
     </>
   )

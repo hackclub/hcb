@@ -13,21 +13,21 @@
       {
         icon: "payment-transfer",
         title: "Send money where it needs to go",
-        description: "Use payments to pay vendors, reimburse organizers, and send funds to partners directly from your event account."
+        description: "Use payments to pay vendors, reimburse organizers, and send funds to partners directly from your organization's account."
       },
       {
         icon: "receipt",
         title: "Keep clean records",
-        description: "Each transfer is tracked with amounts, recipients, and notes so you always know where your event's money is going."
+        description: "Each payment is tracked with amounts, recipients, and notes so you always know where your organization's money is going."
       },
       {
         icon: "up-caret",
-        title: "Support your event's operations",
-        description: "Cover prizes, travel, supplies, and other expenses quickly and securely by sending transfers instead of handling cash."
+        title: "Support your organization's operations",
+        description: "Cover prizes, travel, supplies, and other expenses quickly and securely by sending payments instead of handling cash."
       }
     ] do %>
     <% content_for :caption do %>
-      <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/transfers" target="_blank" class="underline">how we do transfers on HQ!</a></span>
+      <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/transfers" target="_blank" class="underline">how Hack Club HQ sends transfers</a>.</span>
     <% end %>
 
     <% if allowed_to?(:new_transfer?, @event) %>

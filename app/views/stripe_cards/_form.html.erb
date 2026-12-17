@@ -25,12 +25,12 @@
       <%= form.radio_button :card_type, "physical" %>
       <%= form.label :card_type, value: "physical" do %>
         <%= inline_icon "card", size: 28 %>
-        <strong>Plastic</strong>
-        <small>(mailed, 10-12 biz. days)</small>
+        <strong>Physical</strong>
+        <small>(mailed, 10–12 business days)</small>
       <% end %>
     </div>
   </fieldset>
-  <p class="h5 muted mt0">Plastic cards can only be shipped within the US.</p>
+  <p class="h5 muted mt0">Physical cards can only be shipped within the US.</p>
 
   <% if current_user.birthday.nil? %>
     <section class="grid grid--split">
@@ -109,7 +109,7 @@
   <p class="h5 muted mt2">
     By submitting, you agree to Stripe's
     <a href="https://stripe.com/legal/issuing/celtic-authorized-user-terms" target="_blank">cardholder terms</a>.
-    Your name, birthday, and contact information is shared with them and their banking partners.
+    Your name, birthday, and contact information are shared with them and their banking partners.
   </p>
   <div class="actions">
     <%= form.submit "Issue my card", disabled: @event&.demo_mode? %>

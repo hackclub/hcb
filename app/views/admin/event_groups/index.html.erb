@@ -34,7 +34,7 @@
           </td>
           <td>
             <% if group.memberships.empty? %>
-              Add events using the "members" action on the <%= link_to("organizations", events_admin_index_path) %> page.
+              Add organizations using the "Groups" action on the <%= link_to("Organizations", events_admin_index_path) %> page.
             <% else %>
               <% group
                    .memberships
@@ -44,7 +44,7 @@
                 <%= button_to(
                       admin_event_group_event_group_membership_path(group, membership),
                       method: :delete,
-                      data: { turbo_confirm: "Are you sure", turbo_confirm_danger: true },
+                      data: { turbo_confirm: "Remove #{membership.event.name} from #{group.name}?", turbo_confirm_danger: true },
                       form_class: "m-0 inline-block",
                       class: "m-0 btn btn-small bg-muted p-1 text-center",
                     ) do %>

@@ -36,7 +36,7 @@ RSpec.describe CardLockingMailer, type: :mailer do
       mail = described_class.cards_unlocked(user:, suppressed_until:)
 
       expect(mail.subject).to eq("Your HCB cards work again until Oct 12")
-      expect(mail.body.encoded).to include("The HCB team has made a one time exception")
+      expect(mail.body.encoded).to include("The HCB team has made a one-time exception")
       expect(mail.body.encoded).to match(/lock again/i)
     end
 
@@ -79,7 +79,7 @@ RSpec.describe CardLockingMailer, type: :mailer do
       mail = described_class.cards_unlocked(user:)
 
       expect(mail.subject).to eq("Your HCB cards work again")
-      expect(mail.body.encoded).not_to include("one time exception")
+      expect(mail.body.encoded).not_to include("one-time exception")
     end
   end
 

@@ -1,11 +1,11 @@
 <h1><%= @account.name %></h1>
 <p>
 <% if @account.should_sync? %>
-  <%= status_badge "success" %>Enabled.
-  <%= link_to "Pause syncing.", bank_account_path(@account, bank_account: { should_sync: false }), data: { turbo_method: :patch } %>
+  <%= status_badge "success" %> Enabled.
+  <%= link_to "Pause syncing", bank_account_path(@account, bank_account: { should_sync: false }), data: { turbo_method: :patch } %>
 <% else %>
-  <%= status_badge "muted" %>Paused.
-  <%= link_to "Enable syncing.", bank_account_path(@account, bank_account: { should_sync: true }), data: { turbo_method: :patch } %>
+  <%= status_badge "muted" %> Paused.
+  <%= link_to "Enable syncing", bank_account_path(@account, bank_account: { should_sync: true }), data: { turbo_method: :patch } %>
 <% end %>
 </p>
 <div class="statset mt2 mb2">
@@ -36,7 +36,7 @@
       </td>
       <td>
         <%= t.name %>
-        <span class="muted h6 tooltipped tooltipped--s" aria-label="<%= t.plaid_id %>%" style="display: inherit;">
+        <span class="muted h6 tooltipped tooltipped--s" aria-label="<%= t.plaid_id %>" style="display: inherit;">
         <%= t.short_plaid_id %>
         </span>
       </td>

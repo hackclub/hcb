@@ -15,7 +15,7 @@
     <% elsif @invited_email.present? %>
       This account does not have access to this contractor position. Please sign out and sign in with <strong><%= @invited_email %></strong>.
     <% else %>
-      You’re currently signed into HCB, would you like to <%= params[:return_to].present? ? "continue" : "head to your dashboard" %>?
+      You’re currently signed in to HCB. Would you like to <%= params[:return_to].present? ? "continue" : "head to your dashboard" %>?
     <% end %>
   </h3>
 

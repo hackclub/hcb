@@ -25,9 +25,9 @@
     <%= form.text_field :memo, placeholder: "Lunch for layover at SFO", required: true %>
   </div>
 
-  <p data-allowance-form-target="preview" hidden><%= @active_control.organizer_position.user.name %>'s spending balance will be <span data-allowance-form-target="projectedBalance"></span></p>
+  <p data-allowance-form-target="preview" hidden><%= @active_control.organizer_position.user.possessive_name %> spending balance will be <span data-allowance-form-target="projectedBalance"></span>.</p>
 
   <div class="actions">
-    <%= form.submit "Create allowance" %>
+    <%= form.submit "Update allowance" %>
   </div>
 <% end %>
