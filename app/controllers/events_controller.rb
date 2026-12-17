@@ -1238,9 +1238,15 @@ class EventsController < ApplicationController
   def statement_of_activity
     authorize! @event
 
+    start_date = params[:start]
+    # All time can be too many rows for one page, so the page defaults to the last 12 months.
+    if !request.format.xlsx? && params[:start].blank? && params[:end].blank? && params[:all_time].blank?
+      start_date = 12.months.ago.to_date + 1.day
+    end
+
     @statement_of_activity = Event::StatementOfActivity.new(
       @event,
-      start_date_param: params[:start],
+      start_date_param: start_date,
       end_date_param: params[:end],
       include_descendants: ActiveRecord::Type::Boolean.new.cast(params[:include_descendants] || true),
     )
