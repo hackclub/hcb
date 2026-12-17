@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class CardGrantPolicy < ApplicationPolicy
+  sensitive :email, with: :view_email?
+
   def new? = staff?(:write) || reader?
   def create? = admin_or_manager? && sender_admin_or_manager? && record.event.plan.card_grants_enabled?
 
@@ -14,7 +16,11 @@ class CardGrantPolicy < ApplicationPolicy
   # The settings and pre-authorization buttons in the grant's header.
   alias_rule :view_settings_button?, to: :admin_or_member?
 
+  # The address the grant was sent to. Readers see the grantee's name only.
   def view_email? = staff?(:read) || member?
+  # Matching grants by that address (and the grantee's full name) in the org's
+  # grant search. Asked about a grant on the org.
+  alias_rule :search_by_email?, to: :view_email?
 
   # The org's view of the grant: the org nav, the grant page itself while
   # pre-authorization is pending, and the grant page instead of the public

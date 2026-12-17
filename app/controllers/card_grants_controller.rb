@@ -37,7 +37,7 @@ class CardGrantsController < ApplicationController
 
     @card_grants = @event.card_grants.includes(:disbursement, :user, :pre_authorization, :subledger, :ledger, :reimbursement_report, stripe_card: [:event, :user]).order(created_at: :desc)
     if params[:q].present?
-      @card_grants = if organizer_signed_in?
+      @card_grants = if allowed_to?(:search_by_email?, CardGrant.new(event: @event))
                        @card_grants.search(params[:q])
                      else
                        @card_grants.public_search(params[:q])
