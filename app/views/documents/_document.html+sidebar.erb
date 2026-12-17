@@ -1,6 +1,6 @@
 <%# The common documents grid with the admin redesign: a card opens the document in a popover
     (PopoverHelper#common_document_popover_data) instead of leaving the page. %>
-<%= link_to auditor_signed_in? ? document : document_download_path(document), data: (common_document_popover_data(document) if document.common? && admin_signed_in?) do %>
+<%= link_to allowed_to?(:show?, document) ? document : document_download_path(document), data: (common_document_popover_data(document) if document.common? && allowed_to?(:open_common_document_page?, document)) do %>
   <li class="card card--hover h-100 w-fit">
     <div class="overflow-hidden" style="max-height: 270px;">
       <%= render "documents/preview", document: %>

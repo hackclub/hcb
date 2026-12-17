@@ -26,8 +26,38 @@ class UserPolicy < ApplicationPolicy
              :admin_details_payments?, :admin_details_reimbursement_reports?, :admin_details_stripe_cards?,
              :admin_details_stripe_transactions?, to: :admin_details?
 
+  # The admin page's Lock account, Running balance and Bypass phone
+  # verification settings.
+  alias_rule :change_admin_settings?, to: :admin?
+  # The admin page's Access level, and locking or unlocking an admin's account
+  # (the controller checks that the account is an admin's).
+  alias_rule :change_access_level?, :lock_admin_accounts?, to: :superadmin?
+
+  # A person's own information, so its own rule.
+  # Their own "pretend not to be admin" setting. Staff who are pretending
+  # still pass, to switch it back off.
+  def change_pretend_is_not_admin? = own_account? && scoped_user.admin_override_pretend?
+
+  # A person's own information, so its own rule.
+  # Sessions started by impersonating them, in their security page's session
+  # list: shown to auditors, and on an impersonated session.
+  def view_impersonated_sessions? = staff?(:read) || user_session&.impersonated?
+
+  # A person's own information, so its own rule.
+  # Changing their phone number more often than the daily limit allows.
+  def skip_phone_change_limit? = staff?(:write)
+
   def impersonate? = staff?(:write)
   alias_rule :suppress_card_locking?, :clear_card_locking_suppression?, to: :impersonate?
+
+  # A person's own information, so its own rule.
+  # The admin menu on a mention of this user: their email, and links to
+  # their admin settings and to impersonate them (impersonate? decides that one).
+  def view_admin_menu? = staff?(:read)
+
+  # A person's own information, so its own rule.
+  # Asked with User: opening someone else's Wrapped (their year's spending) by email.
+  def view_anyones_wrapped? = staff?(:read)
 
   private
 
