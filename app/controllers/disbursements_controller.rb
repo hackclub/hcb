@@ -343,7 +343,7 @@ class DisbursementsController < ApplicationController
     @disbursement = Disbursement.find(params[:disbursement_id])
     authorize! @disbursement
 
-    if @disbursement.mark_in_transit!
+    if @disbursement.fulfill_group!
       flash[:success] = "Disbursement marked as fulfilled"
       if Disbursement.pending.any?
         redirect_to disbursements_admin_index_path(pending: 1)
@@ -358,8 +358,8 @@ class DisbursementsController < ApplicationController
     authorize! @disbursement
 
     begin
-      @disbursement.reject_group!(current_user)
-      flash[:success] = "Disbursement rejected"
+      rejected = @disbursement.reject_group!(current_user)
+      flash[:success] = rejected.many? ? "Rejected all #{rejected.size} transfers in this repayment split." : "Disbursement rejected"
     rescue => e
       flash[:error] = e.message
     end

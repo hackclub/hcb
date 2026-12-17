@@ -249,14 +249,25 @@ class Disbursement < ApplicationRecord
     rejected? || errored? ? group.where(aasm_state: [:rejected, :errored]) : group.not_failed
   end
 
-  # All or nothing, so a repayment split is never left half approved. Both
-  # return the transfers they moved.
+  # All or nothing, so a repayment split is never left half approved. Each
+  # returns the transfers it moved.
   def approve_group_by_admin(user)
-    transition_group { |disbursement| disbursement.approve_by_admin(user) }
+    return [self].each { approve_by_admin(user) } if repayment_split_of_id.nil?
+
+    # A set moves no money on net, so it's checked against the admin's limit
+    # once, for the amount it resends. Checked before anything changes, so a
+    # denial stays on record.
+    GovernanceService::Admin::Transfer::Approval.new(transfer: self, amount_cents: repayment_split_of.amount, user:).ensure_may_approve!
+    transition_group { |disbursement| disbursement.mark_approved!(user) }
   end
 
   def reject_group!(user = nil)
     transition_group { |disbursement| disbursement.mark_rejected!(user) }
+  end
+
+  # Marked as sent by hand. One transfer of a set sent without the rest would move a balance.
+  def fulfill_group!
+    transition_group(&:mark_in_transit!)
   end
 
   # Eagerly create HcbCode object
@@ -314,11 +325,18 @@ class Disbursement < ApplicationRecord
 
   private
 
-  def transition_group(&)
-    transaction { review_group.order(:id).lock.each(&) }
-  rescue AASM::InvalidTransition
-    raise if repayment_split_of_id.nil?
+  def transition_group(&block)
+    # Outside a transaction of its own, so what an ordinary transfer's callbacks record stays recorded.
+    return [self].each(&block) if repayment_split_of_id.nil?
 
+    transaction do
+      # One reviewer at a time per split. Read again under the lock: the set
+      # may have been rejected, and the transfer split again, since the page loaded.
+      repayment_split_of.lock!
+      reload
+      review_group.order(:id).to_a.each(&block)
+    end
+  rescue AASM::InvalidTransition
     raise ArgumentError, "Can't update this set together because one of its transfers already changed status. Refresh to check the set."
   end
 

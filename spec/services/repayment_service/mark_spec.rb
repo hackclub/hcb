@@ -120,6 +120,21 @@ RSpec.describe RepaymentService::Mark do
       expect(outgoing.reload.category.slug).to eq("food-fun")
     end
 
+    it "leaves a payment to the sender's managers" do
+      create(:organizer_position, user:, event:, role: :member)
+      transfer.update_columns(transfer_type: "payment")
+
+      expect { mark(income, expense) }.to raise_error(described_class::UserError)
+    end
+
+    it "lets a manager of the sender link a payment" do
+      create(:organizer_position, user:, event:, role: :member)
+      create(:organizer_position, user:, event: sender, role: :manager)
+      transfer.update_columns(transfer_type: "payment")
+
+      expect(mark(income, expense)).to be_persisted
+    end
+
     it "isn't offered to someone who can see both ledgers but is a member of neither organization" do
       create(:organizer_position, user:, event:, role: :reader)
       create(:organizer_position, user:, event: sender, role: :reader)

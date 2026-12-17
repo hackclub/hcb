@@ -69,6 +69,40 @@ RSpec.describe RepaymentService::Split do
     expect(Repayment.repaying_ledger_items(sender, user)).not_to include(back.ledger_item)
   end
 
+  it "names the repayments after the transfer, not the recipient's expenses" do
+    expect(split(pizza, tape).drop(1).map(&:name)).to contain_exactly("Repayment 1 of 2: Supplies", "Repayment 2 of 2: Supplies")
+  end
+
+  it "undoes each side's category on the reversal" do
+    transfer.update!(source_transaction_category: TransactionCategory.find_or_create_by!(slug: "food-fun"), destination_transaction_category: TransactionCategory.find_or_create_by!(slug: "internal-transfer"))
+
+    reversal, = split(pizza, tape)
+
+    expect(reversal.source_transaction_category.slug).to eq("internal-transfer")
+    expect(reversal.destination_transaction_category.slug).to eq("food-fun")
+  end
+
+  it "won't split a payment, or a transfer a fee was charged on" do
+    transfer.update_columns(transfer_type: "payment")
+    expect { split(pizza, tape) }.to raise_error(described_class::UserError)
+
+    transfer.update_columns(transfer_type: "transfer", should_charge_fee: true)
+    expect { split(pizza, tape) }.to raise_error(described_class::UserError)
+  end
+
+  it "won't split for one expense picked twice" do
+    hotel = create(:canonical_transaction, event:, amount_cents: -100_00)
+
+    expect { split(hotel, hotel) }.to raise_error(described_class::UserError)
+  end
+
+  it "won't split a transfer that was linked to one expense meanwhile" do
+    hotel = create(:canonical_transaction, event:, amount_cents: -100_00)
+    RepaymentService::Mark.new(ledger_item: income.ledger_item.reload, other_ledger_item_hashid: hotel.ledger_item.reload.hashid, created_by: user).run
+
+    expect { split(pizza, tape) }.to raise_error(described_class::UserError)
+  end
+
   it "needs the expenses to add up to the transfer" do
     other = create(:canonical_transaction, event:, amount_cents: -50_00)
 
@@ -116,13 +150,41 @@ RSpec.describe RepaymentService::Split do
       expect(transfers.map { |d| d.reload.aasm_state }).to all(eq("pending"))
     end
 
-    it "approves none of the set when one can't be approved" do
+    it "checks the set against the admin's limit once, for the amount it resends" do
       transfers = split(pizza, tape)
-      calls = 0
-      allow_any_instance_of(GovernanceService::Admin::Transfer::Approval).to receive(:ensure_may_approve!) { raise ArgumentError, "over your limit" if (calls += 1) == 3 }
+      approval = instance_double(GovernanceService::Admin::Transfer::Approval, ensure_may_approve!: true)
+      expect(GovernanceService::Admin::Transfer::Approval).to receive(:new).once.with(transfer: transfers.last, amount_cents: 100_00, user: admin).and_return(approval)
+
+      transfers.last.approve_group_by_admin(admin)
+    end
+
+    it "approves none of the set when the admin is over their limit" do
+      transfers = split(pizza, tape)
+      allow_any_instance_of(GovernanceService::Admin::Transfer::Approval).to receive(:ensure_may_approve!).and_raise(ArgumentError, "over your limit")
 
       expect { transfers.first.approve_group_by_admin(admin) }.to raise_error(ArgumentError)
       expect(transfers.map { |d| d.reload.aasm_state }).to all(eq("reviewing"))
+    end
+
+    it "won't act from a stale page on a set that was rejected, or on the set that replaced it" do
+      first = split(pizza, tape)
+      stale = Disbursement.find(first.last.id)
+      first.first.reject_group!(admin)
+      second = split(pizza, tape)
+      allow_any_instance_of(GovernanceService::Admin::Transfer::Approval).to receive(:ensure_may_approve!)
+
+      expect { stale.approve_group_by_admin(admin) }.to raise_error(ArgumentError, /already changed status/)
+      expect(second.map { |d| d.reload.aasm_state }).to all(eq("reviewing"))
+    end
+
+    it "marks the whole set as sent together" do
+      transfers = split(pizza, tape)
+      allow_any_instance_of(GovernanceService::Admin::Transfer::Approval).to receive(:ensure_may_approve!)
+      transfers.first.approve_group_by_admin(admin)
+
+      Disbursement.find(transfers.last.id).fulfill_group!
+
+      expect(transfers.map { |d| d.reload.aasm_state }).to all(eq("in_transit"))
     end
 
     it "leaves an ordinary transfer's review to itself" do

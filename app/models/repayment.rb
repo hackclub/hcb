@@ -150,8 +150,13 @@ class Repayment < ApplicationRecord
     member = user.present? && OrganizerPosition.role_at_least?(user, event, :member)
     if user.nil? || !Authz.for(user).allowed_to?(:repay?, Disbursement.new(destination_event: event))
       transfers = transfers.none
-    elsif !member
-      transfers = transfers.where(source_event_id: user.member_events.select(:id))
+    elsif !user.admin?
+      # A payment bought something, so only the sender's managers can say it
+      # repaid an expense instead, as before. A plain transfer is either side's to fix.
+      own = transfers.where(source_event_id: user.manageable_events.select(:id))
+      plain = transfers.where(transfer_type: "transfer")
+      plain = plain.where(source_event_id: user.member_events.select(:id)) unless member
+      transfers = own.or(plain)
     end
 
     event.ledger.items
@@ -215,12 +220,13 @@ class Repayment < ApplicationRecord
   # Whether money in is a transfer that could have repaid several expenses.
   # A repayment repays one, so such a transfer is reversed and resent as a
   # repayment transfer per expense (see RepaymentService::Split). A fee
-  # charged on it can't be undone by a transfer, so those are left out.
+  # charged on it can't be undone by a transfer, so those are left out, and
+  # so are payments: the reversal would have to undo what was paid for.
   def self.splittable?(ledger_item, user = nil)
     event = ledger_item.primary_ledger&.event
 
     event.present? && ledger_item.linked_object_type == "Disbursement::Incoming" &&
-      !ledger_item.linked_object.should_charge_fee? &&
+      ledger_item.linked_object.disbursement.transfer_type_transfer? && !ledger_item.linked_object.should_charge_fee? &&
       unused_repaying_ledger_items(event, user).exists?(ledger_item.id)
   end
 

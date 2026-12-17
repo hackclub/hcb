@@ -28,7 +28,7 @@ class Ledger
     def create
       authorize! @item, to: :mark_repayment?
 
-      hashids = Array(params[:other_ledger_item_ids]).compact_blank.presence || [params[:other_ledger_item_id]]
+      hashids = Array(params[:other_ledger_item_ids]).compact_blank.uniq.presence || [params[:other_ledger_item_id]]
 
       begin
         if hashids.many?

@@ -25,12 +25,13 @@ module RepaymentService
       ActiveRecord::Base.transaction do
         # Two people splitting the same transfer at once would both find it unsplit without this.
         transfer.lock!
-        raise UserError, "A repayment split for this transfer is already in review or completed." if transfer.repayment_split?
-        raise UserError, NOT_SPLITTABLE unless Repayment.splittable?(@ledger_item, @created_by)
+        # The transfer's own item too, so it can't be linked to one expense
+        # (see Mark) meanwhile. Sorted so overlapping splits lock in the same order.
+        ids = Ledger::Item.where_hashid(@hashids).ids
+        Ledger::Item.where(id: [@ledger_item.id, *ids]).order(:id).lock.load
+        raise UserError, NOT_SPLITTABLE unless @hashids.many? && Repayment.splittable?(@ledger_item, @created_by)
 
-        ids = Repayment.picker_candidates(@ledger_item, @created_by).where_hashid(@hashids).ids
-        # Sorted so splits repaying overlapping expenses lock them in the same order.
-        expenses = Ledger::Item.where(id: ids).order(:id).lock.to_a
+        expenses = Repayment.picker_candidates(@ledger_item, @created_by).where(id: ids).order(:id).to_a
         unrepaid_cents = Repayment.unrepaid_cents_by_item(expenses)
         raise UserError, "One of the selected expenses changed or was repaid before you submitted. Refresh and try again." if expenses.size != @hashids.size || unrepaid_cents.value?(0)
         raise UserError, "Selected expenses must add up to the transfer amount. Review your selection and try again." if unrepaid_cents.values.sum != transfer.amount
@@ -42,14 +43,18 @@ module RepaymentService
           name: "Reversing: #{transfer.name}".truncate(60), # the name field's limit
           amount_cents: transfer.amount,
           transfer_type: "transfer",
+          # Each side undoes the original's other side, whatever it has been recategorized as since.
+          source_transaction_category_slug: transfer.destination_transaction_category&.slug,
+          destination_transaction_category_slug: transfer.source_transaction_category&.slug,
           category_assignment_strategy: "automatic"
         )
-        repayments = expenses.map do |expense|
+        repayments = expenses.each_with_index.map do |expense, index|
           create_transfer(
             transfer,
             source_event_id: transfer.source_event.id,
             destination_event_id: transfer.destination_event.id,
-            name: "Repaying #{expense.memo}".truncate(60),
+            # Not the expense's memo: the sender's ledger may be read by people who can't read the recipient's.
+            name: "Repayment #{index + 1} of #{expenses.size}: #{transfer.name}".truncate(60),
             amount_cents: unrepaid_cents[expense.id],
             transfer_type: "repayment",
             repaid_ledger_item_id: expense.id

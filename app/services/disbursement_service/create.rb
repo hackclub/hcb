@@ -59,63 +59,69 @@ module DisbursementService
 
       validate_transfer_type!
 
+      # A repayment split sends the same amount each way, so neither balance
+      # changes, even if the money has been spent since: there's no balance
+      # to check or hold. RepaymentService::Split locks what it changes.
+      return create! if @repayment_split_of_id.present?
+
       @source_event.with_lock do
-        if @repayment_split_of_id.present?
-          # A repayment split sends the same amount each way, so neither
-          # balance changes, even if the money has been spent since.
-        elsif @source_subledger_id.present?
+        if @source_subledger_id.present?
           raise UserError, "You don't have enough money to make this disbursement." unless Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents || requested_by_admin?
         else
           raise UserError, "You don't have enough money to make this disbursement." unless ample_balance?(amount_cents, @source_event) || requested_by_admin?
         end
 
-        ActiveRecord::Base.transaction do
-          # Two transfers repaying the same transaction at once would both
-          # fit in what's left to repay without this.
-          @repaid_ledger_item&.lock!
-
-          disbursement = Disbursement.new(attrs)
-          disbursement.build_repayment(repaid_ledger_item: @repaid_ledger_item, amount_cents:) if @repaid_ledger_item
-          disbursement.save!
-          # An admin's override replaces the repaid expense's category across
-          # its chain, so it stays on one category with the transfer.
-          if disbursement.repayment && repayment_category_override.present?
-            disbursement.repayment.snapshot_categories!(applied_slug: repayment_category_override)
-            Repayment::Chain.new(@repaid_ledger_item).set_category!(slug: repayment_category_override)
-          end
-
-          # 1. Create the raw pending transactions
-          rpodt = ::PendingTransactionEngine::RawPendingOutgoingDisbursementTransactionService::Disbursement::ImportSingle.new(disbursement:).run
-          # 2. Canonize the newly added raw pending transactions
-          o_cpt = ::PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::OutgoingDisbursement.new(raw_pending_outgoing_disbursement_transaction: rpodt, category_assignment_strategy: @category_assignment_strategy).run
-          # 3. Map to event
-          ::PendingEventMappingEngine::Map::Single::OutgoingDisbursement.new(canonical_pending_transaction: o_cpt).run
-          # 4. Front if required
-          o_cpt.update(fronted: @fronted)
-
-          if disbursement.scheduled_on.nil?
-            # We only want to import Incoming Disbursements AFTER the scheduled date
-
-            # 1. Create the raw pending transactions
-            rpidt = ::PendingTransactionEngine::RawPendingIncomingDisbursementTransactionService::Disbursement::ImportSingle.new(disbursement:).run
-            # 2. Canonize the newly added raw pending transactions
-            i_cpt = ::PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::IncomingDisbursement.new(raw_pending_incoming_disbursement_transaction: rpidt, category_assignment_strategy: @category_assignment_strategy).run
-            # 3. Map to event
-            ::PendingEventMappingEngine::Map::Single::IncomingDisbursement.new(canonical_pending_transaction: i_cpt).run
-            # 4. Front if required
-            i_cpt.update(fronted: @fronted)
-          end
-
-          if requested_by_admin_with_approval_permission?(disbursement) || disbursement.source_event == disbursement.destination_event # Auto-fulfill disbursements between subledgers in the same event
-            disbursement.approve_by_admin(requested_by)
-          end
-
-          disbursement
-        end
+        create!
       end
     end
 
     private
+
+    def create!
+      ActiveRecord::Base.transaction do
+        # Two transfers repaying the same transaction at once would both
+        # fit in what's left to repay without this.
+        @repaid_ledger_item&.lock!
+
+        disbursement = Disbursement.new(attrs)
+        disbursement.build_repayment(repaid_ledger_item: @repaid_ledger_item, amount_cents:) if @repaid_ledger_item
+        disbursement.save!
+        # An admin's override replaces the repaid expense's category across
+        # its chain, so it stays on one category with the transfer.
+        if disbursement.repayment && repayment_category_override.present?
+          disbursement.repayment.snapshot_categories!(applied_slug: repayment_category_override)
+          Repayment::Chain.new(@repaid_ledger_item).set_category!(slug: repayment_category_override)
+        end
+
+        # 1. Create the raw pending transactions
+        rpodt = ::PendingTransactionEngine::RawPendingOutgoingDisbursementTransactionService::Disbursement::ImportSingle.new(disbursement:).run
+        # 2. Canonize the newly added raw pending transactions
+        o_cpt = ::PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::OutgoingDisbursement.new(raw_pending_outgoing_disbursement_transaction: rpodt, category_assignment_strategy: @category_assignment_strategy).run
+        # 3. Map to event
+        ::PendingEventMappingEngine::Map::Single::OutgoingDisbursement.new(canonical_pending_transaction: o_cpt).run
+        # 4. Front if required
+        o_cpt.update(fronted: @fronted)
+
+        if disbursement.scheduled_on.nil?
+          # We only want to import Incoming Disbursements AFTER the scheduled date
+
+          # 1. Create the raw pending transactions
+          rpidt = ::PendingTransactionEngine::RawPendingIncomingDisbursementTransactionService::Disbursement::ImportSingle.new(disbursement:).run
+          # 2. Canonize the newly added raw pending transactions
+          i_cpt = ::PendingTransactionEngine::CanonicalPendingTransactionService::ImportSingle::IncomingDisbursement.new(raw_pending_incoming_disbursement_transaction: rpidt, category_assignment_strategy: @category_assignment_strategy).run
+          # 3. Map to event
+          ::PendingEventMappingEngine::Map::Single::IncomingDisbursement.new(canonical_pending_transaction: i_cpt).run
+          # 4. Front if required
+          i_cpt.update(fronted: @fronted)
+        end
+
+        if requested_by_admin_with_approval_permission?(disbursement) || disbursement.source_event == disbursement.destination_event # Auto-fulfill disbursements between subledgers in the same event
+          disbursement.approve_by_admin(requested_by)
+        end
+
+        disbursement
+      end
+    end
 
     def attrs
       {
