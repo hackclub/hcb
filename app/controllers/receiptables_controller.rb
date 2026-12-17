@@ -75,19 +75,19 @@ class ReceiptablesController < ApplicationController
   end
 
   def authorize_receiptable
-    # Always run the policy, even for the signed link, so that Pundit's
+    # Always run the policy, even for the signed link, so that
     # `verify_authorized` can stay on: an action that forgets to authorize now
     # fails loudly rather than silently allowing the request through.
     begin
-      authorize @receiptable, :mark_no_or_lost?, policy_class: ReceiptablePolicy
-    rescue Pundit::NotAuthorizedError
+      authorize! @receiptable, to: :mark_no_or_lost?, with: ReceiptablePolicy
+    rescue Authz::NotAuthorized
       raise unless from_signed_link?
     end
   end
 
   RECEIPTABLE_TYPE_MAP = [HcbCode, CanonicalTransaction, Transaction, StripeAuthorization,
                           EmburseTransaction, Reimbursement::Expense, Reimbursement::Expense::Mileage, Reimbursement::Expense::Fee,
-                          Api::Models::CardCharge, Ledger::Item, Payment, Payroll::Invoice].index_by(&:to_s).freeze
+                          Ledger::Item, Payment, Payroll::Invoice].index_by(&:to_s).freeze
 
   def set_receiptable
     return unless RECEIPTABLE_TYPE_MAP[params[:receiptable_type]]
@@ -104,7 +104,6 @@ class ReceiptablesController < ApplicationController
 
   # True when the request came from the signed link in a receipt request email,
   # which grants access without signing in (same secret the upload form uses).
-  # The link doesn't prove who typed the name, so the PDF says when it was used.
   def from_signed_link?
     return @from_signed_link if defined?(@from_signed_link)
 

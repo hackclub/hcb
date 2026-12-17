@@ -5,11 +5,11 @@ class CardGrant
     before_action :set_card_grant
 
     def show
-      authorize @pre_authorization
+      authorize! @pre_authorization
     end
 
     def organizer_approve
-      authorize @pre_authorization
+      authorize! @pre_authorization
 
       @pre_authorization.mark_approved!
 
@@ -18,7 +18,7 @@ class CardGrant
     end
 
     def organizer_reject
-      authorize @pre_authorization
+      authorize! @pre_authorization
 
       @pre_authorization.mark_rejected!(current_user)
 
@@ -27,7 +27,7 @@ class CardGrant
     end
 
     def update
-      authorize @pre_authorization
+      authorize! @pre_authorization
 
       unless @pre_authorization.draft?
         flash[:error] = "You can only update an unsubmitted pre-authorization."
@@ -76,7 +76,7 @@ class CardGrant
     end
 
     def clear_screenshots
-      authorize @pre_authorization
+      authorize! @pre_authorization
 
       @pre_authorization.screenshots.purge
 

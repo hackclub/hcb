@@ -15,14 +15,14 @@
             <% if entry > 0 %>
               <div class="grid-item tooltipped tooltipped--s border-transparent"
                    aria-label="<%= "#{label}: #{render_money(entry)}" %>"
-                   style="background-color: rgba(57, 211, 83, <%= Math.log(entry) / Math.log(@maximum_positive_change) %>)">
+                   style="background-color: rgba(57, 211, 83, <%= Math.log(entry + 1) / Math.log(@maximum_positive_change + 1) %>)">
               </div>
             <% elsif entry < 0 %>
               <%# WebKit treats the hyphen before "$" as a line break opportunity, so a tooltip that wraps strands "-" at the end of the first line. The word joiner glues the sign to the amount so the whole negative moves to the new line. %>
               <% amount = render_money(entry).sub("-", "-\u2060") %>
               <div class="grid-item tooltipped tooltipped--s border-transparent"
                    aria-label="<%= "#{label}: #{amount}" %>"
-                   style="background-color: rgba(248, 81, 73, <%= Math.log(entry.abs) / Math.log(@maximum_negative_change.abs) %>)">
+                   style="background-color: rgba(248, 81, 73, <%= Math.log(entry.abs + 1) / Math.log(@maximum_negative_change.abs + 1) %>)">
               </div>
             <% else %>
               <div class="grid-item tooltipped tooltipped--s bg-snow border dark:border-dark dark:bg-darkless"
