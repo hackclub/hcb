@@ -1,10 +1,12 @@
+<%# locals: (card_grant:, balance:) %>
+
 <div data-controller="menu" data-menu-placement-value="bottom-end">
   <button class="pop menu__toggle menu__toggle--arrowless tooltipped tooltipped--w" data-action="menu#toggle" data-menu-target="toggle" aria-label="Actions">
     <%= inline_icon "more" %>
   </button>
 
   <div data-menu-target="content" class="menu__content menu__content--2 menu__content--compact">
-    <p class="h6 muted m0 ml1 mb1">Card balance: <strong><%= card_grant.balance.format %></strong></p>
+    <p class="h6 muted m0 ml1 mb1">Card balance: <strong><%= balance.format %></strong></p>
     <%= link_to card_grant do %>
       <%= inline_icon "card", size: 20 %> View transactions
     <% end if card_grant.stripe_card.present? %>

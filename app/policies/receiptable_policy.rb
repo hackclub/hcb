@@ -9,11 +9,12 @@ class ReceiptablePolicy < ApplicationPolicy
   private
 
   # A transaction's receipts are attached to its ledger item
-  # (https://github.com/hackclub/hcb/issues/14106), but who may upload them is
-  # still the HCB code's call: the people on the transaction (the cardholder,
-  # say) may upload without being members of the organization, and a code can
-  # span more than one event. An item nothing has mapped to yet has no code and
-  # falls back to its primary ledger's event.
+  # (https://github.com/hackclub/hcb/issues/14106). Members of the item's own
+  # organization may upload; beyond them, who may upload is still the HCB
+  # code's call: the people on the transaction (the cardholder, say) may upload
+  # without being members of the organization, and a code can span more than
+  # one event. An item nothing has mapped to yet has no code and falls back to
+  # its primary ledger's event.
   def authorizable
     return @authorizable if defined?(@authorizable)
 
@@ -22,6 +23,7 @@ class ReceiptablePolicy < ApplicationPolicy
 
   def present_in_events?
     return false if authorizable.nil?
+    return true if record.is_a?(::Ledger::Item) && member?(record.primary_ledger&.event || record.primary_ledger&.card_grant&.event)
 
     # Ledger::Item deliberately has no generic `event`/`events` method (it can be
     # mapped onto more than one ledger), so look up its event the same way

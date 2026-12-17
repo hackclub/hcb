@@ -41,6 +41,8 @@ class StaticPagesController < ApplicationController
     @organizer_positions = @service.organizer_positions.not_hidden
     @invites = @service.invites
     @invite_requests = @service.invite_requests
+    @pending_card_grants = @service.pending_card_grants.to_a
+    @activated_card_grants = @service.activated_card_grants.to_a
     @applications = @service.applications
 
     if viewing_all_activities?
@@ -55,7 +57,7 @@ class StaticPagesController < ApplicationController
   end
 
   def admin_tools
-    unless allowed_to?(:view_admin_tools?, :staff)
+    unless allowed_to?(:view_home_admin_tools?, :staff)
       redirect_to(root_path, flash: { error: "You are not authorized to visit this page." })
       return
     end
@@ -63,7 +65,9 @@ class StaticPagesController < ApplicationController
     # With the admin redesign, these tools live on the admin homepage.
     return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
 
-    @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
+      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    end
   end
 
   def mobile

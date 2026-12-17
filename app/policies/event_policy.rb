@@ -17,6 +17,12 @@ class EventPolicy < ApplicationPolicy
              :money_flow_chart?, :transaction_heatmap?, :transactions?, :transactions_list?,
              :merchants_filter?, :stats?, to: :show?
 
+  # Homepage chrome for the team: "you" instead of "they" in empty states (and no
+  # outsider banners), links from the homepage into the team's own pages, live
+  # updates, and quick actions.
+  alias_rule :view_as_team?, :link_to_team_pages?, :subscribe_to_updates?, to: :auditor_or_reader?
+  alias_rule :view_quick_actions?, to: :admin_or_member?
+
   def toggle_hidden? = staff?(:write)
   def new? = staff?(:write)
   def create? = staff?(:write)
@@ -135,6 +141,10 @@ class EventPolicy < ApplicationPolicy
   def request_call? = signee?
   alias_rule :hide_onboarding_message?, to: :request_call?
   def ledger? = is_public || auditor_or_reader?
+  # Sorting tables and filtering by tag on the ledger and other org-level lists.
+  alias_rule :sort_tables?, :filter_by_tag?, to: :auditor_or_reader?
+  # Linking this organization's name in a sub-organization's breadcrumb.
+  alias_rule :link_from_breadcrumb?, to: :auditor_or_reader?
 
   private
 

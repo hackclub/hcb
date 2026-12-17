@@ -45,10 +45,10 @@
   </div>
 <% end %>
 
-<% if current_user.card_grants.not_activated.any? %>
+<% if @pending_card_grants.any? %>
   <h2 class="user-home-section mb-2">Pending grant invitations</h2>
   <ul class="grid grid-cols-1 text-left w-full mt0">
-    <% current_user.card_grants.not_activated.each do |grant| %>
+    <% @pending_card_grants.each do |grant| %>
       <div class="card mx-auto text-center sm:text-left flex items-center flex-col sm:flex-row w-full">
         <div class="flex-1">
           <p class="my-0 text-lg font-[700]">You have a grant invitation from <%= grant.event.name %></p>
@@ -69,14 +69,14 @@
   </ul>
 <% end %>
 
-<% if current_user.card_grants.activated.any? %>
+<% if @activated_card_grants.any? %>
   <h2 class="user-home-section mb-2">Your grants</h2>
 
   <div class="mixed-grid grid--spacious">
-    <% current_user.card_grants.includes(:stripe_card).activated.each do |grant| %>
+    <% @activated_card_grants.each do |grant| %>
       <%= render "stripe_cards/stripe_card", stripe_card: grant.stripe_card, headless: true, show_purpose: true, href: card_grant_path(grant) %>
     <% end %>
-    <% if current_user.card_grants.activated.size.odd? %>
+    <% if @activated_card_grants.size.odd? %>
       <div></div>
     <% end %>
   </div>
@@ -222,7 +222,7 @@
   <% end %>
 
   <%# With the admin redesign, admin tools live on the admin homepage instead. %>
-  <% if allowed_to?(:view_admin_tools?, :staff) && !Admin::SidebarLayout.enabled_for?(current_user) %>
+  <% if allowed_to?(:view_home_admin_tools?, :staff) && !Admin::SidebarLayout.enabled_for?(current_user) %>
     <%= turbo_frame_tag(:admin_tools, src: admin_tools_path, loading: :eager, target: "_top", class: "w-full") do %>
       <p>Loading admin tools</p>
     <% end %>
