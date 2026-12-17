@@ -36,12 +36,6 @@ class EventPolicy < ApplicationPolicy
 
   def validate_slug? = admin_or_member?
 
-  # For views and controllers moving off role helpers. view_private_details?
-  # is what organizer_signed_in? answers: anything on the org's pages the
-  # public doesn't see. member_actions? is organizer_signed_in?(as: :member),
-  # for member buttons with no rule of their own.
-  def view_private_details? = auditor_or_reader?
-  def member_actions? = admin_or_member?
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
@@ -131,10 +125,6 @@ class EventPolicy < ApplicationPolicy
   private
 
   def membership_event = record
-
-  def admin_or_member? = staff?(:write) || member?
-  def admin_or_manager? = staff?(:write) || manager?
-  def auditor_or_reader? = staff?(:read) || reader?
 
   def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
   def is_not_demo_mode? = !record.demo_mode?
