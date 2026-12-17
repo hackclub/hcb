@@ -11,7 +11,7 @@ class AuditorConstraint
 
     potential_session = User::Session.not_expired.find_by(session_token:)
     if potential_session
-      return potential_session.user&.auditor?
+      return Authz.for(potential_session.user, user_session: potential_session).allowed_to?(:open_auditor_engines?, :staff)
     end
 
     false

@@ -11,7 +11,7 @@ class AdminConstraint
 
     potential_session = User::Session.not_expired.find_by(session_token:)
     if potential_session
-      return potential_session.user&.admin?
+      return Authz.for(potential_session.user, user_session: potential_session).allowed_to?(:open_admin_engines?, :staff)
     end
 
     false
