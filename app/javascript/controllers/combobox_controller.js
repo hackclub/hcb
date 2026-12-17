@@ -596,11 +596,7 @@ export default class extends Controller {
         )
       ) || 250
     const field = this.element.getBoundingClientRect()
-    const viewport = window.visualViewport
-    const viewTop = viewport ? viewport.offsetTop : 0
-    const viewBottom = viewport
-      ? viewport.offsetTop + viewport.height
-      : window.innerHeight
+    const { top: viewTop, bottom: viewBottom } = this.visibleBounds()
     const below = viewBottom - field.bottom - gap
     const above = field.top - viewTop - gap
 
@@ -608,6 +604,27 @@ export default class extends Controller {
     list.classList.toggle('combobox__listbox--up', up)
     const room = Math.floor(up ? above : below)
     list.style.maxHeight = `${Math.max(Math.min(maxHeight, room), 96)}px`
+  }
+
+  // Where the listbox can be seen: the viewport, cut down by every ancestor
+  // that clips what overflows it, like a modal's scrolling body.
+  visibleBounds() {
+    const viewport = window.visualViewport
+    let top = viewport ? viewport.offsetTop : 0
+    let bottom = viewport
+      ? viewport.offsetTop + viewport.height
+      : window.innerHeight
+    for (
+      let el = this.element.parentElement;
+      el && el !== document.body;
+      el = el.parentElement
+    ) {
+      if (getComputedStyle(el).overflowY === 'visible') continue
+      const rect = el.getBoundingClientRect()
+      top = Math.max(top, rect.top)
+      bottom = Math.min(bottom, rect.bottom)
+    }
+    return { top, bottom }
   }
 
   hide() {
