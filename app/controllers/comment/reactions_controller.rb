@@ -5,7 +5,7 @@ class Comment
     before_action :set_comment
 
     def react
-      authorize @comment
+      authorize! @comment
       emoji = params[:emoji]
 
       @comment.with_lock do

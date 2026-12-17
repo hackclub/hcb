@@ -4,11 +4,11 @@ class HcbCodesController < ApplicationController
   include TagsHelper
 
   skip_before_action :signed_in_user, only: [:attach_receipt, :receipt_status, :show]
-  skip_after_action :verify_authorized, only: [:receipt_status]
+  skip_verify_authorized only: [:receipt_status]
 
   def show
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
-    authorize @hcb_code
+    authorize! @hcb_code
     @event =
       begin
         # Attempt to retrieve the event using the context of the
@@ -57,7 +57,7 @@ class HcbCodesController < ApplicationController
       redirect_to card_grant_path(@hcb_code.stripe_card.card_grant, frame: params[:frame])
     elsif @hcb_code.outgoing_disbursement?
       incoming_hcb_code = @hcb_code.outgoing_disbursement.disbursement.incoming_disbursement.local_hcb_code
-      if signed_in? && HcbCodePolicy.new(current_user, incoming_hcb_code).show?
+      if signed_in? && allowed_to?(:show?, incoming_hcb_code)
         redirect_to hcb_code_path(incoming_hcb_code.hashid)
       else
         raise
@@ -82,7 +82,7 @@ class HcbCodesController < ApplicationController
     @event = @hcb_code.event
     @ai_memo = params[:display_ai_memo] == "true" ? @hcb_code.suggested_memos.last : nil
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     if params[:inline].present?
       return render partial: "hcb_codes/memo/memo", locals: { hcb_code: @hcb_code, form: true, prepended_to_memo: params[:prepended_to_memo], location: params[:location], ledger_instance: params[:ledger_instance] }
@@ -95,7 +95,7 @@ class HcbCodesController < ApplicationController
   def update
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
     hcb_code_params = params.require(:hcb_code).permit(:memo, :prepended_to_memo, :location, :ledger_instance)
     hcb_code_params[:memo] = hcb_code_params[:memo].presence
 
@@ -124,7 +124,7 @@ class HcbCodesController < ApplicationController
     @event = @hcb_code.event
     @secret = params[:s]
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
   rescue Authz::NotAuthorized
     raise unless HcbCode.find_signed(@secret, purpose: :receipt_upload) == @hcb_code
@@ -133,7 +133,7 @@ class HcbCodesController < ApplicationController
   def send_receipt_sms
     @hcb_code = HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     cpt = @hcb_code.canonical_pending_transactions.first
 
@@ -150,7 +150,7 @@ class HcbCodesController < ApplicationController
   def dispute
     @hcb_code = HcbCode.find(params[:id])
 
-    authorize @hcb_code
+    authorize! @hcb_code
 
     can_dispute, error_reason = ::HcbCodeService::CanDispute.new(hcb_code: @hcb_code).run
 
@@ -166,7 +166,7 @@ class HcbCodesController < ApplicationController
     @hcb_code = HcbCode.find_signed(@secret, purpose: :receipt_status)
 
     if @hcb_code.nil?
-      raise Pundit::NotAuthorizedError
+      raise Authz::Forbidden
     end
 
     file_name = @hcb_code.ledger_item&.missing_receipt? ? "receipt_status_upload.png" : "receipt_status_uploaded.png"

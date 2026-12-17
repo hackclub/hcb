@@ -43,12 +43,8 @@ module AccountPolicyMatrix
   end
 
   module Helpers
-    # Every rule the policy under test answers, as a Pundit class or an Authz one.
-    def account_policy_rules
-      return Authz::PunditFacade.rules(described_class) if described_class < ActionPolicy::Base
-
-      described_class.public_instance_methods.select { it.end_with?("?") } - Object.public_instance_methods
-    end
+    # Every rule the policy under test answers.
+    def account_policy_rules = AuthorizationMatrix.rules(described_class)
 
     # The rules a signed-out visitor passes about `record`.
     def rules_passing_signed_out(rules, record)

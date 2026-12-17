@@ -3,7 +3,7 @@
 require "net/http"
 
 class StaticPagesController < ApplicationController
-  skip_after_action :verify_authorized # do not force pundit
+  skip_verify_authorized
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
 
