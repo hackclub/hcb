@@ -920,6 +920,30 @@ RSpec.describe EventsController do
       expect(select.at_css("option[selected]")).to be_nil
       expect(select["data-invite-default"]).to eq(manager.public_id)
     end
+
+    it "shows each report's own amount on every page when reports share a created_at" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      created_at = 1.day.ago
+      amounts = (1..40).to_h do |i|
+        report = create(:reimbursement_report, event:, user: create(:user))
+        report.update_columns(created_at:)
+        create(:reimbursement_expense, report:).update_columns(amount_cents: i * 100)
+        [reimbursement_report_path(report), Money.from_cents(i * 100, "USD").format]
+      end
+
+      (1..8).each do |page|
+        get(:reimbursements, params: { event_id: event.slug, per: 5, page: })
+
+        expect(response).to have_http_status(:ok)
+        rows = Nokogiri::HTML5(response.body).css("table tbody tr")
+        expect(rows.size).to eq(5)
+        rows.each do |row|
+          expect(row.css("td.text-right").first.text.strip).to eq(amounts.fetch(row.at_css("a.stretched-link")["href"]))
+        end
+      end
+    end
   end
 
   describe "#payments" do
