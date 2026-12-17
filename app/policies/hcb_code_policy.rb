@@ -7,7 +7,7 @@ class HcbCodePolicy < ApplicationPolicy
   def attach_receipt? = staff?(:write) || gte_member_in_events? || user_made_purchase?
   def send_receipt_sms? = staff?(:write)
   def dispute? = gte_member_in_events?
-  def view_admin_only_comments? = staff?(:read)
+  alias_rule :view_admin_only_comments?, to: :auditor?
 
   # `user` is nil for signed out requests, and a charge whose cardholder can't
   # be resolved has a nil owner, so without the first clause the two compare
