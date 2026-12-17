@@ -27,11 +27,12 @@ module Api
       def create
         authorize! @ledger_item, to: :mark_repayment?
 
-        # `transaction_id` is this transaction, from the path.
-        other = HcbCode.find_by_public_id!(params.require(:other_transaction_id)).ledger_item
-        raise ActiveRecord::RecordNotFound if other.nil?
+        # `transaction_id` is this transaction, from the path. The other one is
+        # only looked up among this one's candidates (in Mark), so a made-up id
+        # and one from another organization get the same "can't be matched" error.
+        other_hashid = HcbCode.find_by_public_id(params.require(:other_transaction_id))&.ledger_item&.hashid
 
-        RepaymentService::Mark.new(ledger_item: @ledger_item, other_ledger_item_hashid: other.hashid, created_by: current_user).run
+        RepaymentService::Mark.new(ledger_item: @ledger_item, other_ledger_item_hashid: other_hashid, created_by: current_user).run
 
         @transaction = resolve_engine(@hcb_code.reload)
         render "api/v4/transactions/show", status: :created
