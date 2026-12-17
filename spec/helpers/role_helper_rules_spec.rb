@@ -30,6 +30,11 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "StaffPolicy#use_admin_commands?"             => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:use_admin_commands?) }],
     "StaffPolicy#view_everyones_activity?"        => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_everyones_activity?) }],
     "StaffPolicy#view_record_ids?"                => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_record_ids?) }],
+    "StaffPolicy#open_admin_pages?"               => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:open_admin_pages?) }],
+    "StaffPolicy#look_up_organizations_by_id?"    => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:look_up_organizations_by_id?) }],
+    "StaffPolicy#use_mini_profiler?"              => [->(_event) { current_user&.auditor? || false }, ->(_event, user) { Authz.for(user).allowed_to?(:use_mini_profiler?, :staff) }],
+    "StaffPolicy#view_page_load_stats?"           => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_page_load_stats?) }],
+    "StaffPolicy#audit_console_sessions?"         => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:audit_console_sessions?) }],
   }.each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
