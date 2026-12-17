@@ -9,7 +9,7 @@ class ExportsController < ApplicationController
 
   def download
     @export = Export.find_signed(params[:id], purpose: :download) || not_found
-    authorize @export, policy_class: ExportPolicy
+    authorize! @export, with: ExportPolicy
     not_found unless @export.file.attached?
 
     response.headers["Cache-Control"] = "no-store"
