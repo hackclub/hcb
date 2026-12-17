@@ -484,7 +484,7 @@ class EventsController < ApplicationController
 
   def feed
     authorize! @event
-    @announcements = Announcement.published.where(event: @event).includes(:author).order(published_at: :desc, created_at: :desc)
+    @announcements = @event.announcements.published.includes(:author).order(published_at: :desc, created_at: :desc)
     @updated_at = @announcements.maximum(:updated_at)
   end
 
