@@ -433,7 +433,7 @@ module EventsHelper
   end
 
   def hq_without_reader_access?(event)
-    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, event, :reader)
+    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !allowed_to?(:view_full_history?, event)
   end
 
   def auto_discover_feed(event)

@@ -33,6 +33,9 @@ class EventPolicy < ApplicationPolicy
   def update? = admin_or_manager?
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
              :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
+  # The link that resets when the donation goal starts counting: managers of
+  # the org or a parent org, not admins.
+  def reset_donation_goal? = Authz::Membership.role_at_least?(user, record, :manager)
 
   def validate_slug? = admin_or_member?
 
@@ -40,17 +43,25 @@ class EventPolicy < ApplicationPolicy
   def team? = is_public || auditor_or_reader?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
   def feed? = announcement_overview?
+  # The "Create" button on the announcements tab. Whether it's enabled asks
+  # AnnouncementPolicy#new?.
+  alias_rule :view_create_announcement_button?, to: :admin_or_member?
   def emburse_card_overview? = is_public || auditor_or_reader?
   def card_overview? = show? && record.approved? && record.plan.cards_enabled?
   def card_overview_in_v4? = show_in_v4? && card_overview?
   def new_stripe_card? = create_stripe_card?
   def create_stripe_card? = admin_or_member? && is_not_demo_mode?
+  # The "Order a card" buttons on the cards tab.
+  alias_rule :view_order_card_button?, to: :admin_or_member?
   def documentation? = auditor_or_reader? && record.plan.documentation_enabled?
   def statements? = show?
   def statement_of_activity? = show? && staff?(:read)
   def async_balance? = show?
   def async_sub_organization_balance? = sub_organizations?
   def async_sub_organization_balances? = sub_organizations?
+  # Hack Club HQ shows its total revenue and expenses, money flow chart and
+  # yearly insights only to these viewers.
+  alias_rule :view_full_history?, to: :auditor_or_reader?
   def create_transfer? = admin_or_manager? && !record.demo_mode?
   def new_transfer? = auditor_or_reader? && !record.demo_mode?
   def g_suite_overview? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
@@ -109,6 +120,11 @@ class EventPolicy < ApplicationPolicy
   def invoices? = show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   def export_invoices? = invoices? && auditor_or_reader?
   def sponsors? = invoices? && auditor_or_reader?
+  # The "Send an invoice" button on the invoices tab, and whether the invoice
+  # form's submit button is enabled. Creating the invoice asks
+  # InvoicePolicy#create?.
+  alias_rule :view_send_invoice_button?, to: :admin_or_member?
+  alias_rule :submit_invoice_form?, to: :auditor_or_reader?
   def account_number? = (staff?(:read) || manager?) && record.plan.account_number_enabled?
   def toggle_event_tag? = staff?(:write)
   def audit_log? = staff?(:read)
@@ -118,6 +134,10 @@ class EventPolicy < ApplicationPolicy
   def activation_flow? = staff?(:write) && record.demo_mode?
   def activate? = staff?(:write) && record.demo_mode?
   def toggle_scoped_tag? = admin_or_manager?
+  # The viewer's own name above the comment box. Asked about the page's org
+  # with `with: EventPolicy`, so a page without one asks about nil and only
+  # auditors and admins see it there.
+  alias_rule :view_own_name_on_comments?, to: :auditor_or_reader?
   def request_call? = signee?
   alias_rule :hide_onboarding_message?, to: :request_call?
   def ledger? = is_public || auditor_or_reader?

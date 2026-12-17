@@ -6,6 +6,9 @@ class GSuiteAccountPolicy < ApplicationPolicy
   def create? = admin_or_unrevoked_manager?
   def show? = staff?(:read) || (reader? && !record.g_suite.revocation.present?)
   def reset_password? = admin_or_unrevoked_manager?
+  # The reset password and suspend links in an account's menu. Whether they're
+  # enabled asks reset_password? and toggle_suspension?.
+  alias_rule :view_reset_and_suspend_links?, to: :auditor_or_reader?
   def edit? = staff?(:write)
   def update? = staff?(:write)
   def destroy? = admin_or_unrevoked_manager?
