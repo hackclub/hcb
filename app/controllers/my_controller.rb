@@ -147,8 +147,9 @@ class MyController < ApplicationController
 
   def reimbursements_section
     @section = params[:section].to_sym
+    @date_column = @section == :mine ? :updated_at : :submitted_at
     @reports = reimbursement_sections.fetch(@section)
-                                     .order(created_at: :desc)
+                                     .order(@date_column => :desc)
                                      .includes(:user, :event, :payout_holding)
   end
 

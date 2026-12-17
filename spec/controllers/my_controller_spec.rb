@@ -266,6 +266,38 @@ RSpec.describe MyController do
     end
   end
 
+  describe "GET #reimbursements_section" do
+    def table_header_and_names
+      table = response.parsed_body.at_css("table")
+      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(3)").map { |td| td.text.strip }]
+    end
+
+    it "lists reports awaiting review by when they were submitted, not created" do
+      user = sign_in_verified
+      event = create(:event)
+      create(:organizer_position, user:, event:, role: :manager)
+
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Old draft, just submitted", created_at: 90.days.ago, submitted_at: 1.day.ago)
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Recent, waiting longer", created_at: 10.days.ago, submitted_at: 5.days.ago)
+
+      get :reimbursements_section, params: { section: "assigned" }
+
+      expect(table_header_and_names).to eq(["Submitted", ["Old draft, just submitted", "Recent, waiting longer"]])
+    end
+
+    it "lists the user's own reports by when they were last updated" do
+      user = sign_in_verified
+      event = create(:event)
+
+      create(:reimbursement_report, user:, event:, name: "Old, recently edited", created_at: 60.days.ago).update_columns(updated_at: 1.day.ago)
+      create(:reimbursement_report, user:, event:, name: "New, untouched", created_at: 3.days.ago).update_columns(updated_at: 3.days.ago)
+
+      get :reimbursements_section, params: { section: "mine" }
+
+      expect(table_header_and_names).to eq(["Updated", ["Old, recently edited", "New, untouched"]])
+    end
+  end
+
   describe "GET #inbox" do
     render_views(false)
 
