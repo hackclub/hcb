@@ -1241,7 +1241,7 @@ class EventsController < ApplicationController
     start_date = params[:start]
     # All time can be too many rows for one page, so the page defaults to the last 12 months.
     if !request.format.xlsx? && params[:start].blank? && params[:end].blank? && params[:all_time].blank?
-      start_date = 12.months.ago.to_date + 1.day
+      start_date = [12.months.ago.to_date + 1.day, (@event.activated_at || @event.created_at).to_date].max
     end
 
     @statement_of_activity = Event::StatementOfActivity.new(
