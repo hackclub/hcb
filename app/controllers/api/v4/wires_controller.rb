@@ -8,20 +8,20 @@ module Api
       before_action :set_api_event, only: [:index, :create]
 
       def index
-        authorize @event, :transfers_in_v4?
-        @wires = paginate_cursor(@event.wires.order(created_at: :desc).to_a, &:public_id)
+        authorize! @event, to: :transfers_in_v4?
+        @wires = paginate_cursor(@event.wires.includes(:event, user: { profile_picture_attachment: :blob }).order(created_at: :desc).to_a, &:public_id)
       end
 
       def show
-        @wire = authorize Wire.find_by_public_id!(params[:id])
+        @wire = authorize! Wire.find_by_public_id!(params[:id])
 
         render :show, status: :ok
       end
 
       def create
-        @wire = @event.wires.build(wire_params.merge(user: current_user))
+        @wire = @event.wires.build(wire_params.except(:file).merge(user: current_user))
 
-        authorize @wire
+        authorize! @wire
 
         if @wire.usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS
           return render json: {
@@ -30,17 +30,18 @@ module Api
           }, status: :bad_request
         end
 
-        ActiveRecord::Base.transaction do
-          @wire.save!
+        @wire.save!
 
-          if wire_params[:file]
-            ::ReceiptService::Create.new(
-              uploader: current_user,
-              attachments: wire_params[:file],
-              upload_method: :api,
-              receiptable: @wire.local_hcb_code
-            ).run!
-          end
+        # The receipt belongs on the transfer's ledger item, which only exists
+        # once the pending transaction created with the transfer commits, so
+        # attach it after the save rather than in a transaction around both.
+        if wire_params[:file]
+          ::ReceiptService::Create.new(
+            uploader: current_user,
+            attachments: Array(wire_params[:file]),
+            upload_method: :api,
+            receiptable: @wire.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
+          ).run!
         end
 
         render :show, status: :created

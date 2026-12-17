@@ -45,6 +45,7 @@
 #  index_stripe_cards_on_stripe_cardholder_id  (stripe_cardholder_id)
 #  index_stripe_cards_on_stripe_id             (stripe_id) UNIQUE
 #  index_stripe_cards_on_subledger_id          (subledger_id) UNIQUE
+#  index_stripe_cards_on_updated_at            (updated_at)
 #
 # Foreign Keys
 #
@@ -65,12 +66,15 @@ class StripeCard < ApplicationRecord
 
   has_paper_trail
 
+  # Activities are logged by hand from `freeze!`, `defrost!`, `cancel!` and
+  # StripeCardService::Create. Cards are saved on every Stripe sync, so
+  # `tracked` callbacks would flood the feed.
+  include PublicActivity::Model
+
   validate :within_card_limit, on: :create
   validates :subledger, uniqueness: true, allow_nil: true
 
-  after_create_commit :notify_user, unless: :skip_notify_user
-
-  attr_accessor :skip_notify_user
+  after_create_commit :notify_user
 
   scope :deactivated, -> { where.not(stripe_status: "active") }
   scope :canceled, -> { where(stripe_status: "canceled") }
@@ -178,12 +182,29 @@ class StripeCard < ApplicationRecord
     "•••• •••• •••• #{last4}"
   end
 
+  # Grant cards keep their charges on the card grant's ledger rather than the
+  # event's.
+  def ledger
+    card_grant&.ledger || event.ledger
+  end
+
+  # This card's charges as the card page lists them. Narrowing to one card has
+  # no expression in Ledger::Query, so it chains onto the executed relation. The
+  # charges go in as a relation, which lands as an IN (subquery) rather than a
+  # list of ids to carry around.
+  def ledger_items
+    Ledger::Query.new({ linked_object_type: "CardCharge" })
+                 .execute(ledgers: [ledger])
+                 .where(linked_object_id: card_charges.select(:id))
+  end
+
+  # Summing the same rows the card page lists keeps a charge counted through
+  # its whole life: Stripe closes an authorization the moment the merchant
+  # captures it, but the settled transaction only arrives with the next import,
+  # and for that stretch the pending-or-settled Stripe status had it as neither.
+  # Declined and released items carry a zero amount, so they add nothing.
   def total_spent
-    # pending authorizations + settled transactions
-    RawPendingStripeTransaction
-      .pending
-      .where("stripe_transaction->'card'->>'id' = ?", stripe_id)
-      .sum(:amount_cents).abs + canonical_transactions.sum(:amount_cents).abs
+    ledger_items.sum(:amount_cents).abs
   end
 
   def status_text
@@ -208,24 +229,42 @@ class StripeCard < ApplicationRecord
   end
 
   def freeze!(frozen_by: User.system_user)
+    # Re-freezing must not change who froze the card
+    return if frozen?
+
     StripeService::Issuing::Card.update(self.stripe_id, status: :inactive)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     self.last_frozen_by = frozen_by
     save!
+    record_activity("frozen", owner: frozen_by) if frozen?
   end
 
-  def defrost!
+  # Activating a physical card for the first time also goes through here.
+  # That isn't an unfreeze, so the activation flows pass `log_activity: false`.
+  def defrost!(defrosted_by: nil, log_activity: true)
+    was_frozen = frozen?
+
     StripeService::Issuing::Card.update(self.stripe_id, status: :active)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
+    record_activity("defrosted", owner: defrosted_by) if log_activity && was_frozen && active?
     card_grant.update(one_time_use: false) if card_grant&.one_time_use
   end
 
-  def cancel!
+  def cancel!(canceled_by: nil, log_activity: true)
+    was_canceled = canceled?
+
     StripeService::Issuing::Card.update(self.stripe_id, status: :canceled)
+    @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
-    card_grant.cancel! if card_grant&.active?
+    # Cancelling the grant cancels this card again, which logs nothing
+    # because it's already cancelled. Log only once the grant is cancelled,
+    # so a failed grant cancel leaves no "cancelled" activity behind.
+    card_grant.cancel!(canceled_by || User.system_user) if card_grant&.active?
+    record_activity("cancelled", owner: canceled_by) if log_activity && !was_canceled && canceled?
   end
 
   def frozen?
@@ -286,15 +325,6 @@ class StripeCard < ApplicationRecord
     Time.at(stripe_eta) + 2.days
   end
 
-  def self.new_from_stripe_id(params)
-    raise ArgumentError.new("Only numbers are allowed") unless params[:stripe_id].is_a?(String)
-
-    card = self.new(params)
-    card.sync_from_stripe!
-
-    card
-  end
-
   def sync_from_stripe!
     if stripe_obj[:deleted]
       self.stripe_status = "deleted"
@@ -327,9 +357,10 @@ class StripeCard < ApplicationRecord
         # force a refresh of the cache; otherwise, the card will be marked as
         # lost in shipping again since stripe_obj is cached
         @stripe_obj = nil
-        self.cancel!
+        self.cancel!(log_activity: false)
 
-        # `cancel!` calls `sync_from_stripe!`, so there is no need to continue
+        # `cancel!` calls `sync_from_stripe!`, so there is no need to continue.
+        # Changes picked up from Stripe never log activities.
         return self
       end
       self.stripe_shipping_address_city = stripe_obj[:shipping][:address][:city]
@@ -386,7 +417,7 @@ class StripeCard < ApplicationRecord
 
   def balance_available
     if subledger.present?
-      subledger.balance_cents
+      subledger.card_grant.balance_cents
     elsif active_spending_control
       [active_spending_control.balance_cents, event.balance_available_v2_cents].min
     else
@@ -402,14 +433,22 @@ class StripeCard < ApplicationRecord
     Stripe::EphemeralKey.create({ nonce:, issuing_card: stripe_id }, { stripe_version: })
   end
 
+  # `owner` defaults to HCB. It's looked up only when tracking is on, so
+  # callers that never log don't need the system user to exist. This runs
+  # after the card has changed on Stripe and here, so a failure is reported
+  # rather than raised; otherwise the caller would say the change failed.
+  def record_activity(action, owner:)
+    return unless public_activity_enabled?
+
+    Rails.error.handle do
+      create_activity(key: "stripe_card.#{action}", owner: owner || User.system_user, recipient: user, event_id:)
+    end
+  end
+
   private
 
   def canonical_transaction_hcb_codes
     @canonical_transaction_hcb_codes ||= canonical_transactions.pluck(:hcb_code)
-  end
-
-  def issued?
-    stripe_id.present?
   end
 
   def notify_user
@@ -418,17 +457,6 @@ class StripeCard < ApplicationRecord
     elsif physical?
       StripeCardMailer.with(card_id: self.id).physical_card_ordered.deliver_later
     end
-  end
-
-  def authorizations_from_stripe
-    @auths ||= begin
-      result = []
-      auths = StripeService::Issuing::Authorization.list(card: stripe_id)
-      auths.auto_paging_each { |auth| result << auth }
-      result
-    end
-
-    @auths
   end
 
   def only_physical_cards_can_be_lost_in_shipping

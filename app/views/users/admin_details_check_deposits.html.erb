@@ -1,22 +1,24 @@
 <%= turbo_frame_tag :admin_details_check_deposits do %>
   <h3 class="mb2 mt1">Deposited checks</h3>
   <% if @check_deposits.present? %>
-    <table>
-      <tr>
-        <th>Status</th>
-        <th>Rejection reason</th>
-        <th>Amount</th>
-        <th>Date</th>
-      </tr>
-      <% @check_deposits.each do |check| %>
+    <div class="overflow-x-auto">
+      <table>
         <tr>
-          <td><%= check.increase_status %></td>
-          <td><%= check.rejection_reason %></td>
-          <td><%= render_money check.amount_cents %></td>
-          <td><%= check.created_at %></td>
+          <th>Status</th>
+          <th>Rejection reason</th>
+          <th>Amount</th>
+          <th class="text-right">Date</th>
         </tr>
-      <% end %>
-    </table>
+        <% @check_deposits.each do |check| %>
+          <tr>
+            <td><%= check.increase_status %></td>
+            <td><%= check.rejection_reason %></td>
+            <td><%= render_money check.amount_cents %></td>
+            <td class="text-right"><%= check.created_at %></td>
+          </tr>
+        <% end %>
+      </table>
+    </div>
     <%= paginate @check_deposits %>
   <% else %>
     <%= blankslate "No check deposits" %>
