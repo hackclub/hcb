@@ -57,15 +57,15 @@
     </div>
 
     <% if commentable.shared_commentable? && !@comment&.persisted? %>
-      <% shared_label = commentable.shared_commentable_label %>
+      <% shared_label = shared_commentable_label(commentable) %>
       <div>
         <%= form.hidden_field :commentable_type, value: commentable.class.to_s %>
         <%= form.hidden_field :commentable_id, value: commentable.id %>
         <%= form.hidden_field :return_to, value: url_for(only_path: false) %>
         <%= dropdown_button form:,
                             options: [
-                              ["Add comment", "private", "Only visible to #{commentable.event&.name || 'this organization'}"],
-                              ["Share with #{shared_label}", "shared", commentable.payment ? "Also visible to the payee" : "Visible to both organizations"]
+                              ["Add comment", "private", "Only visible to #{Comment.activity_event_for(commentable)&.name || 'this organization'}"],
+                              ["Share with #{shared_label}", "shared", commentable.shared_commentable.is_a?(Payment) ? "Also visible to the payee" : "Visible to both organizations"]
                             ],
                             button_class: "bg-info",
                             button_icon: "send",
