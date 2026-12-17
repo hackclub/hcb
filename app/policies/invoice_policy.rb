@@ -21,15 +21,14 @@ class InvoicePolicy < ApplicationPolicy
 
   def show? = is_public? || auditor_or_reader?
   def hosted? = auditor_or_reader?
+  # The last four digits of the card the sponsor paid with.
+  alias_rule :view_card_number?, to: :auditor_or_reader?
   def show_in_v4? = auditor_or_reader?
 
   def archive? = admin_or_manager?
   alias_rule :void?, :unarchive?, :manually_mark_as_paid?, to: :archive?
 
   def refund? = staff?(:write)
-
-  def auditor_or_reader? = staff?(:read) || reader?
-  def admin_or_manager? = staff?(:write) || manager?
 
   private
 

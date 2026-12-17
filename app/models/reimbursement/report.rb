@@ -169,7 +169,8 @@ module Reimbursement
       event :mark_reimbursement_approved do
         transitions from: :reimbursement_requested, to: :reimbursement_approved do
           guard do
-            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && event && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen?
+            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && event && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen? &&
+              !payout_method_incomplete?
           end
         end
         after do |options = {}|
@@ -277,6 +278,15 @@ module Reimbursement
       return "transfer"
     end
 
+    # In-flight reports are held only for incomplete methods: unlike unsupported ones, the user can fix them while locked.
+    def payout_method_incomplete?
+      payout_method.present? && payout_method.incomplete?
+    end
+
+    def incomplete_payout_method_message
+      "#{user.name} needs to add the #{payout_method.missing_required_field_labels.to_sentence} to their payout method before this report can be paid."
+    end
+
     def locked?
       !draft?
     end
@@ -289,10 +299,30 @@ module Reimbursement
       reimbursement_approved? || reimbursed? || rejected? || reversed?
     end
 
+    # Keep in sync with Report.amount_cents_by_id, which computes this for many reports at once.
     def amount_cents
       return amount_to_reimburse_cents if reimbursement_requested? || reimbursement_approved? || reimbursed?
 
       expenses.to_sum.sum(:amount_cents)
+    end
+
+    # Batch version of #amount_cents (keep in sync). Returns { report_id => cents }.
+    def self.amount_cents_by_id(reports)
+      sums = Reimbursement::Expense.to_sum.where(reimbursement_report_id: reports.select(:id)).group(:reimbursement_report_id, :aasm_state).sum(:amount_cents)
+      totals = Hash.new(0)
+      sums.each { |(id, _), cents| totals[id] += cents }
+
+      reports.pluck(:id, :aasm_state, :maximum_amount_cents, :currency).to_h do |id, aasm_state, maximum_amount_cents, currency|
+        approved = sums.fetch([id, "approved"], 0)
+
+        amount = if aasm_state.in?(%w[reimbursement_requested reimbursement_approved reimbursed])
+                   maximum_amount_cents && currency == "USD" ? [approved, maximum_amount_cents].min : approved
+                 else
+                   totals[id]
+                 end
+
+        [id, amount]
+      end
     end
 
     def amount_to_reimburse_cents
@@ -456,6 +486,7 @@ module Reimbursement
 
     def convert_to_wise_transfer!(as: User.system_user)
       raise "Can only convert reports in 'Reimbursement Requested' state" unless reimbursement_requested?
+      raise incomplete_payout_method_message if payout_method_incomplete?
 
       payout_method = self.payout_method&.details
 
@@ -568,7 +599,7 @@ module Reimbursement
     end
 
     def payout_method_allowed?
-      payout_method.present? && !unsupported_payout_method?
+      payout_method.present? && !unsupported_payout_method? && !payout_method_incomplete?
     end
 
     def invalidate_cached_data

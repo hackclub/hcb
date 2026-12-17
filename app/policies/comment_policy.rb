@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class CommentPolicy < ApplicationPolicy
-  # Signed out, Pundit's Scope raised; this shows nothing instead.
+  # Signed-out visitors see no comments.
   relation_scope do |relation|
     if staff?(:read)
       relation.all
@@ -23,17 +23,19 @@ class CommentPolicy < ApplicationPolicy
   def update?
     return false if record.admin_only && !staff?(:read)
 
-    staff?(:write) || (users.include?(user) && record.user == user) || (staff?(:read) && record.user == user)
+    staff?(:write) || (record.user == user && users.include?(user)) || (staff?(:read) && record.user == user)
   end
 
   def edit? = update?
   def set_admin_only? = staff?(:read)
   def react? = show?
   def show? = staff?(:read) || (users.include?(user) && !record.admin_only)
-  def destroy? = staff?(:write) || (users.include?(user) && record.user == user) || (staff?(:read) && record.user == user)
+  def destroy? = staff?(:write) || (record.user == user && users.include?(user)) || (staff?(:read) && record.user == user)
 
   # Everyone who can see the comment's thread.
   def users
+    return @users if defined?(@users)
+
     user_list = []
 
     if record.commentable.respond_to?(:events)
@@ -63,7 +65,7 @@ class CommentPolicy < ApplicationPolicy
       user_list += [record.commentable.author]
     end
 
-    user_list
+    @users = user_list
   end
 
 end

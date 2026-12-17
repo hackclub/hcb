@@ -207,7 +207,7 @@ RSpec.describe StripeCardPolicy, type: :policy do
       expect([policy.apply(:freeze?), policy.apply(:defrost?), policy.apply(:cancel?), policy.apply(:update?)]).to all(be(false))
     end
 
-    # As with Pundit, an admin can still control the card.
+    # An admin can still control the card.
     %i[freeze? defrost? cancel? update? edit?].each do |rule|
       it "still lets an admin #{rule.to_s.delete_suffix("?")} it" do
         expect(described_class.new(orphan, user: create(:user, :make_admin)).apply(rule)).to be(true)

@@ -1609,6 +1609,7 @@ class AdminController < Admin::BaseController
         "receipts.extracted_merchant_name ILIKE :pattern",
         "receipts.extracted_merchant_url ILIKE :pattern",
         "receipts.extracted_merchant_zip_code ILIKE :pattern",
+        "receipts.extracted_invoice_number ILIKE :pattern",
         "receipts.suggested_memo ILIKE :pattern",
       ]
 
@@ -1794,8 +1795,10 @@ class AdminController < Admin::BaseController
 
   # In the redesign a transaction is mapped from a popover over the ledger (or
   # whichever list opened it), so go back to that list, ready for the next
-  # one, instead of leaving it for the full process page. Without the redesign,
-  # or when mapping from the process page itself, stay on the process page.
+  # one, instead of leaving it for the full process page. The toast links to
+  # that page, since the list (unmapped by default) drops the row. Without the
+  # redesign, or when mapping from the process page itself, stay on the process
+  # page.
   def redirect_after_mapping(canonical_transaction, error: nil)
     flash[:error] = error if error
 
@@ -1808,6 +1811,7 @@ class AdminController < Admin::BaseController
     list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
     event = canonical_transaction.event
     flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
+    flash[:success_link] = process_path
     redirect_to list.to_s
   end
 

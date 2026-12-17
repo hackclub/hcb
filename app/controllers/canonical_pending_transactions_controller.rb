@@ -55,11 +55,7 @@ class CanonicalPendingTransactionsController < ApplicationController
   private
 
   def canonical_pending_transaction_params
-    if admin_signed_in?
-      params.fetch(:canonical_pending_transaction, {}).permit(:fronted, :fee_waived)
-    else
-      params.fetch(:canonical_pending_transaction, {}).permit
-    end
+    params.fetch(:canonical_pending_transaction, {}).permit(policy_for(record: @canonical_pending_transaction).permitted_attributes)
   end
 
 end

@@ -17,8 +17,9 @@ class AnnouncementPolicy < ApplicationPolicy
   def destroy? = admin_or_manager?
   def publish? = admin_or_manager?
 
-  private
-
-  def admin_or_manager? = staff?(:write) || manager?
+  # Staff see these buttons, disabled, even when they can't use them.
+  def view_publish_button? = publish? || staff?(:read)
+  def view_edit_button? = edit? || staff?(:read)
+  def view_destroy_button? = destroy? || staff?(:read)
 
 end
