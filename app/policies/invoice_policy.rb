@@ -30,6 +30,10 @@ class InvoicePolicy < ApplicationPolicy
 
   def refund? = staff?(:write)
 
+  # The sponsor's email and address, the card expiry, and the attachment
+  # given when the invoice was marked as paid.
+  alias_rule :view_sponsor_details?, to: :auditor_or_reader?
+
   private
 
   def membership_event = record.respond_to?(:event) ? record.event : record&.sponsor&.event

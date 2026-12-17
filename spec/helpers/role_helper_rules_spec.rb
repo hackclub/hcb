@@ -13,6 +13,9 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   ledger_item = ->(ledger) { Ledger::Item.new.tap { it.association(:primary_ledger).target = ledger } }
   with_event = ->(record, event) { record.tap { it.association(:event).target = event } }
 
+  # The invoice rows create a sponsor, which otherwise calls Stripe.
+  before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer) }
+
   {
     "auditor_or_reader?"                                               => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
     "admin_or_member?"                                                 => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
@@ -109,6 +112,18 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "CardGrantPolicy#view_settings_button?"                             => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { CardGrantPolicy.new(CardGrant.new(event:), user:).apply(:view_settings_button?) }],
     "EventPolicy#view_send_grant_button?"                               => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_send_grant_button?) }],
     "TransactionPolicy#use_rename_button?"                              => [->(event) { organizer_signed_in?(event) }, ->(event, user) { TransactionPolicy.new(with_event.call(Transaction.new, event), user:).apply(:use_rename_button?) }],
+  ).merge(
+    # Donations and invoices
+    "EventPolicy#view_donor_details?"             => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_donor_details?) }],
+    "EventPolicy#skip_donor_prefill?"             => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:skip_donor_prefill?) }],
+    "EventPolicy#edit?"                           => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:edit?) }],
+    "DonationPolicy#view_donor_details?"          => [->(event) { organizer_signed_in?(event) }, ->(event, user) { DonationPolicy.new(Donation.new(event:), user:).apply(:view_donor_details?) }],
+    "DonationPolicy#refund?"                      => [->(_event) { admin_signed_in? }, ->(event, user) { DonationPolicy.new(Donation.new(event:), user:).apply(:refund?) }],
+    "InvoicePolicy#view_sponsor_details?"         => [->(event) { organizer_signed_in?(event) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:view_sponsor_details?) }],
+    "InvoicePolicy#hosted?"                       => [->(event) { organizer_signed_in?(event) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:hosted?) }],
+    "InvoicePolicy#refund?"                       => [->(_event) { admin_signed_in? }, ->(_event, user) { InvoicePolicy.new(Invoice.new, user:).apply(:refund?) }],
+    "RecurringDonationPolicy#view_donor_popover?" => [->(_event) { current_user&.admin? || false }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:view_donor_popover?) }],
+    "RecurringDonationPolicy#cancel_for_donor?"   => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:cancel_for_donor?) }],
   ).each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
