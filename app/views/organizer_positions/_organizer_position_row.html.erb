@@ -14,7 +14,7 @@
     <% end %>
   </td>
   <td><%= user_mention organizer_position.user %></td>
-  <td><%= organizer_position.role.humanize %></td>
+  <td><%= render "organizer_positions/role_selector", organizer_position:, label_class: "m0", caret_class: "muted" %></td>
   <% if organizer_signed_in?(as: :manager) || auditor_signed_in? %>
     <td><%= render "organizer_positions/two_factor_authentication", user: organizer_position.user, event: organizer_position.event, compact: true %></td>
   <% end %>
@@ -58,13 +58,12 @@
                 </div>
               </div>
             <% else %>
-              <%= link_to "#", class: "warning", data: { behavior: "modal_trigger", modal: "send_contract_#{organizer_position.organizer_position_invite.id}" } do %>
+              <%= link_to "#", class: "warning", data: { modal: "send_contract_#{organizer_position.organizer_position_invite.id}" } do %>
                 <%= inline_icon("docs-negative", size: 24) %>
               <% end %>
-              <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="send_contract_<%= organizer_position.organizer_position_invite.id %>">
-                <%= modal_header "Send a contract" %>
+              <%= modal "Send a contract", id: "send_contract_#{organizer_position.organizer_position_invite.id}" do %>
                 <%= render "organizer_position_invites/contract_form", opi: organizer_position.organizer_position_invite %>
-              </section>
+              <% end %>
             <% end %>
           </div>
         </div>

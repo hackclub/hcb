@@ -1,5 +1,5 @@
 <%# leaving current_user just so we don't get a NilClassPolicy error ever %>
-<% disabled = local_assigns.fetch(:disabled, !policy(local_assigns[:event] || local_assigns[:user] || current_user).update?) %>
+<% disabled = local_assigns.fetch(:disabled, !allowed_to?(:update?, local_assigns[:event] || local_assigns[:user] || current_user)) %>
 <%# `disabled_reason` is shown as a tooltip on the disabled toggle. %>
 <%# The wrapper is focusable and tappable so keyboard and touch users reach the reason too. %>
 <% toggle_wrapper = disabled && local_assigns[:disabled_reason].present? ? { class: "tooltipped tooltipped--w tooltipped--tappable inline-block", "aria-label": local_assigns[:disabled_reason], tabindex: 0 } : {} %>

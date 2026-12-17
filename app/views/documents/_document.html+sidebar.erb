@@ -1,0 +1,22 @@
+<%# The common documents grid with the admin redesign: a card opens the document in a popover
+    (PopoverHelper#common_document_popover_data) instead of leaving the page. %>
+<%= link_to auditor_signed_in? ? document : document_download_path(document), data: (common_document_popover_data(document) if document.common? && admin_signed_in?) do %>
+  <li class="card card--hover h-100 w-fit">
+    <div class="overflow-hidden" style="max-height: 270px;">
+      <%= render "documents/preview", document: %>
+    </div>
+    <strong class="font-brand h3 block mt1 leading-[1.125]"><%= document.name %>
+      <% if document.archived? %>
+        <span class="font-brand h4 mt1 leading-none" style="color: gray">(Archived)</span>
+      <% end %>
+    </strong>
+    <% unless document.common? %>
+      <span class="inline-flex w-100 mt1 items-center muted">
+        <%= user_mention document.user %>
+        <span class="column text-right">
+          <%= format_date document.updated_at %>
+        </span>
+      </span>
+    <% end %>
+  </li>
+<% end %>

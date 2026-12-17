@@ -61,7 +61,7 @@ class FeaturesController < ApplicationController
       @actor = current_user
     end
     @feature = params[:feature]
-    authorize @actor
+    authorize! @actor
 
     # The requirement only means something on an organization; don't let a
     # user attach the flag to themselves.
@@ -78,7 +78,7 @@ class FeaturesController < ApplicationController
   # Requiring two-factor authentication of a whole organization is held to a
   # higher bar than the other previews: see EventPolicy.
   def authorize_two_factor_authentication_requirement
-    authorize @actor, :toggle_two_factor_authentication_requirement?
+    authorize! @actor, to: :toggle_two_factor_authentication_requirement?
   end
 
   def actor_features_index(actor)

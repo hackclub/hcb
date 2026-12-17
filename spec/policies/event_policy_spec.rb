@@ -42,7 +42,7 @@ RSpec.describe EventPolicy, type: :policy do
   describe "#sub_organizations?" do
     let(:event) { create(:event, is_public: true) }
 
-    subject { described_class.new(nil, event).sub_organizations? }
+    subject { described_class.new(event, user: nil).apply(:sub_organizations?) }
 
     context "when the only sub-organization is private" do
       before { create(:event, parent: event, is_public: false) }
@@ -71,7 +71,7 @@ RSpec.describe EventPolicy, type: :policy do
     context "as an organizer of an organization whose roster is entirely private" do
       let(:organizer) { create(:user) }
 
-      subject { described_class.new(organizer, event).sub_organizations? }
+      subject { described_class.new(event, user: organizer).apply(:sub_organizations?) }
 
       before do
         create(:organizer_position, user: organizer, event:)
@@ -86,7 +86,7 @@ RSpec.describe EventPolicy, type: :policy do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).create_sub_organization? }
+    subject { described_class.new(event, user: user).apply(:create_sub_organization?) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -141,7 +141,7 @@ RSpec.describe EventPolicy, type: :policy do
       context "as a manager of an ancestor org creating on a subevent" do
         let(:subevent) { create(:event, parent: event) }
 
-        subject { described_class.new(user, subevent).create_sub_organization? }
+        subject { described_class.new(subevent, user: user).apply(:create_sub_organization?) }
 
         before do
           create(:organizer_position, user:, event:, role: :manager)
@@ -159,7 +159,7 @@ RSpec.describe EventPolicy, type: :policy do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).ledger? }
+    subject { described_class.new(event, user: user).apply(:ledger?) }
 
     context "as an auditor" do
       let(:user) { create(:user, :make_auditor) }
@@ -174,7 +174,7 @@ RSpec.describe EventPolicy, type: :policy do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).edit? }
+    subject { described_class.new(event, user: user).apply(:edit?) }
 
     context "as a reader" do
       before { create(:organizer_position, user:, event:, role: :reader) }
@@ -184,7 +184,7 @@ RSpec.describe EventPolicy, type: :policy do
       end
 
       it "is not allowed to update settings" do
-        expect(described_class.new(user, event).update?).to eq(false)
+        expect(described_class.new(event, user: user).apply(:update?)).to eq(false)
       end
     end
 
@@ -209,7 +209,7 @@ RSpec.describe EventPolicy, type: :policy do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).account_number? }
+    subject { described_class.new(event, user: user).apply(:account_number?) }
 
     before { allow(event.plan).to receive(:account_number_enabled?).and_return(true) }
 

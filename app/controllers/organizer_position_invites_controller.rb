@@ -14,7 +14,7 @@ class OrganizerPositionInvitesController < ApplicationController
     service = OrganizerPositionInviteService::Create.new(event: @event)
 
     @invite = service.model
-    authorize @invite
+    authorize! @invite
   end
 
   def create
@@ -29,7 +29,7 @@ class OrganizerPositionInvitesController < ApplicationController
 
     @invite = service.model
 
-    authorize @invite
+    authorize! @invite
 
     if service.run
       if @invite.is_signee
@@ -45,11 +45,11 @@ class OrganizerPositionInvitesController < ApplicationController
   def show
     # If the user's not signed in, redirect them to the login page
     unless signed_in?
-      skip_authorization
+      skip_verify_authorized!
       return redirect_to auth_users_path(return_to: organizer_position_invite_path(@invite)), flash: { info: "Please sign in to accept this invitation." }
     end
 
-    authorize @invite
+    authorize! @invite
     @organizers = @invite.event.organizer_positions.includes(:user)
     if @invite.cancelled?
       flash[:error] = "This invitation has been canceled."
@@ -59,7 +59,7 @@ class OrganizerPositionInvitesController < ApplicationController
     elsif @invite.rejected?
       redirect_to root_path, flash: { error: "You’ve already rejected this invitation." }
     end
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     if @invite.user != current_user
       flash[:error] = "This invitation was sent to #{@invite.user.redacted_email}, but you are currently logged in as #{current_user.email }."
       redirect_to root_path and return
@@ -69,7 +69,7 @@ class OrganizerPositionInvitesController < ApplicationController
   end
 
   def accept
-    authorize @invite
+    authorize! @invite
 
     if @invite.accept
       if @invite.event.two_factor_authentication_overdue_for?(current_user)
@@ -85,7 +85,7 @@ class OrganizerPositionInvitesController < ApplicationController
   end
 
   def reject
-    authorize @invite
+    authorize! @invite
 
     if @invite.reject
       flash[:success] = "You’ve rejected your invitation."
@@ -97,7 +97,7 @@ class OrganizerPositionInvitesController < ApplicationController
   end
 
   def cancel
-    authorize @invite
+    authorize! @invite
 
     if @invite.cancel
       flash[:success] = "#{@invite.user.email}\'s invitation has been canceled."
@@ -109,7 +109,7 @@ class OrganizerPositionInvitesController < ApplicationController
   end
 
   def resend
-    authorize @invite
+    authorize! @invite
 
     @invite.deliver
 
@@ -118,7 +118,7 @@ class OrganizerPositionInvitesController < ApplicationController
   end
 
   def send_contract
-    authorize @invite
+    authorize! @invite
 
     @invite.send_contract(cosigner_email: params[:cosigner_email].presence, include_videos: params[:include_videos])
 

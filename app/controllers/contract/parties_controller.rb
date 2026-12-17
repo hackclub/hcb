@@ -7,12 +7,12 @@ class Contract
 
     def show
       begin
-        authorize @party
-      rescue Pundit::NotAuthorizedError
+        authorize! @party
+      rescue Authz::NotAuthorized
         if signed_in?
           raise
         else
-          skip_authorization
+          skip_verify_authorized!
           return redirect_to auth_users_path(return_to: contract_party_path(@party)), flash: { info: "To continue, please sign in with the email that you received the invitation with." }
         end
       end
@@ -33,15 +33,15 @@ class Contract
     end
 
     def resend
-      authorize @party
+      authorize! @party
       @party.notify
 
-      flash[:success] = "Contract successfully resent to #{@party.email}."
+      flash[:success] = "Contract resent to #{@party.email}."
       redirect_back(fallback_location: @contract.redirect_path)
     end
 
     def completed
-      authorize @party
+      authorize! @party
       if (@party.signee? && @contract.signed?) || @party.contractor?
         case @contract.contractable
         when Event::Application
@@ -58,7 +58,7 @@ class Contract
         return
       end
 
-      if signed_in? && policy(@contract.contractable).show?
+      if signed_in? && allowed_to?(:show?, @contract.contractable)
         @contractable_link_label = @contract.contractable.contractable_link_label
         @contractable_link_path = @contract.contractable.contractable_link_path
       end
