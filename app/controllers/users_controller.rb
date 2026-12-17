@@ -221,6 +221,11 @@ class UsersController < ApplicationController
                         .order(created_at: :desc)
                         .load
 
+    @last_reauthenticated_at = Login.complete.reauthentication
+                                    .where(user_session_id: @sessions.map(&:id) + @expired_sessions.map(&:id))
+                                    .group(:user_session_id)
+                                    .maximum(:created_at)
+
     authorize! @user
   end
 

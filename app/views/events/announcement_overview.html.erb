@@ -40,7 +40,7 @@
     <span class="flex-grow flex-col sm:flex-row flex items-center flex-1">
       Announcements
       <% show_followers_modal = organizer_signed_in?(as: :reader) && @event.followers.any? %>
-      <%= render "events/followers_modal", event_follows: @event.event_follows if show_followers_modal %>
+      <%= render "events/followers_modal", event_follows: @event.event_follows.includes(user: { profile_picture_attachment: :blob }) if show_followers_modal %>
       <% if show_followers_modal %>
         <%= link_to "#", class: "list-badge quick-action ml-4", data: { modal: "edit_followers" } do %>
           <%= inline_icon "person", size: 20 %>

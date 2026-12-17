@@ -390,28 +390,24 @@
                 <%= form_with url: reimbursement_report_admin_approve_path(report_id: report.id) do |form| %>
                   <%= form.label :wise_total_including_fees, "Total including fees (in USD, from Wise)" %>
                   <div class="field">
-                    <div class="flex items-center">
-                      <span class="bold muted" style="width: 1rem;">$</span>
-                      <div class="flex flex-col">
-                        <%= form.number_field :wise_total_including_fees,
-                          placeholder: "500.00",
-                          step: 0.01,
-                          required: true,
-                          data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad" } %>
-                      </div>
+                    <div class="input input-group">
+                      <span class="bold muted shrink-0 select-none">$</span>
+                      <%= form.number_field :wise_total_including_fees,
+                        placeholder: "500.00",
+                        step: 0.01,
+                        required: true,
+                        data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad" } %>
                     </div>
                   </div>
                   <%= form.label :wise_total_without_fees, "Total without fees (in USD, from Wise)" %>
                   <div class="field">
-                    <div class="flex items-center">
-                      <span class="bold muted" style="width: 1rem;">$</span>
-                      <div class="flex flex-col">
-                        <%= form.number_field :wise_total_without_fees,
-                          placeholder: "500.00",
-                          step: 0.01,
-                          required: true,
-                          data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad" } %>
-                      </div>
+                    <div class="input input-group">
+                      <span class="bold muted shrink-0 select-none">$</span>
+                      <%= form.number_field :wise_total_without_fees,
+                        placeholder: "500.00",
+                        step: 0.01,
+                        required: true,
+                        data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad" } %>
                     </div>
                   </div>
 
