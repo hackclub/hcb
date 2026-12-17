@@ -27,6 +27,16 @@ RSpec.describe "Event statement of activity", type: :request do
     expect(response.body).to include(event_statement_of_activity_path(event, format: :xlsx, start: "2025-06-16"))
   end
 
+  it "starts the default at the activation date for an organization younger than 12 months" do
+    event.update!(activated_at: Date.new(2026, 3, 10))
+
+    travel_to Date.new(2026, 6, 15) do
+      get event_statement_of_activity_path(event)
+    end
+
+    expect(shown_range).to start_with("From March 10, 2026 to June 15, 2026")
+  end
+
   it "shows all time when asked" do
     travel_to Date.new(2026, 6, 15) do
       get event_statement_of_activity_path(event, all_time: 1)
