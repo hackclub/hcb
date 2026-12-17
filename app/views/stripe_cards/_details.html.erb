@@ -3,7 +3,7 @@
 <article class="card w-full mt-2">
   <h2 class="mt0 heading">
     <span class="flex-auto">
-      <%= user_mention stripe_card.user, class: "align-bottom tooltipped--s" %><span class="medium muted">'s</span>
+      <%= user_mention stripe_card.user, class: "tooltipped--s" %><span class="medium muted">'s</span>
       <%= stripe_card.name %> <span class="medium muted">Card</span>
     </span>
   </h2>
@@ -174,7 +174,7 @@
     </div>
   <% end %>
 
-  <section class="flex flex-wrap gap-4 items-end pt2">
+  <section class="flex flex-wrap max-[56em]:flex-col gap-4 items-end pt2">
     <div class="stat tooltipped tooltipped--s" aria-label="This is your account balance">
       <strong class="stat__label">Spending limit</strong>
       <span class="stat__value"><%= render_money_amount stripe_card.balance_available %></span>

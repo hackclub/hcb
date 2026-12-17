@@ -1,0 +1,22 @@
+<%# locals: (form:, initial_teen_led:) %>
+<%# herb:slots client %>
+<%# herb:state (selected_teen_led: initial_teen_led) %>
+
+<fieldset class="border-0 p-0 m-0 min-w-0">
+  <legend class="font-bold text-base mb-2 p-0">How old are you?</legend>
+  <div class="field--options relative !max-w-none">
+    <% { "false" => "Over 18", "true" => "18 or under" }.each do |value, label| %>
+      <%= form.radio_button :teen_led, value, checked: initial_teen_led == value, required: true, class: "sr-only !block", data: { herb_set: "selected_teen_led=$value" } %>
+      <%= form.label :teen_led, label, value:, class: "font-bold cursor-pointer !text-black dark:!text-snow" %>
+    <% end %>
+  </div>
+</fieldset>
+
+<div class="order-last" aria-live="polite">
+  <p class="app-begin__hint mt-3 mb-0 text-sm text-pretty" hidden="<%= selected_teen_led != "false" %>">
+    Most teams get set up in 2–5 business days. You’ll tell us about your project, team, and budget.
+  </p>
+  <p class="app-begin__hint mt-3 mb-0 text-sm text-pretty" hidden="<%= selected_teen_led != "true" %>">
+    Teen-led projects have no minimum budget or upfront cost. HCB charges a flat 7% fee.
+  </p>
+</div>

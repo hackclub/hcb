@@ -4,7 +4,6 @@ module Payroll
   class PositionMailer < ApplicationMailer
     def onboarding
       @position = params[:position]
-      @party = params[:party]
       @payee = @position.payee
       @event = @position.event
 
@@ -31,6 +30,14 @@ module Payroll
            subject: "#{@position.payee.display_name} has been onboarded as a contractor for #{@position.event.name}"
     end
 
+    def expiring_soon
+      @position = params[:position]
+      @event = @position.event
+
+      mail to: @position.manager&.email_address_with_name || @event.organizer_contact_emails(only_managers: true),
+           subject: "#{@position.payee.display_name}'s contract for #{@event.name} expires on #{@position.end_date.to_fs(:long)}"
+    end
+
     def terminated
       @position = params[:position]
       @payee = @position.payee
@@ -51,7 +58,7 @@ module Payroll
     end
 
     def reply_to_addresses
-      manager_emails = @event.organizer_positions.where(role: :manager).includes(:user).map { |op| op.user.email_address_with_name }
+      manager_emails = @event.organizer_contact_emails(only_managers: true, include_contact_email: false)
       creator_email = @position.contracts.not_voided.first&.party(:organizer)&.user&.email_address_with_name
 
       [*manager_emails, creator_email].compact.uniq

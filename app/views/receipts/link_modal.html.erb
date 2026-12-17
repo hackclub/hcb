@@ -1,10 +1,10 @@
-<%= turbo_frame_tag "link_modal_#{@receiptable.id}" do %>
+<%= turbo_frame_tag dom_id(@receiptable, :link_modal) do %>
   <%= form_with url: link_receipts_path, method: :post, class: "relative", data: {
         controller: "receipt-select",
         turbo: @streams
       } do |form| %>
     <% if @receipts.empty? %>
-      <%= blankslate "Receipt Bin is empty." %>
+      <%= blankslate "Receipt Bin is empty" %>
     <% else %>
       <div class="receipt__search mb3 m0 p0">
         <input data-receipt-select-target="search" data-action="keyup->receipt-select#search" placeholder="Search" style="max-width: none;" type="text" id="q">
@@ -21,19 +21,19 @@
       <%= form.hidden_field :show_author_img, value: @show_author_img %>
       <%= form.hidden_field :show_event_name, value: @show_event_name %>
 
-      <ul class="grid grid--narrow text-left w-100 grid--spacious mt0 justify-center">
+      <ul class="grid receipt-picker-list text-left w-100 mt0">
         <% @receipts.each do |receipt| %>
-          <li class="flex grid flex-col justify-between h-100 mx4 modal__<%= receipt.id %>" id="modal_receipt_<%= receipt.id %>">
-            <%= render partial: "receipts/receipt", locals: { receipt:, selectable: true, textual_content: true, pairing: @suggested_receipt_ids.include?(receipt.id), size: 169 } %>
+          <li class="flex flex-col modal__<%= receipt.id %>" id="modal_receipt_<%= receipt.id %>">
+            <%= render partial: "receipts/receipt", locals: { receipt:, selectable: true, textual_content: true, pairing: @suggested_receipt_ids.include?(receipt.id) } %>
           </li>
         <% end %>
       </ul>
 
-      <%= blankslate "No receipts found.", class: "mt3 mb5", data: { "receipt-select-target": "noResults" }, style: "display: none;" %>
+      <%= blankslate "No receipts found", class: "mt3 mb5", data: { "receipt-select-target": "noResults" }, style: "display: none;" %>
     <% end %>
 
-    <footer class="modal__action-row pt1 flex justify-end sticky bottom-0 <% if defined?(@popover) && @popover %>mt2" style="border-top: none;<% end %>">
-      <%= link_to my_inbox_path, target: "_blank", class: "btn btn--primary mr2" do %>
+    <footer class="receipt-picker__actions flex justify-end gap-2 sticky bottom-0">
+      <%= link_to my_inbox_path, target: "_blank", class: "btn bg-muted" do %>
         Manage receipts
       <% end %>
       <%= form.submit "Add to transaction", class: "btn bg-success", style: "transition: 0.2s all;", data: {
