@@ -1,16 +1,8 @@
 # frozen_string_literal: true
 
 class ContractPolicy < ApplicationPolicy
-  def create?
-    user&.admin?
-  end
-
-  def void?
-    user&.admin?
-  end
-
-  def reissue?
-    user&.admin?
-  end
+  def create? = staff?(:write)
+  def void? = staff?(:write)
+  def reissue? = staff?(:write)
 
 end

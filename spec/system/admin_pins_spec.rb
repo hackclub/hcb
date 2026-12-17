@@ -139,4 +139,48 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     expect(page).to have_no_css("[data-admin-pins-target]", visible: :all)
     expect(page).to have_no_css("turbo-frame#admin_tools", visible: :all)
   end
+
+  describe "in the user sidebar" do
+    def pin_on_admin_homepage
+      visit admin_index_path
+      page.execute_script(%(localStorage.setItem("_x_pinned_cards", JSON.stringify([{ id: "card-pending-ledger" }, { id: "card-flipper" }]))))
+      refresh # the controller mirrors the pins into the cookie
+      expect(page).to have_css("#{pinned_grid} #pinned-card-flipper")
+    end
+
+    it "lists the pinned pages under Admin, in its admin box" do
+      pin_on_admin_homepage
+
+      visit root_path
+      expect(all("nav.dock a[data-admin-pin]").map { |link| link["data-admin-pin"] }).to eq(%w[card-pending-ledger card-flipper])
+      # One admin box holds the Admin link and its pins
+      expect(page).to have_css("nav.dock .admin-tools > a[href='#{home_admin_index_path}'] ~ a[data-admin-pin]")
+      expect(page).to have_css("nav.dock .admin-tools", count: 1)
+      expect(page).to have_link("Pending Ledger", href: pending_ledger_admin_index_path)
+    end
+
+    it "keeps the box on the Admin link alone without pins" do
+      visit root_path
+      expect(page).to have_css("nav.dock a.admin-tools")
+      expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
+    end
+
+    it "hides them with the flag off" do
+      pin_on_admin_homepage
+      Flipper.disable(Admin::SidebarLayout::FLAG, user)
+
+      visit root_path
+      expect(page).to have_css("nav.dock")
+      expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
+    end
+
+    it "hides them from someone who is no longer an auditor" do
+      pin_on_admin_homepage
+      user.update!(access_level: :user)
+
+      visit root_path
+      expect(page).to have_css("nav.dock")
+      expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
+    end
+  end
 end
