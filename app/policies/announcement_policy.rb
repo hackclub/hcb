@@ -16,6 +16,9 @@ class AnnouncementPolicy < ApplicationPolicy
 
   def destroy? = admin_or_manager?
   def publish? = admin_or_manager?
+  # The publish, edit and delete icons on an announcement in the org's list.
+  # Each icon still asks its own rule.
+  alias_rule :view_actions?, to: :admin_or_member?
 
   # Staff see these buttons, disabled, even when they can't use them.
   def view_publish_button? = publish? || staff?(:read)

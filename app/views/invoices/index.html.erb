@@ -137,7 +137,7 @@
     <% content_for :caption do %>
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/invoices" target="_blank" class="underline">how we do invoices on HQ!</a></span>
     <% end %>
-    <% if organizer_signed_in?(as: :member) %>
+    <% if allowed_to?(:view_send_invoice_button?, @event) %>
       <%= link_to new_event_invoice_path(event_id: @event.slug),
           class: "btn btn--icon bg-success",
           data: { modal: "new_invoice" } do %>
