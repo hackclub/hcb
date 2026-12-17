@@ -18,7 +18,7 @@
   <% if defined?(selectable) %>
     <% if receipt.preview %>
       <span class="receipt__preview">
-        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: { "receipt-id" => receipt.id } %>
+        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, loading: :lazy, data: { "receipt-id" => receipt.id } %>
       </span>
     <% else %>
       <%# No image to show (a CSV, say): a file-type tile keeps the card's shape %>
@@ -38,7 +38,7 @@
     <%# Opens the full receipt in a modal, over the popover too %>
     <% if receipt.preview %>
       <span class="pointer receipt__preview">
-        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: {
+        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, loading: :lazy, data: {
               "receipt-id" => receipt.id,
               "modal"      => modal_id
             } %>
