@@ -136,7 +136,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
         it "requests a remainder transfer too when the expenses come to less than the transfer" do
           choose(tape, tape)
 
-          expect(flash[:success]).to eq("Requested a reversing transfer and 1 repayment transfer. HCB staff will review them together.")
+          expect(flash[:success]).to eq("Requested a reversing transfer, 1 repayment transfer, and an internal transfer for the remainder. HCB staff will review them together.")
           expect(original.repayment_split_transfers.map { |d| [d.repayment_split_role, d.amount] }).to contain_exactly([:reversal, 100_00], [:repayment, 40_00], [:remainder, 60_00])
         end
 
@@ -145,7 +145,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
 
           choose(pizza, other)
 
-          expect(flash[:error]).to eq("Selected expenses add up to more than the transfer. Review your selection and try again.")
+          expect(flash[:error]).to eq("Selected expenses can't add up to more than $100.00. Review your selection and try again.")
           expect(original.repayment_split_transfers).to be_empty
         end
       end

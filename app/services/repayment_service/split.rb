@@ -11,7 +11,6 @@ module RepaymentService
     UserError = Mark::UserError
 
     NOT_SPLITTABLE = "This transaction can't be marked as a repayment."
-    OVER = "Selected expenses add up to more than the transfer. Review your selection and try again."
 
     def initialize(ledger_item:, repaid_ledger_item_hashids:, created_by:)
       @ledger_item = ledger_item
@@ -35,10 +34,10 @@ module RepaymentService
 
         expenses = Repayment.picker_candidates(@ledger_item, @created_by).where(id: ids).order(:id).to_a
         unrepaid_cents = Repayment.unrepaid_cents_by_item(expenses)
-        raise UserError, "One of the selected expenses changed or was repaid before you submitted. Refresh and try again." if expenses.size != @hashids.size || unrepaid_cents.value?(0)
+        raise UserError, "#{@hashids.one? ? "The selected expense" : "One of the selected expenses"} changed or was repaid before you submitted. Refresh and try again." if expenses.size != @hashids.size || unrepaid_cents.value?(0)
 
         remainder_cents = transfer.amount - unrepaid_cents.values.sum
-        raise UserError, OVER if remainder_cents.negative?
+        raise UserError, "Selected expenses can't add up to more than #{Money.from_cents(transfer.amount).format}. Review your selection and try again." if remainder_cents.negative?
         # One expense with the whole transfer left to repay is linked instead (see Mark).
         raise UserError, NOT_SPLITTABLE if expenses.one? && remainder_cents.zero?
 
@@ -60,7 +59,7 @@ module RepaymentService
             source_event_id: transfer.source_event.id,
             destination_event_id: transfer.destination_event.id,
             # Not the expense's memo: the sender's ledger may be read by people who can't read the recipient's.
-            name: "Repayment #{index + 1} of #{expenses.size}: #{transfer.name}".truncate(60),
+            name: "#{expenses.one? ? "Repayment" : "Repayment #{index + 1} of #{expenses.size}"}: #{transfer.name}".truncate(60),
             amount_cents: unrepaid_cents[expense.id],
             transfer_type: "repayment",
             repaid_ledger_item_id: expense.id
@@ -85,7 +84,7 @@ module RepaymentService
         [reversal, *repayments, *remainder]
       end
     rescue ActiveRecord::RecordInvalid, DisbursementService::Create::UserError
-      raise UserError, "Couldn't create the repayment transfers. One of the organizations may be frozen. Try again, or contact HCB if this keeps happening."
+      raise UserError, "Couldn't create the transfers. One of the organizations may be frozen. Try again, or contact HCB if this keeps happening."
     end
 
     private

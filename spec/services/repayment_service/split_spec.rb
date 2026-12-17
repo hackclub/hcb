@@ -110,6 +110,7 @@ RSpec.describe RepaymentService::Split do
 
     reversal, repayment, remainder = split(tape)
 
+    expect(repayment.name).to eq("Repayment: Supplies")
     expect(reversal).to have_attributes(amount: 100_00, repayment_split_role: :reversal)
     expect(repayment).to have_attributes(amount: 40_00, repaid_ledger_item: tape.ledger_item, repayment_split_role: :repayment)
     expect(remainder).to have_attributes(source_event: sender, destination_event: event, amount: 60_00, transfer_type: "transfer", name: "Remainder: Supplies", should_charge_fee: false, repayment_split_role: :remainder)
@@ -120,7 +121,7 @@ RSpec.describe RepaymentService::Split do
   it "won't split for expenses that add up to more than the transfer" do
     other = create(:canonical_transaction, event:, amount_cents: -50_00)
 
-    expect { split(pizza, other) }.to raise_error(described_class::UserError, /more than the transfer/)
+    expect { split(pizza, other) }.to raise_error(described_class::UserError, /more than \$100.00/)
     expect(Disbursement.where.not(repayment_split_of_id: nil)).to be_empty
   end
 

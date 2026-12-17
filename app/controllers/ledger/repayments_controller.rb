@@ -34,7 +34,12 @@ class Ledger
         if split?(hashids)
           transfers = RepaymentService::Split.new(ledger_item: @item, repaid_ledger_item_hashids: hashids, created_by: current_user).run
           repayments = transfers.count(&:transfer_type_repayment?)
-          flash[:success] = "Requested a reversing transfer and #{repayments} repayment #{"transfer".pluralize(repayments)}. HCB staff will review them together."
+          requested = "#{repayments} repayment #{"transfer".pluralize(repayments)}"
+          flash[:success] = if transfers.any? { |transfer| transfer.repayment_split_role == :remainder }
+                              "Requested a reversing transfer, #{requested}, and an internal transfer for the remainder. HCB staff will review them together."
+                            else
+                              "Requested a reversing transfer and #{requested}. HCB staff will review them together."
+                            end
         else
           RepaymentService::Mark.new(ledger_item: @item, other_ledger_item_hashid: hashids.first, created_by: current_user).run
           flash[:success] = @item.amount_cents.negative? ? "Marked as repaid." : "Marked as a repayment."
