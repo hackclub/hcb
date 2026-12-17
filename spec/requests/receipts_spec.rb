@@ -50,7 +50,7 @@ RSpec.describe "Receipts", type: :request do
 
       get my_inbox_path
 
-      expect(upload_method_row.text.squish).to eq("Upload method Receipt center")
+      expect(upload_method_row.text.squish).to eq("Upload method receipt_center")
     end
 
     it "hides the upload method from everyone else" do
