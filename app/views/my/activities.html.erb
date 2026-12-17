@@ -1,7 +1,7 @@
 <% title "Activity" %>
-<% page_md unless allowed_to?(:read?, :staff) %>
-<%= render "users/nav" unless allowed_to?(:read?, :staff) %>
-<% @no_app_shell = true if allowed_to?(:read?, :staff) %>
+<% page_md unless allowed_to?(:view_everyones_activity?, :staff) %>
+<%= render "users/nav" unless allowed_to?(:view_everyones_activity?, :staff) %>
+<% @no_app_shell = true if allowed_to?(:view_everyones_activity?, :staff) %>
 
 <h2 class="heading">
   <span class="flex items-center w-100">

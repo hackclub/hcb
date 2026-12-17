@@ -40,7 +40,7 @@ class EventsController < ApplicationController
           .strict_loading
           .map { |event| serialize_event(event, member: true) }
 
-        if allowed_to?(:read?, :staff)
+        if allowed_to?(:list_every_organization?, Event)
           events.concat(
             Event
               .excluding(@current_user.events)
@@ -200,7 +200,7 @@ class EventsController < ApplicationController
 
     set_cacheable
 
-    @order_by = allowed_to?(:read?, :staff) && params[:order_by] || "date"
+    @order_by = allowed_to?(:order_transactions?, @event) && params[:order_by] || "date"
 
     @pending_transactions = _show_pending_transactions
     @all_transactions = TransactionGroupingEngine::Transaction::All.new(
@@ -257,7 +257,7 @@ class EventsController < ApplicationController
       end
     end
 
-    render layout: !turbo_frame_request? && allowed_to?(:read?, :staff)
+    render layout: !turbo_frame_request? && allowed_to?(:view_transactions_list_as_page?, @event)
   end
 
   def balance_by_date
@@ -1430,7 +1430,7 @@ class EventsController < ApplicationController
 
     # Unlike the old transactions page, every filter is safe here: the running
     # balance is computed over the whole ledger, not the filtered page.
-    @show_running_balance = allowed_to?(:read?, :staff) && current_user.running_balance_enabled?
+    @show_running_balance = allowed_to?(:view_running_balances?, @event) && current_user.running_balance_enabled?
     @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
   rescue Authz::NotAuthorized
     return head :not_found
@@ -1448,7 +1448,7 @@ class EventsController < ApplicationController
     when "donations" then @event.approved? && @event.plan.donations_enabled?
     when "reimbursements" then @event.approved? && @event.plan.reimbursements_enabled?
     when "card_grants" then @event.approved? && @event.plan.card_grants_enabled?
-    when "admin" then allowed_to?(:admin_settings?, @event)
+    when "admin" then allowed_to?(:view_admin_settings?, @event)
     else SETTINGS_TABS.include?(tab)
     end
   end
@@ -1761,7 +1761,7 @@ class EventsController < ApplicationController
     return false if @tag.present?
     return false if params[:q].present?
 
-    @show_running_balance = allowed_to?(:read?, :staff) && current_user.running_balance_enabled?
+    @show_running_balance = allowed_to?(:view_running_balances?, @event) && current_user.running_balance_enabled?
   end
 
   def set_cacheable

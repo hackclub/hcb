@@ -8,13 +8,28 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   include AuthorizationMatrix::Helpers
 
   {
-    "auditor_or_reader?"                   => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
-    "admin_or_member?"                     => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
-    "admin_or_manager?"                    => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
-    "auditor?"                             => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor?) }],
-    "admin?"                               => [->(_event) { admin_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin?) }],
-    "EventPolicy#admin_settings?"          => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_settings?) }],
-    "EventPolicy#filter_active_teenagers?" => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:filter_active_teenagers?) }],
+    "auditor_or_reader?"                          => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
+    "admin_or_member?"                            => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
+    "admin_or_manager?"                           => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
+    "auditor?"                                    => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor?) }],
+    "admin?"                                      => [->(_event) { admin_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin?) }],
+    "EventPolicy#view_admin_settings?"            => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_admin_settings?) }],
+    "EventPolicy#filter_active_teenagers?"        => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:filter_active_teenagers?) }],
+    "EventPolicy#view_running_balances?"          => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_running_balances?) }],
+    "EventPolicy#order_transactions?"             => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:order_transactions?) }],
+    "EventPolicy#view_transactions_list_as_page?" => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_transactions_list_as_page?) }],
+    "EventPolicy#list_every_organization?"        => [->(_event) { auditor_signed_in? }, ->(_event, user) { EventPolicy.new(Event, user:).apply(:list_every_organization?) }],
+    "EventPolicy#view_money_printer_names?"       => [->(_event) { auditor_signed_in? }, ->(_event, user) { EventPolicy.new(Event, user:).apply(:view_money_printer_names?) }],
+    "LedgerPolicy#run_raw_query?"                 => [->(_event) { auditor_signed_in? }, ->(event, user) { LedgerPolicy.new(event.ledger, user:).apply(:run_raw_query?) }],
+    "ReceiptPolicy#attach_csv?"                   => [->(_event) { auditor_signed_in? }, ->(_event, user) { ReceiptPolicy.new(Receipt, user:).apply(:attach_csv?) }],
+    "UserPolicy#view_admin_menu?"                 => [->(_event) { auditor_signed_in? }, ->(_event, user) { UserPolicy.new(FactoryBot.create(:user), user:).apply(:view_admin_menu?) }],
+    "UserPolicy#view_anyones_wrapped?"            => [->(_event) { auditor_signed_in? }, ->(_event, user) { UserPolicy.new(User, user:).apply(:view_anyones_wrapped?) }],
+    "StaffPolicy#view_admin_sidebar?"             => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_sidebar?) }],
+    "StaffPolicy#view_admin_pins?"                => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_pins?) }],
+    "StaffPolicy#view_admin_tools?"               => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_tools?) }],
+    "StaffPolicy#use_admin_commands?"             => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:use_admin_commands?) }],
+    "StaffPolicy#view_everyones_activity?"        => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_everyones_activity?) }],
+    "StaffPolicy#view_record_ids?"                => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_record_ids?) }],
   }.each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|

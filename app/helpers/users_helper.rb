@@ -233,7 +233,7 @@ module UsersHelper
     # Authz.for, not allowed_to?: mentions also render outside a controller
     # (MarkdownService, mailers).
     viewer_authz = Authz.for(viewer)
-    if user && viewer_authz.allowed_to?(:read?, :staff) && !options[:disable_admin_menu]
+    if user && viewer_authz.allowed_to?(:view_admin_menu?, user) && !options[:disable_admin_menu]
       button = content_tag(
         :span,
         content,

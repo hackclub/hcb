@@ -10,7 +10,7 @@ class MyController < ApplicationController
     @before = params[:before] || Time.now
     # The admin homepage's "See all" passes `scope=everyone` to show everyone's
     # activity without changing the saved preference.
-    @activities_scope = "everyone" if allowed_to?(:read?, :staff) && params[:scope] == "everyone"
+    @activities_scope = "everyone" if allowed_to?(:view_everyones_activity?, :staff) && params[:scope] == "everyone"
     if viewing_all_activities? || @activities_scope == "everyone"
       @activities = PublicActivity::Activity.all.before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else

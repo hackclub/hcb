@@ -73,7 +73,7 @@ module ComboboxHelper
   end
 
   def combobox_badge(record)
-    "ID: #{record.id}" if allowed_to?(:write?, :staff)
+    "ID: #{record.id}" if allowed_to?(:view_record_ids?, :staff)
   end
 
   private

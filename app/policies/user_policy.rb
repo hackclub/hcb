@@ -29,6 +29,15 @@ class UserPolicy < ApplicationPolicy
   def impersonate? = staff?(:write)
   alias_rule :suppress_card_locking?, :clear_card_locking_suppression?, to: :impersonate?
 
+  # A person's own information, so its own rule.
+  # The admin menu on a mention of this user: their email, and links to
+  # their admin settings and to impersonate them (impersonate? decides that one).
+  def view_admin_menu? = staff?(:read)
+
+  # A person's own information, so its own rule.
+  # Asked with User: opening someone else's Wrapped (their year's spending) by email.
+  def view_anyones_wrapped? = staff?(:read)
+
   private
 
   def own_account? = user.present? && record == user
