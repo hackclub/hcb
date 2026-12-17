@@ -24,7 +24,7 @@ RSpec.describe "Users::EmailUpdatesController", type: :request do
       get verify_email_updates_path(verification_token: "does-not-exist")
 
       expect(response).to redirect_to(root_path)
-      expect(flash[:error]).to eq("This authorization token has expired, please request another.")
+      expect(flash[:error]).to eq("This verification link has expired. Please request another.")
     end
   end
 end
