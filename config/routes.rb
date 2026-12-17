@@ -637,6 +637,7 @@ Rails.application.routes.draw do
       get "payout_methods"
       collection do
         post "quick_expense"
+        get "new_event_search"
         get "/:event_name/finished", to: "reports#finished", as: "finished"
       end
     end

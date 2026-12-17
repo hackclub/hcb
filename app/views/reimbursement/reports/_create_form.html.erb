@@ -84,8 +84,15 @@
       <%= form.hidden_field :user_id, value: current_user.id %>
       <%= form.hidden_field :email, value: current_user.email %>
 
-      <%= form.label :event_id, "Organization", class: "mt1 bold" %>
-      <%= form.select(:event_id, current_user.reimbursement_event_options) %>
+      <%# This form is rendered once per receipt on some pages, so the id is too. %>
+      <% event_picker_id = "#{form.field_id(:event_id)}_#{defined?(receipt) ? receipt.id : "new"}" %>
+      <%= form.label :event_id, "Organization", class: "mt1 bold", for: event_picker_id %>
+      <%# Starts on the first organization, as the <select> this replaced did. %>
+      <%= combobox_tag form.field_name(:event_id), new_event_search_reimbursement_reports_path,
+                       id: event_picker_id,
+                       placeholder: "Search organizations…",
+                       selected: current_user.reimbursement_report_events.first,
+                       class: "!max-w-full" %>
 
       <% if current_user.default_payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) %>
         <%= form.label :currency, "Currency", class: "mt-4 bold" %>
