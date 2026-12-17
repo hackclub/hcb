@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class OauthApplicationsController < Doorkeeper::ApplicationsController
-  skip_after_action :verify_authorized # access is gated by Doorkeeper's admin_authenticator
+  skip_verify_authorized # access is gated by Doorkeeper's admin_authenticator
 
   private
 

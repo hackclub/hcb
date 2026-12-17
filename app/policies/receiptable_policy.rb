@@ -3,22 +3,13 @@
 class ReceiptablePolicy < ApplicationPolicy
   def upload?
     return false if user.nil?
-    return true if user.admin?
+    return true if staff?(:write)
 
-    present_in_events? || Pundit.policy(user, authorizable).try(:receiptable_upload?)
+    present_in_events? || authorizable_allows_upload?
   end
+  alias_rule :link?, :mark_no_or_lost?, to: :upload?
 
-  def link?
-    upload?
-  end
-
-  def link_modal?
-    upload? || user&.auditor?
-  end
-
-  def mark_no_or_lost?
-    upload?
-  end
+  def link_modal? = upload? || staff?(:read)
 
   private
 
@@ -48,7 +39,19 @@ class ReceiptablePolicy < ApplicationPolicy
         authorizable.try(:events) || [authorizable.event]
       end
 
-    events.compact.any? { |event| OrganizerPosition.role_at_least?(user, event, :member) }
+    events.compact.any? { member?(it) }
+  end
+
+  # The authorizable's own policy decides, when it has the rule.
+  def authorizable_allows_upload?
+    policy = policy_for(record: authorizable, allow_nil: true)
+    rule = begin
+      policy&.resolve_rule(:receiptable_upload?)
+    rescue ActionPolicy::UnknownRule
+      nil
+    end
+
+    rule.present? && policy.apply(rule)
   end
 
 end

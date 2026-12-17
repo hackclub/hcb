@@ -41,7 +41,7 @@
                               data: { turbo_method: :post },
 
                               class: "btn bg-success py1 px2 h4",
-                              disabled: !policy(token).make_eternal? do %>
+                              disabled: !allowed_to?(:make_eternal?, token) do %>
                     <%= inline_icon "clock", size: home_action_size %>
                     Make eternal
                   <% end %>

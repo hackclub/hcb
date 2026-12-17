@@ -177,14 +177,14 @@
   </section>
 
   <section class="card__banner border-top flex flex-wrap">
-    <% if @invoice.open_v2? && policy(@invoice).void? %>
+    <% if @invoice.open_v2? && allowed_to?(:void?, @invoice) %>
       <%= link_to "Void",
         invoice_void_path(@invoice.id),
         disabled: !organizer_signed_in?,
         data: { turbo_method: :post, turbo_confirm: "Are you sure you want to void this invoice? Voided invoices cannot be paid and this action cannot be undone.", turbo_confirm_danger: true },
         class: "btn bg-error mr1 right" %>
     <% end %>
-    <% if !@invoice.void_v2? && policy(@invoice).archive? %>
+    <% if !@invoice.void_v2? && allowed_to?(:archive?, @invoice) %>
       <%= link_to (@invoice.archived? ? "Un-archive" : "Archive"),
         (@invoice.archived? ? invoice_unarchive_path(@invoice) : invoice_archive_path(@invoice)),
         disabled: !organizer_signed_in?,

@@ -19,16 +19,16 @@ RSpec.describe RepaymentService::Mark do
     repayment = mark(income, expense)
 
     expect(repayment).to be_persisted
-    expect(repayment.repaid_ledger_items).to contain_exactly(expense.ledger_item)
+    expect(repayment.repaid_ledger_item).to eq(expense.ledger_item)
     expect(repayment.repaying_ledger_item).to eq(income.ledger_item)
-    expect(repayment.allocations.sole.amount_cents).to eq(100_00)
+    expect(repayment.amount_cents).to eq(100_00)
     expect(repayment.created_by).to eq(user)
   end
 
   it "marks an expense as repaid by income" do
     repayment = mark(expense, income)
 
-    expect(repayment.repaid_ledger_items).to contain_exactly(expense.ledger_item)
+    expect(repayment.repaid_ledger_item).to eq(expense.ledger_item)
     expect(repayment.repaying_ledger_item).to eq(income.ledger_item)
   end
 
@@ -37,6 +37,20 @@ RSpec.describe RepaymentService::Mark do
 
     expect(expense.reload.category.slug).to eq("food-fun")
     expect(income.reload.category.slug).to eq("food-fun")
+  end
+
+  it "marks smaller income as repaying part of an expense, and more income as repaying the rest" do
+    partial = create(:canonical_transaction, event:, amount_cents: 60_00)
+
+    expect(mark(partial, expense).amount_cents).to eq(60_00)
+    expect(expense.reload.category.slug).to eq("food-fun")
+    expect(Repayment.match_candidates(expense.ledger_item.reload, user)).to be_empty # the $100 income no longer fits
+
+    rest = create(:canonical_transaction, event:, amount_cents: 40_00)
+    mark(expense, rest)
+
+    expect(expense.ledger_item.unrepaid_cents).to eq(0)
+    expect([expense, partial, rest].map { |ct| ct.reload.category.slug }).to all(eq("food-fun"))
   end
 
   it "won't match two expenses" do
@@ -86,7 +100,7 @@ RSpec.describe RepaymentService::Mark do
       create(:organizer_position, user:, event:, role: :reader)
       other_income = create(:canonical_transaction, event:, amount_cents: 100_00)
 
-      expect(Ledger::ItemPolicy.new(user, income.ledger_item).mark_repayment?).to be(true)
+      expect(Ledger::ItemPolicy.new(income.ledger_item, user: user).apply(:mark_repayment?)).to be(true)
       # Money in that isn't their transfer is for the recipient's members.
       expect(Repayment.match_candidates(expense.ledger_item.reload, user)).to contain_exactly(income.ledger_item)
       expect(Repayment.match_candidates(other_income.ledger_item.reload, user)).to be_empty
@@ -163,16 +177,16 @@ RSpec.describe RepaymentService::Mark do
 
       repayment = mark(reversal_in, outgoing)
 
-      expect(repayment.repaid_ledger_items).to contain_exactly(outgoing.ledger_item)
+      expect(repayment.repaid_ledger_item).to eq(outgoing.ledger_item)
       expect(reversal_in.reload.category.slug).to eq("food-fun")
       expect(reversal_out.reload.category.slug).to eq("food-fun")
     end
   end
 
-  it "won't match a different amount, and leaves categories alone" do
-    smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
+  it "won't match more than what's left to repay, and leaves categories alone" do
+    larger = create(:canonical_transaction, event:, amount_cents: 150_00)
 
-    expect { mark(smaller, expense) }.to raise_error(described_class::UserError, "That transaction can't be matched with this one.")
+    expect { mark(larger, expense) }.to raise_error(described_class::UserError, "That transaction can't be matched with this one.")
     expect(Repayment.count).to eq(0)
     expect(expense.reload.category.slug).to eq("food-fun")
   end

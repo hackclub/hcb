@@ -41,7 +41,7 @@ module PopoverHelper
     # popover would render empty.
     resolved_title = title || item.pretty_title
 
-    if policy(item).show?
+    if allowed_to?(:show?, item)
       path = ledger_item_path(item)
       popover_data(
         title: resolved_title,
