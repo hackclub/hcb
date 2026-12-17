@@ -281,7 +281,7 @@ class DisbursementsController < ApplicationController
   def cancel
     @disbursement = Disbursement.find(params[:disbursement_id])
     authorize! @disbursement
-    @disbursement.mark_rejected!
+    @disbursement.reject_group!
     redirect_to @disbursement.local_hcb_code
   end
 
@@ -358,7 +358,7 @@ class DisbursementsController < ApplicationController
     authorize! @disbursement
 
     begin
-      @disbursement.mark_rejected!(current_user)
+      @disbursement.reject_group!(current_user)
       flash[:success] = "Disbursement rejected"
     rescue => e
       flash[:error] = e.message

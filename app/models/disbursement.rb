@@ -23,6 +23,7 @@
 #  destination_transaction_category_id :bigint
 #  event_id                            :bigint
 #  fulfilled_by_id                     :bigint
+#  repayment_split_of_id               :bigint
 #  requested_by_id                     :bigint
 #  source_event_id                     :bigint
 #  source_ledger_id                    :bigint           not null
@@ -36,6 +37,7 @@
 #  index_disbursements_on_destination_transaction_category_id  (destination_transaction_category_id)
 #  index_disbursements_on_event_id                             (event_id)
 #  index_disbursements_on_fulfilled_by_id                      (fulfilled_by_id)
+#  index_disbursements_on_repayment_split_of_id                (repayment_split_of_id)
 #  index_disbursements_on_requested_by_id                      (requested_by_id)
 #  index_disbursements_on_source_event_id                      (source_event_id)
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
@@ -49,6 +51,7 @@
 #  fk_rails_...  (destination_transaction_category_id => transaction_categories.id)
 #  fk_rails_...  (event_id => events.id)
 #  fk_rails_...  (fulfilled_by_id => users.id)
+#  fk_rails_...  (repayment_split_of_id => disbursements.id)
 #  fk_rails_...  (requested_by_id => users.id)
 #  fk_rails_...  (source_event_id => events.id)
 #  fk_rails_...  (source_ledger_id => ledgers.id)
@@ -135,6 +138,11 @@ class Disbursement < ApplicationRecord
   has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
   has_one :repaid_ledger_item, through: :repayment
+  # A plain transfer that repaid several expenses is fixed by a reversal and
+  # a repayment transfer per expense (see RepaymentService::Split). Each of
+  # those points at the transfer they replace.
+  belongs_to :repayment_split_of, class_name: "Disbursement", optional: true
+  has_many :repayment_split_transfers, class_name: "Disbursement", foreign_key: :repayment_split_of_id, inverse_of: :repayment_split_of
 
   # What the transfer is for. Decides how each side is categorized.
   enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: true
@@ -159,6 +167,8 @@ class Disbursement < ApplicationRecord
   scope :processing, -> { in_transit }
   scope :scheduled_for_today, -> { scheduled.where(scheduled_on: ..Date.today) }
   scope :not_scheduled, -> { where(scheduled_on: nil) }
+  # Rejected and errored transfers never moved money.
+  scope :not_failed, -> { where.not(aasm_state: [:rejected, :errored]) }
 
   SPECIAL_APPEARANCES = {
     hackathon_grant: {
@@ -226,6 +236,29 @@ class Disbursement < ApplicationRecord
     end
   end
 
+  # Whether this transfer has been reversed and resent as repayments.
+  def repayment_split? = repayment_split_transfers.not_failed.exists?
+
+  # The transfers reviewed with this one: the rest of a repayment split, which
+  # only adds up to no change in either balance as a whole. Just this one otherwise.
+  def review_group
+    return Disbursement.where(id:) if repayment_split_of_id.nil?
+
+    group = Disbursement.where(repayment_split_of_id:)
+    # shortcut: a transfer split again after its first set was rejected shows both rejected sets as one; give each set its own record if reviewers need them apart.
+    rejected? || errored? ? group.where(aasm_state: [:rejected, :errored]) : group.not_failed
+  end
+
+  # All or nothing, so a repayment split is never left half approved. Both
+  # return the transfers they moved.
+  def approve_group_by_admin(user)
+    transition_group { |disbursement| disbursement.approve_by_admin(user) }
+  end
+
+  def reject_group!(user = nil)
+    transition_group { |disbursement| disbursement.mark_rejected!(user) }
+  end
+
   # Eagerly create HcbCode object
   after_create :local_hcb_code
 
@@ -280,6 +313,14 @@ class Disbursement < ApplicationRecord
   end
 
   private
+
+  def transition_group(&)
+    transaction { review_group.order(:id).lock.each(&) }
+  rescue AASM::InvalidTransition
+    raise if repayment_split_of_id.nil?
+
+    raise ArgumentError, "Can't update this set together because one of its transfers already changed status. Refresh to check the set."
+  end
 
   def repayment_matches_amount
     unless repayment && repayment.amount_cents == amount

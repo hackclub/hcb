@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_002619) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -731,6 +731,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.string "name"
     t.datetime "pending_at", precision: nil
     t.datetime "rejected_at", precision: nil
+    t.bigint "repayment_split_of_id"
     t.bigint "requested_by_id"
     t.date "scheduled_on"
     t.boolean "should_charge_fee", default: false
@@ -745,6 +746,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.index ["destination_transaction_category_id"], name: "index_disbursements_on_destination_transaction_category_id"
     t.index ["event_id"], name: "index_disbursements_on_event_id"
     t.index ["fulfilled_by_id"], name: "index_disbursements_on_fulfilled_by_id"
+    t.index ["repayment_split_of_id"], name: "index_disbursements_on_repayment_split_of_id"
     t.index ["requested_by_id"], name: "index_disbursements_on_requested_by_id"
     t.index ["source_event_id"], name: "index_disbursements_on_source_event_id"
     t.index ["source_ledger_id"], name: "index_disbursements_on_source_ledger_id"
@@ -3244,6 +3246,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
   add_foreign_key "comment_reactions", "comments"
   add_foreign_key "comment_reactions", "users", column: "reactor_id"
   add_foreign_key "contracts", "documents"
+  add_foreign_key "disbursements", "disbursements", column: "repayment_split_of_id"
   add_foreign_key "disbursements", "events"
   add_foreign_key "disbursements", "events", column: "source_event_id"
   add_foreign_key "disbursements", "ledgers", column: "destination_ledger_id"

@@ -27,7 +27,8 @@ module DisbursementService
       payment_category_slug: nil,
       category_assignment_strategy: "manual",
       transfer_type: nil,
-      repaid_ledger_item_id: nil
+      repaid_ledger_item_id: nil,
+      repayment_split_of_id: nil
     )
       @source_event_id = source_event_id
       @source_event = Event.find(@source_event_id)
@@ -49,6 +50,7 @@ module DisbursementService
       @category_assignment_strategy = category_assignment_strategy
       @transfer_type = transfer_type
       @repaid_ledger_item = Ledger::Item.find(repaid_ledger_item_id) if repaid_ledger_item_id
+      @repayment_split_of_id = repayment_split_of_id
     end
 
     def run
@@ -58,7 +60,10 @@ module DisbursementService
       validate_transfer_type!
 
       @source_event.with_lock do
-        if @source_subledger_id.present?
+        if @repayment_split_of_id.present?
+          # A repayment split sends the same amount each way, so neither
+          # balance changes, even if the money has been spent since.
+        elsif @source_subledger_id.present?
           raise UserError, "You don't have enough money to make this disbursement." unless Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents || requested_by_admin?
         else
           raise UserError, "You don't have enough money to make this disbursement." unless ample_balance?(amount_cents, @source_event) || requested_by_admin?
@@ -124,6 +129,7 @@ module DisbursementService
         requested_by:,
         should_charge_fee: @should_charge_fee,
         transfer_type: @transfer_type,
+        repayment_split_of_id: @repayment_split_of_id,
         source_transaction_category:,
         destination_transaction_category:
       }

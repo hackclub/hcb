@@ -132,10 +132,10 @@ class Repayment < ApplicationRecord
   # Given a user, only what they may link is returned:
   # - Money in that isn't a transfer, for members of the organization.
   # - A plain transfer or payment from another organization that should have
-  #   been sent as a repayment, for managers of the sender who can browse this ledger,
-  #   which is what sending it as a repayment would have taken. Linking it
-  #   moves the expense onto the sender's books, so nobody else can: the
-  #   income would leave revenue here without the sender taking the expense.
+  #   been sent as a repayment, for members of either organization who can
+  #   browse this ledger. One that was since reversed and resent as
+  #   repayments (see RepaymentService::Split) is spoken for, and so are the
+  #   transfers that did it.
   # Without a user, nothing is.
   #
   # A ledger item reads as settled once its money is fronted or its transfer
@@ -145,12 +145,14 @@ class Repayment < ApplicationRecord
   def self.repaying_ledger_items(event, user = nil)
     transfers = Disbursement.where(transfer_type: ["transfer", "payment"], source_subledger_id: nil, destination_subledger_id: nil, aasm_state: "deposited")
                             .where.not(source_event_id: event.id)
+                            .where(repayment_split_of_id: nil)
+                            .where.not(id: Disbursement.not_failed.where.not(repayment_split_of_id: nil).select(:repayment_split_of_id))
+    member = user.present? && OrganizerPosition.role_at_least?(user, event, :member)
     if user.nil? || !Authz.for(user).allowed_to?(:repay?, Disbursement.new(destination_event: event))
       transfers = transfers.none
-    elsif !user.admin?
-      transfers = transfers.where(source_event_id: user.manageable_events.select(:id))
+    elsif !member
+      transfers = transfers.where(source_event_id: user.member_events.select(:id))
     end
-    member = user.present? && OrganizerPosition.role_at_least?(user, event, :member)
 
     event.ledger.items
          .where(status: :settled)
@@ -208,6 +210,28 @@ class Repayment < ApplicationRecord
 
       expenses.where(unrepaid_cents_expression.gteq(ledger_item.amount_cents))
     end
+  end
+
+  # Whether money in is a transfer that could have repaid several expenses.
+  # A repayment repays one, so such a transfer is reversed and resent as a
+  # repayment transfer per expense (see RepaymentService::Split). A fee
+  # charged on it can't be undone by a transfer, so those are left out.
+  def self.splittable?(ledger_item, user = nil)
+    event = ledger_item.primary_ledger&.event
+
+    event.present? && ledger_item.linked_object_type == "Disbursement::Incoming" &&
+      !ledger_item.linked_object.should_charge_fee? &&
+      unused_repaying_ledger_items(event, user).exists?(ledger_item.id)
+  end
+
+  # What the picker offers for a ledger item. A transfer that can be split
+  # is offered every settled expense with something left to repay: one with
+  # at least its amount left is linked (see match_candidates), several adding
+  # up to its amount are split.
+  def self.picker_candidates(ledger_item, user = nil)
+    return match_candidates(ledger_item, user) unless splittable?(ledger_item, user)
+
+    unrepaid_ledger_items(ledger_item.primary_ledger.event).where(status: :settled)
   end
 
   # The organization whose expenses were repaid.

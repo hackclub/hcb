@@ -786,9 +786,9 @@ class AdminController < Admin::BaseController
     authorize! disbursement, to: :approve?
     return unless enforce_sudo_mode
 
-    disbursement.approve_by_admin(current_user)
+    approved = disbursement.approve_group_by_admin(current_user)
 
-    redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: approved.many? ? "Approved all #{approved.size} transfers in this repayment split." : "Success" }
   rescue Authz::NotAuthorized
     raise
   rescue => e
@@ -800,11 +800,11 @@ class AdminController < Admin::BaseController
     disbursement = Disbursement.find(params[:id])
     authorize! disbursement, to: :reject?
 
-    disbursement.mark_rejected!(current_user)
+    rejected = disbursement.reject_group!(current_user)
 
-    disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    rejected.each { |d| d.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) } if params[:comment]
 
-    redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
+    redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: rejected.many? ? "Rejected all #{rejected.size} transfers in this repayment split." : "Success" }
   rescue Authz::NotAuthorized
     raise
   rescue => e

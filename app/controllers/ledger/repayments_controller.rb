@@ -14,10 +14,13 @@ class Ledger
 
       # The rows are ledger/_item, which reads these per item (see Ledger::Query#execute);
       # the author column is off, so the author isn't needed.
-      @candidates = Repayment.match_candidates(@item, current_user)
+      @candidates = Repayment.picker_candidates(@item, current_user)
                              .order(datetime: :desc)
                              .preload(:linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
                              .page(params[:page]).per(CANDIDATES_PER_PAGE)
+      # A transfer can repay several expenses (see RepaymentService::Split), so its rows are ticked rather than chosen.
+      @splittable = Repayment.splittable?(@item, current_user)
+      @unrepaid_cents = Repayment.unrepaid_cents_by_item(@candidates.to_a)
 
       render layout: false
     end
@@ -25,9 +28,16 @@ class Ledger
     def create
       authorize! @item, to: :mark_repayment?
 
+      hashids = Array(params[:other_ledger_item_ids]).compact_blank.presence || [params[:other_ledger_item_id]]
+
       begin
-        RepaymentService::Mark.new(ledger_item: @item, other_ledger_item_hashid: params[:other_ledger_item_id], created_by: current_user).run
-        flash[:success] = @item.amount_cents.negative? ? "Marked as repaid." : "Marked as a repayment."
+        if hashids.many?
+          transfers = RepaymentService::Split.new(ledger_item: @item, repaid_ledger_item_hashids: hashids, created_by: current_user).run
+          flash[:success] = "Requested a reversing transfer and #{transfers.size - 1} repayment transfers. HCB staff will review them together."
+        else
+          RepaymentService::Mark.new(ledger_item: @item, other_ledger_item_hashid: hashids.first, created_by: current_user).run
+          flash[:success] = @item.amount_cents.negative? ? "Marked as repaid." : "Marked as a repayment."
+        end
       rescue RepaymentService::Mark::UserError => e
         flash[:error] = e.message
       end
