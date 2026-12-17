@@ -1,15 +1,15 @@
 <%# locals: (steps:) %>
 
 <% current = steps.index { |step| !step[:completed] } %>
-<ol class="grid grid-cols-4 gap-2 w-full list-none p-0 mb-5 mt-0" aria-label="Application progress">
+<ol class="application-tracker list-none p-0 mb-5 mt-0" aria-label="Application progress">
   <% steps.each_with_index do |step, index| %>
-    <li class="border-solid border-0 border-t-[4px] pt-2 text-xs sm:text-sm <%= step[:completed] || index == current ? "border-primary font-bold" : "border-smoke dark:border-slate muted" %>" aria-current="<%= index == current ? "step" : "false" %>">
+    <li class="<%= "is-complete" if step[:completed] %>" aria-current="<%= index == current ? "step" : "false" %>">
       <% if step[:completed] %>
         <span class="sr-only">Completed</span>
-        <%= inline_icon "checkmark", size: 18, class: "text-primary align-middle" %>
+        <%= inline_icon "checkmark", size: 18 %>
       <% end %>
-      <span class="sm:hidden"><%= step[:shorthand] %></span>
-      <span class="hidden sm:inline"><%= step[:label] %></span>
+      <span class="md:hidden"><%= step[:shorthand] %></span>
+      <span class="hidden md:inline"><%= step[:label] %></span>
     </li>
   <% end %>
 </ol>
