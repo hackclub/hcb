@@ -1,5 +1,6 @@
 <% payment_term = @donation.tax_deductible ? "gift" : "payment" %>
-<% period = " for the month of #{@donation.created_at.strftime("%B %Y")}" if @donation.recurring? %>
+<% period = " for the month of #{@donation.receipt_month}" if @donation.recurring? %>
+<% receipt_date = @donation.receipt_date %>
 <head>
   <title><%= @donation.event.name %> <%= @donation.tax_deductible ? "Gift Acknowledgement" : "Payment Receipt" %></title>
   <meta charset="utf-8" />
@@ -48,7 +49,7 @@
     </div>
     <br />
     <br />
-    <p style="margin-top: 2rem;"><%= @donation.donated_at.strftime("%B #{@donation.donated_at.day.ordinalize}, %Y") %></p>
+    <p style="margin-top: 2rem;"><%= receipt_date.strftime("%B #{receipt_date.day.ordinalize}, %Y") %></p>
     <br />
     <p style="font-size: 12.5pt;"><span class="bold">Hack Club <%= @donation.tax_deductible ? "Gift Acknowledgement" : "Payment Receipt" %> - Thank You</span></p>
     <br />

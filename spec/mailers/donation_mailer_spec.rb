@@ -30,6 +30,38 @@ RSpec.describe DonationMailer do
       expect(mail.html_part.body.decoded).to include("find attached a receipt")
     end
 
+    context "when the gift is made on the evening of December 31st in Eastern time" do
+      # 8pm ET on New Year's Eve is already January 1st in UTC.
+      let(:gift_time) { Time.utc(2027, 1, 1, 1, 0) }
+
+      it "dates the PDF receipt in the year the gift was made" do
+        donation.update_columns(created_at: gift_time, in_transit_at: gift_time)
+
+        described_class.with(donation:).donor_receipt.message
+
+        expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("December 31st, 2026"))
+        expect(CloudflareBrowserRun).not_to have_received(:pdf).with(a_string_including("January 1st, 2027"))
+      end
+
+      it "puts a recurring donation in December, in the subject, the email and the PDF" do
+        recurring_donation = RecurringDonation.create!(
+          event:,
+          name: "Jane Smith",
+          email: "jane@example.com",
+          amount: 10_00,
+          stripe_subscription_id: "sub_test",
+          stripe_customer_id: "cus_test"
+        )
+        donation.update_columns(recurring_donation_id: recurring_donation.id, created_at: gift_time, in_transit_at: gift_time)
+
+        mail = described_class.with(donation:).donor_receipt.message
+
+        expect(mail.subject).to end_with("— December 2026")
+        expect(mail.html_part.body.decoded).to include("<strong>December 2026</strong>")
+        expect(CloudflareBrowserRun).to have_received(:pdf).with(a_string_including("for the month of December 2026"))
+      end
+    end
+
     it "still sends the email, without an attachment, when the PDF fails to render" do
       allow(CloudflareBrowserRun).to receive(:pdf).and_raise(Faraday::ServerError.new("Cloudflare is down"))
       allow(Rails.error).to receive(:report)

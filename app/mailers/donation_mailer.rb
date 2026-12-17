@@ -12,7 +12,7 @@ class DonationMailer < ApplicationMailer
     attachments[receipt_filename] = { mime_type: "application/pdf", content: pdf } if @receipt_attached
 
     mail to: @donation.email, reply_to: @donation.event.donation_reply_to_email.presence, subject: if @donation.recurring?
-                                                                                                     "Receipt for your #{@donation.tax_deductible ? "donation" : "payment"} to #{@donation.event.name} — #{@donation.created_at.strftime("%B %Y")}"
+                                                                                                     "Receipt for your #{@donation.tax_deductible ? "donation" : "payment"} to #{@donation.event.name} — #{@donation.receipt_month}"
                                                                                                    else
                                                                                                      "Receipt for your #{@donation.tax_deductible ? "donation" : "payment"} to #{@donation.event.name}"
                                                                                                    end

@@ -12,7 +12,7 @@
     has <%= @initial_recurring_donation ? "been started" : "renewed" %> and your
     card has been charged <%= render_money @donation.amount %>. Please
     <%= receipt_phrase %> for your <%= secondary_payment_term %> for the month of
-    <strong><%= @donation.created_at.strftime("%B %Y") %></strong>.
+    <strong><%= @donation.receipt_month %></strong>.
   </p>
 <% else %>
   <p>
