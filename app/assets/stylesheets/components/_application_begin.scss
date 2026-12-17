@@ -1,0 +1,394 @@
+// First step of the HCB application (/applications/new and draft edit).
+.app-begin {
+  --line: var(--smoke);
+  overflow-x: clip;
+  overflow-wrap: anywhere;
+
+  [data-dark='true'] & {
+    --line: var(--slate);
+  }
+
+  :is(a, button, summary):focus-visible,
+  .field--options input:focus-visible + label {
+    @include focus-ring;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    svg {
+      padding-right: 0;
+      flex: none;
+    }
+  }
+
+  details[open] > summary svg:last-child {
+    transform: rotate(180deg);
+  }
+
+  // Avoid leaving a collapsed bio's links in the tab order during the global transition.
+  details::details-content {
+    transition: none;
+  }
+}
+
+.app-begin__container {
+  width: min(1180px, 100% - clamp(32px, 8vw, 100px));
+  margin-inline: auto;
+}
+
+.app-begin__header {
+  min-height: clamp(68px, 9vh, 96px);
+}
+
+.app-begin__stage {
+  display: grid;
+  align-items: start;
+  grid-template-areas: 'pitch apply' 'funders apply' 'art apply' 'quotes apply';
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 45%);
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: clamp(32px, 4vw, 60px);
+  padding-block: 1.5rem 2.5rem;
+}
+
+.app-begin__pitch {
+  grid-area: pitch;
+  container-type: inline-size;
+
+  h1 {
+    font-size: 8.95cqi;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+  }
+
+  p {
+    font-size: clamp(1rem, 2.85cqi, 1.0625rem);
+    line-height: 1.45;
+  }
+
+  strong {
+    white-space: nowrap;
+  }
+}
+
+// Keep all three prints and their captions scaled to the gallery.
+.app-begin__gallery {
+  grid-area: art;
+  container-type: inline-size;
+  width: min(89%, 502px, 55vh);
+  aspect-ratio: 2.95;
+  margin-block: 2rem;
+}
+
+.app-begin__print {
+  padding: 1.3cqi 1.3cqi 0;
+  background: white;
+  color: var(--black);
+  transform: rotate(var(--turn));
+  transform-origin: 50% 85%;
+
+  img {
+    aspect-ratio: 1.6;
+  }
+
+  span {
+    height: max(17px, 6cqi);
+    font-size: 2.9cqi;
+    letter-spacing: -0.02em;
+  }
+
+  &:is(:hover, :focus-visible) {
+    z-index: 3;
+    color: var(--primary);
+    transform: translateY(-0.8cqi) rotate(var(--turn)) scale(1.03);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 0.2s;
+  }
+}
+
+.app-begin__print--reboot {
+  --turn: -8deg;
+  left: 2%;
+  top: 14%;
+  width: 33%;
+
+  img {
+    object-position: 19% 50%;
+  }
+
+  span {
+    padding-right: 12%;
+  }
+}
+
+.app-begin__print--ai-security-forum {
+  --turn: -1.5deg;
+  left: 31%;
+  top: 9%;
+  width: 38%;
+  z-index: 1;
+
+  // Tape across the top of the center photo.
+  &::before {
+    content: '';
+    position: absolute;
+    top: -6%;
+    left: 29%;
+    width: 42%;
+    height: 12%;
+    transform: rotate(4deg);
+    background:
+      repeating-linear-gradient(94deg, #fff4d333 0 1px, transparent 1px 3px),
+      #efdca6b8;
+  }
+}
+
+.app-begin__print--robotics {
+  --turn: 8deg;
+  right: 2%;
+  top: 12%;
+  width: 34%;
+
+  span {
+    padding-left: 12%;
+  }
+}
+
+.app-begin__card {
+  --pad: clamp(24px, 2.5vw, 32px);
+  --space: 1.5rem;
+  container-type: inline-size;
+  grid-area: apply;
+  margin-top: 0.375rem;
+  padding: var(--pad) var(--pad) 0;
+}
+
+.app-begin__eligibility {
+  margin-block: var(--space);
+  padding-bottom: var(--space);
+  border-bottom: 1px solid var(--line);
+}
+
+.app-begin__contact {
+  inline-size: auto;
+  margin-inline: calc(-1 * var(--pad));
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--line) 32%, transparent);
+
+  summary,
+  p {
+    padding-inline: var(--pad);
+  }
+
+  summary:focus-visible {
+    @include focus-ring(inset);
+  }
+}
+
+@container (max-width: 380px) {
+  .app-begin__duration-suffix {
+    display: none;
+  }
+}
+
+@container (max-width: 245px) {
+  .app-begin__card .field--options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.app-begin__funders {
+  grid-area: funders;
+  width: min(100%, 502px);
+  margin-block: 1.75rem 0;
+
+  img {
+    filter: brightness(0);
+    opacity: 0.56;
+
+    [data-dark='true'] & {
+      filter: brightness(0) invert(1);
+      opacity: 0.68;
+    }
+  }
+
+  a:is(:hover, :focus-visible) img {
+    opacity: 1;
+  }
+}
+
+.app-begin__quotes {
+  grid-area: quotes;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+
+  blockquote {
+    &::before {
+      content: '“';
+    }
+    &::after {
+      content: '”';
+    }
+    &::before,
+    &::after {
+      color: var(--primary);
+      font-weight: 700;
+    }
+  }
+}
+
+.app-begin__facts {
+  border-top: 1px solid var(--line);
+
+  a {
+    display: inline-flex;
+    align-items: baseline;
+    justify-self: start;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    span:first-child {
+      text-decoration: underline;
+      text-decoration-color: var(--muted);
+      text-underline-offset: 0.2em;
+    }
+
+    &:hover span:first-child {
+      text-decoration-color: currentColor;
+    }
+  }
+}
+
+.app-begin__footer {
+  border-top: 1px solid var(--line);
+
+  a {
+    margin-top: auto;
+    color: inherit;
+  }
+}
+
+@media (max-width: 959.98px) {
+  .app-begin__stage {
+    grid-template-areas: 'pitch' 'funders' 'apply' 'art' 'quotes';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    max-width: 600px;
+    padding-block: 0 2rem;
+  }
+
+  .app-begin__pitch {
+    margin-top: 1rem;
+    text-align: center;
+  }
+
+  .app-begin__funders {
+    margin-block: 1rem 1.25rem;
+  }
+
+  .app-begin__gallery {
+    width: min(80%, 380px);
+    margin-block: 1.75rem 1.25rem;
+  }
+
+  .app-begin__print span {
+    height: max(17px, 6.8cqi);
+    font-size: 3.1cqi;
+  }
+
+  .app-begin__card {
+    margin-top: 0;
+  }
+
+  .app-begin__quotes {
+    margin-top: 0.5rem;
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 959.98px) and (max-height: 864px) {
+  .app-begin__pitch h1 {
+    font-size: 2.25rem;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .app-begin__header {
+    min-height: 56px;
+    gap: 0.25rem;
+
+    .btn {
+      padding-inline: 0.625rem;
+      font-size: 0.875rem;
+    }
+  }
+
+  .app-begin__pitch {
+    p {
+      font-size: 0.9rem;
+    }
+
+    h1 {
+      font-size: min(8.95cqi, 2.25rem);
+    }
+  }
+
+  .app-begin__gallery {
+    width: min(80%, 310px);
+  }
+
+  .app-begin__card {
+    --pad: clamp(12px, 4vw, 16px);
+    --space: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+
+    .field--options label {
+      padding: 0.875rem 0.25rem;
+    }
+  }
+}
+
+// Give the form priority on short phones.
+@media (max-width: 599.98px) and (max-height: 800px) {
+  .app-begin__stage {
+    grid-template-areas: 'pitch' 'apply' 'funders' 'art' 'quotes';
+  }
+
+  .app-begin__pitch {
+    margin-bottom: 0.75rem;
+  }
+
+  .app-begin__funders {
+    margin-block: 1.25rem 0;
+  }
+
+  .app-begin__card {
+    --space: 0.625rem;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 599.98px) and (max-height: 650px) {
+  .app-begin__stage {
+    grid-template-areas: 'apply' 'pitch' 'funders' 'art' 'quotes';
+  }
+
+  .app-begin__pitch {
+    margin-block: 1.5rem 0;
+  }
+}

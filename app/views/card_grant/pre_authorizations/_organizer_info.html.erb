@@ -37,11 +37,11 @@
                 </p>
                 <p>
                     <strong>Product price</strong>
-                    <span><%= pre_authorization.extracted_product_price_cents ? number_to_currency(pre_authorization.extracted_product_price_cents / 100.0) : no_data %></span>
+                    <span><%= pre_authorization.extracted_product_price_cents ? render_money(pre_authorization.extracted_product_price_cents) : no_data %></span>
                 </p>
                 <p>
                     <strong>Total price</strong>
-                    <span><%= pre_authorization.extracted_total_price_cents ? number_to_currency(pre_authorization.extracted_total_price_cents / 100.0) : no_data %></span>
+                    <span><%= pre_authorization.extracted_total_price_cents ? render_money(pre_authorization.extracted_total_price_cents) : no_data %></span>
                 </p>
             <% end %>
         </section>

@@ -1,83 +1,40 @@
 # frozen_string_literal: true
 
+# Callers ask index? about an org's invoices, create? about the org, and the
+# rest about an invoice.
 class InvoicePolicy < ApplicationPolicy
   def index?
-    return true if user&.auditor?
+    return true if staff?(:read)
 
     event_ids = record.map(&:sponsor).map(&:event).pluck(:id)
-    same_event = event_ids.uniq.size == 1 # same_event is a sanity check that all the records are from the same event
-    return false unless Event.find(event_ids.first).plan.invoices_enabled?
-    return false if same_event && Event.find(event_ids.first).unapproved?
-    return true if Event.find(event_ids.first).is_public?
-    return true if same_event && user&.events&.pluck(:id)&.include?(event_ids.first)
+    same_event = event_ids.uniq.size == 1 # a sanity check that all the invoices are on one org
+    event = ::Event.find(event_ids.first)
+    return false unless event.plan.invoices_enabled?
+    return false if same_event && event.unapproved?
+    return true if event.is_public?
+
+    same_event && user.present? && user.events.pluck(:id).include?(event_ids.first)
   end
 
-  def new?
-    !unapproved? && (is_public || OrganizerPosition.role_at_least?(user, record&.sponsor&.event, :reader))
-  end
+  def new? = !unapproved? && (is_public? || reader?(record&.sponsor&.event))
+  def create? = !record.unapproved? && record.plan.invoices_enabled? && member?(record)
 
-  def create?
-    !record.unapproved? && record.plan.invoices_enabled? && OrganizerPosition.role_at_least?(user, record, :member)
-  end
+  def show? = is_public? || auditor_or_reader?
+  def hosted? = auditor_or_reader?
+  def show_in_v4? = auditor_or_reader?
 
-  def show?
-    is_public || auditor_or_reader?
-  end
+  def archive? = admin_or_manager?
+  alias_rule :void?, :unarchive?, :manually_mark_as_paid?, to: :archive?
 
-  def archive?
-    admin_or_manager?
-  end
+  def refund? = staff?(:write)
 
-  def void?
-    admin_or_manager?
-  end
-
-  def unarchive?
-    admin_or_manager?
-  end
-
-  def manually_mark_as_paid?
-    admin_or_manager?
-  end
-
-  def hosted?
-    auditor_or_reader?
-  end
-
-  def pdf?
-    auditor_or_reader?
-  end
-
-  def refund?
-    user&.admin?
-  end
-
-  def show_in_v4?
-    auditor_or_reader?
-  end
-
-  def auditor_or_reader?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, event, :reader)
-  end
-
-  def admin_or_manager?
-    user&.admin? || OrganizerPosition.role_at_least?(user, event, :manager)
-  end
+  def auditor_or_reader? = staff?(:read) || reader?
+  def admin_or_manager? = staff?(:write) || manager?
 
   private
 
-  def event
-    return record.event if record.respond_to?(:event)
-
-    record&.sponsor&.event
-  end
-
-  def is_public
-    event&.is_public?
-  end
-
-  def unapproved?
-    event&.unapproved?
-  end
+  def membership_event = record.respond_to?(:event) ? record.event : record&.sponsor&.event
+  def is_public? = membership_event&.is_public?
+  def unapproved? = membership_event&.unapproved?
 
 end

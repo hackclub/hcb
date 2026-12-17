@@ -1,0 +1,24 @@
+<%# locals: (packet_path:, featured_funders:) %>
+<section id="oversight">
+  <h2>Grant oversight</h2>
+  <ol class="ais-timeline">
+    <li>
+      <h3>Before you award the grant</h3>
+      <p>We review the project for charitable eligibility. The Hack Foundation signs as the 501(c)(3) public charity grantee, operates the project as a foundation program under Model A fiscal sponsorship, and retains legal control over grant funds. <a href="<%= packet_path %>" data-action="click->diligence-modal#open" data-diligence-modal-target="trigger">Request our due-diligence packet</a>.</p>
+    </li>
+    <li>
+      <h3>When funds arrive</h3>
+      <p>We restrict each grant to its project on separate books. Other teams cannot spend the money. You can request read-only access to live transactions, receipts, and CSV or JSON exports.</p>
+    </li>
+    <li>
+      <h3>Throughout the grant</h3>
+      <p>We screen global payouts against OFAC lists, enforce receipt collection, pause spending outside the project’s mission, and commission an independent audit every year.</p>
+    </li>
+  </ol>
+  <%= render "marketing/guide_funders", logos: featured_funders %>
+</section>
+
+<section id="programs">
+  <h2>Funding a program</h2>
+  <p>Run a fellowship, prize, or regranting program through a single sponsor. Each team gets its own restricted account for payroll, contractor payments, cards, and reimbursements. The Argosy Foundation funds over 500 FIRST Robotics teams a year on HCB.</p>
+</section>

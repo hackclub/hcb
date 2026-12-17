@@ -13,12 +13,12 @@
 #  current_limit_window_started_at      :datetime         not null
 #  denial_reason                        :string
 #  result                               :string           not null
-#  transfer_type                        :string           not null
 #  created_at                           :datetime         not null
 #  updated_at                           :datetime         not null
 #  governance_admin_transfer_limit_id   :bigint           not null
 #  governance_request_context_id        :bigint
 #  transfer_id                          :bigint           not null
+#  transfer_type                        :string           not null
 #  user_id                              :bigint           not null
 #
 # Indexes
@@ -75,7 +75,7 @@ module Governance
               This transfer exceeds your limit of #{attempt.current_limit_amount.format}
               for the past #{ApplicationController.helpers.distance_of_time_in_words(Limit::WINDOW_DURATION)}
               (since #{attempt.current_limit_window_started_at}).
-              You have #{attempt.current_limit_remaining_amount.format} remaining in your transfer limit."
+              You have #{attempt.current_limit_remaining_amount.format} remaining in your transfer limit.
             STR
           end,
           impersonation: ->(attempt) do
@@ -94,6 +94,18 @@ module Governance
           DENIAL_REASONS[denial_reason.to_sym].call(self)
         end
 
+        # A short, third-person version of `denial_message` for showing other
+        # admins (e.g. in a transfer's approval history). Built only from the
+        # columns snapshotted at the time of the attempt.
+        def denial_summary
+          case denial_reason&.to_sym
+          when :insufficient_limit
+            "Over limit: #{current_limit_remaining_amount.format} of #{current_limit_amount.format} remaining"
+          when :impersonation
+            "Attempted during an impersonation session"
+          end
+        end
+
         validates :denial_reason, absence: true, if: :approved?
         validate :user_matches_limit_user
 
@@ -103,13 +115,15 @@ module Governance
           SUCCESSFUL_RESULTS.include?(result.to_sym)
         end
 
-        def previously_approved_attempt
-          # There theoretically could only be one
-          ApprovalAttempt.find_by(transfer:, user:, result: :approved)
+        # A user may have more than one approved attempt for a transfer if its
+        # amount was increased after they approved it. Each approved attempt
+        # records the full amount approved at that time.
+        def previously_approved_attempts
+          ApprovalAttempt.where(transfer:, user:, result: :approved).where.not(id:)
         end
 
-        def previously_approved?
-          previously_approved_attempt.present?
+        def previously_approved_amount_cents
+          previously_approved_attempts.maximum(:attempted_amount_cents)
         end
 
         private
@@ -128,8 +142,11 @@ module Governance
           # independently; we do this primarily for logging purposes. This may
           # happen if the first approval succeeds, but transfer isn't sent due
           # to validation/network errors. Then, a second person attempts it.
-          if previously_approved? && approved?
-            Rails.error.unexpected("Detected multiple successful approval attempts for the same transfer. Ensure second approvals are marked as `redundantly_approved`.")
+          # A second approval is only allowed for a larger amount (when the
+          # transfer's amount was increased).
+          previous_amount_cents = previously_approved_amount_cents
+          if approved? && previous_amount_cents.present? && attempted_amount_cents <= previous_amount_cents
+            Rails.error.unexpected("Detected multiple successful approval attempts for the same transfer and amount. Ensure second approvals are marked as `redundantly_approved`.")
             errors.add(:transfer, "was already approved! Report this issue to an engineer.")
           end
         end

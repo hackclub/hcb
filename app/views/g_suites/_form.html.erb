@@ -1,3 +1,5 @@
+<%# locals: () %>
+
 <p>
   Your organization gets complimentary Google Workspace (formerly G Suite) through HCB! Google Workspace gives you
   Gmail, Google Drive, Calendar, and more, all for free, including custom email addresses like
@@ -17,9 +19,9 @@
   <%= hidden_field_tag :creator_id, current_user.id %>
   <div class="field">
     <%= label_tag :domain, "Your domain" %>
-    <%= text_field_tag :domain, nil, placeholder: "yourdomain.com", 'data-behavior': "prevent_whitespace", required: true, disabled: !policy(@event).g_suite_create? %>
+    <%= text_field_tag :domain, nil, placeholder: "yourdomain.com", 'data-behavior': "prevent_whitespace", required: true, disabled: !allowed_to?(:g_suite_create?, @event) %>
   </div>
   <div class="actions">
-    <%= submit_tag "Configure", disabled: !policy(@event).g_suite_create? %>
+    <%= submit_tag "Configure", disabled: !allowed_to?(:g_suite_create?, @event) %>
   </div>
 <% end %>

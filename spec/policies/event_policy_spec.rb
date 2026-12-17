@@ -3,11 +3,54 @@
 require "rails_helper"
 
 RSpec.describe EventPolicy, type: :policy do
+  describe "#sub_organizations?" do
+    let(:event) { create(:event, is_public: true) }
+
+    subject { described_class.new(event, user: nil).apply(:sub_organizations?) }
+
+    context "when the only sub-organization is private" do
+      before { create(:event, parent: event, is_public: false) }
+
+      it { is_expected.to eq(false) }
+    end
+
+    context "when the only sub-organization is hidden" do
+      before { create(:event, parent: event, is_public: true, hidden_at: Time.current) }
+
+      it { is_expected.to eq(false) }
+    end
+
+    context "when a transparent sub-organization exists" do
+      before { create(:event, parent: event, is_public: true) }
+
+      it { is_expected.to eq(true) }
+    end
+
+    context "when the only sub-organization has been deleted" do
+      before { create(:event, parent: event, is_public: true).destroy }
+
+      it { is_expected.to eq(false) }
+    end
+
+    context "as an organizer of an organization whose roster is entirely private" do
+      let(:organizer) { create(:user) }
+
+      subject { described_class.new(event, user: organizer).apply(:sub_organizations?) }
+
+      before do
+        create(:organizer_position, user: organizer, event:)
+        create(:event, parent: event, is_public: false)
+      end
+
+      it { is_expected.to eq(true) }
+    end
+  end
+
   describe "#create_sub_organization?" do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event).create_sub_organization? }
+    subject { described_class.new(event, user: user).apply(:create_sub_organization?) }
 
     before do
       allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
@@ -62,7 +105,7 @@ RSpec.describe EventPolicy, type: :policy do
       context "as a manager of an ancestor org creating on a subevent" do
         let(:subevent) { create(:event, parent: event) }
 
-        subject { described_class.new(user, subevent).create_sub_organization? }
+        subject { described_class.new(subevent, user: user).apply(:create_sub_organization?) }
 
         before do
           create(:organizer_position, user:, event:, role: :manager)
@@ -73,6 +116,98 @@ RSpec.describe EventPolicy, type: :policy do
           is_expected.to eq(true)
         end
       end
+    end
+  end
+
+  describe "#ledger?" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+
+    subject { described_class.new(event, user: user).apply(:ledger?) }
+
+    context "as an auditor" do
+      let(:user) { create(:user, :make_auditor) }
+
+      it "is allowed" do
+        is_expected.to eq(true)
+      end
+    end
+  end
+
+  describe "#edit?" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+
+    subject { described_class.new(event, user: user).apply(:edit?) }
+
+    context "as a reader" do
+      before { create(:organizer_position, user:, event:, role: :reader) }
+
+      it "is allowed to view settings" do
+        is_expected.to eq(true)
+      end
+
+      it "is not allowed to update settings" do
+        expect(described_class.new(event, user: user).apply(:update?)).to eq(false)
+      end
+    end
+
+    context "as a manager" do
+      before { create(:organizer_position, user:, event:, role: :manager) }
+
+      it { is_expected.to eq(true) }
+    end
+
+    context "as an auditor without a position" do
+      let(:user) { create(:user, :make_auditor) }
+
+      it { is_expected.to eq(true) }
+    end
+
+    context "without a position" do
+      it { is_expected.to eq(false) }
+    end
+  end
+
+  describe "#account_number?" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+
+    subject { described_class.new(event, user: user).apply(:account_number?) }
+
+    before { allow(event.plan).to receive(:account_number_enabled?).and_return(true) }
+
+    context "as a reader" do
+      before { create(:organizer_position, user:, event:, role: :reader) }
+
+      it { is_expected.to eq(false) }
+    end
+
+    context "as a member" do
+      before { create(:organizer_position, user:, event:, role: :member) }
+
+      it { is_expected.to eq(false) }
+    end
+
+    context "as a manager" do
+      before { create(:organizer_position, user:, event:, role: :manager) }
+
+      it { is_expected.to eq(true) }
+    end
+
+    context "as an auditor without a position" do
+      let(:user) { create(:user, :make_auditor) }
+
+      it { is_expected.to eq(true) }
+    end
+
+    context "when the plan does not enable account numbers" do
+      before do
+        create(:organizer_position, user:, event:, role: :manager)
+        allow(event.plan).to receive(:account_number_enabled?).and_return(false)
+      end
+
+      it { is_expected.to eq(false) }
     end
   end
 end

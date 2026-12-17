@@ -21,6 +21,7 @@ FriendlyId.defaults do |config|
   # A list of words that aren't allowed to be used as organization URLs, in no particular order.
   config.reserved_words = %w[
     new
+    ai-safety
     edit
     index
     stylesheets
@@ -63,6 +64,7 @@ FriendlyId.defaults do |config|
     g_suite_accounts
     g_suites
     sponsors
+    contacts
     invoices
     stripe_cardholders
     cards
@@ -87,6 +89,7 @@ FriendlyId.defaults do |config|
     donations
     partner_donations
     api
+    mcp
     partnered_signups
     twilio
     stripe
@@ -103,11 +106,12 @@ FriendlyId.defaults do |config|
     mobile
     deprecated
     apply
+    applications
     maintenance_tasks
     org
   ]
 
-  # This adds an option to to treat reserved words as conflicts rather than exceptions.
+  # This adds an option to treat reserved words as conflicts rather than exceptions.
   # When there is no good candidate, a UUID will be appended, matching the existing
   # conflict behavior.
 
@@ -125,7 +129,7 @@ FriendlyId.defaults do |config|
   #    MyModel.find('foo')
   #
   # This is significantly more convenient but may not be appropriate for
-  # all applications, so you must explicity opt-in to this behavior. You can
+  # all applications, so you must explicitly opt-in to this behavior. You can
   # always also configure it on a per-model basis if you prefer.
   #
   # Something else to consider is that using the :finders addon boosts

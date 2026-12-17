@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -43,15 +44,11 @@ class Event
         Event::Plan.available_features - %w[card_grants unrestricted_disbursements front_disbursements]
       end
 
-      def receipts_required?
+      def receipt_required?
         true
       end
 
       def exempt_from_wire_minimum?
-        false
-      end
-
-      def requires_reimbursement_expense_categorization?
         false
       end
 
