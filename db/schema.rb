@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2427,6 +2427,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
     t.text "extracted_card_last4_ciphertext"
     t.string "extracted_currency"
     t.datetime "extracted_date"
+    t.string "extracted_invoice_number"
     t.string "extracted_merchant_name"
     t.string "extracted_merchant_url"
     t.string "extracted_merchant_zip_code"
