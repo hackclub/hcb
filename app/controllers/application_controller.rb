@@ -59,7 +59,8 @@ class ApplicationController < ActionController::Base
 
   # Enable Rack::MiniProfiler for auditors
   before_action do
-    if current_user&.auditor?
+    # Not allowed_to?, which would keep this user for the rest of a request that signs someone in.
+    if Authz.for(current_user).allowed_to?(:use_mini_profiler?, :staff)
       Rack::MiniProfiler.authorize_request
     end
   end
@@ -126,7 +127,7 @@ class ApplicationController < ActionController::Base
 
   # Called by the audits1984 engine (mounted at /console) to authenticate auditors.
   def find_current_auditor
-    current_user if auditor_signed_in?
+    current_user if allowed_to?(:audit_console_sessions?, :staff)
   end
 
   def safe_per(default, max: 200)

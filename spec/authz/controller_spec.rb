@@ -44,6 +44,13 @@ RSpec.describe "Policies in controllers" do
         render json: [before, allowed_to?(:show?, event, with: policy)]
       end
 
+      # Signs someone in partway through, as logins do.
+      define_method(:sign_in_then_ask) do
+        skip_verify_authorized!
+        create_session(user: User.find(params[:id]), verified: true)
+        render json: allowed_to?(:staff_read?, :thing, with: policy)
+      end
+
       # authorize! and allowance_to skip `apply` and go straight to apply_r.
       define_method(:changed_record_authorize) do
         event = Event.find(params[:id])
@@ -60,7 +67,7 @@ RSpec.describe "Policies in controllers" do
 
     before do
       routes.draw do
-        %w[staff superadmin new_records changed_record changed_record_authorize].each { get it, to: "anonymous##{it}" }
+        %w[staff superadmin new_records changed_record changed_record_authorize sign_in_then_ask].each { get it, to: "anonymous##{it}" }
       end
     end
 
@@ -114,6 +121,14 @@ RSpec.describe "Policies in controllers" do
 
       get :new_records, params: { ids: [theirs.id, mine.id] }
       expect(response.parsed_body).to eq([false, true])
+    end
+
+    # The checks every request runs before the action (MiniProfiler's) mustn't
+    # fix who the policy sees.
+    it "asks about the user the request signed in" do
+      get :sign_in_then_ask, params: { id: create(:user, :make_auditor).id }
+
+      expect(response.parsed_body).to be(true)
     end
 
     it "asks the rule again after the record changes" do

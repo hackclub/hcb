@@ -73,6 +73,7 @@ Rails.application.routes.draw do
 
     member do
       post "reverse"
+      get "reimbursement_form"
     end
   end
 
@@ -749,7 +750,7 @@ Rails.application.routes.draw do
 
   use_doorkeeper scope: "api/v4/oauth" do
     skip_controllers :authorized_applications
-    controllers applications: "oauth_applications"
+    controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
 
@@ -1059,6 +1060,7 @@ Rails.application.routes.draw do
     get "ledger"
     get "stats"
     get "merchants_filter"
+    get "users_filter"
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"
