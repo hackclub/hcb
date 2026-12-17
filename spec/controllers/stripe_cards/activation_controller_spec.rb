@@ -33,7 +33,7 @@ RSpec.describe StripeCards::ActivationController do
     create(:organizer_position, user:, event:)
     cardholder = create(:stripe_cardholder, user:)
     old_card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder, initially_activated: true, last4: "1111")
-    card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder, stripe_status: "inactive", initially_activated: false, replacement_for: old_card, last4: "2222")
+    card = create(:stripe_card, :with_stripe_id, event:, stripe_cardholder: cardholder, stripe_status: "inactive", initially_activated: false, replacement_for: old_card, replacement_reason: "damaged", last4: "2222")
     allow(StripeService::Issuing::Card).to receive(:update)
     allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |c|
       c.stripe_status = c.id == old_card.id ? "canceled" : "active"
