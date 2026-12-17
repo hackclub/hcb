@@ -1,50 +1,24 @@
 # frozen_string_literal: true
 
 class WirePolicy < ApplicationPolicy
-  def new?
-    auditor_or_user?
+  def new? = staff?(:read) || reader?
+  def show? = staff?(:read)
+
+  # Anyone holding the signed tracking link can also view it (see `WiresController#track`).
+  def track?
+    return false if user.nil?
+
+    staff?(:read) || record.reimbursement_payout_holding&.report&.user == user
   end
 
-  def show?
-    auditor_or_user?
-  end
-
-  def create?
-    user_who_can_transfer?
-  end
-
-  def approve?
-    user&.admin?
-  end
-
-  def send_wire?
-    user&.admin?
-  end
-
-  def reject?
-    user_who_can_transfer?
-  end
-
-  def edit?
-    user&.admin?
-  end
-
-  def update?
-    user&.admin?
-  end
+  def create? = can_transfer?
+  def send_wire? = staff?(:write)
+  def reject? = can_transfer?
+  def update? = staff?(:write) && record.pending?
 
   private
 
-  def auditor_or_user?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def admin_or_user?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def user_who_can_transfer?
-    EventPolicy.new(user, record.event).create_transfer?
-  end
+  # Without an org (it was deleted) nobody can. Pundit refused here too.
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

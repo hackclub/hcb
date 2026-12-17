@@ -18,6 +18,10 @@ module Admin
     has_many :hcb_codes, through: :admin_ledger_audit_tasks
     scope :pending, -> { joins(:admin_ledger_audit_tasks).where("admin_ledger_audit_tasks.status" => "pending").distinct }
 
+    # e.g. "Week of Mar 4", for the audits table and the audit's popover.
+    def week_label
+      start.beginning_of_week.strftime("Week of %b %-d")
+    end
 
   end
 end

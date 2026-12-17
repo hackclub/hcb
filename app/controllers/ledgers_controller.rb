@@ -3,7 +3,7 @@
 class LedgersController < ApplicationController
   def show
     @ledger = Ledger.find_by_hashid!(params[:id])
-    authorize @ledger
+    authorize! @ledger
 
     @event = @ledger.event || @ledger.card_grant&.event
 
@@ -22,7 +22,7 @@ class LedgersController < ApplicationController
       flash.now[:error] = "Query error: #{e.message}"
 
       Ledger::Query.new({}).execute(ledgers: [@ledger])
-    end.preload(:tags, hcb_code: :event).page(params[:page])
+    end.page(params[:page])
   end
 
 end

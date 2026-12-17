@@ -27,7 +27,7 @@
             <li>
               <%= update.created_at %>:
               <%= render_audit_log_value("Email", update.original, color: "primary") %> →
-              <%= render_audit_log_value("Email", update.replacement, color: "success") %></li>
+              <%= render_audit_log_value("Email", update.replacement, color: "success") %>
             </li>
           <% end %>
         </ul>
@@ -94,15 +94,23 @@
       <% end %>
     <% end %>
 
+    <% admin_tool "p-3" do %>
+      <%= turbo_frame_tag :admin_details_payments, src: admin_details_payments_user_path(@user), loading: :lazy do %>
+        <p>Loading payments sent to user</p>
+      <% end %>
+    <% end %>
+
     <% if @permissions_overview.event_graph.present? %>
       <% admin_tool "p-3" do %>
-        <h3 class="mb2 mt1">Permissions</h3>
+        <details>
+          <summary>Permissions</summary>
 
-        <ul>
-          <% @permissions_overview.event_graph.each do |node| %>
-            <%= render(partial: "event_permissions", locals: { node: }) %>
-          <% end %>
-        </ul>
+          <ul>
+            <% @permissions_overview.event_graph.each do |node| %>
+              <%= render(partial: "users/event_permissions", locals: { node: }) %>
+            <% end %>
+          </ul>
+        </details>
       <% end %>
     <% end %>
 

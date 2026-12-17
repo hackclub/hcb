@@ -1,53 +1,24 @@
 # frozen_string_literal: true
 
 class DocumentPolicy < ApplicationPolicy
-  def common_index?
-    user.auditor?
-  end
+  # index?, fiscal_sponsorship_letter? and verification_letter? are asked
+  # about the org; common_index? about the class; the rest about a document.
+  def common_index? = staff?(:read)
+  def index? = staff?(:read) || reader?(record)
+  def create? = staff?(:write)
+  def show? = staff?(:read)
+  def update? = staff?(:write)
+  def destroy? = staff?(:write)
 
-  def index?
-    # `record` in this context is an Event
-    user.auditor? || OrganizerPosition.role_at_least?(user, record, :reader)
-  end
+  # Signed out, Pundit raised before reaching the document's org.
+  def download? = user.present? && (staff?(:read) || record.event.nil? || reader?)
 
-  def new?
-    user.admin?
-  end
+  def fiscal_sponsorship_letter? = letter?
+  def verification_letter? = letter? && record.account_number.present?
+  def toggle_archive? = staff?(:write)
 
-  def create?
-    user.admin?
-  end
+  private
 
-  def show?
-    user.auditor?
-  end
-
-  def edit?
-    user.admin?
-  end
-
-  def update?
-    user.admin?
-  end
-
-  def destroy?
-    user.admin?
-  end
-
-  def download?
-    user.auditor? || record.event.nil? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def fiscal_sponsorship_letter?
-    !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?)
-  end
-
-  def verification_letter?
-    !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (OrganizerPosition.role_at_least?(user, record, :reader) || user.auditor?) && record.account_number.present?
-  end
-
-  def toggle_archive?
-    user.admin?
-  end
+  def letter? = !(record&.unapproved? || record&.pending?) && !record.demo_mode? && (reader?(record) || staff?(:read))
 
 end

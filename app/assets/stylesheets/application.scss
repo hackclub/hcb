@@ -84,7 +84,7 @@ a {
   transition: color 0.125s ease-in-out;
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: map-get($palette, slate);
   }
 }
@@ -133,15 +133,13 @@ table {
 
 tr,
 .visual-table-row {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.0625);
-  border-bottom-width: 0.5px;
+  border-bottom: 0.5px solid var(--table-border);
 
   a {
     color: map-get($palette, slate);
   }
 
   thead & {
-    border-bottom: 2px solid rgba(0, 0, 0, 0.05);
     background-color: rgba(0, 0, 0, 0.01);
   }
 }
@@ -227,6 +225,22 @@ tr.clickable {
   }
 }
 
+.contractor-review-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background-color: map-get($palette, primary);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 thead {
   table-layout: fixed;
 }
@@ -265,10 +279,6 @@ svg {
 
 action {
   cursor: pointer;
-
-  &:focus {
-    outline: 1;
-  }
 }
 
 details {
@@ -303,6 +313,7 @@ summary {
 @import 'components/banners';
 @import 'components/buttons';
 @import 'components/cards';
+@import 'components/card_grants';
 @import 'components/checks';
 @import 'components/comments';
 @import 'components/conversation';
@@ -317,14 +328,19 @@ summary {
 @import 'components/layouts';
 @import 'components/lists';
 @import 'components/marketing';
+@import 'components/ai_safety';
+@import 'components/funders';
 @import 'components/menus';
 @import 'components/payout_methods';
 @import 'components/modals';
 @import 'components/physical_cards';
 @import 'components/public_message';
 @import 'components/stats';
+@import 'components/sub_organizations';
 @import 'components/pinned_transactions';
+@import 'components/admin_pins';
 @import 'components/steps';
+@import 'components/contractor_onboarding_flow';
 @import 'components/tooltips';
 @import 'components/transactions';
 @import 'components/promos';
@@ -354,14 +370,16 @@ summary {
 @import 'components/sweetalert';
 @import 'components/dual_range_slider';
 @import 'components/integrations';
+@import 'components/wire_tracking';
+@import 'components/admin_tables';
+@import 'components/admin_filters';
+@import 'components/admin_user_details';
+@import 'components/ledger_audit_task';
+@import 'components/application_begin';
 
 .turbo-progress-bar {
   height: 0.25rem;
   background-color: map-get($palette, primary);
-}
-
-html[data-ai-loading='true'] > .turbo-progress-bar {
-  background-color: map-get($palette, ai);
 }
 
 #HW_badge_cont {
@@ -413,6 +431,26 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
     right: -2.5px;
     bottom: -2.5px;
     left: -2.5px;
+  }
+}
+
+// When multiple admin-tools rows are stacked back-to-back inside a .details
+// list (e.g. several admin_tool blocks in a row), merge their dotted outlines
+// into a single continuous box instead of each row drawing its own rounded
+// border and overlapping its neighbor.
+.details > .admin-tools {
+  &:has(+ .admin-tools)::before {
+    bottom: 0;
+    border-bottom: none;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  & + .admin-tools::before {
+    top: 0;
+    border-top: none;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
   }
 }
 
@@ -471,44 +509,6 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
   }
 }
 
-// sourced from yours truly, W3Schools: https://www.w3schools.com/howto/howto_css_shake_image.asp
-
-@keyframes shake {
-  0% {
-    transform: translate(1px, 1px) rotate(0deg);
-  }
-  10% {
-    transform: translate(-1px, -2px) rotate(-1deg);
-  }
-  20% {
-    transform: translate(-3px, 0px) rotate(1deg);
-  }
-  30% {
-    transform: translate(3px, 2px) rotate(0deg);
-  }
-  40% {
-    transform: translate(1px, -1px) rotate(1deg);
-  }
-  50% {
-    transform: translate(-1px, 2px) rotate(-1deg);
-  }
-  60% {
-    transform: translate(-3px, 1px) rotate(0deg);
-  }
-  70% {
-    transform: translate(3px, 1px) rotate(-1deg);
-  }
-  80% {
-    transform: translate(-1px, -1px) rotate(1deg);
-  }
-  90% {
-    transform: translate(1px, 2px) rotate(0deg);
-  }
-  100% {
-    transform: translate(1px, -2px) rotate(-1deg);
-  }
-}
-
 // Make mobile views nice. Full-bleed separator lines
 @media screen and (max-width: 32em) {
   td,
@@ -560,7 +560,6 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
   }
 }
 
-[x-cloak],
 [hidden] {
   display: none !important;
 }
@@ -585,7 +584,9 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
 
 @layer base {
   pre,
-  code {
+  code,
+  kbd,
+  samp {
     @apply font-mono;
   }
 }
@@ -604,22 +605,6 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
       0 1px 2px rgba(0, 0, 0, 0.25),
       0 2px 4px rgba(0, 0, 0, 0.125);
   }
-}
-
-.suggested_tag {
-  font-style: italic;
-}
-
-.suggested_tag > a {
-  overflow: hidden;
-  max-width: 125px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-.suggested_tag::after {
-  transform: translateY(0px) translateX(-4px);
 }
 
 .rotated {
@@ -797,6 +782,7 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
   .arrow-head {
     fill: #aaa;
   }
+  // An outline would box the whole link; the node itself takes the ring.
   a {
     outline: none;
     &:hover .node-rect {
@@ -806,12 +792,13 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
     &:hover .root-rect {
       fill: #d42f47;
     }
-    &:focus .node-rect {
+    &:focus-visible .node-rect {
       fill: #f0f0f0;
-      stroke: #ec3750;
     }
-    &:focus .root-rect {
-      stroke: #ff8896;
+    &:focus-visible .node-rect,
+    &:focus-visible .root-rect {
+      stroke: var(--focus-ring-color);
+      stroke-width: var(--focus-ring-width);
     }
     &:active .node-rect {
       fill: #e0e0e0;
@@ -884,12 +871,8 @@ html[data-ai-loading='true'] > .turbo-progress-bar {
       &:hover .root-rect {
         fill: #d42f47;
       }
-      &:focus .node-rect {
+      &:focus-visible .node-rect {
         fill: #3a3a40;
-        stroke: #ec3750;
-      }
-      &:focus .root-rect {
-        stroke: #ff8896;
       }
       &:active .node-rect {
         fill: #1a1a1f;

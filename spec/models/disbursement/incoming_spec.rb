@@ -40,7 +40,7 @@ RSpec.describe Disbursement::Incoming, type: :model do
     context "when destination subledger is set" do
       let(:destination_event) { create(:event) }
       let(:destination_subledger) { create(:subledger, event: destination_event) }
-      let(:disbursement_with_subledger) { create(:disbursement, event: destination_event, destination_subledger:) }
+      let(:disbursement_with_subledger) { build(:disbursement, event: destination_event, destination_subledger:) }
       let(:incoming_with_subledger) { disbursement_with_subledger.incoming_disbursement }
 
       it "returns the destination subledger" do
@@ -56,16 +56,14 @@ RSpec.describe Disbursement::Incoming, type: :model do
   end
 
   describe "#canonical_transactions" do
-    it "queries by the incoming hcb_code" do
-      ct = create(:canonical_transaction)
-      ct.update_column(:hcb_code, incoming.hcb_code)
+    it "returns transactions linked to the incoming disbursement's ledger item" do
+      ct = create(:canonical_transaction, ledger_item: create(:ledger_item, linked_object: incoming))
 
       expect(incoming.canonical_transactions).to include(ct)
     end
 
-    it "does not include transactions with the outgoing hcb_code" do
-      ct = create(:canonical_transaction)
-      ct.update_column(:hcb_code, disbursement.outgoing_hcb_code)
+    it "does not include transactions linked to the outgoing disbursement's ledger item" do
+      ct = create(:canonical_transaction, ledger_item: create(:ledger_item, linked_object: disbursement.outgoing_disbursement))
 
       expect(incoming.canonical_transactions).not_to include(ct)
     end
