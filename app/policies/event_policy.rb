@@ -35,6 +35,7 @@ class EventPolicy < ApplicationPolicy
              :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
 
   def validate_slug? = admin_or_member?
+
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
@@ -124,10 +125,6 @@ class EventPolicy < ApplicationPolicy
   private
 
   def membership_event = record
-
-  def admin_or_member? = staff?(:write) || member?
-  def admin_or_manager? = staff?(:write) || manager?
-  def auditor_or_reader? = staff?(:read) || reader?
 
   def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
   def is_not_demo_mode? = !record.demo_mode?
