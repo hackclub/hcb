@@ -21,7 +21,7 @@
         <%= render "card_charges/amount_breakdown_table", breakdown: %>
       </details>
     <% else %>
-      <action data-behavior="modal_trigger" data-modal="<%= modal_id %>" class="pointer" tabindex="0">
+      <action data-modal="<%= modal_id %>" class="pointer" tabindex="0">
         <span class="inline-flex">
           <%= summary %>
           <%= inline_icon "external", size: 24, class: "muted", 'aria-label': "Icon indicating click for more" %>

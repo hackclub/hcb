@@ -1,29 +1,14 @@
 # frozen_string_literal: true
 
-class Event
-  class ScopedTagPolicy < ApplicationPolicy
-    def create?
-      admin_or_manager?
-    end
+class Event::ScopedTagPolicy < ApplicationPolicy
+  def create? = admin_or_manager?
+  def update? = admin_or_manager?
+  def destroy? = admin_or_manager?
+  def toggle_tag? = admin_or_manager?
 
-    def update?
-      admin_or_manager?
-    end
+  private
 
-    def destroy?
-      admin_or_manager?
-    end
-
-    def toggle_tag?
-      admin_or_manager?
-    end
-
-    private
-
-    def admin_or_manager?
-      user&.admin? || OrganizerPosition.role_at_least?(user, record.parent_event, :manager)
-    end
-
-  end
+  # Scoped tags belong to the parent org.
+  def admin_or_manager? = staff?(:write) || manager?(record.parent_event)
 
 end

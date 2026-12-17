@@ -2,7 +2,7 @@
 
 class LoginsController < ApplicationController
   skip_before_action :signed_in_user, except: [:reauthenticate]
-  skip_after_action :verify_authorized
+  skip_verify_authorized
   before_action :set_login, except: [:new, :create, :reauthenticate]
   before_action :set_user, except: [:new, :create, :reauthenticate]
   invisible_captcha only: [:create, :complete], honeypot: :remember_me
@@ -204,7 +204,11 @@ class LoginsController < ApplicationController
           begin
             route = Rails.application.routes.recognize_path(return_path)
             return_path = root_path if route[:controller] == "logins"
-          rescue ActionController::RoutingError
+          rescue ActionController::RoutingError, NoMethodError
+            # `recognize_path` builds a synthetic request that bypasses the
+            # normal middleware stack, so routes guarded by constraints that
+            # depend on middleware-populated request state (e.g. cookie
+            # decryption keys) can raise here. Fall back to root_path.
             return_path = root_path
           end
         end

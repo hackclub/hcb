@@ -1,9 +1,7 @@
 <%# locals: (breakdown:, modal_id:) %>
 
 <% if breakdown.entries.any? %>
-  <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="<%= modal_id %>">
-    <%= modal_header "Amount breakdown" %>
-
+  <%= modal "Amount breakdown", id: modal_id do %>
     <%= render "card_charges/amount_breakdown_table", breakdown: %>
 
     <% if breakdown.foreign_currency? %>
@@ -13,5 +11,5 @@
         </p>
       </article>
     <% end %>
-  </section>
+  <% end %>
 <% end %>

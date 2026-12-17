@@ -30,7 +30,7 @@ module StripeCardService
 
       stripe_cardholder
 
-      ActiveRecord::Base.transaction do
+      card = ActiveRecord::Base.transaction do
         card = event.stripe_cards.create!(attrs)
 
         remote_stripe_card = create_remote_stripe_card!
@@ -41,6 +41,14 @@ module StripeCardService
 
         card
       end
+
+      # The grant recipient gets a grant's card when they accept it, so
+      # this would read as them issuing their own card. The grant's own
+      # activity covers it instead. Logged after the transaction, since the
+      # card already exists on Stripe and a failure here mustn't roll it back.
+      card.record_activity("create", owner: @current_user) unless @subledger&.card_grant
+
+      card
     end
 
     private
@@ -76,7 +84,7 @@ module StripeCardService
       attrs = {
         cardholder: stripe_cardholder.stripe_id,
         type: @card_type,
-        # https://heroku-app97991095.airbrake.io/projects/288439/groups/3892032265003954513 for context behind regex.
+        # Strip characters Stripe doesn't allow on the card's second line.
         second_line: event.short_name(length: 24).gsub(/\s/, " ").gsub(/[^a-zA-Z0-9\/\-&:().' ]/, "").strip,
         currency: "usd",
         status: "active",

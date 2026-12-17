@@ -15,6 +15,7 @@ RSpec.describe ComboboxHelper, type: :helper do
       expect(html).to include('data-combobox-target="hidden"')
       expect(html).to include('data-combobox-target="listbox"')
       expect(html).to include('data-combobox-target="status"')
+      expect(html).to include('data-combobox-target="badge"')
 
       doc = Nokogiri::HTML.fragment(html)
       expect(doc.at_css("input[type=text]")["aria-controls"]).to eq(doc.at_css("ul")["id"])
@@ -61,15 +62,14 @@ RSpec.describe ComboboxHelper, type: :helper do
         expect(html.at_css("input[type=hidden]")["value"]).to eq(event.id.to_s)
       end
 
-      # The dropdown labels come from the same method, so the preselected label
-      # has to agree with them or re-picking the same record changes the text.
-      it "uses the admin display when an admin is signed in" do
+      it "badges the record with its ID for admins only, leaving the label plain" do
+        wrapper = -> { Nokogiri::HTML.fragment(helper.combobox_tag(:event_id, "/search", selected: event)).at_css("div.combobox") }
+
+        expect(wrapper.call["data-combobox-badge-value"]).to be_nil
+
         allow(helper).to receive(:admin_signed_in?).and_return(true)
-
-        html = Nokogiri::HTML.fragment(helper.combobox_tag(:event_id, "/search", selected: event))
-
-        expect(html.at_css("div.combobox")["data-combobox-label-value"])
-          .to eq("Hack Club HQ (ID: #{event.id})")
+        expect(wrapper.call["data-combobox-label-value"]).to eq("Hack Club HQ")
+        expect(wrapper.call["data-combobox-badge-value"]).to eq("ID: #{event.id}")
       end
     end
 
@@ -77,15 +77,16 @@ RSpec.describe ComboboxHelper, type: :helper do
     # returns `public_id`) pass a Hash instead.
     it "accepts an explicit value/label Hash, with either string or symbol keys" do
       symbol_keys = Nokogiri::HTML.fragment(
-        helper.combobox_tag(:event_id, "/search", selected: { value: "evt_123", label: "Hack Club HQ" })
+        helper.combobox_tag(:event_id, "/search", selected: { value: "evt_123", label: "Hack Club HQ", badge: "ID: 1" })
       ).at_css("div.combobox")
       string_keys = Nokogiri::HTML.fragment(
-        helper.combobox_tag(:event_id, "/search", selected: { "value" => "evt_123", "label" => "Hack Club HQ" })
+        helper.combobox_tag(:event_id, "/search", selected: { "value" => "evt_123", "label" => "Hack Club HQ", "badge" => "ID: 1" })
       ).at_css("div.combobox")
 
       [symbol_keys, string_keys].each do |wrapper|
         expect(wrapper["data-combobox-selected-value"]).to eq("evt_123")
         expect(wrapper["data-combobox-label-value"]).to eq("Hack Club HQ")
+        expect(wrapper["data-combobox-badge-value"]).to eq("ID: 1")
       end
     end
 
@@ -112,6 +113,61 @@ RSpec.describe ComboboxHelper, type: :helper do
 
       expect(input["placeholder"]).to eq("Select event")
       expect(input["disabled"]).to be_present
+    end
+
+    context "with fixed choices instead of a search URL" do
+      let(:choices) { [{ value: "US", label: "United States" }, { value: "CA", label: "Canada" }] }
+
+      it "embeds the choices and leaves the URL out" do
+        wrapper = Nokogiri::HTML.fragment(helper.combobox_tag(:country, choices:)).at_css("div.combobox")
+
+        expect(wrapper["data-combobox-url-value"]).to be_nil
+        expect(JSON.parse(wrapper["data-combobox-choices-value"])).to eq(choices.map(&:stringify_keys))
+      end
+
+      it "looks up the label for a preselected value" do
+        html = Nokogiri::HTML.fragment(helper.combobox_tag(:country, choices:, selected: "CA"))
+
+        expect(html.at_css("div.combobox")["data-combobox-label-value"]).to eq("Canada")
+        expect(html.at_css("input[type=hidden]")["value"]).to eq("CA")
+      end
+
+      it "starts empty when the preselected value isn't a choice" do
+        html = Nokogiri::HTML.fragment(helper.combobox_tag(:country, choices:, selected: "ZZ"))
+
+        expect(html.at_css("div.combobox")["data-combobox-selected-value"]).to be_nil
+        expect(html.at_css("input[type=hidden]")["value"]).to be_nil
+      end
+    end
+
+    it "puts hidden_data on the submitted field, alongside its target" do
+      hidden = Nokogiri::HTML.fragment(
+        helper.combobox_tag(:country, "/search", hidden_data: { herb_set: "change->country=$value" })
+      ).at_css("input[type=hidden]")
+
+      expect(hidden["data-herb-set"]).to eq("change->country=$value")
+      expect(hidden["data-combobox-target"]).to eq("hidden")
+    end
+
+    it "needs exactly one of a search URL or choices" do
+      expect { helper.combobox_tag(:country) }.to raise_error(ArgumentError)
+      expect { helper.combobox_tag(:country, "/search", choices: []) }.to raise_error(ArgumentError)
+    end
+  end
+
+  describe "#country_combobox_choices" do
+    it "keeps the given order and matches three-letter ISO codes and nicknames" do
+      choices = helper.country_combobox_choices([%w[US United\ States], %w[GB United\ Kingdom]])
+
+      expect(choices.pluck(:value)).to eq(%w[US GB])
+      expect(choices.first[:label]).to eq("United States")
+      expect(choices.second[:keywords]).to include("GBR", "UK")
+      expect(choices.second[:keywords]).not_to include("GB")
+    end
+
+    it "defaults to every country, United States and Canada first" do
+      expect(helper.country_combobox_choices.first(2).pluck(:value)).to eq(%w[US CA])
+      expect(helper.country_combobox_choices.size).to be > 200
     end
   end
 end

@@ -7,7 +7,14 @@ Doorkeeper.configure do
 
   # This block will be called to check whether the resource owner is authenticated or not.
   resource_owner_authenticator do
-    try(:current_user)
+    # Admins impersonating a user must not be able to grant OAuth apps (or
+    # devices) long-lived access to that user's account.
+    if try(:current_session)&.impersonated?
+      redirect_to root_path, flash: { error: "You can't authorize applications while impersonating a user." }
+      nil
+    else
+      try(:current_user)
+    end
   end
 
   access_token_class "::ApiToken"
@@ -169,6 +176,8 @@ Doorkeeper.configure do
 
   use_refresh_token
 
+  enable_application_owner confirmation: true
+
   # Provide support for an owner to be assigned to each registered application (disabled by default)
   # Optional parameter confirmation: true (default: false) if you want to enforce ownership of
   # a registered application
@@ -182,7 +191,8 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  optional_scopes :read, :write, :"admin:read", :"admin:write"
+  # :mcp is for the MCP server (McpController) only; the v4 API refuses tokens with it.
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -300,6 +310,12 @@ Doorkeeper.configure do
   #
   grant_flows %w[authorization_code client_credentials device_code]
 
+  # The shared MCP application has no secret and only signs in through the
+  # consent screen, so it can't use the device or client credentials flows.
+  allow_grant_flow_for_client do |grant_flow, client|
+    client.uid != McpService::OauthApplication::UID || grant_flow.to_s == "authorization_code"
+  end
+
   # Allows to customize OAuth grant flows that +each+ application support.
   # You can configure a custom block (or use a class respond to `#call`) that must
   # return `true` in case Application instance supports requested OAuth grant flow
@@ -397,6 +413,29 @@ Doorkeeper.configure do
   #   Rails.logger.info(context.issued_token)
   # end
 
+  # `authorize_resource_owner_for_client` above only runs for new
+  # authorizations, and Doorkeeper's refresh grant only checks that the refresh
+  # token itself isn't revoked, so a refresh token that outlived `User#lock!`
+  # could keep minting access tokens for a locked user. Refuse those outright.
+  before_successful_authorization do |controller, _context|
+    case controller.params[:grant_type]
+    when "refresh_token"
+      refresh_token = controller.params[:refresh_token]
+      next if refresh_token.blank?
+
+      if ApiToken.by_refresh_token(refresh_token)&.user&.locked?
+        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      end
+    when "authorization_code"
+      # Every MCP client shares one public application (McpService::OauthApplication),
+      # so each code must be bound with PKCE to the client that asked for it.
+      grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
+      if grant&.scopes&.include?("mcp") && grant.code_challenge.blank?
+        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+      end
+    end
+  end
+
   # Under some circumstances you might want to have applications auto-approved,
   # so that the user skips the authorization step.
   # For example if dealing with a trusted application.
@@ -463,3 +502,15 @@ Doorkeeper.configure do
   #
   # realm "Doorkeeper"
 end
+
+# The shared MCP application takes any well-formed callback instead of a
+# registered list, so MCP clients never need registering (see McpService::OauthApplication).
+Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
+  private
+
+  def validate_redirect_uri
+    return super unless client&.uid == McpService::OauthApplication::UID
+
+    McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
+  end
+end)

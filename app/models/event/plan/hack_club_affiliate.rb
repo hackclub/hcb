@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -60,10 +61,6 @@ class Event
           "Contract Signee" => ["Telephone", "Email", "The Project"],
           "HCB"             => ["HCB ID"]
         }
-      end
-
-      def assigned_reimbursement_reviewer_required?
-        true
       end
 
     end
