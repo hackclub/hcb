@@ -1010,7 +1010,7 @@ class EventsController < ApplicationController
 
   def employees
     authorize! @event
-    @employees = @event.employees.order(
+    @employees = @event.employees.includes(:entity).order(
       Arel.sql("aasm_state = 'onboarded' DESC"),
       Arel.sql("aasm_state = 'onboarding' DESC"),
       "employees.created_at desc"
@@ -1018,6 +1018,8 @@ class EventsController < ApplicationController
     @employees = @employees.onboarding if params[:filter] == "onboarding"
     @employees = @employees.terminated if params[:filter] == "terminated"
     @employees = @employees.search(params[:q]) if params[:q].present?
+    @earned_cents_by_employee = Employee::Payment.where(employee: @employees, aasm_state: %w[paid approved]).group(:employee_id).sum(:amount_cents)
+    @pending_payments = @event.employee_payments.submitted.includes(reviewed_by: { profile_picture_attachment: :blob }, employee: [:event, { entity: { profile_picture_attachment: :blob } }], receipt: { file_attachment: :blob }).order(created_at: :desc)
   end
 
   def contractors
