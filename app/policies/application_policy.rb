@@ -47,6 +47,11 @@ class ApplicationPolicy < Authz::Base
   def authorization_namespace = nil
   def authorization_strict_namespace = true
 
+  # Shadow mode for Authz::AdminShortcut.
+  def apply_r(rule)
+    Authz::AdminShortcut.shadow_rule("#{self.class.name}##{rule}", user:, record:) { super(rule) }
+  end
+
   def field_visible?(field)
     rule = field_rules.fetch(field) { raise ArgumentError, "#{self.class.name} doesn't declare #{field}" }
 
@@ -72,14 +77,17 @@ class ApplicationPolicy < Authz::Base
   # Admins hold every role, as in OrganizerPosition.role_at_least?, which
   # also answers false when there's no org, even for admins.
   #
-  # FOR NOW, while policies convert 1:1 from Pundit. When each policy is
-  # reworked, admins come out of role checks (rules ask staff? themselves)
-  # and the no-org guard goes with them.
+  # FOR NOW, while policies convert 1:1 from Pundit. Authz::AdminShortcut's
+  # flag takes admins out of role checks (rules ask staff? themselves), and
+  # the no-org guard goes once it's on for everyone.
   def reader?(event = membership_event) = role?(event, :reader)
   def member?(event = membership_event) = role?(event, :member)
   def manager?(event = membership_event) = role?(event, :manager)
 
-  def role?(event, role) = event.present? && (staff?(:write) || Authz::Membership.role_at_least?(user, event, role))
+  def role?(event, role)
+    event.present? && (Authz::Membership.role_at_least?(user, event, role) ||
+      Authz::AdminShortcut.grants?(user, event:, role:) { staff?(:write) })
+  end
 
   def membership_event = record.event
 
