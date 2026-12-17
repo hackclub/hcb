@@ -784,6 +784,8 @@ class Tax1099ImportService
         # :dependent option, so the association's delete_all would only null
         # out the foreign key and leave the rows behind.
         LegalEntityUser.where(legal_entity:).delete_all
+        # Created alongside the entity moments ago, so it has nothing on it.
+        legal_entity.ledger&.destroy!
         legal_entity.destroy!
       end
     end

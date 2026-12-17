@@ -1,6 +1,18 @@
 # frozen_string_literal: true
 
 module UsersHelper
+  # Whether to point the user at HCB Wrapped (the nav banner, or any other nudge).
+  # `bank_wrapped` alone grants access to /wrapped; nudges also need
+  # `bank_wrapped_discoverability`, so Wrapped can be live before it's advertised.
+  def show_wrapped_nudge?(user = current_user)
+    return false unless user
+    return false unless Flipper.enabled?(:bank_wrapped, user) && Flipper.enabled?(:bank_wrapped_discoverability, user)
+
+    # Contractors may not belong to any organization, so being paid through
+    # HCB Payments counts too, matching what the Payday slide shows.
+    user.events.not_demo_mode.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any? || user.payments_received.paid_in_year(Metric.year).exists?
+  end
+
   def users_nav(selected: nil)
     has_events = current_user&.events&.exists?
 
@@ -186,7 +198,7 @@ module UsersHelper
   end
 
   def user_mention(user, default_name: "No User", click_to_mention: false, comment_mention: false, default_image: nil, **options)
-    name = content_tag :span, (user&.initial_name || default_name)
+    name = content_tag :span, (user&.initial_name || default_name), class: "mention__name"
     viewer = defined?(current_user) ? current_user : nil
     avi = avatar_for(user, click_to_mention:, default_image:, **(options[:avatar] || {}))
 
@@ -222,10 +234,10 @@ module UsersHelper
       button = content_tag(
         :span,
         content,
-        class: "*:align-middle menu__toggle menu__toggle--arrowless overflow-visible mention__menu-btn",
+        class: "menu__toggle menu__toggle--arrowless overflow-visible mention__menu-btn",
         data: {
           "menu-target": "toggle",
-          action: "contextmenu->menu#toggle click->menu#toggle click@document->menu#close keydown@document->menu#keydown"
+          action: "contextmenu->menu#toggle click->menu#toggle"
         },
       )
 
@@ -263,7 +275,7 @@ module UsersHelper
                                content_tag(
                                  :span,
                                  safe_join([inline_icon("settings", size: 16), content_tag(:span, "Settings", class: "ml1")]),
-                                 data: { controller: "new-window", action: "click->new-window#open", new_window_url_value: admin_user_url(user) },
+                                 data: { controller: "new-window", action: "click->new-window#open", new_window_url_value: admin_user_path(user) },
                                  class: "menu__item menu__item--icon menu__action", rel: "noopener"
                                )
                              ])

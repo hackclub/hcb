@@ -29,6 +29,7 @@
 #
 #  index_receipts_on_receiptable_type_and_receiptable_id  (receiptable_type,receiptable_id)
 #  index_receipts_on_textual_content_bidx                 (textual_content_bidx)
+#  index_receipts_on_updated_at                           (updated_at)
 #  index_receipts_on_user_id                              (user_id)
 #
 # Foreign Keys
@@ -36,6 +37,8 @@
 #  fk_rails_...  (user_id => users.id)
 #
 class Receipt < ApplicationRecord
+  prepend MemoWise
+
   has_encrypted :textual_content
   blind_index :textual_content
   has_encrypted :extracted_card_last4
@@ -56,6 +59,8 @@ class Receipt < ApplicationRecord
   belongs_to :user, class_name: "User", optional: true
   alias_method :uploader, :user
   alias_method :transaction, :receiptable
+
+  has_one :lost_receipt_statement, class_name: "LostReceipt::Statement", dependent: :destroy, inverse_of: :receipt
 
   # The HCB code of the transaction this receipt is attached to, whether the
   # receiptable is the HCB code itself or the transaction's ledger item. Nil in
@@ -84,13 +89,44 @@ class Receipt < ApplicationRecord
   has_one_attached :original_file
 
   validates :file, attached: true, content_type: /(\Aimage\/.*\z|application\/pdf|text\/csv)/
-  validates :file, size: { less_than_or_equal_to: 50.megabytes }, if: -> { attachment_changes["file"].present? }
+  validate :csv_uploaded_by_auditor, on: :create
+  MAX_FILE_SIZE = 50.megabytes
+  validates :file, size: { less_than_or_equal_to: MAX_FILE_SIZE }, if: -> { attachment_changes["file"].present? }
+  validates :file, content_type: "application/pdf", if: :lost_receipt_statement?
+  # The statement was validated when it was submitted; the name or amount it was checked against may have changed since.
+  validate do
+    if lost_receipt_statement? && (new_record? || will_save_change_to_upload_method?) && !lost_receipt_statement&.persisted?
+      errors.add(:lost_receipt_statement, "must come from the lost receipt form")
+    end
+    # It describes one transaction; on another it would resolve a charge nobody itemized.
+    if lost_receipt_statement? && persisted? && receiptable.present? && (will_save_change_to_receiptable_id? || will_save_change_to_receiptable_type?)
+      errors.add(:base, "A lost receipt statement can't be moved to another transaction")
+    end
+  end
 
+  # A real receipt clears the no/lost mark, unless a lost receipt statement is on file.
   before_create do
-    if receiptable&.has_attribute?(:marked_no_or_lost_receipt_at)
+    if !lost_receipt_statement? && receiptable&.has_attribute?(:marked_no_or_lost_receipt_at) && !receiptable.receipts.lost_receipt_statement.exists?
       receiptable.update(marked_no_or_lost_receipt_at: nil)
       # An HCB code and its ledger item each keep a copy of the mark; clear both.
       receiptable.try(:sync_no_or_lost_receipt!)
+    end
+  end
+
+  # A lost receipt statement is what marks the transaction no/lost.
+  before_save do
+    if lost_receipt_statement? && receiptable&.has_attribute?(:marked_no_or_lost_receipt_at)
+      receiptable.update!(marked_no_or_lost_receipt_at: receiptable.marked_no_or_lost_receipt_at || Time.current)
+      receiptable.sync_no_or_lost_receipt!
+    end
+  end
+
+  after_destroy { clear_lost_receipt_marker_without_statement(receiptable) }
+  after_update_commit do
+    if (previous = previous_receiptable)
+      # After the commit, not inside it: saving a second copy of the old receiptable in the same
+      # transaction makes Rails skip the deferred touch that recounts the ledger item's receipts.
+      clear_lost_receipt_marker_without_statement(previous)
     end
   end
 
@@ -107,10 +143,9 @@ class Receipt < ApplicationRecord
       # instance: saving this one inside its own commit callback would stop
       # the remaining create callbacks from firing.
       reload if Receipt.find(id).auto_rotate
-    else
+    elsif !lost_receipt_statement?
       # Rotates the receipt, then extracts its text and suggests pairings.
       # Not done here because uploads would wait on it, several files at a time.
-      # Receipt::ExtractTextualContentJob.perform_later(self)
       # see https://github.com/hackclub/hcb/issues/7123
       Receipt::SuggestPairingsJob.perform_later(self)
     end
@@ -144,7 +179,9 @@ class Receipt < ApplicationRecord
     discord_bot_modal: 22,
     payment_page: 23,
     contractor_invoice: 24,
-    payment_page_drag_and_drop: 25
+    payment_page_drag_and_drop: 25,
+    lost_receipt_statement: 26,
+    mcp: 27
   }
 
   enum :textual_content_source, {
@@ -158,7 +195,15 @@ class Receipt < ApplicationRecord
     Rails.application.routes.url_helpers.rails_blob_url(file)
   end
 
-  def preview(resize: "1024x1024", only_path: true)
+  # Whether an AI-suggested pairing put it on its transaction. Uses the
+  # pairings when they're already loaded, so a list of receipts needn't query for each.
+  def matched_with_ai?
+    suggested_pairings.loaded? ? suggested_pairings.any?(&:accepted?) : suggested_pairings.accepted.any?
+  end
+
+  # Memoized because views call this several times per receipt, and each call
+  # looks up (or generates) the variant / preview record.
+  memo_wise def preview(resize: "1024x1024", only_path: true)
     if file.previewable?
       Rails.application.routes.url_helpers.rails_representation_url(file.preview(resize:).processed, only_path:)
     elsif file.variable?
@@ -271,10 +316,6 @@ class Receipt < ApplicationRecord
     update!(file: original_file.blob) if original_file.attached?
   end
 
-  def has_textual_content?
-    !!(textual_content || extract_textual_content!)
-  end
-
   def extracted_incorrect_amount_cents?
     if receiptable.respond_to?(:amount_cents) && extracted_total_amount_cents
       return extracted_total_amount_cents.abs != receiptable.amount_cents.abs
@@ -325,6 +366,26 @@ class Receipt < ApplicationRecord
   end
 
   private
+
+  def csv_uploaded_by_auditor
+    return unless file.attached? && file.content_type == "text/csv"
+    return if duplicate? || user&.auditor?
+
+    errors.add(:file, "cannot be a CSV.")
+  end
+
+  def previous_receiptable
+    return unless saved_change_to_receiptable_id? || saved_change_to_receiptable_type?
+
+    receiptable_type_before_last_save&.constantize&.find_by(id: receiptable_id_before_last_save)
+  end
+
+  def clear_lost_receipt_marker_without_statement(record)
+    return unless record&.has_attribute?(:marked_no_or_lost_receipt_at) && !record.receipts.lost_receipt_statement.exists?
+
+    record.update!(marked_no_or_lost_receipt_at: nil)
+    record.sync_no_or_lost_receipt!
+  end
 
   def pdf_text
     doc = if self.attachment_changes["file"]&.attachable

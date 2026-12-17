@@ -9,9 +9,9 @@ class Receipt
       raise(exception) unless exception.cause.is_a?(ActiveRecord::RecordNotFound)
     end
 
-    def perform(receipt)
+    def perform(receipt, resuggestion: false)
       receipt.auto_rotate # first, so the text is read from the upright file
-      ::ReceiptService::Suggest.new(receipt:).run!
+      ::ReceiptService::Suggest.new(receipt:).run!(resuggestion:)
     end
 
   end

@@ -6,7 +6,7 @@
     class="flex flex-grow flex-col"
     style="gap: 8px;position: relative;">
     <div class="p-4 pt-2 flex flex-col">
-      <div data-balance-graph-target="stat" data-tour-step="balance">
+      <div data-tour-step="balance">
         <% if @event.fee_balance_v2_cents < 0
              # this event has a fee credit (owes negative fees) %>
           <span class="stat__value tabular-nums !text-4xl lg:!text-5xl" data-balance-graph-target="balance">$<%= render_money_amount @event.balance_v2_cents %></span>
@@ -32,8 +32,8 @@
       </div>
     </div>
     <div class="flex-grow"></div>
-    <div style="height: <%= (@recent_transactions.size - 1) * 60 %>px;z-index:1">
-      <svg data-balance-graph-target="graph" id="balance-chart" class="sparkline sparkline--filled w-full absolute" style="bottom: -2px; left: -4px;width: calc(100% + 8px)" height="300" stroke-width="4"></svg>
+    <div style="height: 180px;z-index:1">
+      <svg data-balance-graph-target="graph" id="balance-chart" class="sparkline sparkline--filled w-full absolute" style="bottom: -2px; left: -4px;width: calc(100% + 8px)" height="180" stroke-width="4"></svg>
     </div>
   </div>
 </div>
