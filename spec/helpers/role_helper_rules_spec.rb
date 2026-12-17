@@ -27,6 +27,8 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "EventPolicy#link_from_breadcrumb?"                                => [->(event) { organizer_signed_in?(event, as: :reader) }, ->(event, user) { EventPolicy.new(event, user:).apply(:link_from_breadcrumb?) }],
     "EventPolicy#view_quick_actions?"                                  => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_quick_actions?) }],
     "StaffPolicy#view_admin_dock_items?"                               => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_dock_items?) }],
+    "StaffPolicy#view_admin_tools?"                                    => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_tools?) }],
+    "StaffPolicy#view_admin_tools_while_pretending?"                   => [->(_event) { signed_in? && current_user.admin_override_pretend? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_tools_while_pretending?) }],
     "EventPolicy#view_admin_settings?"                                 => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_admin_settings?) }],
     "EventPolicy#filter_active_teenagers?"                             => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:filter_active_teenagers?) }],
     "EventPolicy#view_running_balances?"                               => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_running_balances?) }],
