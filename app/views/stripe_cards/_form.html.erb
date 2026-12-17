@@ -85,7 +85,7 @@
     </div>
 
     <% designs = [@event&.stripe_card_personalization_designs&.available, StripeCard::PersonalizationDesign.common.available].flatten.compact %>
-    <% designs += StripeCard::PersonalizationDesign.unlisted.available if auditor_signed_in? %>
+    <% designs += StripeCard::PersonalizationDesign.unlisted.available if allowed_to?(:choose_unlisted_designs?, StripeCard::PersonalizationDesign) %>
     <% if designs.any? %>
       <h2 class="grid__fill">Card design</h2>
       <div class="field field--options" style="max-width: unset;">

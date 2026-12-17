@@ -12,7 +12,6 @@ class WiseTransferPolicy < ApplicationPolicy
   def mark_sent? = staff?(:write)
   def mark_failed? = staff?(:write)
 
-  # Signed out, Pundit raised on `user.events`.
   def generate_quote? = staff?(:read) || (user.present? && user.events.any?)
 
   # Attributes a transfer form may set. Asked about the WiseTransfer class.
@@ -42,7 +41,7 @@ class WiseTransferPolicy < ApplicationPolicy
 
   private
 
-  # Without an org (it was deleted) nobody can. Pundit refused here too.
+  # Without an org (it was deleted) nobody can.
   def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end
