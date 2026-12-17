@@ -9,6 +9,7 @@
 #  amount                              :integer
 #  deposited_at                        :datetime
 #  errored_at                          :datetime
+#  idempotency_key                     :string
 #  in_transit_at                       :datetime
 #  name                                :string
 #  pending_at                          :datetime
@@ -36,6 +37,7 @@
 #  index_disbursements_on_destination_transaction_category_id  (destination_transaction_category_id)
 #  index_disbursements_on_event_id                             (event_id)
 #  index_disbursements_on_fulfilled_by_id                      (fulfilled_by_id)
+#  index_disbursements_on_idempotency_key                      (source_event_id,requested_by_id,idempotency_key) UNIQUE WHERE (idempotency_key IS NOT NULL)
 #  index_disbursements_on_requested_by_id                      (requested_by_id)
 #  index_disbursements_on_source_event_id                      (source_event_id)
 #  index_disbursements_on_source_ledger_id                     (source_ledger_id)
@@ -145,6 +147,7 @@ class Disbursement < ApplicationRecord
                         :name
 
   validates :amount, numericality: { greater_than: 0 }
+  validates :idempotency_key, length: { maximum: 255 }, allow_nil: true
   validate :repayment_matches_amount, if: :transfer_type_repayment?
   # A repayment pays back an expense, so it isn't revenue to charge a fee on.
   validates :should_charge_fee, absence: { message: "can't be charged on a repayment" }, if: :transfer_type_repayment?, on: :create

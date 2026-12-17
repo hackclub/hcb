@@ -27,7 +27,8 @@ module DisbursementService
       payment_category_slug: nil,
       category_assignment_strategy: "manual",
       transfer_type: nil,
-      repaid_ledger_item_id: nil
+      repaid_ledger_item_id: nil,
+      idempotency_key: nil
     )
       @source_event_id = source_event_id
       @source_event = Event.find(@source_event_id)
@@ -49,7 +50,13 @@ module DisbursementService
       @category_assignment_strategy = category_assignment_strategy
       @transfer_type = transfer_type
       @repaid_ledger_item = Ledger::Item.find(repaid_ledger_item_id) if repaid_ledger_item_id
+      @idempotency_key = idempotency_key.presence
+      @replayed = false
     end
+
+    # True if `run` returned an existing disbursement matching the idempotency key
+    # instead of creating one.
+    def replayed? = @replayed
 
     def run
       raise ArgumentError, "amount is required" unless @amount
@@ -58,6 +65,11 @@ module DisbursementService
       validate_transfer_type!
 
       @source_event.with_lock do
+        if (existing = idempotent_replay)
+          @replayed = true
+          next existing
+        end
+
         if @source_subledger_id.present?
           raise UserError, "You don't have enough money to make this disbursement." unless Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents || requested_by_admin?
         else
@@ -115,18 +127,53 @@ module DisbursementService
     def attrs
       {
         source_event_id: source_event.id,
+        requested_by:,
+        source_transaction_category:,
+        destination_transaction_category:,
+        idempotency_key: @idempotency_key,
+        **idempotent_attrs
+      }
+    end
+
+    # Keys are namespaced per source event and requester, so one organizer's key
+    # can never replay (or collide with) another's.
+    def idempotency_scope
+      { source_event_id: source_event.id, requested_by_id: @requested_by_id }
+    end
+
+    # The request-shaped attributes a replay is compared against. Kept to cheap
+    # values so the replay path does no lookups or writes inside the lock.
+    def idempotent_attrs
+      {
         event_id: destination_event.id,
         destination_subledger_id: @destination_subledger_id,
         source_subledger_id: @source_subledger_id,
         scheduled_on: @scheduled_on,
         name: @name,
         amount: amount_cents,
-        requested_by:,
         should_charge_fee: @should_charge_fee,
-        transfer_type: @transfer_type,
-        source_transaction_category:,
-        destination_transaction_category:
+        transfer_type: @transfer_type
       }
+    end
+
+    MISMATCH_LABELS = { event_id: "destination" }.freeze
+
+    # Must run before the balance check: a replay must succeed even if the
+    # source event can no longer afford the original transfer.
+    def idempotent_replay
+      return if @idempotency_key.blank?
+
+      existing = Disbursement.find_by(**idempotency_scope, idempotency_key: @idempotency_key)
+      return unless existing
+
+      requested = Disbursement.new(idempotent_attrs)
+      mismatched = idempotent_attrs.keys.reject { |attr| existing[attr] == requested[attr] }
+      if mismatched.any?
+        labels = mismatched.map { |attr| MISMATCH_LABELS.fetch(attr, attr) }
+        raise Errors::IdempotencyKeyMismatch, "Idempotency-Key was already used with different parameters (#{labels.join(', ')})"
+      end
+
+      existing
     end
 
     def requested_by

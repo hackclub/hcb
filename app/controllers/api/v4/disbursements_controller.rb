@@ -14,7 +14,7 @@ module Api
 
         authorize! @disbursement
 
-        @disbursement = DisbursementService::Create.new(
+        service = DisbursementService::Create.new(
           source_event_id: @source_event.id,
           destination_event_id: @destination_event.id,
           name: params[:name],
@@ -23,9 +23,12 @@ module Api
           fronted: Disbursement.frontable?(source_event: @source_event, destination_event: @destination_event, requested_by: current_user),
           # The API only makes internal transfers for now.
           transfer_type: "transfer",
-          category_assignment_strategy: "automatic"
-        ).run
+          category_assignment_strategy: "automatic",
+          idempotency_key:
+        )
+        @disbursement = service.run
 
+        idempotent_replay! if service.replayed?
         render :show, status: :created, location: api_v4_transaction_path(@disbursement)
       end
 
