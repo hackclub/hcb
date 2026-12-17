@@ -64,6 +64,11 @@ class EventPolicy < ApplicationPolicy
 
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
+  # The team page: the mailto link to every member, and searching members by email.
+  alias_rule :view_member_emails?, :search_by_email?, to: :auditor_or_reader?
+  # The org's contact email, often a person's address. A person's own
+  # information, so its own rule.
+  def view_contact_email? = staff?(:read)
   # A person's own information, so its own rule.
   # Filtering the team by members' ages.
   def filter_active_teenagers? = staff?(:read)
