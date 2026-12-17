@@ -71,30 +71,33 @@ RSpec.describe UserPolicy, :account_matrix, type: :policy do
                enable_feature? disable_feature? logout_session? logout_all?]
   owner_only = %i[generate_backup_codes? activate_backup_codes?]
   admin_only = %i[impersonate? suppress_card_locking? clear_card_locking_suppression?]
+  # A person's own information shown to staff: the admin menu on a mention,
+  # and someone else's Wrapped (asked with User).
+  own_information = %i[view_admin_menu? view_anyones_wrapped?]
 
-  rules = pages + admin_page + details + changes + owner_only + admin_only
+  rules = pages + admin_page + details + changes + owner_only + admin_only + own_information
 
   someone_else = ->(_event, _user) { create(:user) }
   themselves = ->(_event, user) { user }
 
   allowed_rules "someone else's account", record: someone_else, rules:,
-                                          table: { pages + admin_page + details => m::AUDITORS, changes + admin_only => m::ADMINS }
+                                          table: { pages + admin_page + details + own_information => m::AUDITORS, changes + admin_only => m::ADMINS }
   allowed_rules "someone else's account", record: someone_else, rules:, surface: :v4, table: {}
   allowed_rules "someone else's account, admin:read token", record: someone_else, rules:, surface: :v4, personas: m::WITH_ADMIN_TOKEN,
-                                                            v4_scopes: "read write admin:read", table: { pages + admin_page + details => m::V4_AUDITORS }
+                                                            v4_scopes: "read write admin:read", table: { pages + admin_page + details + own_information => m::V4_AUDITORS }
   allowed_rules "someone else's account, admin:write token", record: someone_else, rules:, surface: :v4, personas: m::WITH_ADMIN_TOKEN,
                                                              v4_scopes: "read write admin:write", table: { changes + admin_only => m::V4_ADMINS }
 
   # An admin who is pretending not to be one still gets their own admin
   # settings, to switch it back off.
   own_admin_page = %i[auditor admin admin_pretending]
-  own_on_the_web = { pages + changes + owner_only => m::SIGNED_IN, admin_page => own_admin_page, details => m::AUDITORS, admin_only => m::ADMINS }
+  own_on_the_web = { pages + changes + owner_only => m::SIGNED_IN, admin_page => own_admin_page, details + own_information => m::AUDITORS, admin_only => m::ADMINS }
   allowed_rules "their own account", record: themselves, rules:, personas: m::SIGNED_IN, table: own_on_the_web
   allowed_rules "their own account", record: themselves, rules:, personas: m::SIGNED_IN, surface: :v4,
                                      table: { pages + changes + owner_only => m::SIGNED_IN }
   allowed_rules "their own account, admin:read token", record: themselves, rules:, personas: m::WITH_ADMIN_TOKEN, surface: :v4,
                                                        v4_scopes: "read write admin:read",
-                                                       table: { pages + changes + owner_only => m::WITH_ADMIN_TOKEN, admin_page + details => m::V4_AUDITORS }
+                                                       table: { pages + changes + owner_only => m::WITH_ADMIN_TOKEN, admin_page + details + own_information => m::V4_AUDITORS }
   allowed_rules "their own account, admin:write token", record: themselves, rules:, personas: m::WITH_ADMIN_TOKEN, surface: :v4,
                                                         v4_scopes: "read write admin:write",
                                                         table: { pages + changes + owner_only => m::WITH_ADMIN_TOKEN, admin_only => m::V4_ADMINS }
