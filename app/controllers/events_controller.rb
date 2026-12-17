@@ -980,6 +980,7 @@ class EventsController < ApplicationController
     @reports = @reports.where("reimbursement_reports.created_at <= ?", params[:created_before]) if params[:created_before].present?
     @reports = @reports.where("reimbursement_reports.created_at >= ?", params[:created_after]) if params[:created_after].present?
     @reports = @reports.includes(:event, :payout_holding, user: { profile_picture_attachment: :blob }).order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
+    @amounts = Reimbursement::Report.amount_cents_by_id(@reports)
 
     @filter_options = [
       { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },

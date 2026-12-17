@@ -149,7 +149,8 @@ class MyController < ApplicationController
     @section = params[:section].to_sym
     @reports = reimbursement_sections.fetch(@section)
                                      .order(created_at: :desc)
-                                     .includes(:user, :event, :payout_holding)
+                                     .includes(:event, :payout_holding, user: { profile_picture_attachment: :blob })
+    @amounts = Reimbursement::Report.amount_cents_by_id(@reports)
   end
 
   def reimbursements_icon
