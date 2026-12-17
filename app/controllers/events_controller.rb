@@ -732,7 +732,7 @@ class EventsController < ApplicationController
   # Loaded into a turbo frame on `donation_overview`, so it can paginate
   # independently of the recurring donations above it.
   def donations
-    authorize @event
+    authorize! @event
 
     unless turbo_frame_request?
       redirect_to event_donation_overview_path(@event, request.query_parameters)
@@ -745,7 +745,7 @@ class EventsController < ApplicationController
   # Loaded into a turbo frame on `donation_overview`, so it can paginate
   # independently of the past donations below it.
   def recurring_donations
-    authorize @event
+    authorize! @event
 
     unless turbo_frame_request?
       # Not forwarding the query: on the overview, `page` and `per` belong to
