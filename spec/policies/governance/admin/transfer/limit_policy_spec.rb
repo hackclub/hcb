@@ -2,11 +2,11 @@
 
 require "rails_helper"
 
-RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
+RSpec.describe Authz::Governance::Admin::Transfer::LimitPolicy, type: :policy do
   describe "#update?" do
     let(:limit) { create(:governance_admin_transfer_limit) }
 
-    subject { described_class.new(user, limit).update? }
+    subject { described_class.new(limit, user: user).apply(:update?) }
 
     after { Current.reset }
 

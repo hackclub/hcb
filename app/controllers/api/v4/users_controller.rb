@@ -3,7 +3,7 @@
 module Api
   module V4
     class UsersController < ApplicationController
-      skip_after_action :verify_authorized, only: [:available_icons, :revoke]
+      skip_verify_authorized only: [:available_icons, :revoke]
       before_action -> { require_admin_scope!(:read) }, only: [:show, :by_email]
 
       def me

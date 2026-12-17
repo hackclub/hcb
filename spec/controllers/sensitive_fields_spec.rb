@@ -19,8 +19,6 @@ RSpec.describe SensitiveFields, type: :controller do
         render inline: "<%= @transfer.routing_number %>"
       when "checked"
         render inline: "<% if allowed_to?(:view_account_routing_numbers?, @transfer) %><%= @transfer.routing_number %><% end %>"
-      when "checked_through_pundit"
-        render inline: "<% if policy(@transfer).view_account_routing_numbers? %><%= @transfer.routing_number %><% end %>"
       when "ignores_answer"
         render inline: "<% allowed_to?(:view_account_routing_numbers?, @transfer) %><%= @transfer.routing_number %>"
       when "checked_in_controller"
@@ -58,15 +56,6 @@ RSpec.describe SensitiveFields, type: :controller do
     create_session(manager, verified: true)
 
     get :index, params: { transfer_id: transfer.id, view: "checked" }
-
-    expect(response.body).to eq(transfer.routing_number)
-  end
-
-  # Remove with Pundit.
-  it "counts the rule asked through a Pundit facade" do
-    create_session(manager, verified: true)
-
-    get :index, params: { transfer_id: transfer.id, view: "checked_through_pundit" }
 
     expect(response.body).to eq(transfer.routing_number)
   end

@@ -2,11 +2,17 @@
 
 require "rails_helper"
 
-# permitted_attributes isn't a rule, so the equivalence spec doesn't ask it.
 RSpec.describe Authz::SponsorPolicy, type: :policy do
   describe "#permitted_attributes" do
     # Only staff may move a contact to another org (event_id). In v4 that
     # needs admin:write, and "pretend not to be admin" is ignored.
+    surfaces = {
+      web: nil,
+      v4: "read write",
+      v4_admin: "read write admin:read admin:write",
+      v4_admin_read: "read write admin:read",
+      v4_admin_write: "read write admin:write",
+    }
     staff_on = {
       admin: %i[web v4_admin v4_admin_write],
       admin_pretending: %i[v4_admin v4_admin_write],
@@ -16,13 +22,11 @@ RSpec.describe Authz::SponsorPolicy, type: :policy do
       it "permits event_id for #{persona.to_s.tr("_", " ")} only where they act as staff", :aggregate_failures do
         user = authz_user(persona, authz_org)
 
-        AuthzEquivalence::SURFACES.each do |surface, scopes|
-          context = scopes ? authz_v4_context(user, scopes:) : user
-          attrs = described_class.new(Sponsor, **Authz.context_from_pundit(context)).permitted_attributes
+        surfaces.each do |surface, scopes|
+          api = authz_v4_api(user, scopes:) if scopes
+          attrs = described_class.new(Sponsor, user:, api:).permitted_attributes
 
           expect(attrs.include?(:event_id)).to eq(staff_on.fetch(persona, []).include?(surface)), "#{persona} on #{surface}: #{attrs.inspect}"
-          # Goes when PunditLegacy::SponsorPolicy does.
-          expect(attrs).to eq(PunditLegacy::SponsorPolicy.new(context, Sponsor).permitted_attributes)
         end
       end
     end

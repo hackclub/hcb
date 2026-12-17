@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe WirePolicy, type: :policy do
+RSpec.describe Authz::WirePolicy, type: :policy do
   before do
     stub_request(:get, /api\.column\.com\/institutions\/.*/)
       .to_return(status: 200, body: '{"country_code": "DE"}', headers: { "Content-Type" => "application/json" })
@@ -17,11 +17,11 @@ RSpec.describe WirePolicy, type: :policy do
       let(:wire) { create(:wire, :pending, event: event, user: admin) }
 
       it "allows admin to edit" do
-        expect(described_class.new(admin, wire).edit?).to eq(true)
+        expect(described_class.new(wire, user: admin).apply(:edit?)).to eq(true)
       end
 
       it "does not allow non-admin to edit" do
-        expect(described_class.new(non_admin, wire).edit?).to eq(false)
+        expect(described_class.new(wire, user: non_admin).apply(:edit?)).to eq(false)
       end
     end
 
@@ -29,7 +29,7 @@ RSpec.describe WirePolicy, type: :policy do
       let(:wire) { create(:wire, :approved, event: event, user: admin) }
 
       it "does not allow admin to edit" do
-        expect(described_class.new(admin, wire).edit?).to eq(false)
+        expect(described_class.new(wire, user: admin).apply(:edit?)).to eq(false)
       end
     end
 
@@ -37,7 +37,7 @@ RSpec.describe WirePolicy, type: :policy do
       let(:wire) { create(:wire, :deposited, event: event, user: admin) }
 
       it "does not allow admin to edit" do
-        expect(described_class.new(admin, wire).edit?).to eq(false)
+        expect(described_class.new(wire, user: admin).apply(:edit?)).to eq(false)
       end
     end
   end
@@ -47,11 +47,11 @@ RSpec.describe WirePolicy, type: :policy do
       let(:wire) { create(:wire, :pending, event: event, user: admin) }
 
       it "allows admin to update" do
-        expect(described_class.new(admin, wire).update?).to eq(true)
+        expect(described_class.new(wire, user: admin).apply(:update?)).to eq(true)
       end
 
       it "does not allow non-admin to update" do
-        expect(described_class.new(non_admin, wire).update?).to eq(false)
+        expect(described_class.new(wire, user: non_admin).apply(:update?)).to eq(false)
       end
     end
 
@@ -59,7 +59,7 @@ RSpec.describe WirePolicy, type: :policy do
       let(:wire) { create(:wire, :approved, event: event, user: admin) }
 
       it "does not allow admin to update" do
-        expect(described_class.new(admin, wire).update?).to eq(false)
+        expect(described_class.new(wire, user: admin).apply(:update?)).to eq(false)
       end
     end
 
@@ -67,7 +67,7 @@ RSpec.describe WirePolicy, type: :policy do
       let(:wire) { create(:wire, :deposited, event: event, user: admin) }
 
       it "does not allow admin to update" do
-        expect(described_class.new(admin, wire).update?).to eq(false)
+        expect(described_class.new(wire, user: admin).apply(:update?)).to eq(false)
       end
     end
   end

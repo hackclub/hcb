@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Donation::TierPolicy, type: :policy do
+RSpec.describe Authz::Donation::TierPolicy, type: :policy do
   # The rules are the org's update?, whoever asks and wherever.
   context "on the org" do
     rule_matrix :update?,

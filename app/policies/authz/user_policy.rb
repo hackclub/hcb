@@ -8,7 +8,7 @@ class Authz::UserPolicy < Authz::ApplicationPolicy
              :edit_notifications?, :edit_integrations?, to: :edit?
 
   # In v4 the pretend override also needs the token's admin read scope.
-  def edit_admin? = staff?(:read) || (own_account? && pundit_user.admin_override_pretend?)
+  def edit_admin? = staff?(:read) || (own_account? && scoped_user.admin_override_pretend?)
   alias_rule :toggle_pretend_is_not_admin?, to: :edit_admin?
 
   def update? = staff?(:write) || own_account?

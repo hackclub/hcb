@@ -83,12 +83,12 @@ module Authz
 
     def membership_event = record.event
 
-    # The user as Pundit saw it, for model methods that check staff themselves
-    # (Event#visible_subevents asks auditor?). In v4 that's an ApiAdminContext,
-    # whose staff checks need the token's admin scopes.
+    # The user for model methods that check staff themselves (Event#visible_subevents
+    # asks auditor?). In v4 that's an ApiAdminContext, whose staff checks need the
+    # token's admin scopes.
     #
     # FOR NOW, like the no-org guard: goes when those methods take staff? instead.
-    def pundit_user = user && api ? ::ApiAdminContext.new(user, api.token, resource: api.resource) : user
+    def scoped_user = user && api ? ::ApiAdminContext.new(user, api.token, resource: api.resource) : user
 
   end
 end

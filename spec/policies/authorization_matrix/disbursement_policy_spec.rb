@@ -5,7 +5,7 @@ require "rails_helper"
 # Transfers between orgs need a role on both sides. Personas hold their role on
 # one org; the other side is an org they manage, so only the org under test
 # can refuse.
-RSpec.describe DisbursementPolicy, type: :policy do
+RSpec.describe Authz::DisbursementPolicy, type: :policy do
   signed_in = AuthorizationMatrix::PERSONAS - %i[signed_out]
   into_org = ->(event, user) { build(:disbursement, source_event: authz_managed_org(user), event:) }
   managers = %i[manager parent_manager]

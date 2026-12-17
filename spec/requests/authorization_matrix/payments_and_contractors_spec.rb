@@ -3,9 +3,9 @@
 require "rails_helper"
 
 # Who can open the payments, contractors and payroll pages today, and the
-# rule and record each one asks about, so moving PayeePolicy, PaymentPolicy,
-# Payroll::PositionPolicy, Payroll::InvoicePolicy, EmployeePolicy and
-# Employee::PaymentPolicy to Authz can't change it unnoticed.
+# rule and record each one asks about, so moving Authz::PayeePolicy, Authz::PaymentPolicy,
+# Authz::Payroll::PositionPolicy, Authz::Payroll::InvoicePolicy, Authz::EmployeePolicy and
+# Authz::Employee::PaymentPolicy to Authz can't change it unnoticed.
 RSpec.describe "Authorization matrix: payments, contractors and payroll", type: :request do
   org_members = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   managers = %i[manager parent_manager admin]

@@ -78,14 +78,6 @@ RSpec.describe "Authorization matrix helpers", type: :request do
       expect(authz_checked?(checks, :no_such_rule?, event)).to be(false)
       expect(authz_checked?(checks, :show?, create(:event))).to be(false)
     end
-
-    it "finds a rule Pundit checked" do
-      event = create(:event)
-      checks = authz_checks { Pundit.authorize(create(:user, :make_admin), event, :show?) }
-
-      expect(authz_checked?(checks, :show?, event)).to be(true)
-      expect(authz_checked?(checks, :update?, event)).to be(false)
-    end
   end
 
   describe "GET /api/v4/organizations/:id with an admin:read token" do

@@ -93,7 +93,7 @@ RSpec.describe "Authz policies in controllers" do
       expect(response.parsed_body).to eq([false, true])
     end
 
-    it "asks the rule again after the record changes, as Pundit does" do
+    it "asks the rule again after the record changes" do
       get :changed_record, params: { id: create(:event).id }
 
       expect(response.parsed_body).to eq([true, false])

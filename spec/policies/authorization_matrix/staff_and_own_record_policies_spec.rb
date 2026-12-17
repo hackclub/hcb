@@ -3,8 +3,7 @@
 require "rails_helper"
 
 # Who passes the rules of the staff-only and own-record policies, on the web
-# and in v4. The equivalence specs compare these policies with their
-# PunditLegacy copies; these tables stay once those copies are deleted.
+# and in v4.
 #
 # None of these policies is reached from v4 or MCP today. The v4 columns pin
 # what a token would get if one ever were: admin and auditor powers need the
@@ -46,19 +45,19 @@ module StaffAndOwnRecordMatrix
   end
 end
 
-RSpec.describe ApiTokenPolicy, type: :policy do
+RSpec.describe Authz::ApiTokenPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   staff_rule_matrix :make_eternal?, :write, record: ->(_event) { ApiToken.new }
 end
 
-RSpec.describe CheckPolicy, type: :policy do
+RSpec.describe Authz::CheckPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   staff_rule_matrix :show?, :read, record: ->(_event) { Check.new }
 end
 
-RSpec.describe ContractPolicy, type: :policy do
+RSpec.describe Authz::ContractPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   contract = ->(_event) { Contract.new }
@@ -67,7 +66,7 @@ RSpec.describe ContractPolicy, type: :policy do
   alias_matrix :new?, :write, record: contract
 end
 
-RSpec.describe EventTagPolicy, type: :policy do
+RSpec.describe Authz::EventTagPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   tag = ->(_event) { EventTag.new }
@@ -76,7 +75,7 @@ RSpec.describe EventTagPolicy, type: :policy do
   alias_matrix :new?, :write, record: tag
 end
 
-RSpec.describe FeePolicy, type: :policy do
+RSpec.describe Authz::FeePolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   fee = ->(event) { event.fees.build }
@@ -85,7 +84,7 @@ RSpec.describe FeePolicy, type: :policy do
   alias_matrix :new?, :write, record: fee
 end
 
-RSpec.describe GSuite::RevocationPolicy, type: :policy do
+RSpec.describe Authz::GSuite::RevocationPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   revocation = ->(_event) { GSuite::Revocation.new }
@@ -94,7 +93,7 @@ RSpec.describe GSuite::RevocationPolicy, type: :policy do
   alias_matrix :new?, :write, record: revocation
 end
 
-RSpec.describe StripeCard::PersonalizationDesignPolicy, type: :policy do
+RSpec.describe Authz::StripeCard::PersonalizationDesignPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   design = ->(_event) { StripeCard::PersonalizationDesign.new }
@@ -103,7 +102,7 @@ RSpec.describe StripeCard::PersonalizationDesignPolicy, type: :policy do
   %i[make_common? make_unlisted?].each { |rule| staff_rule_matrix rule, :write, record: design }
 end
 
-RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
+RSpec.describe Authz::Governance::Admin::Transfer::LimitPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   limit = ->(_event) { Governance::Admin::Transfer::Limit.new }
@@ -130,33 +129,33 @@ RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
     let(:record) { Governance::Admin::Transfer::Limit.new }
 
     it "allows a superadmin, and edit? follows" do
-      expect(described_class.new(superadmin, record).update?).to be(true)
-      expect(described_class.new(superadmin, record).edit?).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:edit?)).to be(true)
     end
 
     it "allows a superadmin pretending not to be an admin" do
       superadmin.update!(pretend_is_not_admin: true)
 
-      expect(described_class.new(superadmin, record).update?).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(true)
     end
 
     it "denies an admin impersonating a superadmin, and edit? follows" do
       Current.session = create(:user_session, user: superadmin, impersonated_by: create(:user, :make_admin))
 
-      expect(described_class.new(superadmin, record).update?).to be(false)
-      expect(described_class.new(superadmin, record).edit?).to be(false)
+      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(false)
+      expect(described_class.new(record, user: superadmin).apply(:edit?)).to be(false)
     end
 
     it "lets a superadmin read the history, but not while pretending" do
-      expect(described_class.new(superadmin, record).history?).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:history?)).to be(true)
 
       superadmin.update!(pretend_is_not_admin: true)
-      expect(described_class.new(superadmin, record).history?).to be(false)
+      expect(described_class.new(record, user: superadmin).apply(:history?)).to be(false)
     end
   end
 end
 
-RSpec.describe CanonicalTransactionPolicy, type: :policy do
+RSpec.describe Authz::CanonicalTransactionPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   # Reloaded: creating the transaction caches its `event` as nil, before the
@@ -199,15 +198,15 @@ RSpec.describe CanonicalTransactionPolicy, type: :policy do
     event = authz_org
     position = authz_accept(create(:organizer_position, event:, role: :manager))
     record = instance_exec(event, &on_org)
-    expect(described_class.new(position.user, record).show?).to be(true)
+    expect(described_class.new(record, user: position.user).apply(:show?)).to be(true)
 
     position.destroy!
 
-    expect(described_class.new(position.user, record.reload).show?).to be_falsey
+    expect(described_class.new(record.reload, user: position.user).apply(:show?)).to be_falsey
   end
 end
 
-RSpec.describe CanonicalPendingTransactionPolicy, type: :policy do
+RSpec.describe Authz::CanonicalPendingTransactionPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   on_org = ->(event) { create(:canonical_pending_event_mapping, event:).canonical_pending_transaction }
@@ -232,15 +231,15 @@ RSpec.describe CanonicalPendingTransactionPolicy, type: :policy do
     event = authz_org
     position = authz_accept(create(:organizer_position, event:, role: :manager))
     record = instance_exec(event, &on_org)
-    expect(described_class.new(position.user, record).show?).to be(true)
+    expect(described_class.new(record, user: position.user).apply(:show?)).to be(true)
 
     position.destroy!
 
-    expect(described_class.new(position.user, record.reload).show?).to be_falsey
+    expect(described_class.new(record.reload, user: position.user).apply(:show?)).to be_falsey
   end
 end
 
-RSpec.describe MailboxAddressPolicy, type: :policy do
+RSpec.describe Authz::MailboxAddressPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   own = ->(_event, user) { MailboxAddress.new(user:) }
@@ -269,7 +268,7 @@ RSpec.describe MailboxAddressPolicy, type: :policy do
   end
 end
 
-RSpec.describe TourPolicy, type: :policy do
+RSpec.describe Authz::TourPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   own = ->(_event, user) { Tour.new(tourable: OrganizerPosition.new(user:)) }
@@ -288,7 +287,7 @@ RSpec.describe TourPolicy, type: :policy do
   end
 end
 
-RSpec.describe SuggestedPairingPolicy, type: :policy do
+RSpec.describe Authz::SuggestedPairingPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   pairing = ->(owner, receiptable = nil) { SuggestedPairing.new(receipt: Receipt.new(user: owner, receiptable:)) }
@@ -313,7 +312,7 @@ RSpec.describe SuggestedPairingPolicy, type: :policy do
   end
 end
 
-RSpec.describe WebauthnCredentialPolicy, type: :policy do
+RSpec.describe Authz::WebauthnCredentialPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   own = ->(_event, user) { WebauthnCredential.new(user:) }
@@ -338,6 +337,6 @@ RSpec.describe WebauthnCredentialPolicy, type: :policy do
   end
 
   it "refuses a signed-out visitor on a key that has an owner" do
-    expect(described_class.new(nil, WebauthnCredential.new(user: create(:user))).destroy?).to be_falsey
+    expect(described_class.new(WebauthnCredential.new(user: create(:user)), user: nil).apply(:destroy?)).to be_falsey
   end
 end

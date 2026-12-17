@@ -4,7 +4,7 @@ class HcbCodesController < ApplicationController
   include TagsHelper
 
   skip_before_action :signed_in_user, only: [:attach_receipt, :receipt_status, :show]
-  skip_after_action :verify_authorized, only: [:receipt_status]
+  skip_verify_authorized only: [:receipt_status]
 
   def show
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])

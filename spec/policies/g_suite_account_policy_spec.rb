@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe GSuiteAccountPolicy, type: :policy do
+RSpec.describe Authz::GSuiteAccountPolicy, type: :policy do
   # unmanage? is behind a per-user feature flag. The equivalence spec only
   # asks with the flag on, so these pin both states.
   describe "#unmanage?" do

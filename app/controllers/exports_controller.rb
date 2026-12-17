@@ -4,7 +4,7 @@ class ExportsController < ApplicationController
   include SetEvent
   before_action :set_event, only: [:transactions, :reimbursements]
   skip_before_action :signed_in_user
-  skip_after_action :verify_authorized, only: :collect_email
+  skip_verify_authorized only: :collect_email
 
   def transactions
     authorize! @event, to: :show?

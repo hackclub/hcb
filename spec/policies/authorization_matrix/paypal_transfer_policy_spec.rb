@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Who may do what with a PayPal transfer.
-RSpec.describe PaypalTransferPolicy, type: :policy do
+RSpec.describe Authz::PaypalTransferPolicy, type: :policy do
   transfer = ->(event) { PaypalTransfer.new(event:) }
   managers = %i[manager parent_manager]
 
