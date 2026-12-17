@@ -12,7 +12,7 @@
           data-action="click->tabs#select"
           class="step-tab">
           <div class="step-tab__number">1</div>
-          <span>Sponsor details</span>
+          <span>Contact details</span>
         </div>
         <button
           disabled
@@ -39,7 +39,7 @@
             class="max-w-full"
             <% if @event.sponsors.empty? %> disabled hidden<% end %>>
             <option value="default" <% unless invalid_submission %> selected<% end %> disabled>Select…</option>
-            <option value="" <% if invalid_submission && sponsor.id.blank? %> selected<% end %>>+⠀New sponsor…</option>
+            <option value="" <% if invalid_submission && sponsor.id.blank? %> selected<% end %>>+⠀New contact…</option>
             <% @event.sponsors.select(:id, :name, :contact_email, :address_line1, :address_line2, :address_city, :address_state, :address_postal_code, :address_country).each do |option_sponsor| %>
               <option value="<%= option_sponsor.id %>" data-json="<%= option_sponsor.to_json %>" <% if invalid_submission && sponsor.id == option_sponsor.id %> selected<% end %>><%= option_sponsor.name %></option>
             <% end %>
@@ -58,10 +58,6 @@
           </summary>
           <%= form.fields_for :sponsor_attributes, sponsor do |form| %>
             <div data-invoice-form-target="sponsorForm">
-              <p id="sponsor-warning" class="flex items-center info leading-[1.25]" hidden>
-                <%= inline_icon "important", size: 32, class: "mr1" %>
-                You're currently updating a previous sponsor. This will also update all past invoices to them.
-              </p>
               <%= form.hidden_field :id %>
               <div class="field mt2">
                 <%= form.label :name, "Name" %>
@@ -153,7 +149,7 @@
           <%= form.label :due_date %>
           <%= form.date_field :due_date, min: 3.days.from_now, value: invoice.due_date || 30.days.from_now, class: "!max-w-full" %>
         </div>
-        <div class="actions tooltipped tooltipped--n inline-block" aria-label="Your invoice will immediately be emailed to the sponsor">
+        <div class="actions tooltipped tooltipped--n inline-block" aria-label="Your invoice will immediately be emailed to the contact">
           <%= form.submit "Send invoice now", disabled: !organizer_signed_in? %>
         </div>
       </div>

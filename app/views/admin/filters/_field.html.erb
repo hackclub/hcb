@@ -1,0 +1,18 @@
+<%# Layout partial: wraps an arbitrary control in an eyebrow-labelled field.
+    Pass `label_for:` (the control's id) to point a `<label for>` at the control
+    from a `<div>` instead of wrapping it in the `<label>`: a wrapping label
+    forwards every click inside it to its first input, which breaks controls
+    like the date-range picker's calendar. %>
+<%# locals: (label:, label_for: nil) %>
+<% eyebrow_class = "eyebrow m-0 block leading-none whitespace-nowrap overflow-hidden text-ellipsis" %>
+<% if label_for %>
+  <div class="flex flex-col gap-1 min-w-0">
+    <%= label_tag label_for, label, class: eyebrow_class %>
+    <%= yield %>
+  </div>
+<% else %>
+  <label class="flex flex-col gap-1 min-w-0 text-inherit">
+    <span class="<%= eyebrow_class %>"><%= label %></span>
+    <%= yield %>
+  </label>
+<% end %>

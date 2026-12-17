@@ -27,7 +27,7 @@
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/invoices" target="_blank" class="underline">how we do invoices on HQ!</a></span>
     <% end %>
 
-    <% if policy(@event.employees.build).new? %>
+    <% if allowed_to?(:new?, @event.employees.build) %>
       <%= link_to "#", class: "btn bg-success", data: { modal: "invite" } do %>
         <%= inline_icon "plus" %>
         Invite a contractor
@@ -38,7 +38,7 @@
 <% else %>
 <h1 class="heading flex mb-0 border-0">
   <span class="flex-grow">Contractors</span>
-  <% if policy(@event.employees.build).new? %>
+  <% if allowed_to?(:new?, @event.employees.build) %>
     <%= link_to "#", class: "btn bg-success", data: { modal: "invite" } do %>
       <%= inline_icon "plus" %>
       Invite a contractor

@@ -1,3 +1,4 @@
+<% grouped_reactions = comment.reactions_by_emoji %>
 <div class="flex gap-1" id="reactions_<%= comment.id %>">
   <div data-controller="menu" data-menu-placement-value="top-start">
     <button class="reactions-btn" data-action="menu#toggle" data-menu-target="toggle">
@@ -6,7 +7,7 @@
     <div class="menu__content menu__content--2 rounded-full" data-menu-target="content" style="width: auto;">
       <%
         Comment::Reaction::EMOJIS.each do |emoji|
-        has_reacted = comment.reactions.any? { |r| r.emoji == emoji && r.reactor == current_user }
+        has_reacted = grouped_reactions[emoji]&.any? { |r| r.reactor_id == current_user&.id }
       %>
         <%= form_with(url: reaction_path(id: comment.id), method: :patch, class: "inline-flex", data: { turbo: true, controller: "form" }) do |form| %>
           <%= form.hidden_field :emoji, value: emoji %>
@@ -19,13 +20,13 @@
   </div>
 
   <%
-    comment.reactions_by_emoji.each do |emoji, reactions|
-    has_reacted = reactions.any? { |u| u.reactor == current_user }
+    grouped_reactions.each do |emoji, reactions|
+    has_reacted = reactions.any? { |u| u.reactor_id == current_user&.id }
   %>
     <%= form_with(url: reaction_path(id: comment.id), method: :patch, class: "inline-flex", data: { turbo: true }) do |form| %>
       <%= form.hidden_field :comment_id, value: comment.id %>
       <%= form.hidden_field :emoji, value: emoji %>
-      <button class="reactions-btn tooltipped tooltipped--n <%= "reactions-btn--reacted" if has_reacted %>" aria-label="<%= comment.reacted_by(emoji) %>">
+      <button class="reactions-btn tooltipped tooltipped--n <%= "reactions-btn--reacted" if has_reacted %>" aria-label="<%= comment.reacted_by(emoji, grouped_reactions) %>">
         <%= emoji %><span class="ml1"><%= reactions.length %></span>
       </button>
     <% end %>

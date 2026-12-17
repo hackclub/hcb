@@ -115,7 +115,7 @@
       <% end %>
     <% end %>
     <div class="tooltipped tooltipped--e inline-block" aria-label="This will start your reimbursement report.">
-      <%= form.submit "Start report", class: "mt2", disabled: @event && !policy(@event.reimbursement_reports.build).create? %>
+      <%= form.submit "Start report", class: "mt2", disabled: @event && !allowed_to?(:create?, @event.reimbursement_reports.build) %>
     </div>
   <% end %>
 <% end %>

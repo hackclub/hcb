@@ -1,32 +1,12 @@
 # frozen_string_literal: true
 
 class RecurringDonationPolicy < ApplicationPolicy
-  def create?
-    record.event.donation_page_available?
-  end
+  def create? = record.event.donation_page_available?
 
-  def pay?
-    true
-  end
+  def show? = true
+  alias_rule :pay?, :finished?, to: :show?
 
-  def finished?
-    true
-  end
-
-  def show?
-    true
-  end
-
-  def edit?
-    !record.canceled?
-  end
-
-  def update?
-    !record.canceled?
-  end
-
-  def cancel?
-    !record.canceled?
-  end
+  def update? = !record.canceled?
+  alias_rule :cancel?, to: :update?
 
 end
