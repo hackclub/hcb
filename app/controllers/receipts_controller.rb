@@ -70,6 +70,11 @@ class ReceiptsController < ApplicationController
     end
   end
 
+  def reimbursement_form
+    @receipt = current_user.receipts.in_receipt_bin.find(params[:id])
+    authorize! @receipt, to: :link?
+  end
+
   def link_modal
     authorize! @receiptable, with: ReceiptablePolicy
 

@@ -174,5 +174,5 @@
 <% end %>
 
 <% if defined?(show_reimbursements_button) && receipt.receiptable_id == nil && current_user %>
-  <%= render partial: "reimbursement/reports/create_form", locals: { receipt: } %>
+  <%= render "admin/lazy_frame_modal", id: "create_#{receipt.id}", frame_id: "create_report_#{receipt.id}", src: reimbursement_form_receipt_path(receipt), title: "Get reimbursed" %>
 <% end %>
