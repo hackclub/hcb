@@ -16,5 +16,5 @@ Rails.application.config.filter_parameters += [
   # given to upload_receipt_from_url (which often work without signing in),
   # and the base64 files clients sent before upload_receipt switched to
   # upload URLs (McpService::ReceiptUpload), in case one still does.
-  /\Afile_url\z/, /\Afile_base64\z/
+  /\Afile_url\z/, /\Afile_base64\z/, /\Adownload_url\z/
 ]

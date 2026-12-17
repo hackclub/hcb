@@ -12,8 +12,4 @@ class OrganizerPositionInvitePolicy < ApplicationPolicy
   def change_position_role? = admin_or_manager? && !record.signee?
   def send_contract? = staff?(:write)
 
-  private
-
-  def admin_or_manager? = staff?(:write) || manager?
-
 end

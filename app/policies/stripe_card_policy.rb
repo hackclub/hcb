@@ -31,10 +31,6 @@ class StripeCardPolicy < ApplicationPolicy
 
   private
 
-  # Admins outside the org check: a card on a deleted org has no org, so
-  # manager? is false for everyone.
-  def admin_or_manager? = staff?(:write) || manager?
-
   def member_and_cardholder? = member? && cardholder?
   def cardholder? = record.user == user
   def grantee? = cardholder? && record.card_grant.present?

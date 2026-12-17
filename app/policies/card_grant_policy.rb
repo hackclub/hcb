@@ -28,10 +28,6 @@ class CardGrantPolicy < ApplicationPolicy
 
   private
 
-  # Admins outside the org check: a grant on a deleted org has no org, so
-  # manager? is false for everyone.
-  def admin_or_manager? = staff?(:write) || manager?
-
   # Nil when authorizing a grant built for the #new page.
   def sender_admin_or_manager?
     return true if record.sent_by.nil?
