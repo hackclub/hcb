@@ -38,7 +38,7 @@ module Reimbursement
     # Backs the "Create a new report" organization picker on each expense's
     # "Move expense" form: the organizations the user can start a report in.
     def move_event_search
-      skip_authorization # only lists the user's own organizations
+      skip_verify_authorized! # only lists the user's own organizations
 
       q = params[:q].to_s.strip.presence
       events = current_user.events.not_hidden.filter_demo_mode(false).reorder(:name, :id)
