@@ -51,13 +51,13 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
     let(:contractor) { create(:user) }
 
     it "lets the contractor submit a final invoice during the grace period" do
-      expect(described_class.new(contractor, invoice).create?).to eq(true)
+      expect(described_class.new(invoice, user: contractor).apply(:create?)).to eq(true)
     end
 
     it "denies the contractor once the grace period is over" do
       position.update_columns(start_date: 90.days.ago.to_date, end_date: 31.days.ago.to_date)
 
-      expect(described_class.new(contractor, invoice).create?).to eq(false)
+      expect(described_class.new(invoice, user: contractor).apply(:create?)).to eq(false)
     end
   end
 
