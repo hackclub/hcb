@@ -48,12 +48,12 @@ class DisbursementPolicy < ApplicationPolicy
   # check on their total. DisbursementService::Create skips its own check for
   # admins too.
   alias_rule :skip_balance_check?, to: :admin?
-  # The form's Admin section: the fee, each side's category and the scheduled
-  # date. A payment's category can be left blank, since each side's can be
-  # set there instead.
+  # The form's Admin step and section: the fee, each side's category and the
+  # scheduled date. Auditors see them grayed out; only admins can set them.
+  # A payment's category can be left blank, since each side's can be set
+  # there instead.
+  alias_rule :view_admin_options?, to: :auditor?
   alias_rule :set_admin_options?, :set_scheduled_date?, :leave_payment_category_blank?, to: :admin?
-  # The Admin step in the form's outline.
-  alias_rule :view_admin_step?, to: :auditor?
   # After sending, go back to the admin transfers list.
   alias_rule :return_to_admin_list?, to: :admin?
   # Mark fulfilled and Reject on a pending transfer's page.

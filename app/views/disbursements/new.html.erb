@@ -11,7 +11,7 @@
   <%= render "events/transfers/step_item", number: 1, label: "Transfer type" %>
   <%= render "events/transfers/step_item", number: 2, label: "Organizations" %>
   <%= render "events/transfers/step_item", number: 3, label: "Details" %>
-  <% if allowed_to?(:view_admin_step?, @disbursement) %>
+  <% if allowed_to?(:view_admin_options?, @disbursement) %>
     <%= render "events/transfers/step_item", number: 4, label: "Admin" %>
   <% end %>
 <% end %>

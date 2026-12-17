@@ -152,12 +152,13 @@
   </div>
 
   <div data-scroll-seek-target="section">
-    <% if allowed_to?(:set_admin_options?, disbursement) %>
+    <% if allowed_to?(:view_admin_options?, disbursement) %>
+      <% admin_disabled = !allowed_to?(:set_admin_options?, disbursement) %>
       <% admin_tool do %>
         <h3 class="mb-2">Admin</h3>
 
         <div class="field field--checkbox" data-transfer-type-target="fee">
-          <%= form.check_box :should_charge_fee, checked: true %>
+          <%= form.check_box :should_charge_fee, checked: true, disabled: admin_disabled %>
           <%= form.label :should_charge_fee do %>
             Charge fiscal sponsorship fee?
           <% end %>
@@ -169,7 +170,8 @@
                options_for_select(
                  TransactionCategory::Definition.selectable.map { |_, d| [d.label, d.slug] }
                ),
-               include_blank: "Based on transfer type"
+               { include_blank: "Based on transfer type" },
+               disabled: admin_disabled
              )
            } %>
 
@@ -185,7 +187,7 @@
 
         <div class="field">
           <%= form.label :scheduled_on, "Schedule for" %>
-          <%= form.date_select :scheduled_on, prompt: true, order: [:month, :day, :year], start_year: Date.today.year %>
+          <%= form.date_select :scheduled_on, prompt: true, order: [:month, :day, :year], start_year: Date.today.year, disabled: admin_disabled %>
           <p class="h5 muted mt0 mb1">Leave blank to send instantly</p>
         </div>
       <% end %>
