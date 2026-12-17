@@ -18,9 +18,6 @@ class OrganizerPositionPolicy < ApplicationPolicy
 
   private
 
-  # The manager role on the position's org, not on the position.
-  def admin_or_manager? = staff?(:write) || manager?
-
   def admin_or_contract_signee? = staff?(:write) || ::OrganizerPosition.find_by(user:, event: record.event)&.is_signee || false
 
 end
