@@ -44,9 +44,9 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
 
       {
-        project_info_application_path(application) => "Your project",
+        project_info_application_path(application)  => "Your project",
         personal_info_application_path(application) => "About you",
-        review_application_path(application) => "Review"
+        review_application_path(application)        => "Review"
       }.each do |path, label|
         get path
 

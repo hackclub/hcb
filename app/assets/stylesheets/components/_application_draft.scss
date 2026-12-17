@@ -120,7 +120,8 @@
       &::before {
         color: white;
         background: var(--primary);
-        box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 12%, transparent);
+        box-shadow: 0 0 0 5px
+          color-mix(in srgb, var(--primary) 12%, transparent);
       }
 
       &::after,
