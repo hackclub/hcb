@@ -57,6 +57,21 @@ RSpec.describe Api::V4::CommentsController do
 
       expect(response.parsed_body.map { |c| c["id"] }).to contain_exactly(comment.public_id, admin_comment.public_id, item_comment.public_id)
     end
+
+    it "hides admin-only comments from a member of the organization" do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      member_hcb_code = create(:canonical_pending_transaction, event:).local_hcb_code
+      visible = create(:comment, commentable: member_hcb_code)
+      create(:comment, commentable: member_hcb_code, admin_only: true)
+
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user: member).token}"
+      get(:index, params: { transaction_id: member_hcb_code.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.map { |c| c["id"] }).to contain_exactly(visible.public_id)
+    end
   end
 
   describe "#create" do

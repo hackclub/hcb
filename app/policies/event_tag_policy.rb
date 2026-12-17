@@ -1,3 +1,8 @@
 # frozen_string_literal: true
 
-EventTagPolicy = Authz::PunditFacade.for(Authz::EventTagPolicy)
+class EventTagPolicy < ApplicationPolicy
+  def create? = staff?(:write)
+  def destroy? = staff?(:write)
+  def toggle_event_tag? = staff?(:write)
+
+end

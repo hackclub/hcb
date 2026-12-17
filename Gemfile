@@ -104,9 +104,8 @@ gem "flipper-active_record"
 gem "flipper-active_support_cache_store" # caches flag reads via Rails.cache
 gem "flipper-ui"
 
-gem "pundit", "2.5.2" # implements authorization policies
-# Replacing Pundit. Both pinned; see spec/authz/coexistence_spec.rb.
-gem "action_policy", "0.7.8"
+# Pinned: config/initializers/action_policy.rb calls a private lookup helper.
+gem "action_policy", "0.7.8" # implements authorization policies
 
 # API V3
 gem "grape", "~> 4.0"

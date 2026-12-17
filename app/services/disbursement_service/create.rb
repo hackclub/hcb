@@ -27,7 +27,7 @@ module DisbursementService
       payment_category_slug: nil,
       category_assignment_strategy: "manual",
       transfer_type: nil,
-      repaid_ledger_item_ids: []
+      repaid_ledger_item_id: nil
     )
       @source_event_id = source_event_id
       @source_event = Event.find(@source_event_id)
@@ -48,7 +48,7 @@ module DisbursementService
       @payment_category_slug = payment_category_slug
       @category_assignment_strategy = category_assignment_strategy
       @transfer_type = transfer_type
-      @repaid_ledger_items = Ledger::Item.find(repaid_ledger_item_ids.uniq).sort_by(&:id)
+      @repaid_ledger_item = Ledger::Item.find(repaid_ledger_item_id) if repaid_ledger_item_id
     end
 
     def run
@@ -66,22 +66,17 @@ module DisbursementService
 
         ActiveRecord::Base.transaction do
           # Two transfers repaying the same transaction at once would both
-          # pass the "already repaid" check without this.
-          @repaid_ledger_items.each(&:lock!)
+          # fit in what's left to repay without this.
+          @repaid_ledger_item&.lock!
 
           disbursement = Disbursement.new(attrs)
-          if @repaid_ledger_items.any?
-            repayment = disbursement.build_repayment
-            @repaid_ledger_items.each do |item|
-              repayment.allocations.build(repaid_ledger_item: item, amount_cents: -item.amount_cents)
-            end
-          end
+          disbursement.build_repayment(repaid_ledger_item: @repaid_ledger_item, amount_cents:) if @repaid_ledger_item
           disbursement.save!
-          # An admin's override replaces the repaid expenses' category across
-          # their chains, so they stay on one category with the transfer.
+          # An admin's override replaces the repaid expense's category across
+          # its chain, so it stays on one category with the transfer.
           if disbursement.repayment && repayment_category_override.present?
-            disbursement.repayment.allocations.each { |allocation| allocation.snapshot_categories!(applied_slug: repayment_category_override) }
-            @repaid_ledger_items.each { |item| Repayment::Chain.new(item).set_category!(slug: repayment_category_override) }
+            disbursement.repayment.snapshot_categories!(applied_slug: repayment_category_override)
+            Repayment::Chain.new(@repaid_ledger_item).set_category!(slug: repayment_category_override)
           end
 
           # 1. Create the raw pending transactions
@@ -165,8 +160,8 @@ module DisbursementService
     def validate_transfer_type!
       raise UserError, "Choose what kind of transfer this is." unless Disbursement.transfer_types.key?(@transfer_type)
 
-      raise UserError, "Choose the transactions you're repaying." if @transfer_type == "repayment" && @repaid_ledger_items.empty?
-      raise UserError, "Only repayments can repay transactions." if @transfer_type != "repayment" && @repaid_ledger_items.any?
+      raise UserError, "Choose the transaction you're repaying." if @transfer_type == "repayment" && @repaid_ledger_item.nil?
+      raise UserError, "Only repayments can repay transactions." if @transfer_type != "repayment" && @repaid_ledger_item
 
       if @transfer_type == "repayment"
         overrides = [@source_transaction_category_slug, @destination_transaction_category_slug].compact_blank
@@ -208,14 +203,12 @@ module DisbursementService
       end
     end
 
-    # Both sides of a repayment take the repaid transactions' category, or none
-    # if they have none or differ (a transfer has one category), unless an
-    # admin overrode it.
+    # Both sides of a repayment take the repaid transaction's category, or
+    # none if it has none, unless an admin overrode it.
     def repayment_category_slug
       return repayment_category_override if repayment_category_override.present?
 
-      slugs = @repaid_ledger_items.map { |item| Repayment::Allocation.new(repaid_ledger_item: item).repaid_category&.slug }.uniq
-      slugs.first if slugs.size == 1
+      Repayment.new(repaid_ledger_item: @repaid_ledger_item).repaid_category&.slug
     end
 
     def repayment_category_override
