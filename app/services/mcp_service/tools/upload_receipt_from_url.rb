@@ -5,6 +5,9 @@ module McpService
     # For assistants that can't send a file to one of upload_receipt's URLs
     # (claude.ai, ChatGPT) but can pass along a link to one.
     class UploadReceiptFromUrl < Base
+      # Per user. Each download can hold a web thread for up to ReceiptDownload::DEADLINE seconds.
+      DOWNLOADS_PER_MINUTE = 10
+
       tool_name "upload_receipt_from_url"
       title "Upload receipt from a link"
       description <<~DESCRIPTION.squish
@@ -37,6 +40,10 @@ module McpService
             raise ActiveRecord::RecordNotFound if item.nil?
 
             ReceiptUpload.authorize!(context, item)
+          end
+
+          if Rails.cache.increment("mcp_receipt_downloads:#{context.user.id}", 1, expires_in: 1.minute).to_i > DOWNLOADS_PER_MINUTE
+            raise InvalidArgument, "You're uploading receipts too quickly. Wait a minute and try again."
           end
 
           receipt = ReceiptDownload.open(file_url) do |file|

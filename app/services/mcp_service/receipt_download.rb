@@ -21,6 +21,11 @@ module McpService
     # creating the receipt.
     DEADLINE = 15 # seconds
 
+    # Downloads run on the web server's own threads. Only a third of a Puma
+    # worker's threads may download at once, so links that are slow on purpose
+    # can't tie up the rest.
+    SLOTS = Concurrent::Semaphore.new([ENV.fetch("RAILS_MAX_THREADS", 3).to_i / 3, 1].max)
+
     # SsrfFilter connects to one of the host's public addresses at random.
     # Prefer IPv4 ones, since a server without an IPv6 route can't reach the rest.
     RESOLVER = lambda do |hostname|
@@ -42,7 +47,7 @@ module McpService
     def open(url)
       uri = parse(url)
       tempfile = Tempfile.new("mcp-receipt", binmode: true)
-      response = fetch(uri, tempfile)
+      response = with_slot { fetch(uri, tempfile) }
 
       raise Tools::InvalidArgument, "The file at file_url is empty." if tempfile.size.zero?
 
@@ -67,6 +72,16 @@ module McpService
       uri
     rescue URI::InvalidURIError
       raise Tools::InvalidArgument, "file_url isn't a valid link."
+    end
+
+    def with_slot
+      raise Tools::InvalidArgument, "HCB is busy downloading other receipts. Try again in a few seconds." unless SLOTS.try_acquire
+
+      begin
+        yield
+      ensure
+        SLOTS.release
+      end
     end
 
     def fetch(uri, tempfile)

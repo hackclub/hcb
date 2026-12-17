@@ -526,6 +526,27 @@ RSpec.describe "MCP server", type: :request do
       ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
+    it "limits how many links a user can have downloaded in a minute" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      stub_const("McpService::Tools::UploadReceiptFromUrl::DOWNLOADS_PER_MINUTE", 1)
+      stub_file
+
+      upload_receipt
+
+      expect(error_text(upload_receipt)).to include("too quickly")
+      expect(a_request(:get, file_url)).to have_been_made.once
+    end
+
+    it "turns a download away while the web server's download slots are taken" do
+      stub_file
+      taken = McpService::ReceiptDownload::SLOTS.drain_permits
+
+      expect(error_text(upload_receipt)).to include("busy")
+      expect(a_request(:get, file_url)).not_to have_been_made
+    ensure
+      McpService::ReceiptDownload::SLOTS.release(taken)
+    end
+
     it "refuses transactions the user can't upload to, without downloading the file" do
       other_event = create(:event)
       ct = create(:canonical_transaction, amount_cents: -100)
