@@ -24,8 +24,8 @@
     <%= pop_icon_to "email", "mailto:#{@all_positions.includes(:user).map { |op| op.user.email_address_with_name }.join(",")}" %>
   <% end %>
 
-  <% if policy(@event).can_invite_user? %>
-    <%= link_to new_event_organizer_position_invite_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "invite_member" }, disabled: !policy(@event).can_invite_user? do %>
+  <% if allowed_to?(:can_invite_user?, @event) %>
+    <%= link_to new_event_organizer_position_invite_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "invite_member" }, disabled: !allowed_to?(:can_invite_user?, @event) do %>
       <%= inline_icon "member-add" %>
       Invite
     <% end %>
@@ -50,8 +50,9 @@
       <% if @indirect_access.present? %>
         <div class="grid">
           <% @indirect_access.each do |user, role| %>
-            <span class="flex">
-              <%= user_mention(user) %><%= role == "manager" ? "can manage" : "can view" %>
+            <span class="flex items-center gap-1">
+              <%= user_mention(user) %>
+              <span><%= role == "manager" ? "can manage" : "can view" %></span>
             </span>
           <% end %>
         </div>
@@ -137,7 +138,7 @@
                             modal: "approve_invite_request_#{invite_request.hashid}",
                           },
                           'aria-label': "Approve",
-                          disabled: !policy(invite_request).approve? %>
+                          disabled: !allowed_to?(:approve?, invite_request) %>
           <%= pop_icon_to "forbidden",
                           deny_request_path(invite_request),
                           class: "error tooltipped tooltipped--w h-8 w-8",
@@ -147,7 +148,7 @@
                             turbo_confirm_danger: true,
                           },
                           'aria-label': "Deny",
-                          disabled: !policy(invite_request).deny? %>
+                          disabled: !allowed_to?(:deny?, invite_request) %>
         </span>
       </li>
     <% end %>
@@ -171,12 +172,14 @@
     <%= badge_for @event.organizer_positions.with_deleted.where.not(deleted_at: nil).count, class: "bg-muted" %>
   </h2>
   <ul>
-    <% @event.organizer_positions.with_deleted.where.not(deleted_at: nil).order(deleted_at: :desc).each do |op| %>
+    <% @event.organizer_positions.with_deleted.where.not(deleted_at: nil).order(deleted_at: :desc).includes(:user).each do |op| %>
       <li>
         <%= link_to op.user.name, admin_user_path(op.user) %> was removed <%= time_ago_in_words op.deleted_at %> ago
         <%= error_boundary fallback_text: "; the context failed to load." do %>
           <% if opdr = op.organizer_position_deletion_requests.last %>
             by <%= opdr.closed_by.name %> at the request of <%= opdr.submitted_by.name %> <%= link_to "(context)", opdr %>
+          <% elsif removed_by = op.removed_by %>
+            by <%= removed_by.name %>
           <% end %>
         <% end %>
       </li>
@@ -184,7 +187,7 @@
   </ul>
 <% end %>
 
-<% if policy(@event).can_invite_user? %>
+<% if allowed_to?(:can_invite_user?, @event) %>
   <%= modal "Invite a team member", id: "invite_member" do %>
     <%= render "organizer_position_invites/form", invite: OrganizerPositionInviteService::Create.new(event: @event).model %>
     <%= render "events/invite_links_section", event: @event, invite_links: @invite_links %>

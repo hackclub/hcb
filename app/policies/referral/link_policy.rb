@@ -1,14 +1,7 @@
 # frozen_string_literal: true
 
-module Referral
-  class LinkPolicy < ApplicationPolicy
-    def show?
-      true
-    end
+class Referral::LinkPolicy < ApplicationPolicy
+  def show? = true
+  def create? = staff?(:read)
 
-    def create?
-      user.auditor?
-    end
-
-  end
 end
