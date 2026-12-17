@@ -3,6 +3,60 @@
 require "rails_helper"
 
 RSpec.describe "Event::ApplicationsController", type: :request do
+  describe "GET /applications/new" do
+    it "asks for an age before starting and keeps the referral for either sign-in path" do
+      get new_application_path(ref: "arts&tech")
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("h1").map { |h1| h1.text.squish }).to eq(["Your funders already work with HCB."])
+
+      form = page.at_css("form[action='#{applications_path}']")
+      choices = form.css("input[type=radio][name=teen_led][required]")
+      expect(form.css("label").map { |label| label.text.strip }).to eq(["Over 18", "18 or under"])
+      expect(choices.pluck("value")).to contain_exactly("true", "false")
+      expect(choices.none? { |choice| choice.key?("checked") }).to be(true)
+      expect(form.at_css("input[name=referral_code]")["value"]).to eq("arts&tech")
+
+      sign_in = auth_users_path(return_to: apply_path(ref: "arts&tech"), require_reload: true, purpose: "application")
+      expect(page.at_css("a[href='#{sign_in}']")).to be_present
+    end
+
+    it "shows the project prints, featured funders, both testimonials, and the trust links" do
+      get new_application_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css(".app-begin__gallery a").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/ai-security-forum/ledger", "https://hcb.hackclub.com/green-mountain-robotics"])
+      expect(page.css(".app-begin__funders a img").pluck("alt")).to contain_exactly(
+        "Coefficient Giving", "Longview Philanthropy", "Gates Foundation",
+        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy"
+      )
+      expect(page.css(".app-begin__quotes summary").map { |summary| summary.text.squish }).to eq(["About Jasmine Sun", "About Richard Littauer"])
+      expect(page.css(".app-begin__raised").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/curioss"])
+      expect(page.css(".app-begin__facts a").pluck("href")).to eq(["https://the.hackfoundation.org", funders_path, "https://hackclub.com/fiscal-sponsorship"])
+    end
+  end
+
+  describe "GET /applications/:id" do
+    it "resumes a draft with the saved choice and returns to the same project's details" do
+      application = create(:event_application, teen_led: true)
+      session = create(:user_session, user: application.user, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      get application_path(application)
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#application-title").text).to eq("Continue your application")
+      action = application_path(application, return_to: project_info_application_path(application))
+      form = page.at_css("form[action='#{action}']")
+      expect(form.at_css("input[name='_method']")["value"]).to eq("patch")
+      expect(form.at_css("input[name='event_application[teen_led]'][checked]")["value"]).to eq("true")
+      expect(page.at_css("form[action='#{archive_application_path(application)}']")).to be_present
+      expect(page.at_css("a[href='#{applications_path}']").text).to eq("My applications")
+    end
+  end
+
   describe "POST /applications" do
     context "when signed out" do
       def return_to_from_redirect

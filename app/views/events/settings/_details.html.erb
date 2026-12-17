@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (transparency_enabled: transparent_initially) %>
 
-<% disabled = !policy(event).update? %>
+<% disabled = !allowed_to?(:update?, event) %>
 
 <%= form_with(model: event, local: true, class: "mb3") do |form| %>
   <%= form_errors event, "organization" %>
@@ -13,7 +13,7 @@
         <%= image_tag polymorphic_url(event.background_image), height: 200, class: "banner__image" %>
       <% end %>
 
-      <% if policy(event).update? %>
+      <% if allowed_to?(:update?, event) %>
         <%# This is intentionally outside of the menu component because Stimulus destroys components from the DOM when menus are closed %>
         <%= form.file_field :background_image, id: "event_background_image", class: "!hidden" %>
         <div data-controller="menu" class="z-[1] event_settings__banner--edit">
@@ -46,7 +46,7 @@
           <%= image_tag "missing_logo.png", height: 100, class: "event_settings__banner--logo-image" %>
         <% end %>
 
-        <% if policy(event).update? %>
+        <% if allowed_to?(:update?, event) %>
           <%# This is intentionally outside of the menu component because Stimulus destroys components from the DOM when menus are closed %>
           <%= form.file_field :logo, disabled:, id: "event_logo", class: "!hidden" %>
           <div data-controller="menu" class="event_settings__logo--edit z-[1]">

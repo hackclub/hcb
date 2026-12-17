@@ -42,7 +42,7 @@ module SetLedgerFilters
     # transaction engines. Anonymous readers get the unfiltered page.
     #
     # Runs before the filters are resolved, because resolving them is most of the
-    # cost: `Event#merchants` alone loads every transaction for the organization.
+    # cost.
     def reject_disabled_filters
       @ledger_filters_disabled = !signed_in?
       return unless @ledger_filters_disabled
@@ -118,11 +118,7 @@ module SetLedgerFilters
 
       @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
 
-      if @merchant
-        merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
-
-        @merchant_name = merchant.present? ? merchant[:name] : "Merchant #{@merchant}"
-      end
+      @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
 
     def ledger_query

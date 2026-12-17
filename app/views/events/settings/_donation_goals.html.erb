@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (goal_enabled: goal_initially) %>
 
-<% disabled = !policy(event).update? %>
+<% disabled = !allowed_to?(:update?, event) %>
 
 <%= form_with(url: event_donation_goals_path(event), local: true, method: event.donation_goal ? :patch : :post, class: frame ? "" : "card mt-4") do |form| %>
   <% if frame %>

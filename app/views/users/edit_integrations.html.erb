@@ -1,6 +1,6 @@
 <% title "Account settings" %>
 <% page_md %>
-<% disabled = !policy(@user).update? %>
+<% disabled = !allowed_to?(:update?, @user) %>
 
 <%= render "users/nav", selected: :settings_integrations %>
 
@@ -13,5 +13,9 @@
       <p><strong>If your team is already using the HCB Discord integration,</strong> run <code>/link</code> in your team's Discord server.</p>
       <p><strong>If your team isn't using the HCB Discord integration yet,</strong> organization managers can set it up in the organization settings tab.</p>
     <% end %>
+
+    <%= render "integrations/api_integration" %>
+
+    <%= render "integrations/mcp_integration" %>
   </section>
 </turbo-frame>

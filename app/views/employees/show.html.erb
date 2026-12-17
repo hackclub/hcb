@@ -11,12 +11,12 @@
         Submit invoice
       <% end %>
     <% end %>
-    <% if policy(@employee).destroy? %>
+    <% if allowed_to?(:destroy?, @employee) %>
       <%= link_to @employee, class: "btn bg-error", data: { turbo_method: :delete } do %>
         <%= inline_icon "delete" %>
         Delete
       <% end %>
-    <% elsif policy(@employee).terminate? && @employee.may_mark_terminated? %>
+    <% elsif allowed_to?(:terminate?, @employee) && @employee.may_mark_terminated? %>
       <%= link_to employee_terminate_path(@employee), class: "btn bg-error", data: { turbo_method: :post } do %>
         <%= inline_icon "member-remove" %>
         Terminate
