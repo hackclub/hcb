@@ -46,6 +46,9 @@ module McpService
             raise InvalidArgument, "You're uploading receipts too quickly. Wait a minute and try again."
           end
 
+          # file_url is filtered from the logs, so this is the record of who had HCB fetch from where.
+          Rails.logger.info("MCP receipt download: user #{context.user.id}, token #{context.token.id}, host #{ReceiptDownload.parse(file_url).host}")
+
           receipt = ReceiptDownload.open(file_url) do |file|
             Receipt.create!(file:, receiptable: item, user: context.user, upload_method: :mcp)
           end

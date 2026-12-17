@@ -407,6 +407,7 @@ RSpec.describe "MCP server", type: :request do
     it "downloads the file and attaches it to the transaction" do
       hcb_code = create_transaction
       stub_file
+      expect(Net::HTTP).to receive(:start).with("files.example.com", 443, hash_including(ipaddr: "93.184.215.14", ignore_eof: false)).and_call_original
 
       result = upload_receipt(transaction_id: hcb_code.public_id)
 
@@ -427,13 +428,37 @@ RSpec.describe "MCP server", type: :request do
     end
 
     it "follows redirects and takes the file's name from Content-Disposition" do
-      stub_request(:get, file_url).to_return(status: 302, headers: { "Location" => "https://cdn.example.com/f/abc123?signature=xyz" })
+      stub_request(:get, file_url).to_return(status: 302, body: "Redirecting", headers: { "Location" => "https://cdn.example.com/f/abc123?signature=xyz" })
       stub_file("https://cdn.example.com/f/abc123?signature=xyz", headers: { "Content-Disposition" => "attachment; filename*=UTF-8''caf%C3%A9%20receipt.png" })
       allow(Resolv).to receive(:getaddresses).with("files.example.com").and_return(["93.184.215.14"])
 
       upload_receipt
 
-      expect(Receipt.sole.file.filename.to_s).to eq("café receipt.png")
+      expect(Receipt.sole.file.blob).to have_attributes(filename: "café receipt.png", byte_size: file_fixture("receipt.png").size)
+    end
+
+    it "takes names that aren't valid UTF-8 or that hold a null byte" do
+      allow(Resolv).to receive(:getaddresses).with("files.example.com").and_return(["93.184.215.14"])
+      stub_request(:get, /files\.example\.com/).to_return(body: file_fixture("receipt.png").binread, headers: { "Content-Type" => "image/png" })
+
+      upload_receipt(file_url: "https://files.example.com/caf%E9%00.png")
+
+      expect(Receipt.sole.file.filename.to_s).to end_with(".png")
+    end
+
+    it "keeps UTF-8 in a quoted Content-Disposition name" do
+      stub_file(headers: { "Content-Disposition" => %(attachment; filename="café reçu.png").b })
+
+      upload_receipt
+
+      expect(Receipt.sole.file.filename.to_s).to eq("café reçu.png")
+    end
+
+    it "explains a redirect to a link that isn't valid" do
+      allow(Resolv).to receive(:getaddresses).with("files.example.com").and_return(["93.184.215.14"])
+      stub_request(:get, file_url).to_return(status: 302, headers: { "Location" => "https://cdn.example.com/my receipt.png" })
+
+      expect(error_text(upload_receipt)).to include("isn't valid")
     end
 
     it "names a file from a link without an extension by its contents" do
@@ -490,6 +515,24 @@ RSpec.describe "MCP server", type: :request do
       stub_request(:get, file_url).to_timeout
 
       expect(error_text(upload_receipt)).to include("too long")
+    end
+
+    it "gives up on a download that runs past the deadline" do
+      stub_const("McpService::ReceiptDownload::DEADLINE", 0.1)
+      allow(Resolv).to receive(:getaddresses).with("files.example.com").and_return(["93.184.215.14"])
+      stub_request(:get, file_url).to_return { sleep 1 }
+
+      expect(error_text(upload_receipt)).to include("too long")
+    end
+
+    it "doesn't repeat what a server that isn't speaking HTTP sent" do
+      allow(Resolv).to receive(:getaddresses).with("files.example.com").and_return(["93.184.215.14"])
+      stub_request(:get, file_url).to_raise(Net::HTTPBadResponse.new('wrong status line: "SSH-2.0-OpenSSH_9.6"'))
+
+      message = error_text(upload_receipt)
+
+      expect(message).to include("couldn't download")
+      expect(message).not_to include("SSH")
     end
 
     it "stops downloading a file over the size limit" do

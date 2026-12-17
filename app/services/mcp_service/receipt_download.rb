@@ -91,7 +91,8 @@ module McpService
           resolver: RESOLVER,
           max_redirects: MAX_REDIRECTS,
           headers: { "user-agent" => "HCB (+#{Serializer.url_helpers.root_url})" },
-          http_options: { open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT, ssl_timeout: OPEN_TIMEOUT }
+          # ignore_eof: Net::HTTP otherwise takes a connection that drops midway for the end of the file.
+          http_options: { open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT, ssl_timeout: OPEN_TIMEOUT, ignore_eof: false }
         ) do |res|
           # SsrfFilter calls this for every response, redirects too. Reading
           # each body here, in chunks, keeps Net::HTTP from reading the rest of
@@ -117,16 +118,19 @@ module McpService
       response
     rescue SsrfFilter::InvalidUriScheme
       raise Tools::InvalidArgument, "file_url redirected to a link that isn't http or https."
+    rescue URI::InvalidURIError
+      raise Tools::InvalidArgument, "file_url redirected to a link that isn't valid."
     rescue SsrfFilter::PrivateIPAddress
       raise Tools::InvalidArgument, "HCB can only download files from public addresses."
-    rescue SsrfFilter::UnresolvedHostname
+    rescue SsrfFilter::UnresolvedHostname, Resolv::ResolvError
       raise Tools::InvalidArgument, "HCB couldn't find the server in file_url."
     rescue SsrfFilter::TooManyRedirects
       raise Tools::InvalidArgument, "file_url redirected more than #{MAX_REDIRECTS} times."
     rescue Timeout::Error
-      raise Tools::InvalidArgument, "Downloading file_url took too long (the limit is #{DEADLINE} seconds)."
-    rescue SsrfFilter::Error, *NETWORK_ERRORS => e
-      raise Tools::InvalidArgument, "HCB couldn't download file_url: #{e.message}"
+      raise Tools::InvalidArgument, "Downloading file_url took too long."
+    rescue SsrfFilter::Error, *NETWORK_ERRORS
+      # Without the error's own message, which can quote whatever the server sent.
+      raise Tools::InvalidArgument, "HCB couldn't download file_url. Check that the link works and downloads the file itself."
     end
 
     def too_large
@@ -136,7 +140,7 @@ module McpService
     # The name in Content-Disposition, or else the last part of the link's
     # path. Nil if neither has one.
     def filename(response, uri)
-      disposition = response["content-disposition"].to_s
+      disposition = text(response["content-disposition"])
       from_path = File.basename(decode((response.uri || uri).path.to_s))
       name = disposition[/filename\*\s*=\s*utf-8''([^;\s]+)/i, 1]&.then { |encoded| decode(encoded) } ||
              disposition[/filename\s*=\s*"([^"]+)"/i, 1] ||
@@ -144,13 +148,19 @@ module McpService
              (from_path unless from_path.in?(["/", ".", ".."]))
       return if name.blank?
 
-      ActiveStorage::Filename.new(name.scrub).sanitized
+      ActiveStorage::Filename.new(name).sanitized
     end
 
     def decode(component)
-      URI.decode_uri_component(component)
+      text(URI.decode_uri_component(component))
     rescue ArgumentError
       component
+    end
+
+    # As UTF-8 that blank? and File.basename take: headers arrive as binary,
+    # and a percent-encoded name can hold any bytes, a null one included.
+    def text(string)
+      string.to_s.dup.force_encoding(Encoding::UTF_8).scrub.delete("\0")
     end
 
     def with_extension(name, content_type)
