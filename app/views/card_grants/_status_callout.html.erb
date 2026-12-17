@@ -60,7 +60,7 @@
 <% elsif card_grant.pending_invite? && !own %>
   <%= render "application/callout", type: "info", icon: "email", title: "Waiting for #{card_grant.user.name} to activate this grant" do %>
     <p class="m-0">
-      We emailed an invitation to <%= card_grant.email %>. The virtual card is issued as soon as they accept it, and nothing can be spent until then.
+      We emailed <%= allowed_to?(:view_email?, card_grant) ? "an invitation to #{card_grant.email}" : "them an invitation" %>. The virtual card is issued as soon as they accept it, and nothing can be spent until then.
     </p>
   <% end %>
 
