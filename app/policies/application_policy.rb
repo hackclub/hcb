@@ -42,6 +42,17 @@ class ApplicationPolicy < Authz::Base
 
   end
 
+  # Shared rules for feature rules to alias to, like
+  # `alias_rule :view_donor_email?, to: :auditor_or_reader?`. Views and
+  # controllers ask the feature rule, never these.
+  #
+  # auditor_or_reader? is org data: what the record's team can see, and so
+  # can auditors. Never a person's own information (phone, address, tax
+  # details): give that a rule of its own that names who can see it.
+  def auditor_or_reader? = staff?(:read) || reader?
+  def admin_or_member? = staff?(:write) || member?
+  def admin_or_manager? = staff?(:write) || manager?
+
   # `allowed_to?` inside a rule looks up top-level policies, even from an
   # Api::V3 policy.
   def authorization_namespace = nil

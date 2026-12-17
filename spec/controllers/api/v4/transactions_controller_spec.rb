@@ -181,4 +181,57 @@ RSpec.describe Api::V4::TransactionsController do
       expect(response.parsed_body["error"]).to eq("resource_not_found")
     end
   end
+
+  describe "#update" do
+    it "tags a transaction with its own org's tag" do
+      hcb_code = create_transaction
+      tag = create(:tag, event:)
+
+      patch :update, params: { event_id: event.public_id, id: hcb_code.public_id, tag_ids: [tag.public_id] }, format: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(hcb_code.ledger_item.reload.tags).to eq([tag])
+    end
+
+    it "refuses a tag from another org the user is also in" do
+      hcb_code = create_transaction
+      other_event = create(:event)
+      create(:organizer_position, user:, event: other_event)
+      tag = create(:tag, event: other_event)
+
+      patch :update, params: { event_id: event.public_id, id: hcb_code.public_id, tag_ids: [tag.public_id] }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+      expect(hcb_code.ledger_item.reload.tags).to be_empty
+    end
+  end
+
+  describe "restricted tokens" do
+    def get_show_with(scopes)
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user:, scopes:).token}"
+      get :show, params: { id: create_transaction.public_id }, format: :json
+    end
+
+    it "lets a restricted token through with the action's scope" do
+      get_show_with("restricted ledgers:read")
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without the action's scope" do
+      get_show_with("restricted read")
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+
+    it "refuses a restricted token on an action with no declared scope" do
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user:, scopes: "restricted ledgers:read").token}"
+      get :memo_suggestions, params: { event_id: event.public_id, id: create_transaction.public_id }, format: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+  end
 end
