@@ -1,21 +1,10 @@
 # frozen_string_literal: true
 
 class CanonicalTransactionPolicy < ApplicationPolicy
-  def show?
-    auditor_or_teammember
-  end
-
-  def set_category?
-    user&.admin?
-  end
-
-  def waive_fee?
-    user&.admin?
-  end
-
-  def unwaive_fee?
-    user&.admin?
-  end
+  def show? = staff?(:read) || teammember?
+  def set_category? = staff?(:write)
+  def waive_fee? = staff?(:write)
+  def unwaive_fee? = staff?(:write)
 
   # Who may attach receipts to this record, through ReceiptablePolicy.
   def receiptable_upload?
@@ -29,8 +18,7 @@ class CanonicalTransactionPolicy < ApplicationPolicy
 
   private
 
-  def auditor_or_teammember
-    user&.auditor? || record&.event&.users&.include?(user)
-  end
+  # Direct positions only, not roles: an ancestor org's team isn't counted.
+  def teammember? = record&.event&.users&.include?(user)
 
 end

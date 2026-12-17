@@ -33,13 +33,15 @@ class RawPendingColumnTransaction < ApplicationRecord
     column_account_number = Column::AccountNumber.find_by(column_id: column_transaction["account_number_id"])
     return unless column_account_number
 
-    create_canonical_pending_transaction!(
+    cpt = create_canonical_pending_transaction!(
       amount_cents:,
       memo:,
       date: date_posted,
       event: column_account_number.event,
       fronted: true
     )
+
+    TransactionCategoryService.new(model: cpt).sync_from_gusto!
   end
 
   def memo

@@ -20,7 +20,7 @@
       <div class="flex items-center gap-2">
         <%= pop_icon_to(@view == "list" ? "grid" : "list", upsert_query_params(view: @view == "list" ? "grid" : "list", page: nil)) %>
         <% if organizer_signed_in?(as: :member) %>
-          <%= link_to event_cards_new_path(event_id: @event.slug), class: "btn bg-success", data: { behavior: "modal_trigger", modal: "order_card" } do %>
+          <%= link_to event_cards_new_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "order_card" } do %>
             <%= inline_icon "card-add" %>
             Order a card
           <% end %>
@@ -69,7 +69,7 @@
             <div class="flex items-center gap-2">
               <%= link_to upsert_query_params(user: user.public_id, page: nil), class: "flex items-center gap-2 text-decoration-none text-inherit hover:text-inherit flex-1 min-w-0" do %>
                 <%= user_mention user %>
-                <%= badge_for cards.count, class: "bg-muted flex-shrink-0 mx-0" %>
+                <%= badge_for cards.count(&:active?), class: "bg-muted flex-shrink-0 mx-0" %>
                 <div class="menu__divider flex-1 ml-2"></div>
               <% end %>
             </div>
@@ -147,7 +147,7 @@
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/cards" target="_blank" class="underline">how we utilize cards on HQ!</a></span>
     <% end %>
     <% if organizer_signed_in?(as: :member) %>
-      <%= link_to event_cards_new_path(event_id: @event.slug), class: "btn bg-success", data: { behavior: "modal_trigger", modal: "order_card" } do %>
+      <%= link_to event_cards_new_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "order_card" } do %>
         <%= inline_icon "card-add" %>
         Order a card
       <% end %>
@@ -157,8 +157,7 @@
 <% end %>
 
 <% if organizer_signed_in? %>
-  <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="order_card">
-    <%= modal_header "Order a card" %>
+  <%= modal "Order a card", id: "order_card" do %>
     <%= render "stripe_cards/form", stripe_card: StripeCard.new %>
-  </section>
+  <% end %>
 <% end %>

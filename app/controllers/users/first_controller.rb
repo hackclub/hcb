@@ -4,7 +4,7 @@ module Users
   class FirstController < ApplicationController
     include UsersHelper
 
-    skip_after_action :verify_authorized
+    skip_verify_authorized
     skip_before_action :signed_in_user
     invisible_captcha only: [:create], honeypot: :remember_me
 
@@ -73,6 +73,7 @@ module Users
 
     def sign_out
       helpers.sign_out
+      helpers.forget_remembered_organizations!
 
       redirect_to auth_users_path
     end

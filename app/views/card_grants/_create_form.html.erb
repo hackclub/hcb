@@ -1,4 +1,4 @@
-<% disabled = !policy(card_grant).create? %>
+<% disabled = !allowed_to?(:create?, card_grant) %>
 
 <%= form_with model: [@event, card_grant], data: { turbo_frame: "_top" } do |form| %>
   <div class="flex flex-col md:flex-row md:gap-5">

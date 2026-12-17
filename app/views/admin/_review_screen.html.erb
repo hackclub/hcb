@@ -1,0 +1,19 @@
+<%# The frame and two-column grid every admin process screen sits in: facts
+    on the left, actions in the narrower right column. `back` is a
+    [label, path] pair for the index the screen belongs to; the layout puts
+    its link above the page title, so it never shows inside the popover. %>
+<%# locals: (record:, back: nil) %>
+<% if back %>
+  <% back_label, back_path = back %>
+  <% content_for :admin_back do %>
+    <%= link_to back_path, class: "btn btn-small bg-muted" do %>
+      <%= inline_icon "view-back" %>
+      Back to <%= back_label %>
+    <% end %>
+  <% end %>
+<% end %>
+<%= turbo_frame_tag(admin_process_frame_id(record), target: "_top") do %>
+  <div class="fields flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+    <%= yield %>
+  </div>
+<% end %>
