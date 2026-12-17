@@ -119,4 +119,24 @@ RSpec.describe LegalEntitiesController do
       expect(response).to redirect_to(legal_entity_path(legal_entity))
     end
   end
+
+  describe "GET #show" do
+    render_views
+
+    it "renders the full page without a frame" do
+      get :show, params: { id: legal_entity.hashid }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Payment information for Acme")
+      expect(response.body).not_to include("turbo-frame id=\"legal_entity_#{legal_entity.hashid}\"")
+    end
+
+    it "wraps the details in a frame for the admin popover" do
+      request.headers["Turbo-Frame"] = "legal_entity_#{legal_entity.hashid}"
+      get :show, params: { id: legal_entity.hashid, frame: true }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("turbo-frame id=\"legal_entity_#{legal_entity.hashid}\"")
+    end
+  end
 end

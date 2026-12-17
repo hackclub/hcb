@@ -45,6 +45,7 @@
 #  index_users_on_discord_id  (discord_id) UNIQUE
 #  index_users_on_email       (email) UNIQUE
 #  index_users_on_slug        (slug) UNIQUE
+#  index_users_on_updated_at  (updated_at)
 #
 class User < ApplicationRecord
   has_paper_trail skip: [:birthday] # ciphertext columns will still be tracked
@@ -74,6 +75,8 @@ class User < ApplicationRecord
 
   friendly_id :slug_candidates, use: :slugged
   scope :admin, -> { where(access_level: [:admin, :superadmin]) }
+  # Everyone User#auditor? is true for, pretend_is_not_admin aside.
+  scope :auditor, -> { where(access_level: [:auditor, :admin, :superadmin]) }
 
   enum :receipt_report_option, {
     none: 0,

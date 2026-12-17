@@ -1,6 +1,6 @@
 <%# locals: (event:) %>
 
-<% disabled = !policy(event).update? %>
+<% disabled = !allowed_to?(:update?, event) %>
 
 <%= form_with(model: event.card_grant_setting, local: true, class: "mb3") do |form| %>
   <%= form_errors event.card_grant_setting, "organization" %>
