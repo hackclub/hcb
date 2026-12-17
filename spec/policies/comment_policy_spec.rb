@@ -40,7 +40,7 @@ RSpec.describe CommentPolicy, type: :policy do
         item = create(:ledger_item)
         create(:ledger_mapping, :on_primary, ledger: child_event.ledger, ledger_item: item)
         comment = create(:comment, commentable: item)
-        policy = described_class.new(direct_user, comment)
+        policy = described_class.new(comment, user: direct_user)
 
         expect(policy.send(:users)).to include(direct_user, ancestor_user)
       end
@@ -48,7 +48,7 @@ RSpec.describe CommentPolicy, type: :policy do
       it "returns no users for an unmapped item" do
         comment = create(:comment, commentable: create(:ledger_item))
 
-        expect(described_class.new(create(:user), comment).send(:users)).to be_empty
+        expect(described_class.new(comment, user: create(:user)).send(:users)).to be_empty
       end
     end
 
