@@ -29,6 +29,14 @@
 
   <div class="field flex-auto">
     <%= form.label :recipient_country, "Country" %>
-    <%= form.collection_select :recipient_country, show_us ? Event.countries_for_select : Event.countries_for_select.excluding([["US", "United States"]]), :first, :last, { include_blank: "Select a country" }, { style: "min-height:37px", required:, disabled:, data: { herb_set: "selected_recipient_country=$value" } } %>
+    <%= combobox_tag form.field_name(:recipient_country),
+                     choices: country_combobox_choices(show_us ? Event.countries_for_select : Event.countries_for_select.excluding([["US", "United States"]])),
+                     selected: initial_country,
+                     id: form.field_id(:recipient_country),
+                     placeholder: "Select a country",
+                     required:,
+                     disabled:,
+                     class: "!max-w-full",
+                     hidden_data: { herb_set: "change->selected_recipient_country=$value" } %>
   </div>
 </div>
