@@ -7,6 +7,8 @@
 #
 # and are asked as `allowed_to?(:view_admin_sidebar?, :staff)`.
 class StaffPolicy < ApplicationPolicy
+  # Admin-only items in the org, user and settings navs.
+  alias_rule :view_admin_dock_items?, to: :auditor?
   # With the admin redesign: the admin sidebar on admin pages outside the admin
   # namespace, and admin pins in the user sidebar.
   alias_rule :view_admin_sidebar?, :view_admin_pins?, to: :auditor?
