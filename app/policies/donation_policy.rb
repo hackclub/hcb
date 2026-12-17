@@ -15,6 +15,9 @@ class DonationPolicy < ApplicationPolicy
 
   def update? = manager? || staff?(:write)
 
+  # The donor's name (even when anonymous), email and card expiry.
+  alias_rule :view_donor_details?, to: :auditor_or_reader?
+
   def update_email? = staff?(:write)
   alias_rule :resend_receipt?, :refund?, to: :update_email?
 

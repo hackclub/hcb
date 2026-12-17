@@ -106,6 +106,12 @@ class EventPolicy < ApplicationPolicy
 
   def donation_overview? = show? && donation_page?
   def donation_page? = record.approved? && record.plan.donations_enabled? && record.donation_page_enabled?
+  # Donor names (anonymous ones too) and emails on the donations page and in
+  # its search.
+  alias_rule :view_donor_details?, to: :auditor_or_reader?
+  # The org's own team gets a blank donation form rather than one filled in
+  # with their name and email.
+  alias_rule :skip_donor_prefill?, to: :auditor_or_reader?
   def invoices? = show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   def export_invoices? = invoices? && auditor_or_reader?
   def sponsors? = invoices? && auditor_or_reader?

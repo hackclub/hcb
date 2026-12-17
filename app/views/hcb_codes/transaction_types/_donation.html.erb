@@ -4,9 +4,6 @@
 
 <% instance = @hcb_code.hashid %>
 
-<%# @event is the org this page shows. It can be nil, and can differ from the record's org. %>
-<% show_private_details = @event ? allowed_to?(:view_private_details?, @event) : allowed_to?(:read?, :staff) %>
-
 <%= render partial: "application/admin_viewer", locals: { record: @donation } %>
 <%= render partial: "application/admin_viewer", locals: { record: @donation.payout } unless @donation.payout.nil? %>
 
@@ -58,7 +55,7 @@
 <article class="hcb-code">
   <%= render "hcb_codes/heading", hcb_code: @hcb_code do %>
     <span>
-      <%= @donation.name(show_anonymous: show_private_details) %>
+      <%= @donation.name(show_anonymous: allowed_to?(:view_donor_details?, @donation)) %>
       <% if @donation.anonymous? %>
         <div class="line-height-0 mx-1 tooltipped tooltipped--s inline align-bottom" style="margin: 0 2px;" aria-label="Anonymous donor"><%= inline_icon "private-fill", size: 24, class: "muted" %></div>
       <% end %>
@@ -118,7 +115,7 @@
     <% if @donation.email.present? %>
       <p>
         <strong>Donor email</strong>
-        <% if show_private_details %>
+        <% if allowed_to?(:view_donor_details?, @donation) %>
           <%= mail_to @donation.email, @donation.email.downcase %>
         <% else %>
           <strong><%= restricted_detail_label %></strong>
@@ -204,7 +201,7 @@
         </p>
         <p>
           <strong>Expiration</strong>
-          <% if show_private_details %>
+          <% if allowed_to?(:view_donor_details?, @donation) %>
             <%= @donation.payment_method_card_exp_month.to_s.rjust(2, "0") %> / <%= @donation.payment_method_card_exp_year %>
           <% else %>
             MM / YYYY (<%= restricted_detail_label %>)
