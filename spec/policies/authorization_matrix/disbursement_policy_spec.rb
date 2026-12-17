@@ -63,11 +63,10 @@ RSpec.describe DisbursementPolicy, type: :policy do
     end
   end
 
-  # Transparent isn't enough (Event#accepts_public_transfers?): a hidden, demo
-  # or frozen org takes transfers from its own managers only, like a private one.
+  # Transparent isn't enough (Event#accepts_public_transfers?): a hidden or
+  # frozen org takes transfers from its own managers only, like a private one.
   {
     "hidden"             => { hidden_at: Time.current },
-    "in demo mode"       => { demo_mode: true },
     "financially frozen" => { financially_frozen: true },
   }.each do |state, attributes|
     describe "sending into a transparent org that is #{state}" do

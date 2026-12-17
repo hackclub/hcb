@@ -4,7 +4,7 @@ class Reimbursement::ReportPolicy < ApplicationPolicy
   def new? = reader?
 
   def create?
-    record.event.present? && !record.event.demo_mode && (record.event.public_reimbursement_page_available? || member?)
+    record.event.present? && (record.event.public_reimbursement_page_available? || member?)
   end
 
   def show? = reader? || creator? || staff?(:read)

@@ -35,7 +35,6 @@ class EventPolicy < ApplicationPolicy
              :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
 
   def validate_slug? = admin_or_member?
-  def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
   def feed? = announcement_overview?
@@ -43,18 +42,18 @@ class EventPolicy < ApplicationPolicy
   def card_overview? = show? && record.approved? && record.plan.cards_enabled?
   def card_overview_in_v4? = show_in_v4? && card_overview?
   def new_stripe_card? = create_stripe_card?
-  def create_stripe_card? = admin_or_member? && is_not_demo_mode?
+  def create_stripe_card? = admin_or_member?
   def documentation? = auditor_or_reader? && record.plan.documentation_enabled?
   def statements? = show?
   def statement_of_activity? = show? && staff?(:read)
   def async_balance? = show?
   def async_sub_organization_balance? = sub_organizations?
   def async_sub_organization_balances? = sub_organizations?
-  def create_transfer? = admin_or_manager? && !record.demo_mode?
-  def new_transfer? = auditor_or_reader? && !record.demo_mode?
-  def g_suite_overview? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
-  def g_suite_create? = admin_or_manager? && is_not_demo_mode? && record.plan.google_workspace_enabled?
-  def g_suite_verify? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
+  def create_transfer? = admin_or_manager?
+  def new_transfer? = auditor_or_reader?
+  def g_suite_overview? = auditor_or_reader? && record.plan.google_workspace_enabled?
+  def g_suite_create? = admin_or_manager? && record.plan.google_workspace_enabled?
+  def g_suite_verify? = auditor_or_reader? && record.plan.google_workspace_enabled?
   def transfers? = show? && record.plan.transfers_enabled?
 
   def payments?
@@ -114,8 +113,6 @@ class EventPolicy < ApplicationPolicy
   def termination? = staff?(:read)
   def can_invite_user? = admin_or_manager?
   def claim_point_of_contact? = staff?(:write)
-  def activation_flow? = staff?(:write) && record.demo_mode?
-  def activate? = staff?(:write) && record.demo_mode?
   def toggle_scoped_tag? = admin_or_manager?
   def request_call? = signee?
   alias_rule :hide_onboarding_message?, to: :request_call?
@@ -130,7 +127,6 @@ class EventPolicy < ApplicationPolicy
   def auditor_or_reader? = staff?(:read) || reader?
 
   def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
-  def is_not_demo_mode? = !record.demo_mode?
   def is_public = record.is_public?
 
 end
