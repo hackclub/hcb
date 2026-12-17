@@ -300,9 +300,10 @@ RSpec.describe EventsController do
         Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
         item.update_columns(author_id: create(:user, full_name: "Abe Former").id)
 
-        get(:ledger, params: { event_id: event.slug })
+        # The user tab loads from #users_filter when it opens
+        get(:users_filter, params: { event_id: event.slug })
 
-        users = Nokogiri::HTML5(response.body).css("[data-tabs-target='tab']#user a").map { |link| link.text.squish }
+        users = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a").map { |link| link.text.squish }
         expect(users).to eq(["Abe Former", "Zed Member"])
       end
 
@@ -932,6 +933,30 @@ RSpec.describe EventsController do
       expect(select.at_css("option[selected]")).to be_nil
       expect(select["data-invite-default"]).to eq(manager.public_id)
     end
+
+    it "shows each report's own amount on every page when reports share a created_at" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      created_at = 1.day.ago
+      amounts = (1..40).to_h do |i|
+        report = create(:reimbursement_report, event:, user: create(:user))
+        report.update_columns(created_at:)
+        create(:reimbursement_expense, report:).update_columns(amount_cents: i * 100)
+        [reimbursement_report_path(report), Money.from_cents(i * 100, "USD").format]
+      end
+
+      (1..8).each do |page|
+        get(:reimbursements, params: { event_id: event.slug, per: 5, page: })
+
+        expect(response).to have_http_status(:ok)
+        rows = Nokogiri::HTML5(response.body).css("table tbody tr")
+        expect(rows.size).to eq(5)
+        rows.each do |row|
+          expect(row.css("td.text-right").first.text.strip).to eq(amounts.fetch(row.at_css("a.stretched-link")["href"]))
+        end
+      end
+    end
   end
 
   describe "#payments" do
@@ -1434,6 +1459,20 @@ RSpec.describe EventsController do
 
         expect(response.body).to include("Transparent Sub-organization")
         expect(response.body).to include("Private Sub-organization")
+      end
+
+      it "keeps every tag on a card when filtering the grid by one tag", :aggregate_failures do
+        alpha = Event::ScopedTag.create!(name: "alpha", parent_event: parent)
+        beta = Event::ScopedTag.create!(name: "beta", parent_event: parent)
+        transparent_sub.scoped_tags << [alpha, beta]
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug, view: "grid", tag: "alpha" })
+
+        main_list = Nokogiri::HTML5(response.body).at_css("ul#sub_organizations")
+        tags = main_list.css(".event_#{transparent_sub.id}_scoped_tags [data-scoped-tag]").map { |badge| badge.text.strip }
+        expect(main_list.text).not_to include("Private Sub-organization")
+        expect(tags).to match_array(%w[alpha beta])
       end
 
       it "renders every descendant as a collapsible tree in the XLSX export", :aggregate_failures do
@@ -2400,6 +2439,43 @@ RSpec.describe EventsController do
         expect(response.body).to include(g_suite.domain)
         expect(response.body).not_to include("Join the waitlist")
       end
+    end
+  end
+
+  describe "#users_filter" do
+    render_views
+
+    let(:organizer) { create(:user, full_name: "Olive Organizer") }
+    let(:author) { create(:user, full_name: "Aaron Author") }
+    let(:event) { create(:event) }
+
+    before do
+      create(:organizer_position, user: organizer, event:)
+      item = create(:ledger_item, datetime: Time.current)
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+      # `author_id` is derived on refresh, so set it after mapping
+      item.update_columns(author_id: author.id)
+    end
+
+    it "lists the ledger's authors and the organization's members, keeping the other filters in the links" do
+      create_session(organizer, verified: true)
+
+      get(:users_filter, params: { event_id: event.slug, user: author.friendly_id, direction: "expenses" })
+
+      links = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a")
+      expect(links.map { |link| link.text.strip }).to eq(["Aaron Author", "Olive Organizer"])
+      expect(links.first["href"]).to eq(event_ledger_path(event, direction: "expenses", page: 1, user: author.friendly_id))
+      expect(links.first["class"]).to include("menu__action--active")
+      expect(links.last["class"]).not_to include("menu__action--active")
+      expect(response.headers["Cache-Control"]).to eq("max-age=300, private")
+    end
+
+    it "is not available signed out" do
+      event.update!(is_public: true)
+
+      get(:users_filter, params: { event_id: event.slug })
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 end

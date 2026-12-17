@@ -132,10 +132,6 @@
   <td class="nowrap text-right transaction__amount">
     <%= render_money pt.amount %>
   </td>
-  <% if @show_running_balance %>
-    <td></td>
-  <% end %>
-
   <% if local_assigns[:show_author_column] %>
     <% cache "pt_#{pt.hcb_code}_author", expires_in: 5.minutes, race_condition_ttl: 1.minute do %>
       <% author = pt.local_hcb_code.author %>
