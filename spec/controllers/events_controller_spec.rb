@@ -914,8 +914,6 @@ RSpec.describe EventsController do
     context "totals" do
       let(:event) { create(:event) }
 
-      # The statset renders each figure as a `.stat__label` / `.stat__value` pair,
-      # so pull the value out by its label rather than matching loose text.
       def stat_value(body, label)
         stat = Nokogiri::HTML5(body).css(".stat").find { |node| node.css(".stat__label").text.strip == label }
         stat&.css(".stat__value")&.text&.strip
@@ -923,98 +921,31 @@ RSpec.describe EventsController do
 
       before { sign_in_organizer_of(event) }
 
-      it "counts a draft with a maximum at its maximum, not at what has been filed" do
-        report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, maximum_amount_cents: 50_000)
-        create(:reimbursement_expense, report:, value: 80.00, aasm_state: :pending)
-
-        get(:reimbursements, params: { event_id: event.slug })
-
-        expect(response).to have_http_status(:ok)
-        expect(stat_value(response.body, "Total")).to eq(money(50_000))
-        expect(stat_value(response.body, "Pending")).to eq(money(50_000))
-        expect(Nokogiri::HTML5(response.body).at_css("tbody tr.clickable td.text-right").text.squish).to include("$80.00 of $500.00 cap")
-      end
-
-      it "counts an untouched draft with a maximum at its maximum" do
-        create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, maximum_amount_cents: 50_000)
-
-        get(:reimbursements, params: { event_id: event.slug })
-
-        expect(stat_value(response.body, "Total")).to eq(money(50_000))
-        expect(stat_value(response.body, "Pending")).to eq(money(50_000))
-      end
-
-      it "leaves a draft without a maximum on the expenses filed" do
-        report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft)
-        create(:reimbursement_expense, report:, value: 80.00, aasm_state: :pending)
-
-        get(:reimbursements, params: { event_id: event.slug })
-
-        expect(stat_value(response.body, "Total")).to eq(money(8_000))
-        expect(stat_value(response.body, "Pending")).to eq(money(8_000))
-      end
-
-      it "counts a non-USD draft with a maximum at its maximum, without a Wise quote" do
-        report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, currency: "EUR", maximum_amount_cents: 50_000)
-        create(:reimbursement_expense, report:, value: 80.00, aasm_state: :pending)
-
-        expect_any_instance_of(Reimbursement::Report).not_to receive(:cached_wise_transfer_quote_amount)
-
-        get(:reimbursements, params: { event_id: event.slug })
-
-        expect(stat_value(response.body, "Total")).to eq(money(50_000))
-        expect(stat_value(response.body, "Pending")).to eq(money(50_000))
-        expect(Nokogiri::HTML5(response.body).at_css("tbody tr.clickable td.text-right").text.squish).to include("of $500.00 USD cap")
-      end
-
-      it "adds the Wise quote for a non-USD report that isn't a capped draft" do
-        create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, currency: "EUR", maximum_amount_cents: 50_000)
-        quoted = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted, currency: "EUR")
-        create(:reimbursement_expense, report: quoted, value: 100.00, aasm_state: :pending)
-        allow_any_instance_of(Reimbursement::Report).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(12_000, "USD"))
-
-        get(:reimbursements, params: { event_id: event.slug })
-
-        expect(stat_value(response.body, "Total")).to eq(money(62_000))
-        expect(stat_value(response.body, "Pending")).to eq(money(62_000))
-      end
-
-      it "splits Pending into drafts, reports waiting on review, and reports with HCB" do
-        create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, maximum_amount_cents: 50_000)
+      it "renders totals, the pending breakdown tooltip, per-row caps, and the Processing filter" do
+        capped = create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, maximum_amount_cents: 50_000)
+        create(:reimbursement_expense, report: capped, value: 80.00, aasm_state: :pending)
+        eur_capped = create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, currency: "EUR", maximum_amount_cents: 50_000)
+        create(:reimbursement_expense, report: eur_capped, value: 80.00, aasm_state: :pending)
         submitted = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted)
         create(:reimbursement_expense, report: submitted, value: 30.00, aasm_state: :pending)
         requested = create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursement_requested)
         create(:reimbursement_expense, report: requested, value: 20.00, aasm_state: :approved)
 
+        expect_any_instance_of(Reimbursement::Report).not_to receive(:cached_wise_transfer_quote_amount)
+
         get(:reimbursements, params: { event_id: event.slug })
 
-        expect(controller.instance_variable_get(:@pending_breakdown)).to eq(draft: 50_000, submitted: 3_000, processing: 2_000)
-        expect(stat_value(response.body, "Pending")).to eq(money(55_000))
+        expect(response).to have_http_status(:ok)
+        expect(stat_value(response.body, "Total")).to eq(money(105_000))
+        expect(stat_value(response.body, "Pending")).to eq(money(105_000))
 
         page = Nokogiri::HTML5(response.body)
         tooltip = page.at_css(".stat.tooltipped")["aria-label"]
-        expect(tooltip).to include("Drafts: $500.00", "Waiting on your review: $30.00", "With HCB: $20.00", "Drafts with a cap count at their full cap.")
+        expect(tooltip).to include("Drafts: $1,000.00", "Waiting on your review: $30.00", "With HCB: $20.00", "Drafts with a cap count at their full cap.")
         expect(page.at_css('a[href*="status=pending"]').text.strip).to eq("Processing")
-      end
 
-      it "leaves out reversed reports, which owe nothing" do
-        reversed = create(:reimbursement_report, user: create(:user), event:, aasm_state: :reversed)
-        create(:reimbursement_expense, report: reversed, value: 30.00, aasm_state: :approved)
-
-        get(:reimbursements, params: { event_id: event.slug })
-
-        expect(stat_value(response.body, "Total")).to eq(money(0))
-        expect(stat_value(response.body, "Pending")).to eq(money(0))
-      end
-
-      it "leaves a submitted report with a maximum on the expenses filed" do
-        report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted, maximum_amount_cents: 50_000)
-        create(:reimbursement_expense, report:, value: 50.00, aasm_state: :pending)
-
-        get(:reimbursements, params: { event_id: event.slug })
-
-        expect(stat_value(response.body, "Total")).to eq(money(5_000))
-        expect(stat_value(response.body, "Pending")).to eq(money(5_000))
+        amounts = page.css("tbody tr.clickable td.text-right").map { |td| td.text.squish }
+        expect(amounts).to include(a_string_including("$80.00 USD of $500.00 cap"), a_string_including("of $500.00 USD cap"))
       end
     end
   end

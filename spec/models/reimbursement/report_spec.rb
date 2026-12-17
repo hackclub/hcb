@@ -523,106 +523,7 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
-  describe "#committed_amount_cents" do
-    let(:event) { create(:event) }
-    let(:user) { create(:user) }
-
-    def report_with_expense(aasm_state, cents, maximum_amount_cents: nil, expense_state: :approved)
-      report = create(:reimbursement_report, user:, event:, aasm_state:, maximum_amount_cents:)
-      create(:reimbursement_expense, report:, value: cents / 100.0, aasm_state: expense_state) if cents.positive?
-      report
-    end
-
-    context "when the report is a draft with a maximum" do
-      it "reports the maximum even though nothing has been filed" do
-        report = report_with_expense(:draft, 0, maximum_amount_cents: 50_000)
-
-        expect(report.amount_cents).to eq(0)
-        expect(report.committed_amount_cents).to eq(50_000)
-      end
-
-      it "reports the maximum rather than the expenses filed under it" do
-        report = report_with_expense(:draft, 8_000, maximum_amount_cents: 50_000, expense_state: :pending)
-
-        expect(report.committed_amount_cents).to eq(50_000)
-      end
-
-      # `submit` is guarded on `!exceeds_maximum_amount?`, so an over-maximum
-      # report is a state reports sit in rather than pass through.
-      it "reports the maximum rather than expenses filed above it" do
-        report = report_with_expense(:draft, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
-
-        expect(report.amount_cents).to eq(70_000)
-        expect(report.committed_amount_cents).to eq(50_000)
-      end
-
-      it "leaves `exceeds_maximum_amount?` reading the filed expenses" do
-        report = report_with_expense(:draft, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
-
-        expect(report).to be_exceeds_maximum_amount
-      end
-
-      # `exceeds_maximum_amount?` skips non-USD reports, but ops check the Wise
-      # total against the maximum before approving the transfer, so it binds
-      # here too. `maximum_amount_cents` is denominated in USD.
-      it "reports the maximum on a non-USD report" do
-        report = report_with_expense(:draft, 8_000, maximum_amount_cents: 50_000, expense_state: :pending)
-        report.update!(currency: "EUR")
-
-        expect(report.committed_amount_cents).to eq(50_000)
-      end
-    end
-
-    context "when the report has no maximum" do
-      it "matches the expenses filed on a draft" do
-        report = report_with_expense(:draft, 8_000, expense_state: :pending)
-
-        expect(report.committed_amount_cents).to eq(report.amount_cents)
-        expect(report.committed_amount_cents).to eq(8_000)
-      end
-    end
-
-    context "when the report is past draft" do
-      it "matches `amount_cents` once submitted, maximum or not" do
-        report = report_with_expense(:submitted, 5_000, maximum_amount_cents: 50_000, expense_state: :pending)
-
-        expect(report.committed_amount_cents).to eq(5_000)
-      end
-
-      it "matches `amount_cents` once reimbursement has been requested" do
-        report = report_with_expense(:reimbursement_requested, 10_000, maximum_amount_cents: 50_000)
-
-        expect(report.committed_amount_cents).to eq(10_000)
-      end
-
-      # A manager can lower the maximum while the report is submitted.
-      it "caps a submitted report at a maximum lowered below what was filed" do
-        report = report_with_expense(:submitted, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
-
-        expect(report.committed_amount_cents).to eq(50_000)
-      end
-    end
-
-    context "when the report is non-USD and past draft" do
-      def eur_report(maximum_amount_cents: nil)
-        report = report_with_expense(:submitted, 70_000, maximum_amount_cents:, expense_state: :pending)
-        report.update!(currency: "EUR")
-        allow(report).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(80_000, "USD"))
-        report
-      end
-
-      it "reports the Wise quote in USD cents" do
-        expect(eur_report.committed_amount_cents).to eq(80_000)
-      end
-
-      # The submit guard skips non-USD reports, so one can be submitted above its maximum.
-      it "caps the Wise quote at the maximum" do
-        expect(eur_report(maximum_amount_cents: 50_000).committed_amount_cents).to eq(50_000)
-      end
-    end
-  end
-
-  describe ".pending_breakdown" do
+  describe "committed totals" do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
@@ -632,22 +533,55 @@ RSpec.describe Reimbursement::Report, type: :model do
       report
     end
 
-    it "buckets unpaid reports by stage and excludes reimbursed, rejected, and reversed reports" do
-      report_with_expense(:draft, 0, maximum_amount_cents: 50_000)
-      report_with_expense(:submitted, 3_000, expense_state: :pending)
-      report_with_expense(:reimbursement_requested, 2_000)
-      report_with_expense(:reimbursement_approved, 1_500, currency: "EUR")
-      allow_any_instance_of(described_class).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(1_800, "USD"))
+    describe "#committed_amount_cents" do
+      it "returns the maximum for capped drafts (untouched, under, over, or non-USD) without changing amount_cents" do
+        untouched = report_with_expense(:draft, 0, maximum_amount_cents: 50_000)
+        under = report_with_expense(:draft, 8_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        over = report_with_expense(:draft, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        eur = report_with_expense(:draft, 8_000, maximum_amount_cents: 50_000, expense_state: :pending, currency: "EUR")
 
-      report_with_expense(:reimbursed, 4_000)
-      report_with_expense(:rejected, 5_000)
-      report_with_expense(:reversed, 6_000)
+        expect([untouched, under, over, eur].map(&:committed_amount_cents)).to all(eq(50_000))
+        expect(untouched.amount_cents).to eq(0)
+        expect(over).to be_exceeds_maximum_amount
+      end
 
-      expect(event.reimbursement_reports.pending_breakdown).to eq(
-        draft: 50_000,
-        submitted: 3_000,
-        processing: 3_800
-      )
+      it "uses filed expenses for uncapped drafts and caps post-draft USD reports at the maximum" do
+        uncapped_draft = report_with_expense(:draft, 8_000, expense_state: :pending)
+        submitted_under = report_with_expense(:submitted, 5_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        submitted_over = report_with_expense(:submitted, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        requested = report_with_expense(:reimbursement_requested, 10_000, maximum_amount_cents: 50_000)
+
+        expect(uncapped_draft.committed_amount_cents).to eq(8_000)
+        expect(submitted_under.committed_amount_cents).to eq(5_000)
+        expect(submitted_over.committed_amount_cents).to eq(50_000)
+        expect(requested.committed_amount_cents).to eq(10_000)
+      end
+
+      it "uses the Wise quote in USD cents for non-USD reports past draft, capped at the maximum" do
+        uncapped = report_with_expense(:submitted, 70_000, expense_state: :pending, currency: "EUR")
+        capped = report_with_expense(:submitted, 70_000, maximum_amount_cents: 50_000, expense_state: :pending, currency: "EUR")
+        allow(uncapped).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(80_000, "USD"))
+        allow(capped).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(80_000, "USD"))
+
+        expect(uncapped.committed_amount_cents).to eq(80_000)
+        expect(capped.committed_amount_cents).to eq(50_000)
+      end
+    end
+
+    describe ".pending_breakdown" do
+      it "buckets unpaid reports by stage and excludes reimbursed, rejected, and reversed reports" do
+        report_with_expense(:draft, 0, maximum_amount_cents: 50_000)
+        report_with_expense(:submitted, 3_000, expense_state: :pending)
+        report_with_expense(:reimbursement_requested, 2_000)
+        report_with_expense(:reimbursement_approved, 1_500, currency: "EUR")
+        allow_any_instance_of(described_class).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(1_800, "USD"))
+
+        report_with_expense(:reimbursed, 4_000)
+        report_with_expense(:rejected, 5_000)
+        report_with_expense(:reversed, 6_000)
+
+        expect(event.reimbursement_reports.pending_breakdown).to eq(draft: 50_000, submitted: 3_000, processing: 3_800)
+      end
     end
   end
 end
