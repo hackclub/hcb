@@ -159,4 +159,22 @@ RSpec.describe UsersHelper, type: :helper do
       expect(helper.show_wrapped_nudge?(nil)).to be(false)
     end
   end
+
+  describe "#admin_tool" do
+    include AuthorizationMatrix::Helpers
+
+    AuthorizationMatrix::PERSONAS.each do |persona|
+      [false, true].each do |override_pretend|
+        it "shows the box as before for #{persona.to_s.tr("_", " ")}#{" with override_pretend" if override_pretend}" do
+          user = authz_user(persona, authz_org)
+          allow(helper).to receive(:current_user).and_return(user)
+          shown_before = user.present? && (user.auditor? || (override_pretend && user.admin_override_pretend?))
+
+          html = helper.capture { helper.admin_tool(override_pretend:) { "tools" } }
+
+          expect(html.to_s.include?("admin-tools")).to eq(shown_before)
+        end
+      end
+    end
+  end
 end

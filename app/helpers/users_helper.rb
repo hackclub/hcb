@@ -304,7 +304,8 @@ module UsersHelper
   end
 
   def admin_tool(class_name = "", element = "div", override_pretend: false, **options, &block)
-    return unless current_user&.auditor? || (override_pretend && current_user&.admin_override_pretend?)
+    rule = override_pretend ? :view_admin_tools_while_pretending? : :view_admin_tools?
+    return unless Authz.for(current_user).allowed_to?(rule, :staff)
 
     concat content_tag(element, class: "admin-tools #{class_name}", **options, &block)
   end
