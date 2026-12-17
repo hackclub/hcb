@@ -46,7 +46,7 @@
             </li>
           <% end %>
       <% end %>
-      <% if DocumentPolicy.new(current_user, @event).ways_to_give? %>
+      <% if allowed_to?(:ways_to_give?, @event, with: DocumentPolicy) %>
         <%= link_to event_ways_to_give_path(event_id: @event.slug, format: "pdf"), id: "ways-to-give" do %>
           <li class="card card--hover h-100">
             <div class="overflow-hidden" style="max-height: 250px;">

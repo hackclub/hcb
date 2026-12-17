@@ -1,6 +1,6 @@
 <%# locals: (event:) %>
 
-<% bank_details = DocumentPolicy.new(current_user, event).ways_to_give_bank_details? %>
+<% bank_details = allowed_to?(:ways_to_give_bank_details?, event, with: DocumentPolicy) %>
 
 <p class="mt-0">
   Send donors and sponsors a one-page PDF on how to give to <%= event.name %>,

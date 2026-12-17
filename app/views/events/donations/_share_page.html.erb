@@ -1,5 +1,5 @@
 <%# locals: (is_blankslate: false) %>
-<% show_pdf = organizer_signed_in? && DocumentPolicy.new(current_user, @event).ways_to_give? %>
+<% show_pdf = organizer_signed_in? && allowed_to?(:ways_to_give?, @event, with: DocumentPolicy) %>
 
 <button type="button" class="pop" data-modal="share_donation_page"><%= inline_icon "share", size: 28 %></button>
 <a href="<%= start_donation_donations_url(@event) %>" class="btn bg-success gap-2 <%= is_blankslate ? "w-full" : "ml-2" %>" target="_blank">

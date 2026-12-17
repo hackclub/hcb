@@ -158,9 +158,9 @@ class DocumentsController < ApplicationController
   end
 
   def ways_to_give
-    authorize @event, policy_class: DocumentPolicy
+    authorize! @event, with: DocumentPolicy
 
-    @show_bank_details = DocumentPolicy.new(current_user, @event).ways_to_give_bank_details?
+    @show_bank_details = allowed_to?(:ways_to_give_bank_details?, @event, with: DocumentPolicy)
 
     response.headers["Cache-Control"] = "no-store"
 
