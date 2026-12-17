@@ -10,13 +10,13 @@
 # Table name: repayments
 #
 #  id                      :bigint           not null, primary key
-#  amount_cents            :integer
+#  amount_cents            :integer          not null
 #  previous_categories     :jsonb            not null
 #  created_at              :datetime         not null
 #  updated_at              :datetime         not null
 #  created_by_id           :bigint
 #  disbursement_id         :bigint
-#  ledger_item_id          :bigint
+#  ledger_item_id          :bigint           not null
 #  repaying_ledger_item_id :bigint
 #
 # Indexes
