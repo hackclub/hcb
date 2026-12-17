@@ -61,7 +61,7 @@
       <% end %>
     </button>
   <% end %>
-  <% if policy(expense).update? %>
+  <% if allowed_to?(:update?, expense) %>
     <div data-controller="menu" data-menu-placement-value="bottom-end">
       <%= pop_icon_to "more",
                   "#",

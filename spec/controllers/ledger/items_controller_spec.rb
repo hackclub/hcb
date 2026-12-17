@@ -377,7 +377,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         destination_event_id: event.id,
         scheduled_on: Date.tomorrow,
         transfer_type: "repayment",
-        repaid_ledger_item_ids: [expense.ledger_item.id]
+        repaid_ledger_item_id: expense.ledger_item.id
       ).run
       # Scheduled transfers only reach the recipient once they're sent.
       expect(disbursement.incoming_disbursement.ledger_item).to be_nil
@@ -403,6 +403,33 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       expect(response).to be_successful
       expect(response.body).to include(%(action="#{ach_start_approval_admin_path(ach_transfer)}"))
       expect(response.body).not_to include("Cancel transfer")
+    end
+
+    it "lets an admin reverse a deposited ACH transfer and come back here" do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:, column_id: "acht_original")
+      ach_transfer.update_column(:aasm_state, "deposited")
+      ach_item = ach_transfer.reload.ledger_item
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :show, params: { id: ach_item.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).to include(%(action="#{reverse_ach_transfer_path(ach_transfer)}"))
+      expect(response.body).to include(%(name="redirect_to")).and include(%(value="#{ledger_item_path(ach_item)}"))
+    end
+
+    it "hides the reverse button from an auditor" do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      ach_transfer = create(:ach_transfer, event:, column_id: "acht_original")
+      ach_transfer.update_column(:aasm_state, "deposited")
+      ach_item = ach_transfer.reload.ledger_item
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :show, params: { id: ach_item.hashid }
+
+      expect(response).to be_successful
+      expect(response.body).not_to include(reverse_ach_transfer_path(ach_transfer))
     end
 
     it "renders a fee reimbursement group with the reimbursements topped up that week" do

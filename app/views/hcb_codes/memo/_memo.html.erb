@@ -35,7 +35,7 @@
       <% memo_popover_attrs = card_grant ?
           card_grant_popover_data(hcb_code.outgoing_disbursement.card_grant, hcb_code: hcb_code, event: @event) :
           hcb_code_popover_data(hcb_code, event: @event, ledger_instance: ledger_instance) %>
-      <% can_rename = policy(hcb_code).edit? %>
+      <% can_rename = allowed_to?(:edit?, hcb_code) %>
       <% rename_data = {
            controller: "navigation",
            action: "click->navigation#navigateOnShiftClick",

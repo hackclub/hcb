@@ -8,15 +8,17 @@
     <br><br>
 
     <div style="display: flex; justify-content: space-between; align-items: center; column-gap: 0.5rem;">
-      <div>
-        <%= form.label :start_date do %>
-          <b>Start Date</b>
-          <%= form.date_field :start_date, class: "fit mr1", style: "width: min-content", value: @start_date %>
-        <% end %>
-        <%= form.label :end_date do %>
-          <b>End Date</b>
-          <%= form.date_field :end_date, class: "fit", style: "width: min-content", value: @end_date %>
-        <% end %>
+      <div class="flex items-center gap-2">
+        <%= form.label :start_date, "Dates", class: "bold" %>
+        <div
+          data-controller="date-range-picker"
+          data-date-range-picker-mode-value="popover"
+          data-date-range-picker-filter-button-value="false"
+          data-date-range-picker-initial-start-value="<%= @start_date&.to_date&.iso8601 %>"
+          data-date-range-picker-initial-end-value="<%= @end_date&.to_date&.iso8601 %>"
+          data-date-range-picker-name-start-value="start_date"
+          data-date-range-picker-name-end-value="end_date"
+          data-date-range-picker-id-start-value="start_date"></div>
       </div>
 
       <div>

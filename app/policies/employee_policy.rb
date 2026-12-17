@@ -1,50 +1,17 @@
 # frozen_string_literal: true
 
 class EmployeePolicy < ApplicationPolicy
-  def new?
-    admin || team_member
-  end
-
-  def create?
-    !record.event.demo_mode && (admin || manager)
-  end
-
-  def show?
-    team_member || admin || employee || auditor
-  end
-
-  def onboard?
-    admin
-  end
-
-  def terminate?
-    admin || manager
-  end
-
-  def destroy?
-    (manager || admin) && record.onboarding?
-  end
+  # staff?(:write) as well as the role checks, as in Pundit: they're false for
+  # everyone, admins included, once the org is deleted.
+  def new? = staff?(:write) || reader?
+  def create? = !record.event.demo_mode && manager?
+  def show? = reader? || staff?(:write) || staff?(:read) || employee?
+  def onboard? = staff?(:write)
+  def terminate? = staff?(:write) || manager?
+  def destroy? = (staff?(:write) || manager?) && record.onboarding?
 
   private
 
-  def admin
-    user&.admin?
-  end
-
-  def auditor
-    user&.auditor?
-  end
-
-  def manager
-    OrganizerPosition.role_at_least?(user, record.event, :manager)
-  end
-
-  def team_member
-    OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def employee
-    record.user == user
-  end
+  def employee? = record.user == user
 
 end
