@@ -293,6 +293,9 @@ class Event < ApplicationRecord
 
   MAX_PARENT_DEPTH = 50
   validate(:parent_id_is_acyclical)
+  # Roles come down the tree, so moving an organization changes them
+  after_save -> { Current.role_at_least_cache = nil }, if: :saved_change_to_parent_id?
+  after_rollback -> { Current.role_at_least_cache = nil }
 
   scope :event_ids_with_pending_fees, -> do
     query = <<~SQL
@@ -698,9 +701,15 @@ class Event < ApplicationRecord
     # desc
   end
 
-  # displayed on /negative_events
+  # displayed on /negative_events. Sums the same items as Ledger#balance_cents.
   def self.negatives
-    select { |event| event.balance_v2_cents < 0 }
+    negative_ledgers = Ledger.where(primary: true, event_id: all.select(:id))
+                             .joins(mappings: :ledger_item)
+                             .where.not(ledger_items: { ct_count: 0, cpt_count: 0 })
+                             .group(:event_id)
+                             .having("SUM(ledger_items.amount_cents) < 0")
+
+    where(id: negative_ledgers.select(:event_id)).preload(:ledger)
   end
 
   def emburse_department_path

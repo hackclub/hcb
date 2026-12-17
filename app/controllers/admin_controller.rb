@@ -8,6 +8,7 @@ class AdminController < Admin::BaseController
 
   RECENT_ACTIVITY_LIMIT = 3
   HOMEPAGE_LIST_LIMIT = 5
+  FEE_REVENUE_HISTORY_LIMIT = 12
   # What a task count reports when its service can't be reached: invalidly
   # high, so the ops team notices and reports it.
   TASK_SIZE_UNAVAILABLE = 9999
@@ -28,6 +29,16 @@ class AdminController < Admin::BaseController
     @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
       CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
     end
+
+    # What the next weekly charge collects: each organization's fee balance, as
+    # `BankFeeService::Create` charges it, and how many organizations owe one.
+    @upcoming_fees = Rails.cache.fetch("admin/index/upcoming_fees", expires_in: 10.minutes) do
+      balances = Event.where(id: Event.event_ids_with_pending_fees.map { |row| row["event_id"] }).find_each.map(&:fee_balance_v2_cents)
+      { amount_cents: balances.sum, events_count: balances.count(&:positive?) }
+    end
+    @next_fee_charge_on = Date.current.next_occurring(:monday)
+    # The latest weekly collections, oldest first, for the card's trend.
+    @fee_revenue_history = FeeRevenue.where.not(amount_cents: nil).order(id: :desc).limit(FEE_REVENUE_HISTORY_LIMIT).to_a.reverse
 
     # Ordered by id rather than created_at, which isn't indexed on this table.
     # Fetches more than the card shows, so activities whose record is gone
@@ -647,11 +658,19 @@ class AdminController < Admin::BaseController
                                    .select(:id)
                                    .pluck(:id)
 
+    reports = Reimbursement::Report.arel_table
+    pending = reports[:aasm_state].in(Reimbursement::Report::PENDING_STATES)
+    pending_requested_at = Arel::Nodes::Case.new.when(pending).then(reports[:reimbursement_requested_at])
+
     @count = relation.count
+    # Pending reports come first, oldest request first. The CASE is NULL for
+    # closed reports, so they fall through to the newest-first keys below.
     @reports = relation.page(@page).per(@per).order(
       @unprocessed_wise_report_ids.any? ? Arel.sql("CASE WHEN reimbursement_reports.id IN (#{@unprocessed_wise_report_ids.join(',')}) THEN 1 ELSE 0 END DESC") : nil,
       Arel.sql("reimbursement_reports.aasm_state = 'reimbursement_requested' DESC"),
-      Arel.sql("reimbursement_reports.reimbursement_requested_at ASC NULLS LAST"),
+      pending.desc,
+      pending_requested_at.asc.nulls_last,
+      Arel.sql("reimbursement_reports.reimbursement_requested_at DESC NULLS LAST"),
       Arel.sql("reimbursement_reports.created_at DESC")
     )
 
@@ -764,13 +783,13 @@ class AdminController < Admin::BaseController
 
   def disbursement_approve
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :approve?
+    authorize! disbursement, to: :approve?
     return unless enforce_sudo_mode
 
     disbursement.approve_by_admin(current_user)
 
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise
   rescue => e
     Rails.error.report(e)
@@ -779,14 +798,14 @@ class AdminController < Admin::BaseController
 
   def disbursement_reject
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :reject?
+    authorize! disbursement, to: :reject?
 
     disbursement.mark_rejected!(current_user)
 
     disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise
   rescue => e
     Rails.error.report(e)
@@ -1365,9 +1384,9 @@ class AdminController < Admin::BaseController
       Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
     end
 
-    redirect_to transaction_admin_path(@canonical_transaction)
+    redirect_after_mapping(@canonical_transaction)
   rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
+    redirect_after_mapping(params[:id], error: e.message)
   end
 
   def set_event_multiple_transactions
@@ -1425,10 +1444,10 @@ class AdminController < Admin::BaseController
 
       wise_transfer.mark_deposited!
 
-      redirect_to transaction_admin_path(canonical_transaction)
+      redirect_after_mapping(canonical_transaction)
     end
   rescue => e
-    redirect_to transaction_admin_path(params[:id]), flash: { error: e.message }
+    redirect_after_mapping(params[:id], error: e.message)
   end
 
   def audit
@@ -1560,6 +1579,51 @@ class AdminController < Admin::BaseController
     @per = safe_per(20)
     @users = User.where(id: Event.omitted.includes(:users).flat_map(&:users).map(&:id)).page(@page).per(@per).order(created_at: :desc)
 
+  end
+
+  # Searches receipts by filename and the fields extracted from them. The full
+  # text (`textual_content`) and card last4 are encrypted, so they can't be
+  # matched here.
+  def receipts
+    @page = params[:page] || 1
+    @per = safe_per(50)
+    @q = params[:q].presence
+    @user_id = params[:user_id].presence
+    @start_date, @end_date = filter_date_range
+
+    relation = Receipt.all
+
+    if @user_id
+      @user = User.find_by(id: @user_id)
+      relation = relation.where(user_id: @user_id)
+    end
+
+    relation = relation.where(receipts: { created_at: @start_date.beginning_of_day.. }) if @start_date
+    relation = relation.where(receipts: { created_at: ..@end_date.end_of_day }) if @end_date
+
+    if @q
+      conditions = [
+        "active_storage_blobs.filename ILIKE :pattern",
+        "receipts.extracted_merchant_name ILIKE :pattern",
+        "receipts.extracted_merchant_url ILIKE :pattern",
+        "receipts.extracted_merchant_zip_code ILIKE :pattern",
+        "receipts.suggested_memo ILIKE :pattern",
+      ]
+
+      # "12.34" or "$1,234.50" also matches the extracted amounts.
+      amount = @q.delete("$, ")
+      cents = (BigDecimal(amount) * 100).to_i if amount.match?(/\A\d{1,7}(\.\d{1,2})?\z/)
+      if cents
+        conditions << "abs(receipts.extracted_total_amount_cents) = :cents"
+        conditions << "abs(receipts.extracted_subtotal_amount_cents) = :cents"
+      end
+
+      relation = relation.left_joins(:file_blob).where(conditions.join(" OR "), pattern: "%#{Receipt.sanitize_sql_like(@q)}%", cents:)
+    end
+
+    @count = relation.count
+    # By id rather than created_at, which isn't indexed on this table.
+    @receipts = relation.includes(:user, :receiptable, file_attachment: :blob).order(id: :desc).page(@page).per(@per)
   end
 
   def account_numbers
@@ -1725,6 +1789,35 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  # In the redesign a transaction is mapped from a popover over the ledger (or
+  # whichever list opened it), so go back to that list, ready for the next
+  # one, instead of leaving it for the full process page. Without the redesign,
+  # or when mapping from the process page itself, stay on the process page.
+  def redirect_after_mapping(canonical_transaction, error: nil)
+    flash[:error] = error if error
+
+    process_path = transaction_admin_path(canonical_transaction)
+    list = mapping_popover_origin
+    return redirect_to(process_path) if list.nil? || list.path == process_path
+    # The open popover lives in the URL, so a failed mapping reopens it.
+    return redirect_to(list.to_s) if error
+
+    list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
+    event = canonical_transaction.event
+    flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
+    redirect_to list.to_s
+  end
+
+  # The page on this site the request was made from, for admins in the redesign.
+  def mapping_popover_origin
+    return unless admin_sidebar_layout?
+
+    referrer = url_from(request.referrer)
+    URI.parse(referrer) if referrer
+  rescue URI::InvalidURIError
+    nil
+  end
 
   # The filter bar's date range as Dates, nil where a date was left blank. An
   # unparseable date (a hand-edited URL) drops the whole range.

@@ -39,6 +39,17 @@ function extractId(dataTransfer) {
   return receiptId
 }
 
+// The upload form of the modal on top, when one is open and takes receipts
+function openModalZone() {
+  return [...document.querySelectorAll('dialog[open]')]
+    .flatMap(dialog => [
+      ...dialog.querySelectorAll('[data-controller~="file-drop"]'),
+    ])
+    .findLast(zone =>
+      zone.querySelector('[data-file-drop-target~="fileInput"]:not(:disabled)')
+    )
+}
+
 export default class extends Controller {
   static targets = [
     'fileInput',
@@ -61,17 +72,41 @@ export default class extends Controller {
     this.counter = 0
 
     this.submitting = false
+  }
 
-    const element = this.globalPasteValue
+  connect() {
+    this.pasteElement = this.globalPasteValue
       ? document.body
       : this.hasFormTarget
         ? this.formTarget
         : this.element
 
-    element.addEventListener('paste', e => {
+    this.paste = e => {
+      // With a transaction open on top of the page, a paste anywhere is for
+      // it, not for the page underneath (the Receipt Bin)
+      const zone = this.globalPasteValue && openModalZone()
+      if (zone && zone !== this.element) {
+        // A paste inside its form is one it has already handled itself
+        const controller =
+          this.application.getControllerForElementAndIdentifier(
+            zone,
+            'file-drop'
+          )
+        if (!controller || controller.pasteElement.contains(e.target)) return
+        e.dataTransfer = e.clipboardData
+        return controller.drop(e)
+      }
+
       e.dataTransfer = e.clipboardData
       this.drop(e)
-    })
+    }
+    this.pasteElement.addEventListener('paste', this.paste)
+  }
+
+  // <body> outlives the page, so its listener would keep pasting into a
+  // Receipt Bin that's no longer there
+  disconnect() {
+    this.pasteElement.removeEventListener('paste', this.paste)
   }
 
   dragover(e) {

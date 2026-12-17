@@ -11,6 +11,7 @@ module McpService
       Tools::GetTransaction,
       Tools::ListMissingReceipts,
       Tools::UploadReceipt,
+      Tools::UploadReceiptFromUrl,
       Tools::SendTransfer,
     ].freeze
 
@@ -19,6 +20,9 @@ module McpService
       upload receipts for them, and send transfers between organizations. Start with list_organizations
       to find an organization's ID. Amounts are in cents; negative amounts are money leaving the organization.
       Transaction IDs look like txn_..., transfer IDs like xfr_..., and organization IDs like org_...
+      To upload a receipt, get a URL from upload_receipt and POST the file to it as multipart/form-data
+      in a field named "file". If you can't send files but have a link that downloads the receipt without
+      signing in, give the link to upload_receipt_from_url instead; HCB downloads it.
     TEXT
 
     module_function

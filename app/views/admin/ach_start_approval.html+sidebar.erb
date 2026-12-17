@@ -45,8 +45,10 @@
 
         <%= render "admin/review_fact", label: "Bank", value: transfer.bank_name %>
         <%= render "admin/review_fact", label: "Amount", value: render_money(transfer.amount), copy: render_money_amount(transfer.amount) %>
-        <%= render "admin/review_fact", label: "Account number", value: transfer.account_number, copy: transfer.account_number, fs_exclude: true %>
-        <%= render "admin/review_fact", label: "Routing number", value: transfer.routing_number, copy: transfer.routing_number, fs_exclude: true %>
+        <% if allowed_to?(:view_account_routing_numbers?, transfer) %>
+          <%= render "admin/review_fact", label: "Account number", value: transfer.account_number, copy: transfer.account_number, fs_exclude: true %>
+          <%= render "admin/review_fact", label: "Routing number", value: transfer.routing_number, copy: transfer.routing_number, fs_exclude: true %>
+        <% end %>
 
         <%# safe_join, not interpolation: format_datetime returns a <time> tag. %>
         <% speed = [transfer.same_day? ? "💨 Same-day" : "⌛ Standard"] %>
