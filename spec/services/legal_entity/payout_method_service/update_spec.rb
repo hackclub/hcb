@@ -206,7 +206,7 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       wise_transfer = WiseTransfer.create!(
         event: create(:event), user:, amount_cents: 10_00, currency: "CAD", recipient_country: "CA",
         address_postal_code: "M5V2T6", recipient_name: "Fiona Hackworth", recipient_email: "fiona@example.com",
-        payment_for: "Reimbursement", quoted_usd_amount_cents: 7_50 # skips generate_quote!, which needs a live exchange rate
+        payment_for: "Reimbursement", recipient_birthday: "01/15/1990", quoted_usd_amount_cents: 7_50 # skips generate_quote!, which needs a live exchange rate
       )
       payout_holding = failed_payout_holding_for(report, wise_transfer:)
 

@@ -181,6 +181,11 @@ RSpec.describe Reimbursement::ReportsController do
 
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("complete your payout information")
+
+        # The form lives in the payout methods modal, which loads its frame when opened
+        get(:payout_methods, params: { report_id: report.id })
+
+        expect(response).to have_http_status(:ok)
         expect(response.body).to include("payout_method_details[recipient_birthday]")
       end
 
@@ -867,7 +872,8 @@ RSpec.describe Reimbursement::ReportsController do
         default: true,
         details: LegalEntity::PayoutMethod::WiseTransfer.new(
           address_line1: "1 Main St", address_city: "London", address_state: "England",
-          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP"
+          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP",
+          recipient_birthday: "01/15/1990"
         )
       )
       report = create(:reimbursement_report, user:, event: create(:event))
