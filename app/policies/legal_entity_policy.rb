@@ -1,42 +1,31 @@
 # frozen_string_literal: true
 
 class LegalEntityPolicy < ApplicationPolicy
-  def show?
-    user.auditor? || member?
-  end
+  def show? = staff?(:read) || in_entity?
 
-  def replace?
-    user.admin? || member?
-  end
+  def replace? = staff?(:write) || in_entity?
+  alias_rule :set_legal_entity?, to: :replace?
 
-  # `create_from_tax_form` moves the entity's pending payments onto a new entity
-  # owned solely by the caller, and it looks the entity up from a user-supplied id.
-  # So this must be strict ownership, not replace?'s `admin? || member?`: an admin
-  # who is not a member must not be able to redirect a stranger's pending payments.
-  # Managed LEs can't do this because leaving a managed LE without a payee makes it
-  # unusable.
-  def switch?
-    member? && !record.managed?
-  end
+  # `create_from_tax_form` moves the entity's pending payments onto a new
+  # entity owned only by the caller, looked up from a user-supplied id, so
+  # this is strict ownership: an admin who isn't in the entity can't redirect
+  # someone else's pending payments. Managed entities can't, as leaving one
+  # without a payee makes it unusable.
+  def switch? = in_entity? && !record.managed?
 
-  # Nobody but the taxpayer may see their TIN, not even the last four digits, and
-  # not even an admin or an auditor.
-  def show_masked_tin?
-    member?
-  end
+  # Nobody but the taxpayer sees their TIN, not even the last four digits,
+  # and not even an admin or an auditor.
+  def show_masked_tin? = in_entity?
 
-  def create?
-    member?
-  end
+  def create? = in_entity?
 
-  def set_legal_entity?
-    user.admin? || member?
-  end
+  # A person's own information, so its own rule.
+  # Asked with LegalEntity: managing any legal entity's payout methods, not
+  # only the viewer's own.
+  def manage_anyones_payout_methods? = staff?(:write)
 
   private
 
-  def member?
-    record.emails.include?(user.email)
-  end
+  def in_entity? = user.present? && record.emails.include?(user.email)
 
 end

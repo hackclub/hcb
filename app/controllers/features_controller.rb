@@ -2,14 +2,13 @@
 
 class FeaturesController < ApplicationController
   FEATURES = { # the keys are current feature flags, the values are emojis that show when-enabled.
-    transactions_background_2024_06_05: %w[🌈 🔴 🟢],
     sudo_mode_2015_07_21: %w[🔐 🔒 🔑 🔓]
   }.freeze
 
   before_action :set_actor_and_feature
 
   def enable_feature
-    if FEATURES.key?(@feature.to_sym) || admin_signed_in?
+    if FEATURES.key?(@feature.to_sym) || allowed_to?(:toggle_any_feature_flag?, :staff)
       if Flipper.enable_actor(@feature, @actor)
         confetti!(emojis: FEATURES[@feature.to_sym])
         flash[:success] = "You've opted into this beta; let us know if you have any feedback."
@@ -28,7 +27,7 @@ class FeaturesController < ApplicationController
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
-    if FEATURES.key?(@feature.to_sym) || admin_signed_in?
+    if FEATURES.key?(@feature.to_sym) || allowed_to?(:toggle_any_feature_flag?, :staff)
       if Flipper.disable_actor(@feature, @actor)
         flash[:success] = "You've opted out of this beta; please let us know if you had any feedback."
       else
@@ -52,7 +51,7 @@ class FeaturesController < ApplicationController
       @actor = current_user
     end
     @feature = params[:feature]
-    authorize @actor
+    authorize! @actor
   end
 
   def actor_features_index(actor)

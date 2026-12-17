@@ -45,12 +45,14 @@ class LegalEntity < ApplicationRecord
   has_many :payments, through: :payees
   has_many :payroll_positions, through: :payees
 
+  has_one :ledger, -> { where(primary: true) }, inverse_of: :legal_entity
+  after_create :create_ledger
+
   has_many :payout_methods, class_name: "LegalEntity::PayoutMethod"
   # At most one default per entity is enforced by a partial unique index.
   has_one :default_payout_method, -> { where(default: true) }, class_name: "LegalEntity::PayoutMethod", inverse_of: :legal_entity
 
   scope :managed, -> { where.not(managing_event_id: nil) }
-  scope :unmanaged, -> { where(managing_event_id: nil) }
   scope :not_archived, -> { where(archived_at: nil) }
 
   validate :managing_event_cannot_change, on: :update
@@ -68,6 +70,10 @@ class LegalEntity < ApplicationRecord
 
   def managed?
     managing_event_id.present?
+  end
+
+  def default_payout_method_ready?
+    default_payout_method&.ready_for_payout? || false
   end
 
   # Re-check onboarding for any of this entity's contractor positions that are
@@ -96,7 +102,7 @@ class LegalEntity < ApplicationRecord
       not_archived: !archived?,
       form_present: !requires_tax_form || form.present?,
       form_not_mismatched: !requires_tax_form || mismatched_tax_form.nil? && entity_type_mismatched_tax_form.nil?,
-      form_verified: !requires_tax_form || form&.taxbandits_tin_match_success? || !requires_tax_verification?,
+      form_verified: !requires_tax_form || form&.tin_verified? || !requires_tax_verification?,
     }.reject { |k, done| done }.keys
   end
 
@@ -163,10 +169,6 @@ class LegalEntity < ApplicationRecord
   # said yes or no yet.
   def record_electronic_consent!(consented)
     update!(electronic_consent: consented, electronic_consent_at: Time.current)
-  end
-
-  def electronic_consent?
-    electronic_consent == true
   end
 
   def archive!

@@ -26,7 +26,7 @@ class AdminMailer < ApplicationMailer
 
     AchTransfer.pending.find_each do |ach|
       if ach.created_at < 24.hours.ago
-        next if ach.comments.by_admin.exists? || ach.local_hcb_code.comments.by_admin.exists?
+        next if ach.comments.by_admin.exists? || ach.local_hcb_code.all_comments.by_admin.exists?
 
         @tasks << {
           url: ach_start_approval_admin_url(ach),
@@ -37,7 +37,7 @@ class AdminMailer < ApplicationMailer
 
     IncreaseCheck.pending.find_each do |check|
       if check.created_at < 24.hours.ago
-        next if check.local_hcb_code.comments.by_admin.exists?
+        next if check.local_hcb_code.all_comments.by_admin.exists?
 
         @tasks << {
           url: increase_check_process_admin_url(check),
@@ -59,7 +59,7 @@ class AdminMailer < ApplicationMailer
 
     Disbursement.reviewing.find_each do |disbursement|
       if disbursement.created_at < 24.hours.ago
-        next if disbursement.local_hcb_code.comments.by_admin.exists?
+        next if disbursement.local_hcb_code.all_comments.by_admin.exists?
 
         @tasks << {
           url: disbursement_process_admin_url(disbursement),
@@ -83,6 +83,34 @@ class AdminMailer < ApplicationMailer
         User.find_by_public_id("usr_gvt01n")&.email_address_with_name # Daamin
       ].compact,
       subject: "24 Hour Reminders for the Operations Team"
+    )
+  end
+
+  INCOMING_FUNDS_REPORT_RECIPIENTS = [
+    "usr_MVtap3", # Lucy
+    "usr_wVtRav", # Mel
+  ].freeze
+
+  INCOMING_FUNDS_THRESHOLD_CENTS = 10_000_00
+
+  def incoming_funds_report
+    @starting_at = params.fetch(:starting_at)
+    @ending_at = params.fetch(:ending_at)
+
+    @ledger_items = Ledger::Query.new({
+                                        "$and": [
+                                          { amount_cents: { "$gte": INCOMING_FUNDS_THRESHOLD_CENTS } },
+                                          { datetime: { "$gte": @starting_at } },
+                                          { datetime: { "$lt": @ending_at } },
+                                          { status: { "$in": %w[pending settled] } },
+                                          { linked_object_type: { "$ne": "Disbursement::Incoming" } },
+                                        ]
+                                      }).execute(ledgers: Ledger.where(primary: true, event: EventMappingEngine::EventIds::HACK_CLUB_HQ)).to_a
+    return if @ledger_items.none?
+
+    mail(
+      to: INCOMING_FUNDS_REPORT_RECIPIENTS.filter_map { |id| User.find_by_public_id(id)&.email_address_with_name },
+      subject: "[HCB] #{@ledger_items.size} incoming #{"payment".pluralize(@ledger_items.size)} of #{ApplicationController.helpers.render_money_short(INCOMING_FUNDS_THRESHOLD_CENTS)}+ to HQ this week (#{ApplicationController.helpers.render_money(@ledger_items.sum(&:amount_cents))})"
     )
   end
 

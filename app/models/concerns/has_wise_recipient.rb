@@ -22,10 +22,13 @@ module HasWiseRecipient
       end
     end
 
-    # Disable unsupported Wise methods temporarily (Interac / Duitnow)
-    validate on: :create do
-      if unsupported_account_type?
-        errors.add(:base, unsupported_account_type_reason)
+    # Lets ops finish a transfer that was already in flight before its rail/currency was disabled
+    attr_accessor :allow_unsupported_recipient
+
+    # Disable unsupported Wise methods temporarily (Interac / Duitnow / CNY)
+    validate on: :create, unless: :allow_unsupported_recipient do
+      if unsupported_recipient?
+        errors.add(:base, unsupported_recipient_reason)
       end
     end
 
@@ -44,6 +47,14 @@ module HasWiseRecipient
         placeholder: "Fiona Hackworth",
         label: "Account holder's full name",
         description: "Must match the name on the bank account exactly"
+      }
+
+      fields << {
+        type: :segmented_date,
+        key: "recipient_birthday",
+        placeholder: "MM/DD/YYYY",
+        label: "Recipient's date of birth",
+        pattern: "\\d{2}/\\d{2}/\\d{4}"
       }
 
       fields << {
@@ -95,7 +106,6 @@ module HasWiseRecipient
         fields << { type: :select, key: "account_type", label: "Account type", options: { "M-PESA": "mpesa", "Bank Account": " bank_account" } }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "KRW"
-        fields << { type: :date_field, key: "recipient_birthday", label: "Recipient's date of birth" }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "LKR"
         fields << { type: :text_field, key: "branch_name", label: "Branch name" }
@@ -123,7 +133,6 @@ module HasWiseRecipient
         fields << { type: :text_field, key: "institution_number", label: "Bank code (BIC/SWIFT)", placeholder: "AAAA-BB-CC-123" }
         fields << ACCOUNT_NUMBER_FIELD
       elsif currency == "ZAR"
-        fields << { type: :date_field, key: "recipient_birthday", label: "Recipient's date of birth" }
         fields << ACCOUNT_NUMBER_FIELD
       end
       return fields
@@ -142,7 +151,7 @@ module HasWiseRecipient
 
   class_methods do
     def unsupported_currencies_supported_by_wire
-      @unsupported_currencies_supported_by_wire ||= (Wire::AVAILABLE_CURRENCIES - AVAILABLE_CURRENCIES).sort
+      @unsupported_currencies_supported_by_wire ||= (Wire::AVAILABLE_CURRENCIES - (AVAILABLE_CURRENCIES - UNSUPPORTED_CURRENCIES.keys)).sort
     end
   end
 
@@ -154,10 +163,28 @@ module HasWiseRecipient
     HasWiseRecipient.unsupported_account_type_reason(account_type)
   end
 
+  def unsupported_recipient?
+    UNSUPPORTED_CURRENCIES.key?(currency) || unsupported_account_type?
+  end
+
+  def unsupported_recipient_reason
+    UNSUPPORTED_CURRENCIES[currency] || unsupported_account_type_reason
+  end
+
   def wise_recipient_url
     return nil unless wise_recipient_id.present?
 
     "https://wise.com/recipients/#{CGI.escape(wise_recipient_id)}"
+  end
+
+  def recipient_birthday_is_valid_date
+    # KRW and ZAR collected this with a native date field before it was universal, so older records hold ISO dates.
+    # Maintenance::ConvertIsoWiseRecipientBirthdaysTask rewrites them; once it's run, only MM/DD/YYYY needs accepting.
+    format = recipient_birthday.include?("-") ? "%Y-%m-%d" : "%m/%d/%Y"
+    date = Date.strptime(recipient_birthday, format)
+    errors.add(:recipient_birthday, "can't be in the future") if date > Date.current
+  rescue Date::Error
+    errors.add(:recipient_birthday, "must be a valid date in MM/DD/YYYY format")
   end
 
   # Admins paste the recipient's Wise URL (e.g. https://wise.com/recipients/<uuid>?new=undefined),
@@ -199,8 +226,13 @@ module HasWiseRecipient
     rail = UNSUPPORTED_ACCOUNT_TYPES[account_type]
     return nil unless rail
 
-    "Wise transfers via #{rail} are currently not supported due to technical difficulties on Wise's side. We recommend using a local bank transfer instead."
+    "Wise transfers via #{rail} are currently not supported due to technical difficulties on Wise's side. We recommend using a local bank transfer via Wise instead. If that isn't possible, please send an international wire."
   end
+
+  # Kept in AVAILABLE_CURRENCIES so existing transfers and payout methods stay valid; only new ones are blocked.
+  UNSUPPORTED_CURRENCIES = {
+    "CNY" => "Wise transfers in CNY are currently not supported. Please send an international wire instead."
+  }.freeze
 
   ACCOUNT_NUMBER_FIELD = { type: :text_field, key: "account_number", placeholder: "123456789", label: "Account number" }.freeze
 

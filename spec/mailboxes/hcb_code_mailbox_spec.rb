@@ -32,6 +32,18 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     expect(mail_processed).to have_been_delivered
   end
 
+  it "attaches the receipt to the transaction's ledger item" do
+    mail = Mail.new do |m|
+      m.from user.email
+      m.to "receipts+hcb-#{hcb.hashid}@example.com"
+      m.add_file Rails.root.join(receipt_filepath).to_s
+    end
+
+    create_inbound_email_from_source(mail.to_s, status: :processing).tap(&:route)
+
+    expect(Receipt.sole).to have_attributes(user:, receiptable: hcb.reload.ledger_item, upload_method: "email_hcb_code")
+  end
+
   it "marks email as bounced if sent by non-user" do
     mail = Mail.new do |m|
       m.from "non-user@example.com"
@@ -42,6 +54,23 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     mail_processed = create_inbound_email_from_source(mail.to_s, status: :processing).tap(&:route)
 
     expect(mail_processed).to have_bounced
+  end
+
+  describe "when the sender may not upload to the transaction" do
+    let(:mail) do
+      Mail.new do |m|
+        m.from user.email
+        m.to "receipts+hcb-#{hcb.hashid}@example.com"
+        m.add_file Rails.root.join(receipt_filepath).to_s
+      end
+    end
+
+    it "bounces the email for a denial" do
+      user.update!(access_level: :user)
+      organizer_position.destroy!
+
+      expect { expect(process(mail)).to have_bounced }.not_to change(Receipt, :count)
+    end
   end
 
   it "marks email as bounced if no attachments or content" do

@@ -8,7 +8,7 @@ class EmployeesController < ApplicationController
     user = User.find_or_create_by!(email: employee_params[:email])
     @employee = @event.employees.build(entity: user)
 
-    authorize @employee
+    authorize! @employee
 
     if @employee.save
       redirect_to event_employees_path(@event), flash: { success: "Employee successfully invited." }
@@ -21,12 +21,12 @@ class EmployeesController < ApplicationController
     @employee = Employee.find(params[:id])
     @event = @employee.event
     @frame = params[:frame].present?
-    authorize @employee
+    authorize! @employee
   end
 
   def onboard
     @employee = Employee.find(params[:employee_id])
-    authorize @employee
+    authorize! @employee
     @employee.update(gusto_id: params[:gusto_id])
     @employee.mark_onboarded!
     redirect_to employees_admin_index_path
@@ -34,16 +34,16 @@ class EmployeesController < ApplicationController
 
   def terminate
     @employee = Employee.find(params[:employee_id])
-    authorize @employee
+    authorize! @employee
     @employee.mark_terminated!
-    redirect_to admin_signed_in? ? employees_admin_index_path : event_employees_path(@employee.event)
+    redirect_to allowed_to?(:return_to_admin_list?, @employee) ? employees_admin_index_path : event_employees_path(@employee.event)
   end
 
   def destroy
     @employee = Employee.find(params[:id])
-    authorize @employee
+    authorize! @employee
     @employee.destroy
-    redirect_to admin_signed_in? ? employees_admin_index_path : event_employees_path(@employee.event)
+    redirect_to allowed_to?(:return_to_admin_list?, @employee) ? employees_admin_index_path : event_employees_path(@employee.event)
   end
 
   private

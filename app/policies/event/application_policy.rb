@@ -1,71 +1,39 @@
 # frozen_string_literal: true
 
-class Event
-  class ApplicationPolicy < ApplicationPolicy
-    def create?
-      record.user == user
-    end
+class Event::ApplicationPolicy < ApplicationPolicy
+  def create? = applicant?
 
-    def show?
-      record.user == user || user.auditor?
-    end
+  def show? = applicant? || staff?(:read)
+  alias_rule :personal_info?, :project_info?, :videos?, :agreement?, :sign_agreement?, :review?, to: :show?
 
-    def airtable?
-      user.auditor?
-    end
+  def submission? = (applicant? && !record.draft?) || staff?(:read)
+  # Opening the application's steps once it's submitted or archived, which
+  # sends the applicant back to the application instead.
+  alias_rule :open_steps_in_any_state?, to: :auditor?
+  def airtable? = staff?(:read)
 
-    def admin_approve?
-      user.admin?
-    end
+  def edit? = staff?(:write)
+  alias_rule :admin_approve?, :admin_reject?, :admin_activate?, to: :edit?
 
-    def admin_reject?
-      user.admin?
-    end
+  def update?
+    return true if staff?(:write)
+    return applicant? if record.draft?
 
-    def admin_activate?
-      user.admin?
-    end
-
-    def edit?
-      user.admin?
-    end
-
-    def update?
-      return true if user.admin?
-      return record.user == user if record.draft?
-
-      false
-    end
-
-    def archive?
-      user.admin? || record.user == user
-    end
-
-    alias_method :unarchive?, :archive?
-
-    def resend_to_cosigner?
-      return false if record.contract&.party(:cosigner).nil?
-
-      record.contract.party(:cosigner).pending? && (record.user == user || user.admin?)
-    end
-
-    alias_method :personal_info?, :show?
-    alias_method :project_info?, :show?
-    alias_method :videos?, :show?
-    alias_method :agreement?, :show?
-    alias_method :sign_agreement?, :show?
-    alias_method :review?, :show?
-
-    def mark_videos_watched?
-      user.admin? || record.user == user
-    end
-
-    def submission?
-      (record.user == user && !record.draft?) || user.auditor?
-    end
-
-    alias_method :submit?, :update?
-
+    false
   end
+  alias_rule :submit?, to: :update?
+
+  def archive? = staff?(:write) || applicant?
+  alias_rule :unarchive?, :mark_videos_watched?, to: :archive?
+
+  def resend_to_cosigner?
+    return false if record.contract&.party(:cosigner).nil?
+
+    record.contract.party(:cosigner).pending? && (applicant? || staff?(:write))
+  end
+
+  private
+
+  def applicant? = user.present? && record.user == user
 
 end

@@ -1,7 +1,7 @@
 <%# locals: (initial_currency: @wise_transfer.currency.to_s) %>
 <%# herb:slots client %>
 <%# herb:state (selected_currency: initial_currency, selected_account_type: "") %>
-<% disabled = !policy(@event).create_transfer? %>
+<% disabled = !allowed_to?(:create_transfer?, @event) %>
 <% title "Send a Wise transfer" %>
 <% subtitle "From #{@event.name}" %>
 
@@ -11,7 +11,7 @@
 <% end %>
 
 <% content_for :sidebar_footer do %>
-  <% if @event.present? && !policy(@event).create_transfer? %>
+  <% if @event.present? && !allowed_to?(:create_transfer?, @event) %>
     <%= render partial: "events/unauthorized_callout", locals: { action: "send a Wise transfer" } %>
   <% end %>
   <%= render "application/callout",
@@ -64,7 +64,7 @@
       <div class="field">
         <div class="flex items-center g1">
           <div style="width: 72px">
-            <%= form.select :currency, WiseTransfer::AVAILABLE_CURRENCIES, { required: true, disabled: true }, { data: { herb_set: "selected_currency=$value", wise_quote_target: "currency", action: "wise-quote#refresh" } } %>
+            <%= form.select :currency, WiseTransfer::AVAILABLE_CURRENCIES, { required: true, disabled: HasWiseRecipient::UNSUPPORTED_CURRENCIES.keys }, { data: { herb_set: "selected_currency=$value", wise_quote_target: "currency", action: "wise-quote#refresh" } } %>
           </div>
           <div class="flex flex-col flex-grow">
             <%= form.number_field :amount,
@@ -92,7 +92,7 @@
       </div>
 
       <%= render "wise_transfers/currency_specific_details", form:, disabled:, state: { selected_currency: selected_currency, selected_account_type: selected_account_type } %>
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: @event, disabled: %>
     </div>
   </div>
 

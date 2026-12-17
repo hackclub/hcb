@@ -56,7 +56,7 @@
             <thead>
             <tr class="bold">
               <% if @g_suite.verification_error? %>
-                <th></th>
+                <th><%# verification checkbox %></th>
               <% end %>
               <th>Name/Host/Alias</th>
               <th>TTL</th>
@@ -80,7 +80,7 @@
               <td>3600</td>
               <td>TXT</td>
               <td>1</td>
-              <td><%= organizer_signed_in? ? copy_to_clipboard("google-site-verification=#{@g_suite.verification_key}", tooltip_direction: "w") : "REDACTED – SIGN IN TO VIEW" %></td>
+              <td><%= allowed_to?(:view_verification_key?, @g_suite) ? copy_to_clipboard("google-site-verification=#{@g_suite.verification_key}", tooltip_direction: "w") : "REDACTED – SIGN IN TO VIEW" %></td>
             </tr>
             <tr class="<%= "muted strikethrough" if @results[:spf] %>">
               <% if @g_suite.verification_error? %>
