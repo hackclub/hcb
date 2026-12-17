@@ -12,22 +12,31 @@ class Ledger
       MIN_YEARLY_CHARGES = 2
       # A gap may span this many cycles (two skipped months, say).
       MAX_CYCLES = 3
-      # How far a charge may be from a whole cycle to start a flat subscription,
-      # as a fraction. Tighter than Subscription::TIMING_TOLERANCE, which is for
-      # charges joining one and for usage billing: at 20%, real data had chains
-      # forming among frequent purchases of one price. Only known cadences are
-      # tried for the same reason: free-form ones (every 43 days) were almost all
-      # coincidences. Subscription#record_charge uses it too, to tell whether a
-      # late charge comes a whole number of cycles after the last one.
+      # How far a charge may be from a whole cycle to start a subscription, as a
+      # fraction. Tighter than Subscription::TIMING_TOLERANCE (which is for
+      # charges joining an existing one): at 20%, real data had chains forming
+      # among frequent one-off purchases. Only known cadences are tried for the
+      # same reason: free-form ones (every 43 days) were almost all coincidences.
+      # Subscription#record_charge uses it too, to tell whether a late charge
+      # comes a whole number of cycles after the last one.
       CHAIN_TOLERANCE = 0.1
       # The card is a signal, not a requirement. Charges on several cardholders'
       # cards can still start a subscription, but need stronger evidence: this
       # many charges, the exact amount, and no skipped cycles.
       MIN_OTHER_CARD_CHARGES = 4
-      # A usage bill rarely repeats an amount, so when one amount is more than
-      # this share of the charges, they're a flat price mixed with something
-      # else: a one-off, or a second subscription.
-      MAX_REPEATED_AMOUNT_SHARE = Rational(1, 3)
+      # Usage billing rarely repeats one price in more than half its charges,
+      # so a higher share means a flat price mixed with a one-off or another
+      # plan (while still allowing small price drift or trial months to detect
+      # on the fourth charge).
+      MAX_REPEATED_AMOUNT_SHARE = Rational(1, 2)
+      # Usage-based subscriptions are monthly or slower; weekly and biweekly
+      # variable chains in real data were frequent retail/rideshare purchases
+      # or API top-ups that swallowed real monthly flat plans.
+      VARIABLE_CADENCES = Subscription::CADENCES.keys.select { |days| days >= 30 }.freeze
+      # A usage-based chain must account for most of the cardholder's unlinked
+      # charges during its span, so noisy shopping streams and bimonthly
+      # sub-chains of monthly plans aren't mistaken for usage billing.
+      MIN_VARIABLE_COVERAGE = Rational(3, 4)
       # Long enough to hold two yearly charges.
       LOOKBACK = 15.months
 
@@ -197,7 +206,7 @@ class Ledger
       # to each step and skipping up to max_cycles - 1 cycles. Walking a chain,
       # rather than requiring every charge to fit, finds a subscription among
       # one-off purchases, retries, and a second subscription at the same price.
-      def walk_chain(items, cadence_days, max_cycles, tolerance: CHAIN_TOLERANCE)
+      def walk_chain(items, cadence_days, max_cycles)
         chain = [@item]
         skips = 0
 
@@ -205,7 +214,7 @@ class Ledger
           earlier = items.select { |item| item.datetime < chain.first.datetime }
           step, previous = (1..max_cycles).filter_map do |k|
             closest = earlier.min_by { |item| off_by(item, chain.first, k * cadence_days) }
-            [k, closest] if closest && off_by(closest, chain.first, k * cadence_days) <= tolerance * cadence_days
+            [k, closest] if closest && off_by(closest, chain.first, k * cadence_days) <= CHAIN_TOLERANCE * cadence_days
           end.first
           return [chain, skips] if previous.nil?
 
@@ -219,15 +228,22 @@ class Ledger
       end
 
       # Usage billing: the longest chain of the merchant's charges ending at this
-      # one, each gap one cycle of a known cadence, whose amounts vary. A chain,
-      # so a one-off purchase between two bills is left out instead of stopping
-      # detection. Between equally long chains, the one whose gaps are closest to
-      # whole cycles wins, so a monthly bill and a one-off mid-month aren't read
-      # as every two weeks.
+      # one, each gap one cycle of a monthly-or-slower cadence, whose amounts
+      # vary and cover most of the cardholder's unlinked charges in that span.
+      # Walking a chain leaves out an occasional one-off purchase, while the
+      # coverage floor keeps noisy shopping/rideshare streams and bimonthly
+      # sub-chains of monthly plans out. Between equally long chains, the one
+      # whose gaps are closest to whole cycles wins.
       def variable(items)
-        cadence_days, chain = Subscription::CADENCES.keys.filter_map do |days|
-          charges, _skips = walk_chain(items, days, 1, tolerance: Subscription::TIMING_TOLERANCE)
-          [days, charges] if charges.size >= MIN_CHARGES && charges.map { |item| item.linked_object.amount_cents }.tally.values.max <= charges.size * MAX_REPEATED_AMOUNT_SHARE
+        cadence_days, chain = VARIABLE_CADENCES.filter_map do |days|
+          charges, _skips = walk_chain(items, days, 1)
+          next unless charges.size >= MIN_CHARGES
+
+          in_span = items.count { |item| item.datetime.between?(charges.first.datetime, charges.last.datetime) }
+          next if charges.size < in_span * MIN_VARIABLE_COVERAGE
+          next if charges.map { |item| item.linked_object.amount_cents }.tally.values.max > charges.size * MAX_REPEATED_AMOUNT_SHARE
+
+          [days, charges]
         end.max_by { |days, charges| [charges.size, -charges.each_cons(2).sum { |a, b| off_by(a, b, days) } / days] }
 
         create(chain, variable_amount: true, cadence_days:) if chain

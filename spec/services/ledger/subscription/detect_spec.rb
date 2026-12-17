@@ -201,17 +201,41 @@ RSpec.describe Ledger::Subscription::Detect do
     expect(subscription.ledger_items.map { |item| days_after_start(item.datetime) }).to contain_exactly(0, 30, 60, 90, 120)
   end
 
-  it "detects usage-based billing once a repeated amount is at most a third of its charges" do
-    [[0, -5_00], [30, -12_34], [60, -5_00], [90, -7_10], [120, -9_80]].each do |day, amount_cents|
+  it "detects usage-based billing once a repeated amount is at most half of its charges" do
+    [[0, -5_00], [30, -12_34], [60, -5_00]].each do |day, amount_cents|
       expect(charge(day, amount_cents:)).to be_nil
     end
 
-    expect(charge(150, amount_cents: -11_00)).to have_attributes(variable_amount: true, cadence_days: 30)
+    expect(charge(90, amount_cents: -7_10)).to have_attributes(variable_amount: true, cadence_days: 30)
+  end
+
+  it "detects a monthly subscription with small price drift as monthly rather than bimonthly" do
+    [[0, -8_01], [31, -8_28], [62, -8_28]].each { |day, amount_cents| expect(charge(day, amount_cents:)).to be_nil }
+
+    subscription = charge(92, amount_cents: -8_31)
+    expect(subscription).to have_attributes(variable_amount: true, cadence_days: 30)
+    expect(subscription.ledger_items.count).to eq(4)
+  end
+
+  it "does not let noisy weekly or biweekly top-ups swallow a real monthly flat subscription" do
+    [[0, -125_00], [24, -20_00], [25, -20_00], [31, -125_00], [31, -5_00], [38, -10_00]].each do |day, amount_cents|
+      expect(charge(day, amount_cents:)).to be_nil
+    end
+
+    subscription = charge(62, amount_cents: -125_00)
+    expect(subscription).to have_attributes(variable_amount: false, cadence_days: 30, amount_cents: 125_00)
+    expect(subscription.ledger_items.count).to eq(3)
+  end
+
+  it "does not form a variable subscription from frequent one-off purchases" do
+    [[0, -19_00], [5, -42_00], [12, -11_00], [19, -85_00], [30, -33_00], [41, -17_00], [60, -64_00]].each do |day, amount_cents|
+      expect(charge(day, amount_cents:)).to be_nil
+    end
   end
 
   it "is more confident in a long, flat, regular subscription than a short, varying one" do
     flat = [0, 30, 60, 90, 120, 150].map { |day| charge(day) }.last
-    varying = [0, 27, 62].map { |day| charge(day, amount_cents: -(10_00 + (day * 100)), network_id: "parts-1") }.last
+    varying = [0, 27, 60].map { |day| charge(day, amount_cents: -(10_00 + (day * 100)), network_id: "parts-1") }.last
 
     expect(flat.confidence).to eq(100 - Ledger::Subscription::WEIGHTS[:category])
     expect(varying.signals).to include(charges: 0.4, amount: be_within(0.01).of(0.33), card: 1.0, no_skips: 1.0)
@@ -225,7 +249,7 @@ RSpec.describe Ledger::Subscription::Detect do
   end
 
   it "adds up its confidence from the points for each signal" do
-    subscription = [0, 27, 62].map { |day| charge(day, amount_cents: -(10_00 + (day * 100))) }.last
+    subscription = [0, 27, 60].map { |day| charge(day, amount_cents: -(10_00 + (day * 100))) }.last
 
     expect(subscription.confidence).to eq(subscription.points.values.sum)
     expect(subscription.points.keys).to eq(Ledger::Subscription::WEIGHTS.keys)
