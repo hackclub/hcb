@@ -48,6 +48,10 @@ RSpec.describe CardGrantPolicy, type: :policy do
       rule_matrix :view_email?, record: theirs, org: with_card_grants, web: members + %i[auditor admin]
     end
 
+    describe "search_by_email?" do
+      rule_matrix :search_by_email?, record: theirs, org: with_card_grants, web: members + %i[auditor admin]
+    end
+
     describe "update?" do
       rule_matrix :update?, record: theirs, org: with_card_grants, web: managers + %i[admin]
     end
