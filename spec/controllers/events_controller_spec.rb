@@ -301,7 +301,7 @@ RSpec.describe EventsController do
         Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
         item.update_columns(author_id: create(:user, full_name: "Abe Former").id)
 
-        # The user tab loads from #users_filter when it opens
+        # The user tab loads from #users_filter
         get(:users_filter, params: { event_id: event.slug })
 
         users = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a").map { |link| link.text.squish }
