@@ -12,7 +12,8 @@ RSpec.describe MarketingInquiry do
   end
 
   it "only accepts known pages and audiences" do
-    expect(build_inquiry(page: "funders")).not_to be_valid
+    expect(build_inquiry(page: "funders", audience: "funder")).to be_valid
+    expect(build_inquiry(page: "other")).not_to be_valid
     expect(build_inquiry(audience: "admin")).not_to be_valid
     expect(build_inquiry(audience: "funder")).to be_valid
   end

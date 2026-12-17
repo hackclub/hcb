@@ -1,7 +1,7 @@
 <%# locals: (ledger_item:, render_memo: false, render_status: true) -%>
 
 <% show_yield = ledger_item.custom_memo.nil? && !render_memo %>
-<% can_rename = policy(ledger_item).rename? %>
+<% can_rename = allowed_to?(:rename?, ledger_item) %>
 
 <h2 class="h2 mt0 border-none flex items-center justify-between hcb-code--heading mb-0 py-3" style="gap: 1ch" data-controller="<%= "memo" if can_rename %>">
   <% if can_rename %>

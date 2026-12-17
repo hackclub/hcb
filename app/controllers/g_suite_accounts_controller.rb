@@ -2,12 +2,15 @@
 
 class GSuiteAccountsController < ApplicationController
   include SetEvent
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :index
 
   before_action :set_g_suite_account, only: [:edit, :update, :reset_password, :toggle_suspension, :unmanage]
   before_action :set_event_g_suite, only: [:bulk_upload_form, :bulk_upload, :bulk_upload_template]
 
   def index
-    authorize GSuiteAccount
+    authorize! GSuiteAccount
 
     @under_review = GSuiteAccount.under_review.order(created_at: :desc)
     @g_suite_accounts = GSuiteAccount.all.order(created_at: :desc).page params[:page]
@@ -17,7 +20,7 @@ class GSuiteAccountsController < ApplicationController
     @g_suite = GSuite.find(params[:g_suite_id])
     @event = @g_suite.event
 
-    authorize @g_suite, policy_class: GSuiteAccountPolicy
+    authorize! @g_suite, with: GSuiteAccountPolicy
 
     begin
       GSuiteAccountService::Create.new(
@@ -42,12 +45,12 @@ class GSuiteAccountsController < ApplicationController
   end
 
   def edit
-    authorize @g_suite_account
+    authorize! @g_suite_account
     @event = @g_suite_account.g_suite.event
   end
 
   def update
-    authorize @g_suite_account
+    authorize! @g_suite_account
 
     if @g_suite_account.update(g_suite_account_params)
       if @g_suite_account.previous_changes[:initial_password]
@@ -65,7 +68,7 @@ class GSuiteAccountsController < ApplicationController
     @g_suite_account = GSuiteAccount.find(params[:id])
     @event = @g_suite_account.g_suite.event
 
-    authorize @g_suite_account
+    authorize! @g_suite_account
 
     if @g_suite_account.destroy
       flash[:success] = "Google Workspace account deleted successfully."
@@ -77,7 +80,7 @@ class GSuiteAccountsController < ApplicationController
   end
 
   def reset_password
-    authorize @g_suite_account
+    authorize! @g_suite_account
 
     @event = @g_suite_account.g_suite.event
 
@@ -91,7 +94,7 @@ class GSuiteAccountsController < ApplicationController
   end
 
   def toggle_suspension
-    authorize @g_suite_account
+    authorize! @g_suite_account
 
     @event = @g_suite_account.g_suite.event
 
@@ -107,7 +110,7 @@ class GSuiteAccountsController < ApplicationController
   # Removes the account from HCB management, leaving the Google Workspace user
   # (and its aliases) intact. See `GSuiteAccount#unmanage!`.
   def unmanage
-    authorize @g_suite_account
+    authorize! @g_suite_account
 
     @event = @g_suite_account.g_suite.event
     address = @g_suite_account.address
@@ -126,11 +129,11 @@ class GSuiteAccountsController < ApplicationController
   end
 
   def bulk_upload_form
-    authorize @g_suite, :bulk_upload_accounts?
+    authorize! @g_suite, to: :bulk_upload_accounts?
   end
 
   def bulk_upload
-    authorize @g_suite, :bulk_upload_accounts?
+    authorize! @g_suite, to: :bulk_upload_accounts?
 
     unless params[:csv_file].respond_to?(:read)
       flash.now[:error] = "Please select a CSV file to upload"
@@ -161,7 +164,7 @@ class GSuiteAccountsController < ApplicationController
   end
 
   def bulk_upload_template
-    authorize @g_suite, :bulk_upload_accounts?
+    authorize! @g_suite, to: :bulk_upload_accounts?
 
     csv_content = CSV.generate do |csv|
       csv << GSuiteAccountService::BulkCreate::REQUIRED_HEADERS
