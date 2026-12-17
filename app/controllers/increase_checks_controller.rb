@@ -45,12 +45,12 @@ class IncreaseChecksController < ApplicationController
   end
 
   def edit
-    authorize @check
+    authorize! @check
     @event = @check.event
   end
 
   def update
-    authorize @check
+    authorize! @check
     @event = @check.event
     params.require(:increase_check)[:amount] = Monetize.parse(params[:increase_check][:amount]).cents
     if @check.update(check_params.except(:file))

@@ -9,7 +9,7 @@
     View transaction (<%= pluralize(@check.local_hcb_code.comments.count, "comment") %>)
   <% end %>
 
-  <% if policy(@check).edit? %>
+  <% if allowed_to?(:edit?, @check) %>
     <%= link_to edit_increase_check_path(@check), class: "btn btn-small bg-muted flex-shrink-0" do %>
       <%= inline_icon "edit" %>
       Edit check
