@@ -63,8 +63,8 @@ RSpec.describe Api::V4::CommentsController do
       member = create(:user)
       create(:organizer_position, user: member, event:)
       member_hcb_code = create(:canonical_pending_transaction, event:).local_hcb_code
-      visible = create(:comment, commentable: member_hcb_code)
-      create(:comment, commentable: member_hcb_code, admin_only: true)
+      visible = create(:comment, commentable: member_hcb_code.ledger_item)
+      create(:comment, commentable: member_hcb_code.ledger_item, admin_only: true)
 
       request.headers["Authorization"] = "Bearer #{create(:api_token, user: member).token}"
       get(:index, params: { transaction_id: member_hcb_code.public_id }, as: :json)
