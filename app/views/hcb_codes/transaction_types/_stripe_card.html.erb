@@ -202,7 +202,7 @@
       <% end %>
     </div>
     <% if @hcb_code.card.user == current_user || organizer_signed_in? %>
-      <%= render "card_charges/amount_breakdown", breakdown: amount_breakdown, modal_id: "amount_breakdown_#{instance}" %>
+      <%= render "card_charges/amount_breakdown", breakdown: amount_breakdown, modal_id: "amount_breakdown_#{instance}", inline: defined?(@frame) && @frame.present? %>
     <% end %>
     <% if @hcb_code.pt.present? %>
       <div>

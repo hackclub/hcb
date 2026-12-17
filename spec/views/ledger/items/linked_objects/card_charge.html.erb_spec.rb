@@ -74,6 +74,8 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
       expect(page.css("details")).to be_empty
       expect(page.at_css(%([data-modal="merchant_details_#{ledger_item.hashid}"]))).to be_present
       expect(page.at_css("#merchant_details_#{ledger_item.hashid}").text).to include("Merchant details")
+      expect(page.at_css(%([data-modal="amount_breakdown_#{ledger_item.hashid}"]))).to be_present
+      expect(page.at_css("#amount_breakdown_#{ledger_item.hashid}").text).to include("Authorized")
       expect(page.at_css(%([data-modal="verification_details_#{ledger_item.hashid}"]))).to be_present
       expect(page.at_css("#verification_details_#{ledger_item.hashid}")).to be_present
     end

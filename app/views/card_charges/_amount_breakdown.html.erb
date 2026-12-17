@@ -1,4 +1,5 @@
-<%# locals: (breakdown:, modal_id:) %>
+<%# locals: (breakdown:, modal_id:, inline: false) %>
+<%# `inline` expands the breakdown in place, for popovers that render no modals %>
 
 <% if breakdown.entries.any? %>
   <div>
@@ -12,7 +13,7 @@
         <%= breakdown.entries.first.label %> <%= breakdown.entries.first.amount.format %>
       <% end %>
     <% end %>
-    <% if defined?(@frame) && @frame %>
+    <% if inline %>
       <details>
         <summary class="inline-flex select-none">
           <%= summary %>
