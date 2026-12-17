@@ -106,7 +106,7 @@ class PublicActivity::Activity
   # destination — the two differ).
   #
   # `#event` returns the latter when present. Callers that need to know
-  # *which id* will be used (e.g. Api::ActivityPolicy, which must
+  # *which id* will be used (e.g. Api::V3::ActivityPolicy, which must
   # authorize against the same event the entity serializes) should use
   # `#serialized_event_id` rather than re-deriving the precedence.
   def serialized_event_id

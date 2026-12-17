@@ -713,7 +713,7 @@ class HcbCode < ApplicationRecord
     users = []
     users += self.comments.includes(:user).map(&:user)
     users += self.comments.flat_map(&:mentioned_users)
-    users += self.events.includes(:users).select { |e| !current_user || Pundit.policy(current_user, e).team? }.flat_map(&:users)
+    users += self.events.includes(:users).select { |e| !current_user || Authz.for(current_user).allowed_to?(:team?, e) }.flat_map(&:users)
     users += self.events.includes(:point_of_contact).map(&:point_of_contact)
 
     users.compact.uniq

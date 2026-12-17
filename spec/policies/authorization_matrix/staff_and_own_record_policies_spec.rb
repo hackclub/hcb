@@ -3,8 +3,7 @@
 require "rails_helper"
 
 # Who passes the rules of the staff-only and own-record policies, on the web
-# and in v4. The equivalence specs compare these policies with their
-# PunditLegacy copies; these tables stay once those copies are deleted.
+# and in v4.
 #
 # None of these policies is reached from v4 or MCP today. The v4 columns pin
 # what a token would get if one ever were: admin and auditor powers need the
@@ -130,28 +129,28 @@ RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
     let(:record) { Governance::Admin::Transfer::Limit.new }
 
     it "allows a superadmin, and edit? follows" do
-      expect(described_class.new(superadmin, record).update?).to be(true)
-      expect(described_class.new(superadmin, record).edit?).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:edit?)).to be(true)
     end
 
     it "allows a superadmin pretending not to be an admin" do
       superadmin.update!(pretend_is_not_admin: true)
 
-      expect(described_class.new(superadmin, record).update?).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(true)
     end
 
     it "denies an admin impersonating a superadmin, and edit? follows" do
       Current.session = create(:user_session, user: superadmin, impersonated_by: create(:user, :make_admin))
 
-      expect(described_class.new(superadmin, record).update?).to be(false)
-      expect(described_class.new(superadmin, record).edit?).to be(false)
+      expect(described_class.new(record, user: superadmin).apply(:update?)).to be(false)
+      expect(described_class.new(record, user: superadmin).apply(:edit?)).to be(false)
     end
 
     it "lets a superadmin read the history, but not while pretending" do
-      expect(described_class.new(superadmin, record).history?).to be(true)
+      expect(described_class.new(record, user: superadmin).apply(:history?)).to be(true)
 
       superadmin.update!(pretend_is_not_admin: true)
-      expect(described_class.new(superadmin, record).history?).to be(false)
+      expect(described_class.new(record, user: superadmin).apply(:history?)).to be(false)
     end
   end
 end
@@ -199,11 +198,11 @@ RSpec.describe CanonicalTransactionPolicy, type: :policy do
     event = authz_org
     position = authz_accept(create(:organizer_position, event:, role: :manager))
     record = instance_exec(event, &on_org)
-    expect(described_class.new(position.user, record).show?).to be(true)
+    expect(described_class.new(record, user: position.user).apply(:show?)).to be(true)
 
     position.destroy!
 
-    expect(described_class.new(position.user, record.reload).show?).to be_falsey
+    expect(described_class.new(record.reload, user: position.user).apply(:show?)).to be_falsey
   end
 end
 
@@ -232,11 +231,11 @@ RSpec.describe CanonicalPendingTransactionPolicy, type: :policy do
     event = authz_org
     position = authz_accept(create(:organizer_position, event:, role: :manager))
     record = instance_exec(event, &on_org)
-    expect(described_class.new(position.user, record).show?).to be(true)
+    expect(described_class.new(record, user: position.user).apply(:show?)).to be(true)
 
     position.destroy!
 
-    expect(described_class.new(position.user, record.reload).show?).to be_falsey
+    expect(described_class.new(record.reload, user: position.user).apply(:show?)).to be_falsey
   end
 end
 
@@ -338,6 +337,6 @@ RSpec.describe WebauthnCredentialPolicy, type: :policy do
   end
 
   it "refuses a signed-out visitor on a key that has an owner" do
-    expect(described_class.new(nil, WebauthnCredential.new(user: create(:user))).destroy?).to be_falsey
+    expect(described_class.new(WebauthnCredential.new(user: create(:user)), user: nil).apply(:destroy?)).to be_falsey
   end
 end

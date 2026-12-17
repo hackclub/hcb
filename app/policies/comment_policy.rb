@@ -1,5 +1,64 @@
 # frozen_string_literal: true
 
-CommentPolicy = Authz::PunditFacade.for(Authz::CommentPolicy) do
-  def users = self.class.authz_class.new(record, **Authz.context_from_pundit(user)).users
+class CommentPolicy < ApplicationPolicy
+  # Signed out, Pundit's Scope raised; this shows nothing instead.
+  relation_scope do |relation|
+    if staff?(:read)
+      relation.all
+    elsif user
+      relation.not_admin_only
+    else
+      relation.none
+    end
+  end
+
+  def new? = staff?(:read) || users.include?(user)
+
+  def create?
+    return false if record.admin_only && !staff?(:read)
+
+    staff?(:read) || users.include?(user)
+  end
+
+  def update?
+    return false if record.admin_only && !staff?(:read)
+
+    staff?(:write) || (users.include?(user) && record.user == user) || (staff?(:read) && record.user == user)
+  end
+
+  def edit? = update?
+  def set_admin_only? = staff?(:read)
+  def react? = show?
+  def show? = staff?(:read) || (users.include?(user) && !record.admin_only)
+  def destroy? = staff?(:write) || (users.include?(user) && record.user == user) || (staff?(:read) && record.user == user)
+
+  # Everyone who can see the comment's thread.
+  def users
+    user_list = []
+
+    if record.commentable.respond_to?(:events)
+      user_list = record.commentable.events.collect(&:ancestor_users).flatten
+    elsif record.commentable.is_a?(Reimbursement::Report)
+      user_list = [record.commentable.user]
+      unless record.commentable.event&.users&.empty?
+        user_list += record.commentable.event&.users || [] # event&.users can be nil (event-less reports)
+        user_list += record.commentable.event&.ancestor_users || []
+      end
+    elsif record.commentable.is_a?(Event)
+      user_list = []
+    else
+      user_list = record.commentable.event.users
+    end
+
+    if record.commentable.is_a?(Payment)
+      user_list += record.commentable.legal_entity&.users || []
+    end
+
+    if record.commentable.respond_to?(:author) && record.commentable.author.present?
+      user_list += [record.commentable.author]
+    end
+
+    user_list
+  end
+
 end

@@ -1,3 +1,6 @@
 # frozen_string_literal: true
 
-FeePolicy = Authz::PunditFacade.for(Authz::FeePolicy)
+class FeePolicy < ApplicationPolicy
+  def create? = staff?(:write)
+
+end

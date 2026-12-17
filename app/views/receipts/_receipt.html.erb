@@ -49,7 +49,7 @@
         <span><%= receipt.file.blob.filename.extension.presence&.upcase || "File" %></span>
       </span>
     <% end %>
-    <% if defined?(delete_on_hover) && delete_on_hover && policy(receipt).destroy? %>
+    <% if defined?(delete_on_hover) && delete_on_hover && allowed_to?(:destroy?, receipt) %>
       <%= pop_icon_to "view-close",
               { controller: "/receipts", action: :destroy, id: receipt.id, popover: local_assigns[:popover] },
               data: { turbo_method: :delete },
@@ -105,7 +105,7 @@
               class: "warning tooltipped tooltipped--w",
               'aria-label': "Move to Receipt Bin" %>
         <% end %>
-        <% if local_assigns[:show_delete_button] && policy(receipt).destroy? %>
+        <% if local_assigns[:show_delete_button] && allowed_to?(:destroy?, receipt) %>
           <%= pop_icon_to "delete",
               receipt_path(receipt, { popover: local_assigns[:popover], format: (:html unless local_assigns[:turbo_for_deletion] || local_assigns[:popover]), show_receipt_button: local_assigns[:show_receipt_button], show_author_img: local_assigns[:show_author_img], ledger_instance: @ledger_instance }.compact),
               data: {

@@ -16,7 +16,7 @@
                             turbo_confirm: "Are you sure you want to remove this follower?",
                             turbo_confirm_danger: true,
                           },
-                          disabled: !policy(event_follow).destroy? %>
+                          disabled: !allowed_to?(:destroy?, event_follow) %>
         </span>
       </li>
     <% end %>
