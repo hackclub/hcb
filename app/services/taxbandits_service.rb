@@ -79,30 +79,63 @@ class TaxbanditsService
     end
   end
 
+  ACCESS_TOKEN_CACHE_KEY = "taxbandits_access_token:encrypted"
+  ACCESS_TOKEN_TTL = 50.minutes
+
+  # The access token is shared across processes through Rails.cache (Redis), but
+  # it's stored encrypted with a key derived from secret_key_base, so a dump of
+  # Redis alone doesn't hand over a working TaxBandits credential.
   def self.taxbandits_access_token
-    Rails.cache.fetch("taxbandits_access_token", expires_in: 50.minutes) do
-      payload = {
-        iss: Credentials.fetch(:TAXBANDITS, :CLIENT_ID),
-        sub: Credentials.fetch(:TAXBANDITS, :CLIENT_ID),
-        aud: Credentials.fetch(:TAXBANDITS, :USER_TOKEN),
-        iat: Time.now.to_i
-      }
+    token = decrypt_access_token(Rails.cache.read(ACCESS_TOKEN_CACHE_KEY))
+    return token if token.present?
 
-      signature = JWT.encode(payload, Credentials.fetch(:TAXBANDITS, :CLIENT_SECRET), "HS256")
-
-      oauth_response = Faraday.new(url: Rails.env.development? ? "https://testoauth.expressauth.net" : "https://oauth.expressauth.net") do |conn|
-        conn.response :json
-        conn.response :raise_error
-        conn.headers["Authentication"] = signature
-        conn.headers["Referer"] = Credentials.fetch(:TAXBANDITS, :DOMAIN_ID)
-        conn.adapter Faraday.default_adapter
-      end.get("/v2/tbsauth")
-
-      token = oauth_response.body["AccessToken"]
-      raise "TaxBandits auth failed: no AccessToken in response" if token.blank?
-
-      token
-    end
+    token = fetch_access_token
+    Rails.cache.write(ACCESS_TOKEN_CACHE_KEY, access_token_encryptor.encrypt_and_sign(token, expires_in: ACCESS_TOKEN_TTL, purpose: :taxbandits_access_token), expires_in: ACCESS_TOKEN_TTL)
+    token
   end
+
+  # nil when the entry is missing or can't be trusted (not a String, tampered
+  # with, expired, or encrypted under a since-rotated secret_key_base), so the
+  # caller fetches a fresh token. MessageEncryptor raises NoMethodError or
+  # ArgumentError, not InvalidMessage, on a non-String.
+  def self.decrypt_access_token(encrypted)
+    return nil unless encrypted.is_a?(String)
+
+    access_token_encryptor.decrypt_and_verify(encrypted, purpose: :taxbandits_access_token)
+  rescue ActiveSupport::MessageEncryptor::InvalidMessage, ActiveSupport::MessageVerifier::InvalidSignature
+    nil
+  end
+
+  def self.access_token_encryptor
+    @access_token_encryptor ||= ActiveSupport::MessageEncryptor.new(
+      Rails.application.key_generator.generate_key("taxbandits_access_token", ActiveSupport::MessageEncryptor.key_len)
+    )
+  end
+
+  def self.fetch_access_token
+    payload = {
+      iss: Credentials.fetch(:TAXBANDITS, :CLIENT_ID),
+      sub: Credentials.fetch(:TAXBANDITS, :CLIENT_ID),
+      aud: Credentials.fetch(:TAXBANDITS, :USER_TOKEN),
+      iat: Time.now.to_i
+    }
+
+    signature = JWT.encode(payload, Credentials.fetch(:TAXBANDITS, :CLIENT_SECRET), "HS256")
+
+    oauth_response = Faraday.new(url: Rails.env.development? ? "https://testoauth.expressauth.net" : "https://oauth.expressauth.net") do |conn|
+      conn.response :json
+      conn.response :raise_error
+      conn.headers["Authentication"] = signature
+      conn.headers["Referer"] = Credentials.fetch(:TAXBANDITS, :DOMAIN_ID)
+      conn.adapter Faraday.default_adapter
+    end.get("/v2/tbsauth")
+
+    token = oauth_response.body["AccessToken"]
+    raise "TaxBandits auth failed: no AccessToken in response" if token.blank?
+
+    token
+  end
+
+  private_class_method :decrypt_access_token, :access_token_encryptor, :fetch_access_token
 
 end

@@ -1,86 +1,47 @@
 # frozen_string_literal: true
 
-module Payroll
-  class PositionPolicy < ApplicationPolicy
-    # Viewing a contractor's details (rate, email, invoices, payments) is gated
-    # by the event-level sensitive-data check.
-    def show?
-      event_policy.contractor_details?
-    end
+# Callers ask new?, create? and review? about the org, and the rest about a
+# position.
+class Payroll::PositionPolicy < ApplicationPolicy
+  # The contractor's details (rate, email, invoices, payments) are sensitive.
+  def show? = org_allows?(:contractor_details?)
 
-    # Inviting a contractor is starting a transfer against an event with the
-    # contractors feature enabled.
-    def new?
-      event_policy.contractors? && event_policy.new_transfer? && !event_policy.record.financially_frozen?
-    end
+  # Inviting a contractor starts a transfer on an org with contractors.
+  def new? = org_allows?(:contractors?) && org_allows?(:new_transfer?) && !org.financially_frozen?
+  def create? = org_allows?(:contractors?) && org_allows?(:create_transfer?) && !org.financially_frozen?
+  alias_rule :contract?, :review?, to: :create?
 
-    def create?
-      event_policy.contractors? && event_policy.create_transfer? && !event_policy.record.financially_frozen?
-    end
+  # Locked once its contract is fully signed, so the terms match what was
+  # signed. Unlike ContractPolicy, anyone who can edit the position can void
+  # its own pending contract.
+  def update? = create? && !contract_fully_signed?
+  alias_rule :void_pending_contract?, to: :update?
 
-    # Editing the position requires the same permission as creating a
-    # contractor, but is locked out once its contract has been fully
-    # executed (all parties signed) — the position's terms should always
-    # match what was legally signed.
-    def edit?
-      create? && !contract_fully_signed?
-    end
+  # Renewing reissues the contract for a new term, so it requires the same
+  # permission as creating a contractor.
+  def renew? = create? && record.renewable?
+  alias_rule :create_renewal?, to: :renew?
 
-    def update?
-      edit?
-    end
+  def terminate? = org_allows?(:contractors?) && org_allows?(:create_transfer?)
 
-    # Renewing reissues the contract for a new term, so it requires the same
-    # permission as creating a contractor.
-    def renew?
-      create? && record.renewable?
-    end
+  def onboarding?
+    return false if user.nil?
+    return true if staff?(:read)
+    return true if record.payee.legal_entity&.users&.include?(user)
 
-    alias_method :create_renewal?, :renew?
-
-    def terminate?
-      event_policy.contractors? && event_policy.create_transfer?
-    end
-
-    # Signing its contract during the invite flow requires the same
-    # permission as creating a contractor.
-    alias_method :contract?, :create?
-
-    # This intentionally diverges from ContractPolicy#void?/#reissue?, which
-    # gate voiding a contract behind user&.admin? (a system-wide power). Here,
-    # any org member who can already edit the position can also void/reissue
-    # its own in-flight contract: it's the same edit permission, scoped to
-    # the caller's own event, and only ever reaches a pending/sent contract
-    # (contract_fully_signed? already blocks update? once it's fully
-    # executed) — never a contract HCB has legally countersigned.
-    def void_pending_contract?
-      update?
-    end
-
-    # Approving/rejecting an invoice requires the same permission as creating a
-    # contractor.
-    def review?
-      create?
-    end
-
-    def onboarding?
-      return false if user.nil?
-      return true if user.auditor?
-      return true if record.payee.legal_entity&.users&.include?(user)
-
-      user.email == record.payee.email
-    end
-
-    private
-
-    def event_policy
-      event = record.is_a?(Payroll::Position) ? record.event : record
-      EventPolicy.new(user, event)
-    end
-
-    def contract_fully_signed?
-      record.is_a?(Payroll::Position) && record.contracts.not_voided.where(aasm_state: :signed).exists?
-    end
-
+    user.email == record.payee.email
   end
+
+  private
+
+  def org = record.is_a?(::Payroll::Position) ? record.event : record
+
+  # `with:` since callers may pass the org itself, which `allowed_to?` would
+  # otherwise ask of this policy.
+  def org_allows?(rule) = allowed_to?(rule, org, with: EventPolicy)
+
+  def contract_fully_signed?
+    record.is_a?(::Payroll::Position) && record.contracts.not_voided.where(aasm_state: :signed).exists?
+  end
+
 end

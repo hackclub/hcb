@@ -28,6 +28,26 @@ describe InvoicesController do
     end
   end
 
+  describe "index" do
+    let(:user) { create(:user) }
+    let(:event) { create(:event, organizers: [user]) }
+
+    before do
+      allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
+      allow_any_instance_of(Sponsor).to receive(:update_stripe_customer).and_return(true)
+      create_session(user, verified: true)
+    end
+
+    it "links to the event's sponsors" do
+      create(:invoice, sponsor: create(:sponsor, event:), event:, due_date: 30.days.from_now)
+
+      get :index, params: { event_id: event.friendly_id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(event_contacts_path(event))
+    end
+  end
+
   describe "create" do
     let(:user) { create(:user) }
     let(:event) { create(:event, organizers: [user]) }

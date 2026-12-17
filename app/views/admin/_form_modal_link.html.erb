@@ -1,0 +1,15 @@
+<%# A link to an admin form page that opens the form in a modal instead. The
+    link keeps its href, so modifier clicks (and the modal's external-link
+    icon) still open the full page in a new tab.
+
+    The contract with the page at `src`: it wraps its form in
+    `turbo_frame_tag frame_id`, and the form leaves that frame on submit
+    (`data: { turbo_frame: "_top" }`, or `turbo: false` for a native submit),
+    so the redirect replaces the whole page instead of the modal's frame. Its
+    Cancel link is admin/_form_cancel, which closes the modal. %>
+<%# locals: (label:, title:, src:, frame_id:, klass: "btn") %>
+<% modal_id = "#{frame_id}_modal" %>
+
+<%= link_to label, src, class: klass, data: { modal: modal_id } %>
+
+<%= render "admin/lazy_frame_modal", id: modal_id, frame_id:, src:, title:, external_link: src %>

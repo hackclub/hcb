@@ -1,0 +1,45 @@
+<% title "Process #{@event.name}" %>
+
+<% status = event_review_status(@event) %>
+
+<%= turbo_frame_tag(dom_id(@event, :event_process_frame), target: "_top") do %>
+  <%# In the modal, this is its header; as a full page, the layout titles it. %>
+  <% if turbo_frame_request? %>
+    <header>
+      <%= modal_close %>
+      <%= modal_external_link(event_process_admin_path(@event)) %>
+      <h2 class="h1 mt0 mb0 pb0 border-none" id="<%= dom_id(@event, :event_process_title) %>">
+        <%= @event.name %>
+        <small class="muted">#<%= @event.id %></small>
+      </h2>
+    </header>
+  <% end %>
+
+  <span class="badge <%= status.badge_class %> ml-0"><%= status.label %></span>
+
+  <p class="mt-2 mb-3"><%= status.explanation %></p>
+
+  <p class="m0">
+    <%= link_to "Open organization", event_path(@event), target: "_top" %>
+    <span class="muted mx-1">·</span>
+    <%= link_to "Edit settings", edit_event_path(@event, tab: "admin"), target: "_top" %>
+  </p>
+
+  <%# Auditors can review but not change an organization's state. %>
+  <% if admin_signed_in? && !@event.rejected? %>
+    <footer class="flex flex-wrap items-center gap-2">
+      <% if @event.approved? %>
+        <%= render "admin/event_process_action",
+              url: event_toggle_approved_admin_path(@event), label: "Mark as pending", button_class: "btn btn-default",
+              confirm: "This organization was previously approved. Are you sure you want to undo that and mark it as pending?" %>
+      <% else %>
+        <%= render "admin/event_process_action",
+              url: event_toggle_approved_admin_path(@event), label: "Approve", button_class: "btn bg-success" %>
+      <% end %>
+
+      <%= render "admin/event_process_action",
+            url: event_reject_admin_path(@event), label: "Reject", button_class: "btn btn--destroy",
+            confirm: "Are you sure you want to reject this organization? This cannot be undone.", danger: true %>
+    </footer>
+  <% end %>
+<% end %>
