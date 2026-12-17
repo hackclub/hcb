@@ -43,9 +43,9 @@ module Api
       # for `admin:blazer:read` explicitly. `can_admin?(:read)` still does the
       # auditor role and "pretend not to be an admin" handling.
       def require_blazer_access!
-        skip_authorization
+        skip_verify_authorized!
         has_scope = current_token.scopes.include?("admin:blazer:read")
-        raise Pundit::NotAuthorizedError unless has_scope && can_admin?(:read)
+        raise Authz::Forbidden unless has_scope && can_admin?(:read)
       end
 
       def set_query
