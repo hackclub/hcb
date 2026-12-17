@@ -32,7 +32,7 @@ Scopes are stored on the access token. They are checked **per controller action*
 
 Every v4 API request passes through **two independent checks**. Both must pass.
 
-1. **Policy authorization** (`authorize! @record`, with policies in `app/policies/authz`) — answers *"is this user allowed to touch this record?"* Based on the authenticated user's role/relationship to the resource. This always runs (`after_action :verify_authorized`).
+1. **Policy authorization** (`authorize! @record`, with policies in `app/policies`) — answers *"is this user allowed to touch this record?"* Based on the authenticated user's role/relationship to the resource. This always runs (`after_action :verify_authorized`).
 2. **OAuth scope enforcement** (`require_oauth2_scope`) — answers *"is this token permitted to perform this kind of action?"* Based on the scopes granted to the token, independent of who the user is.
 
 A token can fail the scope check even when the user would otherwise be authorized, and vice versa. **Scopes restrict tokens; policies restrict users.**

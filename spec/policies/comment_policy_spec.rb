@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::CommentPolicy, type: :policy do
+RSpec.describe CommentPolicy, type: :policy do
   def create_hcb_code_for_event(event)
     disbursement = create(:disbursement, source_event: event)
     disbursement.outgoing_disbursement.local_hcb_code

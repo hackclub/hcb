@@ -86,8 +86,8 @@ end
 # Every field a policy declares `sensitive`, with the rule it names. Secrets
 # aren't guarded here: models read them for their own methods (like
 # ApiToken#abbreviated), so a read in a view doesn't mean it's shown.
-Rails.autoloaders.main.eager_load_dir(Rails.root.join("app/policies/authz"))
-Authz::ApplicationPolicy.descendants.each do |policy|
+Rails.autoloaders.main.eager_load_dir(Rails.root.join("app/policies"))
+ApplicationPolicy.descendants.each do |policy|
   inherited = policy.superclass.field_rules
   own = policy.field_rules.reject { |field, rule| inherited[field] == rule || rule.in?(%i[public secret]) }
 

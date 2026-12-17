@@ -32,7 +32,7 @@ module Api
 
       def create
         event = Event.find_by_public_id(params[:card][:organization_id]) || Event.friendly.find(params[:card][:organization_id])
-        authorize! event, to: :create_stripe_card?, with: Authz::EventPolicy
+        authorize! event, to: :create_stripe_card?, with: EventPolicy
 
         card = params.require(:card).permit(
           :organization_id,

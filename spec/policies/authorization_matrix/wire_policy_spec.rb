@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Who may do what with a wire, on the web and in v4. Staff need the matching
 # admin scope in v4; "pretend not to be admin" only counts on the web.
-RSpec.describe Authz::WirePolicy, type: :policy do
+RSpec.describe WirePolicy, type: :policy do
   wire = ->(event) { Wire.new(event:) }
   on_the_org = %i[reader member manager parent_reader parent_member parent_manager]
   managers = %i[manager parent_manager]

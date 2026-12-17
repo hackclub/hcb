@@ -13,7 +13,7 @@ class PaymentsController < ApplicationController
   end
 
   def new
-    authorize! @event, with: Authz::PaymentPolicy
+    authorize! @event, with: PaymentPolicy
     @payment = Payment.new(purpose: params[:purpose])
     @payment.amount_cents = params[:amount_cents] if params[:amount_cents]
     @payee = @event.payees.not_archived.find_by_hashid(params[:payee_id]) if params[:payee_id].present?
@@ -22,7 +22,7 @@ class PaymentsController < ApplicationController
   end
 
   def create
-    authorize! @event, with: Authz::PaymentPolicy
+    authorize! @event, with: PaymentPolicy
 
     @payee = @event.payees.not_archived.find_by_hashid(payment_params[:payee_id])
     @legal_entity = @payee&.legal_entity

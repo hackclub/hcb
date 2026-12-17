@@ -49,7 +49,7 @@ class DiscordController < ApplicationController
   end
 
   def link
-    authorize! nil, with: Authz::DiscordPolicy
+    authorize! nil, with: DiscordPolicy
     @signed_discord_id = params[:signed_discord_id]
     redirect_to_discord_bot_install_link and return if @signed_discord_id.nil?
 
@@ -61,7 +61,7 @@ class DiscordController < ApplicationController
 
   def create_link
     discord_id = Discord.verify_signed(params[:signed_discord_id], purpose: :link_user)
-    authorize! nil, with: Authz::DiscordPolicy
+    authorize! nil, with: DiscordPolicy
 
     redirect_to_discord_bot_install_link unless Discord::Bot.bot.user(discord_id).present?
 
@@ -75,7 +75,7 @@ class DiscordController < ApplicationController
   end
 
   def setup
-    authorize! nil, with: Authz::DiscordPolicy
+    authorize! nil, with: DiscordPolicy
 
     @signed_guild_id = params[:signed_guild_id]
     @signed_channel_id = params[:signed_channel_id]
@@ -92,7 +92,7 @@ class DiscordController < ApplicationController
 
   def create_server_link
     event = Event.find(params[:event_id])
-    authorize! event, with: Authz::DiscordPolicy
+    authorize! event, with: DiscordPolicy
 
     @guild_id = Discord.verify_signed(params[:signed_guild_id], purpose: :link_server)
     @channel_id = Discord.verify_signed(params[:signed_channel_id], purpose: :link_server)
@@ -126,11 +126,11 @@ class DiscordController < ApplicationController
   def unlink_user
     @user = Discord::Bot.bot.user(current_user.discord_id)
 
-    authorize! nil, with: Authz::DiscordPolicy
+    authorize! nil, with: DiscordPolicy
   end
 
   def unlink_user_action
-    authorize! nil, with: Authz::DiscordPolicy
+    authorize! nil, with: DiscordPolicy
 
     if current_user.update(discord_id: nil)
       flash[:success] = "Successfully unlinked your Discord user"
@@ -151,14 +151,14 @@ class DiscordController < ApplicationController
     @guild = Discord::Bot.bot.server(@guild_id)
     @event = Event.find_by(discord_guild_id: @guild_id)
 
-    authorize! @event, with: Authz::DiscordPolicy
+    authorize! @event, with: DiscordPolicy
   end
 
   def unlink_server_action
     @guild_id = Discord.verify_signed(params[:signed_guild_id], purpose: :unlink_server)
 
     event = Event.find_by!(discord_guild_id: @guild_id)
-    authorize! event, with: Authz::DiscordPolicy
+    authorize! event, with: DiscordPolicy
 
     cid = event.discord_channel_id
 

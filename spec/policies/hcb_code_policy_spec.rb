@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::HcbCodePolicy, type: :policy do
+RSpec.describe HcbCodePolicy, type: :policy do
   describe "#user_made_purchase?" do
     let(:hcb_code) { create(:canonical_pending_transaction).local_hcb_code }
 
@@ -19,8 +19,8 @@ RSpec.describe Authz::HcbCodePolicy, type: :policy do
         expect(described_class.new(hcb_code, user: nil).apply(:attach_receipt?)).to be_falsey
       end
 
-      it "does not authorize a signed out visitor through Authz::ReceiptablePolicy" do
-        expect(Authz::ReceiptablePolicy.new(hcb_code, user: nil).apply(:mark_no_or_lost?)).to be_falsey
+      it "does not authorize a signed out visitor through ReceiptablePolicy" do
+        expect(ReceiptablePolicy.new(hcb_code, user: nil).apply(:mark_no_or_lost?)).to be_falsey
       end
 
       it "does not treat an unrelated signed in user as the purchaser" do

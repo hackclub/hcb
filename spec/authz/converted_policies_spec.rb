@@ -5,8 +5,8 @@ require "rails_helper"
 # Records and tokens the role matrices don't build: records with no org,
 # tokens holding only one admin scope, soft-deleted orgs and positions, and
 # list scopes of policies that never declared one.
-RSpec.describe "Authz policies on unusual records and tokens", type: :policy do
-  describe Authz::LedgerPolicy do
+RSpec.describe "Policies on unusual records and tokens", type: :policy do
+  describe LedgerPolicy do
     let(:event) { authz_org(:with_positive_balance) }
 
     it "keeps only auditors and admins on a legal entity's ledger" do
@@ -54,7 +54,7 @@ RSpec.describe "Authz policies on unusual records and tokens", type: :policy do
     end
   end
 
-  describe Authz::PaymentRecipientPolicy do
+  describe PaymentRecipientPolicy do
     let(:event) { authz_org }
 
     it "lets nobody delete a deleted org's recipient" do
@@ -105,11 +105,11 @@ RSpec.describe "Authz policies on unusual records and tokens", type: :policy do
     end
   end
 
-  describe "Authz::SponsorPolicy#permitted_attributes" do
+  describe "SponsorPolicy#permitted_attributes" do
     it "lets only admins who aren't pretending move a sponsor to another org" do
       event = authz_org
       allowed = AuthorizationMatrix::PERSONAS.select do |persona|
-        Authz::SponsorPolicy.new(Sponsor, user: authz_user(persona, event)).permitted_attributes.include?(:event_id)
+        SponsorPolicy.new(Sponsor, user: authz_user(persona, event)).permitted_attributes.include?(:event_id)
       end
 
       expect(allowed).to eq(%i[admin])

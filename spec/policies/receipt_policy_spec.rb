@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::ReceiptPolicy, type: :policy do
+RSpec.describe ReceiptPolicy, type: :policy do
   describe "#destroy?" do
     context "when the receipt is on a Ledger::Item" do
       let(:ledger_item) { create(:ledger_item, :with_primary_ledger) }

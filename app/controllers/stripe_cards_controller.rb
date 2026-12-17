@@ -98,12 +98,12 @@ class StripeCardsController < ApplicationController
   end
 
   def new
-    authorize! @event, to: :new_stripe_card?, with: Authz::EventPolicy
+    authorize! @event, to: :new_stripe_card?, with: EventPolicy
   end
 
   def create
     event = Event.find(params[:stripe_card][:event_id])
-    authorize! event, to: :create_stripe_card?, with: Authz::EventPolicy
+    authorize! event, to: :create_stripe_card?, with: EventPolicy
 
     sc = stripe_card_params
 

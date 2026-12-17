@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::EventPolicy, type: :policy do
+RSpec.describe EventPolicy, type: :policy do
   describe "#sub_organizations?" do
     let(:event) { create(:event, is_public: true) }
 

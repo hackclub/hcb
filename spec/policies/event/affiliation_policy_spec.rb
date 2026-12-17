@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::Event::AffiliationPolicy, type: :policy do
+RSpec.describe Event::AffiliationPolicy, type: :policy do
   describe "create?" do
     rule_matrix :create?,
                 record: ->(event) { event },

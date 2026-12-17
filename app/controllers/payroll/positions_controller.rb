@@ -45,13 +45,13 @@ module Payroll
     end
 
     def new
-      authorize! @event, with: Authz::Payroll::PositionPolicy
+      authorize! @event, with: Payroll::PositionPolicy
       @payee = @event.payees.not_archived.find_by_hashid(params[:payee_id]) if params[:payee_id].present?
       render layout: "transfer"
     end
 
     def create
-      authorize! @event, with: Authz::Payroll::PositionPolicy
+      authorize! @event, with: Payroll::PositionPolicy
 
       @payee = @event.payees.not_archived.find_by_hashid(position_params[:payee_id])
       @position = Payroll::Position.new(

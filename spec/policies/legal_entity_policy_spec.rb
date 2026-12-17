@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::LegalEntityPolicy, type: :policy do
+RSpec.describe LegalEntityPolicy, type: :policy do
   let(:legal_entity) { create(:legal_entity) }
   let(:owner) { create(:user).tap { |user| legal_entity.users << user } }
   let(:stranger) { create(:user) }

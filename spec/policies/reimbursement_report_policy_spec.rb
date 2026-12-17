@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::Reimbursement::ReportPolicy do
+RSpec.describe Reimbursement::ReportPolicy do
   describe "#payout_methods?" do
     it "permits the report creator and admins" do
       report = create(:reimbursement_report)

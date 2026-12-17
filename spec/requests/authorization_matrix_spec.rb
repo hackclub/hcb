@@ -41,7 +41,7 @@ RSpec.describe "Authorization matrix helpers", type: :request do
   end
 
   describe "authorizes:" do
-    # What a controller does with an Authz policy: `authorize! record, to: rule`.
+    # What a controller does with a policy: `authorize! record, to: rule`.
     let(:caller_class) do
       Class.new do
         include ActionPolicy::Behaviour
@@ -54,7 +54,7 @@ RSpec.describe "Authorization matrix helpers", type: :request do
     end
 
     before do
-      stub_const("Authz::EventPolicy", Class.new(Authz::ApplicationPolicy) do
+      stub_const("EventPolicy", Class.new(ApplicationPolicy) do
         alias_rule :transactions?, to: :show?
 
         def show? = true

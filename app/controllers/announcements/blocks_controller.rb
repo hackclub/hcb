@@ -7,7 +7,7 @@ module Announcements
     def create
       block = Announcement::Block.new(block_params.merge(parameters: JSON.parse(params[:parameters])))
 
-      authorize! block, with: Authz::Announcement::BlockPolicy
+      authorize! block, with: Announcement::BlockPolicy
 
       unless block.save
         return render json: { errors: block.errors.map(&:full_message) }, status: :bad_request
@@ -17,13 +17,13 @@ module Announcements
     end
 
     def show
-      authorize! @block, with: Authz::Announcement::BlockPolicy
+      authorize! @block, with: Announcement::BlockPolicy
 
       render json: { id: @block.id, html: @block.render }
     end
 
     def edit
-      authorize! @block, with: Authz::Announcement::BlockPolicy
+      authorize! @block, with: Announcement::BlockPolicy
 
       respond_to do |format|
         # Drops the copy a previous edit left in <body>, which would share its ids
@@ -39,7 +39,7 @@ module Announcements
     end
 
     def update
-      authorize! @block, with: Authz::Announcement::BlockPolicy
+      authorize! @block, with: Announcement::BlockPolicy
 
       unless @block.update(parameters: JSON.parse(params[:parameters]))
         return render json: { errors: @block.errors.map(&:full_message) }, status: :bad_request

@@ -6,7 +6,7 @@ require "rails_helper"
 # approve requests to join. A slip here hands out access to an org's money.
 managers = %i[manager parent_manager]
 
-RSpec.describe Authz::OrganizerPositionPolicy, type: :policy do
+RSpec.describe OrganizerPositionPolicy, type: :policy do
   someone = ->(role, **attributes) { ->(event) { create(:organizer_position, event:, role:, **attributes) } }
   own = ->(event, user) { OrganizerPosition.find_by!(event:, user:) }
 
@@ -94,7 +94,7 @@ RSpec.describe Authz::OrganizerPositionPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::OrganizerPositionDeletionRequestPolicy, type: :policy do
+RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   request_for = ->(role) { ->(event) { OrganizerPositionDeletionRequest.new(organizer_position: create(:organizer_position, event:, role:)) } }
 
   describe "create? for someone else" do
@@ -167,7 +167,7 @@ RSpec.describe Authz::OrganizerPositionDeletionRequestPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::OrganizerPositionInvitePolicy, type: :policy do
+RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
   invite = ->(**attributes) { ->(event) { build(:organizer_position_invite, event:, **attributes) } }
   to_viewer = ->(event, user) { build(:organizer_position_invite, event:, user:) }
 
@@ -231,7 +231,7 @@ RSpec.describe Authz::OrganizerPositionInvitePolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::OrganizerPositionInvite::LinkPolicy, type: :policy do
+RSpec.describe OrganizerPositionInvite::LinkPolicy, type: :policy do
   link = ->(event) { event.organizer_position_invite_links.build(creator: create(:user)) }
 
   describe "managing invite links" do
@@ -248,7 +248,7 @@ RSpec.describe Authz::OrganizerPositionInvite::LinkPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::OrganizerPositionInvite::RequestPolicy, type: :policy do
+RSpec.describe OrganizerPositionInvite::RequestPolicy, type: :policy do
   on_link = ->(event, creator, **attributes) { OrganizerPositionInvite::Link.create!(event:, creator:, **attributes) }
   from_someone = ->(event) { OrganizerPositionInvite::Request.new(link: on_link.call(event, create(:user)), requester: create(:user)) }
   everyone = AuthorizationMatrix::PERSONAS - %i[signed_out]

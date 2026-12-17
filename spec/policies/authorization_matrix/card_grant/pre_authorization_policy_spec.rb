@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Who can see, fill in and decide a card grant's pre-authorization.
-RSpec.describe Authz::CardGrant::PreAuthorizationPolicy, type: :policy do
+RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
   staff_and_org = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   managers = %i[manager parent_manager]
   signed_in = AuthorizationMatrix::PERSONAS - %i[signed_out]

@@ -43,7 +43,7 @@ class ReceiptsController < ApplicationController
     @receipt = Receipt.find(params[:receipt_id])
 
     authorize! @receipt
-    authorize! @receiptable, with: Authz::ReceiptablePolicy
+    authorize! @receiptable, with: ReceiptablePolicy
 
     @receipt.update!(receiptable: @receiptable)
     ReceiptService::MatchLog.record!(receipt: @receipt, kind: "manually_linked", ledger_item: @receiptable, user: current_user) if @receiptable.is_a?(Ledger::Item)
@@ -71,7 +71,7 @@ class ReceiptsController < ApplicationController
   end
 
   def link_modal
-    authorize! @receiptable, with: Authz::ReceiptablePolicy
+    authorize! @receiptable, with: ReceiptablePolicy
 
     @receipts = Receipt.in_receipt_bin.with_attached_file.where(user: current_user).order(created_at: :desc)
     @show_link = params[:show_link]
@@ -105,7 +105,7 @@ class ReceiptsController < ApplicationController
 
     begin
       if @receiptable
-        authorize! @receiptable, to: :upload?, with: Authz::ReceiptablePolicy
+        authorize! @receiptable, to: :upload?, with: ReceiptablePolicy
       end
     rescue Authz::NotAuthorized
       raise unless @hcb_code && HcbCode.find_signed(params[:s], purpose: :receipt_upload) == @hcb_code

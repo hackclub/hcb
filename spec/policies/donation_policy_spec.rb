@@ -5,7 +5,7 @@ require "rails_helper"
 # Who may do what with a donation, on the web and in v4, including one whose
 # org is gone. Event is soft-deleted, so `donation.event` is nil afterwards
 # and only staff get through.
-RSpec.describe Authz::DonationPolicy, type: :policy do
+RSpec.describe DonationPolicy, type: :policy do
   donation = ->(event) { Donation.new(event:) }
   on_deleted_org = lambda do |event|
     event.destroy!

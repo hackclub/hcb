@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::OrganizerPositionDeletionRequestPolicy, type: :policy do
+RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   describe "#create?" do
     let(:event) { create(:event) }
     let(:user) { create(:user) }

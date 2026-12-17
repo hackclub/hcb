@@ -8,7 +8,7 @@ module Api
       # Returns true if the current token carries the given admin scope AND the
       # current user has the corresponding role. Delegates to ApiAdminContext so
       # the scope + role + "pretend not to be an admin" handling matches
-      # staff? in Authz policies.
+      # staff? in policies.
       #
       #   :read  → token has "admin:read"  scope AND user is an auditor (auditors, admins, superadmins)
       #   :write → token has "admin:write" scope AND user is an admin (admins, superadmins)

@@ -91,7 +91,7 @@ class InvoicesController < ApplicationController
   end
 
   def create
-    authorize! @event, with: Authz::InvoicePolicy
+    authorize! @event, with: InvoicePolicy
 
     sponsor_attrs = filtered_params[:sponsor_attributes]
 
