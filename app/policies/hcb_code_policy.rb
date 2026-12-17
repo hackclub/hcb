@@ -18,8 +18,9 @@ class HcbCodePolicy < ApplicationPolicy
   #
   # A memo with its link, popover and rename controls (others see plain text),
   # including a card grant's memo on a ledger row (others get a link to the
-  # grant's spending page).
-  def view_memo_details? = staff?(:read) || present_in_events?
+  # grant's spending page). Its own org first: ledger rows ask this for every
+  # transaction, and that skips loading the others for the org's team.
+  def view_memo_details? = staff?(:read) || reader?(record.event) || present_in_events?
   # Pinning, flagging, disputing and the other items in the transaction's
   # menu. Linking a repayment is checked on its own.
   def use_transaction_menu? = gte_member_in_events?
