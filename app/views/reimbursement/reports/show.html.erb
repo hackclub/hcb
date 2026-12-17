@@ -19,7 +19,7 @@
       <% end %>
       <%= "from #{@event.name}" if @event && @use_user_nav %> for
     </span>
-    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && policy(wire).track? %>
+    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && allowed_to?(:track?, wire) %>
       <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
     <% end %>
     <% if @report.reviewer.present? && @report.submitted? %>
@@ -48,7 +48,7 @@
                       class: "tooltipped tooltipped--w",
                       style: "height: 32px; width: 32px; background: #ec375020; color: #ec3750",
                       'aria-label': "Delete this report.",
-                      disabled: !policy(@report).destroy? %>
+                      disabled: !allowed_to?(:destroy?, @report) %>
     <% end %>
     <% if @report.card_grant.present? %>
       <%= pop_icon_to "card",
@@ -67,7 +67,7 @@
                       class: "tooltipped tooltipped--w",
                       style: "height: 32px; width: 32px;",
                       'aria-label': "View this report's properties." %>
-    <% elsif organizer_signed_in?(as: :member) || policy(@report).change_event? || (@report.reviewer_assignable_by_creator? && policy(@report).edit?) %>
+    <% elsif organizer_signed_in?(as: :member) || allowed_to?(:change_event?, @report) || (@report.reviewer_assignable_by_creator? && allowed_to?(:edit?, @report)) %>
       <%= pop_icon_to "settings",
                       "#",
                       data: { modal: "edit" },
@@ -75,7 +75,7 @@
                       class: "tooltipped tooltipped--w",
                       style: "height: 32px; width: 32px;",
                       'aria-label': "Edit this report's properties.",
-                      disabled: !policy(@report).edit? %>
+                      disabled: !allowed_to?(:edit?, @report) %>
     <% end %>
   </h3>
   <h2 class="heading mt0 mb1 flex justify-start flex-row" style="gap: 0px">
@@ -93,7 +93,8 @@
   <% end %>
 <% end %>
 
-<%= modal @report.closed? ? "Report settings" : "Edit report", id: "edit", class: "lg:max-w-[450px]" do %>
+<%# The organization picker drops its results below the form, so on screens tall enough not to need scrolling the modal lets them overflow. %>
+<%= modal @report.closed? ? "Report settings" : "Edit report", id: "edit", class: token_list("lg:max-w-[450px]", "[@media(min-height:720px)]:!overflow-visible": !@report.closed?) do %>
   <%= render "reimbursement/reports/edit_form" %>
 <% end %>
 
@@ -148,7 +149,7 @@
   <% end %>
 <% end %>
 
-<% if @report.event&.public_reimbursement_page_message&.present? && policy(@event).reimbursements? %>
+<% if @report.event&.public_reimbursement_page_message&.present? && allowed_to?(:reimbursements?, @event) %>
   <article class="card mt2 pt0">
     <%= MarkdownService.instance.render(@report.event.public_reimbursement_page_message) %>
     <section class="card__banner card__banner--bottom card__darker pt2 pb2">
@@ -164,7 +165,7 @@
     <%= MarkdownService.instance.render(@report.invite_message) %>
     <section class="card__banner card__banner--bottom card__darker pt2 pb2">
       <p class="muted mt0 mb0">
-        Message from <%= @report.event.name %>
+        Message from <%= @report.event&.name || @report.inviter&.name || "HCB" %>
       </p>
     </section>
   </article>
@@ -189,7 +190,7 @@
       </p>
       <% if @report.maximum_amount_cents %>
         <p>
-          <%= @event.name %> has restricted this report to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
+          <%= @event ? "#{@event.name} has restricted this report" : "This report has been restricted" %> to <span class="bold"><%= render_money @report.maximum_amount_cents %></span> in total reimbursement.
         </p>
       <% end %>
 
@@ -266,7 +267,7 @@
   <%= render partial: "reimbursement/reports/blankslate", locals: { report: @report } %>
 </div>
 
-<% if @report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && @report.expenses.select { |e| e.type == Reimbursement::Expense::Fee.name }.empty? %>
+<% if @report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && @report.expenses_for_display.none?(&:is_fee?) %>
   <%= render "application/callout",
       type: "info",
       icon: "wise",
@@ -280,18 +281,19 @@
           <label class="bold" for="reimbursement_expense_memo">Memo</label>
           <input required="required" type="text" value="Estimated Wise fee" name="reimbursement_expense[memo]" readonly="">
         </div>
-
-        <span class="bold muted flex self-end items-center justify-center ml1" style="width: 1rem; height: 48px;">$</span>
         <div class="ml1">
           <label class="bold" for="reimbursement_expense_value">Amount (USD)</label>
-          <input value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
+          <div class="input input-group">
+            <span class="bold muted shrink-0 select-none">$</span>
+            <input value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
+          </div>
         </div>
       </div>
     <% end %>
   <% end %>
 <% end %>
 
-<% if policy(@report).update_payout_method? %>
+<% if allowed_to?(:update_payout_method?, @report) %>
   <%= render partial: "reimbursement/reports/payout_method_selector", locals: { report: @report } %>
 <% end %>
 
@@ -309,8 +311,13 @@
 
 <%= render partial: "reimbursement/reports/conversation" %>
 
-<%= modal "Add payout information", id: "edit_payout" do %>
-  <%= render "users/payout_methods_list", user: @report.user, legal_entity: @report.user.personal_legal_entity %>
+<% if allowed_to?(:payout_methods?, @report) %>
+  <%= modal "Add payout information", id: "edit_payout" do %>
+    <%# Loaded when the modal opens: each payout method's edit form is too heavy to send with every report %>
+    <%= turbo_frame_tag :report_payout_methods, src: reimbursement_report_payout_methods_path(@report), loading: :lazy, target: "_top" do %>
+      <p class="muted mt0 mb0">Loading…</p>
+    <% end %>
+  <% end %>
 <% end %>
 
 <%= modal "Wire transfer requirements", id: "wire_requirements" do %>

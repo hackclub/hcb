@@ -21,6 +21,7 @@ FriendlyId.defaults do |config|
   # A list of words that aren't allowed to be used as organization URLs, in no particular order.
   config.reserved_words = %w[
     new
+    ai-safety
     edit
     index
     stylesheets
@@ -63,6 +64,7 @@ FriendlyId.defaults do |config|
     g_suite_accounts
     g_suites
     sponsors
+    contacts
     invoices
     stripe_cardholders
     cards
@@ -87,6 +89,7 @@ FriendlyId.defaults do |config|
     donations
     partner_donations
     api
+    mcp
     partnered_signups
     twilio
     stripe

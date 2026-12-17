@@ -92,8 +92,8 @@ class HcbCode < ApplicationRecord
     date "Transaction date"
     hashid "URL" do |hashid| "https://hcb.hackclub.com/hcb/#{hashid}" end
     memo
-    receipts size: "Receipt count"
-    receipts "Has receipt?" do |receipts| receipts.exists? end
+    ledger_item "Receipt count" do |ledger_item| ledger_item&.receipt_count || 0 end
+    ledger_item "Has receipt?" do |ledger_item| ledger_item.present? && ledger_item.receipt_count > 0 end
   end
 
   def popover_path(**params)
@@ -134,6 +134,7 @@ class HcbCode < ApplicationRecord
     return :donation if donation?
     return :ach if ach_transfer?
     return :check if check? || increase_check?
+    return :check_deposit if check_deposit?
     return :card_grant if card_grant?
     return :disbursement if outgoing_disbursement? || incoming_disbursement?
     return :card_charge if stripe_card?
@@ -242,23 +243,23 @@ class HcbCode < ApplicationRecord
                 .compact
                 .uniq
 
-        return Event.where(id: ids) unless ids.empty?
+        if ids.empty?
+          ids.concat([
+            invoice.try(:event).try(:id),
+            donation.try(:event).try(:id),
+            ach_transfer.try(:event).try(:id),
+            check.try(:event).try(:id),
+            increase_check.try(:event).try(:id),
+            outgoing_disbursement.try(:event).try(:id),
+            incoming_disbursement.try(:event).try(:id),
+            check_deposit.try(:event).try(:id),
+            bank_fee.try(:event).try(:id),
+          ].compact.uniq)
 
-        ids.concat([
-          invoice.try(:event).try(:id),
-          donation.try(:event).try(:id),
-          ach_transfer.try(:event).try(:id),
-          check.try(:event).try(:id),
-          increase_check.try(:event).try(:id),
-          outgoing_disbursement.try(:event).try(:id),
-          incoming_disbursement.try(:event).try(:id),
-          check_deposit.try(:event).try(:id),
-          bank_fee.try(:event).try(:id),
-        ].compact.uniq)
-
-        ids << EventMappingEngine::EventIds::INCOMING_FEES if incoming_bank_fee?
-        ids << EventMappingEngine::EventIds::HACK_CLUB_BANK if fee_revenue? || stripe_service_fee? || outgoing_fee_reimbursement?
-        ids << EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING if reimbursement_payout_holding?
+          ids << EventMappingEngine::EventIds::INCOMING_FEES if incoming_bank_fee?
+          ids << EventMappingEngine::EventIds::HACK_CLUB_BANK if fee_revenue? || stripe_service_fee? || outgoing_fee_reimbursement?
+          ids << EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING if reimbursement_payout_holding?
+        end
 
         Event.where(id: ids)
       end
@@ -266,7 +267,7 @@ class HcbCode < ApplicationRecord
 
   def pretty_title(show_event_name: true, show_amount: false, event: self.event)
     event_preposition = [:unknown, :invoice, :ach, :check, :card_charge, :bank_fee, :card_grant].include?(type || :unknown) ? "in" : "to"
-    amount_preposition = [:transaction, :donation, :disbursement, :card_charge, :bank_fee, :card_grant].include?(type || :unknown) ? "of" : "for"
+    amount_preposition = [:transaction, :donation, :disbursement, :card_charge, :bank_fee, :card_grant, :check_deposit].include?(type || :unknown) ? "of" : "for"
 
     amount_preposition = "refunded" if stripe_refund?
 
@@ -497,14 +498,24 @@ class HcbCode < ApplicationRecord
     @outgoing_disbursement = Disbursement.find_by(id: hcb_i2)&.outgoing_disbursement
   end
 
-  # Overrides shared_commentable? in Commentable concern to avoid
-  # unnecessary database read
+  # Overrides shared_commentable? in Commentable concern to avoid loading
+  # disbursements; only payout codes read the database to find their payment
   def shared_commentable?
-    outgoing_disbursement? || incoming_disbursement?
+    outgoing_disbursement? || incoming_disbursement? || payment.present?
   end
 
   def shared_commentable
-    (outgoing_disbursement || incoming_disbursement)&.disbursement
+    (outgoing_disbursement || incoming_disbursement)&.disbursement || payment
+  end
+
+  def shared_commentable_label
+    (outgoing_disbursement || incoming_disbursement)&.counterparty_label || payment&.payee&.display_name
+  end
+
+  def payment
+    return @payment if defined?(@payment)
+
+    @payment = (wire || ach_transfer || wise_transfer || increase_check)&.payment
   end
 
   def card_grant
@@ -657,11 +668,18 @@ class HcbCode < ApplicationRecord
     super
   end
 
-  # A code's receipts live on its ledger item (see `has_many :receipts`), so a
-  # code has a receipt when its item does. Keyed on the code's own columns so
-  # the receipt scopes and the raw transaction queries can use it without a join.
+  # A code's receipts live on its ledger item (see `has_many :receipts`), and
+  # the item's cached count (Ledger::Item#calculate_receipt_count) is what
+  # counts as a receipt: a lost receipt statement is in `receipts` but doesn't.
+  # A code with no ledger item has none.
+  def without_receipt?
+    ledger_item.nil? || ledger_item.receipt_count == 0
+  end
+
+  # The same, for the receipt scopes and the raw transaction queries. Keyed on
+  # the code's own columns so they can use it without a join.
   def self.receipts_exist_sql
-    "EXISTS (#{Receipt.select("1").where("receipts.receiptable_type = 'Ledger::Item' AND receipts.receiptable_id = hcb_codes.ledger_item_id").to_sql})"
+    "EXISTS (#{Ledger::Item.select("1").where("ledger_items.id = hcb_codes.ledger_item_id AND ledger_items.receipt_count > 0").to_sql})"
   end
 
   def local_hcb_code
@@ -670,6 +688,12 @@ class HcbCode < ApplicationRecord
 
   def generate_and_set_short_code
     self.short_code = ::HcbCodeService::Generate::ShortCode.new.run
+  end
+
+  # A transaction's comments live on its ledger item (#14105); a code without
+  # one keeps its own.
+  def all_comments
+    ledger_item ? ledger_item.all_comments : super
   end
 
   def comment_recipients_for(comment)
@@ -695,13 +719,21 @@ class HcbCode < ApplicationRecord
     users = []
     users += self.comments.includes(:user).map(&:user)
     users += self.comments.flat_map(&:mentioned_users)
-    users += self.events.includes(:users).select { |e| !current_user || Pundit.policy(current_user, e).team? }.flat_map(&:users)
+    users += self.events.includes(:users).select { |e| !current_user || Authz.for(current_user).allowed_to?(:team?, e) }.flat_map(&:users)
     users += self.events.includes(:point_of_contact).map(&:point_of_contact)
 
     users.compact.uniq
   end
 
+  # The ledger item caches counts of all_comments (see Ledger::Item#refresh!);
+  # codes without one count their own.
+  def comments_count
+    ledger_item&.comment_count || comments.size
+  end
+
   def not_admin_only_comments_count
+    return ledger_item.not_admin_only_comment_count if ledger_item
+
     # `not_admin_only.count` always issues a new query to the DB because a scope is being applied.
     # However, if comments have been preloaded, it's more likely to be faster to count
     # the non admin comments in memory. The vast majority of HcbCodes have fewer than 4 comments

@@ -5,8 +5,9 @@
       <br>
       <div class="warning m0">
         Last active:
-        <% if organizer_position.user.last_seen_at.present? %>
-          <%= format_date(organizer_position.user.last_seen_at) %>
+        <% last_seen_at = local_assigns[:last_seen_at_by_user_id] ? last_seen_at_by_user_id[organizer_position.user_id] : organizer_position.user.last_seen_at %>
+        <% if last_seen_at.present? %>
+          <%= format_date(last_seen_at) %>
         <% else %>
           unknown
         <% end %>
@@ -14,7 +15,7 @@
     <% end %>
   </td>
   <td><%= user_mention organizer_position.user %></td>
-  <td><%= organizer_position.role.humanize %></td>
+  <td><%= render "organizer_positions/role_selector", organizer_position:, active_card_count: local_assigns[:active_card_counts]&.fetch(organizer_position.user_id, 0), label_class: "m0", caret_class: "muted" %></td>
   <td class="text-right">
     <%= copy_to_clipboard(organizer_signed_in? ? organizer_position.user.email : "user@example.com", class: "#{organizer_signed_in? ? "" : "pointer-events-none"} inline-flex items-center g1 line-height-0") do %>
       <%= inline_icon("email", size: 20) %>
@@ -65,7 +66,7 @@
           </div>
         </div>
       <% end %>
-      <%= render "organizer_positions/actions", organizer_position: %>
+      <%= render "organizer_positions/actions", organizer_position:, pending_removal: local_assigns[:pending_removal_position_ids]&.include?(organizer_position.id) %>
     </div>
   </td>
 </tr>
