@@ -9,7 +9,9 @@ class Ledger::ItemPolicy < ApplicationPolicy
   end
   alias_rule :hcb?, to: :show?
 
-  alias_rule :view_verification_deposits?, to: :auditor_or_reader?
+  # A card grant's ledger has no org of its own, so its deposits are for the
+  # grant's org.
+  def view_verification_deposits? = staff?(:read) || reader?(owning_event)
   alias_rule :view_admin_only_comments?, to: :auditor?
 
   def pin? = member?
@@ -26,10 +28,10 @@ class Ledger::ItemPolicy < ApplicationPolicy
   # A ledger item has one primary ledger (an org's or a card grant's), so a
   # tag applies within that one org. Callers pass the tag to the facade.
   def toggle_tag?(tag = nil)
-    return false if tag_event.nil?
-    return false unless member?(tag_event)
+    return false if owning_event.nil?
+    return false unless member?(owning_event)
 
-    tag.nil? || tag_event == tag.event
+    tag.nil? || owning_event == tag.event
   end
 
   private
@@ -39,7 +41,8 @@ class Ledger::ItemPolicy < ApplicationPolicy
   # Admins hold every role, even on a card grant's ledger, which has no org.
   def member?(...) = staff?(:write) || super
 
-  def tag_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
+  # The org whose ledger the item is on, a card grant's org for its ledger.
+  def owning_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
 
   # A cardholder needn't hold a position in the card's org (a grantee, or
   # someone whose card outlived their membership), but the charges on their

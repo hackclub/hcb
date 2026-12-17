@@ -31,6 +31,11 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       ->(event) { organizer_signed_in?(event) },
       ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(event:, primary: true) }, user:).apply(:view_verification_deposits?) }
     ],
+    # A card grant's ledger has no org; the grant's pages set @event to the grant's org.
+    "Ledger::ItemPolicy#view_verification_deposits? (grant)" => [
+      ->(event) { organizer_signed_in?(event) },
+      ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(card_grant: CardGrant.new(event:), primary: true) }, user:).apply(:view_verification_deposits?) }
+    ],
     "Ledger::ItemPolicy#view_admin_only_comments?"           => [
       ->(_event) { auditor_signed_in? },
       ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(event:, primary: true) }, user:).apply(:view_admin_only_comments?) }
