@@ -191,7 +191,7 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  # :mcp and :"mcp:blazer" are for the MCP servers (McpController) only; the v4 API refuses tokens with them.
+  # :mcp and :"mcp:blazer" are for the MCP server (McpController) only; the v4 API refuses tokens with them.
   optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp, :"mcp:blazer"
 
   # Allows to restrict only certain scopes for grant_type.
@@ -310,10 +310,10 @@ Doorkeeper.configure do
   #
   grant_flows %w[authorization_code client_credentials device_code]
 
-  # The shared MCP applications have no secret and only sign in through the
-  # consent screen, so they can't use the device or client credentials flows.
+  # The shared MCP application has no secret and only signs in through the
+  # consent screen, so it can't use the device or client credentials flows.
   allow_grant_flow_for_client do |grant_flow, client|
-    !McpService::OauthApplication.mcp_client?(client) || grant_flow.to_s == "authorization_code"
+    client.uid != McpService::OauthApplication::UID || grant_flow.to_s == "authorization_code"
   end
 
   # Allows to customize OAuth grant flows that +each+ application support.
@@ -354,13 +354,9 @@ Doorkeeper.configure do
   #
   # Be default all Resource Owners are authorized to any Client (application).
   #
-  # Block locked users from authorizing OAuth applications, and restrict the
-  # Blazer MCP application to users with Blazer access (auditors and admins).
+  # Block locked users from authorizing OAuth applications
   authorize_resource_owner_for_client do |client, resource_owner|
-    next false if resource_owner.locked?
-    next resource_owner.auditor?(override_pretend: true) if client.uid == McpService::OauthApplication::BLAZER_UID
-
-    true
+    !resource_owner.locked?
   end
 
   # Allows additional data fields to be sent while granting access to an application,
@@ -433,7 +429,7 @@ Doorkeeper.configure do
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
     when "authorization_code"
-      # Every MCP client shares a public application (McpService::OauthApplication),
+      # Every MCP client shares one public application (McpService::OauthApplication),
       # so each code must be bound with PKCE to the client that asked for it.
       grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
       if grant && (grant.scopes.to_a & McpController::SCOPES).any? && grant.code_challenge.blank?
@@ -512,20 +508,44 @@ Doorkeeper.configure do
   # realm "Doorkeeper"
 end
 
-# The shared MCP applications take any well-formed callback instead of a
+# The shared MCP application takes any well-formed callback instead of a
 # registered list, so MCP clients never need registering (see McpService::OauthApplication).
 Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   private
 
   def validate_redirect_uri
-    return super unless McpService::OauthApplication.mcp_client?(client)
+    return super unless client&.uid == McpService::OauthApplication::UID
 
     McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
   end
 
+  # Only hcb-mcp may receive mcp:blazer, and only when an auditor/admin opts in on the consent screen.
   def validate_scopes
-    return false if scopes.include?(McpController::BLAZER_SCOPE) && client&.uid != McpService::OauthApplication::BLAZER_UID
+    return super unless scopes.include?(McpController::BLAZER_SCOPE)
+    return false unless client&.uid == McpService::OauthApplication::UID && resource_owner&.auditor?(override_pretend: true)
 
-    super
+    scopes.all? { |s| McpController::SCOPES.include?(s) }
   end
 end)
+
+# Strip mcp:blazer from incoming params so it can only be granted via the opt-in
+# checkbox on the consent screen (never pre-selected via a crafted authorize URL).
+mcp_blazer_consent_scope = Module.new do
+  private
+
+  def pre_auth_params
+    p = super
+    if p[:client_id] == McpService::OauthApplication::UID
+      scopes = Doorkeeper::OAuth::Scopes.from_string(p[:scope].to_s).to_a - [McpController::BLAZER_SCOPE]
+      if action_name == "create" && params[:include_blazer] == "1" && current_resource_owner&.auditor?(override_pretend: true)
+        scopes << McpController::BLAZER_SCOPE
+      end
+      p[:scope] = scopes.join(" ")
+    end
+    p
+  end
+end
+
+Rails.application.config.to_prepare do
+  Doorkeeper::AuthorizationsController.prepend(mcp_blazer_consent_scope)
+end

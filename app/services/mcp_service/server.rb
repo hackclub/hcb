@@ -42,14 +42,21 @@ module McpService
 
     module_function
 
-    def build(user:, token:, blazer: false)
+    def blazer_enabled?(user:, token:)
+      token.scopes.include?(McpController::BLAZER_SCOPE) &&
+        user.auditor?(override_pretend: true) &&
+        (token.application.nil? || token.application.uid == OauthApplication::UID)
+    end
+
+    def build(user:, token:)
+      blazer = blazer_enabled?(user:, token:)
       MCP::Server.new(
-        name: blazer ? "hcb-blazer" : "hcb",
-        title: blazer ? "HCB Blazer" : "HCB",
+        name: "hcb",
+        title: "HCB",
         version: "1.0.0",
         website_url: Rails.application.routes.url_helpers.root_url,
-        instructions: blazer ? BLAZER_INSTRUCTIONS : INSTRUCTIONS,
-        tools: blazer ? BLAZER_TOOLS : TOOLS,
+        instructions: blazer ? "#{INSTRUCTIONS} #{BLAZER_INSTRUCTIONS}" : INSTRUCTIONS,
+        tools: blazer ? TOOLS + BLAZER_TOOLS : TOOLS,
         server_context: { hcb: Context.new(user:, token:) },
         configuration: MCP::Configuration.new(
           exception_reporter: ->(exception, context) { Rails.error.report(exception, context: { mcp: context }) }

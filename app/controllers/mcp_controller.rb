@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# Serves HCB's MCP server (see McpService::Server) at /mcp and /mcp/blazer over
-# the stateless Streamable HTTP transport. It's separate from the v4 API: /mcp
-# accepts "mcp" tokens, /mcp/blazer accepts "mcp:blazer" tokens for users with
-# Blazer access, and the v4 API refuses both.
+# Serves HCB's MCP server (see McpService::Server) at /mcp over the stateless
+# Streamable HTTP transport. It's separate from the v4 API: it only accepts
+# OAuth tokens with the "mcp" scope, which MCP clients get by registering
+# themselves (McpOauthController#register) and signing the user in through
+# HCB's Doorkeeper. The v4 API refuses those tokens in turn.
 class McpController < ActionController::API
   include ActionController::HttpAuthentication::Token::ControllerMethods
   include PublicActivity::StoreController
@@ -15,11 +16,10 @@ class McpController < ActionController::API
   attr_reader :current_user, :current_token
 
   before_action :authenticate!
-  before_action :require_blazer_access!, if: :blazer?
   before_action :set_paper_trail_whodunnit
 
   def handle
-    server = McpService::Server.build(user: current_user, token: current_token, blazer: blazer?)
+    server = McpService::Server.build(user: current_user, token: current_token)
 
     transport = MCP::Server::Transports::StreamableHTTPTransport.new(
       server,
@@ -39,40 +39,26 @@ class McpController < ActionController::API
     self.response_body = body
   end
 
-  # Whether `token` may act through the MCP server for `scope`. McpReceiptsController
-  # checks the same (with the default "mcp" scope) for the token an upload URL was made for.
-  def self.usable_token?(token, scope: SCOPE)
-    token.present? && token.accessible? && token.scopes.include?(scope) && !token.user.locked?
+  # Whether `token` may act through the MCP server. McpReceiptsController
+  # checks the same for the token an upload URL was made for.
+  def self.usable_token?(token)
+    token.present? && token.accessible? && token.scopes.include?(SCOPE) && !token.user.locked?
   end
 
   private
 
-  def blazer?
-    request.path_parameters[:blazer] == true
-  end
-
   def authenticate!
-    scope = blazer? ? BLAZER_SCOPE : SCOPE
-    metadata_url = blazer? ? mcp_blazer_protected_resource_metadata_url : mcp_protected_resource_metadata_url
     token = authenticate_with_http_token { |t, _options| ApiToken.find_by(token: t) }
 
-    unless self.class.usable_token?(token, scope:)
+    unless self.class.usable_token?(token)
       # Points MCP clients at the metadata that tells them how to sign in.
-      response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{metadata_url}", scope="#{scope}")
+      response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{mcp_protected_resource_metadata_url}", scope="#{SCOPE}")
       return render json: { error: "invalid_token" }, status: :unauthorized
     end
 
     @current_token = token
     @current_user = token.user
     token.touch_last_used_at
-  end
-
-  def require_blazer_access!
-    # Like ApiAdminContext, ignore pretend_is_not_admin for API/MCP tokens.
-    allowed_app = current_token.application.nil? || current_token.application.uid == McpService::OauthApplication::BLAZER_UID
-    return if allowed_app && current_user.auditor?(override_pretend: true)
-
-    render json: { error: "forbidden" }, status: :forbidden
   end
 
   def info_for_paper_trail

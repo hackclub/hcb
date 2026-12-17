@@ -35,7 +35,9 @@ module McpService
 
         def perform(context, sql:, data_source: DEFAULT_DATA_SOURCE, limit: DEFAULT_LIMIT)
           # Like ApiAdminContext, ignore pretend_is_not_admin for API/MCP tokens.
-          raise Authz::Forbidden unless context.user.auditor?(override_pretend: true)
+          unless context.user.auditor?(override_pretend: true) && context.token.scopes.include?(McpController::BLAZER_SCOPE)
+            raise Authz::Forbidden
+          end
 
           sql = sql.to_s.strip
           raise InvalidArgument, "Provide a SQL query to run." if sql.blank?

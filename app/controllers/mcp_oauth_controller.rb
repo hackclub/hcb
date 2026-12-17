@@ -5,26 +5,26 @@
 # endpoint (RFC 7591) that hands every client the one shared application.
 # The authorization and token endpoints themselves are Doorkeeper's.
 class McpOauthController < ActionController::API
-  # RFC 9728: tells clients which authorization server issues tokens for /mcp (or /mcp/blazer).
+  # RFC 9728: tells clients which authorization server issues tokens for /mcp.
   def protected_resource
     render json: {
-      resource: blazer? ? mcp_blazer_url : mcp_url,
-      authorization_servers: [blazer? ? mcp_blazer_url : issuer],
-      scopes_supported: [oauth_scope],
+      resource: mcp_url,
+      authorization_servers: [issuer],
+      scopes_supported: [McpController::SCOPE],
       bearer_methods_supported: ["header"],
-      resource_name: blazer? ? "HCB Blazer" : "HCB"
+      resource_name: "HCB"
     }
   end
 
   # RFC 8414: describes HCB's Doorkeeper to MCP clients.
   def authorization_server
     render json: {
-      issuer: blazer? ? mcp_blazer_url : issuer,
+      issuer:,
       authorization_endpoint: oauth_authorization_url,
       token_endpoint: oauth_token_url,
       revocation_endpoint: oauth_revoke_url,
-      registration_endpoint: blazer? ? mcp_blazer_oauth_register_url : mcp_oauth_register_url,
-      scopes_supported: [oauth_scope],
+      registration_endpoint: mcp_oauth_register_url,
+      scopes_supported: [McpController::SCOPE],
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
@@ -44,7 +44,7 @@ class McpOauthController < ActionController::API
       }
     end
 
-    application = blazer? ? McpService::OauthApplication.find_or_create_blazer! : McpService::OauthApplication.find_or_create!
+    application = McpService::OauthApplication.find_or_create!
 
     render status: :created, json: {
       client_id: application.uid,
@@ -54,19 +54,11 @@ class McpOauthController < ActionController::API
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
-      scope: oauth_scope
+      scope: McpController::SCOPE
     }
   end
 
   private
-
-  def blazer?
-    request.path_parameters[:blazer] == true
-  end
-
-  def oauth_scope
-    blazer? ? McpController::BLAZER_SCOPE : McpController::SCOPE
-  end
 
   def issuer
     root_url.chomp("/")

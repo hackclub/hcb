@@ -9,9 +9,8 @@
 %>
 <% @hide_footer = true %>
 
-<% if McpService::OauthApplication.mcp_client?(@pre_auth.client) %>
+<% if @pre_auth.client.uid == McpService::OauthApplication::UID %>
   <%# Every MCP client shares this application and any app can sign in through it, so say where the user is being sent back to %>
-  <% blazer_mcp = @pre_auth.client.uid == McpService::OauthApplication::BLAZER_UID %>
   <% redirect_uri = URI.parse(@pre_auth.redirect_uri) %>
   <% destination = if McpService::OauthApplication.loopback?(redirect_uri)
                      "an app on this computer"
@@ -21,18 +20,12 @@
                      "the app that opens #{redirect_uri.scheme}:// links"
                    end %>
 
-  <h2 class="border-none center regular mt5 mb2">
-    <%= blazer_mcp ? "Connect an AI app to HCB Blazer?" : "Connect an AI app to your HCB account?" %>
-  </h2>
+  <h2 class="border-none center regular mt5 mb2">Connect an AI app to your HCB account?</h2>
 
   <section class="mb-2 p-3">
     <div class="flex items-start">
       <span class="muted mr2"><%= inline_icon "important" %></span>
-      <% if blazer_mcp %>
-        <p class="mt0">It will be able to run read-only SQL queries against HCB's database through Blazer. Every query is logged in Blazer's audit log under your account.</p>
-      <% else %>
-        <p class="mt0">It will be able to see your organizations' transactions and team members, and upload receipts.</p>
-      <% end %>
+      <p class="mt0">It will be able to see your organizations' transactions and team members, and upload receipts.</p>
     </div>
 
     <div class="flex items-start">
@@ -42,6 +35,13 @@
         Only connect if you started this there and trust it.
       </p>
     </div>
+
+    <% if current_user.auditor?(override_pretend: true) %>
+      <label class="flex items-start gap-2 mt2">
+        <%= check_box_tag :include_blazer, "1", false, form: "mcp-connect-form", class: "mt1" %>
+        <span>Also allow running SQL queries through Blazer (access to all HCB data Blazer can read, logged in Blazer's audit log under your account).</span>
+      </label>
+    <% end %>
   </section>
 <% else %>
   <h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
@@ -80,7 +80,7 @@
         scope: @pre_auth.scope,
         code_challenge: @pre_auth.code_challenge,
         code_challenge_method: @pre_auth.code_challenge_method,
-      }, form: { data: { turbo: false } } %>
+      }, form: { id: "mcp-connect-form", data: { turbo: false } } %>
 </div>
 
 <div class="center mt2">
