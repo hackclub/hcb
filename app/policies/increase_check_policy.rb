@@ -6,6 +6,8 @@ class IncreaseCheckPolicy < ApplicationPolicy
   # instead of answering 403.
   def show? = false
   def new? = staff?(:read) || reader?
+  # The Process button and the banner it sits in.
+  alias_rule :view_processing_tools?, to: :auditor?
   def create? = can_transfer?
   def approve? = staff?(:write)
   def stop? = can_transfer? && record.can_stop?
