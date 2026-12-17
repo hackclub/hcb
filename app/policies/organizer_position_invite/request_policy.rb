@@ -7,7 +7,6 @@ class OrganizerPositionInvite::RequestPolicy < ApplicationPolicy
 
   private
 
-  def admin_or_manager? = staff?(:write) || manager?
   def membership_event = record.link.event
 
 end

@@ -28,9 +28,6 @@ class InvoicePolicy < ApplicationPolicy
 
   def refund? = staff?(:write)
 
-  def auditor_or_reader? = staff?(:read) || reader?
-  def admin_or_manager? = staff?(:write) || manager?
-
   private
 
   def membership_event = record.respond_to?(:event) ? record.event : record&.sponsor&.event

@@ -20,8 +20,4 @@ class OrganizerPositionInvitePolicy < ApplicationPolicy
     attrs
   end
 
-  private
-
-  def admin_or_manager? = staff?(:write) || manager?
-
 end
