@@ -30,6 +30,9 @@ module LostReceipt
   # What someone said they bought, saved next to the PDF generated from it.
   class Statement < ApplicationRecord
     CONFIRMATION = "I confirm these details are accurate and that I have made every effort possible to get the receipt."
+    # How long the transaction says the statement is generating. AttachPdfJob's retries, each
+    # bounded by CloudflareBrowserRun's 60 second timeout, finish inside it.
+    PDF_GENERATION_WINDOW = 5.minutes
 
     # Nil until the PDF has been generated and attached, which happens in the background.
     belongs_to :receipt, optional: true, inverse_of: :lost_receipt_statement
@@ -54,6 +57,7 @@ module LostReceipt
     validates :items, length: { minimum: 1, maximum: 50 }
     validate :date_is_not_in_the_future
     validate :items_are_valid
+    # After items_are_valid, so it can read the items' errors instead of validating them again.
     validate :total_matches_transaction
     validate :signer_name_matches_account
 
@@ -119,10 +123,25 @@ module LostReceipt
       items.sum(&:total_amount_cents)
     end
 
-    # The name the signature has to match. Someone signed in signs as themselves;
-    # the emailed link goes to the cardholder. Nil when we know neither.
+    # Names a user can sign with: preferred name first, legal name as a fallback
+    # so someone who signs with their legal name isn't turned away.
+    def self.accepted_signer_names(user)
+      return [] unless user
+
+      [user.preferred_name, user.full_name].filter_map(&:presence).uniq { |name| name.squish.downcase }
+    end
+
+    # Names the signature can match. Someone signed in signs as themselves;
+    # the emailed link goes to the cardholder. Empty when we know neither, and then
+    # any name is accepted: anyone holding the emailed link can file a statement.
+    def expected_signer_names
+      # A ledger item has no cardholder of its own; its HCB code does.
+      cardholder = (receiptable.try(:receipt_hcb_code) || receiptable).try(:stripe_cardholder)
+      self.class.accepted_signer_names(submitter || cardholder&.user)
+    end
+
     def expected_signer_name
-      (submitter || receiptable.try(:stripe_cardholder)&.user)&.full_name.presence
+      expected_signer_names.first
     end
 
     private
@@ -138,15 +157,15 @@ module LostReceipt
     end
 
     def signer_name_matches_account
-      return if expected_signer_name.nil? || signer_name.blank?
-      return if signer_name.squish.casecmp?(expected_signer_name.squish)
+      return if expected_signer_names.empty? || signer_name.blank?
+      return if expected_signer_names.any? { |name| signer_name.squish.casecmp?(name.squish) }
 
       errors.add(:signer_name, "must match the name on your HCB account")
     end
 
     def total_matches_transaction
       charged = receiptable.try(:amount_cents)&.abs
-      return if charged.nil? || items.empty? || items.any?(&:invalid?) || total_amount_cents == charged
+      return if charged.nil? || items.empty? || items.any? { |item| item.errors.any? } || total_amount_cents == charged
 
       errors.add(:base, "The items add up to #{Money.new(total_amount_cents, "USD").format}, but the transaction was #{Money.new(charged, "USD").format}")
     end

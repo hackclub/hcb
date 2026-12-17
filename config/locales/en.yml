@@ -37,6 +37,10 @@ en:
     attributes:
       event:
         slug: "URL"
+      event/config:
+        donation_redirect_url: "Donation redirect URL"
+      event/configuration:
+        donation_redirect_url: "Donation redirect URL"
       user:
         full_name: "Legal name"
     errors:

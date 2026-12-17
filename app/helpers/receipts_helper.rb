@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 module ReceiptsHelper
+  # Receipt cards and the add-a-receipt card end in a zigzag edge, like paper
+  # torn off a till. Checked once per card; Flipper memoizes it per request.
+  def receipt_zigzag_edge?
+    Flipper.enabled?(:receipt_zigzag_edge_2026_12_11, current_user)
+  end
+
   # Buckets a charge (a Ledger::Item) that is missing a receipt by when its
   # receipt is due: a single :overdue bucket, then one bucket per calendar day,
   # then :pending for charges that haven't settled yet, then :none for charges
@@ -54,8 +60,8 @@ module ReceiptsHelper
   # Banner text for a transaction marked no/lost. While its lost receipt
   # statement's PDF is still being generated, says so and checks back for it.
   def no_or_lost_receipt_label(receiptable)
-    # Just marked and the PDF isn't on the transaction yet. After a couple of minutes the job has failed and is retrying slowly.
-    generating = receiptable.try(:marked_no_or_lost_receipt_at)&.after?(2.minutes.ago) && !receiptable.receipts.lost_receipt_statement.exists?
+    # Just marked and the PDF isn't on the transaction yet. By the end of the window the job has attached it or given up and cleared the mark.
+    generating = receiptable.try(:marked_no_or_lost_receipt_at)&.after?(LostReceipt::Statement::PDF_GENERATION_WINDOW.ago) && !receiptable.receipts.lost_receipt_statement.exists?
     return "Marked no/lost receipt" unless generating
 
     tag.span("Generating lost receipt statement...", data: { controller: "reload" })

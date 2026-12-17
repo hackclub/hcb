@@ -2,11 +2,7 @@
 
 <% ach_transfer = ledger_item.linked_object %>
 
-<% if ach_transfer.column_id.present? %>
-  <% admin_tool("mt3") do %>
-    <%= link_to "View transfer on Column", "https://dashboard.column.com/app/transfers/edit/ach/#{ach_transfer.column_id}", class: "btn bg-accent", target: "_blank" %>
-  <% end %>
-<% end %>
+<%= render "ach_transfers/column_links", ach_transfer:, redirect_to: ledger_item_path(ledger_item) %>
 
 <article class="ledger-item">
   <%= render "ledger/items/heading", ledger_item: ledger_item, render_status: false do %>
@@ -53,7 +49,7 @@
       <% if ach_transfer.recipient_tel.present? %>
         <p class="fs-mask">
           <strong>Recipient phone</strong>
-          <%= organizer_signed_in? ? ach_transfer.recipient_tel : "Sign in to view" %>
+          <%= organizer_signed_in? ? ach_transfer.recipient_tel : restricted_detail_label %>
         </p>
       <% end %>
 
@@ -66,10 +62,10 @@
 
       <p>
         <strong>Bank name</strong>
-        <%= organizer_signed_in? ? ach_transfer.bank_name : "Sign in to view" %>
+        <%= organizer_signed_in? ? ach_transfer.bank_name : restricted_detail_label %>
       </p>
 
-      <% if policy(ach_transfer).view_account_routing_numbers? %>
+      <% if allowed_to?(:view_account_routing_numbers?, ach_transfer) %>
         <p class="fs-mask">
           <strong>Routing number</strong>
           <% if @show_ach_details %>
@@ -105,7 +101,12 @@
         <strong>Status</strong>
         <span>
           <%= ach_transfer.status_text_long %>
-          <% if ach_transfer.deposited? && policy(ach_transfer).transfer_confirmation_letter? %>
+          <% if ach_transfer.reversed? %>
+            <% admin_tool("inline", "span") do %>
+              <span class="muted">(reversal sent to Column)</span>
+            <% end %>
+          <% end %>
+          <% if ach_transfer.deposited? && allowed_to?(:transfer_confirmation_letter?, ach_transfer) %>
             <span class="muted">
               <%= link_to "(view confirmation letter)", ach_transfer_confirmation_path(ach_transfer, format: :pdf), target: "_blank" %>
             </span>
@@ -120,8 +121,8 @@
   <% if ach_transfer.may_mark_rejected? || auditor_signed_in? %>
     <div class="card__banner card__darker border-top overflow-hidden flex items-center g2">
       <% if ach_transfer.may_mark_rejected? %>
-        <% cancel_button = button_to "Cancel transfer", cancel_ach_transfer_path(ach_transfer), class: "btn bg-error #{"disabled" unless policy(ach_transfer).cancel?}" %>
-        <% if policy(ach_transfer).cancel? %>
+        <% cancel_button = button_to "Cancel transfer", cancel_ach_transfer_path(ach_transfer), class: "btn bg-error #{"disabled" unless allowed_to?(:cancel?, ach_transfer)}" %>
+        <% if allowed_to?(:cancel?, ach_transfer) %>
           <%= cancel_button %>
         <% else %>
           <div class="tooltipped tooltipped--e w-fit" aria-label="Only managers can cancel ACHs!">

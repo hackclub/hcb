@@ -7,15 +7,6 @@ class Ledger
     def show
       @item = Ledger::Item.find_by_hashid!(params[:id])
 
-      # Non-auditors see the user-facing HCB code page rather than the raw
-      # ledger item. hcb_codes#show performs its own authorization.
-      unless auditor_signed_in?
-        skip_authorization
-        return not_found if @item.hcb_code.nil?
-
-        return redirect_to hcb_code_path(@item.hcb_code, reverse: params[:reverse].presence)
-      end
-
       @reverse_receipt_id = params[:reverse]
 
       if params[:show_details] == "true" && @item.linked_object_type == "AchTransfer"
@@ -23,7 +14,7 @@ class Ledger
         @show_ach_details = true
       end
 
-      authorize @item
+      authorize! @item
 
       if params[:frame]
         @frame = true
@@ -36,7 +27,7 @@ class Ledger
       # Maintain backward compatibility for old v1 transaction engine URLs. They
       # used to also live at `/transactions/*`
       if Transaction.with_deleted.where(id: params[:id]).exists? || CanonicalTransaction.where(id: params[:id]).exists?
-        skip_authorization
+        skip_verify_authorized!
         return redirect_to transaction_path(params[:id])
       end
 
@@ -44,13 +35,13 @@ class Ledger
     end
 
     def hcb
-      authorize @item
+      authorize! @item
 
       redirect_to hcb_code_path(@item.hcb_code)
     end
 
     def dispute
-      authorize @item
+      authorize! @item
 
       can_dispute, error_reason = Ledger::Item::CanDispute.new(ledger_item: @item).run
 
@@ -64,8 +55,8 @@ class Ledger
     def pin
       @event = @item.primary_ledger&.event
 
-      authorize @item
-      authorize @event
+      authorize! @item
+      authorize! @event
 
       if @item.primary_mapping&.pin
         flash[:success] = "Transaction pinned!"
@@ -79,8 +70,8 @@ class Ledger
     def unpin
       @event = @item.primary_ledger&.event
 
-      authorize @item
-      authorize @event
+      authorize! @item
+      authorize! @event
 
       if @item.primary_mapping&.unpin
         flash[:success] = "Unpinned transaction from #{@event&.name}"
@@ -93,20 +84,34 @@ class Ledger
     end
 
     def rename
-      authorize @item
+      authorize! @item
 
       memo = params.require(:ledger_item).permit(:memo)[:memo].presence
+      previous_memo = @item.custom_memo
+      displayed_memo = @item.memo # what the rename form was filled with; refresh! rewrites it below
       @item.update_custom_memo!(memo)
+      if params[:ledger_item][:saw_suggestion] == "true"
+        ReceiptService::MatchLog.record_memo!(ledger_item: @item, previous_memo:, displayed_memo:, memo:, user: current_user)
+      end
 
       render partial: "ledger/items/memo/stream", locals: { item: @item }, formats: :turbo_stream
     end
 
+    def tag_menu
+      authorize! @item, to: :toggle_tag?
+
+      @tag_event = @item.primary_ledger&.event || @item.primary_ledger&.card_grant&.event
+      return head :not_found if @tag_event.demo_mode?
+
+      @event = @tag_event if params[:create_tag] == "true"
+    end
+
     def toggle_tag
-      tag = Tag.find(params[:tag_id])
+      tag = Tag.find_by_hashid!(params[:tag_id])
       @event = tag.event
 
-      authorize tag
-      raise Pundit::NotAuthorizedError unless policy(@item).toggle_tag?(tag)
+      authorize! tag
+      raise Authz::Forbidden unless policy_for(record: @item).toggle_tag?(tag)
 
       removed = false
       if @item.tags.exists?(tag.id)
@@ -127,7 +132,7 @@ class Ledger
     end
 
     def invoice_as_personal_transaction
-      authorize @item
+      authorize! @item
 
       personal_tx = PersonalTransaction.new(ledger_item: @item, reporter: current_user)
 

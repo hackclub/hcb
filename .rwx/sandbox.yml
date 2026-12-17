@@ -2,6 +2,12 @@ on:
   cli:
     init:
       commit-sha: ${{ event.git.sha }}
+      # `visibility` selects packages/clone-<visibility>.yml, so only `public`
+      # and `private` are supported (GitHub's `internal` is not).
+      # From an hcb-private checkout, pass:
+      #   --init repository=https://github.com/hackclub/hcb-private.git --init visibility=private
+      repository: https://github.com/hackclub/hcb.git
+      visibility: public
 
 base:
   image: ubuntu:26.04
@@ -9,9 +15,9 @@ base:
 
 tasks:
   - key: code
-    call: git/clone 2.4.1
+    call: ${{ run.dir }}/packages/clone-${{ init.visibility }}.yml
     with:
-      repository: https://github.com/hackclub/hcb.git
+      repository: ${{ init.repository }}
       ref: ${{ init.commit-sha }}
       preserve-git-dir: true
 

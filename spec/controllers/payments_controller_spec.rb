@@ -101,4 +101,51 @@ RSpec.describe PaymentsController do
       expect(legal_entity.reload.default_payout_method).to be_nil
     end
   end
+
+  describe "GET #show" do
+    let(:organizer) { create(:user) }
+    let(:event) { create(:event, :with_positive_balance, organizers: [organizer]) }
+    let(:legal_entity) { create(:legal_entity, :business) }
+    let(:payee) { create(:payee, event:, legal_entity:) }
+    let(:payee_user) { create(:user) }
+
+    let(:payment) { create(:payment, :rejected, payee:) }
+    let(:wire) { create(:wire, account_number: "DE89370400440532013000", event:) }
+    let(:payment_comment) { "Your payment is on its way" }
+
+    before do
+      stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+      create(:legal_entity_user, legal_entity:, user: payee_user)
+      create(:payment_attempt, :wire, payment:, payout: wire, aasm_state: "rejected", payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
+      payment.comments.create!(content: payment_comment, user: create(:user))
+      create_session(payee_user, verified: true)
+    end
+
+    it "shows comments on the payment to the payee" do
+      get :show, params: { id: payment.hashid }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(payment_comment)
+    end
+
+    it "does not show the payee comments attached to the payout hcb_code" do
+      HcbCode.find_by!(hcb_code: wire.hcb_code).comments.create!(content: "wire hcb code comment", user: create(:user))
+
+      get :show, params: { id: payment.hashid }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("wire hcb code comment")
+    end
+
+    it "shows the organization comments from every payout alongside the payment's" do
+      HcbCode.find_by!(hcb_code: wire.hcb_code).comments.create!(content: "wire hcb code comment", user: create(:user))
+      create_session(organizer, verified: true)
+
+      get :show, params: { id: payment.hashid }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(payment_comment, "wire hcb code comment")
+      expect(response.body).to include("visible to #{ERB::Util.h(payee.display_name)}", "only visible to #{ERB::Util.h(event.name)}")
+    end
+  end
 end

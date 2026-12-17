@@ -1,34 +1,14 @@
 # frozen_string_literal: true
 
 module MarketingHelper
-  # Recipient organizations featured in the "Organizations on HCB" portfolio explorer on the
-  # /for/funders page, in rail order. Each renders a rail item + a detail panel:
-  # - :logo  — square brand mark shown in the rail (falls back to the :icon glyph if absent)
-  # - :media — the panel's heading banner: :photo (a cropped published photo) or :logo (a brand
-  #            mark/wordmark on a clean plate, for orgs without a usable wide photo)
-  # - :focus — the photo's object-position, so faces aren't cropped
-  # - :stat/:stat_label, :facts, :quote (+author), and :funded_by are all optional, so light and
-  #   deep entries share the same flexible stage.
-  #
-  # `show_public_grids` gates the still-rolling-out Public Grids entry.
+  # Project stories on /for/funders. Public Grids is pending approval.
   def funder_recipients(show_public_grids:)
-    ff_logo = "https://cdn.hackclub.com/019edcbb-71d3-755b-bf22-b4e958e3b0e9/founders_fund_logo__2015_.svg"
-    ford_logo = "https://cdn.hackclub.com/019ed938-00a8-714d-bd51-3a7145ef976e/image.png"
-    omidyar_logo = "https://cdn.hackclub.com/019ed938-0314-7502-9dca-4a7f342c53d7/image.png"
-    sloan_logo = "https://cdn.hackclub.com/019edcbb-46d2-74bd-93d3-63bf843af555/image.png"
-    ghostty_mark = "https://cdn.hackclub.com/019e8700-8100-7a6a-86eb-9f0e73b3320a/ghostty.svg"
-
     [
       {
-        # `logo` (square icon for the rail) and `brand` (the cover of Reboot's print magazine
-        # Kernel) are intentionally two different Reboot assets; orgs whose mark works at both
-        # sizes (Ghostty) reuse one.
-        key: "reboot", name: "Reboot", icon: "community",
+        key: "reboot", name: "Reboot",
         logo: "https://cdn.hackclub.com/019edef8-77a1-7c6c-aff6-d9dc8a1b9b67/apple-touch-icon-1024x1024.png",
         sub: "Publication & community on tech and society",
         url: "https://joinreboot.org",
-        media: :photo, brand: "https://cdn.hackclub.com/019ef0bf-02df-73d4-86db-7d841f4466a7/image.png",
-        brand_alt: "Cover of Reboot’s print magazine Kernel, an illustration of people boarding a train by a mountainside", focus: "center 70%",
         what: "A nonprofit publication and community on technology and society.",
         stat: "$400K+", stat_label: "raised on HCB",
         facts: [
@@ -37,19 +17,13 @@ module MarketingHelper
         ],
         quote: "HCB’s platform has made it possible to scale Reboot’s team and operations in a way that would be otherwise impossible. The platform is extremely transparent and easy to use; and the team is incredibly kind and responsive.",
         author: "Jasmine Sun", author_role: "Co-founder of Reboot",
-        author_avatar: "https://cdn.hackclub.com/019ed937-f871-772f-9b5f-1d54f33ae264/image.png",
-        funded_by: [
-          { logo: ford_logo, alt: "Ford Foundation" },
-          { logo: omidyar_logo, alt: "Omidyar Network", class: "mk-portfolio__funder--omidyar" },
-        ],
+        funded_by: ["Ford Foundation", "Omidyar Network"],
       },
       {
-        key: "public_grids", name: "Public Grids", icon: "grid", gated: true,
+        key: "public_grids", name: "Public Grids", gated: true,
         logo: "https://cdn.hackclub.com/019edf50-d85d-7f64-bff6-5199020944c5/672d11874901ca71dff9b9c2_PG-wordmark-color-giant.svg",
         sub: "National nonprofit expanding public power",
         url: "https://www.publicgrids.org",
-        media: :photo, brand: "https://cdn.hackclub.com/019ee1cf-47e9-7370-8c8e-65cc2fa911cc/67210a406c5dda52abee0cb0_rachel-martin-7b2kx2rdnqM-unsplash-Resized.jpg",
-        brand_alt: "People on the Griffith Observatory lawn at golden hour, with the Hollywood Hills behind", focus: "center 55%",
         what: "A national nonprofit working to expand public power: community-owned, democratically run electric utilities.",
         facts: [
           "Pairs grassroots organizing with expert utility modeling and policy analysis",
@@ -57,14 +31,12 @@ module MarketingHelper
         ],
         quote: "No one comes close to the quality of Hack Club’s services at a price a startup like ours can afford. The in-house, flexible, tech-first platform lets us spend our team’s finite hours on our work, not on paperwork. But most of all, the team is incomparable in their integrity and transparency, which is why we keep choosing to grow with Hack Club as we scale.",
         author: "Isaac Sevier", author_role: "Founder & Executive Director of Public Grids",
-        author_avatar: "https://cdn.hackclub.com/019edd08-6185-7556-a382-67f43d652c04/image.png",
       },
       {
-        key: "curioss", name: "CURIOSS", icon: "community",
+        key: "curioss", name: "CURIOSS",
         logo: "https://cdn.hackclub.com/019ef115-f769-7ff8-bc2d-fcd1326becb5/color_logo_vert1.svg",
         sub: "Open source across universities & research",
         url: "https://curioss.org",
-        media: :logo, brand: "https://cdn.hackclub.com/019ef115-fd15-7200-b180-76ad934859fe/color_horizontal_logotype1.svg",
         what: "A global community strengthening the open-source program offices that universities and research institutions rely on.",
         stat: "$750K+", stat_label: "in grants on HCB",
         facts: [
@@ -73,18 +45,12 @@ module MarketingHelper
         ],
         quote: "HCB has been an excellent fiscal sponsor that we now routinely suggest to others. Their platform, and especially their amazingly, weirdly speedy team, has made our work a breeze. Cannot recommend enough.",
         author: "Richard Littauer", author_role: "Co-organizer of CURIOSS",
-        author_avatar: "https://cdn.hackclub.com/019ef598-93fc-7e85-b848-394893f46186/richard-littauer.jpg",
-        funded_by: [
-          { logo: sloan_logo, alt: "Alfred P. Sloan Foundation" },
-        ],
+        funded_by: ["Alfred P. Sloan Foundation"],
       },
       {
-        key: "ghostty", name: "Ghostty", icon: "terminal", logo: ghostty_mark,
+        key: "ghostty", name: "Ghostty", logo: "https://cdn.hackclub.com/019e8700-8100-7a6a-86eb-9f0e73b3320a/ghostty.svg",
         sub: "Fast, open-source terminal emulator",
         url: "https://ghostty.org",
-        # :terminal renders a CSS terminal-art banner (no published wide photo exists for a
-        # terminal emulator); the rail still shows the ghost mark via `logo`.
-        media: :terminal,
         what: "A fast, open-source terminal by HashiCorp co-founder Mitchell Hashimoto, sustained by tax-deductible community donations.",
         stat: "56K+", stat_label: "stars on GitHub",
         facts: [
@@ -93,27 +59,23 @@ module MarketingHelper
         ],
       },
       {
-        key: "miami", name: "Miami Hack Week", icon: "code",
+        key: "miami", name: "Miami Hack Week",
         logo: "https://cdn.hackclub.com/019edef8-828e-742a-aa66-993f07a1db66/favicon.svg",
         sub: "Miami's largest hackathon, 2021–2024",
         url: "https://miamihackweek.com",
-        media: :photo, brand: "https://cdn.hackclub.com/019e8700-6497-7abf-984c-8536bf542151/image.png",
-        brand_alt: "Founders and engineers at Miami Hack Week",
         what: "A week of building across themed hacker houses in Miami, run 2021–2024.",
         stat: "4,300+", stat_label: "builders & founders",
         facts: [
           "58+ themed hacker houses across four years",
           "$250K+ awarded in prizes",
         ],
-        funded_by: [{ logo: ff_logo, alt: "Founders Fund" }],
+        funded_by: ["Founders Fund"],
       },
       {
-        key: "malan", name: "Mutual Aid LA Network", icon: "people-2",
+        key: "malan", name: "Mutual Aid LA Network",
         logo: "https://cdn.hackclub.com/019edef8-85e1-7369-8176-d555700df66f/cropped-malan_logo_solidyellow_220626.png",
         sub: "LA mutual-aid hub for the 2025 wildfires",
         url: "https://mutualaidla.org",
-        media: :photo, brand: "https://cdn.hackclub.com/019e870d-d4b0-7ebc-b8a4-928b663bd6c0/image.png",
-        brand_alt: "Mutual Aid LA Network volunteers with donated supplies", focus: "center 20%",
         what: "An LA mutual-aid hub that channels donations and resources to grassroots community groups.",
         stat: "$1.4M+", stat_label: "raised on HCB for fire relief",
         facts: [
@@ -134,7 +96,7 @@ module MarketingHelper
   # - :detail — a per-vehicle hash { :hcb, :pf, :daf } of short explanations. On mobile only HCB and
   #   the chosen alternative show; desktop shows all three.
   # - :sources — optional list of { :text, :url, :for } cites (`for` tags the vehicle a source backs).
-  #   They render together below the explanations.
+  #   Each citation appears with its corresponding explanation.
   # Stats are verified against the cited IRS pages.
   def funder_comparison_rows
     irs = {
@@ -495,5 +457,655 @@ module MarketingHelper
       { name: "Paul Spitler", avatar: "https://cdn.hackclub.com/019e7570-80b5-7eae-9d54-cf4bf1460953/image.png" },
       { name: "Gary Tou", avatar: "https://cdn.hackclub.com/019e7570-7d87-707e-bb85-4d39a3fc5114/image.png" }
     ]
+  end
+
+  # Funders whose grants have reached organizations on HCB, for the logo walls on /for/funders and
+  # /for/ai-safety. They are not HCB customers, so copy must not say they "use" HCB. Ordered so the
+  # biggest names land first. Excludes funders who only gave to Hack Club HQ itself.
+  def funder_logos
+    [
+      { name: "Ford Foundation", src: "https://cdn.hackclub.com/019ed938-00a8-714d-bd51-3a7145ef976e/image.png", class: "mk-funders__logo--wide" },
+      { name: "Omidyar Network", src: "https://cdn.hackclub.com/019ed938-0314-7502-9dca-4a7f342c53d7/image.png" },
+      { name: "William & Flora Hewlett Foundation", src: "https://cdn.hackclub.com/019edcbb-3dec-7ee7-a4fd-d93fb2e0b9a0/image.png", class: "mk-funders__logo--boost" },
+      { name: "Alfred P. Sloan Foundation", src: "https://cdn.hackclub.com/019edcbb-46d2-74bd-93d3-63bf843af555/image.png" },
+      { name: "SoftBank", src: "https://cdn.hackclub.com/019edcbd-7b5b-7ebf-9086-a4839acf0933/logo_svg.svg", class: "mk-funders__logo--wide" },
+      { name: "Founders Fund", src: "https://cdn.hackclub.com/019edcbb-71d3-755b-bf22-b4e958e3b0e9/founders_fund_logo__2015_.svg" },
+      { name: "11th Hour Project, The Schmidt Family Foundation", src: "https://cdn.hackclub.com/019edcbb-40c8-7556-a50b-2148294561a0/image.png", class: "mk-funders__logo--tall" },
+      { name: "Protocol Labs", src: "https://cdn.hackclub.com/019edcbd-7e32-7078-a5b8-bdc47102cf96/protocol-labs-logo-black.svg", class: "mk-funders__logo--tall" },
+      { name: "Rockefeller Brothers Fund", src: "https://cdn.hackclub.com/019edcca-3c1d-7a8a-8579-a900076d05c5/rbf_2019logo_full-color_no-tagline.png" },
+      { name: "EQT Foundation", src: "https://cdn.hackclub.com/019edcbb-5648-772a-a368-be9751e81f62/image.png" },
+      { name: "Future of Life Institute", src: "https://cdn.hackclub.com/019edcbb-540c-71fa-819f-08c17ae34297/future_of_life_institute_logo.svg", class: "mk-funders__logo--tall" },
+      { name: "Founders Pledge", src: "https://cdn.hackclub.com/019edcfa-9eea-7015-b7ab-170d560ca012/founders_pledge_green.svg", class: "mk-funders__logo--tall" }
+    ]
+  end
+
+  # Lead with AI safety and major philanthropic funders. Keep the rest with the foundation's credentials.
+  def ai_safety_funder_groups
+    logos = funder_logos.index_by { |logo| logo[:name] }
+    featured = [
+      "Future of Life Institute", "Founders Pledge", "Ford Foundation",
+      "Alfred P. Sloan Foundation", "Omidyar Network", "William & Flora Hewlett Foundation"
+    ]
+    [logos.slice(*featured).values, logos.except(*featured).values]
+  end
+
+  # Q&A for /for/ai-safety (research teams) and /for/ai-safety/grantmakers.
+  # Plain text only: the same strings feed the FAQPage JSON-LD.
+  def ai_safety_faqs(stats:, audience: "team")
+    return ai_safety_grantmaker_faqs(stats:) if audience == "funder"
+
+    organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"
+
+    [
+      {
+        topic: "Getting started",
+        id: "need-a-501c3",
+        q: "Do we need our own 501(c)(3)?",
+        a: "No. Under Model A fiscal sponsorship, your project runs as a program of The Hack Foundation (EIN 81-2908499), a registered 501(c)(3) public charity. Funders can grant directly to the foundation, and eligible US donations are tax-deductible."
+      },
+      {
+        topic: "Getting started",
+        id: "funder-needs-sponsor",
+        q: "Our funder requires a fiscal sponsor. Can you help?",
+        a: "Yes. Send your grant letter or draft terms. After review and a signed Model A agreement, we open your account and send your funder our IRS letter, W-9, and Form 990."
+      },
+      {
+        topic: "Getting started",
+        id: "how-fast",
+        q: "How soon can we get set up?",
+        a: "Within days. We reply within one business day, review your project, and send the sponsorship agreement. Your funder controls the payment date, and US or UK payroll onboarding takes longer."
+      },
+      {
+        topic: "Getting started",
+        id: "not-funded",
+        q: "Can we apply before securing funding?",
+        a: "Not until a grant is close. We sponsor projects with committed funding or a grant in final diligence. If your funder needs a sponsor's name, write to us."
+      },
+      {
+        topic: "Getting started",
+        id: "individuals",
+        q: "Can individual researchers qualify?",
+        a: "Yes, if the foundation can adopt the work as a charitable project. Funds stay in your project's restricted account while you are paid as Hack Club staff or a contractor."
+      },
+      {
+        topic: "Getting started",
+        id: "teenagers",
+        q: "Does HCB sponsor adult-led teams?",
+        a: "Yes. HCB started with teen hackathons in 2018 and now supports #{organizations} led by adults and students, including AI safety research, policy, and event teams since 2023. Ask us to connect you with a current team lead."
+      },
+      {
+        topic: "Hiring, payroll, and costs",
+        id: "pay-outside-us",
+        q: "Can we pay researchers outside the US?",
+        a: "Yes. We run US W-2 payroll with benefits, and our UK employer-of-record partner handles UK employment, taxes, and pensions. Elsewhere we pay contractors and fellows in local currency after OFAC screening. We don't offer visa sponsorship or employment beyond the US and UK."
+      },
+      {
+        topic: "Hiring, payroll, and costs",
+        id: "cost",
+        q: "What does fiscal sponsorship cost?",
+        a: "HCB takes 7% of incoming grants and donations once when funds arrive, with no minimum or annual fee. On a $500,000 grant, $465,000 goes to your project."
+      },
+      {
+        topic: "Hiring, payroll, and costs",
+        id: "contracts",
+        q: "Will you sign NDAs and vendor contracts?",
+        a: "Yes. The Hack Foundation reviews and signs grant agreements, NDAs, data-access agreements, and contractor or vendor contracts as the legal party."
+      },
+      {
+        topic: "Hiring, payroll, and costs",
+        id: "grant-agreement",
+        q: "Will you sign our funder's grant agreement?",
+        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces restrictions, and handles reporting. Funders can also get read-only access to your live books."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "research-agenda",
+        q: "Does Hack Club set our research agenda?",
+        a: "No. Your team chooses the questions, methods, and publications. The Hack Foundation retains legal oversight of spending against your mission and grant terms."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "publish-and-ip",
+        q: "Can we publish and open-source our work?",
+        a: "Yes, subject to your grant terms. Share any draft IP or licensing requirements and we will review them with you."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "policy-work",
+        q: "Can we work on AI governance or policy?",
+        a: "Yes, within 501(c)(3) rules. Nonpartisan governance research, analysis, education, and briefings are permitted. Check with us before lobbying on legislation, as Hack Club's aggregate limits strictly cap it and some grants prohibit it. Candidate advocacy is never allowed."
+      },
+      {
+        topic: "Research, policy, and spin-out",
+        id: "own-nonprofit",
+        q: "Can we form our own nonprofit later?",
+        a: "Yes, and we will help. Once you have 501(c)(3) status, The Hack Foundation can transfer remaining funds with foundation approval and subject to funder terms."
+      },
+      {
+        topic: "Privacy and financial oversight",
+        id: "exposure",
+        q: "Can another project spend our funds?",
+        a: "No. Each project has separate, restricted books. Funds at Column N.A. and The Business Bank are FDIC-insured through IntraFi, and Hack Club vets projects, oversees spending, and commissions annual independent audits."
+      },
+      {
+        topic: "Privacy and financial oversight",
+        id: "private",
+        q: "Can we keep our finances private?",
+        a: "Yes. Public ledgers are optional. Choose a private ledger at setup or switch anytime while keeping read access for your team and approved funders."
+      }
+    ]
+  end
+
+  # Grantmaker-voiced Q&A for /for/ai-safety/grantmakers. Plain text only for JSON-LD.
+  def ai_safety_grantmaker_faqs(stats:)
+    organizations = stats[:organizations] == "0" ? "organizations" : "#{stats[:organizations]} organizations"
+
+    [
+      {
+        topic: "Model A and tax status",
+        id: "model-a",
+        q: "Is HCB Model A or Model C fiscal sponsorship?",
+        a: "Model A. The Hack Foundation (EIN 81-2908499) signs as the 501(c)(3) public charity grantee. Each sponsored project operates as a program of the foundation, and we retain legal control over grant funds and enforce the grant agreement."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "grant-agreement",
+        q: "Will you sign our grant agreement and handle reporting?",
+        a: "Yes, after review. The Hack Foundation signs as the 501(c)(3) grantee, enforces grant restrictions, and takes legal responsibility for reporting. We provide live read-only access to transactions, receipts, and CSV or JSON exports, while the project lead prepares narrative updates."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "funding-rails",
+        q: "How can we send grant funds, including from DAFs or outside the US?",
+        a: "Via wire, ACH, check, donor-advised fund, or appreciated stock. We accept grants from US foundations, DAFs, and international funders, though we cannot issue UK Gift Aid receipts."
+      },
+      {
+        topic: "Model A and tax status",
+        id: "individuals",
+        q: "Can we fund an individual researcher without a 501(c)(3)?",
+        a: "Yes, if the work qualifies as a charitable project The Hack Foundation can adopt. Grants go to the project's restricted account under our oversight, and the researcher is paid as staff or a contractor."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "exposure",
+        q: "What protects our grant from other projects on HCB?",
+        a: "Restricted fund accounting, upfront vetting, and ongoing oversight. Each grant is restricted to its project on separate books, held at Column N.A. and The Business Bank with FDIC insurance through IntraFi, and audited independently every year. Hack Club screens global payouts against OFAC lists, requires receipts, and can pause off-mission spending."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "unspent-funds",
+        q: "What happens to unspent funds if a project winds down or pivots?",
+        a: "They remain dedicated to charitable purposes. Subject to your grant agreement, The Hack Foundation can return unspent restricted funds or reallocate them to another charitable project with your approval, and never reverts funds to a private individual."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "policy-work",
+        q: "Can a funded project do AI governance or policy work?",
+        a: "Yes, within 501(c)(3) rules. Governance research, nonpartisan analysis, education, and briefing officials are permitted. Lobbying on specific legislation is strictly capped under Hack Club's aggregate limits and barred by some grant agreements, so we review policy scopes upfront. Supporting or opposing candidates is never allowed."
+      },
+      {
+        topic: "Risk, oversight, and unspent funds",
+        id: "private",
+        q: "Can a grantee keep finances private from the public while sharing them with us?",
+        a: "Yes. Public transparency is optional. Projects can keep their ledger private while granting your team read-only access to live transactions and receipts."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "regranting-fees",
+        q: "How do fees work for regranting programs and single grants?",
+        a: "HCB takes 7% once when funds arrive, with no minimum or annual fee. For multi-project fellowships or regranting programs, talk to our team about program structure."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "how-fast",
+        q: "How quickly can a grantee get set up?",
+        a: "Within days. We reply within one business day, review the project for charitable eligibility, and sign sponsorship and grant terms. Spending starts once grant funds arrive. US and UK payroll onboarding takes additional time."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "own-nonprofit",
+        q: "What if a grantee later spins out into its own 501(c)(3)?",
+        a: "Once the new organization receives IRS 501(c)(3) status, The Hack Foundation can transfer the remaining restricted balance, subject to our approval and your grant agreement."
+      },
+      {
+        topic: "Programs, fees, and track record",
+        id: "teenagers",
+        q: "Does Hack Club sponsor adult-led AI safety labs?",
+        a: "Yes. Hack Club built HCB for teen hackathons in 2018, and today the open-source platform supports #{organizations} led by adults and students, including AI safety research, policy, and event teams since 2023. Every project runs under the same audited 501(c)(3)."
+      }
+    ]
+  end
+
+  # Fictional transactions shared by the AI safety and funder guides.
+  def marketing_example_ledger
+    people = {
+      ak: { initials: "AK", name: "Ananya Krishnan", first_name: "Ananya", color: "#2c90d9" },
+      ms: { initials: "MS", name: "Maya Sato", first_name: "Maya", color: "#4cb0e6" },
+      dl: { initials: "DL", name: "David Lin", first_name: "David", color: "#9832cc" },
+      jr: { initials: "JR", name: "Jamie Ross", first_name: "Jamie", color: "#e33750" }
+    }
+
+    chronological = [
+      {
+        id: "grant-arf",
+        iso_date: "2026-10-27",
+        date: "Oct 27, 2026",
+        description: "Grant · Alignment Research Fund",
+        icon: "cash",
+        type_key: "grant",
+        humanized_type: "Incoming grant",
+        popover_title: "Incoming wire for $500,000.00",
+        cents: 50_000_000,
+        tags: ["Grants"],
+        status_badge: { label: "Cleared", tone: "success" },
+        details: [
+          { label: "Date", value: "Oct 27, 2026" },
+          { label: "Type", value: "Incoming wire" },
+          { label: "Funder", value: "Alignment Research Fund" }
+        ],
+        info: [
+          { label: "Source", value: "Alignment Research Fund" },
+          { label: "Program", value: "Meridian Eval Lab (restricted fund)" },
+          { label: "Grant purpose", value: "Frontier model safety evaluations and open-source benchmark suite" },
+          { label: "Amount", value: "+$500,000.00" },
+          { label: "Status", value: "Cleared and restricted to Meridian Eval Lab" }
+        ],
+        comments: [
+          {
+            author: people[:ak],
+            when: "Oct 27, 2026",
+            body: "Year 1 general research grant received from Alignment Research Fund. Budget covers compute, US and UK staff payroll, and the Berkeley safety workshop."
+          }
+        ]
+      },
+      {
+        id: "fee-7pct",
+        iso_date: "2026-10-30",
+        date: "Oct 30, 2026",
+        description: "Fiscal sponsorship fee (7%)",
+        icon: "bank-icon",
+        type_key: "fiscal_sponsorship_fee",
+        humanized_type: "Fiscal sponsorship fee",
+        popover_title: "Fiscal sponsorship fee of $35,000.00",
+        cents: -3_500_000,
+        tags: [],
+        details: [
+          { label: "Date", value: "Oct 30, 2026" },
+          { label: "Type", value: "Fee" }
+        ],
+        fee_banner: "HCB is charging 7% of revenue."
+      },
+      {
+        id: "github-ent",
+        iso_date: "2026-11-02",
+        date: "Nov 2, 2026",
+        description: "GITHUB ENTERPRISE",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $420.00",
+        cents: -42_000,
+        author: people[:ak],
+        merchant: "GitHub",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["Software"],
+        receipts: [
+          {
+            filename: "github-enterprise-nov-2026.pdf",
+            size: "84 KB",
+            uploaded_date: "Nov 2",
+            vendor: "GitHub, Inc.",
+            invoice_no: "INV-2026-1102",
+            line_item: "Enterprise Cloud (20 seats)",
+            total: "$420.00"
+          }
+        ]
+      },
+      {
+        id: "reimb-neurips",
+        iso_date: "2026-11-04",
+        date: "Nov 4, 2026",
+        description: "Reimbursement · NeurIPS Safety Travel",
+        icon: "reimbursement",
+        type_key: "reimbursement",
+        humanized_type: "Reimbursement",
+        popover_title: "Reimbursement for $1,920.00",
+        cents: -192_000,
+        author: people[:ms],
+        tags: ["Travel"],
+        details: [
+          { label: "Date", value: "Nov 4, 2026" },
+          { label: "Type", value: "Reimbursed expense" },
+          { label: "Payee", value: "Maya Sato", author: people[:ms] }
+        ],
+        info: [
+          { label: "Associated report", value: "NeurIPS Safety Workshop Travel" },
+          { label: "Description", value: "Economy airfare and 4 nights lodging for the Mechanistic Interpretability workshop" },
+          { label: "Payout method", value: "ACH direct deposit" }
+        ],
+        receipts: [
+          {
+            filename: "neurips-travel-receipts.pdf",
+            size: "312 KB",
+            uploaded_date: "Nov 4",
+            vendor: "Travel Expense Packet",
+            invoice_no: "RPT-0419",
+            line_item: "SFO-YVR round-trip + hotel (4 nights)",
+            total: "$1,920.00"
+          }
+        ]
+      },
+      {
+        id: "ach-berkeley",
+        iso_date: "2026-11-06",
+        date: "Nov 6, 2026",
+        description: "ACH to Berkeley Workshop Venue",
+        icon: "payment-transfer",
+        type_key: "ach_transfer",
+        humanized_type: "Outgoing ACH",
+        popover_title: "Outgoing ACH for $4,800.00",
+        cents: -480_000,
+        author: people[:jr],
+        recipient: "Berkeley Workshop Venue",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Events"],
+        details: [
+          { label: "Sent by", value: "Jamie Ross", author: people[:jr] },
+          { label: "Sent at", value: "Nov 6, 2026 · 11:20 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "Berkeley Conference Center LLC" },
+          { label: "Payment purpose", value: "2-day venue rental and AV setup for Red-Teaming Workshop" },
+          { label: "Bank name", value: "First Republic / JPMorgan Chase" },
+          { label: "Amount", value: "$4,800.00" },
+          { label: "Status", value: "Deposited" }
+        ],
+        receipts: [
+          {
+            filename: "berkeley-venue-invoice-402.pdf",
+            size: "196 KB",
+            uploaded_date: "Nov 6",
+            vendor: "Berkeley Conference Center",
+            invoice_no: "BCC-0402",
+            line_item: "Main Hall + AV (Nov 15-16)",
+            total: "$4,800.00"
+          }
+        ]
+      },
+      {
+        id: "aws-bedrock",
+        iso_date: "2026-11-10",
+        date: "Nov 10, 2026",
+        description: "AWS · BEDROCK + EC2",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $7,880.00",
+        cents: -788_000,
+        author: people[:dl],
+        merchant: "Amazon Web Services",
+        merchant_country: "US",
+        card_last_four: "9104",
+        charge_method: "Online",
+        settled_after: "2 days",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "aws-statement-nov-2026.pdf",
+            size: "228 KB",
+            uploaded_date: "Nov 10",
+            vendor: "Amazon Web Services, Inc.",
+            invoice_no: "AWS-1940281",
+            line_item: "EC2 p4d + Bedrock eval inference",
+            total: "$7,880.00"
+          }
+        ]
+      },
+      {
+        id: "runpod-gpu",
+        iso_date: "2026-11-12",
+        date: "Nov 12, 2026",
+        description: "RUNPOD GPU COMPUTE",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $4,650.00",
+        cents: -465_000,
+        author: people[:ak],
+        merchant: "RunPod",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "runpod-receipt-7731.pdf",
+            size: "112 KB",
+            uploaded_date: "Nov 12",
+            vendor: "RunPod, Inc.",
+            invoice_no: "RP-2026-7731",
+            line_item: "On-demand A100/H100 pods",
+            total: "$4,650.00"
+          }
+        ]
+      },
+      {
+        id: "openai-api",
+        iso_date: "2026-11-14",
+        date: "Nov 14, 2026",
+        description: "OPENAI API",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $2,180.00",
+        cents: -218_000,
+        author: people[:ms],
+        merchant: "OpenAI",
+        merchant_country: "US",
+        card_last_four: "3317",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["API", "Compute"],
+        receipts: [
+          {
+            filename: "openai-api-inv-5591.pdf",
+            size: "95 KB",
+            uploaded_date: "Nov 14",
+            vendor: "OpenAI, LLC",
+            invoice_no: "OAI-5591-26",
+            line_item: "API evaluation token usage",
+            total: "$2,180.00"
+          }
+        ]
+      },
+      {
+        id: "wise-uk-eor",
+        iso_date: "2026-11-18",
+        date: "Nov 18, 2026",
+        description: "UK EOR Payroll · London Team",
+        icon: "wise",
+        type_key: "wise_transfer",
+        humanized_type: "Wise transfer",
+        popover_title: "Wise transfer for $14,800.00",
+        cents: -1_480_000,
+        author: people[:jr],
+        recipient: "UK EOR Payroll · London Team",
+        foreign_amount: "£11,680.00",
+        foreign_currency: "GBP",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Payroll"],
+        details: [
+          { label: "Sent by", value: "Jamie Ross", author: people[:jr] },
+          { label: "Sent at", value: "Nov 18, 2026 · 6:40 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "UK Employer of Record Partner Ltd" },
+          { label: "Recipient country", value: "United Kingdom" },
+          { label: "Payment purpose", value: "November UK staff payroll, PAYE tax, and pension (2 researchers)" },
+          { label: "Amount (GBP)", value: "£11,680.00" },
+          { label: "Settled amount (USD)", value: "$14,800.00" }
+        ],
+        receipts: [
+          {
+            filename: "uk-eor-payroll-nov-2026.pdf",
+            size: "174 KB",
+            uploaded_date: "Nov 18",
+            vendor: "UK EOR Partner Ltd",
+            invoice_no: "EOR-UK-1126",
+            line_item: "Nov payroll + PAYE + NI (2 staff)",
+            total: "£11,680.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:jr],
+            when: "Nov 18, 2026",
+            body: "November payroll run for the two London-based eval engineers, including employer National Insurance and statutory pension."
+          }
+        ]
+      },
+      {
+        id: "ach-gusto-payroll",
+        iso_date: "2026-11-20",
+        date: "Nov 20, 2026",
+        description: "US Payroll · Biweekly (Gusto)",
+        icon: "payment-transfer",
+        type_key: "ach_transfer",
+        humanized_type: "Outgoing ACH",
+        popover_title: "Outgoing ACH for $28,500.00",
+        cents: -2_850_000,
+        author: people[:dl],
+        recipient: "US Payroll · Biweekly (Gusto)",
+        status_badge: { label: "Deposited", tone: "success" },
+        tags: ["Payroll"],
+        details: [
+          { label: "Sent by", value: "David Lin", author: people[:dl] },
+          { label: "Sent at", value: "Nov 20, 2026 · 9:14 AM PST" }
+        ],
+        info: [
+          { label: "Recipient name", value: "Gusto Payroll (The Hack Foundation)" },
+          { label: "Payment purpose", value: "Biweekly W-2 salaries, employer payroll taxes, and health benefits" },
+          { label: "Bank name", value: "Column N.A." },
+          { label: "Amount", value: "$28,500.00" },
+          { label: "Status", value: "Deposited" }
+        ],
+        receipts: [
+          {
+            filename: "gusto-payroll-register-nov20.pdf",
+            size: "248 KB",
+            uploaded_date: "Nov 20",
+            vendor: "Gusto Payroll",
+            invoice_no: "PR-2026-23",
+            line_item: "Biweekly W-2 payroll + benefits",
+            total: "$28,500.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:dl],
+            when: "Nov 20, 2026",
+            body: "Covers 3 US full-time researchers for pay period Nov 6 to Nov 19, including payroll taxes and medical benefits."
+          }
+        ]
+      },
+      {
+        id: "anthropic-api",
+        iso_date: "2026-11-21",
+        date: "Nov 21, 2026",
+        description: "ANTHROPIC API",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $3,240.00",
+        cents: -324_000,
+        author: people[:ms],
+        merchant: "Anthropic",
+        merchant_country: "US",
+        card_last_four: "3317",
+        charge_method: "Online",
+        settled_after: "1 day",
+        tags: ["API", "Compute"],
+        receipts: [
+          {
+            filename: "anthropic-api-nov-2026.pdf",
+            size: "98 KB",
+            uploaded_date: "Nov 21",
+            vendor: "Anthropic, PBC",
+            invoice_no: "ANT-8824-11",
+            line_item: "Claude API evaluation batches",
+            total: "$3,240.00"
+          }
+        ]
+      },
+      {
+        id: "lambda-h100",
+        iso_date: "2026-11-24",
+        date: "Nov 24, 2026",
+        description: "LAMBDA LABS · H100 CLUSTER",
+        icon: "card",
+        type_key: "card_charge",
+        humanized_type: "Card charge",
+        popover_title: "Card charge of $12,400.00",
+        cents: -1_240_000,
+        author: people[:ak],
+        merchant: "Lambda Labs",
+        merchant_country: "US",
+        card_last_four: "4821",
+        charge_method: "Online",
+        settled_after: "2 days",
+        tags: ["Compute"],
+        receipts: [
+          {
+            filename: "lambda-labs-inv-8841.pdf",
+            size: "142 KB",
+            uploaded_date: "Nov 24",
+            vendor: "Lambda, Inc.",
+            invoice_no: "INV-8841",
+            line_item: "8x H100 SXM5 node reservation",
+            total: "$12,400.00"
+          }
+        ],
+        comments: [
+          {
+            author: people[:ak],
+            when: "Nov 24, 2026",
+            body: "Q4 H100 cluster block for deceptive alignment eval runs. Receipt auto-matched via HCB virtual card."
+          }
+        ]
+      }
+    ]
+
+    rows = chronological.map do |entry|
+      entry.merge(
+        sign: entry[:cents].positive? ? "positive" : "negative",
+        receipts: entry[:receipts] || [],
+        comments: entry[:comments] || [],
+        tags: entry[:tags] || []
+      )
+    end.reverse
+
+    revenue_cents = chronological.sum { |entry| entry[:cents].positive? ? entry[:cents] : 0 }
+    expense_cents = chronological.sum { |entry| entry[:cents].negative? ? -entry[:cents] : 0 }
+
+    {
+      org_name: "Meridian Eval Lab",
+      balance_cents: revenue_cents - expense_cents,
+      revenue_cents:,
+      expense_cents:,
+      rows:,
+      types: [
+        { key: "card_charge", label: "Card charge" },
+        { key: "ach_transfer", label: "Outgoing ACH" },
+        { key: "wise_transfer", label: "Wise transfer" },
+        { key: "reimbursement", label: "Reimbursement" },
+        { key: "fiscal_sponsorship_fee", label: "Fiscal sponsorship fee" },
+        { key: "grant", label: "Incoming grant" }
+      ],
+      tags: ["Compute", "Payroll", "API", "Events", "Travel", "Software", "Grants"]
+    }
   end
 end

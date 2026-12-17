@@ -1,57 +1,93 @@
 # frozen_string_literal: true
 
-class ApplicationPolicy
-  attr_reader :user, :record
+class ApplicationPolicy < Authz::Base
+  authorize :user, allow_nil: true
+  # Authz::ApiAccess in v4, nil on the web.
+  authorize :api, optional: true
 
-  def initialize(user, record)
-    @user = user
-    @record = record
-  end
+  # Who may see each field of the record that needs a rule:
+  #
+  #   public_field :purpose                 anyone who can see the record
+  #   sensitive :email, with: :view_email?  whoever that rule allows
+  #   secret :token                         never shown back once issued
+  #
+  # A secret still leaves once, where it's issued (the OAuth token response,
+  # an emailed link), and models read it for their own methods.
+  #
+  # spec/authz/field_declarations_spec.rb fails for an encrypted or
+  # sensitive-looking column that isn't declared, and spec/support/
+  # sensitive_fields.rb for a view that shows a sensitive one its rule
+  # didn't allow.
+  class_attribute :field_rules, instance_writer: false, default: {}.freeze
 
-  def index?
-    false
-  end
+  class << self
+    def public_field(*fields) = declare_fields(fields, :public)
+    def secret(*fields) = declare_fields(fields, :secret)
 
-  def show?
-    false
-  end
+    def sensitive(*fields, with:)
+      raise ArgumentError, "with: must name a rule, like :view_email?" unless with.is_a?(Symbol) && with.end_with?("?")
 
-  def create?
-    false
-  end
-
-  def new?
-    create?
-  end
-
-  def update?
-    false
-  end
-
-  def edit?
-    update?
-  end
-
-  def destroy?
-    false
-  end
-
-  def scope
-    Pundit.policy_scope!(user, record.class)
-  end
-
-  class Scope
-    attr_reader :user, :scope
-
-    def initialize(user, scope)
-      @user = user
-      @scope = scope
+      declare_fields(fields, with)
     end
 
-    def resolve
-      scope
+    # The model whose fields this policy declares. Override when the
+    # policy's name doesn't match it.
+    def record_class = name.delete_suffix("Policy").constantize
+
+    private
+
+    def declare_fields(fields, rule)
+      self.field_rules = field_rules.merge(fields.index_with { rule }).freeze
     end
 
   end
+
+  # `allowed_to?` inside a rule looks up top-level policies, even from an
+  # Api::V3 policy.
+  def authorization_namespace = nil
+  def authorization_strict_namespace = true
+
+  def field_visible?(field)
+    rule = field_rules.fetch(field) { raise ArgumentError, "#{self.class.name} doesn't declare #{field}" }
+
+    case rule
+    when :public then true
+    when :secret then false
+    else apply(rule)
+    end
+  end
+
+  private
+
+  # :read is auditors and admins, :write is admins. v4 ignores "pretend not
+  # to be admin" and needs the matching token scope, like ApiAdminContext.
+  def staff?(access)
+    raise ArgumentError, access unless access.in?(%i[read write])
+    return false if user.nil?
+
+    has_role = access == :write ? user.admin?(override_pretend: api.present?) : user.auditor?(override_pretend: api.present?)
+    has_role && (api.nil? || api.admin_scope?(access))
+  end
+
+  # Admins hold every role, as in OrganizerPosition.role_at_least?, which
+  # also answers false when there's no org, even for admins.
+  #
+  # FOR NOW, while policies convert 1:1 from Pundit. When each policy is
+  # reworked, admins come out of role checks (rules ask staff? themselves)
+  # and the no-org guard goes with them.
+  def reader?(event = membership_event) = role?(event, :reader)
+  def member?(event = membership_event) = role?(event, :member)
+  def manager?(event = membership_event) = role?(event, :manager)
+
+  def role?(event, role) = event.present? && (staff?(:write) || Authz::Membership.role_at_least?(user, event, role))
+
+  def membership_event = record.event
+
+  # The user for model methods that check staff themselves (Event#visible_subevents
+  # asks auditor?). In v4 that's an ApiAdminContext, whose staff checks need the
+  # token's admin scopes.
+  #
+  # FOR NOW, like the no-org guard: goes when those methods take staff? instead.
+  def scoped_user = user && api ? ::ApiAdminContext.new(user, api.token, resource: api.resource) : user
 
 end
