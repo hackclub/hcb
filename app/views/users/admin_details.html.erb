@@ -8,7 +8,8 @@
 
     <section class="admin-detail-section flex flex-col gap-2">
       <h3 class="eyebrow m-0">Organizations</h3>
-      <% if @user.events.present? %>
+      <% events = @user.events.includes(:ledger) %>
+      <% if events.present? %>
         <div class="table-container">
           <div class="table-scroll">
             <table>
@@ -19,7 +20,7 @@
                 </tr>
               </thead>
               <tbody>
-                <% @user.events.each do |event| %>
+                <% events.each do |event| %>
                   <tr>
                     <td><%= link_to event.name, event_path(event), data: { turbo_frame: "_top" } %></td>
                     <td class="text-right"><%= render_money(event.balance_v2_cents) %></td>

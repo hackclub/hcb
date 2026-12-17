@@ -4,6 +4,8 @@ class ApplicationPolicy < Authz::Base
   authorize :user, allow_nil: true
   # Authz::ApiAccess in v4, nil on the web.
   authorize :api, optional: true
+  # The signed-in User::Session on the web; nil in v4 and in Authz.for unless passed.
+  authorize :user_session, optional: true
 
   # Who may see each field of the record that needs a rule:
   #
@@ -41,6 +43,23 @@ class ApplicationPolicy < Authz::Base
     end
 
   end
+
+  # Shared rules for feature rules to alias to, like
+  # `alias_rule :view_donor_email?, to: :auditor_or_reader?`. Views and
+  # controllers ask the feature rule, never these.
+  #
+  # auditor_or_reader? is org data: what the record's team can see, and so
+  # can auditors. Never a person's own information (phone, address, tax
+  # details): give that a rule of its own that names who can see it.
+  def auditor_or_reader? = staff?(:read) || reader?
+  def admin_or_member? = staff?(:write) || member?
+  def admin_or_manager? = staff?(:write) || manager?
+  # Staff only: auditors (admins count), or admins.
+  def auditor? = staff?(:read)
+  def admin? = staff?(:write)
+  # Superadmins on a session that isn't impersonating them, whether or not
+  # they're pretending not to be admin. No one without a session (v4, Authz.for).
+  def superadmin? = user.present? && user.superadmin? && user_session.present? && !user_session.impersonated?
 
   # `allowed_to?` inside a rule looks up top-level policies, even from an
   # Api::V3 policy.

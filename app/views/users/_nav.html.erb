@@ -25,7 +25,7 @@
 
   <nav class="dock font-medium mt1">
     <%# The way into the admin area, now that its tools are off the home page. %>
-    <% if auditor_signed_in? %>
+    <% if allowed_to?(:view_admin_pins?, :staff) %>
       <%# The admin pages pinned on the admin homepage. No counts, so they cost no queries here. %>
       <% admin_pins = admin_pinned_cards %>
       <div class="mb-2">
@@ -86,7 +86,7 @@
       <h4 class="p-3 pb-2 w-100 mb0 text-left mt-0 activity">
         <span class="flex items-center w-100 justify-center">
             <span>Recent activity</span>
-            <% if auditor_signed_in? %>
+            <% if allowed_to?(:view_everyones_activity?, :staff) %>
               <%= link_to toggle_admin_activities_path, data: { turbo_frame: "activities-1", turbo: true, turbo_method: :post } do %>
                 <% admin_tool("ml-2 h6 badge bg-muted", style: "padding: 0.25rem 0.625rem; border-radius: 9999px;") do %>
                   👤 <%= User.currently_online.count %>
