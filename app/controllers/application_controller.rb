@@ -15,12 +15,16 @@ class ApplicationController < ActionController::Base
   # for an ID.
   before_action :reject_unknown_format, if: -> { request.get? || request.head? }
 
-  include Pundit::Authorization
+  include Authorization
   include SessionsHelper
   include ToursHelper
   include PublicActivity::StoreController
   include SetGovernanceRequestContext
   include ThemeDetection
+
+  # Policies see the signed-in User::Session as user_session (`session` is
+  # Rails's cookie session). v4 controllers have none to pass.
+  authorize :user_session, through: :current_session
 
   protect_from_forgery
 
@@ -55,7 +59,8 @@ class ApplicationController < ActionController::Base
 
   # Enable Rack::MiniProfiler for auditors
   before_action do
-    if current_user&.auditor?
+    # Not allowed_to?, which would keep this user for the rest of a request that signs someone in.
+    if Authz.for(current_user).allowed_to?(:use_mini_profiler?, :staff)
       Rack::MiniProfiler.authorize_request
     end
   end
@@ -66,10 +71,10 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # Force usage of Pundit on actions
+  # Every action must check a policy or skip_verify_authorized!.
   after_action :verify_authorized, unless: -> { controller_path.starts_with?("doorkeeper/") || controller_path.starts_with?("audits1984/") }
 
-  rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
+  rescue_from Authz::NotAuthorized, with: :user_not_authorized
 
   rescue_from ActionView::MissingTemplate, with: :not_found
 
@@ -111,8 +116,18 @@ class ApplicationController < ActionController::Base
       raise
     else
       Rails.error.report(exception)
-      redirect_to root_url
+      redirect_to root_path
     end
+  end
+
+  def render_pdf(filename, template: "#{controller_path}/#{action_name}", fit_to_one_page: false)
+    html = render_to_string(template:, formats: :pdf, layout: false)
+    send_data CloudflareBrowserRun.pdf(html, fit_to_one_page:), filename: "#{filename}.pdf", type: :pdf, disposition: :inline
+  end
+
+  # Called by the audits1984 engine (mounted at /console) to authenticate auditors.
+  def find_current_auditor
+    current_user if allowed_to?(:audit_console_sessions?, :staff)
   end
 
   def safe_per(default, max: 200)
@@ -138,7 +153,10 @@ class ApplicationController < ActionController::Base
   end
 
   def info_for_paper_trail
-    { impersonated_by_id: current_session&.impersonated_by_id }
+    {
+      impersonated_by_id: current_session&.impersonated_by_id,
+      user_session_id: current_session&.id
+    }
   end
 
   def not_found
@@ -149,10 +167,18 @@ class ApplicationController < ActionController::Base
     not_found if params[:format].present? && Mime[params[:format]].nil?
   end
 
-  def set_streaming_headers
+  # Streams `body` (a String or an Enumerator yielding chunks) to the client as
+  # a file. Unlike `send_data`, the body is not buffered, so large exports
+  # start downloading right away.
+  def stream_file(body, filename:, type:, disposition: "attachment")
+    headers["Content-Type"] = type
+    headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition:, filename:)
     headers["X-Accel-Buffering"] = "no"
     headers["Cache-Control"] ||= "no-cache"
     headers.delete("Content-Length")
+
+    response.status = 200
+    self.response_body = body
   end
 
   def confetti!(emojis: nil)

@@ -1,13 +1,27 @@
 # frozen_string_literal: true
 
 module UsersHelper
+  # Whether to point the user at HCB Wrapped (the nav banner, or any other nudge).
+  # `bank_wrapped` alone grants access to /wrapped; nudges also need
+  # `bank_wrapped_discoverability`, so Wrapped can be live before it's advertised.
+  def show_wrapped_nudge?(user = current_user)
+    return false unless user
+    return false unless Flipper.enabled?(:bank_wrapped, user) && Flipper.enabled?(:bank_wrapped_discoverability, user)
+
+    # Contractors may not belong to any organization, so being paid through
+    # HCB Payments counts too, matching what the Payday slide shows.
+    user.events.not_demo_mode.funded.exists? || user.card_grants.any? || user.reimbursement_reports.any? || user.payments_received.paid_in_year(Metric.year).exists?
+  end
+
   def users_nav(selected: nil)
+    has_events = current_user&.events&.exists?
+
     items = [
       {
         name: "Home",
         path: root_path,
         icon: "home",
-        tooltip: current_user&.events&.any? ? "See all your organizations" : "See your dashboard",
+        tooltip: has_events ? "See all your organizations" : "See your dashboard",
         selected: selected == :home
       }
     ]
@@ -41,7 +55,7 @@ module UsersHelper
     }
 
 
-    if current_user&.events&.any? || current_user&.stripe_cards&.any? || current_user&.reimbursement_reports&.any?
+    if has_events || current_user&.stripe_cards&.any? || current_user&.reimbursement_reports&.any?
       items << {
         name: "Receipts",
         path: my_inbox_path,
@@ -184,7 +198,7 @@ module UsersHelper
   end
 
   def user_mention(user, default_name: "No User", click_to_mention: false, comment_mention: false, default_image: nil, **options)
-    name = content_tag :span, (user&.initial_name || default_name)
+    name = content_tag :span, (user&.initial_name || default_name), class: "mention__name"
     viewer = defined?(current_user) ? current_user : nil
     avi = avatar_for(user, click_to_mention:, default_image:, **(options[:avatar] || {}))
 
@@ -216,42 +230,44 @@ module UsersHelper
                 avi + name
               end
 
-    if user && viewer&.auditor? && !options[:disable_admin_menu]
+    # Authz.for, not allowed_to?: mentions also render outside a controller
+    # (MarkdownService, mailers).
+    viewer_authz = Authz.for(viewer)
+    if user && viewer_authz.allowed_to?(:view_admin_menu?, user) && !options[:disable_admin_menu]
       button = content_tag(
         :span,
         content,
-        class: "*:align-middle menu__toggle menu__toggle--arrowless overflow-visible mention__menu-btn",
+        class: "menu__toggle menu__toggle--arrowless overflow-visible mention__menu-btn",
         data: {
           "menu-target": "toggle",
-          action: "contextmenu->menu#toggle click->menu#toggle click@document->menu#close keydown@document->menu#keydown"
+          action: "contextmenu->menu#toggle click->menu#toggle"
         },
       )
 
       aria_label = [aria_label, "Click for admin tools"].compact.join(" | ")
 
-      if viewer.admin? && user != viewer && !current_session&.impersonated?
-        impersonate_item = content_tag(
-          :span,
+      if viewer_authz.allowed_to?(:impersonate?, user) && user != viewer && !current_session&.impersonated?
+        impersonate_item = link_to(
           safe_join([inline_icon("spy", size: 16), content_tag(:span, "Impersonate", class: "ml1")]),
+          impersonate_user_path(user.id),
           class: "menu__item menu__item--icon menu__action",
-          data: { action: "click->mention#impersonate", mention_url_param: impersonate_user_path(user.id) }
+          data: { turbo_method: :post, turbo_confirm: "Impersonate #{user.name}?" }
         )
       end
 
       # Menu content items
       menu_items = safe_join([
-                               content_tag(
-                                 :span,
+                               mail_to(
+                                 user.email,
                                  safe_join([inline_icon("email", size: 16), content_tag(:span, "Email", class: "ml1")]),
-                                 class: "menu__item menu__item--icon menu__action", rel: "noopener",
-                                 data: { action: "click->mention#sendEmail" }
+                                 class: "menu__item menu__item--icon menu__action"
                                ),
                                #  copy to clipboard
                                content_tag(
                                  :span,
-                                 safe_join([inline_icon("copy", size: 16), content_tag(:span, "Copy email", class: "ml1")]),
-                                 class: "menu__item menu__item--icon menu__action", rel: "noopener",
-                                 data: { action: "click->mention#copyEmail" }
+                                 safe_join([inline_icon("copy", size: 16), content_tag(:span, "Copy email", class: "ml1", data: { clipboard_target: "label" })]),
+                                 class: "menu__item menu__item--icon menu__action",
+                                 data: { controller: "clipboard", action: "click->clipboard#copy", clipboard_text_value: user.email, clipboard_confirm_text_value: "Copied!" }
                                ),
                                impersonate_item,
                                content_tag(
@@ -262,16 +278,19 @@ module UsersHelper
                                content_tag(
                                  :span,
                                  safe_join([inline_icon("settings", size: 16), content_tag(:span, "Settings", class: "ml1")]),
-                                 data: { controller: "new-window", action: "click->new-window#open", new_window_url_value: admin_user_url(user) },
+                                 data: { controller: "new-window", action: "click->new-window#open", new_window_url_value: admin_user_path(user) },
                                  class: "menu__item menu__item--icon menu__action", rel: "noopener"
                                )
                              ])
 
+      # A mention is often rendered inside a link (a document card, a card
+      # charge's spender), and HTML doesn't nest links: the browser would close
+      # the outer one at the menu's first link and spill the items onto the page.
+      # A <template> keeps them out of the page until the menu opens.
       menu_content = content_tag(
-        :span,
-        menu_items,
-        class: "menu__content menu__content--2 menu__content--compact h5",
-        data: { "menu-target": "content", "controller": "mention", "mention-email-value": user.email }
+        :template,
+        content_tag(:span, menu_items, class: "menu__content menu__content--2 menu__content--compact h5"),
+        data: { "menu-target": "content" }
       )
 
       menu_wrapper = content_tag(
@@ -288,7 +307,8 @@ module UsersHelper
   end
 
   def admin_tool(class_name = "", element = "div", override_pretend: false, **options, &block)
-    return unless current_user&.auditor? || (override_pretend && current_user&.admin_override_pretend?)
+    rule = override_pretend ? :view_admin_tools_while_pretending? : :view_admin_tools?
+    return unless Authz.for(current_user).allowed_to?(rule, :staff)
 
     concat content_tag(element, class: "admin-tools #{class_name}", **options, &block)
   end
@@ -383,6 +403,31 @@ module UsersHelper
            end
     prefix = team_label ? "#{list} from #{team_label}" : list
     "#{prefix} #{total > 1 ? plural_suffix : singular_suffix}"
+  end
+
+  # Contact details in activity feeds. Activities are broadcast to every admin,
+  # so only the user they're about sees their own emails in full.
+  def activity_email(email, activity:, viewer:)
+    return email if viewer.present? && viewer == activity.recipient
+
+    "…@#{email.to_s.split("@").last}"
+  end
+
+  def masked_phone_number(last_four)
+    "••• #{last_four}"
+  end
+
+  # "your" for the user the activity is about, "their" when they did it
+  # themself, and "Jane Doe's" when someone else (an admin) did it to them.
+  def activity_recipient_possessive(activity, viewer:)
+    return "your" if viewer.present? && viewer == activity.recipient
+    return "their" if activity.owner == activity.recipient
+
+    "#{activity.recipient&.name || "a user"}'s"
+  end
+
+  def activity_recipient_security_path(activity, viewer:)
+    viewer == activity.recipient ? settings_security_path : security_user_path(activity.recipient)
   end
 
   private

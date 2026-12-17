@@ -18,8 +18,8 @@
 #
 # Indexes
 #
-#  index_comments_on_commentable_id_and_commentable_type  (commentable_id,commentable_type)
 #  index_comments_on_commentable_type_and_commentable_id  (commentable_type,commentable_id)
+#  index_comments_on_updated_at                           (updated_at)
 #  index_comments_on_user_id                              (user_id)
 #
 class Comment < ApplicationRecord
@@ -51,7 +51,6 @@ class Comment < ApplicationRecord
   scope :not_admin_only, -> { where(admin_only: false) }
   scope :by_admin, -> { joins(:user).merge(User.admin.where(pretend_is_not_admin: false)) }
   scope :edited, -> { joins(:versions).where("has_untracked_edit IS TRUE OR versions.event = 'update' OR versions.event = 'destroy'") }
-  scope :has_attached_file, -> { joins(:file_attachment) }
 
   enum :action, {
     commented: 0,
@@ -60,7 +59,15 @@ class Comment < ApplicationRecord
   }
 
   include PublicActivity::Model
-  tracked owner: proc{ |controller, record| controller&.current_user || record&.user }, event_id: proc { |controller, record| record.admin_only? ? nil : record.commentable.try(:event)&.id }, only: [:create, :update, :destroy]
+  tracked owner: proc{ |controller, record| controller&.current_user || record&.user }, event_id: proc { |controller, record| record.admin_only? ? nil : Comment.activity_event_for(record.commentable)&.id }, only: [:create, :update, :destroy]
+
+  # The event a comment's activity is filed under. A ledger item's is its
+  # primary ledger's owner.
+  def self.activity_event_for(commentable)
+    return commentable.primary_ledger&.event || commentable.primary_ledger&.card_grant&.event if commentable.is_a?(Ledger::Item)
+
+    commentable.try(:event)
+  end
 
   after_create_commit :send_notification_email
 
@@ -77,15 +84,16 @@ class Comment < ApplicationRecord
   end
 
   def reactions_by_emoji
-    reactions.joins(:reactor)
-             .select("comment_reactions.reactor_id, comment_reactions.emoji, users.*")
+    return reactions.sort_by(&:created_at).group_by(&:emoji) if reactions.loaded?
+
+    reactions.includes(:reactor)
              .order(created_at: :asc)
              .group_by(&:emoji)
   end
 
-  def reacted_by(emoji)
+  def reacted_by(emoji, grouped_reactions = reactions_by_emoji)
     max_users = 5
-    user_names = reactions_by_emoji[emoji]&.map(&:reactor)&.map(&:name) || []
+    user_names = grouped_reactions[emoji]&.map { |reaction| reaction.reactor.name } || []
     user_names.count > max_users ? "#{user_names.first(max_users).join(", ")} +#{user_names.count - max_users} more" : user_names.to_sentence
   end
 
@@ -98,8 +106,7 @@ class Comment < ApplicationRecord
   end
 
   def shared?
-    # currently the only situation where we share comments at the moment. If we expand this, do something smarter
-    commentable_type == "Disbursement"
+    commentable_type.in?(%w[Disbursement Payment])
   end
 
   # This regex was stolen from URI::MailTo::EMAIL_REGEXP

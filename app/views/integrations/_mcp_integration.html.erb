@@ -1,0 +1,34 @@
+<div class="card pb0 mb3">
+  <div class="card__banner card__banner--top flex flex-col sm:flex-row justify-between items-center gap-2 integration-api">
+    <div class="flex gap-2 sm:gap-4 items-center">
+      <%= inline_icon "idea", size: 40, class: "fill-white size-8 sm:size-10" %>
+      <h3 class="text-2xl sm:text-[2rem] sm:py-4 my-0">HCB MCP server</h3>
+    </div>
+    <%= link_to "Setup guide",
+                "https://help.hcb.hackclub.com/en/articles/19098606-how-do-i-connect-my-ai-assistant-to-hcb",
+                class: "btn bg-blue w-full sm:w-auto",
+                target: "_blank",
+                rel: "noopener" %>
+  </div>
+  <div class="flex flex-col sm:flex-row gap-4 sm:gap-5 mb-4">
+    <p class="m-0 sm:w-1/2">
+      Let AI assistants like Claude and ChatGPT read your transactions and team, and upload receipts.
+      Add this URL as a custom connector, then sign in with your HCB account.
+    </p>
+    <div class="hidden sm:block bg-muted w-px shrink-0"></div>
+
+    <div class="flex flex-col sm:w-1/2">
+      <label for="mcp_server_url">Server URL</label>
+      <div class="flex gap-2" data-controller="clipboard" data-clipboard-text-value="<%= mcp_url %>">
+        <input id="mcp_server_url" type="text" value="<%= mcp_url %>" readonly style="cursor: text;" class="fit select-all">
+        <button
+          type="button"
+          class="pointer pop align-middle tooltipped tooltipped--n"
+          aria-label="Copy URL"
+          data-action="clipboard#copy:prevent">
+          <%= inline_icon "copy", size: 28 %>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

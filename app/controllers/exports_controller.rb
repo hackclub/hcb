@@ -4,10 +4,10 @@ class ExportsController < ApplicationController
   include SetEvent
   before_action :set_event, only: [:transactions, :reimbursements]
   skip_before_action :signed_in_user
-  skip_after_action :verify_authorized, only: :collect_email
+  skip_verify_authorized only: :collect_email
 
   def transactions
-    authorize @event, :show?
+    authorize! @event, to: :show?
 
     should_queue = @event.canonical_transactions.size > 300
 
@@ -28,19 +28,19 @@ class ExportsController < ApplicationController
                       event_id: @event.id,
                       start_date: @start,
                       end_date: @end,
-                      public_only: !organizer_signed_in?
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   when "json"
                     Export::Event::Transactions::Json.new(
                       requested_by: current_user,
                       event_id: @event.id,
-                      public_only: !organizer_signed_in?
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   when "ledger"
                     Export::Event::Transactions::Ledger.new(
                       requested_by: current_user,
                       event_id: @event.id,
-                      public_only: !organizer_signed_in?
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   end
 
@@ -65,10 +65,7 @@ class ExportsController < ApplicationController
           redirect_back fallback_location: @event and return
         else
           @export.save!
-          headers["Content-Type"] = @export.mime_type
-          headers["Content-disposition"] = "attachment; filename=#{@export.filename}"
-          response.status = 200
-          self.response_body = @export.content
+          stream_file(@export.content, filename: @export.filename, type: @export.mime_type)
         end
       end
 
@@ -104,13 +101,13 @@ class ExportsController < ApplicationController
           end
         end
 
-        render pdf: "#{helpers.possessive(@event.name)} #{@start.strftime("%B %Y")} Statement", page_height: "11in", page_width: "8.5in"
+        render_pdf "#{helpers.possessive(@event.name)} #{@start.strftime("%B %Y")} Statement"
       end
     end
   end
 
   def reimbursements
-    authorize @event, :reimbursements?
+    authorize! @event, to: :reimbursements?
 
     respond_to do |format|
       format.csv do
@@ -118,10 +115,7 @@ class ExportsController < ApplicationController
           requested_by: current_user,
           event_id: @event.id
         )
-        headers["Content-Type"] = @export.mime_type
-        headers["Content-disposition"] = "attachment; filename=#{@export.filename}"
-        response.status = 200
-        self.response_body = @export.content
+        stream_file(@export.content, filename: @export.filename, type: @export.mime_type)
       end
     end
   end
@@ -148,7 +142,7 @@ class ExportsController < ApplicationController
 
     @start = start_date.beginning_of_month
     if @start >= Date.today.beginning_of_month
-      return render plain: "Can not create a financial statement for #{@start.strftime("%B %Y")}.", status: :bad_request
+      return render plain: "Cannot create a financial statement for #{@start.strftime("%B %Y")}.", status: :bad_request
     end
 
     @end = end_date.end_of_month

@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "events/nav", selected: :reimbursements %>
 
-<% if @reports.any? || !organizer_signed_in? || params[:q].present? || @has_filter %>
+<% if @reports.any? || !allowed_to?(:view_get_started_guides?, @event) || params[:q].present? || @has_filter %>
   <h1 class="heading gap-2 flex-col sm:flex-row mb-0 border-0">
     <span class="flex-grow">Reimbursements</span>
     <div class="flex items-center gap-2">
@@ -56,7 +56,7 @@
         </tr>
         </thead>
         <tbody>
-          <% @reports.order(created_at: :desc).each do |report| %>
+          <% @reports.each do |report| %>
             <tr class="clickable">
               <td>
                 <% if report.status_description %>
@@ -75,7 +75,7 @@
                 <%= user_mention report.user %>
               </td>
               <td class="text-right">
-                <%= report.amount.format(with_currency: @format_reports_with_currency) %>
+                <%= Money.from_cents(@amounts.fetch(report.id), report.currency).format(with_currency: @format_reports_with_currency) %>
               </td>
               <td class="text-right">
                 <%= format_date report.created_at %>
@@ -143,12 +143,10 @@
         "file-drop-target" => "fileInput",
         "action"           => "change->form#submit"
       } %>
-  </div>
 <% end %>
 
-<section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="reimbursement_settings">
-  <%= modal_header("Settings", external_link: edit_event_path(@event, tab: "reimbursements")) %>
+<%= modal "Settings", id: "reimbursement_settings", external_link: edit_event_path(@event, tab: "reimbursements") do %>
   <%= turbo_frame_tag :reimbursements_settings, src: edit_event_path(@event, tab: "reimbursements", params: { frame: true }), loading: "lazy" do %>
     <strong>Loading...</strong>
   <% end %>
-</section>
+<% end %>

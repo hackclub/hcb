@@ -12,7 +12,7 @@
       <h2>Tasks</h2>
       <ul class="grid text-left w-100 mt0" id="task-grid">
         <%= card_to "Applications (Airtable)", link_to_airtable_task(:bank_applications), async_badge: :pending_bank_applications_airtable %>
-        <%= card_to "Ledger", ledger_admin_index_path, badge: CanonicalTransaction.not_stripe_top_up.unmapped.count %>
+        <%= card_to "Ledger", ledger_admin_index_path, badge: Admin::SidebarNav.unmapped_canonical_transactions_count %>
         <%= card_to "ACH transfers", ach_admin_index_path, badge: AchTransfer.pending.count %>
         <%= card_to "Checks", increase_checks_admin_index_path, badge: IncreaseCheck.pending.count %>
         <%= card_to "Check deposits", admin_check_deposits_path, badge: CheckDeposit.unprocessed.count %>
@@ -55,7 +55,6 @@
         <%= card_to "Fee revenues", fee_revenues_admin_index_path %>
         <%= card_to "Ledger audits", admin_ledger_audits_path, badge: Admin::LedgerAudit.pending.count %>
         <%= card_to "Organization balances", balances_admin_index_path %>
-        <%= card_to "Blazer", blazer_path %>
         <%= card_to "Column statements", admin_column_statements_path %>
       </ul>
       <h2>Other</h2>
@@ -65,6 +64,7 @@
         <%= card_to "Pending ledger", pending_ledger_admin_index_path, badge: CanonicalPendingTransaction.unsettled.count %>
         <%= card_to "Account numbers", account_numbers_admin_index_path, badge: Column::AccountNumber.count, subtle_badge: true %>
         <%= card_to "Recurring donations", recurring_donations_admin_index_path, badge: RecurringDonation.active.count %>
+        <%= card_to "Receipts", receipts_admin_index_path %>
       </ul>
       <details>
         <summary>Old cards</summary>
@@ -73,7 +73,7 @@
           <%= card_to "PVSA", link_to_airtable_task(:pvsa), async_badge: :pending_pvsa_airtable %>
           <%= card_to "Organizations", events_path, id: "card-organizations-old" %>
           <%= card_to "Negative organizations", negative_events_path %>
-          <%= card_to "Sponsors", sponsors_path, id: "card-sponsors-old" %>
+          <%= card_to "Contacts", sponsors_path, id: "card-sponsors-old" %>
           <%= card_to "Google Workspace accounts", g_suite_accounts_path %>
           <%= card_to "Bookkeeping", bookkeeping_path %>
           <%= card_to "Emburse cards", emburse_cards_path %>

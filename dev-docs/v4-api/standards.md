@@ -57,7 +57,8 @@ app = Doorkeeper::Application.create(
   name: "tester",
   redirect_uri: "http://localhost:3000/",
   scopes: ["read", "write"],
-  confidential: false
+  confidential: false,
+  owner: User.find_by(email: "you@example.com") # point of contact, required
 )
 ```
 
@@ -548,5 +549,5 @@ Before opening a PR that adds or modifies a V4 API endpoint, verify:
 - [ ] Every partial declares strict locals (`# locals: (<resource>:)`)
 - [ ] Error responses use the standard shape
 - [ ] Money is in `_cents` as integers
-- [ ] Endpoint is authorized via Pundit policy
+- [ ] Endpoint is authorized via a policy (`authorize!`)
 - [ ] Admin-only behavior requires an explicit `admin:read` or `admin:write` scope (never inferred from user role)

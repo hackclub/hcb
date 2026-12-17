@@ -5,7 +5,7 @@ class CommentsController < ApplicationController
   before_action :set_commentable, except: [:edit, :update, :destroy]
 
   def new
-    authorize @commentable
+    authorize! @commentable
     @comment = @commentable.comments.new
   end
 
@@ -13,7 +13,7 @@ class CommentsController < ApplicationController
     @comment = @commentable.comments.build(comment_params)
     @comment.user = current_user
 
-    authorize @comment
+    authorize! @comment
 
     if @comment.save
       flash[:success] = "Comment created."
@@ -31,14 +31,21 @@ class CommentsController < ApplicationController
 
   def edit
     @commentable = @comment.commentable
-    @event = @commentable.is_a?(Event) ? @commentable : @commentable.event
+    @event = case @commentable
+             when Event then @commentable
+             when Ledger::Item then @commentable.primary_ledger&.event
+             else @commentable.event
+             end
 
-    authorize @comment
+    authorize! @comment
   end
 
   def update
-    @comment.assign_attributes(comment_params)
-    authorize @comment
+    authorize! @comment
+
+    @comment.assign_attributes(comment_update_params)
+
+    authorize! @comment, to: :set_admin_only? if @comment.admin_only_changed?
 
     if @comment.save
       flash[:success] = "Comment successfully updated"
@@ -53,7 +60,7 @@ class CommentsController < ApplicationController
   end
 
   def destroy
-    authorize @comment
+    authorize! @comment
     commentable = @comment.commentable
     @comment.destroy!
 
@@ -64,17 +71,20 @@ class CommentsController < ApplicationController
             "comments",
             partial: "comments/list",
             locals: {
-              comments: commentable.comments,
-              show_blankslate: commentable.comments.empty?
+              comments: commentable.all_comments,
+              show_blankslate: commentable.all_comments.empty?
             }
           )
         ]
 
         # Update the comment count on the item's ledger row, if it's behind the
-        # popover. A ledger item's comments are still stored on its HCB code;
-        # ones shared with the other side of a transfer aren't, and don't
-        # refresh the item's count yet, so there's nothing to stream for them.
-        ledger_item = commentable.ledger_item if commentable.is_a?(HcbCode)
+        # popover. Comments shared with the other side of a transfer live on the
+        # transfer and don't refresh the item's count yet, so there's nothing
+        # to stream for them.
+        ledger_item = case commentable
+                      when Ledger::Item then commentable
+                      when HcbCode then commentable.ledger_item
+                      end
         if ledger_item.present?
           streams << turbo_stream.replace([ledger_item, :badges], partial: "ledger/items/badges", locals: { item: ledger_item })
         end
@@ -92,10 +102,15 @@ class CommentsController < ApplicationController
     params.require(:comment).permit(:content, :file, :admin_only)
   end
 
+  # Attachments can't be changed once a comment is posted (same as the v4 API)
+  def comment_update_params
+    params.require(:comment).permit(:content, :admin_only)
+  end
+
   COMMENTABLE_TYPE_MAP = [AchTransfer, Disbursement, EmburseCardRequest, EmburseTransaction,
                           EmburseTransfer, Event, GSuite, HcbCode, Api::Models::CardCharge,
                           OrganizerPositionDeletionRequest, User, Reimbursement::Report, CardGrant,
-                          Ledger::Item, Payment].index_by(&:to_s).freeze
+                          Ledger::Item, Payment, Payroll::Invoice].index_by(&:to_s).freeze
 
   # Given a route "/transactions/25/comments", this method sets @commentable to
   # Transaction with ID 25
@@ -105,6 +120,15 @@ class CommentsController < ApplicationController
 
     klass = COMMENTABLE_TYPE_MAP[resource.singularize.classify]
     @commentable = klass.find(id)
+
+    # A transaction's comments live on its ledger item (#14105)
+    @commentable = @commentable.ledger_item || @commentable if @commentable.is_a?(HcbCode)
+
+    # On a transfer between two organizations, the form can share the comment
+    # with the other side, which puts it on the transfer itself.
+    if params.dig(:comment, :comment_target) == "shared" && @commentable.shared_commentable?
+      @commentable = @commentable.shared_commentable
+    end
   end
 
   def set_comment

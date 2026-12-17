@@ -25,7 +25,7 @@ class CommentMailer < ApplicationMailer
       reply_to: "comments+#{@comment.public_id}@hcb.hackclub.com",
       subject: @commentable.comment_mailer_subject,
       template_path: "comment_mailer/#{@commentable.class.name.underscore}",
-      from: email_address_with_name("hcb@hackclub.com", "#{@comment.user.name} via HCB")
+      from: hcb_email_with_name_of(@comment.user)
     }.merge(headers)
 
     mail(mail_settings)
@@ -41,7 +41,7 @@ class CommentMailer < ApplicationMailer
     {
       in_reply_to: thread_id(@commentable),
       message_id: message_id(@comment),
-      references: @commentable.comments.map { |c| message_id(c) }.join(" ")
+      references: @commentable.all_comments.map { |c| message_id(c) }.join(" ")
     }.compact_blank
   end
 
@@ -51,7 +51,7 @@ class CommentMailer < ApplicationMailer
   end
 
   def thread_id(commentable)
-    first_comment = commentable.comments.first
+    first_comment = commentable.all_comments.first
     message_id(first_comment)
   end
 
