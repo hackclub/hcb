@@ -1,19 +1,8 @@
 # frozen_string_literal: true
 
-class StripeCard
-  class PersonalizationDesignPolicy < ApplicationPolicy
-    def show?
-      user&.auditor?
-    end
-
-    def make_common?
-      user&.admin?
-    end
-
-    def make_unlisted?
-      user&.admin?
-    end
-
-  end
+class StripeCard::PersonalizationDesignPolicy < ApplicationPolicy
+  def show? = staff?(:read)
+  def make_common? = staff?(:write)
+  def make_unlisted? = staff?(:write)
 
 end

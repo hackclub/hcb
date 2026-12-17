@@ -1,53 +1,25 @@
 # frozen_string_literal: true
 
 class GSuiteAccountPolicy < ApplicationPolicy
-  def index?
-    user.auditor?
-  end
-
-  def create?
-    admin_or_manager?
-  end
-
-  def show?
-    user.auditor? || (OrganizerPosition.role_at_least?(user, record.event, :reader) && !record.g_suite.revocation.present?)
-  end
-
-  def reset_password?
-    admin_or_manager?
-  end
-
-  def edit?
-    user.admin?
-  end
-
-  def update?
-    user.admin?
-  end
-
-  def destroy?
-    admin_or_manager?
-  end
-
-  def reject?
-    user.admin?
-  end
-
-  def toggle_suspension?
-    admin_or_manager?
-  end
-
-  def unmanage?
-    user&.admin? && Flipper.enabled?(:unmanage_gsuite_account, user)
-  end
+  # The record is a GSuite where callers create an account on it.
+  def index? = staff?(:read)
+  def create? = admin_or_manager?
+  def show? = staff?(:read) || (reader? && !record.g_suite.revocation.present?)
+  def reset_password? = admin_or_manager?
+  def edit? = staff?(:write)
+  def update? = staff?(:write)
+  def destroy? = admin_or_manager?
+  def reject? = staff?(:write)
+  def toggle_suspension? = admin_or_manager?
+  def unmanage? = staff?(:write) && Flipper.enabled?(:unmanage_gsuite_account, user)
 
   private
 
   def admin_or_manager?
-    return true if user&.admin?
+    return true if staff?(:write)
 
     revocation = record.is_a?(GSuite) ? record.revocation : record&.g_suite&.revocation
-    OrganizerPosition.role_at_least?(user, record.event, :manager) && !revocation&.revoked?
+    manager? && !revocation&.revoked?
   end
 
 end
