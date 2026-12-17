@@ -65,16 +65,9 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
       end
     end
 
-    it "bounces the email for a Pundit denial" do
+    it "bounces the email for a denial" do
       user.update!(access_level: :user)
       organizer_position.destroy!
-
-      expect { expect(process(mail)).to have_bounced }.not_to change(Receipt, :count)
-    end
-
-    it "bounces the email for an Action Policy denial" do
-      policy = Class.new(ActionPolicy::Base) { authorize :user }.new(hcb, user:)
-      allow_any_instance_of(described_class).to receive(:authorize).and_raise(ActionPolicy::Unauthorized.new(policy, :upload?))
 
       expect { expect(process(mail)).to have_bounced }.not_to change(Receipt, :count)
     end

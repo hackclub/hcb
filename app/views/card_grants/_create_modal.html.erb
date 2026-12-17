@@ -2,7 +2,7 @@
 
 <%= modal "Send a grant", id: "create_card_grant", size: :wide do %>
 
-  <%= render partial: "events/unauthorized_callout", locals: { action: "send a grant" } unless policy(@event).create_transfer? %>
+  <%= render partial: "events/unauthorized_callout", locals: { action: "send a grant" } unless allowed_to?(:create_transfer?, @event) %>
 
   <%= render "card_grants/create_form", card_grant: @event.card_grants.build %>
 <% end %>

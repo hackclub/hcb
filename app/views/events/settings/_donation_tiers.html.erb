@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 <%# herb:state (saving: false) %>
 
-<% disabled = !policy(event).update? %>
+<% disabled = !allowed_to?(:update?, event) %>
 
 <% if frame %>
   <div class="menu__divider m-0 my-8"></div>

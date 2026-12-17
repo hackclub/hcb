@@ -6,7 +6,6 @@ class CommentMailbox < ApplicationMailbox
   # mail --> Mail object, this actual email
   # inbound_email => ActionMailbox::InboundEmail record --> the active storage record
 
-  include Pundit::Authorization
   include HasAttachments
 
   before_processing :set_user
@@ -57,7 +56,7 @@ class CommentMailbox < ApplicationMailbox
   def ensure_permissions?
     return false if @comment.nil?
 
-    Pundit.policy(@user, @comment).new?
+    Authz.for(@user).allowed_to?(:new?, @comment)
   end
 
   def bounce_missing_comment
