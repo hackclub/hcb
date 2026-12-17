@@ -11,7 +11,7 @@ class StripeCard
         # Deliberately left frozen. Canceling a card ends its freeze
         # (StripeCard#effective_frozen_by ignores canceled cards), which would
         # let the cardholder order an unfrozen replacement through
-        # StripeCardPolicy#replace_expired?. The card can't be used once it's
+        # Authz::StripeCardPolicy#replace_expired?. The card can't be used once it's
         # expired anyway, so the freeze is kept. This also means a frozen card
         # never gets the expired email.
         next if card.frozen?
@@ -40,7 +40,7 @@ class StripeCard
     end
 
     def notify(card, email)
-      return false unless StripeCardPolicy.new(card.user, card).replace_expired?
+      return false unless Authz.for(card.user).allowed_to?(:replace_expired?, card)
 
       StripeCardMailer.with(card_id: card.id).public_send(email).deliver_later
       true

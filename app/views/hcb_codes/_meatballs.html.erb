@@ -19,7 +19,7 @@
 <%# Disputing a charge on a card that can be replaced first offers to replace it, since its details may be compromised.
     Worked out after `disputable` is settled, since both the menu's trigger and the modal below key off it. %>
 <% dispute_card = hcb_code.stripe_card if disputable && hcb_code.stripe_card? %>
-<% dispute_flow = StripeCard::ReplacementFlow.new(stripe_card: dispute_card, flow: "losten", reason: "stolen", dispute: hcb_code) if dispute_card && policy(dispute_card).replace_lost_or_stolen? %>
+<% dispute_flow = StripeCard::ReplacementFlow.new(stripe_card: dispute_card, flow: "losten", reason: "stolen", dispute: hcb_code) if dispute_card && allowed_to?(:replace_lost_or_stolen?, dispute_card) %>
 
 <% if disputable || flaggable || pinnable || open_invoice || reversible_disbursement || repayable || markable_repayment || allowable_on_card || allowable_on_event %>
   <div data-controller="menu" data-menu-placement-value="bottom-end">

@@ -10,7 +10,7 @@ module StripeCards
     before_action :set_reason, only: :create
 
     def new
-      authorize @stripe_card, @flow.policy_query
+      authorize! @stripe_card, to: @flow.policy_query
       raise ActionController::BadRequest, "This card can't be replaced this way" unless @flow.available?
 
       @step = @flow.find_step(params[:step])
@@ -20,14 +20,14 @@ module StripeCards
 
     def create
       policy_query = StripeCard::ReplacementFlow.policy_query_for(@reason)
-      authorize @stripe_card, policy_query
+      authorize! @stripe_card, to: policy_query
 
       was_canceled = @stripe_card.canceled?
       replacement_ids = @stripe_card.replacements.ids
       failure = nil
 
       replacement = @stripe_card.with_lock do
-        raise AlreadyReplacedError unless policy(@stripe_card).public_send(policy_query)
+        raise AlreadyReplacedError unless allowed_to?(policy_query, @stripe_card)
 
         ::StripeCardService::Replace.new(
           stripe_card: @stripe_card,

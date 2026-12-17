@@ -2,7 +2,7 @@
 
 <%# Prompts the cardholder to replace cards from 3 months before they expire
     until 6 months after (see StripeCard#replaceable_for_expiration?) %>
-<% stripe_cards = stripe_cards.select { |card| policy(card).replace_expired? } %>
+<% stripe_cards = stripe_cards.select { |card| allowed_to?(:replace_expired?, card) } %>
 
 <% if stripe_cards.any? %>
   <% any_expired = stripe_cards.any?(&:expired?) %>

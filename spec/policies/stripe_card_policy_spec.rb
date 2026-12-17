@@ -2,7 +2,9 @@
 
 require "rails_helper"
 
-RSpec.describe StripeCardPolicy, type: :policy do
+RSpec.describe Authz::StripeCardPolicy, type: :policy do
+  def allowed?(user, rule, card) = Authz.for(user).allowed_to?(rule, card)
+
   let(:event) { create(:event) }
   let(:cardholder_user) { create(:user) }
   let(:manager) { create(:user) }
@@ -20,14 +22,14 @@ RSpec.describe StripeCardPolicy, type: :policy do
 
   describe "#replace?" do
     it "lets the cardholder replace an activated card" do
-      expect(described_class.new(cardholder_user, original).replace?).to be(true)
+      expect(allowed?(cardholder_user, :replace?, original)).to be(true)
     end
 
     # Activating a replacement of the replacement would cancel only the
     # replacement, leaving the original's card number active
     it "doesn't let an unactivated replacement be replaced as damaged" do
-      expect(described_class.new(cardholder_user, replacement).replace?).to be(false)
-      expect(described_class.new(manager, replacement).replace?).to be(false)
+      expect(allowed?(cardholder_user, :replace?, replacement)).to be(false)
+      expect(allowed?(manager, :replace?, replacement)).to be(false)
     end
   end
 
@@ -35,19 +37,19 @@ RSpec.describe StripeCardPolicy, type: :policy do
     before { original.update!(stripe_status: "inactive", last_frozen_by: manager) }
 
     it "doesn't let the cardholder escape the freeze through an unactivated replacement" do
-      expect(described_class.new(cardholder_user, replacement).replace_lost_or_stolen?).to be(false)
+      expect(allowed?(cardholder_user, :replace_lost_or_stolen?, replacement)).to be(false)
     end
 
     it "lets the cardholder replace it if they froze it themselves" do
       original.update!(last_frozen_by: cardholder_user)
 
-      expect(described_class.new(cardholder_user, replacement).replace_lost_or_stolen?).to be(true)
+      expect(allowed?(cardholder_user, :replace_lost_or_stolen?, replacement)).to be(true)
     end
 
     it "lets the cardholder replace once the freeze is lifted" do
       original.update!(stripe_status: "active")
 
-      expect(described_class.new(cardholder_user, replacement).replace_lost_or_stolen?).to be(true)
+      expect(allowed?(cardholder_user, :replace_lost_or_stolen?, replacement)).to be(true)
     end
   end
 
@@ -55,6 +57,6 @@ RSpec.describe StripeCardPolicy, type: :policy do
     create(:user, id: User::SYSTEM_USER_ID)
     original.update!(stripe_status: "inactive", last_frozen_by: nil)
 
-    expect(described_class.new(cardholder_user, original).replace_lost_or_stolen?).to be(false)
+    expect(allowed?(cardholder_user, :replace_lost_or_stolen?, original)).to be(false)
   end
 end
