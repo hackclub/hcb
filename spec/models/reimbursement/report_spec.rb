@@ -522,4 +522,66 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(report.team_review_required?).to be(false)
     end
   end
+
+  describe "committed totals" do
+    let(:event) { create(:event) }
+    let(:user) { create(:user) }
+
+    def report_with_expense(aasm_state, cents, maximum_amount_cents: nil, expense_state: :approved, currency: "USD")
+      report = create(:reimbursement_report, user:, event:, aasm_state:, maximum_amount_cents:, currency:)
+      create(:reimbursement_expense, report:, value: cents / 100.0, aasm_state: expense_state) if cents.positive?
+      report
+    end
+
+    describe "#committed_amount_cents" do
+      it "returns the maximum for capped drafts (untouched, under, over, or non-USD) without changing amount_cents" do
+        untouched = report_with_expense(:draft, 0, maximum_amount_cents: 50_000)
+        under = report_with_expense(:draft, 8_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        over = report_with_expense(:draft, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        eur = report_with_expense(:draft, 8_000, maximum_amount_cents: 50_000, expense_state: :pending, currency: "EUR")
+
+        expect([untouched, under, over, eur].map(&:committed_amount_cents)).to all(eq(50_000))
+        expect(untouched.amount_cents).to eq(0)
+        expect(over).to be_exceeds_maximum_amount
+      end
+
+      it "uses filed expenses for uncapped drafts and caps post-draft USD reports at the maximum" do
+        uncapped_draft = report_with_expense(:draft, 8_000, expense_state: :pending)
+        submitted_under = report_with_expense(:submitted, 5_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        submitted_over = report_with_expense(:submitted, 70_000, maximum_amount_cents: 50_000, expense_state: :pending)
+        requested = report_with_expense(:reimbursement_requested, 10_000, maximum_amount_cents: 50_000)
+
+        expect(uncapped_draft.committed_amount_cents).to eq(8_000)
+        expect(submitted_under.committed_amount_cents).to eq(5_000)
+        expect(submitted_over.committed_amount_cents).to eq(50_000)
+        expect(requested.committed_amount_cents).to eq(10_000)
+      end
+
+      it "uses the Wise quote in USD cents for non-USD reports past draft, capped at the maximum" do
+        uncapped = report_with_expense(:submitted, 70_000, expense_state: :pending, currency: "EUR")
+        capped = report_with_expense(:submitted, 70_000, maximum_amount_cents: 50_000, expense_state: :pending, currency: "EUR")
+        allow(uncapped).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(80_000, "USD"))
+        allow(capped).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(80_000, "USD"))
+
+        expect(uncapped.committed_amount_cents).to eq(80_000)
+        expect(capped.committed_amount_cents).to eq(50_000)
+      end
+    end
+
+    describe ".pending_breakdown" do
+      it "buckets unpaid reports by stage and excludes reimbursed, rejected, and reversed reports" do
+        report_with_expense(:draft, 0, maximum_amount_cents: 50_000)
+        report_with_expense(:submitted, 3_000, expense_state: :pending)
+        report_with_expense(:reimbursement_requested, 2_000)
+        report_with_expense(:reimbursement_approved, 1_500, currency: "EUR")
+        allow_any_instance_of(described_class).to receive(:cached_wise_transfer_quote_amount).and_return(Money.from_cents(1_800, "USD"))
+
+        report_with_expense(:reimbursed, 4_000)
+        report_with_expense(:rejected, 5_000)
+        report_with_expense(:reversed, 6_000)
+
+        expect(event.reimbursement_reports.pending_breakdown).to eq(draft: 50_000, submitted: 3_000, processing: 3_800)
+      end
+    end
+  end
 end

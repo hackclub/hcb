@@ -920,6 +920,44 @@ RSpec.describe EventsController do
       expect(select.at_css("option[selected]")).to be_nil
       expect(select["data-invite-default"]).to eq(manager.public_id)
     end
+
+    context "totals" do
+      let(:event) { create(:event) }
+
+      def stat_value(body, label)
+        stat = Nokogiri::HTML5(body).css(".stat").find { |node| node.css(".stat__label").text.strip == label }
+        stat&.css(".stat__value")&.text&.strip
+      end
+
+      before { sign_in_organizer_of(event) }
+
+      it "renders totals, the pending breakdown tooltip, per-row caps, and the Processing filter" do
+        capped = create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, maximum_amount_cents: 50_000)
+        create(:reimbursement_expense, report: capped, value: 80.00, aasm_state: :pending)
+        eur_capped = create(:reimbursement_report, user: create(:user), event:, aasm_state: :draft, currency: "EUR", maximum_amount_cents: 50_000)
+        create(:reimbursement_expense, report: eur_capped, value: 80.00, aasm_state: :pending)
+        submitted = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted)
+        create(:reimbursement_expense, report: submitted, value: 30.00, aasm_state: :pending)
+        requested = create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursement_requested)
+        create(:reimbursement_expense, report: requested, value: 20.00, aasm_state: :approved)
+
+        expect_any_instance_of(Reimbursement::Report).not_to receive(:cached_wise_transfer_quote_amount)
+
+        get(:reimbursements, params: { event_id: event.slug })
+
+        expect(response).to have_http_status(:ok)
+        expect(stat_value(response.body, "Total")).to eq(money(105_000))
+        expect(stat_value(response.body, "Pending")).to eq(money(105_000))
+
+        page = Nokogiri::HTML5(response.body)
+        tooltip = page.at_css(".stat.tooltipped")["aria-label"]
+        expect(tooltip).to include("Drafts: $1,000.00", "Waiting on your review: $30.00", "With HCB: $20.00", "Drafts with a cap count at their full cap.")
+        expect(page.at_css('a[href*="status=pending"]').text.strip).to eq("Processing")
+
+        amounts = page.css("tbody tr.clickable td.text-right").map { |td| td.text.squish }
+        expect(amounts).to include(a_string_including("$80.00 USD of $500.00 cap"), a_string_including("of $500.00 USD cap"))
+      end
+    end
   end
 
   describe "#payments" do

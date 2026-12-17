@@ -962,15 +962,15 @@ class EventsController < ApplicationController
 
   def reimbursements
     authorize! @event
-    @total = @event.reimbursement_reports.to_calculate_total.where(currency: "USD").includes(:payout_holding).sum(&:amount_cents)
-    @total += Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed.where.not(currency: "USD")).sum(:amount_cents)
-    @total += Money.from_cents(@event.reimbursement_reports.pending.where.not(currency: "USD").sum(&:cached_wise_transfer_quote_amount)).cents
-    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: @event.reimbursement_reports.reimbursed).sum(:amount_cents)
-    @pending = @total - @reimbursed
+    reports = @event.reimbursement_reports
+    @pending_breakdown = reports.pending_breakdown
+    @pending = @pending_breakdown.values.sum
+    @reimbursed = Reimbursement::PayoutHolding.where(reimbursement_reports_id: reports.reimbursed).sum(:amount_cents)
+    @total = @reimbursed + @pending
 
-    @format_reports_with_currency = @event.reimbursement_reports.where.not(currency: "USD").exists?
+    @format_reports_with_currency = reports.where.not(currency: "USD").exists?
 
-    @reports = @event.reimbursement_reports.visible
+    @reports = reports.visible
     @reports = @reports.draft if params[:status] == "draft"
     @reports = @reports.submitted if params[:status] == "review_required"
     @reports = @reports.reimbursement_requested if params[:status] == "pending"
@@ -982,7 +982,7 @@ class EventsController < ApplicationController
     @reports = @reports.includes(:event, :payout_holding, user: { profile_picture_attachment: :blob }).order(created_at: :desc).page(params[:page] || 1).per(safe_per(25))
 
     @filter_options = [
-      { key: "status", label: "Status", type: "select", options: %w[draft review_required pending reimbursed rejected] },
+      { key: "status", label: "Status", type: "select", options: ["draft", "review_required", ["Processing", "pending"], "reimbursed", "rejected"] },
       { key_base: "created", label: "Date created", type: "date_range" }
     ]
     @has_filter = helpers.check_filters?(@filter_options, params)

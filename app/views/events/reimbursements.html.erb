@@ -26,8 +26,14 @@
       <span class="stat__label">Reimbursed</span>
       <span class="stat__value"><%= render_money_amount(@reimbursed) %></span>
     </div>
-    <div class="stat stat--small">
-      <span class="stat__label">Pending</span>
+    <% breakdown = [
+         "Drafts: #{render_money(@pending_breakdown[:draft])}",
+         "Waiting on your review: #{render_money(@pending_breakdown[:submitted])}",
+         "With HCB: #{render_money(@pending_breakdown[:processing])}",
+         "Drafts with a cap count at their full cap."
+       ].join("\n") %>
+    <div class="stat stat--small tooltipped tooltipped--s tooltipped--tappable tooltipped--multiline cursor-help" role="group" tabindex="0" aria-label="<%= breakdown %>">
+      <span class="stat__label">Pending <%= inline_icon "info", size: 16, class: "align-middle" %></span>
       <span class="stat__value"><%= render_money_amount(@pending) %></span>
     </div>
   </div>
@@ -76,6 +82,9 @@
               </td>
               <td class="text-right">
                 <%= report.amount.format(with_currency: @format_reports_with_currency) %>
+                <% if report.maximum_amount_cents %>
+                  <small class="muted block">of <%= render_money report.maximum_amount_cents %><%= " USD" unless report.currency == "USD" %> cap</small>
+                <% end %>
               </td>
               <td class="text-right">
                 <%= format_date report.created_at %>
