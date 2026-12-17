@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
-class OauthApplicationsController < ApplicationController
+class OauthApplicationsController < Doorkeeper::ApplicationsController
+  skip_verify_authorized # access is gated by Doorkeeper's admin_authenticator
+
   def revoke_tokens
     application = Doorkeeper::Application.find(params[:id])
-    authorize application, policy_class: OauthApplicationPolicy
+    authorize! application, with: OauthApplicationPolicy
 
     # Grants go first: exchanging a code locks its grant row, so any token
     # minted from a code redeemed mid-revocation is committed before the token
@@ -24,6 +26,16 @@ class OauthApplicationsController < ApplicationController
     end
 
     redirect_to oauth_application_path(application), notice: "Revoked #{helpers.pluralize(revoked_count, "token")}."
+  end
+
+  private
+
+  def application_params
+    owner_email = params.dig(:doorkeeper_application, :owner_email)
+    return super if owner_email.nil?
+
+    @owner ||= User.find_or_create_by!(email: owner_email)
+    super.merge(owner: @owner)
   end
 
 end

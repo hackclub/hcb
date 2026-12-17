@@ -8,7 +8,7 @@ class Event
     before_action :set_metadata, only: [:create, :update]
 
     def create
-      authorize @affiliable, policy_class: AffiliationPolicy
+      authorize! @affiliable, with: Event::AffiliationPolicy
 
       affiliation = Event::Affiliation.new(
         {
@@ -27,7 +27,7 @@ class Event
     def update
       affiliation = Affiliation.find(params[:id])
 
-      authorize affiliation
+      authorize! affiliation
 
       affiliation.update(name: params[:type], metadata: @metadata)
 
@@ -37,7 +37,7 @@ class Event
     def destroy
       affiliation = Affiliation.find(params[:id])
 
-      authorize affiliation
+      authorize! affiliation
 
       affiliation.destroy!
       redirect_back fallback_location: fallback_location_for(affiliation.affiliable)
@@ -69,6 +69,8 @@ class Event
         @metadata = vex_params
       when "hack_club"
         @metadata = hack_club_params
+      when "destination_imagination"
+        @metadata = destination_imagination_params
       end
     end
 
@@ -82,6 +84,10 @@ class Event
 
     def hack_club_params
       params.permit(:venue_name, :size)
+    end
+
+    def destination_imagination_params
+      params.permit(:level, :team_number, :size)
     end
 
   end

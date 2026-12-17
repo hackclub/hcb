@@ -5,7 +5,7 @@ class OrganizerPositionsController < ApplicationController
 
   def destroy
     @organizer_position = OrganizerPosition.find(params[:id])
-    authorize @organizer_position
+    authorize! @organizer_position
     @organizer_position.destroy
 
     # also remove all organizer invites from the organizer that are still pending
@@ -16,7 +16,7 @@ class OrganizerPositionsController < ApplicationController
     # also cancel all stripe cards from the organizer
     cards = @organizer_position.user.stripe_cards.where(event: @organizer_position.event)
     cards.each do |card|
-      card.cancel! unless card.canceled? || card.card_grant.present?
+      card.cancel!(canceled_by: current_user) unless card.canceled? || card.card_grant.present?
     end
     # ...and auto-close all deletion requests
     @organizer_position.organizer_position_deletion_requests.under_review.each { |opdt| opdt.close(current_user) }
@@ -27,7 +27,7 @@ class OrganizerPositionsController < ApplicationController
 
   def set_index
     organizer_position = OrganizerPosition.find(params[:id])
-    authorize organizer_position
+    authorize! organizer_position
 
     index = params[:index]
 
@@ -52,7 +52,7 @@ class OrganizerPositionsController < ApplicationController
 
   def mark_visited
     organizer_position = OrganizerPosition.find(params[:id])
-    authorize organizer_position
+    authorize! organizer_position
 
     organizer_position.update!(first_time: false)
 

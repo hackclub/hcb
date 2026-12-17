@@ -4,6 +4,15 @@
 
 <div class="row">
   <div class="col-md-8">
+    <h4>Point of contact:</h4>
+    <p>
+      <% if @application.owner %>
+        <%= link_to @application.owner.name, edit_user_path(@application.owner) %> (<%= @application.owner.email %>)
+      <% else %>
+        <span class="bg-light font-italic text-uppercase text-muted">Unassigned</span>
+      <% end %>
+    </p>
+
     <h4><%= t(".application_id") %>:</h4>
     <p><code class="bg-light" id="application_id"><%= @application.uid %></code></p>
 
