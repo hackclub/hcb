@@ -1,8 +1,8 @@
-<%# locals: (affiliation:, url:, method: :post, html: {}, initial_type: affiliation.name.to_s, initial_size: affiliation.size.to_s, actions_disabled: !policy(affiliation).update?) %>
+<%# locals: (affiliation:, url:, method: :post, html: {}, initial_type: affiliation.name.to_s, initial_size: affiliation.size.to_s, actions_disabled: !allowed_to?(:update?, affiliation)) %>
 <%# herb:slots client %>
 <%# herb:state (selected_type: initial_type, selected_size: initial_size) %>
 
-<% disabled = !policy(affiliation).update? %>
+<% disabled = !allowed_to?(:update?, affiliation) %>
 
 <%# Saved affiliations each render this form in an edit modal on the same page as the new one, so their ids are namespaced to keep labels pointing at their own fields. %>
 <%= form_with(url:, method:, local: true, namespace: ("affiliation_#{affiliation.id}" if affiliation.persisted?), html:) do |form| %>
