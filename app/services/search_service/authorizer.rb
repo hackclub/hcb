@@ -8,7 +8,7 @@ module SearchService
     end
 
     def run
-      @results.filter { |result| Pundit.policy(@user, result).show? }
+      @results.filter { |result| Authz.for(@user).allowed_to?(:show?, result) }
     end
 
   end

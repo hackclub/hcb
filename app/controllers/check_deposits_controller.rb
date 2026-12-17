@@ -8,15 +8,15 @@ class CheckDepositsController < ApplicationController
   def index
     @check_deposit = @event.check_deposits.build
 
-    authorize @check_deposit
+    authorize! @check_deposit
 
-    @check_deposits = CheckDeposit.where(event: @event).order(created_at: :desc)
+    @check_deposits = CheckDeposit.where(event: @event).includes(:ledger_item).order(created_at: :desc)
   end
 
   def create
     check_deposit = @event.check_deposits.build(check_deposit_params.merge(created_by: current_user))
 
-    authorize check_deposit
+    authorize! check_deposit
 
     check_deposit.save!
 
@@ -31,7 +31,7 @@ class CheckDepositsController < ApplicationController
   def toggle_fronted
     check_deposit = CheckDeposit.find(params[:id])
 
-    authorize check_deposit
+    authorize! check_deposit
 
     check_deposit.canonical_pending_transaction.update(fronted: !check_deposit.canonical_pending_transaction.fronted)
 
@@ -47,7 +47,7 @@ class CheckDepositsController < ApplicationController
   def blurred_image
     check_deposit = CheckDeposit.find(params[:id])
 
-    authorize check_deposit, :show?
+    authorize! check_deposit, to: :show?
 
     attachment = nil
     if params[:side] == "front"

@@ -9,12 +9,10 @@ class PayeesController < ApplicationController
   class InvalidManualPayeeEntityType < StandardError; end
 
   def index
-    authorize @event, policy_class: PayeePolicy
-    all = @event.payees.not_archived.includes(:legal_entity, :payments)
+    authorize! @event, with: PayeePolicy
+    all = @event.payees.not_archived.includes(:payments, legal_entity: :managing_event)
     payees = params[:q].present? ? all.search(params[:q]) : all
-    @payees = payees.order(created_at: :desc).page(params[:page]).per(15)
-
-    @selected = all.find_by_hashid(params[:payee_id]) if params[:payee_id].present?
+    @payees = payees.order(created_at: :desc).page(params[:page]).per(5)
 
     render layout: false
   end
@@ -27,7 +25,7 @@ class PayeesController < ApplicationController
     end
 
     payee = @event.payees.build(display_name: params[:name], email: params[:email])
-    authorize payee
+    authorize! payee
 
     ActiveRecord::Base.transaction do
       if manual
@@ -49,14 +47,14 @@ class PayeesController < ApplicationController
 
   def update
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
-    authorize payee
+    authorize! payee
 
     if payee.update(payee_params)
       flash[:success] = "Recipient updated."
 
       if (position = payee.organizer_resign_position)
         flash[:info] = "The contract was reissued with the new email. Please sign it."
-        redirect_to contract_event_payroll_position_path(event_id: @event.slug, id: position.id)
+        redirect_to contract_payroll_position_path(position)
       elsif params[:payee][:redirect_to_destination_id].present?
         redirect_to helpers.updated_recipient_transfer_path(params[:payee][:destination], params[:payee][:redirect_to_destination_id])
       else
@@ -75,7 +73,7 @@ class PayeesController < ApplicationController
 
   def archive
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
-    authorize payee
+    authorize! payee
 
     payee.archive!
 
@@ -84,7 +82,7 @@ class PayeesController < ApplicationController
   end
 
   def check_email
-    authorize @event, :create_payment?
+    authorize! @event, to: :create_payment?
 
     email = Payee.normalize_value_for(:email, params[:email])
     destination = params[:destination].presence || "payments"
@@ -104,7 +102,7 @@ class PayeesController < ApplicationController
   end
 
   def choose_legal_entity
-    authorize @payee
+    authorize! @payee
 
     if @payee.legal_entity.present?
       redirect_to legal_entity_path(@payee.legal_entity)
@@ -116,10 +114,10 @@ class PayeesController < ApplicationController
   end
 
   def set_legal_entity
-    authorize @payee
+    authorize! @payee
 
     le = LegalEntity.find(params[:legal_entity_id])
-    authorize le
+    authorize! le
 
     if le.tin_banned?
       flash[:error] = "This legal entity is banned."
@@ -127,7 +125,7 @@ class PayeesController < ApplicationController
       return
     end
 
-    @payee.update!(legal_entity: le)
+    @payee.assign_legal_entity!(le)
 
     flash[:success] = "Legal entity successfully assigned"
 
