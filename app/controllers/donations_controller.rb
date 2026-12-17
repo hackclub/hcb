@@ -51,7 +51,7 @@ class DonationsController < ApplicationController
   end
 
   def receipt
-    authorize @donation
+    authorize! @donation
 
     respond_to do |format|
       format.pdf do
