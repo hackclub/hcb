@@ -1,68 +1,53 @@
 # frozen_string_literal: true
 
-class Ledger
-  class ItemPolicy < ApplicationPolicy
-    def show?
-      if record.primary_ledger
-        LedgerPolicy.new(user, record.primary_ledger).show? || grantee?
-      else
-        # Item is unampped, only admins can see it
-        user&.admin?
-      end
-    end
+class Ledger::ItemPolicy < ApplicationPolicy
+  def show?
+    # An item on no ledger is for admins only.
+    return staff?(:write) unless record.primary_ledger
 
-    alias_method :hcb?, :show?
+    allowed_to?(:show?, record.primary_ledger) || cardholder?
+  end
+  alias_rule :hcb?, to: :show?
 
-    def pin?
-      admin_or_member?
-    end
+  def pin? = member?
+  alias_rule :unpin?, :rename?, :invoice_as_personal_transaction?, :dispute?, to: :pin?
 
-    def unpin?
-      admin_or_member?
-    end
+  # Members link money in on their own ledger. A manager of another
+  # organization can link a transfer it sent, from here or from their own
+  # side. Repayment.match_candidates decides which transactions each sees.
+  def mark_repayment?
+    member? || (user.present? && user.manageable_events.exists? &&
+      allowed_to?(:repay?, ::Disbursement.new(destination_event: record.primary_ledger&.event)))
+  end
 
-    def rename?
-      admin_or_member?
-    end
+  # A ledger item has one primary ledger (an org's or a card grant's), so
+  # only a tag from that ledger's list can be applied. Callers pass the tag
+  # to the facade.
+  def toggle_tag?(tag = nil)
+    return false if tag_event.nil?
+    return false unless member?(tag_event)
 
-    def invoice_as_personal_transaction?
-      admin_or_member?
-    end
+    tag.nil? || record.primary_ledger.tag_list_id == tag.tag_list_id
+  end
 
-    # Members link money in on their own ledger. A manager of another
-    # organization can link a transfer it sent, from here or from their own
-    # side. Repayment.match_candidates decides which transactions each sees.
-    def mark_repayment?
-      admin_or_member? || (user.present? && user.manageable_events.exists? && DisbursementPolicy.new(user, Disbursement.new(destination_event: record.primary_ledger&.event)).repay?)
-    end
+  private
 
-    def toggle_tag?(tag = nil)
-      # A ledger item belongs to a single primary ledger (owned by an event or a
-      # card grant), so only a tag from that ledger's list can be applied.
-      return false if event.nil?
-      return false unless user&.admin? || OrganizerPosition.role_at_least?(user, event, :member)
+  def membership_event = record.primary_ledger&.event
 
-      tag.nil? || record.primary_ledger.tag_list_id == tag.tag_list_id
-    end
+  # Admins hold every role, even on a card grant's ledger, which has no org.
+  def member?(...) = staff?(:write) || super
 
-    private
+  def tag_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
 
-    # A grantee holds no position in the grant's event, but the charges on
-    # their own card are theirs to see, as HcbCodePolicy#show? already lets the
-    # cardholder in. The event's topups and withdrawals sit on the same ledger
-    # and stay the event's.
-    def grantee?
-      user.present? && record.linked_object_type == "CardCharge" && record.primary_ledger.card_grant&.user == user
-    end
-
-    def event
-      @event ||= record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
-    end
-
-    def admin_or_member?
-      user&.admin? || OrganizerPosition.role_at_least?(user, record.primary_ledger&.event, :member)
-    end
-
+  # A cardholder needn't hold a position in the card's org (a grantee, or
+  # someone whose card outlived their membership), but the charges on their
+  # own card are theirs to see, as HcbCodePolicy#show? lets them: they upload
+  # the receipt. The rest of the ledger stays the org's.
+  #
+  # The first clause keeps a signed-out request from matching a charge whose
+  # cardholder can't be resolved.
+  def cardholder?
+    user.present? && record.linked_object_type == "CardCharge" && record.linked_object&.stripe_cardholder&.user == user
   end
 
 end

@@ -758,4 +758,53 @@ RSpec.describe Ledger::Query, type: :model do
       expect(result.pluck(:id)).to eq(ids_of(item_b, item_g, item_c, item_a))
     end
   end
+
+  describe ".running_balance_cents" do
+    before { Ledger::Item.update_all(status: "settled") }
+
+    def running_balances(items, ledgers: [test_ledger])
+      described_class.running_balance_cents(items:, ledgers:)
+    end
+
+    it "is the ledger's balance after each item, newest row equal to the ledger balance" do
+      balances = running_balances([item_g, item_d, item_b])
+
+      # Items accumulate oldest to newest: a(0) b(100) c(150) d(200) e(300) f(500) g(100)
+      expect(balances).to eq(item_b.id => 100, item_d.id => 450, item_g.id => 1350)
+      expect(balances[item_g.id]).to eq(test_ledger.balance_cents)
+    end
+
+    it "counts pending items last, so the newest pending row carries the ledger balance" do
+      item_a.update_columns(status: "pending")
+      item_e.update_columns(status: "pending")
+
+      balances = running_balances([item_e, item_a, item_g])
+
+      # Settled b..d, f, g sum to 1050; then the pending a, e land on top.
+      expect(balances).to eq(item_g.id => 1050, item_a.id => 1050, item_e.id => 1350)
+    end
+
+    it "sums over the whole ledger, not just the items asked about" do
+      page = execute_query({ memo: { "$search" => "refund" } })
+
+      balances = running_balances(page)
+
+      expect(page.pluck(:id)).to match_array(ids_of(item_c, item_d))
+      expect(balances).to eq(item_c.id => 250, item_d.id => 450)
+    end
+
+    it "ignores items on other ledgers" do
+      other = create(:event).ledger
+      stray = create(:ledger_item, amount_cents: 9_999, datetime: Date.new(2024, 1, 1))
+      Ledger::Mapping.create!(ledger: other, ledger_item: stray, on_primary_ledger: true)
+      stray.update_columns(ct_count: 1, amount_cents: 9_999)
+
+      expect(running_balances([item_g])).to eq(item_g.id => 1350)
+      expect(running_balances([stray], ledgers: [other])).to eq(stray.id => 9_999)
+    end
+
+    it "is empty for no items without querying" do
+      expect(count_queries { running_balances([]) }).to be_zero
+    end
+  end
 end

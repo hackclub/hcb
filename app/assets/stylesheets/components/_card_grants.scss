@@ -15,22 +15,13 @@ $grant-hairline: rgba(200, 200, 200, 0.35);
 .grant-hero {
   padding: 1.75rem;
 
-  // The event's image shows as a band behind the status row only, fading into
-  // the plain card surface before the numbers start. A fixed length rather
-  // than a percentage, so the band doesn't creep under the amount on phones,
-  // where the hero is much taller.
   &.card.card--background-image {
     background-image:
-      linear-gradient(rgba(255, 255, 255, 0.75)), var(--bg-image) !important;
+      linear-gradient(rgba(255, 255, 255, 0.85)), var(--bg-image) !important;
 
     html[data-dark='true'] & {
       background-image:
-        linear-gradient(
-          rgba(37, 36, 41, 0.6) 0,
-          rgba(37, 36, 41, 0.9) 3.5rem,
-          rgb(37, 36, 41) 6rem
-        ),
-        var(--bg-image) !important;
+        linear-gradient(rgba(37, 36, 41, 0.85)), var(--bg-image) !important;
     }
   }
 
@@ -155,13 +146,6 @@ $grant-hairline: rgba(200, 200, 200, 0.35);
   // Links and mentions default to a faint grey; values should read as values.
   &:is(a, .mention) {
     color: inherit;
-  }
-
-  // `.mention` carries a trailing margin meant for inline prose; drop it so
-  // avatars line up flush with the values above and below.
-  &.mention,
-  .mention {
-    margin-right: 0;
   }
 }
 
@@ -409,6 +393,10 @@ $grant-hairline: rgba(200, 200, 200, 0.35);
   background: rgba(140, 150, 165, 0.08);
   @include grant-hairline(top);
   transition: background-color 0.125s ease-in-out;
+
+  &:focus-visible {
+    @include focus-ring(inset);
+  }
 
   &:hover,
   &:focus-visible {
@@ -835,10 +823,10 @@ $grant-upload-height: 11.5rem;
   cursor: pointer;
   transition: background-color 0.125s ease-in-out;
 
-  // Some rows are links: beat the global `a:hover, a:focus` slate, which is
-  // near-invisible in dark mode and sticks after a modal trigger is clicked.
+  // Some rows are links: beat the global `a:hover, a:focus-visible` slate,
+  // which is near-invisible in dark mode.
   &:hover,
-  &:focus {
+  &:focus-visible {
     color: inherit;
   }
 
@@ -852,8 +840,7 @@ $grant-upload-height: 11.5rem;
   }
 
   &:focus-visible {
-    outline: 2px solid map-get($palette, info);
-    outline-offset: -2px;
+    @include focus-ring(inset);
   }
 
   &:hover:not(:disabled) .grant-action__arrow,

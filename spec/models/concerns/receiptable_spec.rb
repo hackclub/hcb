@@ -17,11 +17,25 @@ RSpec.describe Receiptable do
   end
 
   # A receipt row still pointing at the HCB code, the way the ones the backfill
-  # skips (codes with no ledger item) do.
+  # skips (codes with no ledger item) do. Moved with update_columns, which skips
+  # the touch that recounts the item, so recount by hand.
   def leave_receipt_on(hcb_code)
     attach_receipt_to(hcb_code.ledger_item).tap do |receipt|
       receipt.update_columns(receiptable_type: "HcbCode", receiptable_id: hcb_code.id)
+      hcb_code.ledger_item.refresh!
     end
+  end
+
+  # Files a lost receipt statement for the HCB code's transaction and attaches
+  # its PDF to the ledger item, as the lost receipt form does.
+  def attach_lost_receipt_statement_to(hcb_code)
+    allow(CloudflareBrowserRun).to receive(:pdf).and_return("%PDF-1.4")
+    statement = LostReceipt::Statement.new(date: Date.current, merchant: "Stationery Shop", purpose: "Workshop supplies",
+                                           signer_name: "Alex Example", confirmed: true,
+                                           items_attributes: [{ description: "Notebooks", quantity: 1, unit_amount_cents: hcb_code.amount_cents.abs }])
+    expect(statement.submit(receiptable: hcb_code)).to eq(true)
+    statement.attach_pdf!
+    statement.receipt
   end
 
   def count_queries
@@ -111,6 +125,32 @@ RSpec.describe Receiptable do
       expect(hcb_code).to be_without_receipt
       expect(ledger_item).to be_without_receipt
     end
+
+    it "is true on both sides while the only receipt is a lost receipt statement" do
+      statement = attach_lost_receipt_statement_to(hcb_code)
+
+      expect(hcb_code.reload.receipts).to contain_exactly(statement)
+      expect(hcb_code).to be_without_receipt
+      expect(ledger_item.reload).to be_without_receipt
+      # Marked no/lost, so the statement doesn't leave the transaction missing a receipt either.
+      expect(hcb_code).not_to be_missing_receipt
+      expect(ledger_item).not_to be_missing_receipt
+
+      attach_receipt_to(ledger_item)
+      expect(hcb_code.reload).not_to be_without_receipt
+      expect(ledger_item.reload).not_to be_without_receipt
+    end
+
+    it "answers from the preloaded association without querying when it holds a lost receipt statement" do
+      attach_lost_receipt_statement_to(hcb_code)
+
+      loaded = HcbCode.includes(:receipts).find(hcb_code.id)
+
+      queries = count_queries do
+        expect(loaded).to be_without_receipt
+      end
+      expect(queries).to eq(0)
+    end
   end
 
   describe "receipt scopes" do
@@ -134,6 +174,24 @@ RSpec.describe Receiptable do
 
       expect(HcbCode.with_receipt).not_to include(hcb_code)
       expect(HcbCode.without_receipt).to include(hcb_code)
+    end
+
+    it "don't count a lost receipt statement as a receipt" do
+      attach_lost_receipt_statement_to(hcb_code)
+
+      expect(HcbCode.with_receipt).not_to include(hcb_code)
+      expect(HcbCode.without_receipt).to include(hcb_code)
+      expect(HcbCode.lost_receipt).to include(hcb_code)
+      expect(HcbCode.has_receipt_or_marked_no_or_lost).to include(hcb_code)
+      expect(HcbCode.missing_receipt).not_to include(hcb_code)
+    end
+
+    it "count a receipt uploaded before upload_method was recorded" do
+      attach_receipt_to(ledger_item).update_columns(upload_method: nil)
+
+      expect(HcbCode.with_receipt).to include(hcb_code)
+      expect(hcb_code.reload).not_to be_without_receipt
+      expect(ledger_item.reload.receipt_count).to eq(1)
     end
 
     it "keep working for receiptables that hold their own receipts" do
@@ -161,6 +219,19 @@ RSpec.describe Receiptable do
       receipt.destroy!
 
       expect(ledger_item.reload.receipt_count).to eq(0)
+    end
+
+    # The statement explains why there is no receipt rather than standing in
+    # for one, so the transaction stays "Marked no/lost receipt" rather than
+    # showing "1 receipt added".
+    it "leaves out a lost receipt statement" do
+      statement = attach_lost_receipt_statement_to(hcb_code)
+
+      expect(ledger_item.reload.receipts).to contain_exactly(statement)
+      expect(ledger_item).to have_attributes(receipt_count: 0, no_or_lost_receipt?: true, missing_receipt?: false)
+
+      attach_receipt_to(ledger_item)
+      expect(ledger_item.reload.receipt_count).to eq(1)
     end
   end
 
@@ -226,30 +297,18 @@ RSpec.describe Receiptable do
       travel_back
     end
 
-    it "resolves a charge with a receipt attached to its ledger item" do
+    it "resolves a charge with a receipt attached to it" do
       charge = create_settled_card_charge(user:, settled_at: 5.days.ago)
-      travel_to(2.days.ago) { attach_receipt_to(charge.ledger_item, user:) }
+      travel_to(2.days.ago) { attach_receipt_to(charge, user:) }
 
-      expect(charge.reload.card_locking_resolved_at).to be_within(1.second).of(2.days.ago)
-      expect(HcbCode.card_locking_candidates).not_to include(charge)
+      expect(charge.reload).not_to be_missing_receipt
+      expect(Ledger::Item.card_locking_candidates).not_to include(charge)
     end
 
-    it "resolves the same way from the preloaded association, without querying" do
-      charge = create_settled_card_charge(user:, settled_at: 5.days.ago)
-      travel_to(2.days.ago) { attach_receipt_to(charge.ledger_item, user:) }
-
-      loaded = HcbCode.includes(:receipts).find(charge.id)
-
-      queries = count_queries do
-        expect(loaded.card_locking_resolved_at).to be_within(1.second).of(2.days.ago)
-      end
-      expect(queries).to eq(0)
-    end
-
-    it "still lists a charge whose ledger item has no receipt as a candidate" do
+    it "still lists a charge with no receipt as a candidate" do
       charge = create_settled_card_charge(user:, settled_at: 5.days.ago)
 
-      expect(HcbCode.card_locking_candidates).to include(charge)
+      expect(Ledger::Item.card_locking_candidates).to include(charge)
     end
   end
 end

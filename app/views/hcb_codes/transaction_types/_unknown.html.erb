@@ -15,13 +15,14 @@
   </section>
 
   <section class='hcb-code--info'>
-    <% if @hcb_code.ct&.transaction_source&.is_a?(RawColumnTransaction) && @hcb_code.ct.transaction_source.remote_object.present? %>
+    <% remote_object = @hcb_code.ct.transaction_source.remote_object if @hcb_code.ct&.transaction_source.is_a?(RawColumnTransaction) %>
+    <% if remote_object.present? %>
       <% ["company_name", "company_id", "company_entry_description", "beneficiary_name", "beneficiary_reference", "originator_name", "originator_to_beneficiary_information_line_1",
           "originator_to_beneficiary_information_line_2", "originator_to_beneficiary_information_line_3", "originator_to_beneficiary_information_line_4", "raw_originator_address", "description"].each do |key| %>
-        <% if @hcb_code.ct.transaction_source.remote_object[key].present? %>
+        <% if remote_object[key].present? %>
           <p>
             <strong><%= key.sub("raw", "").humanize %></strong>
-            <%= @hcb_code.ct.transaction_source.remote_object[key] %>
+            <%= remote_object[key] %>
           </p>
         <% end %>
       <% end %>

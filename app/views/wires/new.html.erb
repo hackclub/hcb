@@ -1,12 +1,12 @@
 <%# locals: (recipient: (@wire.payment_recipient.to_safe_hash if @wire.payment_recipient&.event&.== @wire.event) || {}, initial_recipient_id: recipient[:id].to_s, initial_editing: @wire.address_line1.present?, initial_bic_code: recipient[:bic_code].to_s, initial_masked_account_number: recipient[:masked_account_number].to_s, initial_country: @wire.recipient_country.to_s) %>
 <%# herb:slots client %>
 <%# herb:state (selected_payment_recipient_id: initial_recipient_id, selected_editing: initial_editing, selected_bic_code: initial_bic_code, selected_masked_account_number: initial_masked_account_number, selected_recipient_country: initial_country) %>
-<% disabled = !policy(@event).create_transfer? %>
+<% disabled = !allowed_to?(:create_transfer?, @event) %>
 
 <% title "Send a wire" %>
 <% subtitle "From #{@event.name}" %>
 
-<% if @event.present? && !policy(@event).create_transfer? %>
+<% if @event.present? && !allowed_to?(:create_transfer?, @event) %>
   <%= render partial: "events/unauthorized_callout", locals: { action: "send a wire" } %>
 <% end %>
 
@@ -46,8 +46,6 @@
                                 keydown.enter->text-filter#selectFirst
                                 click->menu#open
                                 focus->menu#open
-                                click@document->menu#close
-                                keydown@document->menu#keydown
                                 input->text-filter#query
                                 input->payment-recipient#clear
                               ",
@@ -140,7 +138,7 @@
         </div>
       </fieldset>
 
-      <%= render "events/transfers/attach_receipt", form:, disabled: %>
+      <%= render "events/transfers/attach_receipt", form:, event: @event, disabled: %>
     </div>
 
     <%= render "transfers/domestic_wire_warning", event: @event, state: { selected_recipient_country: selected_recipient_country } %>

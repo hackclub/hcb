@@ -4,7 +4,7 @@ class MailboxAddressesController < ApplicationController
   def create
     @mailbox_address = current_user.mailbox_addresses.build
 
-    authorize @mailbox_address
+    authorize! @mailbox_address
 
     current_user.mailbox_addresses.previewed.destroy_all
 
@@ -18,13 +18,13 @@ class MailboxAddressesController < ApplicationController
   def show
     @mailbox_address = current_user.mailbox_addresses.find(params[:id])
 
-    authorize @mailbox_address
+    authorize! @mailbox_address
   end
 
   def activate
     @mailbox_address = current_user.mailbox_addresses.find(params[:id])
 
-    authorize @mailbox_address
+    authorize! @mailbox_address
 
     MailboxAddress.transaction do
       current_user.mailbox_addresses.activated.each(&:mark_discarded!)

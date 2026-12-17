@@ -63,16 +63,17 @@
       <% if check_deposit.estimated_arrival_date&.after?(2.days.ago) %>
         <div>
           <strong>Estimated arrival</strong>
-          <%= check_deposit.estimated_arrival_date.strftime("%b %e, %Y") %>
+          <%= format_date check_deposit.estimated_arrival_date %>
         </div>
       <% end %>
     <% end %>
     <%= render "ledger/items/repayments", ledger_item: %>
+    <%= render "ledger/items/tags_detail", item: ledger_item %>
   </section>
 
   <div class="grid gap-4 grid-cols-2 grid-rows-[auto_auto] place-items-center my-4">
     <div>
-      <% if policy(check_deposit).view_image? %>
+      <% if allowed_to?(:view_image?, check_deposit) %>
         <%= link_to check_deposit.front, target: "_blank" do %>
           <%= image_tag check_deposit.front.representation(resize_to_limit: [300, nil]), class: "rounded", width: 200 %>
         <% end %>
@@ -83,7 +84,7 @@
       <% end %>
     </div>
     <div>
-      <% if policy(check_deposit).view_image? %>
+      <% if allowed_to?(:view_image?, check_deposit) %>
         <%= link_to check_deposit.back, target: "_blank" do %>
           <%= image_tag check_deposit.back.representation(resize_to_limit: [300, nil]), class: "rounded", width: 200 %>
         <% end %>
