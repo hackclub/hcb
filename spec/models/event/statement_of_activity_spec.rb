@@ -190,6 +190,39 @@ RSpec.describe Event::StatementOfActivity do
       expect(instance.net_asset_change).to eq(95_00)
     end
 
+    specify "partial repayments each lower the expense by what they repaid" do
+      event = create(:event)
+      add_transaction(event, 100_00, category_slug: "donations")
+      expense = add_transaction(event, -100_00, category_slug: "rent")
+      repay_by_marking(expense.ledger_item, repaying: add_transaction(event, 60_00, category_slug: "rent").ledger_item)
+      repay_by_transfer(expense.ledger_item, incoming: add_transaction(event, 25_00, category_slug: "rent").ledger_item)
+
+      instance = described_class.new(event, start_date_param: "1970-01-01")
+
+      expect(instance.total_revenue).to eq(100_00)
+      expect(instance.total_expense).to eq(-15_00)
+      expect(instance.category_totals["rent"]).to eq(-15_00)
+    end
+
+    specify "partial repayments in a group" do
+      group = create(:event_group)
+      event1, event2 = create_list(:event, 2)
+      [event1, event2].each { |event| group.memberships.create!(event:) }
+      add_transaction(event1, 100_00, category_slug: "donations")
+      expense = add_transaction(event1, -100_00, category_slug: "rent")
+      add_transaction(event2, -60_00, category_slug: "rent") # event2's side of the repayment transfer
+      repay_by_transfer(expense.ledger_item, incoming: add_transaction(event1, 60_00, category_slug: "rent").ledger_item)
+      repay_by_marking(expense.ledger_item, repaying: add_transaction(event1, 40_00, category_slug: "rent").ledger_item)
+
+      in_group = described_class.new(group, start_date_param: "1970-01-01")
+      expect(in_group.total_revenue).to eq(100_00)
+      expect(in_group.total_expense).to eq(-60_00)
+
+      repaid = described_class.new(event1, start_date_param: "1970-01-01")
+      expect(repaid.total_revenue).to eq(100_00)
+      expect(repaid.total_expense).to eq(0)
+    end
+
     specify "rejected and errored repayment transfers count as revenue" do
       event = create(:event)
       repay_by_transfer(add_transaction(event, -40_00).ledger_item, incoming: add_transaction(event, 40_00).ledger_item, state: :rejected)
@@ -586,7 +619,7 @@ RSpec.describe Event::StatementOfActivity do
         [[first_out, first.outgoing_disbursement], [first_in, first.incoming_disbursement]].each do |transaction, side|
           transaction.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
         end
-        first.build_repayment.tap { |r| r.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 10_00) }.save!
+        first.create_repayment!(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 10_00)
 
         reversal = create(:disbursement, :deposited, source_event: event_a, event: event_b, amount: 10_00, source_transaction_category: supplies, destination_transaction_category: supplies)
         reversal.update_columns(transfer_type: "repayment")
@@ -595,7 +628,7 @@ RSpec.describe Event::StatementOfActivity do
         [[reversal_out, reversal.outgoing_disbursement], [reversal_in, reversal.incoming_disbursement]].each do |transaction, side|
           transaction.ledger_item.update_columns(linked_object_type: side.class.polymorphic_name, linked_object_id: side.id)
         end
-        reversal.build_repayment.tap { |r| r.allocations.build(repaid_ledger_item: first_out.ledger_item.reload, amount_cents: 10_00) }.save!
+        reversal.create_repayment!(repaid_ledger_item: first_out.ledger_item.reload, amount_cents: 10_00)
 
         soa_a = described_class.new(event_a, start_date_param: "1970-01-01")
         expect(soa_a.total_revenue).to eq(0)

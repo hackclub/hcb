@@ -256,29 +256,28 @@ RSpec.describe Disbursement, type: :model do
       expect(disbursement.errors[:amount]).to include("must be greater than 0")
     end
 
-    it "requires a repayment's allocation to equal its amount on creation and update" do
+    it "requires its repayment to match its amount on creation and update" do
       disbursement = build(:disbursement, event: create(:event), source_event: create(:event), transfer_type: "repayment", amount: 100_00)
       expense = create(:canonical_transaction, event: disbursement.event, amount_cents: -100_00)
-      disbursement.build_repayment.allocations.build(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
+      disbursement.build_repayment(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
 
       [99_99, 100_01].each do |amount|
         disbursement.amount = amount
         expect(disbursement).not_to be_valid
-        expect(disbursement.errors[:amount]).to include("must match the selected transaction total. Review your selection and try again.")
+        expect(disbursement.errors[:amount]).to include("must match the repayment amount. Review your selection and try again.")
       end
 
       disbursement.amount = 100_00
       disbursement.save!
-      expect(disbursement.reload.repayment.allocations.sum(:amount_cents)).to eq(100_00)
       expect(disbursement.update(amount: 100_01)).to be(false)
       expect(disbursement.reload.amount).to eq(100_00)
     end
 
-    it "rejects a repayment without allocations" do
+    it "rejects a repayment transfer without a repayment" do
       disbursement = build(:disbursement, transfer_type: "repayment", amount: 123_45)
 
       expect(disbursement).not_to be_valid
-      expect(disbursement.errors[:amount]).to include("must match the selected transaction total. Review your selection and try again.")
+      expect(disbursement.errors[:amount]).to include("must match the repayment amount. Review your selection and try again.")
     end
 
     it "does not allow a fee on a repayment" do
