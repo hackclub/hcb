@@ -17,8 +17,4 @@ class AnnouncementPolicy < ApplicationPolicy
   def destroy? = admin_or_manager?
   def publish? = admin_or_manager?
 
-  private
-
-  def admin_or_manager? = staff?(:write) || manager?
-
 end
