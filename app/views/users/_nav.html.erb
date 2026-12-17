@@ -76,7 +76,7 @@
       <% end %>
     <% end %>
 
-    <% if signed_in? && local_assigns[:selected] != :settings_integrations %>
+    <% if signed_in? && !%i[settings_integrations receipts].include?(local_assigns[:selected]) %>
       <%= render layout: "application/dismissible_callout",
                  locals: { key: "hide_hcb_mcp", id: "hcb-mcp-dialog", article_class: "bg-gradient-to-r from-violet-800 to-purple text-white text-sm" } do %>
         Upload receipts from Claude or ChatGPT, or ask about your spending.
