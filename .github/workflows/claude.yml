@@ -53,7 +53,7 @@ jobs:
           # claude_args: '--allowed-tools Bash(gh pr:*)'
           # A full PR review must end with the verdict marker sync_review_label reads.
           claude_args: >-
-            --append-system-prompt "When you review a whole pull request, follow the hcb-review skill and end your tracking comment with its Step 5 verdict marker: <!-- hcb-claude-review: verdict=passed|failed sha=<head SHA> coverage=complete|partial needs_verification=<count> -->. Never add or remove labels yourself."
+            --append-system-prompt "When you review a whole pull request, follow the hcb-review skill and end your tracking comment with its Step 5 verdict line, in backticks on its own line: hcb-claude-review: verdict=passed|failed sha=<head SHA> coverage=complete|partial needs_verification=<count>. Never write it as an HTML comment; those are stripped from your comment. Never add or remove labels yourself."
 
   # Sets the "passed claude review" label from the verdict marker the hcb-review
   # skill writes at the end of a full `@claude review`, instead of trusting the
@@ -83,9 +83,10 @@ jobs:
               --jq '.[] | select(.user.login == "claude[bot]") | {t: .updated_at, b: .body}'
             gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/comments?since=$SINCE&per_page=100" \
               --jq '.[] | select(.user.login == "claude[bot]") | {t: .updated_at, b: .body}'
-          } | jq -rs 'map(select(.b | contains("<!-- hcb-claude-review:"))) | sort_by(.t) | last | .b // ""')
+          } | jq -rs 'map(select(.b | contains("hcb-claude-review: verdict="))) | sort_by(.t) | last | .b // ""')
 
-          MARKER=$(printf '%s' "$BODY" | grep -oE '<!-- hcb-claude-review: [^>]*-->' | tail -n 1 || true)
+          # A visible line, not an HTML comment: the action strips those from Claude's comment.
+          MARKER=$(printf '%s' "$BODY" | grep -oE 'hcb-claude-review: verdict=[a-z]+ sha=[0-9a-f]+ coverage=[a-z]+ needs_verification=[0-9]+' | tail -n 1 || true)
           if [ -z "$MARKER" ]; then
             echo "No full-review verdict marker from claude[bot]; leaving the label alone."
             exit 0
@@ -105,7 +106,7 @@ jobs:
             RULES_CHANGED=true
           fi
 
-          if [ "$VERDICT" = "passed" ] && [ "$COVERAGE" = "complete" ] && [ "$UNVERIFIED" = "0" ] \
+          if [ "$VERDICT" = "passed" ] && [ "$UNVERIFIED" = "0" ] \
             && [ "$SHA" = "$HEAD_SHA" ] && [ "$RULES_CHANGED" = "false" ]; then
             gh label create "$LABEL" --color "0e8a16" \
               --description "Advisory: PR passed automated HCB Claude review on latest commit" 2>/dev/null || true

@@ -7,10 +7,10 @@ RSpec.describe "ledger/items/_repayments" do
   let(:expense) { create(:canonical_transaction, event:, amount_cents: -100_00) }
   let(:income) { create(:canonical_transaction, event:, amount_cents: 100_00) }
 
-  # View specs have no signed-in user for Pundit's `policy` helper.
+  # View specs have no controller behind `allowed_to?`.
   before do
     without_partial_double_verification do
-      allow(view).to receive(:policy).and_return(instance_double(Ledger::ItemPolicy, show?: true))
+      allow(view).to receive(:allowed_to?).and_return(true)
     end
   end
 

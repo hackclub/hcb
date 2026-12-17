@@ -1,6 +1,6 @@
 <%# locals: (card_grant:, label: "", variant: "list_item") %>
 
-<% cancel_tooltip = policy(card_grant).cancel? ? "Cancel this grant and return funds to the organization" : "You don't have permission to perform this action" %>
+<% cancel_tooltip = allowed_to?(:cancel?, card_grant) ? "Cancel this grant and return funds to the organization" : "You don't have permission to perform this action" %>
 <% cancel_path = cancel_event_card_grant_path(id: card_grant.hashid, event_id: @event.slug) %>
 <% cancel_data = { turbo: true, turbo_frame: "_top", turbo_confirm: "Are you sure? This will irreversibly transfer the remaining balance on this grant BACK to your account.", turbo_confirm_danger: true } %>
 
@@ -9,16 +9,16 @@
                 method: :post,
                 form_class: "contents",
                 class: "grant-action grant-tone--primary",
-                disabled: !policy(card_grant).cancel?,
+                disabled: !allowed_to?(:cancel?, card_grant),
                 data: cancel_data do %>
-    <%= render "card_grants/control", title: "Cancel grant", description: policy(card_grant).cancel? ? label.presence || cancel_tooltip : cancel_tooltip, icon: "reply" %>
+    <%= render "card_grants/control", title: "Cancel grant", description: allowed_to?(:cancel?, card_grant) ? label.presence || cancel_tooltip : cancel_tooltip, icon: "reply" %>
   <% end %>
 <% else %>
   <%= button_to cancel_path,
                 method: :post,
                 form_class: "contents",
                 class: "btn btn--list-item",
-                disabled: !policy(card_grant).cancel?,
+                disabled: !allowed_to?(:cancel?, card_grant),
                 data: cancel_data do %>
     <%= inline_icon "reply", size: 20 %>
     <div>

@@ -783,7 +783,7 @@ class AdminController < Admin::BaseController
 
   def disbursement_approve
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :approve?
+    authorize! disbursement, to: :approve?
     return unless enforce_sudo_mode
 
     disbursement.approve_by_admin(current_user)
@@ -798,7 +798,7 @@ class AdminController < Admin::BaseController
 
   def disbursement_reject
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :reject?
+    authorize! disbursement, to: :reject?
 
     disbursement.mark_rejected!(current_user)
 
