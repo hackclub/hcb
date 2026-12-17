@@ -28,19 +28,19 @@ class ExportsController < ApplicationController
                       event_id: @event.id,
                       start_date: @start,
                       end_date: @end,
-                      public_only: !allowed_to?(:view_private_details?, @event)
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   when "json"
                     Export::Event::Transactions::Json.new(
                       requested_by: current_user,
                       event_id: @event.id,
-                      public_only: !allowed_to?(:view_private_details?, @event)
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   when "ledger"
                     Export::Event::Transactions::Ledger.new(
                       requested_by: current_user,
                       event_id: @event.id,
-                      public_only: !allowed_to?(:view_private_details?, @event)
+                      public_only: !allowed_to?(:export_transaction_details?, @event)
                     )
                   end
 

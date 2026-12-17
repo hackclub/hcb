@@ -9,6 +9,9 @@ class Ledger::ItemPolicy < ApplicationPolicy
   end
   alias_rule :hcb?, to: :show?
 
+  alias_rule :view_verification_deposits?, to: :auditor_or_reader?
+  def view_admin_only_comments? = staff?(:read)
+
   def pin? = member?
   alias_rule :unpin?, :rename?, :invoice_as_personal_transaction?, :dispute?, to: :pin?
 

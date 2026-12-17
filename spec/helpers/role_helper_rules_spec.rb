@@ -8,11 +8,35 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   include AuthorizationMatrix::Helpers
 
   {
-    "auditor_or_reader?" => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
-    "admin_or_member?"   => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
-    "admin_or_manager?"  => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
-    "StaffPolicy#read?"  => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:read?) }],
-    "StaffPolicy#write?" => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:write?) }],
+    "auditor_or_reader?"                                     => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
+    "admin_or_member?"                                       => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
+    "admin_or_manager?"                                      => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
+    "StaffPolicy#read?"                                      => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:read?) }],
+    "StaffPolicy#write?"                                     => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:write?) }],
+    "EventPolicy#view_verification_deposits?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_verification_deposits?) }],
+    "EventPolicy#export_transaction_details?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:export_transaction_details?) }],
+    "CanonicalTransactionPolicy#view_verification_deposits?" => [
+      ->(event) { organizer_signed_in?(event) },
+      ->(event, user) { CanonicalTransactionPolicy.new(CanonicalTransaction.new.tap { it.association(:event).target = event }, user:).apply(:view_verification_deposits?) }
+    ],
+    "CanonicalTransactionPolicy#rename_memo?"                => [
+      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :member) },
+      ->(event, user) { CanonicalTransactionPolicy.new(CanonicalTransaction.new.tap { it.association(:event).target = event }, user:).apply(:rename_memo?) }
+    ],
+    "CanonicalPendingTransactionPolicy#rename_memo?"         => [
+      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :member) },
+      ->(event, user) { CanonicalPendingTransactionPolicy.new(CanonicalPendingTransaction.new.tap { it.association(:event).target = event }, user:).apply(:rename_memo?) }
+    ],
+    "Ledger::ItemPolicy#view_verification_deposits?"         => [
+      ->(event) { organizer_signed_in?(event) },
+      ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(event:, primary: true) }, user:).apply(:view_verification_deposits?) }
+    ],
+    "Ledger::ItemPolicy#view_admin_only_comments?"           => [
+      ->(_event) { auditor_signed_in? },
+      ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(event:, primary: true) }, user:).apply(:view_admin_only_comments?) }
+    ],
+    "HcbCodePolicy#view_admin_only_comments?"                => [->(_event) { auditor_signed_in? }, ->(_event, user) { HcbCodePolicy.new(HcbCode.new, user:).apply(:view_admin_only_comments?) }],
+    "EmburseTransactionPolicy#view_receipts?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EmburseTransactionPolicy.new(EmburseTransaction.new(event:), user:).apply(:view_receipts?) }],
   }.each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
