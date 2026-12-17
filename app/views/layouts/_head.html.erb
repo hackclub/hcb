@@ -55,7 +55,9 @@
   <% end %>
 
   <%# Web component used for TOTP / donation QR codes %>
-  <script src="https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code.js"></script>
+  <%# Deferred, so the loader can't find its own <script> tag to resolve its chunks from %>
+  <script nonce="<%= content_security_policy_script_nonce %>">window.QrCode = { resourcesUrl: "https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code/" }</script>
+  <script defer src="https://unpkg.com/@bitjson/qr-code@1.0.2/dist/qr-code.js"></script>
 <% end %>
 
 <meta name="format-detection" content="telephone=no">
