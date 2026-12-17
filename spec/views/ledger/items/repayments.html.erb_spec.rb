@@ -54,6 +54,34 @@ RSpec.describe "ledger/items/_repayments" do
       expect(rendered).to include("Replaces", ledger_item_path(incoming_item), "part of 2 repayments", reversal.name, "Repays", ledger_item_path(pizza))
     end
 
+    it "leaves the original alone when the split was rejected" do
+      reversal.reject_group!
+
+      render partial: "ledger/items/repayments", locals: { ledger_item: incoming_item }
+
+      expect(rendered.strip).to be_empty
+    end
+
+    it "shows only the rejection on the reversal of a second rejected attempt" do
+      reversal.reject_group!
+      retry_split = RepaymentService::Split.new(ledger_item: incoming_item.reload, repaid_ledger_item_hashids: [pizza.hashid, tape.hashid], created_by: user).run
+      retry_split.first.reject_group!
+
+      render partial: "ledger/items/repayments", locals: { ledger_item: retry_split.first.outgoing_disbursement.ledger_item.reload }
+
+      expect(Nokogiri::HTML.fragment(rendered).text.squish).to eq("Rejected repayment split Supplies was not changed.")
+    end
+
+    %w[rejected errored].each do |state|
+      it "shows no live expense or replacement links when a repayment is #{state}" do
+        reversal.review_group.update_all(aasm_state: state)
+
+        render partial: "ledger/items/repayments", locals: { ledger_item: repayment.incoming_disbursement.ledger_item.reload }
+
+        expect(Nokogiri::HTML.fragment(rendered).text.squish).to eq("Rejected repayment split Supplies was not changed.")
+      end
+    end
+
     it "hides transfer names and links without permission" do
       without_partial_double_verification do
         allow(view).to receive(:allowed_to?).with(:show?, anything).and_return(false)

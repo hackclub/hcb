@@ -135,23 +135,5 @@
     <%= render "ledger/items/tags_detail", item: ledger_item %>
   </section>
 
-  <section class="ledger-item--footer">
-    <% admin_tool "w-fit" do %>
-      <%= button_to "Process", disbursement_process_admin_path(disbursement), class: "btn", method: :get, data: { turbo_frame: "_top" } %>
-    <% end %>
-
-    <% if disbursement.scheduled? %>
-      <% admin_tool "w-fit" do %>
-        <%= button_to "Cancel transfer", disbursement_cancel_path(disbursement), class: "btn bg-error" %>
-      <% end %>
-    <% end %>
-
-    <p class="my0 italic">
-      <% if disbursement.reviewing? && disbursement.repayment_split_of_id && disbursement.disbursement.transfer_type_transfer? %>
-        Part of a repayment split awaiting HCB staff review. Neither organization's balance will change once approved.
-      <% else %>
-        HCB transfers are immediately reflected in your account balance.
-      <% end %>
-    </p>
-  </section>
+  <%= render "disbursements/transaction_footer", disbursement:, class_name: "ledger-item--footer" %>
 </article>

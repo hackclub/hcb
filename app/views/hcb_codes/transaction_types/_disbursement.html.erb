@@ -129,20 +129,5 @@
 
   </section>
 
-  <section class="hcb-code--footer">
-    <% admin_tool "w-fit" do %>
-      <%= button_to "Process", disbursement_process_admin_path(disbursement), class: "btn", method: :get, data: { turbo_frame: "_top" } %>
-    <% end %>
-
-    <% if disbursement.scheduled? %>
-      <% admin_tool "w-fit" do %>
-        <%= button_to "Cancel transfer", disbursement_cancel_path(disbursement), class: "btn bg-error" %>
-      <% end %>
-    <% end %>
-
-    <p class="my0 italic">
-      HCB transfers are immediately reflected in your account balance.
-    </p>
-  </section>
-
+  <%= render "disbursements/transaction_footer", disbursement:, class_name: "hcb-code--footer" %>
 </article>

@@ -58,9 +58,10 @@ export default class extends Controller {
     ).focus()
   }
 
-  clear() {
+  clear({ currentTarget }) {
     this.transactionsValue = []
     this.refresh()
+    if (this.reviewTarget.contains(currentTarget)) this.summaryTarget.focus()
   }
 
   refresh() {

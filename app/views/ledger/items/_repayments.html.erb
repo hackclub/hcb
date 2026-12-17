@@ -8,7 +8,13 @@
 <% repaying_item = disbursement ? disbursement.incoming_disbursement.ledger_item : ledger_item %>
 <% repays = [disbursement&.repaid_ledger_item, repaying_item&.repaying_repayment&.repaid_ledger_item].compact %>
 
-<% if disbursement&.repayment_split_of_id %>
+<% if disbursement&.repayment_split_of_id && (disbursement.rejected? || disbursement.errored?) %>
+  <% repaid_by = repays = [] %>
+  <p>
+    <strong>Rejected repayment split</strong>
+    <span><%= disbursement.repayment_split_of.name %> was not changed.</span>
+  </p>
+<% elsif disbursement&.repayment_split_of_id %>
   <%= render "ledger/items/repayment_split", ledger_item:, transfer: disbursement, group: disbursement.review_group %>
 <% elsif disbursement&.repayment_split? %>
   <%= render "ledger/items/repayment_split", ledger_item:, transfer: disbursement, group: disbursement.repayment_split_transfers.not_failed %>

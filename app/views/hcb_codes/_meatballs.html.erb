@@ -4,10 +4,11 @@
 <% open_invoice = hcb_code.invoice? && hcb_code.invoice.open_v2? %>
 <% disputable = can_dispute?(hcb_code:) %>
 <% reversible_disbursement = hcb_code.incoming_disbursement? && hcb_code.incoming_disbursement.present? && allowed_to?(:create_transfer?, hcb_code.incoming_disbursement.destination_event) && hcb_code.ledger_item&.repaying_repayment.nil? %>
+<% reversible_disbursement = false if hcb_code.incoming_disbursement&.repayment_split_of_id || hcb_code.incoming_disbursement&.disbursement&.repayment_split? %>
 <% repayable = hcb_code.ledger_item.present? && hcb_code.event.present? && allowed_to?(:repay?, Disbursement.new(destination_event: hcb_code.event)) && Repayment.unrepaid_ledger_items(hcb_code.event).exists?(id: hcb_code.ledger_item.id) %>
 <%# Only offered when there's something whose amount fits to match it with. A transfer's sender links it through the incoming side. %>
 <% repayment_item = Repayment.markable_item(hcb_code.ledger_item) if hcb_code.ledger_item.present? %>
-<% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.match_candidates(repayment_item, current_user).exists? %>
+<% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.picker_candidates(repayment_item, current_user).exists? %>
 
 <% merchant_not_allowed = hcb_code.stripe_card? && hcb_code.pt.hcb_decline_reason == :merchant_not_allowed && hcb_code.stripe_card&.card_grant.present? %>
 <% allowable_on_card = merchant_not_allowed && Authz.for(current_user).allowed_to?(:permit_merchant?, hcb_code.stripe_card.card_grant, with: CardGrantPolicy) && !hcb_code.stripe_card.card_grant.merchant_lock.include?(hcb_code.stripe_merchant["network_id"]) %>
@@ -49,7 +50,7 @@
       <% if markable_repayment %>
         <%= link_to "#", data: { modal: "mark_repayment_#{repayment_item.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "link", size: 24 %>
-          <%= repayment_item.amount_cents.negative? ? "Mark as repaid" : "Mark as a repayment" %>
+          <%= repayment_item.amount_cents.negative? ? "Mark as repaid" : "This was a repayment" %>
         <% end %>
       <% end %>
       <% if flaggable %>

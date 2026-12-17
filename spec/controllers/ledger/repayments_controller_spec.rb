@@ -25,6 +25,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
           deposit = create(:canonical_transaction, event:, amount_cents: 10_00)
           RepaymentService::Mark.new(ledger_item: deposit.ledger_item.reload, other_ledger_item_hashid: pizza.hashid, created_by: user).run
           tape
+          create(:tag, event:)
 
           get :candidates, params: { item_id: incoming_item.hashid }
 
@@ -34,7 +35,9 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
           expect(box["aria-label"]).to include("Select #{pizza.memo}, $50.00 left to repay on")
           expect(box["data-transaction-selection-amount-param"]).to eq("50.00")
           expect(page.text).to include("$50.00 left to repay")
+          expect(page.text).to include("2 expenses")
           expect(page.text).not_to include("Choose")
+          expect(page.text).not_to include("+ Add tag")
         end
 
         it "shows the expense empty state" do

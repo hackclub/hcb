@@ -20,7 +20,7 @@
 <% names = safe_join(repayments.map { |repayment| links.fetch(repayment) }, ", ") %>
 
 <p>
-  <% if transfer == reversal %>
+  <% if transfer.repayment_split_of_id && transfer.transfer_type_transfer? %>
     <strong>Reverses</strong>
     <span><%= links.fetch(original) %> (split into <%= repayments.size %> repayments: <%= names %>)</span>
   <% elsif transfer != original %>

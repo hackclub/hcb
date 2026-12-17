@@ -6,6 +6,12 @@ RSpec.describe HcbCodesController, type: :controller do
   include SessionSupport
   render_views
 
+  it_behaves_like "a repayment split transaction" do
+    def show_transaction(item)
+      get :show, params: { id: item.hcb_code.hashid }
+    end
+  end
+
   describe "GET #attach_receipt" do
     it "links to the lost receipt form on the signed upload page" do
       cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
@@ -202,7 +208,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
         get :show, params: { id: income.local_hcb_code.hashid }
 
-        expect(response.body).to include("Mark as a repayment")
+        expect(response.body).to include("This was a repayment")
         expect(response.body).to include(candidates_ledger_item_repayment_path(income.ledger_item))
       end
 

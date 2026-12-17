@@ -54,7 +54,7 @@
         <%= render "ledger/items/tags", item: %>
       </div>
 
-      <%= render "ledger/items/tag_menu", item:, lazy: lazy_tag_menu %>
+      <%= render "ledger/items/tag_menu", item:, lazy: lazy_tag_menu unless selectable %>
 
       <%= render "ledger/items/badges", item: %>
     </div>

@@ -17,5 +17,9 @@
       </li>
     <% end %>
   </ul>
-  <p class="m-0 bold">Approving or rejecting this transfer approves or rejects all <%= group.size %> transfers in the set together.</p>
+  <% if disbursement.reviewing? %>
+    <p class="m-0 bold">Approving or rejecting this transfer approves or rejects all <%= group.size %> transfers in the set together.</p>
+  <% elsif disbursement.pending? %>
+    <p class="m-0 bold">Rejecting this transfer rejects all <%= group.size %> transfers in the set together.</p>
+  <% end %>
 <% end %>

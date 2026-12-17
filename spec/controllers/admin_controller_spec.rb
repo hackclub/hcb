@@ -208,10 +208,31 @@ RSpec.describe AdminController do
           get :disbursement_process, params: { id: split.second.id }
 
           expect(response.body).to include("Part of a repayment split set", disbursement_process_admin_path(original))
-          expect(response.body).to include("Reversing:", "Repayment:", "(this transfer)", "all 3 transfers in the set together")
+          expect(response.body).to include("Reversing:", "Repayment:", "(this transfer)")
+          expect(response.body).to include("Approving or rejecting this transfer approves or rejects all 3 transfers in the set together.")
           expect(response.body).to include("Approve all 3 transfers", "Reject all 3 transfers", "Added to all 3 transfers in this set.")
           expect(response.body).to include("Reject all 3 transfers in this repayment split?")
         end
+      end
+
+      it "only explains joint rejection once approved" do
+        create_session(admin, verified: true)
+        split.first.review_group.update_all(aasm_state: "pending")
+
+        get :disbursement_process, params: { id: split.second.id }
+
+        expect(response.body).to include("Rejecting this transfer rejects all 3 transfers in the set together.")
+        expect(response.body).not_to include("Approving or rejecting")
+      end
+
+      it "does not suggest any joint action after rejection" do
+        create_session(admin, verified: true)
+        split.first.reject_group!(admin)
+
+        get :disbursement_process, params: { id: split.second.id }
+
+        expect(response.body).to include("Part of a repayment split set")
+        expect(response.body).not_to include("transfers in the set together")
       end
     end
 

@@ -128,9 +128,11 @@
     <% end %>
 
     <% if @disbursement.pending? && admin_signed_in? %>
-      <% admin_tool("mt2") do %>
-        <%= link_to "Mark fulfilled", disbursement_mark_fulfilled_path(@disbursement), data: { turbo_method: :post, turbo_confirm: "WOAH THERE! This will prevent HCB from auto-fulfilling this disbursement. I hope you know what you're doing!" }, class: "btn bg-success" %>
-        <%= link_to "Reject", disbursement_reject_path(@disbursement), data: { turbo_method: :post }, class: "btn bg-error" %>
+      <% count = @disbursement.review_group.size %>
+      <% admin_tool(class_names("mt2", "flex flex-wrap gap-2": count > 1)) do %>
+        <% reject_confirm = "Reject all #{count} transfers in this repayment split? The original transfer will stay as it is, and the user can try again." if count > 1 %>
+        <%= link_to (count > 1 ? "Mark all #{count} transfers fulfilled" : "Mark fulfilled"), disbursement_mark_fulfilled_path(@disbursement), data: { turbo_method: :post, turbo_confirm: "WOAH THERE! This will prevent HCB from auto-fulfilling this disbursement. I hope you know what you're doing!" }, class: "btn bg-success" %>
+        <%= link_to (count > 1 ? "Reject all #{count} transfers" : "Reject"), disbursement_reject_path(@disbursement), data: { turbo_method: :post, turbo_confirm: reject_confirm }, class: "btn bg-error" %>
       <% end %>
     <% end %>
   </section>

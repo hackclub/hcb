@@ -27,11 +27,12 @@ export default class extends Controller {
       summary = `${total} of ${amount} · ${hint}`
     }
     this.summaryTarget.textContent = `${count} selected · ${summary}`
-    this.submitTarget.disabled = !link && !split
+    this.submitTarget.disabled =
+      this.formTarget.hasAttribute('aria-busy') || (!link && !split)
     this.submitTarget.value = link
       ? 'Link to expense'
       : split
-        ? `Reverse and request ${count} repayments`
+        ? `Request reversal and ${count} repayments`
         : 'Select expenses'
 
     if (link) {

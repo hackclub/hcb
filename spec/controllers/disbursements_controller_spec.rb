@@ -6,6 +6,36 @@ RSpec.describe DisbursementsController do
   include SessionSupport
   render_views
 
+  describe "#show" do
+    include_context "a splittable transfer"
+
+    let(:event) { create(:event) }
+    let(:user) { create(:organizer_position, event:, role: :member).user }
+
+    before { create_session(create(:user, :make_admin), verified: true) }
+
+    it "labels both actions and confirms rejection for the entire split" do
+      split.first.review_group.update_all(aasm_state: "pending")
+
+      get :show, params: { id: split.second.id }
+
+      expect(response.body).to include("Mark all 3 transfers fulfilled", "Reject all 3 transfers")
+      expect(response.body).to include('data-turbo-confirm="Reject all 3 transfers in this repayment split? The original transfer will stay as it is, and the user can try again."')
+    end
+
+    it "keeps the ordinary actions without a rejection prompt" do
+      transfer = create(:disbursement, :pending, event:)
+
+      get :show, params: { id: transfer.id }
+
+      page = Nokogiri::HTML5(response.body)
+      expect(page.at_css("a[href='#{disbursement_mark_fulfilled_path(transfer)}']").text).to eq("Mark fulfilled")
+      reject = page.at_css("a[href='#{disbursement_reject_path(transfer)}']")
+      expect(reject.text).to eq("Reject")
+      expect(reject["data-turbo-confirm"]).to be_nil
+    end
+  end
+
   describe "#create" do
     it "creates a disbursement" do
       sender = create(:user)

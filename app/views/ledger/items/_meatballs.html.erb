@@ -11,11 +11,11 @@
 <% open_invoice = invoice.present? && invoice.open_v2? %>
 <% disputable = Ledger::Item::CanDispute.new(ledger_item:).run.first %>
 <% reversible_disbursement = incoming_disbursement.present? && allowed_to?(:create_transfer?, incoming_disbursement.destination_event) && ledger_item.repaying_repayment.nil? %>
+<% reversible_disbursement = false if incoming_disbursement&.repayment_split_of_id || incoming_disbursement&.disbursement&.repayment_split? %>
 <% repayable = event.present? && allowed_to?(:repay?, Disbursement.new(destination_event: event)) && Repayment.unrepaid_ledger_items(event).exists?(id: ledger_item.id) %>
 <%# Only offered when there's something whose amount fits to match it with. A transfer's sender links it through the incoming side. %>
 <% repayment_item = Repayment.markable_item(ledger_item) %>
 <% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.picker_candidates(repayment_item, current_user).exists? %>
-<% reversible_disbursement = false if incoming_disbursement&.disbursement&.repayment_split? %>
 
 <% card_grant = card_charge&.stripe_card&.card_grant %>
 <% merchant = card_charge&.stripe_merchant_data %>

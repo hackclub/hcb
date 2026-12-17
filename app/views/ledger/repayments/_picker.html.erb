@@ -25,7 +25,7 @@
     <% elsif splittable %>
       Pick one or more settled <%= event.name %> expenses this <%= amount %> transfer paid back.
       One expense needs at least <%= amount %> left to repay.
-      Several must add up to exactly <%= amount %> left to repay; HCB will reverse this transfer and request one repayment transfer for each.
+      Several must add up to exactly <%= amount %> left to repay; HCB will request a reversing transfer and one repayment transfer for each.
     <% else %>
       Pick the <%= event.name %> expense this money paid back. Only settled expenses with at least <%= amount %> left to repay are shown.
     <% end %>
@@ -40,9 +40,9 @@
 
     <footer class="flex flex-col sm:flex-row sm:items-center gap-3">
       <strong class="flex-1 text-balance" tabindex="-1" aria-live="polite" data-transaction-selection-target="summary" data-repayment-selection-target="summary"></strong>
-      <%= form_with url: ledger_item_repayment_path(ledger_item), data: { repayment_selection_target: "form", turbo_frame: "_top", turbo_confirm_danger: true } do %>
+      <%= form_with url: ledger_item_repayment_path(ledger_item), data: { repayment_selection_target: "form", action: "turbo:submit-end->transaction-selection#refresh", turbo_frame: "_top", turbo_confirm_danger: true } do %>
         <div data-repayment-selection-target="ids"></div>
-        <%= submit_tag "Select expenses", class: "btn w-full", disabled: true, data: { repayment_selection_target: "submit", disable_with: false } %>
+        <%= submit_tag "Select expenses", class: "btn w-full", disabled: true, data: { repayment_selection_target: "submit", disable: true, disable_with: false } %>
       <% end %>
     </footer>
   <% end %>

@@ -1,0 +1,24 @@
+<%# locals: (disbursement:, class_name:) %>
+
+<% failed_split = disbursement.repayment_split_of_id && (disbursement.rejected? || disbursement.errored?) %>
+<% if !failed_split || auditor_signed_in? %>
+  <section class="<%= class_name %>">
+    <% admin_tool "w-fit" do %>
+      <%= button_to "Process", disbursement_process_admin_path(disbursement), class: "btn", method: :get, data: { turbo_frame: "_top" } %>
+    <% end %>
+
+    <% if disbursement.scheduled? %>
+      <% admin_tool "w-fit" do %>
+        <%= button_to "Cancel transfer", disbursement_cancel_path(disbursement), class: "btn bg-error" %>
+      <% end %>
+    <% end %>
+
+    <% if disbursement.reviewing? && disbursement.repayment_split_of_id %>
+      <p class="my0 italic">
+        Part of a repayment split awaiting HCB staff review. Neither organization's balance changes.
+      </p>
+    <% elsif !failed_split %>
+      <p class="my0 italic">HCB transfers are immediately reflected in your account balance.</p>
+    <% end %>
+  </section>
+<% end %>

@@ -1,6 +1,6 @@
 <%= turbo_frame_tag "repayment_candidates" do %>
   <% if @candidates.any? %>
-    <p class="muted text-sm mt-0 mb-2"><%= page_entries_info @candidates, entry_name: "transaction" %></p>
+    <p class="muted text-sm mt-0 mb-2"><%= page_entries_info @candidates, entry_name: (@splittable ? "expense" : "transaction") %></p>
     <div class="table-container">
       <table>
         <thead>

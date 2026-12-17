@@ -6,6 +6,12 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   include SessionSupport
   render_views
 
+  it_behaves_like "a repayment split transaction" do
+    def show_transaction(item)
+      get :show, params: { id: item.hashid }
+    end
+  end
+
   let(:event) { create(:event) }
   let(:ledger) { event.ledger }
   let(:item) { create(:ledger_item) }
