@@ -18,11 +18,12 @@ class OrganizerPositionPolicy < ApplicationPolicy
 
   # A team member's card or row: their email and the actions block.
   alias_rule :view_email?, :view_actions?, to: :auditor_or_reader?
-  # A person's own information, so not auditor_or_reader?.
+  # A person's own information, so its own rule.
   def view_phone? = staff?(:read)
-  # A person's own information, so not auditor_or_reader?.
+  # A person's own information, so its own rule.
   def view_last_active? = staff?(:read)
-  def manage_contract? = staff?(:write)
+  # Their contract controls: the signed contract, or send, void and resend.
+  alias_rule :manage_contract?, to: :admin?
 
   private
 

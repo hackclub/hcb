@@ -40,6 +40,8 @@ class EventPolicy < ApplicationPolicy
   def team? = is_public || auditor_or_reader?
   # The team page: the mailto link to every member, and searching members by email.
   alias_rule :view_member_emails?, :search_by_email?, to: :auditor_or_reader?
+  # The org's contact email, often a person's address. A person's own
+  # information, so its own rule.
   def view_contact_email? = staff?(:read)
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
   def feed? = announcement_overview?

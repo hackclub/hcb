@@ -15,7 +15,8 @@ class OrganizerPositionInvitePolicy < ApplicationPolicy
   # A pending invite on the team page: the invitee's email and the resend
   # and cancel buttons.
   alias_rule :view_email?, :view_actions?, to: :auditor_or_reader?
-  def manage_contract? = staff?(:write)
+  # Its contract controls: void, resend and sign as HCB.
+  alias_rule :manage_contract?, to: :admin?
 
   # Attributes an invite form may set. Asked about the OrganizerPositionInvite class.
   def permitted_attributes
