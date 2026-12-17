@@ -11,7 +11,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   layout :opdr_layout
 
   def index
-    authorize OrganizerPositionDeletionRequest
+    authorize! OrganizerPositionDeletionRequest
     @opdrs = OrganizerPositionDeletionRequest
              .order(Arel.sql("closed_at IS NULL DESC")) # Place open requests at the top
              .order(created_at: :desc)
@@ -20,7 +20,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   end
 
   def show
-    authorize @opdr
+    authorize! @opdr
 
     @commentable = @opdr
     @comments = @commentable.comments
@@ -29,7 +29,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   def new
     if params[:event_id].nil?
       @op = OrganizerPosition.find(params[:organizer_position_id])
-      authorize @op.organizer_position_deletion_requests.build
+      authorize! @op.organizer_position_deletion_requests.build
       return redirect_to new_event_organizer_position_remove_path(event_id: @op.event.slug, organizer_position_id: @op.user.slug)
     else
       set_event
@@ -44,7 +44,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
 
     @event = @op.event
     @opdr = OrganizerPositionDeletionRequest.new(organizer_position: @op)
-    authorize @opdr
+    authorize! @opdr
 
     @target = @op.user
   end
@@ -57,7 +57,7 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
     @target = @op.user
     @event = @op.event
 
-    authorize @opdr
+    authorize! @opdr
 
     if @opdr.save
       flash[:success] = "Removal request submitted. We’ll be in touch shortly."
@@ -68,28 +68,28 @@ class OrganizerPositionDeletionRequestsController < ApplicationController
   end
 
   def close
-    authorize OrganizerPositionDeletionRequest
+    authorize! OrganizerPositionDeletionRequest
     @opdr.close current_user
     flash[:success] = "Removal request closed."
     redirect_to organizer_position_deletion_requests_path
   end
 
   def open
-    authorize OrganizerPositionDeletionRequest
+    authorize! OrganizerPositionDeletionRequest
     @opdr.open
     flash[:success] = "Removal request re-opened."
     redirect_to @opdr
   end
 
   def assign
-    authorize @opdr
+    authorize! @opdr
     @opdr.update!(assignee: current_user)
     flash[:success] = "OPDR assigned to you."
     redirect_to @opdr
   end
 
   def unassign
-    authorize @opdr
+    authorize! @opdr
     @opdr.update!(assignee: nil)
     flash[:success] = "OPDR unassigned."
     redirect_to @opdr

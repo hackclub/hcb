@@ -154,7 +154,7 @@
                   turbo_confirm_danger: true,
                 },
                 'aria-label': "Cancel",
-                disabled: !policy(invite_request).deny? %>
+                disabled: !allowed_to?(:deny?, invite_request) %>
             </span>
           </li>
         <% end %>

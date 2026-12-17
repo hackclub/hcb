@@ -4,7 +4,7 @@
 
 <h1 class="heading">
   <%= @sponsor.name %>
-  <% if policy(@sponsor).edit? %>
+  <% if allowed_to?(:edit?, @sponsor) %>
     <%= link_to edit_sponsor_path(@sponsor), class: "btn btn--icon bg-info" do %>
       <%= inline_icon "edit" %>
       Edit
@@ -39,7 +39,7 @@
 
 <h2 class="heading">
   Invoices
-  <% if InvoicePolicy.new(current_user, @event).create? %>
+  <% if Authz.for(current_user).allowed_to?(:create?, @event, with: InvoicePolicy) %>
     <%= link_to new_event_invoice_path(@event), class: "btn btn--icon bg-success" do %>
       <%= inline_icon "send" %>
       Send an invoice

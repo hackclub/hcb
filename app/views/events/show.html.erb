@@ -50,7 +50,7 @@
       <% end %>
       <%= render "reimbursement/reports/create_form", modal_id: "create_reimbursement" %>
 
-      <% if policy(@event.check_deposits.build).create? %>
+      <% if allowed_to?(:create?, @event.check_deposits.build) %>
         <%= link_to event_check_deposits_path(@event), class: "list-badge quick-action", data: { modal: "deposit_check" }  do %>
           <%= inline_icon "cheque", size: 20 %>
           Deposit a check
@@ -60,7 +60,7 @@
         <% end %>
       <% end %>
 
-      <% if policy(@event).account_number? %>
+      <% if allowed_to?(:account_number?, @event) %>
         <%= link_to account_number_event_path(@event), class: "list-badge quick-action", data: { modal: "account_number" } do %>
           <%= inline_icon "hashtag", size: 20 %>
           Account numbers
@@ -68,7 +68,7 @@
         <%= render "events/account_number_modal" %>
       <% end %>
 
-      <% if InvoicePolicy.new(current_user, @event).create? %>
+      <% if Authz.for(current_user).allowed_to?(:create?, @event, with: InvoicePolicy) %>
         <%= link_to new_event_invoice_path(@event), class: "list-badge quick-action", data: { modal: "new_invoice" } do %>
           <%= inline_icon "briefcase", size: 20 %>
           Send an invoice
@@ -78,7 +78,7 @@
     </div>
   <% end %>
 
-  <% if policy(@event).request_call? %>
+  <% if allowed_to?(:request_call?, @event) %>
     <%= render "events/request_call_modal", auto_open: @requesting_call if @requesting_call %>
 
     <% unless @event.config.hide_onboarding_message %>

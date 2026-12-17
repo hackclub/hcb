@@ -11,14 +11,10 @@ module McpService
       @token = token
     end
 
-    # The same Pundit user the v4 API authorizes with. MCP tokens never carry
-    # the admin scopes, so admins act as regular users here.
-    def pundit_user
-      @pundit_user ||= ApiAdminContext.new(user, token)
-    end
-
-    def authorize!(record, query, policy_class: nil)
-      Pundit.authorize(pundit_user, record, query, policy_class:)
+    # The same user and token access the v4 API authorizes with. MCP tokens
+    # never carry the admin scopes, so admins act as regular users here.
+    def authorize!(record, query, with: nil)
+      Authz.for(user, api: Authz::ApiAccess.new(token:, resource: nil)).authorize!(record, to: query, with:)
     end
 
   end

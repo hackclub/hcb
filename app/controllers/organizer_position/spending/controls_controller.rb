@@ -8,7 +8,7 @@ class OrganizerPosition
       def index
         @provisional_control = OrganizerPosition::Spending::Control.new(organizer_position: @organizer_position)
 
-        authorize @provisional_control
+        authorize! @provisional_control
 
         @active_control = @organizer_position.active_spending_control
         @inactive_control_count = @organizer_position.spending_controls.where(active: false).count
@@ -23,7 +23,7 @@ class OrganizerPosition
 
         @control = @organizer_position.spending_controls.new(attributes)
 
-        authorize @control
+        authorize! @control
 
         if @control.save
           flash[:success] = "Spending control successfully created!"
@@ -34,7 +34,7 @@ class OrganizerPosition
       end
 
       def destroy
-        authorize @organizer_position.active_spending_control
+        authorize! @organizer_position.active_spending_control
 
         if active_control = @organizer_position.active_spending_control
           active_control.deactivate
