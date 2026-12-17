@@ -125,8 +125,8 @@ module Api
 
         ledger = item.primary_ledger
         @visible_ledgers ||= {}
-        ledger_visible = ledger && @visible_ledgers.fetch(ledger.id) { @visible_ledgers[ledger.id] = policy(ledger).show? }
-        ledger_visible || policy(item).show?
+        ledger_visible = ledger && @visible_ledgers.fetch(ledger.id) { @visible_ledgers[ledger.id] = allowed_to?(:show?, ledger) }
+        ledger_visible || allowed_to?(:show?, item)
       end
 
       # Transactions this one paid back. A transfer marked as a repayment after
