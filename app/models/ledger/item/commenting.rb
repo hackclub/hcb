@@ -25,11 +25,15 @@ class Ledger
         is_disbursement? ? linked_object.disbursement : linked_object.try(:payment)
       end
 
+      def comment_counterpart
+        hcb_code
+      end
+
       def comment_recipients_for(comment)
         event = comment_event
 
-        users = comments.map(&:user)
-        users += comments.flat_map(&:mentioned_users)
+        users = unshared_comments.map(&:user)
+        users += unshared_comments.flat_map(&:mentioned_users)
         users += event.users.reject(&:my_threads?) if event
         users << author if author
 
@@ -48,8 +52,8 @@ class Ledger
       def comment_mentionable(current_user: nil)
         event = comment_event
 
-        users = comments.includes(:user).map(&:user)
-        users += comments.flat_map(&:mentioned_users)
+        users = unshared_comments.includes(:user).map(&:user)
+        users += unshared_comments.flat_map(&:mentioned_users)
         if event
           users += event.users if !current_user || Authz.for(current_user).allowed_to?(:team?, event)
           users << event.point_of_contact
