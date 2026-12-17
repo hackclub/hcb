@@ -73,17 +73,17 @@ class AchTransfersController < ApplicationController
   end
 
   def edit
-    authorize @ach_transfer
+    authorize! @ach_transfer
   end
 
   def update
-    authorize @ach_transfer
+    authorize! @ach_transfer
     return unless enforce_sudo_mode
 
     updated = false
 
     @ach_transfer.with_row_lock do
-      authorize @ach_transfer
+      authorize! @ach_transfer
 
       updated = @ach_transfer.update(ach_transfer_update_params) && sync_payment_recipient
       raise ActiveRecord::Rollback unless updated

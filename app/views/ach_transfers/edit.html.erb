@@ -7,7 +7,7 @@
 <hr class="mt1 mb1">
 
 <%# Asked before anything reads the bank details, which the error messages below can. %>
-<% show_bank_details = policy(@ach_transfer).view_account_routing_numbers? %>
+<% show_bank_details = allowed_to?(:view_account_routing_numbers?, @ach_transfer) %>
 
 <%= form_with(model: @ach_transfer, local: true) do |form| %>
   <%= form_errors(@ach_transfer, "ACH transfer", "We couldn't update this") %>
