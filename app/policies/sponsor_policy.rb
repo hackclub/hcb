@@ -1,35 +1,18 @@
 # frozen_string_literal: true
 
 class SponsorPolicy < ApplicationPolicy
-  def index?
-    auditor_or_reader?
-  end
+  # The record is the Sponsor class here, so there's no event to check a role against.
+  def index? = staff?(:read)
 
   # sponsors can never be seen in transparency mode
-  def show?
-    auditor_or_reader?
-  end
+  def show? = staff?(:read) || reader?
+  def new? = admin_or_member?
+  def create? = admin_or_member?
+  def edit? = admin_or_member?
+  def update? = admin_or_member?
+  def destroy? = admin_or_member?
 
-  def new?
-    admin_or_member?
-  end
-
-  def create?
-    admin_or_member?
-  end
-
-  def edit?
-    admin_or_member?
-  end
-
-  def update?
-    admin_or_member?
-  end
-
-  def destroy?
-    admin_or_member?
-  end
-
+  # Attributes a sponsor form may set. Asked about the Sponsor class.
   def permitted_attributes
     attrs = [
       :name,
@@ -43,19 +26,14 @@ class SponsorPolicy < ApplicationPolicy
       :id
     ]
 
-    attrs << :event_id if user&.admin?
+    attrs << :event_id if staff?(:write)
 
     attrs
   end
 
   private
 
-  def auditor_or_reader?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record&.event, :reader)
-  end
-
-  def admin_or_member?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record&.event, :member)
-  end
+  def admin_or_member? = staff?(:write) || member?
+  def membership_event = record&.event
 
 end

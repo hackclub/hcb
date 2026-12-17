@@ -25,6 +25,7 @@ export default class extends Controller {
     'chooseLabel',
     'changeLabel',
     'repaidError',
+    'fee',
   ]
   static values = { transactions: Array }
   static outlets = ['repayment-picker']
@@ -50,11 +51,19 @@ export default class extends Controller {
 
   select() {
     // Disabling the inactive panels keeps their fields out of validation and
-    // out of the submitted params, since both panels have a name and amount.
+    // out of the submitted params, since the panels share field names.
     for (const panel of this.panelTargets) {
       const active = panel.dataset.type === (this.type || '')
       panel.hidden = !active
       panel.disabled = !active
+    }
+
+    // Repayments never charge a fee, so admins don't get the option.
+    if (this.hasFeeTarget) {
+      const repayment = this.type === 'repayment'
+      this.feeTarget.hidden = repayment
+      for (const input of this.feeTarget.querySelectorAll('input'))
+        input.disabled = repayment
     }
   }
 

@@ -3,7 +3,7 @@ import fuzzysort from 'fuzzysort'
 
 class Receipt {
   constructor(el) {
-    this.filename = el.querySelector('strong').innerText.trim()
+    this.filename = el.dataset.receiptFilename ?? ''
     this.id = el.getAttribute('data-receipt-id')
     this.content = el.getAttribute('data-textual-content')
   }
@@ -20,6 +20,8 @@ export default class extends Controller {
     const receipt = e.currentTarget
     const selected = receipt.classList.toggle('receipt--selected')
     const receiptId = receipt.getAttribute('data-receipt-id')
+
+    receipt.setAttribute('aria-pressed', String(selected))
 
     // The hidden input carrying this receipt's id is submitted only while the
     // receipt is selected.
