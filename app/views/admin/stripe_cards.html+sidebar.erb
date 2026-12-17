@@ -1,0 +1,44 @@
+<% title "Stripe cards" %>
+
+<%= form_with local: true, class: "card filter-form", url: stripe_cards_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Cardholder</th>
+      <th>Last 4</th>
+      <th>Created</th>
+      <th>Card name</th>
+      <th>Status</th>
+      <th>Type</th>
+      <th><%# view link %></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @cards.each do |card| %>
+      <tr>
+        <td class="muted"><%= card.id %></td>
+        <td><%= link_to card.user.name, edit_user_path(card.user) %> (<%= card.user.email %>)</td>
+        <td><%= card.last4 %></td>
+        <td><%= card.created_at %></td>
+        <td><%= card.name %></td>
+        <td><%= admin_status_badge(card.status_text, card.status_badge_type) %></td>
+        <td><%= card.physical? ? "💳 Physical" : "🔢 Virtual" %></td>
+        <td><%= admin_view_icon card, data: admin_popover_data_for(card) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @cards, entry_name: "cards" %>
+
+</div>

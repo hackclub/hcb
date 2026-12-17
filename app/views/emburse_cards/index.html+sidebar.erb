@@ -1,0 +1,26 @@
+<% title "Emburse cards" %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>User</th>
+      <th>Organization</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @emburse_cards.each do |card| %>
+      <tr>
+        <td><%= user_mention card.user %></td>
+        <td><%= card.event.name %></td>
+        <td><%= link_to "Show", card %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @emburse_cards, entry_name: "emburse cards" %>
+</div>

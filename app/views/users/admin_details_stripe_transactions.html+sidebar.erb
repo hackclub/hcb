@@ -1,0 +1,10 @@
+<%= turbo_frame_tag :admin_details_stripe_transactions do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Stripe transactions</h3>
+    <% if @stripe_transactions.any? %>
+      <%= render "ledgers/ledger", items: @stripe_transactions, show_author: false %>
+    <% else %>
+      <p class="admin-detail-empty">No stripe transactions</p>
+    <% end %>
+  </section>
+<% end %>
