@@ -32,12 +32,18 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "ReceiptPolicy#attach_csv?"                   => [->(_event) { auditor_signed_in? }, ->(_event, user) { ReceiptPolicy.new(Receipt, user:).apply(:attach_csv?) }],
     "UserPolicy#view_admin_menu?"                 => [->(_event) { auditor_signed_in? }, ->(_event, user) { UserPolicy.new(FactoryBot.create(:user), user:).apply(:view_admin_menu?) }],
     "UserPolicy#view_anyones_wrapped?"            => [->(_event) { auditor_signed_in? }, ->(_event, user) { UserPolicy.new(User, user:).apply(:view_anyones_wrapped?) }],
+    "SponsorPolicy#choose_organization?"          => [->(_event) { auditor_signed_in? }, ->(_event, user) { SponsorPolicy.new(Sponsor, user:).apply(:choose_organization?) }],
     "StaffPolicy#view_admin_sidebar?"             => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_sidebar?) }],
     "StaffPolicy#view_admin_pins?"                => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_pins?) }],
     "StaffPolicy#view_home_admin_tools?"          => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_home_admin_tools?) }],
     "StaffPolicy#use_admin_commands?"             => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:use_admin_commands?) }],
     "StaffPolicy#view_everyones_activity?"        => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_everyones_activity?) }],
     "StaffPolicy#view_record_ids?"                => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_record_ids?) }],
+    "StaffPolicy#open_admin_pages?"               => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:open_admin_pages?) }],
+    "StaffPolicy#look_up_organizations_by_id?"    => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:look_up_organizations_by_id?) }],
+    "StaffPolicy#use_mini_profiler?"              => [->(_event) { current_user&.auditor? || false }, ->(_event, user) { Authz.for(user).allowed_to?(:use_mini_profiler?, :staff) }],
+    "StaffPolicy#view_page_load_stats?"           => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_page_load_stats?) }],
+    "StaffPolicy#audit_console_sessions?"         => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:audit_console_sessions?) }],
   }.merge(
     %i[view_org_nav? link_transactions? view_unpin_button? view_announcement_drafts? view_followers? view_get_started_guides?
        view_scoped_tags? view_private_sub_organizations? view_team_ledger?].to_h do |rule_name|

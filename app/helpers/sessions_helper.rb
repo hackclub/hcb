@@ -215,7 +215,7 @@ module SessionsHelper
   end
 
   def signed_in_admin
-    unless auditor_signed_in?
+    unless allowed_to?(:open_admin_pages?, :staff)
       redirect_to auth_users_path(require_reload: true), flash: { error: "You’ll need to sign in as an admin." }
     end
   end

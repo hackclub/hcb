@@ -9,7 +9,7 @@
   <% end %>
   <%# Only for users who don't get the picker above; otherwise both submit an
       `event_id` and this one, coming last, would win. %>
-  <%= form.hidden_field :event_id, value: params[:event_id] unless current_user&.auditor? %>
+  <%= form.hidden_field :event_id, value: params[:event_id] unless allowed_to?(:choose_organization?, Sponsor) %>
 
   <div class="field">
     <%= form.label :name, "Name" %>
