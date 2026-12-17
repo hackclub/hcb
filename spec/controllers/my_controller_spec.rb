@@ -63,6 +63,17 @@ RSpec.describe MyController do
         ivar(:stripe_cards).to_a
       end
 
+      it "starts the order card form's organization picker on the user's first organization" do
+        create(:organizer_position, user:, event: aardvark, sort_index: 1)
+        create(:organizer_position, user:, event: zebra, sort_index: 0)
+
+        get :cards
+
+        combobox = response.parsed_body.at_css(".combobox:has(#stripe_card_event_id)")
+        expect(combobox["data-combobox-selected-value"]).to eq(zebra.id.to_s)
+        expect(response.parsed_body.at_css("label[for='stripe_card_event_id']")).to be_present
+      end
+
       it "lists the user's cards grouped by organization, sorted by name" do
         zebra_card = create_card(name: "Zebra card")
         aardvark_card = create_card(event: aardvark)

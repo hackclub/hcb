@@ -10,7 +10,12 @@
   <% else %>
     <fieldset>
       <legend class="heading h2 pt2 pb2">Which organization?</legend>
-      <%= form.select :event_id, current_user.events.not_demo_mode.where.not(id: current_user.reader_events).pluck(:name, :id) %>
+      <%= form.label :event_id, "Organization", class: "sr-only" %>
+      <%# Starts on the user's first organization, as the <select> this replaced did. %>
+      <%= combobox_tag form.field_name(:event_id), event_search_stripe_cards_path,
+                       id: form.field_id(:event_id),
+                       placeholder: "Search organizations…",
+                       selected: current_user.card_issuing_events.first %>
     </fieldset>
   <% end %>
   <fieldset>
