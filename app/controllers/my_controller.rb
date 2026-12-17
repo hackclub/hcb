@@ -41,6 +41,7 @@ class MyController < ApplicationController
 
   def tasks
     @tasks = current_user.tasks
+    @incomplete_tasks = @tasks.incomplete.includes(:taskable)
     respond_to do |format|
       format.html
       format.json { render json: { count: @tasks.count } }

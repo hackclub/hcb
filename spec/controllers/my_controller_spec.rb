@@ -594,6 +594,23 @@ RSpec.describe MyController do
     end
   end
 
+  describe "GET #tasks" do
+    render_views
+
+    it "lists the user's incomplete tasks with their transaction memo and link" do
+      user = sign_in_verified
+      hcb_code = create(:canonical_pending_transaction).local_hcb_code
+      Task::Receiptable::Upload.create!(taskable: hcb_code, assignee: user)
+      Task::Receiptable::Upload.create!(taskable: hcb_code, assignee: user, complete: true)
+
+      get :tasks
+
+      expect(response).to have_http_status(:ok)
+      incomplete = response.parsed_body.css("a[href$='#{hcb_code_path(hcb_code)}']:has(input[type=checkbox]:not([checked]))")
+      expect(incomplete.map { |link| link.at_css(".bold").text }).to eq(["Upload receipt for #{hcb_code.memo}"])
+    end
+  end
+
   describe "GET #pay" do
     it "renders even when the user has not received any payments" do
       sign_in_verified
