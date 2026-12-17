@@ -51,7 +51,7 @@
           </div>
         <% end %>
 
-        <% if admin_signed_in? %>
+        <% if allowed_to?(:impersonate?, @user) %>
           <p>
             <%= link_to "Impersonate", impersonate_user_path(@user.id), data: { turbo_confirm: "Are you sure?", turbo_method: :post, turbo_frame: "_top" } unless current_session&.impersonated? %>
           </p>

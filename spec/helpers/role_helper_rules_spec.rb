@@ -32,6 +32,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   # (applications) when signed out, and both are only reached signed in.
   {
     "UserPolicy#change_admin_settings?"                      => [->(_event) { admin_signed_in? }, ->(_event, user) { UserPolicy.new(create(:user), user:).apply(:change_admin_settings?) }],
+    "UserPolicy#impersonate?"                                => [->(_event) { admin_signed_in? }, ->(_event, user) { UserPolicy.new(create(:user), user:).apply(:impersonate?) }],
     "UserPolicy#skip_phone_change_limit?"                    => [->(_event) { admin_signed_in? }, ->(_event, user) { UserPolicy.new(create(:user), user:).apply(:skip_phone_change_limit?) }],
     "UserPolicy#suppress_card_locking?"                      => [->(_event) { admin_signed_in? }, ->(_event, user) { UserPolicy.new(create(:user), user:).apply(:suppress_card_locking?) }],
     "DocumentPolicy#show?"                                   => [->(_event) { auditor_signed_in? }, ->(event, user) { DocumentPolicy.new(Document.new(event:), user:).apply(:show?) }],
