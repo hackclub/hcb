@@ -14,7 +14,7 @@ module Api
           authorize! @event, to: :index_in_v4?
           @invitations = @event.organizer_position_invites.pending.order(:id)
         else
-          skip_authorization
+          skip_verify_authorized!
           @invitations = current_user.organizer_position_invites.pending.order(:id)
         end
 
@@ -39,7 +39,7 @@ module Api
       end
 
       def accept
-        authorize @invitation
+        authorize! @invitation
 
         unless @invitation.accept(show_onboarding: false)
           raise ActiveRecord::RecordInvalid.new(@invitation)
@@ -49,7 +49,7 @@ module Api
       end
 
       def reject
-        authorize @invitation
+        authorize! @invitation
 
         unless @invitation.reject
           raise ActiveRecord::RecordInvalid.new(@invitation)
