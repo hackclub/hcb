@@ -3,16 +3,18 @@
 <%# Rendered after the transaction menu, which opens it. %>
 <% repaid = ledger_item.amount_cents.negative? %>
 <% event = ledger_item.primary_ledger.event %>
-<%= modal repaid ? "Which transaction repaid this?" : "Which expense did this repay?", id: "mark_repayment_#{ledger_item.hashid}", size: :wide do %>
+<% splittable = !repaid && Repayment.splittable?(ledger_item, current_user) %>
+<%= modal repaid ? "Which transaction repaid this?" : (splittable ? "Which expenses did this repay?" : "Which expense did this repay?"), id: "mark_repayment_#{ledger_item.hashid}", size: :wide, data: (splittable ? { controller: "repayment-selection transaction-selection", transaction_selection_transactions_value: [], repayment_selection_amount: ledger_item.amount_cents.abs } : {}) do %>
   <p class="muted mt-0">
     <% if repaid %>
       Pick the money that came in to pay this expense back. Only settled transactions of up to <%= render_money(ledger_item.unrepaid_cents) %>, what's left to repay, are shown.
     <% else %>
-      Pick the <%= event.name %> expense this money paid back. Only settled expenses with at least <%= ledger_item.amount.abs.format %> left to repay are shown.
+      <% if splittable %>Pick one or more settled <%= event.name %> expenses this <%= ledger_item.amount.abs.format %> transfer paid back. One expense needs at least <%= ledger_item.amount.abs.format %> left to repay. Several must add up to exactly <%= ledger_item.amount.abs.format %> left to repay; HCB will reverse this transfer and request one repayment transfer for each.<% else %>Pick the <%= event.name %> expense this money paid back. Only settled expenses with at least <%= ledger_item.amount.abs.format %> left to repay are shown.<% end %>
     <% end %>
   </p>
 
   <%= turbo_frame_tag "repayment_candidates", src: candidates_ledger_item_repayment_path(ledger_item), loading: :lazy do %>
     <%= render "application/loading_container", klass: "py-8" %>
   <% end %>
+  <% if splittable %><%= render "ledger/repayments/selection" %><%= form_with url: ledger_item_repayment_path(ledger_item), method: :post, data: { repayment_selection_target: "form", turbo_frame: "_top" } do %><div class="flex justify-end mt-4"><%= submit_tag "Select expenses", class: "btn", disabled: true, data: { repayment_selection_target: "submit" } %></div><% end %><% end %>
 <% end %>

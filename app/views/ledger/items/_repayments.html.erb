@@ -7,6 +7,21 @@
 <%# A transfer marked as a repayment after the fact shows what it repays on both of its sides. %>
 <% repaying_item = disbursement ? disbursement.incoming_disbursement.ledger_item : ledger_item %>
 <% repays = [disbursement&.repaid_ledger_item, repaying_item&.repaying_repayment&.repaid_ledger_item].compact %>
+<% split_original = disbursement&.repayment_split_of %>
+<% split_group = disbursement&.review_group&.to_a || [] %>
+<% split_reversal = split_group.find { |d| d.transfer_type_transfer? } %>
+<% split_repayments = split_group.reject { |d| d.transfer_type_transfer? } %>
+
+<% if split_original && split_reversal %>
+  <% if disbursement.transfer_type_transfer? %>
+    <p><strong>Reverses</strong> <span><%= split_original.name %> (split into <%= split_repayments.size %> repayments: <%= split_repayments.map(&:name).join(", ") %>)</span></p>
+  <% else %>
+    <p><strong>Replaces</strong> <span><%= split_original.name %> (part of <%= split_repayments.size %> repayments, reversed by <%= split_reversal.name %>)</span></p>
+  <% end %>
+<% elsif disbursement&.repayment_split? && split_group.any? %>
+  <% names = split_repayments.map(&:name).join(", ") %>
+  <p><strong>Replaced by</strong> <span><%= split_repayments.size %> repayments (<%= names %>), reversed by <%= split_reversal&.name %></span></p>
+<% end %>
 
 <% { "Repaid by" => repaid_by, "Repays" => repays }.each do |label, linked| %>
   <% next if linked.empty? %>

@@ -9,11 +9,11 @@
             <th class="hidden sm:table-cell">Date</th>
             <th>Memo</th>
             <th class="text-right">Amount</th>
-            <th><span class="sr-only">Choose</span></th>
+            <th><span class="sr-only"><%= @splittable ? "Select" : "Choose" %></span></th>
           </tr>
         </thead>
         <tbody>
-          <%= render partial: "ledger/repayments/candidate", collection: @candidates, locals: { ledger_item: @item } %>
+          <%= render partial: "ledger/repayments/candidate", collection: @candidates, locals: { ledger_item: @item, splittable: @splittable, unrepaid_cents: @unrepaid_cents } %>
         </tbody>
       </table>
     </div>
@@ -21,6 +21,6 @@
     <%= paginate @candidates, per_page_menu: false %>
   <% else %>
     <%# Rendered for any transaction the user can open the picker on, including ones they can't link, so it says nothing about @item. %>
-    <%= blankslate "No transactions left to match" %>
+    <%= blankslate(@splittable ? "No matching expenses" : "No transactions left to match") %>
   <% end %>
 <% end %>

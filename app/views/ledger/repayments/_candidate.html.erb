@@ -1,4 +1,4 @@
-<%# locals: (candidate:, ledger_item:) %>
+<%# locals: (candidate:, ledger_item:, splittable: false, unrepaid_cents: {}) %>
 
 <% date = candidate.datetime.strftime("%b %-d, %Y") %>
 <% expense = ledger_item.amount_cents.negative? ? ledger_item : candidate %>
@@ -17,6 +17,9 @@
 
 <%# The ledger's own row, so the picker reads like the ledger it was opened from; the block adds the Choose column. Rows here are picked, not worked on, so none takes dropped receipts. %>
 <%= render layout: "ledger/item", locals: { item: candidate, show_author: false, receipt_drop: false } do %>
+  <% if splittable %>
+    <td><input type="checkbox" name="other_ledger_item_ids[]" value="<%= candidate.hashid %>" data-transaction-selection-target="checkbox" data-action="change->transaction-selection#toggle change->repayment-selection#changed" data-transaction-selection-id-param="<%= candidate.hashid %>" data-transaction-selection-memo-param="<%= candidate.memo %>" data-transaction-selection-date-param="<%= date %>" data-transaction-selection-amount-param="<%= format('%.2f', unrepaid_cents.fetch(candidate.id) / 100.0) %>" aria-label="Select <%= candidate.memo %>, <%= render_money(unrepaid_cents.fetch(candidate.id)) %> left to repay on <%= date %>"></td>
+  <% else %>
   <td class="text-right">
     <%= button_to "Choose",
                   ledger_item_repayment_path(ledger_item),
@@ -24,5 +27,5 @@
                   class: "btn btn-small",
                   aria: { label: "Choose #{candidate.memo}, #{candidate.amount.abs.format} on #{date}" },
                   form: { data: { turbo_frame: "_top", turbo_confirm: confirm, turbo_confirm_danger: true } } %>
-  </td>
+  </td><% end %>
 <% end %>
