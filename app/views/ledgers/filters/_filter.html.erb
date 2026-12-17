@@ -31,7 +31,7 @@
     </div>
   <% end %>
 
-  <% if organizer_signed_in? && @event.tags.any? %>
+  <% if allowed_to?(:filter_by_tag?, @event) && @event.tags.any? %>
     <div
       data-controller="menu"
       data-menu-append-to-value="turbo-frame#ledger"
