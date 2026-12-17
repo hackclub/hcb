@@ -122,7 +122,9 @@ class EventsController < ApplicationController
   def team_stats
     authorize! @event
 
-    @organizers = @event.organizer_positions.joins(:user).includes(user: { profile_picture_attachment: :blob }).order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+    organizers = @event.organizer_positions.joins(:user)
+    @organizer_count = organizers.count
+    @organizers = organizers.includes(user: { profile_picture_attachment: :blob }).order(Arel.sql("CONCAT(preferred_name, full_name) ASC")).limit(10).to_a
 
     render partial: "events/home/team_stats", locals: { merchants: @merchants, categories: @categories, event: @event }
   end
