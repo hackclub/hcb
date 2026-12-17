@@ -11,6 +11,7 @@ module RepaymentService
     UserError = Mark::UserError
 
     NOT_SPLITTABLE = "This transaction can't be marked as a repayment."
+    UNREACHED = "The transfer runs out before it reaches every selected expense. Remove the ones it doesn't reach and try again."
 
     def initialize(ledger_item:, repaid_ledger_item_hashids:, created_by:)
       @ledger_item = ledger_item
@@ -32,12 +33,20 @@ module RepaymentService
         Ledger::Item.where(id: [@ledger_item.id, *ids]).order(:id).lock.load
         raise UserError, NOT_SPLITTABLE unless Repayment.splittable?(@ledger_item, @created_by)
 
-        expenses = Repayment.picker_candidates(@ledger_item, @created_by).where(id: ids).order(:id).to_a
+        # In the order picked: that's the order the transfer is applied in.
+        expenses = Repayment.picker_candidates(@ledger_item, @created_by).where(id: ids).sort_by { |expense| @hashids.index(expense.hashid) }
         unrepaid_cents = Repayment.unrepaid_cents_by_item(expenses)
         raise UserError, "#{@hashids.one? ? "The selected expense" : "One of the selected expenses"} changed or was repaid before you submitted. Refresh and try again." if expenses.size != @hashids.size || unrepaid_cents.value?(0)
 
-        remainder_cents = transfer.amount - unrepaid_cents.values.sum
-        raise UserError, "Selected expenses can't add up to more than #{Money.from_cents(transfer.amount).format}. Review your selection and try again." if remainder_cents.negative?
+        # Each expense takes what it has left to repay until the transfer runs
+        # out, so the last one it reaches may be repaid in part.
+        remainder_cents = transfer.amount
+        applied_cents = expenses.to_h do |expense|
+          cents = [unrepaid_cents[expense.id], remainder_cents].min
+          remainder_cents -= cents
+          [expense.id, cents]
+        end
+        raise UserError, UNREACHED if applied_cents.value?(0)
         # One expense with the whole transfer left to repay is linked instead (see Mark).
         raise UserError, NOT_SPLITTABLE if expenses.one? && remainder_cents.zero?
 
@@ -60,7 +69,7 @@ module RepaymentService
             destination_event_id: transfer.destination_event.id,
             # Not the expense's memo: the sender's ledger may be read by people who can't read the recipient's.
             name: "#{expenses.one? ? "Repayment" : "Repayment #{index + 1} of #{expenses.size}"}: #{transfer.name}".truncate(60),
-            amount_cents: unrepaid_cents[expense.id],
+            amount_cents: applied_cents[expense.id],
             transfer_type: "repayment",
             repaid_ledger_item_id: expense.id
           )

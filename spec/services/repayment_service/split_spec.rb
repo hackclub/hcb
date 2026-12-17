@@ -118,10 +118,26 @@ RSpec.describe RepaymentService::Split do
     expect(balances.call).to eq(before)
   end
 
-  it "won't split for expenses that add up to more than the transfer" do
-    other = create(:canonical_transaction, event:, amount_cents: -50_00)
+  it "repays the last expense the transfer reaches in part" do
+    lodging = create(:canonical_transaction, event:, amount_cents: -240_00)
 
-    expect { split(pizza, other) }.to raise_error(described_class::UserError, /more than \$100.00/)
+    _, first, second = split(pizza, lodging)
+
+    expect([first, second].map { |d| [d.repaid_ledger_item, d.amount] }).to eq([[pizza.ledger_item, 60_00], [lodging.ledger_item, 40_00]])
+    expect(lodging.ledger_item.unrepaid_cents).to eq(200_00)
+    expect(transfer.repayment_split_transfers.map(&:repayment_split_role)).not_to include(:remainder)
+  end
+
+  it "applies the transfer in the order the expenses were picked" do
+    lodging = create(:canonical_transaction, event:, amount_cents: -80_00)
+
+    _, first, second = split(lodging, pizza)
+
+    expect([first, second].map { |d| [d.repaid_ledger_item, d.amount] }).to eq([[lodging.ledger_item, 80_00], [pizza.ledger_item, 20_00]])
+  end
+
+  it "won't split for an expense the transfer runs out before reaching" do
+    expect { split(pizza, tape, create(:canonical_transaction, event:, amount_cents: -50_00)) }.to raise_error(described_class::UserError, /runs out before/)
     expect(Disbursement.where.not(repayment_split_of_id: nil)).to be_empty
   end
 

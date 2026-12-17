@@ -140,13 +140,13 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
           expect(original.repayment_split_transfers.map { |d| [d.repayment_split_role, d.amount] }).to contain_exactly([:reversal, 100_00], [:repayment, 40_00], [:remainder, 60_00])
         end
 
-        it "refuses expenses that come to more than the transfer" do
+        it "repays the last expense in part when the expenses come to more than the transfer" do
           other = create(:canonical_transaction, event:, amount_cents: -50_00).ledger_item
 
           choose(pizza, other)
 
-          expect(flash[:error]).to eq("Selected expenses can't add up to more than $100.00. Review your selection and try again.")
-          expect(original.repayment_split_transfers).to be_empty
+          expect(flash[:success]).to eq("Requested a reversing transfer and 2 repayment transfers. HCB staff will review them together.")
+          expect(original.repayment_split_transfers.map { |d| [d.repayment_split_role, d.amount] }).to contain_exactly([:reversal, 100_00], [:repayment, 60_00], [:repayment, 40_00])
         end
       end
 
