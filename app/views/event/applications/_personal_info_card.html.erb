@@ -84,10 +84,17 @@
       <%= form.text_field :address_postal_code, placeholder: "90069", required: true %>
     </div>
     <div class="field mb-0">
-      <%= form.label :address_country do %>
+      <%= form.label :address_country, for: form.field_id(:address_country) do %>
         Country <span class="text-primary">*</span>
       <% end %>
-      <%= form.country_select :address_country, { priority_countries: ["US"], priority_countries_divider: "", include_blank: "Select a country", required: true }, { class: "!min-h-[36px]", data: { action: "country-restriction#update", "country-restriction-target": "select" } } %>
+      <%= combobox_tag form.field_name(:address_country),
+                       choices: country_combobox_choices,
+                       selected: application.address_country,
+                       id: form.field_id(:address_country),
+                       placeholder: "Select a country",
+                       required: true,
+                       class: "!max-w-full",
+                       data: { action: "combobox:change->country-restriction#update", country_restriction_target: "picker" } %>
     </div>
   </div>
 
