@@ -3,9 +3,7 @@
 module McpService
   module Tools
     # For assistants that can't send a file to one of upload_receipt's URLs
-    # (claude.ai, ChatGPT) but can pass along a link to one. ChatGPT also fills
-    # in `file` with a temporary download link when the user attaches a file in
-    # the chat (https://developers.openai.com/apps-sdk/reference, "openai/fileParams").
+    # (claude.ai, ChatGPT) but can pass along a link to one.
     class UploadReceiptFromUrl < Base
       # Per user. Each download can hold a web thread for up to ReceiptDownload::DEADLINE seconds.
       DOWNLOADS_PER_MINUTE = 10
@@ -23,7 +21,8 @@ module McpService
       input_schema(
         properties: {
           file_url: { type: "string", description: "An http or https link to the file, up to #{Receipt::MAX_FILE_SIZE / 1.megabyte} MB. Give this or file." },
-          # OpenAI's file object: all four properties declared, only download_url and file_id required.
+          # ChatGPT fills this in for an attachment (https://developers.openai.com/apps-sdk/reference, "openai/fileParams"):
+          # all four properties declared, only download_url and file_id required.
           file: {
             type: "object",
             description: "A file the user attached in the chat. Give this or file_url.",
@@ -47,7 +46,7 @@ module McpService
         private
 
         def perform(context, file_url: nil, file: nil, transaction_id: nil)
-          file_url = file[:download_url] if file_url.blank? && file.is_a?(Hash)
+          file_url, file_name = file.values_at(:download_url, :file_name) if file_url.blank? && file.is_a?(Hash)
           raise InvalidArgument, "Give file_url, or the file the user attached as file." if file_url.blank?
 
           hcb_code = nil
@@ -68,7 +67,7 @@ module McpService
           # file_url is filtered from the logs, so this is the record of who had HCB fetch from where.
           Rails.logger.info("MCP receipt download: user #{context.user.id}, token #{context.token.id}, host #{ReceiptDownload.parse(file_url).host}")
 
-          receipt = ReceiptDownload.open(file_url, name: (file[:file_name] if file.is_a?(Hash))) do |download|
+          receipt = ReceiptDownload.open(file_url, name: file_name) do |download|
             Receipt.create!(file: download, receiptable: item, user: context.user, upload_method: :mcp)
           end
 

@@ -556,7 +556,7 @@ RSpec.describe "MCP server", type: :request do
       expect(Receipt.count).to eq(0)
     end
 
-    it "keeps file_url out of the logs" do
+    it "keeps file_url and attached files' download links out of the logs" do
       stub_file
       logged = nil
       subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged = event.payload }
@@ -565,6 +565,11 @@ RSpec.describe "MCP server", type: :request do
 
       expect(logged[:params].to_s).not_to include("files.example.com")
       expect(logged[:params].dig("params", "arguments", "file_url")).to eq("[FILTERED]")
+
+      call_tool("upload_receipt_from_url", { file: { download_url: file_url, file_id: "file_abc123", file_name: "" } })
+
+      expect(Receipt.last.file.filename.to_s).to eq("receipt.png")
+      expect(logged[:params].to_s).not_to include("files.example.com")
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)
     end
@@ -609,20 +614,6 @@ RSpec.describe "MCP server", type: :request do
       expect(result["isError"]).to be_falsey
       expect(Receipt.sole).to have_attributes(receiptable: hcb_code.ledger_item, upload_method: "mcp")
       expect(Receipt.sole.file.blob).to have_attributes(filename: "lunch receipt.png", content_type: "image/png")
-    end
-
-    it "keeps an attached file's download link out of the logs" do
-      url = "https://files.oaiusercontent.com/file-abc123?sig=xyz"
-      stub_file(url)
-      logged = nil
-      subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged = event.payload }
-
-      call_tool("upload_receipt_from_url", { file: { download_url: url, file_id: "file_abc123" } })
-
-      expect(Receipt.count).to eq(1)
-      expect(logged[:params].to_s).not_to include("oaiusercontent")
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
     it "asks for a link or a file when given neither" do
