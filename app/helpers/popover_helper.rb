@@ -257,6 +257,19 @@ module PopoverHelper
     )
   end
 
+  # An invoice contact, from an event's contacts page. `edit: true` opens it
+  # straight to its form.
+  def sponsor_popover_data(sponsor, edit: false)
+    popover_data(
+      title: sponsor.name,
+      state_title: edit ? "Edit #{sponsor.name}" : sponsor.name,
+      src: edit ? edit_sponsor_path(sponsor, frame: true) : sponsor_path(sponsor, frame: true),
+      frame_id: dom_id(sponsor),
+      state_url: edit ? edit_sponsor_path(sponsor) : sponsor_path(sponsor),
+      external_link: sponsor_path(sponsor)
+    )
+  end
+
   def legal_entity_popover_data(legal_entity)
     popover_data(
       title: "Payment information for #{legal_entity.name.presence || legal_entity.display_name}",

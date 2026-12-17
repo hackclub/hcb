@@ -1,0 +1,6 @@
+<%# The contact's form, in its popover (see PopoverHelper#sponsor_popover_data). %>
+<%= turbo_frame_tag dom_id(@sponsor), target: "_top" do %>
+  <%= render "application/callout", type: "info", title: "Changes apply to all of this contact's invoices.", class: "!mt-0" %>
+
+  <%= render "sponsors/form", sponsor: @sponsor, frame: true %>
+<% end %>

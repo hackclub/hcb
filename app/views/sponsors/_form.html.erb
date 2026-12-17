@@ -1,4 +1,10 @@
-<%= form_with(model: sponsor, local: true) do |form| %>
+<%# locals: (sponsor:, frame: false) %>
+
+<%# In the contact's popover, the form submits within its frame (see SponsorsController#update) %>
+<% frame_id = dom_id(sponsor) if frame %>
+<%# The popover is wider than the page, so stretch these to span the two-column address rows below %>
+<% wide = "!max-w-none" if frame %>
+<%= form_with(model: sponsor, local: true, url: (sponsor_path(sponsor, frame: true) if frame), data: { turbo_frame: frame_id }.compact) do |form| %>
   <%= form_errors sponsor %>
 
   <% admin_tool do %>
@@ -14,13 +20,13 @@
   <div class="field">
     <%= form.label :name, "Name" %>
     <span class="muted mb-2 block text-sm">Use company name if applicable</span>
-    <%= form.text_field :name, placeholder: "Raviga Capital", required: true %>
+    <%= form.text_field :name, placeholder: "Raviga Capital", required: true, class: wide %>
   </div>
 
   <div class="field">
     <%= form.label :contact_email, "Contact email" %>
     <span class="muted mb-2 block text-sm">Email invoices are sent to</span>
-    <%= form.email_field :contact_email, placeholder: "peter.gregory@ravigacapital.com", required: true %>
+    <%= form.email_field :contact_email, placeholder: "peter.gregory@ravigacapital.com", required: true, class: wide %>
   </div>
 
   <%= form.label :address_line1, "Street address" %>
@@ -58,7 +64,11 @@
   <div class="actions flex items-center gap-3">
     <%= form.submit sponsor.persisted? ? "Save changes" : "Create contact" %>
     <% if sponsor.persisted? %>
-      <%= link_to "Cancel", sponsor_path(sponsor), class: "muted" %>
+      <% if frame %>
+        <%= link_to "Cancel", sponsor_path(sponsor, frame: true), class: "muted", data: { turbo_frame: frame_id } %>
+      <% else %>
+        <%= link_to "Cancel", sponsor_path(sponsor), class: "muted" %>
+      <% end %>
     <% end %>
   </div>
 <% end %>

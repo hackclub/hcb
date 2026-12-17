@@ -1,0 +1,45 @@
+<%# Loaded into the popover on an event's contacts page (see PopoverHelper#sponsor_popover_data). %>
+<% invoice_count = @invoice_counts.fetch(@sponsor.id, 0) %>
+<% invoiced_total = @invoiced_totals.fetch(@sponsor.id, 0) %>
+<% last_invoiced_at = @last_invoiced_at[@sponsor.id] %>
+
+<%= turbo_frame_tag dom_id(@sponsor), target: "_top" do %>
+  <% if @updated %>
+    <%# Saved from the popover's form: bring the row behind it and the popover's title up to date %>
+    <%= turbo_stream.replace dom_id(@sponsor, :row), partial: "sponsors/row", locals: { sponsor: @sponsor, invoice_count:, invoiced_total:, last_invoiced_at: } %>
+    <%= turbo_stream.update "shared_popover_title", @sponsor.name %>
+  <% end %>
+
+  <div class="statset">
+    <div class="stat tooltipped tooltipped--s" aria-label="Excludes voided invoices and archived unpaid invoices">
+      <span class="stat__label">Total invoiced</span>
+      <span class="stat__value"><%= render_money_amount invoiced_total %></span>
+    </div>
+    <div class="stat stat--small stat--plain">
+      <span class="stat__label">Invoices</span>
+      <span class="stat__value"><%= invoice_count %></span>
+    </div>
+    <div class="stat stat--small stat--plain">
+      <span class="stat__label">Last invoiced</span>
+      <span class="stat__value"><%= last_invoiced_at ? format_date(last_invoiced_at) : "Never" %></span>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between gap-2 mt-8 mb-4">
+    <h3 class="section-title !my-0">Details</h3>
+    <% if allowed_to?(:edit?, @sponsor) %>
+      <%= link_to edit_sponsor_path(@sponsor, frame: true), class: "btn btn-small btn--icon bg-info", data: { turbo_frame: dom_id(@sponsor) } do %>
+        <%= inline_icon "edit" %>
+        Edit
+      <% end %>
+    <% end %>
+  </div>
+  <%= render "sponsors/details", sponsor: @sponsor %>
+
+  <% admin_tool("mt-4 p-3") do %>
+    <%= link_to "Open in Stripe dashboard", @sponsor.stripe_dashboard_url, target: "_blank" %>
+  <% end %>
+
+  <h3 class="section-title">Invoices</h3>
+  <%= render "sponsors/invoices", invoices: @invoices %>
+<% end %>
