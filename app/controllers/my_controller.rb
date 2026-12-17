@@ -130,7 +130,7 @@ class MyController < ApplicationController
     end
 
     @mailbox_address = current_user.active_mailbox_address
-    @receipts = Receipt.in_receipt_bin.with_attached_file.where(user: current_user)
+    @receipts = Receipt.in_receipt_bin.with_attached_file.preload(:user, :suggested_pairings).where(user: current_user)
 
     if flash[:popover]
       @popover = flash[:popover]
