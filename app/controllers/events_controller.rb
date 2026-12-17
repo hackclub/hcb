@@ -1401,6 +1401,7 @@ class EventsController < ApplicationController
     # Cached rather than grouping the ledger's card charges every time a
     # filter menu's Merchant tab is opened.
     @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) { @event.merchants(limit: 30) }
+    expires_in 5.minutes
   end
 
   def users_filter
@@ -1409,6 +1410,7 @@ class EventsController < ApplicationController
     return head :not_found unless signed_in?
 
     set_ledger_filters
+    expires_in 5.minutes
   end
 
   def request_call
