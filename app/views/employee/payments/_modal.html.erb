@@ -35,8 +35,12 @@
       <div style="grid-template-columns: 7rem calc(100% - 7rem); word-wrap: break-word">
         <strong style="font-weight: 600;">Payout</strong>
         <span>
-          <%= link_to payment.payout_method_name, payment.payout.local_hcb_code, target: "blank" if allowed_to?(:show?, payment.payout.local_hcb_code) %>
-          <%= payment.payout_method_name unless allowed_to?(:show?, payment.payout.local_hcb_code) %>
+          <% payout_hcb_code = payment.payout.local_hcb_code %>
+          <% if allowed_to?(:show?, payout_hcb_code) %>
+            <%= link_to payment.payout_method_name, payout_hcb_code, target: "blank" %>
+          <% else %>
+            <%= payment.payout_method_name %>
+          <% end %>
         </span>
       </div>
     <% end %>
