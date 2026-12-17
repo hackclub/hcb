@@ -1,7 +1,12 @@
 # frozen_string_literal: true
 
 class ReceiptablePolicy < ApplicationPolicy
-  def upload? = staff?(:write) || present_in_events? || authorizable_allows_upload?
+  def upload?
+    return false if user.nil?
+    return true if staff?(:write)
+
+    present_in_events? || authorizable_allows_upload?
+  end
   alias_rule :link?, :mark_no_or_lost?, to: :upload?
 
   def link_modal? = upload? || staff?(:read)
@@ -21,7 +26,8 @@ class ReceiptablePolicy < ApplicationPolicy
   end
 
   def present_in_events?
-    return false if authorizable.nil?
+    return false if authorizable.nil? || user.nil?
+    return false unless OrganizerPosition.member_access.where(user:).exists?
 
     # Ledger::Item deliberately has no generic `event`/`events` method (it can be
     # mapped onto more than one ledger), so look up its event the same way

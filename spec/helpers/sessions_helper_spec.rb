@@ -31,6 +31,36 @@ RSpec.describe SessionsHelper, type: :helper do
       expect(helper.organizer_signed_in?(event, as: :member)).to be(false)
     end
 
+    # The roles checked are the signed in user's own, never just any position
+    # the organization (or its parent) happens to have.
+    it "doesn't count other people's positions", :aggregate_failures do
+      parent = create(:event)
+      event.update!(parent:)
+      create(:organizer_position, event:, role: :manager)
+      create(:organizer_position, event: parent, role: :manager)
+      sign_in_as(create(:user))
+
+      expect(helper.organizer_signed_in?(event)).to be(false)
+      expect(helper.organizer_signed_in?(event, as: :member)).to be(false)
+      expect(helper.organizer_signed_in?(event, as: :manager)).to be(false)
+      expect(helper.organizer_signed_in?(parent)).to be(false)
+    end
+
+    { reader: [true, false, false], member: [true, true, false], manager: [true, true, true] }.each do |role, expected|
+      it "gives a #{role} that role and the ones below it" do
+        sign_in_as(create(:organizer_position, event:, role:).user)
+
+        expect(%i[reader member manager].map { |as| helper.organizer_signed_in?(event, as:) }).to eq(expected)
+      end
+    end
+
+    it "is false for signed out visitors" do
+      create(:organizer_position, event:, role: :manager)
+      allow(helper).to receive_messages(signed_in?: false, current_user: nil)
+
+      expect(%i[reader member manager].map { |as| helper.organizer_signed_in?(event, as:) }).to eq([false, false, false])
+    end
+
     context "in a sub-organization" do
       let(:parent) { create(:event) }
       let(:event) { create(:event, parent:) }

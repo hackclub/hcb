@@ -263,6 +263,63 @@ RSpec.describe PopoverHelper, type: :helper do
       expect(data[:popover_src]).to eq(hcb_code.popover_path)
       expect(data[:popover_frame_id]).to eq(hcb_code.public_id)
     end
+
+    # The fallback must never hand out the ledger item's own frame or URLs:
+    # those are for people Ledger::ItemPolicy#show? lets in.
+    shared_examples "the HCB code popover" do
+      it "points every URL at the HCB code and keeps the caller's titles", :aggregate_failures do
+        hcb_code = create(:hcb_code, ledger_item: item)
+
+        data = helper.ledger_item_popover_data(item, title: "Custom title", state_title: "Custom state title")
+
+        expect(data).to include(
+          modal: "shared_popover",
+          popover_src: hcb_code.popover_path,
+          popover_frame_id: hcb_code.public_id,
+          popover_state_url: hcb_code_path(hcb_code),
+          popover_external_link: hcb_code_path(hcb_code),
+          popover_title: "Custom title",
+          popover_state_title: "Custom state title"
+        )
+        expect(data.values.map(&:to_s)).not_to include(item.popover_path, item.public_id, ledger_item_path(item))
+      end
+
+      it "opens a plain link when the item has no HCB code" do
+        expect(helper.ledger_item_popover_data(item)).to eq({ turbo: false })
+      end
+    end
+
+    context "for a signed out visitor" do
+      let(:user) { nil }
+
+      it_behaves_like "the HCB code popover"
+    end
+
+    context "for a member of another organization" do
+      before { create(:organizer_position, event: create(:event), user:, role: :manager) }
+
+      it_behaves_like "the HCB code popover"
+    end
+
+    context "for a member of a sub-organization looking at the parent's item" do
+      before { create(:organizer_position, event: create(:event, parent: event), user:, role: :manager) }
+
+      it_behaves_like "the HCB code popover"
+    end
+
+    it "opens the ledger item for a reader of the parent organization", :aggregate_failures do
+      parent = create(:event)
+      event.update!(parent:)
+      create(:organizer_position, event: parent, user:, role: :reader)
+      create(:hcb_code, ledger_item: item)
+
+      data = helper.ledger_item_popover_data(item.reload, title: "Custom title")
+
+      expect(data[:popover_frame_id]).to eq(item.public_id)
+      expect(data[:popover_src]).to eq(item.popover_path)
+      expect(data[:popover_external_link]).to eq(ledger_item_path(item))
+      expect(data[:popover_title]).to eq("Custom title")
+    end
   end
 
   describe "#ledger_audit_popover_data" do

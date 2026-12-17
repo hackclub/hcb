@@ -107,6 +107,90 @@ RSpec.describe OrganizerPosition, type: :model do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
+    context "across roles and parent organizations" do
+      let(:parent) { create(:event) }
+      let(:event) { create(:event, parent:) }
+
+      def roles_on(event, user: self.user)
+        %i[reader member manager].select { |role| described_class.role_at_least?(user, event, role) }
+      end
+
+      it "grants a position its own role and the ones below it", :aggregate_failures do
+        { reader: %i[reader], member: %i[reader member], manager: %i[reader member manager] }.each do |role, granted|
+          root = create(:event)
+          holder = create(:organizer_position, event: root, role:).user
+
+          expect(roles_on(root, user: holder)).to eq(granted), "#{role} on a root organization"
+          expect(%w[reader member manager].select { |name| described_class.role_at_least?(holder, root, name) }).to eq(granted.map(&:to_s)), "#{role}, asked by name"
+        end
+      end
+
+      it "inherits reader from any position on a parent, and everything from a parent's manager", :aggregate_failures do
+        { reader: %i[reader], member: %i[reader], manager: %i[reader member manager] }.each do |role, granted|
+          holder = create(:organizer_position, event: parent, role:).user
+
+          expect(roles_on(event, user: holder)).to eq(granted), "#{role} on the parent organization"
+        end
+      end
+
+      it "inherits through more than one level" do
+        grandchild = create(:event, parent: event)
+        create(:organizer_position, event: parent, user:, role: :manager)
+
+        expect(roles_on(grandchild)).to eq(%i[reader member manager])
+      end
+
+      it "does not flow up to a parent or across to a sibling", :aggregate_failures do
+        sibling = create(:event, parent:)
+        create(:organizer_position, event:, user:, role: :manager)
+
+        expect(roles_on(parent)).to be_empty
+        expect(roles_on(sibling)).to be_empty
+      end
+
+      it "ignores other people's positions", :aggregate_failures do
+        create(:organizer_position, event:, role: :manager)
+        create(:organizer_position, event: parent, role: :manager)
+
+        expect(roles_on(event)).to be_empty
+        expect(roles_on(parent)).to be_empty
+        expect(roles_on(event, user: nil)).to be_empty
+      end
+
+      it "grants admins everything and auditors nothing", :aggregate_failures do
+        expect(roles_on(event, user: create(:user, :make_admin))).to eq(%i[reader member manager])
+        expect(roles_on(event, user: create(:user, :make_auditor))).to be_empty
+      end
+
+      it "is false without an event or a role", :aggregate_failures do
+        create(:organizer_position, event:, user:, role: :manager)
+
+        expect(described_class.role_at_least?(user, nil, :reader)).to be(false)
+        expect(described_class.role_at_least?(user, event, nil)).to be(false)
+        expect(described_class.role_at_least?(create(:user, :make_admin), nil, :reader)).to be(false)
+      end
+
+      # Lists select a handful of columns. An organization loaded without
+      # `parent_id` must not be mistaken for a root organization.
+      it "still inherits from the parent when the organization was loaded without parent_id", :aggregate_failures do
+        create(:organizer_position, event: parent, user:, role: :manager)
+
+        [Event.select(:id).find(event.id), Event.select(:id, :name).find(event.id)].each do |partial|
+          expect(partial.has_attribute?(:parent_id)).to be(false)
+          expect(roles_on(partial)).to eq(%i[reader member manager])
+          expect(partial.ancestor_ids).to eq([event.id, parent.id])
+        end
+      end
+
+      it "treats a root organization loaded without parent_id as a root organization", :aggregate_failures do
+        create(:organizer_position, event: parent, user:, role: :member)
+        partial = Event.select(:id).find(parent.id)
+
+        expect(roles_on(partial)).to eq(%i[reader member])
+        expect(partial.ancestor_ids).to eq([parent.id])
+      end
+    end
+
     it "memoizes lookups in Current and invalidates when positions change" do
       expect(described_class.role_at_least?(user, event, :member)).to be(false)
 
