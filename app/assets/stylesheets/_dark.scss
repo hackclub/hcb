@@ -55,6 +55,7 @@ html[data-dark='true'] {
   .details > p,
   .details > div,
   .details__row,
+  .dock__section[data-nav-group-header],
   .border,
   .border-color,
   .border-top,
@@ -144,6 +145,7 @@ html[data-dark='true'] {
   .retrofees,
   .card,
   .menu__content,
+  .table-footer,
   .modal {
     --card-bg: #252429;
     background-color: $darkless;

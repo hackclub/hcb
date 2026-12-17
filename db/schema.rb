@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1080,6 +1080,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
     t.string "contact_email"
     t.boolean "cover_donation_fees", default: false
     t.datetime "created_at", null: false
+    t.string "donation_redirect_url"
     t.bigint "event_id", null: false
     t.boolean "generate_monthly_announcement", default: false, null: false
     t.boolean "hide_onboarding_message", default: false, null: false
@@ -1182,6 +1183,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
     t.text "description"
     t.string "discord_channel_id"
     t.string "discord_guild_id"
+    t.float "donation_header_image_focal_x", default: 50.0, null: false
+    t.float "donation_header_image_focal_y", default: 50.0, null: false
+    t.float "donation_header_image_zoom", default: 1.0, null: false
     t.boolean "donation_page_enabled", default: true
     t.text "donation_page_message"
     t.text "donation_reply_to_email"
@@ -1714,6 +1718,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
     t.bigint "card_grant_id"
     t.datetime "created_at", null: false
     t.bigint "event_id"
+    t.bigint "legal_entity_id"
     t.boolean "primary", null: false
     t.datetime "updated_at", null: false
     t.index ["card_grant_id"], name: "index_ledgers_on_card_grant_id"
@@ -1721,7 +1726,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
     t.index ["event_id"], name: "index_ledgers_on_event_id"
     t.index ["event_id"], name: "index_ledgers_unique_event", unique: true, where: "(event_id IS NOT NULL)"
     t.index ["id", "primary"], name: "index_ledgers_on_id_and_primary", unique: true
-    t.check_constraint "\"primary\" IS TRUE AND (event_id IS NOT NULL AND card_grant_id IS NULL OR event_id IS NULL AND card_grant_id IS NOT NULL) OR \"primary\" IS FALSE AND event_id IS NULL AND card_grant_id IS NULL", name: "ledgers_owner_rules"
+    t.index ["legal_entity_id"], name: "index_ledgers_on_legal_entity_id"
+    t.index ["legal_entity_id"], name: "index_ledgers_unique_legal_entity", unique: true, where: "(legal_entity_id IS NOT NULL)"
+    t.check_constraint "\"primary\" IS TRUE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 1 OR \"primary\" IS FALSE AND num_nonnulls(event_id, card_grant_id, legal_entity_id) = 0", name: "ledgers_owner_rules_v2"
   end
 
   create_table "legal_entities", force: :cascade do |t|
@@ -2591,28 +2598,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
     t.index ["user_id"], name: "index_reimbursement_reports_on_user_id"
   end
 
-  create_table "repayment_allocations", force: :cascade do |t|
-    t.integer "amount_cents", null: false
-    t.datetime "created_at", null: false
-    t.bigint "ledger_item_id", null: false
-    t.jsonb "previous_categories", default: {}, null: false
-    t.bigint "repayment_id", null: false
-    t.datetime "updated_at", null: false
-    t.index ["ledger_item_id"], name: "index_repayment_allocations_on_ledger_item_id"
-    t.index ["repayment_id", "ledger_item_id"], name: "index_repayment_allocations_on_repayment_id_and_ledger_item_id", unique: true
-    t.index ["repayment_id"], name: "index_repayment_allocations_on_repayment_id"
-    t.check_constraint "amount_cents > 0", name: "repayment_allocations_positive_amount"
-  end
-
   create_table "repayments", force: :cascade do |t|
+    t.integer "amount_cents", null: false
     t.datetime "created_at", null: false
     t.bigint "created_by_id"
     t.bigint "disbursement_id"
+    t.bigint "ledger_item_id", null: false
+    t.jsonb "previous_categories", default: {}, null: false
     t.bigint "repaying_ledger_item_id"
     t.datetime "updated_at", null: false
     t.index ["created_by_id"], name: "index_repayments_on_created_by_id"
     t.index ["disbursement_id"], name: "index_repayments_on_disbursement_id", unique: true
+    t.index ["ledger_item_id"], name: "index_repayments_on_ledger_item_id"
     t.index ["repaying_ledger_item_id"], name: "index_repayments_on_repaying_ledger_item_id", unique: true
+    t.check_constraint "amount_cents > 0", name: "repayments_positive_amount"
     t.check_constraint "num_nonnulls(disbursement_id, repaying_ledger_item_id) = 1", name: "repayments_disbursement_or_repaying_ledger_item"
   end
 
@@ -3338,6 +3337,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
   add_foreign_key "ledger_mappings", "users", column: "mapped_by_id"
   add_foreign_key "ledgers", "card_grants"
   add_foreign_key "ledgers", "events"
+  add_foreign_key "ledgers", "legal_entities"
   add_foreign_key "lob_addresses", "events"
   add_foreign_key "login_attempts", "logins"
   add_foreign_key "login_codes", "users"
@@ -3398,9 +3398,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_220000) do
   add_foreign_key "reimbursement_reports", "legal_entity_payout_methods", on_delete: :nullify
   add_foreign_key "reimbursement_reports", "users"
   add_foreign_key "reimbursement_reports", "users", column: "invited_by_id"
-  add_foreign_key "repayment_allocations", "ledger_items"
-  add_foreign_key "repayment_allocations", "repayments"
   add_foreign_key "repayments", "disbursements"
+  add_foreign_key "repayments", "ledger_items"
   add_foreign_key "repayments", "ledger_items", column: "repaying_ledger_item_id"
   add_foreign_key "repayments", "users", column: "created_by_id"
   add_foreign_key "sponsors", "events"

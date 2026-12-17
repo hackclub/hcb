@@ -57,8 +57,8 @@
 
 <%= render "card_grants/support_modal", card_grant: @card_grant if own || organizer_signed_in?(as: :member) %>
 
-<% if policy(@card_grant.comments.build).create? %>
-  <% comments = policy_scope(@card_grant.comments) %>
+<% if allowed_to?(:create?, @card_grant.comments.build) %>
+  <% comments = authorized_scope(@card_grant.comments) %>
   <div class="mt-10 mb-10 block menu__divider"></div>
   <%= tag.details class: "grant-comments", open: comments.any? do %>
     <summary class="grant-comments__summary">

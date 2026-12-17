@@ -1,117 +1,57 @@
 # frozen_string_literal: true
 
 class CardGrantPolicy < ApplicationPolicy
-  def new?
-    admin_or_user?
-  end
+  def new? = staff?(:write) || reader?
+  def create? = admin_or_manager? && sender_admin_or_manager? && record.event.plan.card_grants_enabled?
 
-  def create?
-    admin_or_manager? && sender_admin_or_manager? && record.event.plan.card_grants_enabled?
-  end
+  def show? = staff?(:read) || cardholder? || reader?
+  alias_rule :transactions?, to: :show?
 
-  def show?
-    user&.auditor? || cardholder? || user_in_event?
-  end
+  def spending? = record.event.is_public? || staff?(:read) || reader?
 
-  def transactions?
-    user&.auditor? || cardholder? || user_in_event?
-  end
-
-  def spending?
-    record.event.is_public? || user&.auditor? || user_in_event?
-  end
-
-  def edit_purpose?
-    auditor_or_member? && record.active?
-  end
+  def edit_purpose? = (staff?(:read) || member?) && record.active?
 
   # Viewable regardless of status so canceled/converted grants can show the
   # "no further actions" blankslate; each action inside is gated separately.
-  def edit_actions?
-    auditor_or_member?
-  end
+  def edit_actions? = staff?(:read) || member?
 
-  alias_method :edit_usage_restrictions?, :edit_purpose?
-  alias_method :edit_expiration?, :edit_purpose?
-  alias_method :edit_balance?, :edit_purpose?
-  alias_method :edit_topup?, :edit_purpose?
-  alias_method :edit_withdraw?, :edit_purpose?
+  alias_rule :edit_usage_restrictions?, :edit_expiration?, :edit_balance?, :edit_topup?, :edit_withdraw?, to: :edit_purpose?
 
-  def view_email?
-    auditor_or_member?
-  end
+  def view_email? = staff?(:read) || member?
 
-  def activate?
-    (user&.admin? || (cardholder? && authorized_to_activate?)) && record.active?
-  end
-
-  def cancel?
-    (admin_or_manager? || cardholder?) && record.active?
-  end
+  def activate? = (staff?(:write) || (cardholder? && authorized_to_activate?)) && record.active?
+  def cancel? = (admin_or_manager? || cardholder?) && record.active?
 
   def convert_to_reimbursement_report?
     (admin_or_manager? || (cardholder? && record.stripe_card_id.present?)) && record.active? && record.card_grant_setting.reimbursement_conversions_enabled?
   end
 
   def accept_as_reimbursement?
-    (user&.admin? || (cardholder? && authorized_to_activate?)) &&
+    (staff?(:write) || (cardholder? && authorized_to_activate?)) &&
       record.active? && record.stripe_card_id.nil? && record.allows_reimbursement_acceptance?
   end
 
-  def toggle_one_time_use?
-    admin_or_manager? && record.active?
-  end
+  def disable_pre_authorization? = admin_or_manager? && record.pre_authorization_required?
 
-  def disable_pre_authorization?
-    admin_or_manager? && record.pre_authorization_required?
-  end
-
-  def topup?
-    admin_or_manager? && record.active?
-  end
-
-  def withdraw?
-    admin_or_manager? && record.active?
-  end
-
-  def permit_merchant?
-    admin_or_manager? && record.active?
-  end
-
-  def update?
-    admin_or_manager? && record.active?
-  end
+  def update? = admin_or_manager? && record.active?
+  alias_rule :toggle_one_time_use?, :topup?, :withdraw?, :permit_merchant?, to: :update?
 
   private
 
-  def admin_or_user?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
+  # Admins outside the org check, as in Pundit: a grant on a deleted org has no org.
+  def admin_or_manager? = staff?(:write) || manager?
 
-  def admin_or_manager?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :manager)
-  end
-
-  def auditor_or_member?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :member)
-  end
-
+  # Nil when authorizing a grant built for the #new page.
   def sender_admin_or_manager?
-    return true if record.sent_by.nil? # May be nil if used to authorize after build on #new page.
+    return true if record.sent_by.nil?
 
-    record.sent_by.admin? || OrganizerPosition.role_at_least?(record.sent_by, record.event, :manager)
-  end
-
-  def user_in_event?
-    OrganizerPosition.role_at_least?(user, record.event, :reader)
+    record.sent_by.admin? || Authz::Membership.role_at_least?(record.sent_by, record.event, :manager)
   end
 
   def authorized_to_activate?
     record.pre_authorization.nil? || record.pre_authorization.approved? || record.pre_authorization.fraudulent?
   end
 
-  def cardholder?
-    record.user == user
-  end
+  def cardholder? = record.user == user
 
 end

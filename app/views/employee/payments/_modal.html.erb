@@ -35,8 +35,8 @@
       <div style="grid-template-columns: 7rem calc(100% - 7rem); word-wrap: break-word">
         <strong style="font-weight: 600;">Payout</strong>
         <span>
-          <%= link_to payment.payout_method_name, payment.payout.local_hcb_code, target: "blank" if policy(payment.payout.local_hcb_code).show? %>
-          <%= payment.payout_method_name unless policy(payment.payout.local_hcb_code).show? %>
+          <%= link_to payment.payout_method_name, payment.payout.local_hcb_code, target: "blank" if allowed_to?(:show?, payment.payout.local_hcb_code) %>
+          <%= payment.payout_method_name unless allowed_to?(:show?, payment.payout.local_hcb_code) %>
         </span>
       </div>
     <% end %>
@@ -60,7 +60,7 @@
     </div>
   <% end %>
   <div class="flex-grow"></div>
-  <% if payment.submitted? && policy(payment).review? %>
+  <% if payment.submitted? && allowed_to?(:review?, payment) %>
     <%= form_with(url: employee_payment_review_path(payment), method: :post, html: { class: "[&_input]:max-w-full [&_textarea]:!max-w-full" }) do |form| %>
       <h4 class="mb1">Review payment</h4>
       <span class="muted block h5 mb1">And optionally include a note.</span>

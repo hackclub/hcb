@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 class LedgerPolicy < ApplicationPolicy
-  def show?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event || record.card_grant&.event, :reader)
-  end
+  def show? = staff?(:read) || reader?
+
+  private
+
+  def membership_event = record.event || record.card_grant&.event
 
 end

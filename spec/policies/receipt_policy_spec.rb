@@ -12,18 +12,18 @@ RSpec.describe ReceiptPolicy, type: :policy do
       it "authorizes a member of the item's primary ledger event" do
         organizer_position = create(:organizer_position, event:)
 
-        expect(described_class.new(organizer_position.user, receipt).destroy?).to be(true)
+        expect(described_class.new(receipt, user: organizer_position.user).apply(:destroy?)).to be(true)
       end
 
       it "does not authorize an unrelated user" do
-        expect(described_class.new(create(:user), receipt).destroy?).to be(false)
+        expect(described_class.new(receipt, user: create(:user)).apply(:destroy?)).to be(false)
       end
 
       it "does not raise for an unmapped item with no primary ledger" do
         unmapped_receipt = Receipt.new(receiptable: create(:ledger_item), user: create(:user), upload_method: :api)
 
-        expect { described_class.new(create(:user), unmapped_receipt).destroy? }.not_to raise_error
-        expect(described_class.new(create(:user), unmapped_receipt).destroy?).to be(false)
+        expect { described_class.new(unmapped_receipt, user: create(:user)).apply(:destroy?) }.not_to raise_error
+        expect(described_class.new(unmapped_receipt, user: create(:user)).apply(:destroy?)).to be(false)
       end
     end
   end

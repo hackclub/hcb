@@ -2,18 +2,21 @@
 
 class SponsorsController < ApplicationController
   include SetEvent
+  include Admin::SidebarShell
+
+  admin_sidebar_shell only: :index
 
   before_action :set_sponsor, only: [:show, :edit, :update, :destroy]
   before_action :set_event, only: [:event_index]
 
   # GET /contacts
   def index
-    authorize Sponsor
+    authorize! Sponsor
     @sponsors = Sponsor.all.includes(:event).order(created_at: :desc)
   end
 
   def event_index
-    authorize @event, :sponsors?
+    authorize! @event, to: :sponsors?
 
     relation = @event.sponsors
     relation = relation.search_name(params[:q]) if params[:q].present?
@@ -33,24 +36,24 @@ class SponsorsController < ApplicationController
   # GET /contacts/new
   def new
     @sponsor = Sponsor.new(event_id: params[:event_id])
-    authorize @sponsor
+    authorize! @sponsor
   end
 
   # GET /contacts/1
   def show
-    authorize @sponsor
+    authorize! @sponsor
   end
 
   # GET /contacts/1/edit
   def edit
-    authorize @sponsor
+    authorize! @sponsor
   end
 
   # POST /contacts
   def create
     @sponsor = Sponsor.new(sponsor_params)
     @sponsor.event_id = params[:sponsor][:event_id]
-    authorize @sponsor
+    authorize! @sponsor
 
     if @sponsor.save
       flash[:success] = "Contact was successfully created."
@@ -63,7 +66,7 @@ class SponsorsController < ApplicationController
   # PATCH/PUT /contacts/1
   def update
     @sponsor.attributes = sponsor_params
-    authorize @sponsor
+    authorize! @sponsor
 
     if @sponsor.save
       flash[:success] = "Contact was successfully updated."
@@ -75,7 +78,7 @@ class SponsorsController < ApplicationController
 
   # DELETE /contacts/1
   def destroy
-    authorize @sponsor
+    authorize! @sponsor
 
     @sponsor.destroy
     flash[:success] = "Contact was successfully deleted."
@@ -92,8 +95,7 @@ class SponsorsController < ApplicationController
 
   # Only allow a trusted parameter "white list" through.
   def sponsor_params
-    # see pundit readme for details on permitted_attributes
-    params.require(:sponsor).permit(policy(Sponsor).permitted_attributes)
+    params.require(:sponsor).permit(policy_for(record: Sponsor).permitted_attributes)
   end
 
 end

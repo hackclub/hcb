@@ -5,17 +5,17 @@ class CardGrantsController < ApplicationController
   include SetLedgerFilters
 
   skip_before_action :signed_in_user, only: [:index, :card_index, :transaction_index, :show, :spending]
-  skip_after_action :verify_authorized, only: [:show, :spending]
+  skip_verify_authorized only: [:show, :spending]
 
   before_action :set_event, only: [:new, :create, :index, :card_index, :transaction_index, :bulk_upload_form, :bulk_upload, :bulk_upload_template]
   before_action :set_card_grant, except: [:new, :create, :index, :card_index, :transaction_index, :bulk_upload_form, :bulk_upload, :bulk_upload_template]
 
   def index
-    authorize @event, :card_grant_overview?
+    authorize! @event, to: :card_grant_overview?
   end
 
   def card_index
-    authorize @event, :card_grant_overview?
+    authorize! @event, to: :card_grant_overview?
 
     unless turbo_frame_request?
       redirect_to event_card_grant_overview_path(@event, request.query_parameters)
@@ -48,7 +48,7 @@ class CardGrantsController < ApplicationController
   end
 
   def transaction_index
-    authorize @event, :card_grant_overview?
+    authorize! @event, to: :card_grant_overview?
 
     @subledger = true
 
@@ -64,7 +64,7 @@ class CardGrantsController < ApplicationController
   def new
     @card_grant = @event.card_grants.build(email: params[:email])
 
-    authorize @card_grant
+    authorize! @card_grant
 
     @event.create_card_grant_setting! unless @event.card_grant_setting.present?
 
@@ -77,7 +77,7 @@ class CardGrantsController < ApplicationController
     params[:card_grant][:amount_cents] = Monetize.parse(params[:card_grant][:amount_cents]).cents
     @card_grant = @event.card_grants.build(params.require(:card_grant).permit(:email, :amount_cents, :expiration_at, :purpose, :one_time_use, :pre_authorization_required, :invite_message, :instructions).merge(sent_by: current_user))
 
-    authorize @card_grant
+    authorize! @card_grant
 
     begin
       # There's no way to save a card grant without potentially triggering an
@@ -107,11 +107,11 @@ class CardGrantsController < ApplicationController
   end
 
   def bulk_upload_form
-    authorize @event, :bulk_upload_card_grants?
+    authorize! @event, to: :bulk_upload_card_grants?
   end
 
   def bulk_upload
-    authorize @event, :bulk_upload_card_grants?
+    authorize! @event, to: :bulk_upload_card_grants?
 
     unless params[:csv_file].present?
       flash[:error] = "Please select a CSV file to upload"
@@ -138,7 +138,7 @@ class CardGrantsController < ApplicationController
   end
 
   def bulk_upload_template
-    authorize @event, :bulk_upload_card_grants?
+    authorize! @event, to: :bulk_upload_card_grants?
 
     csv_content = CSV.generate do |csv|
       csv << %w[email amount_cents purpose instructions one_time_use pre_authorization_required invite_message merchant_lock category_lock keyword_lock banned_merchants banned_categories]
@@ -152,35 +152,35 @@ class CardGrantsController < ApplicationController
   end
 
   def edit_purpose
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_actions
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_balance
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_usage_restrictions
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_expiration
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_topup
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def edit_withdraw
-    authorize @card_grant
+    authorize! @card_grant
   end
 
   def permit_merchant
-    authorize @card_grant
+    authorize! @card_grant
 
     merchant_lock = @card_grant.merchant_lock
     if merchant_lock.include?(params[:merchant])
@@ -197,7 +197,7 @@ class CardGrantsController < ApplicationController
 
 
   def update
-    authorize @card_grant
+    authorize! @card_grant
 
     if @card_grant.update(params.require(:card_grant).permit(:purpose, :instructions, :merchant_lock, :category_lock, :keyword_lock, :expiration_at))
       flash[:success] = "Card grant updated."
@@ -209,7 +209,7 @@ class CardGrantsController < ApplicationController
   end
 
   def clear_purpose
-    authorize @card_grant, :update?
+    authorize! @card_grant, to: :update?
     @card_grant.update!(purpose: nil)
     flash[:success] = "Purpose cleared."
     redirect_to card_grant_path(@card_grant)
@@ -222,7 +222,7 @@ class CardGrantsController < ApplicationController
       return redirect_to auth_users_path(url_queries), flash: { info: "To continue, please sign in with the email you received the grant." }
     end
 
-    authorize @card_grant
+    authorize! @card_grant
 
     if @card_grant.pre_authorization&.unauthorized? && !organizer_signed_in?
       return redirect_to card_grant_pre_authorizations_path(@card_grant)
@@ -244,12 +244,12 @@ class CardGrantsController < ApplicationController
 
     render :show, layout: !@frame
 
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     redirect_to auth_users_path(return_to: card_grant_path(@card_grant), error: "unauthorised_card_grant")
   end
 
   def spending
-    authorize @card_grant
+    authorize! @card_grant
 
     @event = @card_grant.event
     @card = @card_grant.stripe_card
@@ -272,7 +272,7 @@ class CardGrantsController < ApplicationController
   end
 
   def activate
-    authorize @card_grant
+    authorize! @card_grant
 
     unless params[:terms] == "1"
       return redirect_to @card_grant, flash: { error: "You must agree to the Card Issuing Terms to activate a virtual card." }
@@ -314,7 +314,7 @@ class CardGrantsController < ApplicationController
   end
 
   def cancel
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.cancel!(current_user)
 
@@ -322,7 +322,7 @@ class CardGrantsController < ApplicationController
   end
 
   def topup
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.topup!(amount_cents: Monetize.parse(params[:amount]).cents, topped_up_by: current_user)
 
@@ -332,7 +332,7 @@ class CardGrantsController < ApplicationController
   end
 
   def withdraw
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.withdraw!(amount_cents: Monetize.parse(params[:amount]).cents, withdrawn_by: current_user)
 
@@ -345,7 +345,7 @@ class CardGrantsController < ApplicationController
   end
 
   def convert_to_reimbursement_report
-    authorize @card_grant
+    authorize! @card_grant
 
     report = @card_grant.convert_to_reimbursement_report!(accepted_by: current_user)
 
@@ -355,7 +355,7 @@ class CardGrantsController < ApplicationController
   end
 
   def toggle_one_time_use
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.update(one_time_use: !@card_grant.one_time_use)
 
@@ -363,7 +363,7 @@ class CardGrantsController < ApplicationController
   end
 
   def disable_pre_authorization
-    authorize @card_grant
+    authorize! @card_grant
 
     @card_grant.pre_authorization&.destroy!
     @card_grant.update(pre_authorization_required: false)
