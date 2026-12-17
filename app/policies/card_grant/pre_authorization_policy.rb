@@ -6,7 +6,8 @@ class CardGrant::PreAuthorizationPolicy < ApplicationPolicy
   # The fraud check's rating, reasoning and extracted prices.
   alias_rule :view_pre_authorization_details?, to: :auditor_or_reader?
 
-  # staff?(:write) first, as in Pundit: reader? is false for everyone once the org is deleted.
+  # staff?(:write) as well as reader?, which is false for everyone, admins
+  # included, once the org is deleted.
   def update? = staff?(:write) || cardholder? || reader?
 
   def organizer_approve? = staff?(:write) || manager?

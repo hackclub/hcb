@@ -16,6 +16,18 @@ class CardGrantPolicy < ApplicationPolicy
 
   def view_email? = staff?(:read) || member?
 
+  # The org's view of the grant: the org nav, the grant page itself while
+  # pre-authorization is pending, and the grant page instead of the public
+  # spending page. Everyone else gets the grantee's or the public view.
+  alias_rule :view_as_team?, :view_pre_authorization_details?, :view_grant_details?, to: :auditor_or_reader?
+
+  # The grant's controls (pause spending, convert to a reimbursement report).
+  # The grantee gets them too, which the view checks.
+  alias_rule :use_grant_controls?, to: :admin_or_member?
+
+  # Whether the grant page offers the support form.
+  def contact_support? = cardholder? || staff?(:write) || member?
+
   def activate? = (staff?(:write) || (cardholder? && authorized_to_activate?)) && record.active?
   def cancel? = (admin_or_manager? || cardholder?) && record.active?
 

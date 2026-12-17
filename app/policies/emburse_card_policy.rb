@@ -6,4 +6,7 @@ class EmburseCardPolicy < ApplicationPolicy
   alias_rule :view_card_number?, :open_card_page?, to: :auditor_or_reader?
   def show? = reader? || staff?(:read)
 
+  # The link to the card on Emburse.
+  def view_on_emburse? = staff?(:read) || record.user == user
+
 end
