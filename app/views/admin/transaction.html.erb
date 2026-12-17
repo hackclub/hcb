@@ -2,7 +2,9 @@
 
 <h1>Transaction <%= @canonical_transaction.id %></h1>
 
+<%# Every button that maps this transaction asks for the same extra confirmation. %>
 <% remap_confirm_data = @stale_remap ? {
+     "turbo-confirm": @remap_confirm_msg,
      "turbo-confirm-danger": true,
      "turbo-confirm-type-phrase": @remap_confirm_phrase,
      "turbo-confirm-after-message": @remap_after_message,
@@ -72,7 +74,9 @@
 
     <%= form_with model: false, local: true, url: set_wise_transfer_path(@canonical_transaction), class: "mb-0", method: :post do |form| %>
       <%= form.hidden_field :wise_transfer_id, value: @suggested_wise_mapping.id %>
-      <%= form.submit "Map to Wise transfer ##{@suggested_wise_mapping.id}", data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }, class: "!mb-0 mt-3" %>
+      <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+      <%= form.submit "Map to Wise transfer ##{@suggested_wise_mapping.id}", data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }.merge(remap_confirm_data), class: "!mb-0 mt-3" %>
+      <%= remap_warning_icon %>
       <%= link_to "View Wise transfer ##{@suggested_wise_mapping.id}", wise_transfer_process_admin_path(@suggested_wise_mapping), class: "ml-2", target: "_blank" %>
     <% end %>
   </div>
@@ -92,20 +96,24 @@
           <%= form_with model: false, local: true, url: set_event_path(@canonical_transaction), method: :post do |form| %>
             <%# `id` is set because the "Map to NoEvent" form below also has an `event_id` field. %>
             <%= combobox_tag :event_id, event_search_admin_index_path, id: "set_event_id", placeholder: "Select event", class: "!max-w-full !min-w-72", selected: @canonical_transaction.event %>
-            <%= hidden_field_tag :stale_remap_confirmed, "1" if @stale_remap %>
-            <%= form.submit "Set", data: remap_confirm_data.merge("turbo-confirm": @stale_remap ? @remap_confirm_msg : @mapping_confirm_msg) %>
+            <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+            <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }.merge(remap_confirm_data) %>
             <%= remap_warning_icon %>
           <% end %>
         </div>
         <%= form_with url: set_event_path(@canonical_transaction), method: :post do |form| %>
           <%= form.hidden_field :event_id, value: EventMappingEngine::EventIds::NOEVENT %>
-          <%= form.submit "Map to NoEvent", data: { turbo_confirm: @canonical_transaction.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }, class: "my-0" %>
+          <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+          <%= form.submit "Map to NoEvent", data: { "turbo-confirm": @canonical_transaction.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }.merge(remap_confirm_data), class: "my-0" %>
+          <%= remap_warning_icon %>
         <% end %>
       </td>
       <td>
         <%= form_with model: false, local: true, url: set_wise_transfer_path(@canonical_transaction), method: :post do |form| %>
           <%= form.collection_select(:wise_transfer_id, WiseTransfer.sent + [@canonical_transaction.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: @canonical_transaction.wise_transfer&.id }, { style: "width: 300px;" }) %>
-          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg } %>
+          <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }.merge(remap_confirm_data) %>
+          <%= remap_warning_icon %>
         <% end %>
       </td>
     </tr>
