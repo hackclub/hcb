@@ -18,16 +18,16 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "admin?"             => [->(_event) { admin_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin?) }],
   }.merge(
     # Donations and invoices
-    "EventPolicy#view_donor_details?"           => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_donor_details?) }],
-    "EventPolicy#skip_donor_prefill?"           => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:skip_donor_prefill?) }],
-    "EventPolicy#edit?"                         => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:edit?) }],
-    "DonationPolicy#view_donor_details?"        => [->(event) { organizer_signed_in?(event) }, ->(event, user) { DonationPolicy.new(Donation.new(event:), user:).apply(:view_donor_details?) }],
-    "DonationPolicy#refund?"                    => [->(_event) { admin_signed_in? }, ->(event, user) { DonationPolicy.new(Donation.new(event:), user:).apply(:refund?) }],
-    "InvoicePolicy#view_sponsor_details?"       => [->(event) { organizer_signed_in?(event) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:view_sponsor_details?) }],
-    "InvoicePolicy#hosted?"                     => [->(event) { organizer_signed_in?(event) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:hosted?) }],
-    "InvoicePolicy#refund?"                     => [->(_event) { admin_signed_in? }, ->(_event, user) { InvoicePolicy.new(Invoice.new, user:).apply(:refund?) }],
-    "RecurringDonationPolicy#admin_frame?"      => [->(_event) { current_user&.admin? || false }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:admin_frame?) }],
-    "RecurringDonationPolicy#cancel_for_donor?" => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:cancel_for_donor?) }],
+    "EventPolicy#view_donor_details?"             => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_donor_details?) }],
+    "EventPolicy#skip_donor_prefill?"             => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:skip_donor_prefill?) }],
+    "EventPolicy#edit?"                           => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:edit?) }],
+    "DonationPolicy#view_donor_details?"          => [->(event) { organizer_signed_in?(event) }, ->(event, user) { DonationPolicy.new(Donation.new(event:), user:).apply(:view_donor_details?) }],
+    "DonationPolicy#refund?"                      => [->(_event) { admin_signed_in? }, ->(event, user) { DonationPolicy.new(Donation.new(event:), user:).apply(:refund?) }],
+    "InvoicePolicy#view_sponsor_details?"         => [->(event) { organizer_signed_in?(event) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:view_sponsor_details?) }],
+    "InvoicePolicy#hosted?"                       => [->(event) { organizer_signed_in?(event) }, ->(event, user) { InvoicePolicy.new(Invoice.new(sponsor: FactoryBot.create(:sponsor, event:)), user:).apply(:hosted?) }],
+    "InvoicePolicy#refund?"                       => [->(_event) { admin_signed_in? }, ->(_event, user) { InvoicePolicy.new(Invoice.new, user:).apply(:refund?) }],
+    "RecurringDonationPolicy#view_donor_popover?" => [->(_event) { current_user&.admin? || false }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:view_donor_popover?) }],
+    "RecurringDonationPolicy#cancel_for_donor?"   => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:cancel_for_donor?) }],
   ).each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|

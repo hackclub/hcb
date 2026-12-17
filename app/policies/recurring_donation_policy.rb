@@ -11,7 +11,8 @@ class RecurringDonationPolicy < ApplicationPolicy
   # The cancel button on the org's donations page.
   alias_rule :cancel_for_donor?, to: :admin_or_manager?
 
-  # The donor's details in the admin recurring donations popover.
-  def admin_frame? = staff?(:write)
+  # The admin recurring donations popover: the donor's name (even when
+  # anonymous), email and card. A person's own information, so its own rule.
+  def view_donor_popover? = staff?(:write)
 
 end
