@@ -73,7 +73,7 @@
               <td class="text-right">
                 <%= render_money recurring_donation.total_donated %>
               </td>
-              <% if recurring_donation.is_a?(RecurringDonation) && allowed_to?(:update?, recurring_donation, with: DonationPolicy) %>
+              <% if recurring_donation.is_a?(RecurringDonation) && allowed_to?(:update?, @event) %>
                 <td class="text-right">
                   <%= pop_icon_to "view-close", cancel_recurring_donation_path(recurring_donation.url_hash), data: { turbo_method: :post, turbo_confirm: "Are you sure you want to cancel this recurring donation?", turbo_confirm_danger: true }, class: "error" %>
                 </td>
