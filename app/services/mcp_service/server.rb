@@ -15,6 +15,10 @@ module McpService
       Tools::UploadReceiptFromUrl,
     ].freeze
 
+    BLAZER_TOOLS = [
+      Tools::RunBlazerQuery,
+    ].freeze
+
     INSTRUCTIONS = <<~TEXT.squish
       HCB is Hack Club's fiscal sponsorship platform. These tools read an organization's transactions
       and upload receipts for them. Start with list_organizations to find an organization's ID.
@@ -24,6 +28,12 @@ module McpService
       To upload a receipt, get a URL from upload_receipt and POST the file to it as multipart/form-data
       in a field named "file". If you can't send files but have a link that downloads the receipt without
       signing in, give the link to upload_receipt_from_url instead; HCB downloads it.
+    TEXT
+
+    BLAZER_INSTRUCTIONS = <<~TEXT.squish
+      HCB Blazer runs ad-hoc PostgreSQL queries in HCB's read-only Blazer sandbox, audited under your account.
+      Always include a LIMIT when querying large tables, and avoid SELECT * on wide tables.
+      You can inspect tables and columns via information_schema.tables and information_schema.columns.
     TEXT
 
     module_function
@@ -36,6 +46,21 @@ module McpService
         website_url: Rails.application.routes.url_helpers.root_url,
         instructions: INSTRUCTIONS,
         tools: TOOLS,
+        server_context: { hcb: Context.new(user:, token:) },
+        configuration: MCP::Configuration.new(
+          exception_reporter: ->(exception, context) { Rails.error.report(exception, context: { mcp: context }) }
+        )
+      )
+    end
+
+    def build_blazer(user:, token:)
+      MCP::Server.new(
+        name: "hcb-blazer",
+        title: "HCB Blazer",
+        version: "1.0.0",
+        website_url: Rails.application.routes.url_helpers.root_url,
+        instructions: BLAZER_INSTRUCTIONS,
+        tools: BLAZER_TOOLS,
         server_context: { hcb: Context.new(user:, token:) },
         configuration: MCP::Configuration.new(
           exception_reporter: ->(exception, context) { Rails.error.report(exception, context: { mcp: context }) }

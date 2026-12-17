@@ -7,24 +7,70 @@
 class McpOauthController < ActionController::API
   # RFC 9728: tells clients which authorization server issues tokens for /mcp.
   def protected_resource
-    render json: {
+    render_protected_resource(
       resource: mcp_url,
-      authorization_servers: [issuer],
-      scopes_supported: [McpController::SCOPE],
-      bearer_methods_supported: ["header"],
-      resource_name: "HCB"
-    }
+      authorization_server: issuer,
+      scope: McpController::SCOPE,
+      name: "HCB"
+    )
+  end
+
+  def blazer_protected_resource
+    render_protected_resource(
+      resource: mcp_blazer_url,
+      authorization_server: mcp_blazer_url,
+      scope: McpController::BLAZER_SCOPE,
+      name: "HCB Blazer"
+    )
   end
 
   # RFC 8414: describes HCB's Doorkeeper to MCP clients.
   def authorization_server
+    render_authorization_server(
+      issuer:,
+      registration_endpoint: mcp_oauth_register_url,
+      scope: McpController::SCOPE
+    )
+  end
+
+  def blazer_authorization_server
+    render_authorization_server(
+      issuer: mcp_blazer_url,
+      registration_endpoint: mcp_blazer_oauth_register_url,
+      scope: McpController::BLAZER_SCOPE
+    )
+  end
+
+  # RFC 7591, minus the new application: every client gets the one shared
+  # application (see McpService::OauthApplication). Nothing is stored.
+  def register
+    register_application(scope: McpController::SCOPE) { McpService::OauthApplication.find_or_create! }
+  end
+
+  def register_blazer
+    register_application(scope: McpController::BLAZER_SCOPE) { McpService::OauthApplication.find_or_create_blazer! }
+  end
+
+  private
+
+  def render_protected_resource(resource:, authorization_server:, scope:, name:)
+    render json: {
+      resource:,
+      authorization_servers: [authorization_server],
+      scopes_supported: [scope],
+      bearer_methods_supported: ["header"],
+      resource_name: name
+    }
+  end
+
+  def render_authorization_server(issuer:, registration_endpoint:, scope:)
     render json: {
       issuer:,
       authorization_endpoint: oauth_authorization_url,
       token_endpoint: oauth_token_url,
       revocation_endpoint: oauth_revoke_url,
-      registration_endpoint: mcp_oauth_register_url,
-      scopes_supported: [McpController::SCOPE],
+      registration_endpoint:,
+      scopes_supported: [scope],
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
@@ -32,9 +78,7 @@ class McpOauthController < ActionController::API
     }
   end
 
-  # RFC 7591, minus the new application: every client gets the one shared
-  # application (see McpService::OauthApplication). Nothing is stored.
-  def register
+  def register_application(scope:)
     redirect_uris = Array(params[:redirect_uris]).map(&:to_s).compact_blank
 
     if redirect_uris.empty? || !redirect_uris.all? { |uri| McpService::OauthApplication.allowed_redirect_uri?(uri) }
@@ -44,7 +88,7 @@ class McpOauthController < ActionController::API
       }
     end
 
-    application = McpService::OauthApplication.find_or_create!
+    application = yield
 
     render status: :created, json: {
       client_id: application.uid,
@@ -54,11 +98,9 @@ class McpOauthController < ActionController::API
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
-      scope: McpController::SCOPE
+      scope:
     }
   end
-
-  private
 
   def issuer
     root_url.chomp("/")

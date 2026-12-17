@@ -15,6 +15,9 @@ module McpService
   module OauthApplication
     UID = "hcb-mcp"
     NAME = "HCB MCP"
+    BLAZER_UID = "hcb-blazer-mcp"
+    BLAZER_NAME = "HCB Blazer MCP"
+    UIDS = [UID, BLAZER_UID].freeze
 
     # Hosts to refuse callbacks to, to shut out a client that's being abused.
     BLOCKED_REDIRECT_HOSTS = %w[].freeze
@@ -26,17 +29,25 @@ module McpService
 
     module_function
 
-    def find_or_create!
+    def mcp_client?(client)
+      UIDS.include?(client&.uid)
+    end
+
+    def find_or_create!(uid: UID, name: NAME, scopes: McpController::SCOPE)
       Doorkeeper::Application.create_with(
-        name: NAME,
+        name:,
         # Doorkeeper requires one; allowed_redirect_uri? decides which callbacks work.
         redirect_uri: "http://localhost/",
-        scopes: McpController::SCOPE,
+        scopes:,
         confidential: false,
         owner: User.system_user
-      ).find_or_create_by!(uid: UID)
+      ).find_or_create_by!(uid:)
     rescue ActiveRecord::RecordNotUnique
       retry
+    end
+
+    def find_or_create_blazer!
+      find_or_create!(uid: BLAZER_UID, name: BLAZER_NAME, scopes: McpController::BLAZER_SCOPE)
     end
 
     # https anywhere, http only on loopback (apps on the user's own computer),
