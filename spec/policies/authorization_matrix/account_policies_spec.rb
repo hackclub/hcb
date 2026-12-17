@@ -198,7 +198,7 @@ end
 
 RSpec.describe LegalEntity::PayoutMethodPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
-  rules = %i[create? new? update? edit? set_default? archive?]
+  rules = %i[create? new? update? edit? set_default? archive? complete_details?]
   method_on = ->(entity) { LegalEntity::PayoutMethod.new(legal_entity: entity) }
   someone_elses = ->(_event, _user) { method_on.call(create(:legal_entity_user).legal_entity) }
   their_own = ->(_event, user) { method_on.call(create(:legal_entity_user, user:).legal_entity) }
