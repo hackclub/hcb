@@ -8,11 +8,12 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   include AuthorizationMatrix::Helpers
 
   {
-    "EventPolicy#view_private_details?" => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_private_details?) }],
-    "EventPolicy#member_actions?"       => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:member_actions?) }],
-    "EventPolicy#admin_settings?"       => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_settings?) }],
-    "StaffPolicy#read?"                 => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:read?) }],
-    "StaffPolicy#write?"                => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:write?) }],
+    "auditor_or_reader?"          => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
+    "admin_or_member?"            => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
+    "admin_or_manager?"           => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
+    "EventPolicy#admin_settings?" => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_settings?) }],
+    "StaffPolicy#read?"           => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:read?) }],
+    "StaffPolicy#write?"          => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:write?) }],
   }.each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
