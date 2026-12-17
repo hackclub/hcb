@@ -8,7 +8,7 @@ RSpec.describe Payroll::PositionPolicy, type: :policy do
   let(:payee) { create(:payee, event:) }
   let(:position) { create(:payroll_position, payee:) }
 
-  subject { described_class.new(user, position) }
+  subject { described_class.new(position, user: user) }
 
   before do
     Flipper.enable(:payments_contractors_refresh_2026_06_26, event)
@@ -17,23 +17,23 @@ RSpec.describe Payroll::PositionPolicy, type: :policy do
 
   describe "#edit? / #update?" do
     it "is allowed before the contract is fully signed" do
-      expect(subject.edit?).to eq(true)
-      expect(subject.update?).to eq(true)
+      expect(subject.apply(:edit?)).to eq(true)
+      expect(subject.apply(:update?)).to eq(true)
     end
 
     it "is denied once the position's contract has been fully signed" do
       contract = Contract::PayrollPosition.create!(contractable: position, include_videos: false)
       contract.update_column(:aasm_state, "signed")
 
-      expect(subject.edit?).to eq(false)
-      expect(subject.update?).to eq(false)
+      expect(subject.apply(:edit?)).to eq(false)
+      expect(subject.apply(:update?)).to eq(false)
     end
 
     it "ignores a voided contract when deciding whether terms are locked" do
       contract = Contract::PayrollPosition.create!(contractable: position, include_videos: false)
       contract.update_column(:aasm_state, "voided")
 
-      expect(subject.edit?).to eq(true)
+      expect(subject.apply(:edit?)).to eq(true)
     end
   end
 
@@ -42,7 +42,7 @@ RSpec.describe Payroll::PositionPolicy, type: :policy do
       contract = Contract::PayrollPosition.create!(contractable: position, include_videos: false)
       contract.update_column(:aasm_state, "signed")
 
-      expect(subject.contract?).to eq(true)
+      expect(subject.apply(:contract?)).to eq(true)
     end
   end
 end

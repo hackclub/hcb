@@ -51,7 +51,7 @@ module McpService
       # A reimbursement payout's receipts belong on the expenses it pays out (see Ledger::Item#receipts).
       raise Tools::InvalidArgument, "This is a reimbursement payout; its receipts go on the expenses it pays out." unless ledger_item.accepts_receipts?
 
-      context.authorize!(ledger_item, :upload?, policy_class: ReceiptablePolicy)
+      context.authorize!(ledger_item, :upload?, with: ReceiptablePolicy)
     end
 
     def verifier

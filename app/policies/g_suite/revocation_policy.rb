@@ -1,3 +1,7 @@
 # frozen_string_literal: true
 
-GSuite::RevocationPolicy = Authz::PunditFacade.for(Authz::GSuite::RevocationPolicy)
+class GSuite::RevocationPolicy < ApplicationPolicy
+  def create? = staff?(:write)
+  def destroy? = staff?(:write)
+
+end
