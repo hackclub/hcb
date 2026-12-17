@@ -6,7 +6,7 @@ module Api
       include SetEvent
 
       before_action :set_api_event, only: [:update, :memo_suggestions]
-      skip_after_action :verify_authorized, only: [:missing_receipt]
+      skip_verify_authorized only: [:missing_receipt]
 
       def index
         @event = Event.find_by_public_id(params[:id]) || Event.find_by!(slug: params[:id]) # we don't use set_api_event here because it is passed as id in the url

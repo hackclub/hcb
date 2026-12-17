@@ -9,7 +9,7 @@ module Governance
           before_action :set_limit
 
           def create
-            authorize @limit, :grant_boost?
+            authorize! @limit, to: :grant_boost?
 
             if @limit.new_record?
               return redirect_back_or_to admin_user_path(@user), flash: { error: "#{@user.name} needs an admin transfer limit before it can be boosted." }
@@ -29,7 +29,7 @@ module Governance
           end
 
           def revoke
-            authorize @limit, :revoke_boost?
+            authorize! @limit, to: :revoke_boost?
             raise ActiveRecord::RecordNotFound if @limit.new_record?
 
             boost = @limit.boosts.find { |b| b.to_s == params[:boost] } || raise(ActiveRecord::RecordNotFound)

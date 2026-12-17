@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-RSpec.describe Api::ActivityPolicy do
-  subject(:policy) { described_class.new(nil, activity) }
+RSpec.describe Authz::Api::ActivityPolicy do
+  subject(:policy) { described_class.new(activity, user: nil) }
 
   let(:indexable_event) { create(:event, is_public: true, is_indexable: true, demo_mode: false) }
   let(:non_indexable_event) { create(:event, is_public: true, is_indexable: false, demo_mode: false) }
@@ -24,7 +24,7 @@ RSpec.describe Api::ActivityPolicy do
       let(:activity) { build_activity(event_id: indexable_event.id) }
 
       it "allows" do
-        expect(policy.show?).to be true
+        expect(policy.apply(:show?)).to be true
       end
     end
 
@@ -32,7 +32,7 @@ RSpec.describe Api::ActivityPolicy do
       let(:activity) { build_activity(event_id: non_indexable_event.id) }
 
       it "denies" do
-        expect(policy.show?).to be false
+        expect(policy.apply(:show?)).to be false
       end
     end
 
@@ -40,7 +40,7 @@ RSpec.describe Api::ActivityPolicy do
       let(:activity) { build_activity(event_id: non_public_event.id) }
 
       it "denies" do
-        expect(policy.show?).to be false
+        expect(policy.apply(:show?)).to be false
       end
     end
 
@@ -48,7 +48,7 @@ RSpec.describe Api::ActivityPolicy do
       let(:activity) { build_activity(event_id: demo_event.id) }
 
       it "denies" do
-        expect(policy.show?).to be false
+        expect(policy.apply(:show?)).to be false
       end
     end
 
@@ -58,7 +58,7 @@ RSpec.describe Api::ActivityPolicy do
       end
 
       it "allows" do
-        expect(policy.show?).to be true
+        expect(policy.apply(:show?)).to be true
       end
     end
 
@@ -68,7 +68,7 @@ RSpec.describe Api::ActivityPolicy do
       end
 
       it "denies" do
-        expect(policy.show?).to be false
+        expect(policy.apply(:show?)).to be false
       end
     end
 
@@ -86,7 +86,7 @@ RSpec.describe Api::ActivityPolicy do
       end
 
       it "denies (recipient takes precedence in serialization)" do
-        expect(policy.show?).to be false
+        expect(policy.apply(:show?)).to be false
       end
     end
 
@@ -102,7 +102,7 @@ RSpec.describe Api::ActivityPolicy do
       end
 
       it "allows" do
-        expect(policy.show?).to be true
+        expect(policy.apply(:show?)).to be true
       end
     end
 
@@ -117,7 +117,7 @@ RSpec.describe Api::ActivityPolicy do
       end
 
       it "allows (falls back to event_id)" do
-        expect(policy.show?).to be true
+        expect(policy.apply(:show?)).to be true
       end
     end
 
@@ -128,7 +128,7 @@ RSpec.describe Api::ActivityPolicy do
       end
 
       it "denies" do
-        expect(policy.show?).to be false
+        expect(policy.apply(:show?)).to be false
       end
     end
 
@@ -138,7 +138,7 @@ RSpec.describe Api::ActivityPolicy do
       before { indexable_event.destroy }
 
       it "denies" do
-        expect(policy.show?).to be false
+        expect(policy.apply(:show?)).to be false
       end
     end
   end

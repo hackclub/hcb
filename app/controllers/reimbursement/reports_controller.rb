@@ -8,7 +8,7 @@ module Reimbursement
     before_action :set_report_user_and_event, except: [:create, :quick_expense, :start, :finished]
     before_action :set_event, only: [:start, :finished]
     skip_before_action :signed_in_user, only: [:show, :start, :create, :finished]
-    skip_after_action :verify_authorized, only: [:start, :finished]
+    skip_verify_authorized only: [:start, :finished]
 
     invisible_captcha only: [:create], honeypot: :subtitle
 

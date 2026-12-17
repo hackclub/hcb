@@ -5,7 +5,7 @@ module Api
     class OrganizerPositionInvitesController < ApplicationController
       include SetEvent
 
-      skip_after_action :verify_authorized, only: [:index]
+      skip_verify_authorized only: [:index]
       before_action :set_invitation, only: [:show, :destroy, :accept, :reject]
       before_action :set_api_event, only: [:create]
 

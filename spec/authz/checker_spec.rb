@@ -38,7 +38,7 @@ RSpec.describe Authz::Checker do
       .to raise_error(Authz::NotAuthorized)
   end
 
-  it "finds the record's policy in Authz, never the Pundit one" do
+  it "finds the record's policy in Authz" do
     stub_const("Authz::EventPolicy", allowing)
     expect(Authz.for(nil).allowed_to?(:show?, Event.new)).to be(true)
 

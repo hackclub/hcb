@@ -100,7 +100,7 @@ RSpec.describe RepaymentService::Mark do
       create(:organizer_position, user:, event:, role: :reader)
       other_income = create(:canonical_transaction, event:, amount_cents: 100_00)
 
-      expect(Ledger::ItemPolicy.new(user, income.ledger_item).mark_repayment?).to be(true)
+      expect(Authz::Ledger::ItemPolicy.new(income.ledger_item, user: user).apply(:mark_repayment?)).to be(true)
       # Money in that isn't their transfer is for the recipient's members.
       expect(Repayment.match_candidates(expense.ledger_item.reload, user)).to contain_exactly(income.ledger_item)
       expect(Repayment.match_candidates(other_income.ledger_item.reload, user)).to be_empty

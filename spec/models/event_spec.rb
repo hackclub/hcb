@@ -367,7 +367,7 @@ RSpec.describe Event, type: :model do
     end
   end
 
-  # EventPolicy#sub_organizations? asks this whether the page has anything on
+  # Authz::EventPolicy#sub_organizations? asks this whether the page has anything on
   # it, so it has to agree with #visible_descendant_ids about who sees what.
   # Each example below asserts both, so a rule that drifts apart in one of them
   # fails here.

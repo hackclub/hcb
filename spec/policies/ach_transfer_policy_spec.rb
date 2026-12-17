@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe AchTransferPolicy, type: :policy do
+RSpec.describe Authz::AchTransferPolicy, type: :policy do
   describe "#view_account_routing_numbers?" do
     funded_org = -> { authz_org(:with_positive_balance) }
 
