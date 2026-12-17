@@ -42,15 +42,8 @@
           </div>
         <% end %>
         <div data-tabs-target="tab" id="user">
-          <% @users.each do |user| %>
-            <div class="flex items-center">
-              <%= link_to(event_ledger_path(@event, upsert_query_params(user: user.friendly_id, page: 1)), class: "flex-auto flex items-center menu__action #{"menu__action--active" if @user&.friendly_id == user.friendly_id}", data: { turbo_prefetch: "false" }) do %>
-                <div class="avatar-grow line-height-0 mr1">
-                  <%= avatar_for user, size: 18 %>
-                </div>
-                <%= user.name %>
-              <% end %>
-            </div>
+          <%= turbo_frame_tag :users_filter, src: event_users_filter_path(@event, @use_card_grant_ledgers ? request.query_parameters.merge(card_grants: true) : request.query_parameters), target: "_top", loading: :lazy do %>
+            <%= render "application/loading_container", klass: "py-8" %>
           <% end %>
         </div>
         <div data-tabs-target="tab" id="type">
