@@ -15,7 +15,7 @@
 <% if @g_suite.accounts.any? %>
   <% if organizer_signed_in? %>
     <ul class="list list--row list--unlinked mt0 mb2" data-behavior="accounts_list">
-      <% @g_suite.accounts.order(:address).each do |account| %>
+      <% @g_suite.accounts.includes(:event, g_suite_aliases: { g_suite: :event }).order(:address).each do |account| %>
         <div class="flex flex-col justify-between my-3 account-container">
           <div class="flex flex-row justify-between">
             <div class="flex flex-row">
