@@ -1,0 +1,48 @@
+<% title "Applications (HCB)" %>
+
+<%= form_with local: true, class: "card filter-form", url: applications_admin_index_path, method: :get do |form| %>
+  <div class="filter-form__search">
+    <%= render "events/filters/search", form:, klass: nil %>
+  </div>
+  <div class="filter-form__filters">
+    <%= render "admin/filters/toggle", form:, name: :include_archived, label: "Include archived", checked: @include_archived %>
+    <%= render "admin/filters/actions", form: %>
+  </div>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="min-w-0 table--sticky-actions">
+  <thead>
+    <tr>
+      <th class="w-24">ID</th>
+      <th class="w-32">Date</th>
+      <th>Project Name</th>
+      <th>User</th>
+      <th>Status</th>
+      <th class="w-24 text-right">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @applications.each do |application| %>
+      <tr class="<%= "shade-yellow" if application.submitted? %> <%= "shade-cyan" if application.approved? %>">
+        <td class="muted"><%= application.id %></td>
+        <td><%= application.created_at.strftime("%Y-%m-%d") %></td>
+        <td><%= application.name %></td>
+        <td><%= user_mention(application.user) %></td>
+        <td><%= admin_status_badge(application.aasm_state) %></td>
+        <td>
+          <div class="flex items-center justify-end gap-1">
+            <%= link_to "Airtable", airtable_application_path(application), target: "_blank" %>
+            <%= admin_view_icon submission_application_path(application) %>
+          </div>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @applications, entry_name: "applications" %>
+
+</div>

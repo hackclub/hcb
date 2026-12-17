@@ -298,6 +298,29 @@ RSpec.describe DisbursementsController do
       expect(disbursement.source_transaction_category.slug).to eq("donations")
       expect(disbursement.destination_transaction_category.slug).to eq("rent")
     end
+
+    it "sets a repayment transfer's category on both sides and the expense it repaid", versioning: true do
+      expense = create(:canonical_transaction, event: create(:event), amount_cents: -100_00, category_slug: "food-fun")
+      requestor = create(:user)
+      source_event = create(:event, :with_positive_balance)
+      create(:organizer_position, event: source_event, user: requestor)
+      disbursement = DisbursementService::Create.new(
+        name: "Repayment", amount: "100.00", requested_by_id: requestor.id,
+        source_event_id: source_event.id, destination_event_id: expense.event.id,
+        transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id
+      ).run
+      create_session(create(:user, :make_admin), verified: true)
+
+      expect {
+        post(:set_transaction_categories, params: { disbursement_id: disbursement.id, disbursement: { destination_transaction_category_slug: "rent" } }, format: :html)
+      }.to change { disbursement.versions.count }.by(1)
+
+      disbursement.reload
+      expect(disbursement.source_transaction_category.slug).to eq("rent")
+      expect(disbursement.destination_transaction_category.slug).to eq("rent")
+      expect(disbursement.canonical_pending_transactions.map { |cpt| cpt.category.slug }).to eq(["rent", "rent"])
+      expect(expense.reload.category.slug).to eq("rent")
+    end
   end
 
   describe "#new" do
@@ -534,8 +557,33 @@ RSpec.describe DisbursementsController do
 
       disbursement = Disbursement.last
       expect(disbursement).to be_transfer_type_repayment
-      expect(disbursement.repaid_ledger_items).to eq([expense.ledger_item])
+      expect(disbursement.repaid_ledger_item).to eq(expense.ledger_item)
       expect(disbursement.source_transaction_category.slug).to eq("food-fun")
+    end
+
+    it "repays what's left of a partly repaid transaction, and lists it with that amount" do
+      income = create(:canonical_transaction, event: destination_event, amount_cents: 60_00)
+      Repayment.create!(repaying_ledger_item: income.ledger_item, repaid_ledger_item: expense.ledger_item, amount_cents: 60_00, created_by: sender)
+
+      get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
+
+      expect(response.body).to include(%(data-transaction-selection-amount-param="40.00"))
+      expect(response.body).to include("$40.00 left to repay")
+
+      snacks = create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks")
+      post(:create, params: {
+             disbursement: {
+               name: "Repaying 2 transactions",
+               source_event_id: source_event.public_id,
+               event_id: destination_event.public_id,
+               amount: "50.00",
+               transfer_type: "repayment",
+               repaid_ledger_item_ids: [expense.ledger_item.hashid, snacks.ledger_item.hashid]
+             }
+           })
+
+      expect(Disbursement.last(2).map { |d| [d.repaid_ledger_item, d.amount] }).to contain_exactly([expense.ledger_item, 40_00], [snacks.ledger_item, 10_00])
+      expect(expense.ledger_item.unrepaid_cents).to eq(0)
     end
 
     describe "of several transactions" do
@@ -562,17 +610,18 @@ RSpec.describe DisbursementsController do
 
         expect(response).to redirect_to(event_transfers_path(source_event))
         expect(flash[:success]).to eq("4 transfers requested, one for each transaction.")
-        expect(Disbursement.last(4).map { |d| [d.source_transaction_category&.slug, d.amount, d.name, d.repaid_ledger_items.map(&:id)] }).to contain_exactly(
+        expect(Disbursement.last(4).map { |d| [d.source_transaction_category&.slug, d.amount, d.name, d.repaid_ledger_item.id] }).to contain_exactly(
           *[[expense, "food-fun", 100_00], [snacks, "food-fun", 10_00], [venue, "venue", 23_45], [uncategorized, nil, 5_00]].map do |transaction, slug, cents|
-            [slug, cents, "Repaying #{transaction.ledger_item.memo}", [transaction.ledger_item.id]]
+            [slug, cents, "Repaying #{transaction.ledger_item.memo}", transaction.ledger_item.id]
           end
         )
       end
 
-      it "attaches an uploaded receipt to each transfer" do
+      it "attaches an uploaded receipt to both sides of each transfer" do
         repay(file: [fixture_file_upload("receipt.png", "image/png")])
 
-        receipts = Disbursement.last(4).map { |d| d.outgoing_disbursement.ledger_item.receipts.sole }
+        receipts = Disbursement.last(4).flat_map { |d| [d.outgoing_disbursement, d.incoming_disbursement].map { |side| side.ledger_item.receipts.sole } }
+        expect(receipts.size).to eq(8)
         expect(receipts.map { |receipt| receipt.file.byte_size }).to all(eq(File.size(file_fixture("receipt.png"))))
       end
 

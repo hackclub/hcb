@@ -17,6 +17,9 @@ package:
 tasks:
   - key: clone
     call: git/clone 2.4.1
+    # Always clone fresh. The content cache is shared across the whole RWX
+    # organization, so a private checkout must never be stored in it.
+    cache: false
     with:
       repository: ${{ params.repository }}
       ref: ${{ params.ref }}

@@ -2,7 +2,6 @@
 
 class FeaturesController < ApplicationController
   FEATURES = { # the keys are current feature flags, the values are emojis that show when-enabled.
-    transactions_background_2024_06_05: %w[🌈 🔴 🟢],
     sudo_mode_2015_07_21: %w[🔐 🔒 🔑 🔓]
   }.freeze
 
@@ -52,7 +51,7 @@ class FeaturesController < ApplicationController
       @actor = current_user
     end
     @feature = params[:feature]
-    authorize @actor
+    authorize! @actor
   end
 
   def actor_features_index(actor)

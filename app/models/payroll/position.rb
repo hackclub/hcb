@@ -347,7 +347,7 @@ module Payroll
     def notify_mailer_for(party)
       return super unless party.contractor?
 
-      Payroll::PositionMailer.with(position: self, party:).onboarding.deliver_later
+      Payroll::PositionMailer.with(position: self).onboarding.deliver_later
     end
 
     def notify_contractor_of_onboarding(contractor)
