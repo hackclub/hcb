@@ -21,34 +21,34 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       it "does not authorize a reader of the item's primary ledger event" do
         organizer_position = create(:organizer_position, event:, role: :reader)
 
-        expect(described_class.new(organizer_position.user, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: organizer_position.user).apply(:upload?)).to be_falsey
       end
 
       it "does not authorize a member of some other organization" do
         organizer_position = create(:organizer_position, event: create(:event), role: :manager)
 
-        expect(described_class.new(organizer_position.user, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: organizer_position.user).apply(:upload?)).to be_falsey
       end
 
       it "does not authorize a reader who is a member of some other organization" do
         user = create(:organizer_position, event:, role: :reader).user
         create(:organizer_position, event: create(:event), user:, role: :manager)
 
-        expect(described_class.new(user, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: user).apply(:upload?)).to be_falsey
       end
 
       it "does not authorize a signed out visitor", :aggregate_failures do
-        expect(described_class.new(nil, ledger_item).upload?).to be_falsey
-        expect(described_class.new(nil, ledger_item).link_modal?).to be_falsey
+        expect(described_class.new(ledger_item, user: nil).apply(:upload?)).to be_falsey
+        expect(described_class.new(ledger_item, user: nil).apply(:link_modal?)).to be_falsey
       end
 
       it "authorizes admins, and lets auditors open the link modal only", :aggregate_failures do
-        expect(described_class.new(create(:user, :make_admin), ledger_item).upload?).to be(true)
+        expect(described_class.new(ledger_item, user: create(:user, :make_admin)).apply(:upload?)).to be(true)
 
         auditor = create(:user, :make_auditor)
-        expect(described_class.new(auditor, ledger_item).upload?).to be_falsey
-        expect(described_class.new(auditor, ledger_item).mark_no_or_lost?).to be_falsey
-        expect(described_class.new(auditor, ledger_item).link_modal?).to be(true)
+        expect(described_class.new(ledger_item, user: auditor).apply(:upload?)).to be_falsey
+        expect(described_class.new(ledger_item, user: auditor).apply(:mark_no_or_lost?)).to be_falsey
+        expect(described_class.new(ledger_item, user: auditor).apply(:link_modal?)).to be(true)
       end
 
       # `ledger_items.author_id` is whoever requested the transfer, deposited
@@ -59,10 +59,10 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         create(:stripe_cardholder, user: author)
         ledger_item.update!(author:)
 
-        expect(described_class.new(author, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: author).apply(:upload?)).to be_falsey
 
         ledger_item.update!(linked_object_type: "AchTransfer")
-        expect(described_class.new(author, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: author).apply(:upload?)).to be_falsey
       end
 
       context "in a sub-organization" do
@@ -73,13 +73,13 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         it "authorizes a manager of the parent organization" do
           organizer_position = create(:organizer_position, event: parent, role: :manager)
 
-          expect(described_class.new(organizer_position.user, ledger_item.reload).upload?).to be(true)
+          expect(described_class.new(ledger_item.reload, user: organizer_position.user).apply(:upload?)).to be(true)
         end
 
         it "does not authorize a member of the parent organization" do
           organizer_position = create(:organizer_position, event: parent, role: :member)
 
-          expect(described_class.new(organizer_position.user, ledger_item.reload).upload?).to be_falsey
+          expect(described_class.new(ledger_item.reload, user: organizer_position.user).apply(:upload?)).to be_falsey
         end
       end
 
@@ -124,9 +124,9 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         member = create(:organizer_position, event:, role: :member).user
         reader = create(:organizer_position, event:, role: :reader).user
 
-        expect(described_class.new(member, charge.hcb_code).upload?).to be(true)
-        expect(described_class.new(reader, charge.hcb_code).upload?).to be_falsey
-        expect(described_class.new(reader, charge).upload?).to be_falsey
+        expect(described_class.new(charge.hcb_code, user: member).apply(:upload?)).to be(true)
+        expect(described_class.new(charge.hcb_code, user: reader).apply(:upload?)).to be_falsey
+        expect(described_class.new(charge, user: reader).apply(:upload?)).to be_falsey
       end
 
       # Someone with a card of their own, and charges of their own elsewhere,
@@ -135,17 +135,17 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         other_cardholder = create(:stripe_cardholder).user
         create_settled_card_charge(user: other_cardholder, settled_at: 3.days.ago, charge_event: create(:event))
 
-        expect(described_class.new(other_cardholder, charge).upload?).to be_falsey
-        expect(described_class.new(other_cardholder, charge.hcb_code).upload?).to be_falsey
-        expect(HcbCodePolicy.new(other_cardholder, charge.hcb_code).user_made_purchase?).to be(false)
-        expect(HcbCodePolicy.new(other_cardholder, charge.hcb_code).attach_receipt?).to be_falsey
+        expect(described_class.new(charge, user: other_cardholder).apply(:upload?)).to be_falsey
+        expect(described_class.new(charge.hcb_code, user: other_cardholder).apply(:upload?)).to be_falsey
+        expect(HcbCodePolicy.new(charge.hcb_code, user: other_cardholder).apply(:user_made_purchase?)).to be(false)
+        expect(HcbCodePolicy.new(charge.hcb_code, user: other_cardholder).apply(:attach_receipt?)).to be_falsey
       end
 
       it "does not authorize a signed out visitor", :aggregate_failures do
-        expect(described_class.new(nil, charge).upload?).to be_falsey
-        expect(described_class.new(nil, charge.hcb_code).upload?).to be_falsey
-        expect(described_class.new(nil, charge).mark_no_or_lost?).to be_falsey
-        expect(described_class.new(nil, charge).link_modal?).to be_falsey
+        expect(described_class.new(charge, user: nil).apply(:upload?)).to be_falsey
+        expect(described_class.new(charge.hcb_code, user: nil).apply(:upload?)).to be_falsey
+        expect(described_class.new(charge, user: nil).apply(:mark_no_or_lost?)).to be_falsey
+        expect(described_class.new(charge, user: nil).apply(:link_modal?)).to be_falsey
       end
 
       # Who made the purchase is the HCB code's call.
@@ -153,8 +153,8 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         author = create(:user)
         charge.update_column(:author_id, author.id)
 
-        expect(HcbCodePolicy.new(author, charge.hcb_code).user_made_purchase?).to be(false)
-        expect(described_class.new(author, charge).upload?).to be_falsey
+        expect(HcbCodePolicy.new(charge.hcb_code, user: author).apply(:user_made_purchase?)).to be(false)
+        expect(described_class.new(charge, user: author).apply(:upload?)).to be_falsey
       end
     end
 
@@ -169,17 +169,17 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       it "does not authorize readers of the grant's organization, the grantee or strangers", :aggregate_failures do
         reader = create(:organizer_position, event: card_grant.event, role: :reader).user
 
-        expect(described_class.new(reader, ledger_item).upload?).to be_falsey
-        expect(described_class.new(card_grant.user, ledger_item).upload?).to be_falsey
-        expect(described_class.new(create(:user), ledger_item).upload?).to be_falsey
-        expect(described_class.new(nil, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: reader).apply(:upload?)).to be_falsey
+        expect(described_class.new(ledger_item, user: card_grant.user).apply(:upload?)).to be_falsey
+        expect(described_class.new(ledger_item, user: create(:user)).apply(:upload?)).to be_falsey
+        expect(described_class.new(ledger_item, user: nil).apply(:upload?)).to be_falsey
       end
 
       it "leaves the item to admins, as an item with no HCB code and no event of its own", :aggregate_failures do
         member = create(:organizer_position, event: card_grant.event, role: :member).user
 
-        expect(described_class.new(member, ledger_item).upload?).to be_falsey
-        expect(described_class.new(create(:user, :make_admin), ledger_item).upload?).to be(true)
+        expect(described_class.new(ledger_item, user: member).apply(:upload?)).to be_falsey
+        expect(described_class.new(ledger_item, user: create(:user, :make_admin)).apply(:upload?)).to be(true)
       end
     end
 
