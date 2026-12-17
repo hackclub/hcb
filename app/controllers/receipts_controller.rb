@@ -419,10 +419,19 @@ class ReceiptsController < ApplicationController
         )
       )
 
-      # The inbox only lists charges missing a receipt, so reload it rather than
-      # leave the row (and the counts above it) looking like nothing happened
-      if !@frame && on_inbox_page?
-        flash[:success] = "Receipt added!" if ledger_item.receipt_count.positive?
+      # Destroying or reversing one of several receipts leaves the count positive too
+      added = action_name.in?(%w[create link]) && ledger_item.receipt_count.positive?
+
+      if @frame
+        # A popover gets its flash from frame responses (see ui.js), which this
+        # isn't, so stream it in
+        if added
+          streams.append(turbo_stream.update("shared_popover_flash", partial: "application/flash_messages", locals: { messages: { "success" => "Receipt added!" } }))
+        end
+      elsif on_inbox_page?
+        # The inbox only lists charges missing a receipt, so reload it rather than
+        # leave the row (and the counts above it) looking like nothing happened
+        flash[:success] = "Receipt added!" if added
         streams.append(turbo_stream.refresh(request_id: nil))
       end
     end

@@ -298,8 +298,28 @@ RSpec.describe ReceiptsController do
         expect(Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[action='refresh']")).to be_present
       end
 
-      it "doesn't refresh under a transaction popover opened over the inbox, which would close it" do
+      it "doesn't refresh under a transaction popover opened over the inbox, which would close it, and flashes in the popover" do
         expect(upload(upload_method: "transaction_popover", popover: "HcbCode:#{hcb_code.hashid}")).to be_nil
+        expect(flash[:success]).to be_nil
+
+        popover_flash = Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='shared_popover_flash']")
+        expect(popover_flash["action"]).to eq("update")
+        expect(popover_flash.at_css("template [data-behavior='flash'].success").text).to include("Receipt added!")
+        # The page's own flash container stays out of the popover
+        expect(popover_flash.at_css("template #flash-container")).to be_nil
+      end
+
+      it "refreshes without a flash when a receipt is deleted and the transaction still has another" do
+        ::ReceiptService::Create.new(
+          receiptable: ledger_item,
+          uploader: User.last,
+          attachments: [fixture_file_upload("receipt.png", "image/png"), fixture_file_upload("receipt.png", "image/png")],
+          upload_method: :receipts_page
+        ).run!
+
+        delete(:destroy, params: { id: ledger_item.receipts.first.id }, format: :turbo_stream)
+
+        expect(Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[action='refresh']")).to be_present
         expect(flash[:success]).to be_nil
       end
 
