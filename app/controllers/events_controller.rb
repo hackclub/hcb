@@ -1062,6 +1062,7 @@ class EventsController < ApplicationController
           sub_organizations = filtered_sub_organizations
           @sub_organizations = sub_organizations.not_hidden.page(params[:page]).per(safe_per(24))
           @hidden_sub_organizations = sub_organizations.hidden.to_a
+          @active_card_counts = StaticPageService::Index.new(current_user:).active_card_counts(@sub_organizations.to_a + @hidden_sub_organizations)
         end
       end
 
