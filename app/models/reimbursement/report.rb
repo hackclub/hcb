@@ -299,10 +299,30 @@ module Reimbursement
       reimbursement_approved? || reimbursed? || rejected? || reversed?
     end
 
+    # Keep in sync with Report.amount_cents_by_id, which computes this for many reports at once.
     def amount_cents
       return amount_to_reimburse_cents if reimbursement_requested? || reimbursement_approved? || reimbursed?
 
       expenses.to_sum.sum(:amount_cents)
+    end
+
+    # Batch version of #amount_cents (keep in sync). Returns { report_id => cents }.
+    def self.amount_cents_by_id(reports)
+      sums = Reimbursement::Expense.to_sum.where(reimbursement_report_id: reports.select(:id)).group(:reimbursement_report_id, :aasm_state).sum(:amount_cents)
+      totals = Hash.new(0)
+      sums.each { |(id, _), cents| totals[id] += cents }
+
+      reports.pluck(:id, :aasm_state, :maximum_amount_cents, :currency).to_h do |id, aasm_state, maximum_amount_cents, currency|
+        approved = sums.fetch([id, "approved"], 0)
+
+        amount = if aasm_state.in?(%w[reimbursement_requested reimbursement_approved reimbursed])
+                   maximum_amount_cents && currency == "USD" ? [approved, maximum_amount_cents].min : approved
+                 else
+                   totals[id]
+                 end
+
+        [id, amount]
+      end
     end
 
     def amount_to_reimburse_cents

@@ -3,6 +3,17 @@
 require "rails_helper"
 
 RSpec.describe HcbCode, type: :model do
+  def count_queries
+    count = 0
+    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      count += 1 unless payload[:name] == "SCHEMA"
+    end
+    yield
+    count
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber)
+  end
+
   def stub_payment_legal_entity(payment)
     legal_entity = double("LegalEntity", payable?: false, default_payout_method: nil).as_null_object
     allow(payment).to receive(:legal_entity).and_return(legal_entity)
@@ -181,6 +192,13 @@ RSpec.describe HcbCode, type: :model do
 
           expect(hcb_code.events).to contain_exactly(source_event, destination_event)
         end
+
+        it "runs no queries on a second call" do
+          hcb_code = HcbCode.find_by(hcb_code: disbursement.outgoing_hcb_code)
+          hcb_code.events.to_a
+
+          expect(count_queries { expect(hcb_code.events.to_a).to contain_exactly(source_event, destination_event) }).to eq(0)
+        end
       end
 
       context "with a disbursement that has no transactions" do
@@ -200,6 +218,13 @@ RSpec.describe HcbCode, type: :model do
           hcb_code = HcbCode.find_by(hcb_code: disbursement.incoming_hcb_code)
 
           expect(hcb_code.events).to include(destination_event)
+        end
+
+        it "runs no queries on a second call" do
+          hcb_code = HcbCode.find_by(hcb_code: disbursement.outgoing_hcb_code)
+          hcb_code.events.to_a
+
+          expect(count_queries { expect(hcb_code.events.to_a).to eq([source_event]) }).to eq(0)
         end
       end
     end

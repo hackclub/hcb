@@ -73,6 +73,7 @@ Rails.application.routes.draw do
 
     member do
       post "reverse"
+      get "reimbursement_form"
     end
   end
 
@@ -1060,6 +1061,7 @@ Rails.application.routes.draw do
     get "ledger"
     get "stats"
     get "merchants_filter"
+    get "users_filter"
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"

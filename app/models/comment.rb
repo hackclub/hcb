@@ -84,6 +84,8 @@ class Comment < ApplicationRecord
   end
 
   def reactions_by_emoji
+    return reactions.sort_by(&:created_at).group_by(&:emoji) if reactions.loaded?
+
     reactions.includes(:reactor)
              .order(created_at: :asc)
              .group_by(&:emoji)

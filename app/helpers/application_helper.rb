@@ -39,7 +39,7 @@ module ApplicationHelper
 
   # Flash keys that aren't messages, and so are never rendered as one.
   def renderable_flash
-    flash.to_h.except("confetti", "confetti_emojis", "popover")
+    flash.to_h.except("confetti", "confetti_emojis", "popover", "success_link")
   end
 
   # Inline image for PDF templates; the renderer can't reach our asset host from dev.
