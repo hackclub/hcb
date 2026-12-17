@@ -1,0 +1,13 @@
+<% invoice = @commentable %>
+
+<%= @comment.user.name %> <%= @comment.action_text %> on <i><%= invoice.name %></i>, <%= possessive(invoice.payroll_position.payee.display_name) %> invoice to <i><%= invoice.event.name %></i>:
+
+<blockquote><%= MarkdownService.instance.render(@comment.content, record: @comment, location: :email) %></blockquote>
+
+<%= link_to "View and reply to this comment", payroll_invoice_url(invoice, anchor: "comment-#{@comment.hashid}"), class: "info" %> on HCB, or send a reply to this email.
+
+<p>
+  <small>
+    <%= link_to "Manage the comments you get notified for.", my_settings_url %>
+  </small>
+</p>

@@ -15,17 +15,7 @@
   <%= @document.name %>
   <% if (@document.user == current_user) || auditor_signed_in? %>
     <div class="flex items-center mt2" style="gap: 6px">
-      <%= link_to document_download_path(@document), target: :_blank, class: "btn" do %>
-        <%= inline_icon "download" %>
-        Download
-      <% end %>
-      <%= link_to "Edit", edit_document_path(@document), class: "btn bg-info" %>
-      <% if @document.archived? %>
-        <%= link_to "Unarchive", document_toggle_path(@document), data: { turbo_method: :post, turbo_confirm: "This will unarchive the document. Are you sure?" }, class: "btn bg-muted" %>
-      <% else %>
-        <%= link_to "Archive", document_toggle_path(@document), data: { turbo_method: :post, turbo_confirm: "This will archive the document. Are you sure?", turbo_confirm_danger: true }, class: "btn bg-muted" %>
-      <% end %>
-      <%= link_to "Destroy", @document, data: { turbo_method: :delete, turbo_confirm: "Are you sure?", turbo_confirm_danger: true }, class: "btn btn--destroy" %>
+      <%= render "documents/actions", document: @document %>
     </div>
   <% end %>
 </h1>

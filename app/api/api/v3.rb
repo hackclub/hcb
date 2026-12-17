@@ -19,7 +19,15 @@ module Api
       end
 
       def orgs
-        @orgs ||= paginate(Event.indexable.order(created_at: :asc))
+        @orgs ||= begin
+          base = Event.indexable.by_category(params[:category])
+          paginate(
+            Event.where(id: base.select(:id))
+                 .includes(:event_tags, :plan, :ledger, users: { profile_picture_attachment: :blob })
+                 .with_attached_logo.with_attached_donation_header_image.with_attached_background_image
+                 .order(created_at: :asc)
+          )
+        end
       end
 
       def activities
@@ -27,7 +35,7 @@ module Api
         # when `recipient_type='Event'`, filter on `recipient_id`;
         # otherwise (including NULL recipient_type) fall back to
         # `event_id`. Must stay in sync with that method and with
-        # `Api::ActivityPolicy#show?` — they all gate the same data.
+        # `Api::V3::ActivityPolicy#show?` — they all gate the same data.
         indexable_event_ids = Event.indexable.select(:id)
         @activities ||= paginate(
           PublicActivity::Activity
@@ -52,10 +60,25 @@ module Api
         error!({ message: "Organization not found." }, 404)
       end
 
+      def ledger_items(query = {})
+        ::Ledger::Query.new(
+          "$and" => [
+            query,
+            { "$or" => [
+              { amount_cents: { "$ne" => 0 } },
+              { status: { "$in" => %w[settled pending reversed] } }
+            ]
+}
+          ]
+        ).execute(ledgers: [org.ledger], preloads: [:canonical_transactions, :canonical_pending_transactions])
+      end
+
       def transactions
-        # TODO: this can be optimized
         @transactions ||=
-          begin
+          if ledger_engine?
+            paginate(ledger_items).map { |item| Models::LedgerTransaction.new(item) }
+          else
+            # TODO: this can be optimized
             pending = PendingTransactionEngine::PendingTransaction::All.new(event_id: org.id).run
             settled = TransactionGroupingEngine::Transaction::All.new(event_id: org.id).run
 
@@ -69,9 +92,21 @@ module Api
       end
 
       def card_charges
-        # TODO: this can be optimized
         @card_charges ||=
-          begin
+          if ledger_engine?
+            # The ledger tags force captures (HCB-601) with linked_object_type
+            # "CardCharge" too, but Models::CardCharge's default scope is
+            # HCB-600 only. Narrow the relation before paginating, or the
+            # pagination headers count rows that get dropped from the body.
+            items = paginate(
+              ledger_items(linked_object_type: { "$eq" => "CardCharge" })
+                .where(id: Models::CardCharge.select(:ledger_item_id))
+            )
+            charges = Models::CardCharge.where(ledger_item_id: items.map(&:id)).index_by(&:ledger_item_id)
+
+            items.map { |item| charges[item.id] }
+          else
+            # TODO: this can be optimized
             pending = PendingTransactionEngine::PendingTransaction::All.new(event_id: org.id).run
             settled = TransactionGroupingEngine::Transaction::All.new(event_id: org.id).run
 
@@ -184,8 +219,15 @@ module Api
       def type_expansion(expand: [], hide: [])
         {
           expand: (params[:expand] || []) + expand,
-          hide: (params[:hide] || []) + hide
+          hide: (params[:hide] || []) + hide,
+          ledger: ledger_engine?
         }
+      end
+
+      def ledger_engine?
+        return @ledger_engine if defined?(@ledger_engine)
+
+        @ledger_engine = Models::LedgerTransaction.requested?(request)
       end
 
       params :expand do
@@ -249,6 +291,7 @@ module Api
     params do
       use :pagination, per_page: 50, max_per_page: 100
       use :expand
+      optional :category, type: String, desc: "Filter organizations by category", values: ["hack_club_hq", "robotics_team", "hackathon", "hack_club", "climate"]
     end
     get :organizations do
       present orgs, with: Api::Entities::Organization, **type_expansion(expand: %w[organization user])
@@ -291,7 +334,7 @@ module Api
       route_param :organization_id do
         get do
           begin
-            Pundit.authorize(nil, [:api, org], :show?)
+            Authz.for(nil).authorize!(org, to: :show?, namespace: Api::V3)
             present org, with: Api::Entities::Organization, **type_expansion(expand: %w[organization user])
           rescue ActiveRecord::RecordNotFound, ArgumentError
             error!({ message: "Organization not found." }, 404)
@@ -315,7 +358,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :transactions?)
+            Authz.for(nil).authorize!(org, to: :transactions?, namespace: Api::V3)
             present transactions, with: Api::Entities::Transaction, **type_expansion(expand: %w[transaction]), org:
           end
         end
@@ -337,7 +380,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :card_charges?)
+            Authz.for(nil).authorize!(org, to: :card_charges?, namespace: Api::V3)
             present card_charges, with: Api::Entities::CardCharge, **type_expansion(expand: %w[card_charge])
           end
         end
@@ -359,7 +402,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :donations?)
+            Authz.for(nil).authorize!(org, to: :donations?, namespace: Api::V3)
             present donations, with: Api::Entities::Donation, **type_expansion(expand: %w[donation])
           end
         end
@@ -381,7 +424,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :transfers?)
+            Authz.for(nil).authorize!(org, to: :transfers?, namespace: Api::V3)
             present transfers, with: Api::Entities::Transfer, **type_expansion(expand: %w[transfer])
           end
         end
@@ -403,7 +446,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :wire_transfers?)
+            Authz.for(nil).authorize!(org, to: :wire_transfers?, namespace: Api::V3)
             present wire_transfers, with: Api::Entities::WireTransfer, **type_expansion(expand: %w[wire_transfer])
           end
         end
@@ -425,7 +468,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :wise_transfers?)
+            Authz.for(nil).authorize!(org, to: :wise_transfers?, namespace: Api::V3)
             present wise_transfers, with: Api::Entities::WiseTransfer, **type_expansion(expand: %w[wise_transfer])
           end
         end
@@ -447,7 +490,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :check_deposits?)
+            Authz.for(nil).authorize!(org, to: :check_deposits?, namespace: Api::V3)
             present check_deposits, with: Api::Entities::CheckDeposit, **type_expansion(expand: %w[check_deposit])
           end
         end
@@ -469,7 +512,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :reimbursed_expenses?)
+            Authz.for(nil).authorize!(org, to: :reimbursed_expenses?, namespace: Api::V3)
             present reimbursed_expenses, with: Api::Entities::ReimbursedExpense, **type_expansion(expand: %w[reimbursed_expense])
           end
         end
@@ -491,7 +534,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :hcb_fees?)
+            Authz.for(nil).authorize!(org, to: :hcb_fees?, namespace: Api::V3)
             present hcb_fees, with: Api::Entities::HcbFee, **type_expansion(expand: %w[hcb_fee])
           end
         end
@@ -513,7 +556,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :invoices?)
+            Authz.for(nil).authorize!(org, to: :invoices?, namespace: Api::V3)
             present invoices, with: Api::Entities::Invoice, **type_expansion(expand: %w[invoice])
           end
         end
@@ -535,7 +578,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :ach_transfers?)
+            Authz.for(nil).authorize!(org, to: :ach_transfers?, namespace: Api::V3)
             present ach_transfers, with: Api::Entities::AchTransfer, **type_expansion(expand: %w[ach_transfer])
           end
         end
@@ -557,7 +600,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :checks?)
+            Authz.for(nil).authorize!(org, to: :checks?, namespace: Api::V3)
             present checks, with: Api::Entities::Check, **type_expansion(expand: %w[check])
           end
         end
@@ -579,7 +622,7 @@ module Api
             use :expand
           end
           get do
-            Pundit.authorize(nil, [:api, org], :cards?)
+            Authz.for(nil).authorize!(org, to: :cards?, namespace: Api::V3)
             present cards, with: Api::Entities::Card, **type_expansion(expand: %w[card])
           end
         end
@@ -605,7 +648,7 @@ module Api
       end
       route_param :card_charge_id do
         get do
-          Pundit.authorize(nil, [:api, card_charge], :show?, policy_class: Api::CardChargePolicy)
+          Authz.for(nil).authorize!(card_charge, to: :show?, with: Api::V3::CardChargePolicy)
           present card_charge, with: Api::Entities::CardCharge, **type_expansion(expand: %w[card_charge])
         end
       end
@@ -628,7 +671,7 @@ module Api
       end
       route_param :donation_id do
         get do
-          Pundit.authorize(nil, [:api, donation], :show?)
+          Authz.for(nil).authorize!(donation, to: :show?, namespace: Api::V3)
           present donation, with: Api::Entities::Donation, **type_expansion(expand: %w[donation])
         end
       end
@@ -651,7 +694,7 @@ module Api
       end
       route_param :transfer_id do
         get do
-          Pundit.authorize(nil, [:api, transfer], :show?)
+          Authz.for(nil).authorize!(transfer, to: :show?, namespace: Api::V3)
           present transfer, with: Api::Entities::Transfer, **type_expansion(expand: %w[transfer])
         end
       end
@@ -674,7 +717,7 @@ module Api
       end
       route_param :wire_transfer_id do
         get do
-          Pundit.authorize(nil, [:api, wire_transfer], :show?, policy_class: Api::WirePolicy)
+          Authz.for(nil).authorize!(wire_transfer, to: :show?, with: Api::V3::WirePolicy)
           present wire_transfer, with: Api::Entities::WireTransfer, **type_expansion(expand: %w[wire_transfer])
         end
       end
@@ -697,7 +740,7 @@ module Api
       end
       route_param :wise_transfer_id do
         get do
-          Pundit.authorize(nil, [:api, wise_transfer], :show?)
+          Authz.for(nil).authorize!(wise_transfer, to: :show?, namespace: Api::V3)
           present wise_transfer, with: Api::Entities::WiseTransfer, **type_expansion(expand: %w[wise_transfer])
         end
       end
@@ -720,7 +763,7 @@ module Api
       end
       route_param :check_deposit_id do
         get do
-          Pundit.authorize(nil, [:api, check_deposit], :show?)
+          Authz.for(nil).authorize!(check_deposit, to: :show?, namespace: Api::V3)
           present check_deposit, with: Api::Entities::CheckDeposit, **type_expansion(expand: %w[check_deposit])
         end
       end
@@ -743,7 +786,7 @@ module Api
       end
       route_param :reimbursed_expense_id do
         get do
-          Pundit.authorize(nil, [:api, reimbursed_expense], :show?, policy_class: Api::ReimbursedExpensePolicy)
+          Authz.for(nil).authorize!(reimbursed_expense, to: :show?, with: Api::V3::ReimbursedExpensePolicy)
           present reimbursed_expense, with: Api::Entities::ReimbursedExpense, **type_expansion(expand: %w[reimbursed_expense])
         end
       end
@@ -766,7 +809,7 @@ module Api
       end
       route_param :hcb_fee_id do
         get do
-          Pundit.authorize(nil, [:api, hcb_fee], :show?, policy_class: Api::HcbFeePolicy)
+          Authz.for(nil).authorize!(hcb_fee, to: :show?, with: Api::V3::HcbFeePolicy)
           present hcb_fee, with: Api::Entities::HcbFee, **type_expansion(expand: %w[hcb_fee])
         end
       end
@@ -789,7 +832,7 @@ module Api
       end
       route_param :invoice_id do
         get do
-          Pundit.authorize(nil, [:api, invoice], :show?)
+          Authz.for(nil).authorize!(invoice, to: :show?, namespace: Api::V3)
           present invoice, with: Api::Entities::Invoice, **type_expansion(expand: %w[invoice])
         end
       end
@@ -812,7 +855,7 @@ module Api
       end
       route_param :ach_transfer_id do
         get do
-          Pundit.authorize(nil, [:api, ach_transfer], :show?)
+          Authz.for(nil).authorize!(ach_transfer, to: :show?, namespace: Api::V3)
           present ach_transfer, with: Api::Entities::AchTransfer, **type_expansion(expand: %w[ach_transfer])
         end
       end
@@ -835,7 +878,7 @@ module Api
       end
       route_param :check_id do
         get do
-          Pundit.authorize(nil, [:api, check], :show?)
+          Authz.for(nil).authorize!(check, to: :show?, namespace: Api::V3)
           present check, with: Api::Entities::Check, **type_expansion(expand: %w[check])
         end
       end
@@ -858,7 +901,7 @@ module Api
       end
       route_param :card_id do
         get do
-          Pundit.authorize(nil, [:api, card], :show?)
+          Authz.for(nil).authorize!(card, to: :show?, namespace: Api::V3)
           present card, with: Api::Entities::Card, **type_expansion(expand: %w[card])
         end
       end
@@ -881,8 +924,9 @@ module Api
       end
       route_param :transaction_id do
         get do
-          Pundit.authorize(nil, [:api, transaction], :show?)
-          present transaction, with: Api::Entities::Transaction, **type_expansion(expand: %w[transaction])
+          Authz.for(nil).authorize!(transaction, to: :show?, namespace: Api::V3)
+          options = type_expansion(expand: %w[transaction])
+          present Models::LedgerTransaction.resolve(transaction, options), with: Api::Entities::Transaction, **options
         end
       end
     end
@@ -904,7 +948,7 @@ module Api
       end
       route_param :activity_id do
         get do
-          Pundit.authorize(nil, [:api, activity], :show?, policy_class: Api::ActivityPolicy)
+          Authz.for(nil).authorize!(activity, to: :show?, with: Api::V3::ActivityPolicy)
           present activity, with: Api::Entities::Activity, **type_expansion(expand: %w[organization transaction])
         end
       end
@@ -924,7 +968,8 @@ module Api
     rescue_from ActiveRecord::RecordNotFound do
       error!({ message: "Not found." }, 404)
     end
-    rescue_from Pundit::NotAuthorizedError do
+    # Grape matches by class, not ===, so it can't use Authz::NotAuthorized.
+    rescue_from ActionPolicy::Unauthorized, Authz::Forbidden do
       error!({ message: "Not authorized." }, 403)
     end
     rescue_from :all do |e|

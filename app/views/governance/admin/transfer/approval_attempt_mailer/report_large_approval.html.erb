@@ -1,0 +1,16 @@
+<% reasons = [] %>
+<% reasons << "over #{Money.from_cents(Governance::Admin::Transfer::ApprovalAttempt::LARGE_TRANSFER_AMOUNT_CENTS).format}" if @approval_attempt.over_large_transfer_amount? %>
+<% reasons << "over half of their #{@approval_attempt.current_limit_amount.format} limit for the past #{distance_of_time_in_words(Governance::Admin::Transfer::Limit::WINDOW_DURATION)}" if @approval_attempt.over_large_share_of_limit? %>
+
+<%= link_to @approval_attempt.user.name, admin_user_url(@approval_attempt.user) %>
+(<%= @approval_attempt.user.email %>) approved a
+<%= link_to "#{@approval_attempt.attempted_amount.format} #{@approval_attempt.transfer_type}", @approval_attempt.transfer.try(:local_hcb_code) || @approval_attempt.transfer %>.
+
+<p>
+  You're getting this because it's <%= reasons.to_sentence %>.
+  They have <%= (@approval_attempt.current_limit_remaining_amount - @approval_attempt.attempted_amount).format %> of their limit left.
+</p>
+
+<pre>
+  <%== ap @approval_attempt %>
+</pre>

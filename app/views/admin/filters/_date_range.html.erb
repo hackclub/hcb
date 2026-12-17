@@ -1,0 +1,24 @@
+<%# locals: (start_date:, end_date:) %>
+<% anchor_id = "date-range-#{SecureRandom.hex(4)}" %>
+<%# Dates or nil: AdminController#filter_date_range has already dropped blank and unparseable ones. %>
+<% range = [start_date, end_date] %>
+<div data-controller="menu" class="<%= token_list("filter-form__date inline-flex items-center", "filter-form__date--active": range.all?) %>" id="<%= anchor_id %>">
+  <button type="button" class="btn" data-menu-target="toggle" data-action="menu#toggle">
+    <%= inline_icon "calendar", size: 20, class: "max-w-[unset]" %>
+    <%= range.all? ? range.map { |date| date.strftime("%b %-d, %Y") }.join(" — ") : "Date" %>
+  </button>
+  <div class="menu__content p-2" data-menu-target="content">
+    <div
+      data-controller="date-range-picker"
+      data-date-range-picker-initial-start-value="<%= start_date %>"
+      data-date-range-picker-initial-end-value="<%= end_date %>"
+      data-date-range-picker-name-start-value="start_date"
+      data-date-range-picker-name-end-value="end_date"
+      data-date-range-picker-form-anchor-value="<%= anchor_id %>"></div>
+    <%# Outside a filter form, the picker's own "Filter" button builds a URL from
+        these. Disabled, so they never submit alongside a surrounding form. %>
+    <% params.except("start_date", "end_date", "controller", "action", "format", "page").each do |k, v| %>
+      <%= hidden_field_tag k, v, disabled: true, id: nil %>
+    <% end %>
+  </div>
+</div>
