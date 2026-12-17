@@ -65,7 +65,7 @@ class WiseTransfersController < ApplicationController
   end
 
   def edit
-    authorize @wise_transfer
+    authorize! @wise_transfer
     @event = @wise_transfer.event
   end
 

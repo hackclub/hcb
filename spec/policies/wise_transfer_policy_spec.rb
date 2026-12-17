@@ -14,17 +14,17 @@ RSpec.describe WiseTransferPolicy, type: :policy do
     describe "##{permission}" do
       ["pending", "approved"].each do |aasm_state|
         it "allows admins when the transfer is #{aasm_state}" do
-          expect(described_class.new(admin, wise_transfer_in(aasm_state)).public_send(permission)).to eq(true)
+          expect(described_class.new(wise_transfer_in(aasm_state), user: admin).apply(permission)).to eq(true)
         end
 
         it "does not allow non-admins when the transfer is #{aasm_state}" do
-          expect(described_class.new(non_admin, wise_transfer_in(aasm_state)).public_send(permission)).to eq(false)
+          expect(described_class.new(wise_transfer_in(aasm_state), user: non_admin).apply(permission)).to eq(false)
         end
       end
 
       ["sent", "deposited", "rejected", "failed"].each do |aasm_state|
         it "does not allow admins when the transfer is #{aasm_state}" do
-          expect(described_class.new(admin, wise_transfer_in(aasm_state)).public_send(permission)).to eq(false)
+          expect(described_class.new(wise_transfer_in(aasm_state), user: admin).apply(permission)).to eq(false)
         end
       end
     end
