@@ -14,7 +14,7 @@ RSpec.describe CanonicalPendingTransactionsController do
     DisbursementService::Create.new(
       name: "Repayment", amount: "100.00", requested_by_id: requestor.id,
       source_event_id: source_event.id, destination_event_id: expense.event.id,
-      transfer_type: "repayment", repaid_ledger_item_ids: [expense.ledger_item.id]
+      transfer_type: "repayment", repaid_ledger_item_id: expense.ledger_item.id
     ).run
   end
 

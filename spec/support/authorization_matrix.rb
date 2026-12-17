@@ -27,10 +27,11 @@ require "action_policy/testing"
 #
 # Personas: signed_out; outsider (manages a different org); reader, member and
 # manager of the org; parent_reader, parent_member and parent_manager (the same
-# roles on its parent org); child_manager (manages a sub-org of the org, which
-# gives no access to the org itself); auditor; admin; admin_pretending (an
-# admin with "pretend not to be admin" on). The default org is private and has
-# a parent. Pass `org:` to build something else.
+# roles on its parent org); child_manager (manages a sub-organization of the
+# org: roles reach down the tree, never up); former_manager (was removed from
+# the org); auditor; admin; admin_pretending (an admin with "pretend not to be
+# admin" on). The default org is private and has a parent. Pass `org:` to build
+# something else.
 #
 # Record today's behaviour, including known bugs. Mark a known-wrong row with
 # `pending: { reader: "TICKET-123: readers shouldn't get this" }` so it stays
@@ -41,7 +42,7 @@ module AuthorizationMatrix
     signed_out outsider
     reader member manager
     parent_reader parent_member parent_manager
-    child_manager
+    child_manager former_manager
     auditor admin admin_pretending
   ].freeze
 
@@ -65,7 +66,8 @@ module AuthorizationMatrix
         raise ArgumentError, "#{persona} needs an org with a parent" if event.parent.nil?
 
         authz_position_user(event.parent, persona.to_s.delete_prefix("parent_").to_sym)
-      when :child_manager then authz_position_user(create(:event, parent: event), :manager)
+      when :child_manager then authz_position_user(create(:event, parent: event, is_public: event.is_public), :manager)
+      when :former_manager then authz_accept(create(:organizer_position, event:, role: :manager)).tap(&:destroy!).user
       when :auditor then create(:user, :make_auditor)
       when :admin then create(:user, :make_admin)
       when :admin_pretending then create(:user, :make_admin, pretend_is_not_admin: true)
@@ -103,40 +105,40 @@ module AuthorizationMatrix
       { "Authorization" => "Bearer #{create(:api_token, user:, scopes:).token}" }
     end
 
-    # What v4 controllers hand to policies (see Api::V4::ApplicationController#pundit_user).
-    # `resource` is the controller's admin_scope_resource (:comments in CommentsController).
-    def authz_v4_context(user, scopes: "read write", resource: nil)
-      user && ApiAdminContext.new(user, create(:api_token, user:, scopes:), resource:)
+    # What v4 controllers hand to policies as api: (see
+    # Api::V4::ApplicationController#authz_api_access). `resource` is the
+    # controller's admin_scope_resource (:comments in CommentsController).
+    def authz_v4_api(user, scopes: "read write", resource: nil)
+      Authz::ApiAccess.new(token: user && create(:api_token, user:, scopes:), resource:)
     end
 
-    # Asks `rule` of the policy under test, as `user` on `surface`. Pundit
-    # policies get a user or ApiAdminContext; Authz policies get the same
-    # context turned into user: and api:, as the Pundit facade does.
-    def authz_rule_result(rule, record, user, surface:, v4_scopes:, v4_resource: nil)
-      context = surface == :v4 ? authz_v4_context(user, scopes: v4_scopes, resource: v4_resource) : user
-      if described_class < ActionPolicy::Base
-        context_from_pundit = Authz.context_from_pundit(context)
-        context_from_pundit[:api] = Authz::ApiAccess.new(token: nil, resource: v4_resource) if surface == :v4 && user.nil?
-        described_class.new(record, **context_from_pundit).apply(rule)
-      else
-        described_class.new(context, record).public_send(rule)
-      end
+    # Asks `rule` of the policy under test, as `user` on `surface`.
+    def authz_rule_result(rule, record, user, surface:, v4_scopes: "read write", v4_resource: nil)
+      api = authz_v4_api(user, scopes: v4_scopes, resource: v4_resource) if surface == :v4
+      described_class.new(record, user:, api:).apply(rule)
     end
 
-    # The [rule, record, policy] calls either gem checked while the block ran.
-    # Only authorize / authorize! are tracked, not allowed_to? or policy(x).rule?.
-    # Action Policy records the rule after resolving aliases, so the policy is
-    # kept to resolve the expected rule the same way (Pundit's policy is nil).
+    # The [rule, record, policy] calls authorize! made while the block ran, not
+    # allowed_to?. Action Policy records the rule after resolving aliases, so
+    # the policy is kept to resolve the expected rule the same way.
     def authz_checks(&)
-      pundit = AuthorizationMatrix::PunditTracker.tracking { ActionPolicy::Testing::AuthorizeTracker.tracking(&) }
-      pundit.map { [*it, nil] } + ActionPolicy::Testing::AuthorizeTracker.calls.map { [it.rule, it.policy.record, it.policy] }
+      ActionPolicy::Testing::AuthorizeTracker.tracking(&)
+      ActionPolicy::Testing::AuthorizeTracker.calls.map { [it.rule, it.policy.record, it.policy] }
     end
 
     def authz_checked?(checks, rule, target)
       checks.any? do |checked_rule, record, policy|
-        rule_matches = checked_rule == rule || policy&.resolve_rule(rule) == checked_rule
+        rule_matches = checked_rule == rule || authz_resolve_rule(policy, rule) == checked_rule
         rule_matches && (target.is_a?(Module) ? record.is_a?(target) : record == target)
       end
+    end
+
+    # nil when the policy doesn't have the rule (Authz::Base raises for it),
+    # so that check simply isn't the one expected.
+    def authz_resolve_rule(policy, rule)
+      policy&.resolve_rule(rule)
+    rescue ActionPolicy::UnknownRule
+      nil
     end
 
     # What happened to the last request: :allowed, :denied or :not_found.
@@ -171,9 +173,9 @@ module AuthorizationMatrix
 
   module DSL
     # One example per surface and persona ("web: allows manager", "v4: denies
-    # admin"), checking `described_class.new(context, record).public_send(rule)`.
-    # The web context is the user; the v4 context is what v4 controllers pass,
-    # a user wrapped with a token scoped `v4_scopes`.
+    # admin"), checking `described_class.new(record, user:, api:).apply(rule)`.
+    # On the web api: is nil; in v4 it's what v4 controllers pass, a token
+    # scoped `v4_scopes`.
     #
     # record:      ->(event) { ... } or ->(event, user) { ... } builds the record
     #              the rule is asked about
@@ -264,24 +266,16 @@ module AuthorizationMatrix
 end
 
 module AuthorizationMatrix
-  # Records Pundit's `authorize` calls, like Action Policy's AuthorizeTracker.
-  module PunditTracker
-    def self.tracking
-      Thread.current[:authz_pundit_calls] = []
-      yield
-      Thread.current[:authz_pundit_calls]
-    ensure
-      Thread.current[:authz_pundit_calls] = nil
+  # Every rule `policy` answers: its own predicate methods, and aliases of them
+  # (new? and edit?).
+  def self.rules(policy)
+    own = policy.public_instance_methods.select { it.end_with?("?") } - ApplicationPolicy.public_instance_methods
+    aliases = policy.rules_aliases.filter_map do |rule, target|
+      rule if rule.end_with?("?") && target && policy.public_method_defined?(target)
     end
-
-    def authorize(record, query:, policy_class:)
-      Thread.current[:authz_pundit_calls]&.push([query.to_sym, record.is_a?(Array) ? record.last : record])
-      super
-    end
+    (own + aliases).uniq
   end
 end
-
-Pundit::Context.prepend(AuthorizationMatrix::PunditTracker)
 
 RSpec.configure do |config|
   %i[request policy].each do |type|
