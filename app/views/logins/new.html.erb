@@ -2,12 +2,6 @@
 <% title_text = @login.for_application? ? "Verify your email" : @signup ? "Sign up for HCB" : "Sign in to HCB" %>
 <% title title_text %>
 
-<% if @login.for_application? %>
-  <% content_for :apply_header do %>
-    <%= render "event/applications/apply_header" %>
-  <% end %>
-<% end %>
-
 <div class="flex flex-col flex-1 justify-center w-full <%= @login.for_application? ? "card apply-login mx-auto" : "max-w-md" %>">
   <div class="my-auto">
     <% if @login.for_application? %>

@@ -16,7 +16,9 @@
         <% end %>
       </div>
     <% end %>
-    <% if current_user %>
+    <% if current_page?(applications_path) %>
+      <%= link_to "New application", new_application_path(ref: @referral_code), class: "btn bg-blue" %>
+    <% elsif current_user %>
       <%= link_to "My applications", applications_path, class: "btn" %>
     <% elsif @login&.for_application? %>
       <%= link_to "← Back", new_application_path, class: "btn" %>

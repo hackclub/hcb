@@ -8,7 +8,7 @@
     <% unless @application.may_mark_submitted? %>
       <p class="mt-3 mb-0 text-slate dark:text-smoke">Fill in the missing details below before you submit your application.</p>
     <% else %>
-      <p class="mt-3 mb-0 text-slate dark:text-smoke">Make sure everything looks correct before continuing and signing the fiscal sponsorship agreement.</p>
+      <p class="mt-3 mb-0 text-slate dark:text-smoke">Check your answers before you submit. <%= @application.teen_led? ? "Next, you’ll sign the fiscal sponsorship agreement." : "Our team will review your application and email you with next steps." %></p>
     <% end %>
   </div>
 <% end %>

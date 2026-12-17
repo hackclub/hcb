@@ -275,3 +275,19 @@
   margin-top: clamp(2rem, 12vh, 8rem);
   padding: clamp(1.25rem, 5vw, 2.25rem);
 }
+
+.apply-login .eyebrow {
+  margin-top: 0;
+}
+
+[data-controller='contract']:has(docuseal-form:defined) .agreement-loading {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .apply-login [data-controller='resend-code'] {
+    position: static;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+  }
+}
