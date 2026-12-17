@@ -41,8 +41,8 @@ RSpec.describe "PaperTrail attribution tracking", type: :request, versioning: tr
     before { create(:organizer_position, user: organizer, event:, role: :manager) }
 
     it "records the token on versions created during the request" do
-      post "/api/v4/organizations/#{event.id}/invitations",
-           params: { email: "invitee@example.com", role: "member" },
+      post "/api/v4/invitations",
+           params: { organization_id: event.id, email: "invitee@example.com", role: "member" },
            headers: { "Authorization" => "Bearer #{token.token}" }
 
       expect(response).to have_http_status(:created)
