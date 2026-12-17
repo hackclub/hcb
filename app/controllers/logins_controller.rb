@@ -4,7 +4,7 @@ class LoginsController < ApplicationController
   include FormProvenance
 
   skip_before_action :signed_in_user, except: [:reauthenticate]
-  skip_after_action :verify_authorized
+  skip_verify_authorized
   before_action :set_login, except: [:new, :create, :reauthenticate]
   before_action :set_user, except: [:new, :create, :reauthenticate]
   # `create` is the endpoint that turns an email address into a User, so it
@@ -25,8 +25,6 @@ class LoginsController < ApplicationController
     response.delete_header("X-Robots-Tag")
   end
 
-  before_action { @_intercom_script_tag_helper_called = true }
-
   # view to log in
   def new
     record_rendered_form :login
@@ -46,6 +44,11 @@ class LoginsController < ApplicationController
     @login = Login.new(**login_params, referral_link:)
 
     @user = User.create_with(creation_method: @login.for_application? ? :application_form : :login).find_or_create_by!(email: params[:email])
+
+    if Rails.cache.increment("login:#{@user.id}", 1, expires_in: 1.hour).to_i > 10
+      flash[:error] = "You're creating too many logins. Please try again later."
+      return redirect_to auth_users_path
+    end
 
     # An anonymous visitor only has a session if they arrived via a referral
     # link (see Referral::LinksController#show). No session means no clicks to
@@ -100,6 +103,15 @@ class LoginsController < ApplicationController
 
   # post to request sms login code
   def sms
+    # The UI only offers SMS for verified numbers; `continue_login` never
+    # routes here otherwise. A request for an unverified number is a script
+    # POSTing directly, spending a Twilio message on a number nobody has
+    # proven they hold.
+    unless @login.sms_available?
+      flash[:error] = "SMS login isn't available for this account."
+      return redirect_to auth_users_path
+    end
+
     resp = LoginCodeService::Request.new(email: @email, sms: true, ip_address: request.remote_ip, user_agent: request.user_agent).run
 
     if resp[:error].present?
@@ -119,7 +131,7 @@ class LoginsController < ApplicationController
     # Clear the flash - this prevents the error message showing up after an unsuccessful -> successful login
     flash.clear
 
-    service = ProcessLoginService.new(login: @login)
+    service = ProcessLoginService.new(login: @login, ip_address: request.remote_ip, user_agent: request.user_agent)
 
     case params[:method]
     when "webauthn"
@@ -129,6 +141,7 @@ class LoginsController < ApplicationController
       )
 
       unless ok
+        record_failed_completion
         redirect_to(auth_users_path, flash: { error: service.errors.full_messages.to_sentence })
         return
       end
@@ -139,6 +152,7 @@ class LoginsController < ApplicationController
       )
 
       unless ok
+        record_failed_completion
         flash.now[:error] = service.errors.full_messages.to_sentence
         render(:sms, status: :unprocessable_content)
         return
@@ -150,6 +164,7 @@ class LoginsController < ApplicationController
       )
 
       unless ok
+        record_failed_completion
         flash.now[:error] = service.errors.full_messages.to_sentence
         render(:email, status: :unprocessable_content)
         return
@@ -158,6 +173,7 @@ class LoginsController < ApplicationController
       ok = service.process_totp(code: params[:code])
 
       unless ok
+        record_failed_completion
         redirect_to(totp_login_path(@login), flash: { error: "Invalid TOTP code, please try again." })
         return
       end
@@ -165,6 +181,7 @@ class LoginsController < ApplicationController
       ok = service.process_backup_code(code: params[:backup_code])
 
       unless ok
+        record_failed_completion
         redirect_to(backup_code_login_path(@login), flash: { error: service.errors.full_messages.to_sentence })
         return
       end
@@ -200,7 +217,11 @@ class LoginsController < ApplicationController
           begin
             route = Rails.application.routes.recognize_path(return_path)
             return_path = root_path if route[:controller] == "logins"
-          rescue ActionController::RoutingError
+          rescue ActionController::RoutingError, NoMethodError
+            # `recognize_path` builds a synthetic request that bypasses the
+            # normal middleware stack, so routes guarded by constraints that
+            # depend on middleware-populated request state (e.g. cookie
+            # decryption keys) can raise here. Fall back to root_path.
             return_path = root_path
           end
         end
@@ -264,7 +285,13 @@ class LoginsController < ApplicationController
           redirect_to auth_users_path
         end
       elsif session[:auth_email]
-        @login = User.find_by_email(session[:auth_email]).logins.create
+        @login_user = User.find_by_email(session[:auth_email])
+        if @login_user && Rails.cache.increment("login:#{@login_user.id}", 1, expires_in: 1.hour).to_i > 10
+          flash[:error] = "You're creating too many logins. Please try again later."
+          return redirect_to auth_users_path
+        end
+
+        @login = @login_user.logins.create
         cookies.signed["browser_token_#{@login.hashid}"] = { value: @login.browser_token, expires: Login::EXPIRATION.from_now }
       else
         flash[:error] = "Please try again."
@@ -289,6 +316,11 @@ class LoginsController < ApplicationController
       timezone: params[:timezone],
       ip: request.remote_ip
     }
+  end
+
+  # Counts towards the per-IP ban in config/initializers/rack_attack.rb.
+  def record_failed_completion
+    Rack::Attack::Fail2Ban.filter(Rack::Attack.login_complete_fail2ban_key(request.remote_ip), Rack::Attack::LOGIN_COMPLETE_FAIL2BAN) { true }
   end
 
   def valid_browser_token?

@@ -1,3 +1,5 @@
+<%# locals: () %>
+
 <% if @organizers.any? %>
   <div class="card card--breakdown flex flex-col p-0 pb-4 sm:h-[150px]" style="height:auto">
     <div class="p-4 pb-0 sm:pb-4 flex items-center justify-between">
@@ -27,20 +29,19 @@
       <div>
         <h3 class="mb-1 mt-2">No team members yet</h3>
         <p class="m-0 mb-1 muted">
-          <%= policy(@event).can_invite_user? ? "Invite some organizers to help you out!" : "As members join this team, they'll appear here" %>
+          <%= allowed_to?(:can_invite_user?, @event) ? "Invite some organizers to help you out!" : "As members join this team, they'll appear here" %>
         </p>
       </div>
-      <% if policy(@event).can_invite_user? %>
-        <%= link_to "Invite", event_team_path(@event), class: "btn", data: { "tour-step" => "invite", behavior: "modal_trigger", "modal": "invite_member" } %>
+      <% if allowed_to?(:can_invite_user?, @event) %>
+        <%= link_to "Invite", event_team_path(@event), class: "btn", data: { "tour-step" => "invite", "modal": "invite_member" } %>
       <% end %>
     </div>
   </div>
-  <% if policy(@event).can_invite_user? %>
-    <section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="invite_member">
-      <%= modal_header "Invite a team member" %>
+  <% if allowed_to?(:can_invite_user?, @event) %>
+    <%= modal "Invite a team member", id: "invite_member" do %>
       <div>
         <%= render "organizer_position_invites/form", invite: OrganizerPositionInviteService::Create.new(event: @event).model %>
       </div>
-    </section>
+    <% end %>
   <% end %>
 <% end %>
