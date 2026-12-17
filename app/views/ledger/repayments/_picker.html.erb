@@ -24,8 +24,8 @@
       Pick the money that came in to pay this expense back. Only settled transactions of up to <%= render_money(ledger_item.unrepaid_cents) %>, what's left to repay, are shown.
     <% elsif splittable %>
       Pick one or more settled <%= event.name %> expenses this <%= amount %> transfer paid back.
-      One expense needs at least <%= amount %> left to repay.
-      Several must add up to exactly <%= amount %> left to repay; HCB will request a reversing transfer and one repayment transfer for each.
+      One expense with at least <%= amount %> left to repay links directly.
+      Otherwise, your selection must total <%= amount %> or less left to repay; HCB will request a reversing transfer, a repayment transfer for each expense, and an internal transfer for anything left over.
     <% else %>
       Pick the <%= event.name %> expense this money paid back. Only settled expenses with at least <%= amount %> left to repay are shown.
     <% end %>

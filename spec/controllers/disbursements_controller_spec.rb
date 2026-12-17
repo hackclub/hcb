@@ -23,6 +23,18 @@ RSpec.describe DisbursementsController do
       expect(response.body).to include('data-turbo-confirm="Reject all 3 transfers in this repayment split? The original transfer will stay as it is, and the user can try again."')
     end
 
+    context "on the remainder" do
+      let(:split_expenses) { [pizza] }
+
+      it "applies both actions to the whole set" do
+        split.first.review_group.update_all(aasm_state: "pending")
+
+        get :show, params: { id: split.last.id }
+
+        expect(response.body).to include("Mark all 3 transfers fulfilled", "Reject all 3 transfers")
+      end
+    end
+
     it "keeps the ordinary actions without a rejection prompt" do
       transfer = create(:disbursement, :pending, event:)
 

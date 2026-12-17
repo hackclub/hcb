@@ -1,8 +1,11 @@
 <%# locals: (ledger_item:, transfer:, group:) %>
 
-<% reversal = group.find(&:transfer_type_transfer?) %>
+<% roles = group.group_by(&:repayment_split_role) %>
+<% reversal = roles[:reversal]&.first %>
 <% return unless reversal %>
-<% repayments = group.select(&:transfer_type_repayment?) %>
+<% repayments = roles.fetch(:repayment) %>
+<% count = pluralize(repayments.size, "repayment") %>
+<% remainder = roles[:remainder]&.first %>
 <% original = transfer.repayment_split_of || transfer %>
 <%# Stay on the ledger being viewed. The reversal runs in the opposite direction. %>
 <% transfers = [original, *group] %>
@@ -17,20 +20,32 @@
        "A transaction in #{ledger_item.primary_ledger.event.name}"
      end
    end %>
+<% remainder_link = links.fetch(remainder) if remainder %>
 <% names = safe_join(repayments.map { |repayment| links.fetch(repayment) }, ", ") %>
 
 <p>
-  <% if transfer.repayment_split_of_id && transfer.transfer_type_transfer? %>
+  <% if transfer == reversal %>
     <strong>Reverses</strong>
-    <span><%= links.fetch(original) %> (split into <%= repayments.size %> repayments: <%= names %>)</span>
+    <span><%= links.fetch(original) %> (split into <%= count %>: <%= names %><% if remainder %>; plus <%= remainder_link %><% end %>)</span>
+  <% elsif transfer == remainder %>
+    <strong>Remainder of</strong>
+    <span><%= links.fetch(original) %> (after <%= count %>, reversed by <%= links.fetch(reversal) %>)</span>
   <% elsif transfer != original %>
     <strong>Replaces</strong>
-    <span><%= links.fetch(original) %> (part of <%= repayments.size %> repayments, reversed by <%= links.fetch(reversal) %>)</span>
-  <% elsif reversal.reviewing? %>
-    <strong>Repayment split</strong>
-    <span>In review: <%= links.fetch(reversal) %> and <%= repayments.size %> repayments (<%= names %>)</span>
+    <% replacements = if repayments.one?
+                        safe_join(["with ", remainder_link])
+                      else
+                        to_sentence(["part of #{count}", remainder_link].compact)
+                      end %>
+    <span><%= links.fetch(original) %> (<%= replacements %>, reversed by <%= links.fetch(reversal) %>)</span>
   <% else %>
-    <strong>Replaced by</strong>
-    <span><%= repayments.size %> repayments (<%= names %>), reversed by <%= links.fetch(reversal) %></span>
+    <% repayment_list = safe_join([count, " (", names, ")"]) %>
+    <% if reversal.reviewing? %>
+      <strong>Repayment split</strong>
+      <span>In review: <%= to_sentence([links.fetch(reversal), repayment_list, remainder_link].compact) %></span>
+    <% else %>
+      <strong>Replaced by</strong>
+      <span><%= to_sentence([repayment_list, remainder_link].compact) %>, reversed by <%= links.fetch(reversal) %></span>
+    <% end %>
   <% end %>
 </p>

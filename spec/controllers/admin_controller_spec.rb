@@ -215,6 +215,23 @@ RSpec.describe AdminController do
         end
       end
 
+      context "with a remainder" do
+        let(:split_expenses) { [pizza] }
+
+        it "labels each linked transfer by its role on the remainder's review page" do
+          create_session(admin, verified: true)
+
+          get :disbursement_process, params: { id: split.last.id }
+
+          page = Nokogiri::HTML5(response.body)
+          split.zip(%w[Reversing Repayment Remainder]).each do |transfer, label|
+            row = page.at_css("li a[href='#{disbursement_process_admin_path(transfer)}']").parent
+            expect(row.text.squish).to start_with("#{label}: #{transfer.name} (#{Money.from_cents(transfer.amount).format}, #{transfer.state_text})")
+          end
+          expect(response.body).to include("Approve all 3 transfers", "Reject all 3 transfers")
+        end
+      end
+
       it "only explains joint rejection once approved" do
         create_session(admin, verified: true)
         split.first.review_group.update_all(aasm_state: "pending")

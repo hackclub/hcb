@@ -14,7 +14,7 @@ RSpec.describe "ledger/items/_repayments" do
     end
   end
 
-  context "when a transfer repaid multiple expenses" do
+  context "when a transfer was split" do
     include_context "a splittable transfer"
 
     let(:user) { create(:organizer_position, event:, role: :member).user }
@@ -52,6 +52,47 @@ RSpec.describe "ledger/items/_repayments" do
       render partial: "ledger/items/repayments", locals: { ledger_item: repayment.incoming_disbursement.ledger_item }
 
       expect(rendered).to include("Replaces", ledger_item_path(incoming_item), "part of 2 repayments", reversal.name, "Repays", ledger_item_path(pizza))
+    end
+
+    [1, 2].each do |number|
+      context "with #{number} repayment(s) and a remainder" do
+        let(:tape) { create(:canonical_transaction, event:, amount_cents: -20_00, memo: "Tape").ledger_item }
+        let(:split_expenses) { number == 1 ? [pizza] : [pizza, tape] }
+        let(:remainder) { split.last }
+        let(:count) { number == 1 ? "1 repayment" : "2 repayments" }
+        let(:names) { split[1...-1].map(&:name).join(", ") }
+
+        def detail(ledger_item)
+          render partial: "ledger/items/repayments", locals: { ledger_item: }
+          Nokogiri::HTML.fragment(rendered).at_css("p").text.squish
+        end
+
+        it "includes the remainder in the original's review row" do
+          expect(detail(incoming_item)).to eq("Repayment split In review: #{reversal.name}, #{count} (#{names}), and #{remainder.name}")
+          expect(rendered).to include(ledger_item_path(remainder.incoming_disbursement.ledger_item))
+        end
+
+        it "lists the remainder after approval" do
+          original.repayment_split_transfers.update_all(aasm_state: "pending")
+
+          expect(detail(incoming_item)).to eq("Replaced by #{count} (#{names}) and #{remainder.name}, reversed by #{reversal.name}")
+        end
+
+        it "distinguishes the remainder from repayments on the reversal" do
+          expect(detail(reversal.outgoing_disbursement.ledger_item)).to eq("Reverses Supplies (split into #{count}: #{names}; plus #{remainder.name})")
+        end
+
+        it "links the remainder on a repayment" do
+          prefix = number == 1 ? "with" : "part of 2 repayments and"
+          expect(detail(repayment.incoming_disbursement.ledger_item)).to eq("Replaces Supplies (#{prefix} #{remainder.name}, reversed by #{reversal.name})")
+          expect(rendered).to include(ledger_item_path(remainder.incoming_disbursement.ledger_item))
+        end
+
+        it "links the original and reversal on the remainder" do
+          expect(detail(remainder.incoming_disbursement.ledger_item)).to eq("Remainder of Supplies (after #{count}, reversed by #{reversal.name})")
+          expect(rendered).to include(ledger_item_path(incoming_item), ledger_item_path(reversal.outgoing_disbursement.ledger_item))
+        end
+      end
     end
 
     it "leaves the original alone when the split was rejected" do

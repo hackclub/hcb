@@ -10,8 +10,9 @@ RSpec.shared_context "a splittable transfer" do
   end
   let(:pizza) { create(:canonical_transaction, event:, amount_cents: -60_00, memo: "Pizza").ledger_item }
   let(:tape) { create(:canonical_transaction, event:, amount_cents: -40_00, memo: "Tape").ledger_item }
+  let(:split_expenses) { [pizza, tape] }
   let(:split) do
-    RepaymentService::Split.new(ledger_item: incoming_item, repaid_ledger_item_hashids: [pizza.hashid, tape.hashid], created_by: user).run
+    RepaymentService::Split.new(ledger_item: incoming_item, repaid_ledger_item_hashids: split_expenses.map(&:hashid), created_by: user).run
   end
 end
 
@@ -35,7 +36,7 @@ RSpec.shared_examples "a repayment split transaction" do
     page = Nokogiri::HTML5(response.body)
     expect(page.text).to include("Reverse HCB transfer", "This was a repayment")
     picker = page.at_css("dialog#mark_repayment_#{incoming_item.hashid}")
-    expect(picker.text).to include("Several must add up to exactly $100.00 left to repay; HCB will request a reversing transfer and one repayment transfer for each.")
+    expect(picker.text).to include("Otherwise, your selection must total $100.00 or less left to repay; HCB will request a reversing transfer, a repayment transfer for each expense, and an internal transfer for anything left over.")
     expect(picker.at_css("input[type=submit][disabled][data-disable]")).to be_present
   end
 
@@ -45,6 +46,18 @@ RSpec.shared_examples "a repayment split transaction" do
       show_transaction(item)
 
       expect(response).to be_successful
+      expect(response.body).not_to include("Reverse HCB transfer")
+    end
+  end
+
+  context "with a remainder" do
+    let(:split_expenses) { [pizza] }
+
+    it "shows the review notice and hides reversal on the remainder" do
+      show_transaction(split.last.incoming_disbursement.ledger_item)
+
+      expect(response.body).to include("Remainder of", "after 1 repayment")
+      expect(Nokogiri::HTML5(response.body).text).to include("Part of a repayment split awaiting HCB staff review. Neither organization's balance changes.")
       expect(response.body).not_to include("Reverse HCB transfer")
     end
   end
