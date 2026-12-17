@@ -105,33 +105,25 @@ module AuthorizationMatrix
       { "Authorization" => "Bearer #{create(:api_token, user:, scopes:).token}" }
     end
 
-    # What v4 controllers hand to policies (see Api::V4::ApplicationController#pundit_user).
-    # `resource` is the controller's admin_scope_resource (:comments in CommentsController).
-    def authz_v4_context(user, scopes: "read write", resource: nil)
-      user && ApiAdminContext.new(user, create(:api_token, user:, scopes:), resource:)
+    # What v4 controllers hand to policies as api: (see
+    # Api::V4::ApplicationController#authz_api_access). `resource` is the
+    # controller's admin_scope_resource (:comments in CommentsController).
+    def authz_v4_api(user, scopes: "read write", resource: nil)
+      Authz::ApiAccess.new(token: user && create(:api_token, user:, scopes:), resource:)
     end
 
-    # Asks `rule` of the policy under test, as `user` on `surface`. Pundit
-    # policies get a user or ApiAdminContext; Authz policies get the same
-    # context turned into user: and api:, as the Pundit facade does.
+    # Asks `rule` of the policy under test, as `user` on `surface`.
     def authz_rule_result(rule, record, user, surface:, v4_scopes: "read write", v4_resource: nil)
-      context = surface == :v4 ? authz_v4_context(user, scopes: v4_scopes, resource: v4_resource) : user
-      if described_class < ActionPolicy::Base
-        context_from_pundit = Authz.context_from_pundit(context)
-        context_from_pundit[:api] = Authz::ApiAccess.new(token: nil, resource: v4_resource) if surface == :v4 && user.nil?
-        described_class.new(record, **context_from_pundit).apply(rule)
-      else
-        described_class.new(context, record).public_send(rule)
-      end
+      api = authz_v4_api(user, scopes: v4_scopes, resource: v4_resource) if surface == :v4
+      described_class.new(record, user:, api:).apply(rule)
     end
 
-    # The [rule, record, policy] calls either gem checked while the block ran.
-    # Only authorize / authorize! are tracked, not allowed_to? or policy(x).rule?.
-    # Action Policy records the rule after resolving aliases, so the policy is
-    # kept to resolve the expected rule the same way (Pundit's policy is nil).
+    # The [rule, record, policy] calls authorize! made while the block ran, not
+    # allowed_to?. Action Policy records the rule after resolving aliases, so
+    # the policy is kept to resolve the expected rule the same way.
     def authz_checks(&)
-      pundit = AuthorizationMatrix::PunditTracker.tracking { ActionPolicy::Testing::AuthorizeTracker.tracking(&) }
-      pundit.map { [*it, nil] } + ActionPolicy::Testing::AuthorizeTracker.calls.map { [it.rule, it.policy.record, it.policy] }
+      ActionPolicy::Testing::AuthorizeTracker.tracking(&)
+      ActionPolicy::Testing::AuthorizeTracker.calls.map { [it.rule, it.policy.record, it.policy] }
     end
 
     def authz_checked?(checks, rule, target)
@@ -181,9 +173,9 @@ module AuthorizationMatrix
 
   module DSL
     # One example per surface and persona ("web: allows manager", "v4: denies
-    # admin"), checking `described_class.new(context, record).public_send(rule)`.
-    # The web context is the user; the v4 context is what v4 controllers pass,
-    # a user wrapped with a token scoped `v4_scopes`.
+    # admin"), checking `described_class.new(record, user:, api:).apply(rule)`.
+    # On the web api: is nil; in v4 it's what v4 controllers pass, a token
+    # scoped `v4_scopes`.
     #
     # record:      ->(event) { ... } or ->(event, user) { ... } builds the record
     #              the rule is asked about
@@ -274,24 +266,16 @@ module AuthorizationMatrix
 end
 
 module AuthorizationMatrix
-  # Records Pundit's `authorize` calls, like Action Policy's AuthorizeTracker.
-  module PunditTracker
-    def self.tracking
-      Thread.current[:authz_pundit_calls] = []
-      yield
-      Thread.current[:authz_pundit_calls]
-    ensure
-      Thread.current[:authz_pundit_calls] = nil
+  # Every rule `policy` answers: its own predicate methods, and aliases of them
+  # (new? and edit?).
+  def self.rules(policy)
+    own = policy.public_instance_methods.select { it.end_with?("?") } - ApplicationPolicy.public_instance_methods
+    aliases = policy.rules_aliases.filter_map do |rule, target|
+      rule if rule.end_with?("?") && target && policy.public_method_defined?(target)
     end
-
-    def authorize(record, query:, policy_class:)
-      Thread.current[:authz_pundit_calls]&.push([query.to_sym, record.is_a?(Array) ? record.last : record])
-      super
-    end
+    (own + aliases).uniq
   end
 end
-
-Pundit::Context.prepend(AuthorizationMatrix::PunditTracker)
 
 RSpec.configure do |config|
   %i[request policy].each do |type|

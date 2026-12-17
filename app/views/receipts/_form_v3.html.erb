@@ -79,7 +79,7 @@
           <%# The popover opens over pages with a form of their own (the Receipt Bin), whose input its label would otherwise open %>
           <% file_input_id = local_assigns[:file_input_id] || (upload_method.to_s.start_with?("transaction_popover") && defined?(receiptable) ? dom_id(receiptable, :popover_receipt_file) : file_field_id) %>
           <%# A valid signed secret lets anyone upload (see ReceiptsController#create), even a signed-in user the policy would refuse %>
-          <% can_upload = !(defined?(receiptable) && current_user && !ReceiptablePolicy.new(current_user, receiptable).upload?) ||
+          <% can_upload = !(defined?(receiptable) && current_user && !Authz.for(current_user).allowed_to?(:upload?, receiptable, with: ReceiptablePolicy)) ||
                           (local_assigns[:secret].present? && receiptable.try(:receipt_hcb_code).present? && HcbCode.find_signed(local_assigns[:secret], purpose: :receipt_upload) == receiptable.receipt_hcb_code) %>
           <% status = ("error" if local_assigns[:error]) %>
 
@@ -122,7 +122,7 @@
 
           <div class="receipt-ticket__stub">
             <% if local_assigns[:enable_linking] %>
-              <%= link_to my_receipts_upload_path(current_user), class: "btn receipt-ticket__bin #{"disabled" if defined?(receiptable) && !ReceiptablePolicy.new(current_user, receiptable).link_modal?}", data: { modal: link_modal_id } do %>
+              <%= link_to my_receipts_upload_path(current_user), class: "btn receipt-ticket__bin #{"disabled" if defined?(receiptable) && !Authz.for(current_user).allowed_to?(:link_modal?, receiptable, with: ReceiptablePolicy)}", data: { modal: link_modal_id } do %>
                 <%= inline_icon "payment-docs", size: 24 %>
                 <span><span class="receipt-ticket__bin-prefix">Select from </span>Receipt Bin</span>
               <% end %>
@@ -151,7 +151,7 @@
 
   <% if local_assigns[:enable_linking] && defined?(receiptable) %>
     <%= modal "Select receipt", id: link_modal_id, size: :wide do %>
-      <% if ReceiptablePolicy.new(current_user, receiptable).link_modal? %>
+      <% if Authz.for(current_user).allowed_to?(:link_modal?, receiptable, with: ReceiptablePolicy) %>
         <%= turbo_frame_tag dom_id(receiptable, :link_modal), src: link_modal_receipts_path(receiptable_type: receiptable.class, receiptable_id: receiptable.id, popover: local_assigns[:popover], streams: defined?(turbo) ? turbo : "false", show_author_img: local_assigns[:show_author_img], show_receipt_button: local_assigns[:show_receipt_button]), loading: :lazy do %>
           <strong>Loading...</strong>
         <% end %>
