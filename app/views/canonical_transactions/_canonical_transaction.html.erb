@@ -146,10 +146,6 @@
     </span>
   </td>
 
-  <% if @show_running_balance %>
-    <td class="text-right"><%= number_to_currency ct.running_balance %></td>
-  <% end %>
-
   <% if local_assigns[:show_author_column] %>
     <% cache "ct_#{ct.hcb_code}_author", expires_in: 5.minutes, race_condition_ttl: 1.minute do %>
       <% author = ct.local_hcb_code.author %>

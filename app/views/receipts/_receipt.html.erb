@@ -18,7 +18,7 @@
   <% if defined?(selectable) %>
     <% if receipt.preview %>
       <span class="receipt__preview">
-        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: { "receipt-id" => receipt.id } %>
+        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, loading: :lazy, data: { "receipt-id" => receipt.id } %>
       </span>
     <% else %>
       <%# No image to show (a CSV, say): a file-type tile keeps the card's shape %>
@@ -38,7 +38,7 @@
     <%# Opens the full receipt in a modal, over the popover too %>
     <% if receipt.preview %>
       <span class="pointer receipt__preview">
-        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, data: {
+        <%= image_tag receipt.preview, class: "card p0 receipt--image", alt: receipt.suggested_memo, loading: :lazy, data: {
               "receipt-id" => receipt.id,
               "modal"      => modal_id
             } %>
@@ -61,7 +61,7 @@
   <% end %>
 
   <% unless defined?(hide_info) %>
-    <% added_by_you = current_user.present? && receipt.user == current_user %>
+    <% added_by_you = current_user.present? && receipt.user_id == current_user.id %>
     <% timestamp_prefix = added_by_you ? "You added #{"and matched with AI " if receipt.matched_with_ai?}" : "Added " %>
     <% timestamp_suffix = added_by_you || receipt.user.nil? ? "" : " by #{receipt.user.first_name}" %>
 
@@ -174,5 +174,5 @@
 <% end %>
 
 <% if defined?(show_reimbursements_button) && receipt.receiptable_id == nil && current_user %>
-  <%= render partial: "reimbursement/reports/create_form", locals: { receipt: } %>
+  <%= render "admin/lazy_frame_modal", id: "create_#{receipt.id}", frame_id: "create_report_#{receipt.id}", src: reimbursement_form_receipt_path(receipt), title: "Get reimbursed" %>
 <% end %>
