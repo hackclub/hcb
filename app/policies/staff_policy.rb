@@ -9,6 +9,29 @@
 class StaffPolicy < ApplicationPolicy
   # Admin-only items in the org, user and settings navs.
   alias_rule :view_admin_dock_items?, to: :auditor?
+  # With the admin redesign: the admin sidebar on admin pages outside the admin
+  # namespace, and admin pins in the user sidebar.
+  alias_rule :view_admin_sidebar?, :view_admin_pins?, to: :auditor?
+  # Without it: the admin tools frame on the home page, and the page it loads.
+  alias_rule :view_home_admin_tools?, to: :auditor?
+  # The command bar's admin mode and its Airtable links.
+  alias_rule :use_admin_commands?, to: :auditor?
+  # Everyone's activity, not only the viewer's: the feed's toggle and
+  # `scope=everyone`, and the activity page's full-width staff layout.
+  alias_rule :view_everyones_activity?, to: :auditor?
+  # "ID: n" badges on combobox options.
+  alias_rule :view_record_ids?, to: :admin?
+  # Pages behind `signed_in_admin`, like the admin namespace. An org URL that
+  # matches nothing sends these viewers to the admin org search, not home.
+  alias_rule :open_admin_pages?, to: :auditor?
+  # Org URLs with the org's database ID (`/123`), not only its slug.
+  alias_rule :look_up_organizations_by_id?, to: :auditor?
+  # Rack::MiniProfiler on every page.
+  alias_rule :use_mini_profiler?, to: :auditor?
+  # The footer's SQL query counts and Rails and Ruby versions in production.
+  alias_rule :view_page_load_stats?, to: :auditor?
+  # /console, where audits1984 lists console sessions to audit.
+  alias_rule :audit_console_sessions?, to: :auditor?
   # Turning any feature flag on or off for a user or org, not only the betas
   # FeaturesController lists.
   alias_rule :toggle_any_feature_flag?, to: :admin?
