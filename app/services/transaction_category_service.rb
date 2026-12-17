@@ -3,6 +3,31 @@
 class TransactionCategoryService
   prepend MemoWise
 
+  # Gusto pulls payroll, contractor pay and its own fee straight from an
+  # organization's account number, and sends refunds back the same way. Each
+  # one's memo is the ACH company name and entry description (see
+  # RawColumnTransaction#memo), like "GUSTO NET 123456", where the number
+  # changes from payroll to payroll, so it's matched with the digits taken out.
+  # The codes are in Gusto's glossary at
+  # https://support.gusto.com/article/106622315100000. These are left
+  # uncategorized: ICD (international contractor pay), ACCTVERIFY (bank account
+  # verification test deposits) and INV (payroll fee invoice refunds).
+  GUSTO_CATEGORY_SLUGS = {
+    "GUSTO NET"         => "payroll-payroll-taxes",
+    "GUSTO PAYROLL NET" => "payroll-payroll-taxes",
+    "GUSTO TAX"         => "payroll-payroll-taxes",
+    "GUSTO PAYROLL TAX" => "payroll-payroll-taxes",
+    "GUSTO PAYROLL TLR" => "payroll-payroll-taxes",
+    "GUSTO PAYROLL PAR" => "payroll-payroll-taxes",
+    "GUSTO REM"         => "payroll-payroll-taxes",
+    "GUSTO IRD"         => "payroll-payroll-taxes",
+    "GUSTO PAYROLL IRD" => "payroll-payroll-taxes",
+    "GUSTO IED"         => "payroll-payroll-taxes",
+    "GUSTO CND"         => "professional-fees-contractors",
+    "GUSTO PAYROLL CND" => "professional-fees-contractors",
+    "GUSTO FEE"         => "other-fees",
+  }.freeze
+
   def initialize(model:)
     unless model.is_a?(Categorizable)
       raise ArgumentError, "unsupported model type: #{model.class.name}"
@@ -49,9 +74,61 @@ class TransactionCategoryService
     model.create_category_mapping!(category:, assignment_strategy: "automatic")
   end
 
+  # A refund (or a later capture) joins a card charge after the charge's
+  # pending transaction has settled, so CanonicalPendingTransactionService::Settle
+  # never runs for it and it settles without a category. Copy the charge's
+  # category instead: the one on its earlier settled transaction, which a user
+  # may have changed since it settled, or failing that the one on its pending
+  # transaction.
+  def sync_from_card_charge!
+    return if model.category.present?
+
+    mapping = card_charge_category_mapping
+    return unless mapping
+
+    set!(slug: mapping.category.slug, assignment_strategy: mapping.assignment_strategy)
+  end
+
+  # Checks the mapping rather than the category: when this runs right after
+  # CanonicalPendingTransactionService::Settle, the category was read as nil
+  # and cached before Settle copied the pending transaction's mapping over.
+  def sync_from_gusto!
+    return if model.category_mapping.present?
+
+    slug = GUSTO_CATEGORY_SLUGS[column_ach_memo.to_s.gsub(/\d/, "").squish.upcase]
+    return unless slug
+
+    set!(slug:)
+  end
+
   private
 
   attr_reader(:model)
+
+  def column_ach_memo
+    case model
+    when CanonicalPendingTransaction
+      model.memo if model.raw_pending_column_transaction
+    when CanonicalTransaction
+      model.memo if model.transaction_source_type == "RawColumnTransaction"
+    end
+  end
+
+  def card_charge_category_mapping
+    return unless model.is_a?(CanonicalTransaction)
+
+    raw_stripe_transaction = model.raw_stripe_transaction
+    card_charge = raw_stripe_transaction&.card_charge
+    return unless card_charge
+
+    settled_mapping = card_charge.raw_stripe_transactions
+                                 .where.not(id: raw_stripe_transaction.id)
+                                 .order(:id)
+                                 .filter_map { |sibling| sibling.canonical_transaction&.category_mapping }
+                                 .first
+
+    settled_mapping || card_charge.raw_pending_stripe_transaction&.canonical_pending_transaction&.category_mapping
+  end
 
   def stripe_merchant_category
     case model

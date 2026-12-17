@@ -19,8 +19,8 @@ RSpec.describe Rack::Attack, type: :request do
     end
   end
 
-  def request_for(path, method: "GET", session_token: nil, content_length: nil)
-    env = Rack::MockRequest.env_for(path, method:, "REMOTE_ADDR" => "203.0.113.7")
+  def request_for(path, method: "GET", session_token: nil, content_length: nil, params: nil)
+    env = Rack::MockRequest.env_for(path, method:, params:, "REMOTE_ADDR" => "203.0.113.7")
     env["HTTP_COOKIE"] = "session_token=#{session_token}" if session_token
     env["CONTENT_LENGTH"] = content_length.to_s if content_length
     Rack::Attack::Request.new(env)
@@ -32,6 +32,98 @@ RSpec.describe Rack::Attack, type: :request do
 
   def blocklisted?(blocklist, path, **)
     !!Rack::Attack.blocklists.fetch(blocklist).block.call(request_for(path, **))
+  end
+
+  describe "Request#ip" do
+    it "ignores a client-sent Forwarded header" do
+      request = request_for("/logins")
+      request.env["REMOTE_ADDR"] = "127.0.0.1"
+      request.env["HTTP_FORWARDED"] = "for=198.51.100.1"
+
+      expect(request.ip).to eq("127.0.0.1")
+      expect(::Rack::Request.new(request.env).ip).to eq("127.0.0.1")
+      expect(ActionDispatch::Request.new(request.env).remote_ip).to eq("127.0.0.1")
+    end
+
+    it "uses the address ActionDispatch::RemoteIp worked out" do
+      request = request_for("/logins")
+      request.env["action_dispatch.remote_ip"] = "198.51.100.2"
+
+      expect(request.ip).to eq("198.51.100.2")
+    end
+
+    it "still reads X-Forwarded-For from our proxies" do
+      env = Rack::MockRequest.env_for("/logins", "REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "198.51.100.4")
+
+      expect(ActionDispatch::Request.new(env).remote_ip).to eq("198.51.100.4")
+    end
+
+    it "can't be spoofed into a safelist through a real request" do
+      office_ip = "198.51.100.3"
+      Rack::Attack.safelist("spec office") { |req| req.ip == office_ip }
+
+      post "/logins/abc123/complete", headers: { "Forwarded" => "for=#{office_ip}" }
+
+      expect(request.env["rack.attack.matched"]).not_to eq("spec office")
+    ensure
+      Rack::Attack.safelists.delete("spec office")
+    end
+  end
+
+  describe "marketing/inquiry" do
+    it "throttles both inquiry forms by IP, however the path is spelled" do
+      ["/for/ai-safety/inquiry", "/for/ai-safety/inquiry.html", "/for/ai-safety/inquiry/", "/for/funders/inquiry"].each do |path|
+        expect(discriminator("marketing/inquiry/ip", path, method: "POST")).to eq("203.0.113.7"), path
+        expect(discriminator("marketing/inquiry/email", path, method: "POST", params: { "email" => "a@b.co" })).to eq("a@b.co"), path
+      end
+    end
+
+    # MockRequest.env_for reads "//x" as protocol-relative, so set the path Rack would see.
+    it "covers a doubled leading slash" do
+      request = request_for("/for/funders/inquiry", method: "POST")
+      request.env["PATH_INFO"] = "//for/funders/inquiry"
+
+      expect(Rack::Attack.throttles.fetch("marketing/inquiry/ip").block.call(request)).to eq("203.0.113.7")
+    end
+
+    it "keys the email throttle on the normalized recipient" do
+      nested = discriminator("marketing/inquiry/email", "/for/ai-safety/inquiry", method: "POST",
+                                                                                  params: { "ai_safety_inquiry" => { "email" => "A.B+x@GMail.com" } })
+
+      expect(nested).to eq("ab@gmail.com")
+      expect(described_class.normalized_inquiry_email("ab@gmail.com")).to eq(nested)
+    end
+
+    it "ignores GETs and the pages themselves" do
+      expect(discriminator("marketing/inquiry/ip", "/for/ai-safety/inquiry")).to be_nil
+      expect(discriminator("marketing/inquiry/ip", "/for/funders", method: "POST")).to be_nil
+    end
+  end
+
+  describe "logins/complete" do
+    it "throttles completions by IP and by Login" do
+      expect(discriminator("logins/complete/ip", "/logins/abc123/complete", method: "POST")).to eq("203.0.113.7")
+      expect(discriminator("logins/complete/login", "/logins/abc123/complete", method: "POST")).to eq("abc123")
+    end
+
+    it "ignores other login paths" do
+      ["/logins", "/logins/abc123/email", "/logins/abc123/complete/extra"].each do |path|
+        expect(discriminator("logins/complete/ip", path, method: "POST")).to be_nil, "expected #{path} not to be throttled"
+        expect(discriminator("logins/complete/login", path, method: "POST")).to be_nil, "expected #{path} not to be throttled"
+      end
+    end
+
+    it "blocks an IP once it has failed too many completions" do
+      key = Rack::Attack.login_complete_fail2ban_key("203.0.113.7")
+      options = Rack::Attack::LOGIN_COMPLETE_FAIL2BAN
+
+      (options[:maxretry] - 1).times { Rack::Attack::Fail2Ban.filter(key, options) { true } }
+      expect(blocklisted?("fail2ban failed login completions", "/logins/abc123/complete", method: "POST")).to be false
+
+      Rack::Attack::Fail2Ban.filter(key, options) { true }
+      expect(blocklisted?("fail2ban failed login completions", "/logins/abc123/complete", method: "POST")).to be true
+      expect(blocklisted?("fail2ban failed login completions", "/logins", method: "POST")).to be false
+    end
   end
 
   describe "transparency/ledger/ip" do
@@ -156,6 +248,22 @@ RSpec.describe Rack::Attack, type: :request do
       request.env["PATH_INFO"] = "/#{path}"
 
       expect(Rack::Attack.blocklists.fetch("oversized csp reports").block.call(request)).to be_truthy
+    end
+  end
+
+  describe "mcp/receipts/ip" do
+    it "throttles uploads to receipt upload URLs by IP, however the path is spelled" do
+      ["/mcp/receipts", "//mcp/receipts", "/mcp/receipts/", "/mcp//receipts"].each do |path|
+        # Set directly: env_for would read a leading // as a host.
+        request = request_for("/mcp/receipts?token=abc", method: "POST")
+        request.env["PATH_INFO"] = path
+
+        expect(Rack::Attack.throttles.fetch("mcp/receipts/ip").block.call(request)).to eq("203.0.113.7"), path
+      end
+    end
+
+    it "ignores the MCP server itself" do
+      expect(discriminator("mcp/receipts/ip", "/mcp", method: "POST")).to be_nil
     end
   end
 end

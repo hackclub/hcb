@@ -57,6 +57,11 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
     closed_at.nil? && assignee.nil?
   end
 
+  # Still waiting on an admin: unassigned and open, or assigned to someone.
+  def pending?
+    under_review? || assigned?
+  end
+
   def status
     if organizer_position.deleted_at.present?
       :organizer_deleted
@@ -72,7 +77,7 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
   def status_badge_type
     if organizer_position.deleted_at.present?
       :primary
-    elsif under_review? || assigned?
+    elsif pending?
       :pending
     else
       :success
@@ -93,10 +98,12 @@ class OrganizerPositionDeletionRequest < ApplicationRecord
     self.save
   end
 
+  # The organizer's card charges missing a receipt in this event: the charges
+  # on the event's own ledger and on its card grants' (see
+  # CardLocking::ChargeBehavior::ACTIVE_EVENT_PLAN_JOIN, which joins the plan of
+  # whichever event owns the charge).
   def organizer_missing_receipts
-    organizer_position.user.transactions_missing_receipt.select do |hcb_code|
-      hcb_code.event == organizer_position.event
-    end
+    organizer_position.user.card_charges_missing_receipt.where(event_plans: { event_id: organizer_position.event_id })
   end
 
   def organizer_active_cards

@@ -117,7 +117,8 @@ function TourStep({
         opacity: visible ? 1 : 0,
         transform: visible ? 'none' : 'translateY(10px)',
         width: 'calc(100vw - 10px)',
-        zIndex: 150,
+        // Above modals (2000 and up), as it was over jquery-modal's
+        zIndex: 2500,
       }}
     >
       <div

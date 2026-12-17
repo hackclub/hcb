@@ -5,7 +5,7 @@
     <%= render "events/filters/search", form: %>
     <%= form.text_field :ip_address, value: params[:ip_address], placeholder: "IP Address" %>
     <%= form.text_field :user_agent, value: params[:user_agent], placeholder: "User Agent" %>
-    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", value: @event&.to_combobox_display %>
+    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
   </div>
   <div class="flex items-center mt-2 gap-4 flex-wrap">
     <%= form.label :deposited do %>
@@ -47,7 +47,7 @@
       <th>PayoutId</th>
       <th>FeeReimbursementId</th>
       <th>IP Address</th>
-      <th>User Agent</th>
+      <th class="text-right">User Agent</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -73,7 +73,7 @@
         <td><%= donation.payout_id %></td>
         <td><%= donation.fee_reimbursement_id %></td>
         <td><%= donation.ip_address %></td>
-        <td><%= donation.user_agent %></td>
+        <td class="text-right"><%= donation.user_agent %></td>
         <td>
         </td>
       </tr>

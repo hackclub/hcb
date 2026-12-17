@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe ReceiptBinMailbox do
+  before { allow(CloudflareBrowserRun).to receive(:pdf).and_return("%PDF-1.4") }
+
   include ActionMailbox::TestHelper
   include ActionMailer::TestHelper
   # The helpers above expect a tagged_logger method to be present
@@ -61,6 +63,23 @@ RSpec.describe ReceiptBinMailbox do
       confirmation_email = sent_emails.sole
       expect(confirmation_email.to).to contain_exactly(user.email)
       expect(confirmation_email.text_part.body.to_s).to include("We got your receipt")
+    end
+
+    [RedisClient::CannotConnectError, ConnectionPool::TimeoutError].each do |error|
+      it "sends the confirmation when optional shadow enqueue raises #{error}" do
+        user = create(:user, email: "test@example.com")
+        create_card_charge(user:)
+        Flipper.enable_actor(:receipt_matching_shadow, user)
+        allow(Receipt::ShadowMatchJob).to receive(:perform_later).and_raise(error)
+
+        sent_emails = capture_emails do
+          receive_email(to: "receipts@hackclub.com", from: user.email)
+        end
+
+        expect(Receipt::ShadowMatchJob).to have_received(:perform_later)
+        expect(user.receipts.count).to eq(1)
+        expect(sent_emails.sole.text_part.body.to_s).to include("We got your receipt")
+      end
     end
   end
 
