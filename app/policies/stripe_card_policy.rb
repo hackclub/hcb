@@ -12,7 +12,8 @@ class StripeCardPolicy < ApplicationPolicy
   def view_charge_details? = auditor_or_reader? || cardholder?
   alias_rule :view_verification_data?, to: :auditor_or_reader?
 
-  # The cardholder's shipping and billing address.
+  # The cardholder's shipping and billing address. A person's own information,
+  # so not auditor_or_reader?.
   def view_cardholder_address? = staff?(:read) || cardholder?
 
   # Whether a grant card opens on its own page. Everyone else goes to the
