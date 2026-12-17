@@ -518,6 +518,255 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#transaction" do
+    render_views
+
+    let(:admin) { create(:user, :make_admin) }
+    let(:original_event) { create(:event, name: "Originally mapped event") }
+    let(:new_event) { create(:event, name: "Remapped event") }
+
+    before { create_session(admin, verified: true) }
+
+    def settled_three_months_ago
+      travel_to(3.months.ago) { create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction)) }
+    end
+
+    def set_event(canonical_transaction, event)
+      CanonicalTransactionService::SetEvent.new(
+        canonical_transaction_id: canonical_transaction.id,
+        event_id: event&.id,
+        user: admin
+      ).run
+    end
+
+    it "warns when the transaction was mapped automatically in a previous month" do
+      canonical_transaction = settled_three_months_ago
+      travel_to(3.months.ago) { create(:canonical_event_mapping, canonical_transaction:, event: original_event) }
+
+      get :transaction, params: { id: canonical_transaction.id }
+
+      expect(response.body).to include("first mapped back in #{3.months.ago.strftime("%B %Y")}")
+      expect(response.body).to include("REMAP #{canonical_transaction.id}")
+    end
+
+    it "warns in the admin redesign too" do
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      canonical_transaction = settled_three_months_ago
+      travel_to(3.months.ago) { create(:canonical_event_mapping, canonical_transaction:, event: original_event) }
+
+      get :transaction, params: { id: canonical_transaction.id }
+
+      expect(response.body).to include("first mapped back in #{3.months.ago.strftime("%B %Y")}")
+
+      buttons = Nokogiri::HTML(response.body).css("[data-turbo-confirm-type-phrase='REMAP #{canonical_transaction.id}']")
+      expect(buttons.map { |button| button["value"] }).to eq(["Set", "Map to NoEvent", "Set"])
+    end
+
+    it "warns on every button that maps the transaction" do
+      canonical_transaction = settled_three_months_ago
+      travel_to(3.months.ago) { create(:canonical_event_mapping, canonical_transaction:, event: original_event) }
+
+      get :transaction, params: { id: canonical_transaction.id }
+
+      buttons = Nokogiri::HTML(response.body).css("[data-turbo-confirm-type-phrase='REMAP #{canonical_transaction.id}']")
+      expect(buttons.map { |button| button["value"] }).to eq(["Set", "Map to NoEvent", "Set"])
+      expect(buttons.map { |button| button.ancestors("form").first["action"] }).to eq(
+        [set_event_path(canonical_transaction), set_event_path(canonical_transaction), set_wise_transfer_path(canonical_transaction)]
+      )
+    end
+
+    it "warns about the month of the first mapping, not the most recent one" do
+      canonical_transaction = settled_three_months_ago
+      travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+      set_event(canonical_transaction, new_event)
+
+      get :transaction, params: { id: canonical_transaction.id }
+
+      expect(response.body).to include("first mapped back in #{3.months.ago.strftime("%B %Y")}")
+      expect(response.body).to include("REMAP #{canonical_transaction.id}")
+    end
+
+    it "warns when a transaction mapped in a previous month has since been unmapped" do
+      canonical_transaction = settled_three_months_ago
+      travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+      set_event(canonical_transaction, nil)
+
+      get :transaction, params: { id: canonical_transaction.id }
+
+      expect(canonical_transaction.reload.canonical_event_mapping).to be_nil
+      expect(response.body).to include("Are you absolutely sure you want to map this transaction?")
+    end
+
+    it "doesn't warn when the transaction has never been mapped" do
+      canonical_transaction = settled_three_months_ago
+
+      get :transaction, params: { id: canonical_transaction.id }
+
+      expect(response.body).not_to include("REMAP #{canonical_transaction.id}")
+    end
+
+    it "doesn't warn when the transaction was first mapped this month" do
+      canonical_transaction = create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction))
+      create(:canonical_event_mapping, canonical_transaction:, event: original_event)
+      set_event(canonical_transaction, new_event)
+
+      get :transaction, params: { id: canonical_transaction.id }
+
+      expect(response.body).not_to include("REMAP #{canonical_transaction.id}")
+    end
+
+    describe "#set_event" do
+      it "emails accounting when remapping a transaction first mapped in a previous month" do
+        canonical_transaction = settled_three_months_ago
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+
+      it "doesn't email accounting when the transaction was first mapped this month" do
+        canonical_transaction = create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction))
+        set_event(canonical_transaction, original_event)
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id }
+        }.not_to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+
+      it "emails accounting when the page showed the warning, even if the month has since rolled over" do
+        canonical_transaction = create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction))
+        set_event(canonical_transaction, original_event)
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id, stale_remap_confirmed: "1" }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+
+      it "doesn't email accounting when the ledger mapping fails" do
+        canonical_transaction = settled_three_months_ago
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+        allow(Ledger::Mapping).to receive(:map_primary!).and_raise(StandardError, "boom")
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: new_event.id }
+        }.not_to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+
+      it "emails accounting when mapping to NoEvent" do
+        noevent = create(:event, id: EventMappingEngine::EventIds::NOEVENT)
+        canonical_transaction = settled_three_months_ago
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: noevent.id }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction)
+      end
+
+      it "emails accounting when unmapping" do
+        # As in production, where `safely` swallows the blank ledger lookup.
+        allow(Safely).to receive(:raise_envs).and_return([])
+        canonical_transaction = settled_three_months_ago
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+
+        expect {
+          post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction)
+
+        expect(canonical_transaction.reload.event).to be_nil
+      end
+    end
+
+    describe "#set_wise_transfer" do
+      let(:wise_transfer) do
+        WiseTransfer.create!(
+          event: new_event,
+          user: admin,
+          aasm_state: "sent",
+          amount_cents: 100_00,
+          currency: "GBP",
+          recipient_country: "GB",
+          recipient_name: "Fiona Hackworth",
+          recipient_email: "fiona@example.com",
+          payment_for: "Speaker fee",
+          # Both are required once the transfer has been sent.
+          wise_id: "1234567",
+          wise_recipient_id: "0199a1f0-7c3a-4a0b-9b2e-6d1f8a3c5e47",
+          # Set so the after_create hook skips generate_quote!, which would
+          # otherwise reach for a live exchange rate.
+          quoted_usd_amount_cents: 130_00,
+          usd_amount_cents: 130_00
+        )
+      end
+
+      it "emails accounting when remapping a transaction first mapped in a previous month" do
+        canonical_transaction = travel_to(3.months.ago) { create(:canonical_transaction, amount_cents: -130_00) }
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+
+        expect {
+          post :set_wise_transfer, params: { id: canonical_transaction.id, wise_transfer_id: wise_transfer.id }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction)
+
+        expect(canonical_transaction.reload.event).to eq(new_event)
+      end
+
+      it "doesn't email accounting when the transaction has never been mapped" do
+        canonical_transaction = travel_to(3.months.ago) { create(:canonical_transaction, amount_cents: -130_00) }
+
+        expect {
+          post :set_wise_transfer, params: { id: canonical_transaction.id, wise_transfer_id: wise_transfer.id }
+        }.not_to have_enqueued_mail(AdminMailer, :remapped_transaction)
+
+        expect(canonical_transaction.reload.event).to eq(new_event)
+      end
+
+      it "doesn't email accounting when the mapping is rolled back" do
+        canonical_transaction = travel_to(3.months.ago) { create(:canonical_transaction, amount_cents: -130_00) }
+        travel_to(3.months.ago) { set_event(canonical_transaction, original_event) }
+        allow(CanonicalPendingTransactionService::Settle).to receive(:new).and_raise("Settling failed")
+
+        expect {
+          post :set_wise_transfer, params: { id: canonical_transaction.id, wise_transfer_id: wise_transfer.id }
+        }.not_to have_enqueued_mail(AdminMailer, :remapped_transaction)
+
+        expect(canonical_transaction.reload.event).to eq(original_event)
+      end
+    end
+
+    describe "#set_event_multiple_transactions" do
+      it "emails accounting about each transaction first mapped in a previous month" do
+        stale = Array.new(2) do
+          settled_three_months_ago.tap { |ct| travel_to(3.months.ago) { set_event(ct, original_event) } }
+        end
+        fresh = create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction))
+
+        expect {
+          post :set_event_multiple_transactions, params: { event_id: new_event.id, stale.first.id => "1", stale.second.id => "1", fresh.id => "1" }
+        }.to have_enqueued_mail(AdminMailer, :remapped_transaction).twice
+
+        expect([*stale, fresh].map { |ct| ct.reload.event }).to all(eq(new_event))
+      end
+    end
+
+    describe "#ledger" do
+      it "marks only the transactions that need extra confirmation to bulk map" do
+        stale = settled_three_months_ago
+        travel_to(3.months.ago) { set_event(stale, original_event) }
+        set_event(stale, nil)
+        never_mapped = settled_three_months_ago
+        fresh = create(:canonical_transaction, transaction_source: create(:raw_plaid_transaction))
+        set_event(fresh, original_event)
+
+        get :ledger, params: { unmapped: "0" }
+
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("[data-bulk-remap-warning-target='stale']").map { |checkbox| checkbox["data-transaction-id"] }).to eq([stale.id.to_s])
+        expect(page.css("input[type=checkbox][name='#{never_mapped.id}'], input[type=checkbox][name='#{fresh.id}']").size).to eq(2)
+        expect(page.at_css("[data-controller='bulk-remap-warning'] [data-bulk-remap-warning-target='submit']")).to be_present
+      end
+    end
+  end
+
   describe "#wire_process" do
     render_views
 

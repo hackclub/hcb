@@ -130,6 +130,22 @@ class AdminController < Admin::BaseController
                              "Are you really really sure you want to map this transaction? 🤔 it seems like a big one :)"
                            end
 
+    # If this transaction was first mapped in a previous month, mapping it again now annoys Sierra's
+    # accounting system. If it has never been mapped, ops mapping it now is its first mapping and is
+    # always fine.
+    first_mapping_time = stale_first_mapping_time(@canonical_transaction)
+
+    if first_mapping_time
+      first_mapped_month = first_mapping_time.strftime("%B %Y")
+      verb = @canonical_transaction.canonical_event_mapping.present? ? "remap" : "map"
+
+      @stale_remap = true
+      @remap_confirm_msg = "⚠️ This transaction was first mapped back in #{first_mapped_month}#{" and is currently mapped to \"#{@canonical_transaction.event&.name}\"" if @canonical_transaction.event}. #{verb.capitalize}ping transactions mapped in previous months may disrupt our accounting. Are you absolutely sure you want to #{verb} this transaction?"
+      @remap_confirm_phrase = "REMAP #{@canonical_transaction.id}"
+      @remap_after_message = "Please contact Sierra in the #hcb-ops channel to let her know you #{verb}ped transaction ##{@canonical_transaction.id}."
+      @remap_warning_tooltip = "This transaction was first mapped in #{first_mapped_month}, a previous month — #{verb}ping it requires extra confirmation."
+    end
+
     render_process_screen
   end
 
@@ -474,6 +490,9 @@ class AdminController < Admin::BaseController
     @count = relation.count
 
     @canonical_transactions = relation.preload(:local_hcb_code, :transaction_source, canonical_event_mapping: [:event, :user]).page(@page).per(@per).order(date: :desc)
+
+    # Bulk mapping any of these needs the same extra confirmation as remapping one on its own page.
+    @stale_remap_ids = first_mapped_at_by_id(@canonical_transactions.to_a).select { |_, time| time < Time.current.beginning_of_month }.keys.to_set
   end
 
   def ledger_items
@@ -1377,13 +1396,7 @@ class AdminController < Admin::BaseController
   end
 
   def set_event
-    @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
-
-    safely do
-      ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
-
-      Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
-    end
+    @canonical_transaction = map_canonical_transaction!(canonical_transaction_id: params[:id], event_id: params[:event_id])
 
     redirect_after_mapping(@canonical_transaction)
   rescue => e
@@ -1396,17 +1409,7 @@ class AdminController < Admin::BaseController
         next unless value == "1" && CanonicalTransaction.find(key)
 
         begin
-          @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(
-            canonical_transaction_id: key,
-            event_id: params[:event_id],
-            user: current_user
-          ).run
-
-          safely do
-            ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
-
-            Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
-          end
+          @canonical_transaction = map_canonical_transaction!(canonical_transaction_id: key, event_id: params[:event_id])
         rescue => e
           return redirect_to ledger_admin_index_path, flash: { error: e.message }
         end
@@ -1419,22 +1422,16 @@ class AdminController < Admin::BaseController
     ActiveRecord::Base.transaction do
       wise_transfer = WiseTransfer.find(params[:wise_transfer_id])
 
-      canonical_transaction = CanonicalTransactionService::SetEvent.new(
+      canonical_transaction = map_canonical_transaction!(
         canonical_transaction_id: params[:id],
         event_id: wise_transfer.event.id,
-        user: current_user
-      ).run
-
-      safely do
-        ledger = Ledger.find_or_create_by!(primary: true, event_id: wise_transfer.event.id)
-
         # The transfer's pending transaction owns the ledger item this all ends
         # up on: settling below re-points the canonical transaction onto it and
         # abandons the one it arrived with. Mapping that abandoned item instead
         # would lose the admin's mapping, and the system would remap the
         # surviving item on commit.
-        Ledger::Mapping.map_primary!(ledger:, ledger_item: wise_transfer.canonical_pending_transaction.ledger_item, mapped_by: current_user)
-      end
+        ledger_item: -> { wise_transfer.canonical_pending_transaction.ledger_item }
+      )
 
       CanonicalPendingTransactionService::Settle.new(
         canonical_transaction:,
@@ -1790,6 +1787,76 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  # Every admin action that maps a settled transaction goes through here, so accounting hears about
+  # any remap of a transaction first mapped in a previous month, whichever button it came from.
+  # `ledger_item` is a lambda for the ledger item to map when it isn't the transaction's own.
+  def map_canonical_transaction!(canonical_transaction_id:, event_id:, ledger_item: nil)
+    canonical_transaction = CanonicalTransaction.find(canonical_transaction_id)
+
+    # The same check that shows the warning before mapping. If the page showed the warning
+    # (`stale_remap_confirmed`) but the month has rolled over since, still tell accounting.
+    first_mapping_time = stale_first_mapping_time(canonical_transaction)
+    first_mapping_time ||= first_mapped_at(canonical_transaction) if params[:stale_remap_confirmed] == "1"
+    previous_event = canonical_transaction.event
+
+    canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id:, event_id:, user: current_user).run
+
+    safely do
+      ledger = Ledger.find_or_create_by!(primary: true, event_id:)
+
+      Ledger::Mapping.map_primary!(ledger:, ledger_item: ledger_item ? ledger_item.call : canonical_transaction.ledger_item, mapped_by: current_user)
+    end
+
+    # Not inside `safely`: in production it swallows a failed ledger write (every unmapping is one,
+    # having no ledger to look up), and the transaction has been remapped all the same.
+    if first_mapping_time
+      remap_notice = AdminMailer.with(
+        canonical_transaction:,
+        user: current_user,
+        previous_event:,
+        first_mapped_at: first_mapping_time
+      ).remapped_transaction
+
+      # Only once the mapping has gone through, so accounting isn't told about a remap that
+      # failed. The Wise and bulk actions map inside a transaction that can still roll back.
+      ActiveRecord.after_all_transactions_commit { remap_notice.deliver_later }
+    end
+
+    canonical_transaction
+  end
+
+  # When this transaction was first mapped, whether by ops or automatically.
+  def first_mapped_at(canonical_transaction)
+    first_mapped_at_by_id([canonical_transaction])[canonical_transaction.id]
+  end
+
+  # `first_mapped_at` for many transactions at once, keyed by id. Transactions that have never been
+  # mapped are left out.
+  def first_mapped_at_by_id(canonical_transactions)
+    return {} if canonical_transactions.empty?
+
+    # One `@>` per transaction lets Postgres use the GIN index on `properties`.
+    first_mapped_event_at = Ahoy::Event
+                            .where(name: ::SystemEventService::Write::SettledTransactionMapped::NAME)
+                            .where(
+                              canonical_transactions.map { "properties @> ?" }.join(" OR "),
+                              *canonical_transactions.map { |ct| { canonical_transaction: { id: ct.id } }.to_json }
+                            )
+                            .group(Arel.sql("(properties->'canonical_transaction'->>'id')::bigint"))
+                            .minimum(:time)
+
+    canonical_transactions.to_h { |ct|
+      [ct.id, [first_mapped_event_at[ct.id], ct.canonical_event_mapping&.created_at].compact.min]
+    }.compact
+  end
+
+  # Remapping a transaction first mapped in a previous month disrupts accounting. Returns when it was
+  # first mapped if so, otherwise nil.
+  def stale_first_mapping_time(canonical_transaction)
+    first_mapping_time = first_mapped_at(canonical_transaction)
+    first_mapping_time if first_mapping_time.present? && first_mapping_time < Time.current.beginning_of_month
+  end
 
   # In the redesign a transaction is mapped from a popover over the ledger (or
   # whichever list opened it), so go back to that list, ready for the next

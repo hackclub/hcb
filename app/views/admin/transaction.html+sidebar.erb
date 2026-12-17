@@ -2,6 +2,14 @@
 
 <% ct = @canonical_transaction %>
 <% mapped = ct.canonical_event_mapping.present? %>
+<%# Every button that maps this transaction asks for the same extra confirmation. %>
+<% remap_confirm_data = @stale_remap ? {
+     "turbo-confirm": @remap_confirm_msg,
+     "turbo-confirm-danger": true,
+     "turbo-confirm-type-phrase": @remap_confirm_phrase,
+     "turbo-confirm-after-message": @remap_after_message,
+   } : {} %>
+<% remap_warning_icon = content_tag(:span, "⚠️", class: "tooltipped tooltipped--n cursor-help", "aria-label": @remap_warning_tooltip) if @stale_remap %>
 
 <% content_for :admin_back do %>
   <%= link_to ledger_admin_index_path, class: "btn btn-small bg-muted" do %>
@@ -58,7 +66,9 @@
 
         <%= form_with model: false, local: true, url: set_wise_transfer_path(ct), data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-3 m0", method: :post do |form| %>
           <%= form.hidden_field :wise_transfer_id, value: @suggested_wise_mapping.id %>
-          <%= button_tag "Map to Wise transfer ##{@suggested_wise_mapping.id}", name: nil, data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }, class: "btn bg-success m0" %>
+          <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+          <%= button_tag "Map to Wise transfer ##{@suggested_wise_mapping.id}", name: nil, data: { disable_with: false, "turbo-confirm": "Are you sure you want to map this transaction to Wise transfer ##{@suggested_wise_mapping.id}?" }.merge(remap_confirm_data), class: "btn bg-success m0" %>
+          <%= remap_warning_icon %>
           <%= link_to "View Wise transfer ##{@suggested_wise_mapping.id}", wise_transfer_process_admin_path(@suggested_wise_mapping), target: "_blank" %>
         <% end %>
       </section>
@@ -71,12 +81,16 @@
         <%= form_with model: false, local: true, url: set_event_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-2 m0" do |form| %>
           <%# `id` is set because the "Map to NoEvent" form below also has an `event_id` field. %>
           <%= combobox_tag :event_id, event_search_admin_index_path, id: "set_event_id", placeholder: "Select event", class: "flex-1 !max-w-full !min-w-72", selected: ct.event %>
-          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn m0" %>
+          <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }.merge(remap_confirm_data), class: "btn m0" %>
+          <%= remap_warning_icon %>
         <% end %>
 
         <%= form_with url: set_event_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "m0" do |form| %>
           <%= form.hidden_field :event_id, value: EventMappingEngine::EventIds::NOEVENT %>
-          <%= form.submit "Map to NoEvent", data: { turbo_confirm: ct.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }, class: "btn btn-small btn--destroy m0" %>
+          <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+          <%= form.submit "Map to NoEvent", data: { "turbo-confirm": ct.local_hcb_code.unknown? ? "Hey there– you sure you want to map this transaction to NoEvent?" : "Woaaahaa! 😯 This seems like a transaction that SHOULD NOT be manually mapped! Are you sure you want to do this? 👀" }.merge(remap_confirm_data), class: "btn btn-small btn--destroy m0" %>
+          <%= remap_warning_icon %>
         <% end %>
       </section>
 
@@ -85,7 +99,9 @@
 
         <%= form_with model: false, local: true, url: set_wise_transfer_path(ct), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-wrap items-center gap-2 m0" do |form| %>
           <%= form.collection_select(:wise_transfer_id, @sent_wise_transfers + [ct.wise_transfer].compact, :id, :admin_dropdown_description, { include_blank: true, selected: ct.wise_transfer&.id }, { class: "flex-1 !max-w-full min-w-0" }) %>
-          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }, class: "btn m0" %>
+          <%= hidden_field_tag :stale_remap_confirmed, "1", id: nil if @stale_remap %>
+          <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg }.merge(remap_confirm_data), class: "btn m0" %>
+          <%= remap_warning_icon %>
         <% end %>
       </section>
     </div>
