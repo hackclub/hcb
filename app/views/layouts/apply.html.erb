@@ -3,7 +3,47 @@
 <% content_for(:container_class, "container--full !px-0") %>
 <% no_app_shell %>
 
-<% if content_for?(:apply_header) %>
+<% if content_for?(:application_step) %>
+  <% @hide_seasonal_decorations = true %>
+  <div class="apply-draft flex flex-col min-h-dvh" data-controller="application-autosave">
+    <div class="sticky top-0 z-10 bg-snow dark:bg-darkless">
+      <%= render "event/applications/apply_header" %>
+    </div>
+    <main class="apply-draft__stage app-begin__container flex-1">
+      <div class="apply-draft__intro">
+        <%= yield :info_pane %>
+        <% steps = {
+             "Your project" => @application.teen_led? ? "Mission and activities" : "Mission, team, and funding",
+             "About you" => "Contact details and address",
+             "Review" => "Check your answers and submit"
+           } %>
+        <ol class="apply-draft__steps list-none p-0" aria-label="Application progress">
+          <% steps.each do |label, description| %>
+            <li aria-current="<%= label == content_for(:application_step) ? "step" : "false" %>">
+              <span><%= label %></span>
+              <small class="text-sm muted"><%= description %></small>
+            </li>
+          <% end %>
+        </ol>
+        <aside class="apply-draft__help">
+          <h3 class="text-base m-0">Need help?</h3>
+          <%= mail_to "hcb@hackclub.com" do %>
+            <%= inline_icon "email", size: 20 %> hcb@hackclub.com
+          <% end %>
+          <%= link_to "tel:+18442372290" do %>
+            <%= inline_icon "phone", size: 20 %> +1 (844) 237-2290
+          <% end %>
+        </aside>
+      </div>
+      <div class="apply-draft__form min-w-0"><%= yield %></div>
+    </main>
+    <footer class="sticky bottom-0 z-10 bg-snow dark:bg-darkless border-solid border-0 border-t border-smoke dark:border-slate">
+      <div class="app-begin__container flex justify-between items-center py-3">
+        <%= yield :footer %>
+      </div>
+    </footer>
+  </div>
+<% elsif content_for?(:apply_header) %>
   <% @hide_seasonal_decorations = true %>
   <div class="app-begin">
     <%= yield(:apply_header) %>
@@ -42,9 +82,9 @@
     <main
       class="container <%= content_for :container_class %> h-screen"
       style="<%= content_for :container_style %>">
-      <div class="flex flex-col h-full max-h-dvh overflow-hidden" data-controller="application-autosave">
+      <div class="flex flex-col h-full max-h-dvh overflow-hidden">
         <div class="flex flex-col">
-          <div class="flex flex-row items-center justify-between p-4 gap-4 bg-snow dark:bg-darkless md:*:w-full md:*:flex-1">
+          <div class="flex flex-row items-center justify-between p-4 gap-4 bg-snow dark:bg-darkless md:grid md:grid-cols-3">
             <div class="flex flex-row items-center justify-start gap-4">
               <%= render partial: "application/logo" %>
               <div class="flex flex-col items-start justify-start">
@@ -57,41 +97,13 @@
                 <%= render "application/flash" unless @hide_flash %>
               </div>
             </div>
-            <div class="pr-3 flex flex-row-reverse gap-8 items-center flex-shrink-0">
-              <div>
-                <div data-application-autosave-target="savingIndicator" class="flex flex-row-reverse items-center justify-start gap-1 text-darkless dark:text-smoke" style="display: none;">
-                  <%= inline_icon "cloud-upload", size: 24, class: "align-top text-muted" %>
-                  <p class="font-medium my-0 text-sm hidden sm:block">
-                    Saving your application
-                  </p>
-                </div>
-                <div data-application-autosave-target="savedIndicator" class="flex flex-row-reverse items-center justify-start gap-1 text-darkless dark:text-smoke" style="display: none;">
-                  <%= inline_icon "checkmark", size: 24, class: "align-top text-green" %>
-                  <p class="font-medium my-0 text-sm hidden sm:block">
-                    Application saved
-                  </p>
-                </div>
-                <div data-application-autosave-target="errorIndicator" class="flex flex-row-reverse items-center justify-start gap-1 text-darkless dark:text-smoke" style="display: none;">
-                  <%= inline_icon "important", size: 24, class: "align-top text-orange" %>
-                  <p class="font-medium my-0 text-sm hidden sm:block">
-                    Error saving application
-                  </p>
-                </div>
-              </div>
-            </div>
           </div>
           <div class="flex-row justify-center flex md:hidden bg-snow dark:bg-darkless">
             <div class="w-max">
               <%= render "application/flash", klass: "mb-2" unless @hide_flash %>
             </div>
           </div>
-          <% if content_for?(:progress).present? %>
-            <div class="bg-smoke dark:bg-slate h-1">
-              <div class="bg-primary h-1 transition-[width] duration-500 ease-in-out" style="width: <%= yield(:progress) %>%"></div>
-            </div>
-          <% else %>
-            <div class="h-0 border-solid border-y-0 border-x-0 border-b-2 border-smoke dark:border-slate"></div>
-          <% end %>
+          <div class="border-solid border-y-0 border-x-0 border-b-2 border-smoke dark:border-slate"></div>
         </div>
         <div class="flex-1 overflow-auto p-6 relative" style="margin-left: calc(100vw - 100%)">
           <% if content_for?(:info_pane) %>

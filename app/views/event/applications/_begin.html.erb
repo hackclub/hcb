@@ -17,25 +17,7 @@
 <% submit_url = application ? application_path(application, return_to: project_info_application_path(application)) : applications_path %>
 
 <% content_for :apply_header do %>
-  <header class="app-begin__header app-begin__container flex flex-wrap items-center gap-2 text-sm muted">
-    <%= link_to root_path, class: "flex items-center gap-1 sm:gap-2 text-xl sm:text-2xl font-bold no-underline text-black dark:text-snow", aria: { label: "HCB home" } do %>
-      <%= image_tag "logo-production.svg", width: 34, height: 34, alt: "", class: "logo" %>
-      <%= image_tag "logo-production-dark.svg", width: 34, height: 34, alt: "", class: "logo-dark" %>
-      HCB
-    <% end %>
-    <span class="hidden md:inline">by Hack Club</span>
-    <div class="ml-auto flex items-center gap-3">
-      <% if current_user %>
-        <%= link_to "My applications", applications_path, class: "btn" %>
-      <% else %>
-        <span class="hidden lg:inline">Already started?</span>
-        <%= link_to "Sign in", auth_users_path(return_to: apply_path(ref: @referral_code), require_reload: true, purpose: "application"), class: "btn" %>
-      <% end %>
-    </div>
-  </header>
-  <div class="app-begin__container">
-    <%= render "application/flash" unless @hide_flash %>
-  </div>
+  <%= render "event/applications/apply_header" %>
 <% end %>
 
 <div class="app-begin__stage app-begin__container">

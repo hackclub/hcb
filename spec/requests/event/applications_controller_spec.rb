@@ -37,6 +37,27 @@ RSpec.describe "Event::ApplicationsController", type: :request do
     end
   end
 
+  describe "draft application steps" do
+    it "marks the current step and keeps a link back to My applications" do
+      application = create(:event_application)
+      session = create(:user_session, user: application.user, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+
+      {
+        project_info_application_path(application) => "Your project",
+        personal_info_application_path(application) => "About you",
+        review_application_path(application) => "Review"
+      }.each do |path, label|
+        get path
+
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("li[aria-current='step'] > span").map(&:text)).to eq([label])
+        expect(page.at_css("header a[href='#{applications_path}']").text).to eq("My applications")
+      end
+    end
+  end
+
   describe "GET /applications/:id" do
     it "resumes a draft with the saved choice and returns to the same project's details" do
       application = create(:event_application, teen_led: true)

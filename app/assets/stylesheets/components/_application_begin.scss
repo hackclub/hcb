@@ -58,8 +58,11 @@
   padding-block: 1.5rem 2.5rem;
 }
 
-.app-begin__pitch {
+.app-begin__stage > .app-begin__pitch {
   grid-area: pitch;
+}
+
+.app-begin__pitch {
   container-type: inline-size;
 
   h1 {
