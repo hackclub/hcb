@@ -15,8 +15,8 @@
         <span class="badge h4 bg-<%= @position.status_color %> nowrap order-1"><%= @position.status_text %></span>
       </span>
 
-      <% can_update = (@position.under_review? || @position.onboarding?) && policy(@position).edit? %>
-      <% can_renew = policy(@position).renew? %>
+      <% can_update = (@position.under_review? || @position.onboarding?) && allowed_to?(:edit?, @position) %>
+      <% can_renew = allowed_to?(:renew?, @position) %>
       <% can_terminate = @position.terminatable? %>
       <% if @position.draft? || can_update || can_renew || can_terminate %>
         <div data-controller="menu" data-menu-placement-value="bottom-end">

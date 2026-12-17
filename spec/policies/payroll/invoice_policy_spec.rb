@@ -36,11 +36,11 @@ RSpec.describe Payroll::InvoicePolicy, type: :policy do
       renewal = position.build_renewal.tap(&:save!)
       renewal.update!(aasm_state: "onboarded", onboarded_at: Time.current)
 
-      policy = described_class.new(organizer, renewal.invoices.build)
-      expect(policy.on_behalf?).to eq(false)
+      policy = described_class.new(renewal.invoices.build, user: organizer)
+      expect(policy.apply(:on_behalf?)).to eq(false)
 
       travel_to(renewal.start_date) do
-        expect(policy.on_behalf?).to eq(true)
+        expect(policy.apply(:on_behalf?)).to eq(true)
       end
     end
 

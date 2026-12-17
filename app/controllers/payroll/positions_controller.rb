@@ -148,13 +148,13 @@ module Payroll
     end
 
     def renew
-      authorize @position
+      authorize! @position
       @renewal = @position.build_renewal
       render layout: "transfer"
     end
 
     def create_renewal
-      authorize @position
+      authorize! @position
 
       @renewal = @position.build_renewal
       @renewal.assign_attributes({
