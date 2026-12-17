@@ -11,6 +11,8 @@ class CardGrantPolicy < ApplicationPolicy
 
   def edit_purpose? = (staff?(:read) || member?) && record.active?
   alias_rule :edit_actions?, :edit_usage_restrictions?, :edit_expiration?, :edit_balance?, :edit_topup?, :edit_withdraw?, to: :edit_purpose?
+  # The settings and pre-authorization buttons in the grant's header.
+  alias_rule :view_settings_button?, to: :admin_or_member?
 
   def view_email? = staff?(:read) || member?
 

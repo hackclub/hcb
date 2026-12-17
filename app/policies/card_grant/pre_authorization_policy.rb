@@ -3,6 +3,8 @@
 class CardGrant::PreAuthorizationPolicy < ApplicationPolicy
   def show? = staff?(:read) || cardholder? || reader?
   alias_rule :clear_screenshots?, to: :show?
+  # The fraud check's rating, reasoning and extracted prices.
+  alias_rule :view_pre_authorization_details?, to: :auditor_or_reader?
 
   # staff?(:write) as well as reader?, which is false for everyone, admins
   # included, once the org is deleted.

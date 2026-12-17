@@ -122,6 +122,8 @@ class EventPolicy < ApplicationPolicy
   end
 
   def bulk_upload_card_grants? = admin_or_manager? && record.plan.card_grants_enabled?
+  # The "Send a grant" and "Upload a CSV" buttons on the card grants page.
+  alias_rule :view_send_grant_button?, to: :admin_or_member?
   def promotions? = auditor_or_reader?
   # Which perks this viewer can claim on the promotions page.
   def claim_manager_perks? = admin_or_manager? && is_not_demo_mode? && record.plan.promotions_enabled?
