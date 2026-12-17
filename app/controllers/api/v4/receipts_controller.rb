@@ -19,7 +19,7 @@ module Api
       def create
         if params[:transaction_id].present?
           @hcb_code = HcbCode.find_by_public_id!(params[:transaction_id])
-          authorize! @hcb_code, to: :upload?, with: Authz::ReceiptablePolicy
+          authorize! @hcb_code, to: :upload?, with: ReceiptablePolicy
         else
           skip_verify_authorized!
         end

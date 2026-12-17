@@ -79,7 +79,7 @@ class ReceiptablesController < ApplicationController
     # `verify_authorized` can stay on: an action that forgets to authorize now
     # fails loudly rather than silently allowing the request through.
     begin
-      authorize! @receiptable, to: :mark_no_or_lost?, with: Authz::ReceiptablePolicy
+      authorize! @receiptable, to: :mark_no_or_lost?, with: ReceiptablePolicy
     rescue Authz::NotAuthorized
       raise unless from_signed_link?
     end

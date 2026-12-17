@@ -9,7 +9,7 @@ class PayeesController < ApplicationController
   class InvalidManualPayeeEntityType < StandardError; end
 
   def index
-    authorize! @event, with: Authz::PayeePolicy
+    authorize! @event, with: PayeePolicy
     all = @event.payees.not_archived.includes(:payments, legal_entity: :managing_event)
     payees = params[:q].present? ? all.search(params[:q]) : all
     @payees = payees.order(created_at: :desc).page(params[:page]).per(5)

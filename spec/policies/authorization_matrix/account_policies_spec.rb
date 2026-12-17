@@ -58,7 +58,7 @@ RSpec.configure do |config|
   config.include AccountPolicyMatrix::Helpers, account_matrix: true
 end
 
-RSpec.describe Authz::UserPolicy, :account_matrix, type: :policy do
+RSpec.describe UserPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   pages = %i[show? edit? edit_address? edit_payout? edit_tax? edit_featurepreviews? edit_security? edit_notifications? edit_integrations?]
   admin_page = %i[edit_admin? toggle_pretend_is_not_admin?]
@@ -106,7 +106,7 @@ RSpec.describe Authz::UserPolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe Authz::User::EmailUpdatePolicy, :account_matrix, type: :policy do
+RSpec.describe User::EmailUpdatePolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   rules = %i[verify? authorize_change?]
   someone_elses = ->(_event, _user) { User::EmailUpdate.new(user: create(:user)) }
@@ -130,7 +130,7 @@ RSpec.describe Authz::User::EmailUpdatePolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe Authz::LegalEntityPolicy, :account_matrix, type: :policy do
+RSpec.describe LegalEntityPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   rules = %i[show? replace? set_legal_entity? switch? show_masked_tin? create? new?]
   someone_elses = ->(_event, _user) { create(:legal_entity_user).legal_entity }
@@ -148,7 +148,7 @@ RSpec.describe Authz::LegalEntityPolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe Authz::Tax::FormPolicy, :account_matrix, type: :policy do
+RSpec.describe Tax::FormPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   taxpayer_only = %i[update_electronic_consent? create_legal_entity? switch_legal_entity? discard? download?]
   form_rules = %i[show? electronic_consent? completed?] + taxpayer_only
@@ -178,7 +178,7 @@ RSpec.describe Authz::Tax::FormPolicy, :account_matrix, type: :policy do
   end
 end
 
-RSpec.describe Authz::LegalEntity::PayoutMethodPolicy, :account_matrix, type: :policy do
+RSpec.describe LegalEntity::PayoutMethodPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   rules = %i[create? new? update? edit? set_default? archive?]
   method_on = ->(entity) { LegalEntity::PayoutMethod.new(legal_entity: entity) }

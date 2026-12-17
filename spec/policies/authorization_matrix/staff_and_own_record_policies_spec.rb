@@ -45,19 +45,19 @@ module StaffAndOwnRecordMatrix
   end
 end
 
-RSpec.describe Authz::ApiTokenPolicy, type: :policy do
+RSpec.describe ApiTokenPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   staff_rule_matrix :make_eternal?, :write, record: ->(_event) { ApiToken.new }
 end
 
-RSpec.describe Authz::CheckPolicy, type: :policy do
+RSpec.describe CheckPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   staff_rule_matrix :show?, :read, record: ->(_event) { Check.new }
 end
 
-RSpec.describe Authz::ContractPolicy, type: :policy do
+RSpec.describe ContractPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   contract = ->(_event) { Contract.new }
@@ -66,7 +66,7 @@ RSpec.describe Authz::ContractPolicy, type: :policy do
   alias_matrix :new?, :write, record: contract
 end
 
-RSpec.describe Authz::EventTagPolicy, type: :policy do
+RSpec.describe EventTagPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   tag = ->(_event) { EventTag.new }
@@ -75,7 +75,7 @@ RSpec.describe Authz::EventTagPolicy, type: :policy do
   alias_matrix :new?, :write, record: tag
 end
 
-RSpec.describe Authz::FeePolicy, type: :policy do
+RSpec.describe FeePolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   fee = ->(event) { event.fees.build }
@@ -84,7 +84,7 @@ RSpec.describe Authz::FeePolicy, type: :policy do
   alias_matrix :new?, :write, record: fee
 end
 
-RSpec.describe Authz::GSuite::RevocationPolicy, type: :policy do
+RSpec.describe GSuite::RevocationPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   revocation = ->(_event) { GSuite::Revocation.new }
@@ -93,7 +93,7 @@ RSpec.describe Authz::GSuite::RevocationPolicy, type: :policy do
   alias_matrix :new?, :write, record: revocation
 end
 
-RSpec.describe Authz::StripeCard::PersonalizationDesignPolicy, type: :policy do
+RSpec.describe StripeCard::PersonalizationDesignPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   design = ->(_event) { StripeCard::PersonalizationDesign.new }
@@ -102,7 +102,7 @@ RSpec.describe Authz::StripeCard::PersonalizationDesignPolicy, type: :policy do
   %i[make_common? make_unlisted?].each { |rule| staff_rule_matrix rule, :write, record: design }
 end
 
-RSpec.describe Authz::Governance::Admin::Transfer::LimitPolicy, type: :policy do
+RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   limit = ->(_event) { Governance::Admin::Transfer::Limit.new }
@@ -155,7 +155,7 @@ RSpec.describe Authz::Governance::Admin::Transfer::LimitPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::CanonicalTransactionPolicy, type: :policy do
+RSpec.describe CanonicalTransactionPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   # Reloaded: creating the transaction caches its `event` as nil, before the
@@ -206,7 +206,7 @@ RSpec.describe Authz::CanonicalTransactionPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::CanonicalPendingTransactionPolicy, type: :policy do
+RSpec.describe CanonicalPendingTransactionPolicy, type: :policy do
   extend StaffAndOwnRecordMatrix
 
   on_org = ->(event) { create(:canonical_pending_event_mapping, event:).canonical_pending_transaction }
@@ -239,7 +239,7 @@ RSpec.describe Authz::CanonicalPendingTransactionPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::MailboxAddressPolicy, type: :policy do
+RSpec.describe MailboxAddressPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   own = ->(_event, user) { MailboxAddress.new(user:) }
@@ -268,7 +268,7 @@ RSpec.describe Authz::MailboxAddressPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::TourPolicy, type: :policy do
+RSpec.describe TourPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   own = ->(_event, user) { Tour.new(tourable: OrganizerPosition.new(user:)) }
@@ -287,7 +287,7 @@ RSpec.describe Authz::TourPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::SuggestedPairingPolicy, type: :policy do
+RSpec.describe SuggestedPairingPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   pairing = ->(owner, receiptable = nil) { SuggestedPairing.new(receipt: Receipt.new(user: owner, receiptable:)) }
@@ -312,7 +312,7 @@ RSpec.describe Authz::SuggestedPairingPolicy, type: :policy do
   end
 end
 
-RSpec.describe Authz::WebauthnCredentialPolicy, type: :policy do
+RSpec.describe WebauthnCredentialPolicy, type: :policy do
   signed_in = StaffAndOwnRecordMatrix::SIGNED_IN
   v4_sample = StaffAndOwnRecordMatrix::V4_SAMPLE
   own = ->(_event, user) { WebauthnCredential.new(user:) }

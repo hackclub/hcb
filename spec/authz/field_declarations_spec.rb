@@ -3,13 +3,13 @@
 require "rails_helper"
 
 # Every encrypted field, and every column whose name looks sensitive, must be
-# declared in its model's Authz policy as public_field, sensitive or secret.
+# declared in its model's policy as public_field, sensitive or secret.
 # Fields not declared yet are in undeclared_fields.txt, which may only shrink:
 # a new column fails here until someone decides who may see it.
 #
 # After declaring fields, remove them from the list, or regenerate it:
 #   UPDATE_BASELINE=1 bin/rspec spec/authz/field_declarations_spec.rb
-RSpec.describe "Authz field declarations" do
+RSpec.describe "Field declarations" do
   baseline_path = Rails.root.join("spec/authz/undeclared_fields.txt")
   sensitive_name = /email|phone|account_number|routing|bic_code|iban|ssn|tax_id|\btin\b|(?:\A|_)tel\z|birthday|date_of_birth|address|password|token|secret|last4/
   not_sensitive = /_at\z|(?<!tax)_id\z|_bidx\z|_ciphertext\z|_check\z|verified|bypassed|enabled|notification|should_be/
@@ -20,7 +20,7 @@ RSpec.describe "Authz field declarations" do
 
   # Skips policies other specs make on the fly.
   let(:declaring_policies) do
-    Authz::ApplicationPolicy.descendants.select { it.field_rules.any? && it.name&.safe_constantize == it }
+    ApplicationPolicy.descendants.select { it.field_rules.any? && it.name&.safe_constantize == it }
   end
 
   # A declaration on a base class covers its STI subclasses.
@@ -56,7 +56,7 @@ RSpec.describe "Authz field declarations" do
     missing = needs_declaration - declared - baseline
 
     expect(missing).to be_empty, <<~MSG
-      Declare these in their model's Authz policy (public_field, sensitive or secret):
+      Declare these in their model's policy (public_field, sensitive or secret):
         #{missing.sort.join("\n  ")}
     MSG
   end

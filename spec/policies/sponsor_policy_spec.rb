@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::SponsorPolicy, type: :policy do
+RSpec.describe SponsorPolicy, type: :policy do
   describe "#permitted_attributes" do
     # Only staff may move a contact to another org (event_id). In v4 that
     # needs admin:write, and "pretend not to be admin" is ignored.

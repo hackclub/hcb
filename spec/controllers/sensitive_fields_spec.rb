@@ -6,7 +6,7 @@ RSpec.describe SensitiveFields, type: :controller do
   include SessionSupport
   render_views
 
-  # Authz::AchTransferPolicy declares AchTransfer#routing_number sensitive,
+  # AchTransferPolicy declares AchTransfer#routing_number sensitive,
   # visible if view_account_routing_numbers? (admins and managers).
   controller(ApplicationController) do
     skip_after_action :verify_authorized
@@ -42,14 +42,14 @@ RSpec.describe SensitiveFields, type: :controller do
     create_session(manager, verified: true)
 
     expect { get :index, params: { transfer_id: transfer.id, view: "unchecked" } }
-      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number without asking Authz::AchTransferPolicy#view_account_routing_numbers\? first/)
+      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number without asking AchTransferPolicy#view_account_routing_numbers\? first/)
   end
 
   it "raises when a view shows the field after its rule said no" do
     create_session(member, verified: true)
 
     expect { get :index, params: { transfer_id: transfer.id, view: "ignores_answer" } }
-      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number but Authz::AchTransferPolicy#view_account_routing_numbers\? denies this viewer/)
+      .to raise_error(ActionView::Template::Error, /shows AchTransfer#routing_number but AchTransferPolicy#view_account_routing_numbers\? denies this viewer/)
   end
 
   it "shows the field after its rule said yes" do

@@ -7,7 +7,7 @@ require "action_policy/testing"
 # 1. rule_matrix (policy specs) says who passes a policy rule, on the web and
 #    in v4, side by side. Web and v4 can only differ where this table says so.
 #
-#      RSpec.describe Authz::AchTransferPolicy, type: :policy do
+#      RSpec.describe AchTransferPolicy, type: :policy do
 #        rule_matrix :view_account_routing_numbers?,
 #                    record: ->(event) { create(:ach_transfer, event:) },
 #                    org: -> { authz_org(:with_positive_balance) },
@@ -269,7 +269,7 @@ module AuthorizationMatrix
   # Every rule `policy` answers: its own predicate methods, and aliases of them
   # (new? and edit?).
   def self.rules(policy)
-    own = policy.public_instance_methods.select { it.end_with?("?") } - Authz::ApplicationPolicy.public_instance_methods
+    own = policy.public_instance_methods.select { it.end_with?("?") } - ApplicationPolicy.public_instance_methods
     aliases = policy.rules_aliases.filter_map do |rule, target|
       rule if rule.end_with?("?") && target && policy.public_method_defined?(target)
     end
