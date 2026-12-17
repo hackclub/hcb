@@ -3,7 +3,7 @@
 require "net/http"
 
 class StaticPagesController < ApplicationController
-  skip_after_action :verify_authorized # do not force pundit
+  skip_verify_authorized
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
 
@@ -41,6 +41,8 @@ class StaticPagesController < ApplicationController
     @organizer_positions = @service.organizer_positions.not_hidden
     @invites = @service.invites
     @invite_requests = @service.invite_requests
+    @pending_card_grants = @service.pending_card_grants.to_a
+    @activated_card_grants = @service.activated_card_grants.to_a
     @applications = @service.applications
 
     if viewing_all_activities?
@@ -60,7 +62,12 @@ class StaticPagesController < ApplicationController
       return
     end
 
-    @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    # With the admin redesign, these tools live on the admin homepage.
+    return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
+
+    @transaction_volume = Rails.cache.fetch("admin/index/transaction_volume", expires_in: 1.hour) do
+      CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
+    end
   end
 
   def mobile

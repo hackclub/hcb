@@ -48,6 +48,30 @@ RSpec.describe Api::V4::CommentsController do
 
       expect(response).to have_http_status(:ok)
     end
+
+    it "lists the ledger item's comments when the transaction has one" do
+      hcb_code.update!(ledger_item: create(:ledger_item))
+      item_comment = create(:comment, commentable: hcb_code.ledger_item)
+
+      get_index(viewer: create(:user, access_level: :admin), scopes: "admin:comments:read")
+
+      expect(response.parsed_body.map { |c| c["id"] }).to contain_exactly(item_comment.public_id)
+    end
+
+    it "hides admin-only comments from a member of the organization" do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      member_hcb_code = create(:canonical_pending_transaction, event:).local_hcb_code
+      visible = create(:comment, commentable: member_hcb_code.ledger_item)
+      create(:comment, commentable: member_hcb_code.ledger_item, admin_only: true)
+
+      request.headers["Authorization"] = "Bearer #{create(:api_token, user: member).token}"
+      get(:index, params: { transaction_id: member_hcb_code.public_id }, as: :json)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.map { |c| c["id"] }).to contain_exactly(visible.public_id)
+    end
   end
 
   describe "#create" do
@@ -77,6 +101,62 @@ RSpec.describe Api::V4::CommentsController do
       post_admin_comment(viewer: create(:user, access_level: :admin), scopes: "admin:read admin:write")
 
       expect(response).to have_http_status(:created)
+    end
+
+    it "puts the comment on the transaction's ledger item when it has one" do
+      hcb_code.update!(ledger_item: create(:ledger_item))
+
+      post_admin_comment(viewer: create(:user, access_level: :admin), scopes: "admin:read admin:write")
+
+      expect(response).to have_http_status(:created)
+      expect(hcb_code.ledger_item.comments.sole).to be_admin_only
+      expect(hcb_code.comments).to be_empty
+    end
+  end
+
+  describe "#destroy" do
+    let(:event) { create(:event) }
+    let(:hcb_code) { create(:canonical_pending_transaction, event:).local_hcb_code }
+    let(:author) { create(:user) }
+    let!(:comment) { create(:comment, commentable: hcb_code, user: author) }
+
+    before { create(:organizer_position, user: author, event:) }
+
+    def delete_comment(viewer:, scopes: "")
+      token = create(:api_token, user: viewer, scopes:)
+      request.headers["Authorization"] = "Bearer #{token.token}"
+      delete(:destroy, params: { id: comment.public_id }, as: :json)
+    end
+
+    it "lets the author delete their own comment" do
+      delete_comment(viewer: author)
+
+      expect(response).to have_http_status(:ok)
+      expect(comment.reload).to be_deleted
+    end
+
+    it "returns 403 for another member of the organization" do
+      other_member = create(:user)
+      create(:organizer_position, user: other_member, event:)
+
+      delete_comment(viewer: other_member)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(comment.reload).not_to be_deleted
+    end
+
+    it "lets an admin delete someone else's comment when the token carries admin:comments:write" do
+      delete_comment(viewer: create(:user, access_level: :admin), scopes: "admin:comments:write")
+
+      expect(response).to have_http_status(:ok)
+      expect(comment.reload).to be_deleted
+    end
+
+    it "returns 403 for an admin whose token carries only admin:comments:read" do
+      delete_comment(viewer: create(:user, access_level: :admin), scopes: "admin:comments:read")
+
+      expect(response).to have_http_status(:forbidden)
+      expect(comment.reload).not_to be_deleted
     end
   end
 

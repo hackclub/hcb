@@ -1,3 +1,5 @@
+<%# locals: (payments:, show_stats:, footer: nil) %>
+
 <% if show_stats %>
   <div class="statset mt3 mb3">
     <div class="stat stat--small">
@@ -27,6 +29,7 @@
 
 <% if payments.blank? %>
   <%= blankslate "No payments found!" %>
+  <%= footer %>
 <% else %>
   <article class="table-container">
     <table>
@@ -42,7 +45,7 @@
         </tr>
       </thead>
       <tbody>
-        <% payments.order(created_at: :desc).each do |payment| %>
+        <% payments.includes(:payout, reviewed_by: { profile_picture_attachment: :blob }, employee: [:event, :entity], receipt: { file_attachment: :blob }).order(created_at: :desc).each do |payment| %>
           <tr>
             <td>
                <span class="ml0 badge bg-<%= payment.state_color %>">
@@ -66,5 +69,6 @@
         <% end %>
       </tbody>
     </table>
+    <%= footer %>
   </article>
 <% end %>

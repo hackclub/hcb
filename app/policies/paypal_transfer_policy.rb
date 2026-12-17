@@ -1,22 +1,13 @@
 # frozen_string_literal: true
 
 class PaypalTransferPolicy < ApplicationPolicy
-  def approve?
-    user&.admin?
-  end
-
-  def reject?
-    user_who_can_transfer?
-  end
-
-  def mark_failed?
-    user&.admin?
-  end
+  def approve? = staff?(:write)
+  def reject? = can_transfer?
+  def mark_failed? = staff?(:write)
 
   private
 
-  def user_who_can_transfer?
-    EventPolicy.new(user, record.event).create_transfer?
-  end
+  # Without an org (it was deleted) nobody can.
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

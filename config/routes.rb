@@ -9,6 +9,15 @@ Rails.application.routes.draw do
   post Rails.configuration.constants[:csp_violation_report_path], to: "csp_violation_reports#create"
   get "/my_ip", to: "admin#my_ip"
 
+  # Model Context Protocol server: see McpService::Server and McpOauthController.
+  # These sit above the events routes, which would otherwise take /mcp as a slug.
+  match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
+  post "mcp/receipts", to: "mcp_receipts#create", as: :mcp_receipts, format: false
+  post "mcp/oauth/register", to: "mcp_oauth#register", as: :mcp_oauth_register
+  get ".well-known/oauth-protected-resource/mcp", to: "mcp_oauth#protected_resource", as: :mcp_protected_resource_metadata
+  get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"
+  get ".well-known/oauth-authorization-server", to: "mcp_oauth#authorization_server"
+
   constraints AdminConstraint do
     mount Sidekiq::Web => "/sidekiq"
     mount MaintenanceTasks::Engine, at: "/maintenance_tasks"
@@ -64,6 +73,7 @@ Rails.application.routes.draw do
 
     member do
       post "reverse"
+      get "reimbursement_form"
     end
   end
 
@@ -262,9 +272,13 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :admin, only: [] do
+  resources :admin, only: [:index] do
     collection do
+      # The homepage links here rather than to /admin: /admin used to 301 to
+      # /admin/events, and browsers cache that redirect indefinitely.
+      get "home", to: "admin#index"
       get "nav", to: "admin#nav"
+      get "pinned_cards", to: "admin#pinned_cards"
       get "bank_accounts", to: "admin#bank_accounts"
       get "hcb_codes", to: "admin#hcb_codes"
       get "bank_fees", to: "admin#bank_fees"
@@ -309,6 +323,7 @@ Rails.application.routes.draw do
       post "google_workspaces_verify_all", to: "admin#google_workspaces_verify_all"
       get "balances", to: "admin#balances"
       get "hq_receipts", to: "admin#hq_receipts"
+      get "receipts", to: "admin#receipts"
       get "account_numbers", to: "admin#account_numbers"
       get "employees", to: "admin#employees"
       get "employee_payments", to: "admin#employee_payments"
@@ -356,7 +371,6 @@ Rails.application.routes.draw do
   end
 
   namespace :admin do
-    root to: redirect("/admin/events")
     namespace :ledger_audits do
       resources :tasks, only: [:index, :show, :create] do
         post :reviewed
@@ -621,6 +635,7 @@ Rails.application.routes.draw do
       post "draft"
       get "wise_transfer_quote"
       get "wise_transfer_breakdown"
+      get "payout_methods"
       collection do
         post "quick_expense"
         get "/:event_name/finished", to: "reports#finished", as: "finished"
@@ -695,7 +710,7 @@ Rails.application.routes.draw do
   get "privacy", to: redirect("https://hackclub.com/privacy-and-terms/")
   get "faq", to: redirect("https://help.hcb.hackclub.com")
   get "roles", to: "static_pages#roles"
-  get "admin_tools", to: "static_pages#admin_tools"
+  get "admin_tools", to: "static_pages#admin_tools" # Redirects to the admin homepage with the admin redesign on.
   get "audit", to: "admin#audit"
 
   # Marketing landing pages. Public, server-rendered, largely static. Built so future
@@ -704,6 +719,7 @@ Rails.application.routes.draw do
   get "for/funders/faq", to: "marketing#funders_faq", as: :funders_faq
   post "for/funders/inquiry", to: "marketing#funder_inquiry", as: :funder_inquiry
   get "for/ai-safety", to: "marketing#ai_safety", as: :ai_safety
+  get "for/ai-safety/grantmakers", to: "marketing#ai_safety_grantmakers", as: :ai_safety_grantmakers
   post "for/ai-safety/inquiry", to: "marketing#ai_safety_inquiry", as: :ai_safety_inquiry
 
   resources :emburse_card_requests, path: "emburse_card_requests", only: [:index, :show] do
@@ -716,6 +732,7 @@ Rails.application.routes.draw do
 
   resources :donations, only: [:show, :update] do
     collection do
+      get "jwks", to: "donations#jwks", defaults: { format: :json }
       get "start/:event_name", to: "donations#start_donation", as: "start_donation"
       post "start/:event_name", to: "donations#make_donation", as: "make_donation"
       get "start/:event_name/tiers/:tier_id", to: "donation/tiers#start", as: "start_donation_tier"
@@ -847,7 +864,7 @@ Rails.application.routes.draw do
         resources :wires, only: [:index, :show, :create]
         resources :ach_transfers, only: [:create]
 
-        resources :comments, only: [:index, :create, :update]
+        resources :comments, only: [:index, :create, :update, :destroy]
 
         get "stripe_terminal_connection_token", to: "stripe_terminal#connection_token"
 
@@ -1043,6 +1060,7 @@ Rails.application.routes.draw do
     get "ledger"
     get "stats"
     get "merchants_filter"
+    get "users_filter"
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"

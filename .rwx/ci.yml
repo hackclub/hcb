@@ -3,24 +3,48 @@ on:
     init:
       commit-sha: ${{ event.git.sha }}
       pull-request: true
+      # `visibility` selects packages/clone-<visibility>.yml, so only `public`
+      # and `private` are supported (GitHub's `internal` is not).
+      # From an hcb-private checkout, pass:
+      #   --init repository=https://github.com/hackclub/hcb-private.git --init visibility=private
+      repository: https://github.com/hackclub/hcb.git
+      visibility: public
   github:
     pull_request:
       init:
         commit-sha: ${{ event.git.sha }}
         pull-request: true
+        repository: ${{ event.github.pull_request.repository.clone_url }}
+        visibility: ${{ event.github.pull_request.repository.visibility }}
       status-checks:
         name: CI
     push:
-      - if: ${{ event.git.branch == 'main' || starts-with(event.git.branch, 'gh-readonly-queue/') }}
+      # Merge-queue branches run in both repos (they are the queue's required
+      # check). Pushes to main run only in public hcb: every commit on
+      # hcb-private main either already passed the private queue or was
+      # synced down from public main, where it ran, so a run there would be a
+      # duplicate.
+      - if: ${{ starts-with(event.git.branch, 'gh-readonly-queue/') || (event.git.branch == 'main' && event.github.push.repository.clone_url != 'https://github.com/hackclub/hcb-private.git') }}
         init:
           commit-sha: ${{ event.git.sha }}
           pull-request: false
+          repository: ${{ event.github.push.repository.clone_url }}
+          visibility: ${{ event.github.push.repository.visibility }}
         status-checks:
           name: CI
+  # Cache-rebuild events carry only the commit SHA, so this trigger cannot tell
+  # which repository it is running in and stays pinned to public hcb. RWX
+  # schedules a rebuild on every repository whose definition declares this
+  # trigger, so hcb-private gets one too: for now it fails at
+  # `code.clone.git-clone` with `not our ref` whenever hcb-private's main
+  # carries an unsynced commit. That failure is expected. Never point this
+  # trigger at hcb-private: a public-repo run has no `github` context.
   cache-rebuild:
     init:
       commit-sha: ${{ event.git.sha }}
       pull-request: false
+      repository: https://github.com/hackclub/hcb.git
+      visibility: public
 
 base:
   image: ubuntu:26.04
@@ -68,10 +92,11 @@ aliases:
     ready-check: docker exec redis redis-cli ping
 
 tasks:
+  # Public runs have no `github` context, so the token lives only in the private package.
   - key: code
-    call: git/clone 2.4.1
+    call: ${{ run.dir }}/packages/clone-${{ init.visibility }}.yml
     with:
-      repository: https://github.com/hackclub/hcb.git
+      repository: ${{ init.repository }}
       ref: ${{ init.commit-sha }}
 
   - key: setup
@@ -286,12 +311,32 @@ tasks:
         - key: coverage
           path: coverage/coverage.json
 
+  - key: main-code
+    call: ${{ run.dir }}/packages/clone-${{ init.visibility }}.yml
+    with:
+      repository: ${{ init.repository }}
+      ref: main
+      path: main-checkout
+      # Kept so new-migrations can read main's committed tree.
+      preserve-git-dir: true
+
   - key: new-migrations
-    use: code
-    filter: [db/migrate]
+    use: [code, main-code]
+    filter: [db/migrate, main-checkout/.git]
     run: |
-      git clone --quiet --depth 1 --filter=blob:none --no-checkout https://github.com/hackclub/hcb.git /tmp/main
-      versions=$(comm -13 <(git -C /tmp/main ls-tree --name-only HEAD db/migrate/ | sort) <(ls -d db/migrate/* | sort) | sed -E 's#.*/([0-9]+)_.*#\1#' | sort -r | tr '\n' ' ')
+      fail() { echo "$2" | tee "$RWX_ERRORS/$1" >&2; exit 1; }
+      test -d db/migrate || fail branch-migrations "db/migrate is missing from the branch checkout"
+      test -d main-checkout/.git || fail main-migrations "main-checkout has no .git; main-code must keep preserve-git-dir: true"
+      # Read main's migrations from its committed tree rather than its working
+      # tree: a CLI run's local patch is applied to every clone that resolves to
+      # the patch's base commit, so when a branch sits on main's tip the patch
+      # lands in main-checkout too and the working trees compare equal.
+      # -z keeps git from quoting unusual filenames, which `ls` prints raw.
+      main_migrations=$(git -C main-checkout ls-tree --name-only -z HEAD:db/migrate | tr '\0' '\n' | sort) \
+        || fail main-migrations "main-checkout: no db/migrate at HEAD"
+      grep -qE '^[0-9]{14}_' <<<"$main_migrations" \
+        || fail main-migrations "main-checkout: no migrations found at HEAD:db/migrate"
+      versions=$(comm -13 <(printf '%s\n' "$main_migrations") <(ls db/migrate | sort) | sed -E 's#^([0-9]+)_.*#\1#' | sort -r | tr '\n' ' ')
       echo "New migrations: ${versions:-none}"
       printf '%s' "${versions:-none}" > "$RWX_VALUES/versions"
     outputs:

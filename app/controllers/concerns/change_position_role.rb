@@ -9,7 +9,7 @@ module ChangePositionRole
   included do
     def change_position_role
       position = (controller_name == "organizer_position_invites" ? OrganizerPositionInvite : OrganizerPosition).find(params[:id])
-      authorize position
+      authorize! position
 
       was = position.role
       to = params[:to]
