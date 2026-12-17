@@ -21,7 +21,8 @@ class Ledger::ItemPolicy < ApplicationPolicy
   end
 
   # A ledger item has one primary ledger (an org's or a card grant's), so a
-  # tag applies within that one org. Callers pass the tag to the facade.
+  # tag applies within that one org. Asked as a rule, there's no tag; callers
+  # that have one call toggle_tag?(tag) on the policy.
   def toggle_tag?(tag = nil)
     return false if tag_event.nil?
     return false unless member?(tag_event)

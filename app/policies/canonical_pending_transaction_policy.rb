@@ -5,6 +5,12 @@ class CanonicalPendingTransactionPolicy < ApplicationPolicy
   def update? = staff?(:write) || teammember?
   def set_category? = staff?(:write)
 
+  # Attributes an update may set: whether it's fronted and whether its fee is
+  # waived, for admins. Asked about the pending transaction.
+  def permitted_attributes
+    staff?(:write) ? [:fronted, :fee_waived] : []
+  end
+
   private
 
   # Direct positions only, not roles: an ancestor org's team isn't counted.
