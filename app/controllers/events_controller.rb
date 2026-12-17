@@ -1822,19 +1822,19 @@ class EventsController < ApplicationController
   # ever shown to organizers, so a search that matched on them would confirm,
   # to anyone who can view a public organization, that a given address was
   # paid. Everyone else only searches the recipient's name.
-  def wire_cents_by_state(wires)
-    amounts = Wire.usd_amount_cents_by_id(wires)
-    cents = Hash.new(0)
-    wires.each { |wire| cents[wire.aasm_state] += amounts[wire.id].to_i }
-    cents
-  end
-
   def search_recipients(relation)
     if organizer_signed_in?
       relation.search_recipient(params[:q])
     else
       relation.public_search_recipient(params[:q])
     end
+  end
+
+  def wire_cents_by_state(wires)
+    amounts = Wire.usd_amount_cents_by_id(wires)
+    cents = Hash.new(0)
+    wires.each { |wire| cents[wire.aasm_state] += amounts[wire.id].to_i }
+    cents
   end
 
   def transfer_filter_options
