@@ -5,18 +5,18 @@
 # Table name: metrics
 #
 #  id            :bigint           not null, primary key
-#  aasm_state    :string
+#  aasm_state    :string           not null
 #  canceled_at   :datetime
 #  completed_at  :datetime
 #  failed_at     :datetime
 #  metric        :jsonb
 #  processing_at :datetime
-#  subject_type  :string
 #  type          :string           not null
 #  year          :integer
 #  created_at    :datetime         not null
 #  updated_at    :datetime         not null
 #  subject_id    :bigint
+#  subject_type  :string
 #
 # Indexes
 #
@@ -28,6 +28,8 @@ class Metric
     class TotalSpent < Metric
       include Subject
 
+      # Metric::Hcb::SpendingByUser ranks users by this same total in SQL, so
+      # change both together.
       def calculate
         card = RawStripeTransaction.joins("JOIN stripe_cardholders on raw_stripe_transactions.stripe_transaction->>'cardholder' = stripe_cardholders.stripe_id").where("EXTRACT(YEAR FROM date_posted) = ?", Metric.year).where(stripe_cardholders: { user_id: user.id }).sum(:amount_cents)
         ach = AchTransfer.where(creator_id: user.id, rejected_at: nil).where("EXTRACT(YEAR FROM created_at) = ?", Metric.year).sum(:amount)

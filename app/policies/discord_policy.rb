@@ -1,36 +1,18 @@
 # frozen_string_literal: true
 
 class DiscordPolicy < ApplicationPolicy
-  def unlink_server?
-    OrganizerPosition.role_at_least?(user, record, :manager)
-  end
+  # The record is the org, or nil where there is none yet.
+  def unlink_server? = manager?
+  def create_server_link? = manager?
+  def create_link? = true
+  def unlink_server_action? = manager?
+  def link? = true
+  def setup? = true
+  def unlink_user? = true
+  def unlink_user_action? = true
 
-  def create_server_link?
-    OrganizerPosition.role_at_least?(user, record, :manager)
-  end
+  private
 
-  def create_link?
-    true
-  end
-
-  def unlink_server_action?
-    OrganizerPosition.role_at_least?(user, record, :manager)
-  end
-
-  def link?
-    true
-  end
-
-  def setup?
-    true
-  end
-
-  def unlink_user?
-    true
-  end
-
-  def unlink_user_action?
-    true
-  end
+  def membership_event = record
 
 end

@@ -12,6 +12,9 @@ class Current < ActiveSupport::CurrentAttributes
   # to render HCB's structure even when signed out / unverified
   attribute :unverified_user
 
+  # Cache for Authz::Membership.role_at_least?, reset with each request and job
+  attribute :role_at_least_cache
+
   def user
     session&.user
   end

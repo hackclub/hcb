@@ -3,7 +3,7 @@
 <%= form_with method: :get, class: "card overflow-visible" do |form| %>
   <div class="flex flex-col sm:flex-row items-center gap-2">
     <%= render "events/filters/search", form: %>
-    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", value: @event&.to_combobox_display %>
+    <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-72", selected: @event %>
     <%= form.select :account_number_type, [["All", "0"], ["Deposit only", "1"], ["Spend + Deposit", "2"]], selected: @account_number_type %>
   </div>
   <div class="flex items-center mt-2">
@@ -25,7 +25,7 @@
       <th>Event</th>
       <th>Account Number</th>
       <th>Routing Number</th>
-      <th>Deposit Only</th>
+      <th class="text-right">Deposit Only</th>
     </tr>
   </thead>
   <tbody>
@@ -45,7 +45,7 @@
         </td>
         <td><%= an.account_number %></td>
         <td><%= an.routing_number %></td>
-        <td><%= an.deposit_only ? "✅" : "🚫" %></td>
+        <td class="text-right"><%= an.deposit_only ? "✅" : "🚫" %></td>
       </tr>
     <% end %>
   </tbody>

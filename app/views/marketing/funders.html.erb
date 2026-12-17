@@ -1,0 +1,177 @@
+<% content_for :title, "Fund one project or an entire program" %>
+
+<% content_for :head do %>
+  <% description = "Fund established nonprofits and new charitable projects through The Hack Foundation. HCB handles grant administration and lets you follow spending in real time." %>
+  <% share_image = "#{request.base_url}/brand/hcb-icon-icon-original.png" %>
+  <meta name="description" content="<%= description %>">
+  <link rel="canonical" href="<%= funders_url %>">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HCB">
+  <meta property="og:url" content="<%= funders_url %>">
+  <meta property="og:title" content="HCB for funders">
+  <meta property="og:description" content="<%= description %>">
+  <%# TODO(seo): swap in a purpose-built 1200×630 share image, then set twitter:card to summary_large_image. %>
+  <meta property="og:image" content="<%= share_image %>">
+  <meta property="og:image:alt" content="HCB for funders">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="HCB for funders">
+  <meta name="twitter:description" content="<%= description %>">
+  <meta name="twitter:image" content="<%= share_image %>">
+
+  <link rel="preload" as="font" type="font/woff2" href="/fonts/inter/latin.woff2" crossorigin>
+  <link rel="preconnect" href="https://cdn.hackclub.com">
+
+  <script type="application/ld+json"> <%# erb_lint:disable AllowedScriptType %>
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "name": "HCB",
+          "legalName": "The Hack Foundation",
+          "url": "https://hcb.hackclub.com",
+          "logo": "https://hcb.hackclub.com/brand/hcb-icon-icon-original.png",
+          "taxID": "81-2908499",
+          "identifier": { "@type": "PropertyValue", "propertyID": "EIN", "value": "81-2908499" },
+          "sameAs": ["https://github.com/hackclub/hcb", "https://hackclub.com", "https://en.wikipedia.org/wiki/Hack_Club", "https://projects.propublica.org/nonprofits/organizations/812908499"]
+        }
+      ]
+    }
+  </script>
+<% end %>
+
+<%= render "marketing/guide_header", audience: "funders" %>
+<% logos = funder_logos %>
+
+<div class="mk-ais funder-guide">
+  <header class="ais-hero">
+    <div class="ais-wrap ais-grid">
+      <div class="mk-ais__head">
+        <h1>Fund one project or an entire program.</h1>
+        <p>Choose the teams you want to support. HCB handles the paperwork, distributes your grants, and shows you how teams spend the money.</p>
+        <a href="#talk-to-us" class="ais-button">Discuss your grants</a>
+        <p class="ais-crosslink">Looking to receive funding? <a href="https://hackclub.com/fiscal-sponsorship">Explore fiscal sponsorship <span aria-hidden="true">→</span></a></p>
+        <p class="mk-ais__reply">
+          <span aria-hidden="true">
+            <% funder_team.each do |member| %>
+              <img src="<%= member[:avatar] %>" alt="" width="32" height="32" decoding="async">
+            <% end %>
+          </span>
+          <span><strong>Melanie, Paul, or Gary</strong> will reply within one business day.</span>
+        </p>
+      </div>
+      <div class="ais-stage">
+        <%= render "marketing/grant_planner" %>
+      </div>
+    </div>
+  </header>
+
+  <div class="ais-funder-strip">
+    <div class="ais-wrap">
+      <%= render "marketing/guide_funders", logos: logos.take(6) %>
+    </div>
+  </div>
+
+  <div class="ais-wrap ais-guide">
+    <nav aria-label="On this page" class="ais-index" data-controller="guide-index" data-action="scroll@window->guide-index#update resize@window->guide-index#update hashchange@window->guide-index#revealAnswer">
+      <a href="#how-it-works">Making a grant</a>
+      <a href="#projects">What you can fund</a>
+      <a href="#reporting">Tracking spending</a>
+      <a href="#comparison">Giving options</a>
+      <a href="#foundation">The foundation</a>
+      <% if @show_comparison_faq %>
+        <a href="#questions">Questions</a>
+      <% end %>
+      <a href="#talk-to-us">Contact</a>
+    </nav>
+
+    <div class="ais-content">
+      <section id="how-it-works">
+        <h2>Making a grant</h2>
+        <ol class="ais-timeline">
+          <li>
+            <h3>Tell us who you want to fund</h3>
+            <p>Share the project, amount, and timeline. If you’re running a program, send us your list of recipients. Teams don’t need to be on HCB yet.</p>
+          </li>
+          <li>
+            <h3>We review the project</h3>
+            <p>We check each recipient’s eligibility and prepare the grant paperwork. If a team doesn’t have its own 501(c)(3), The Hack Foundation can sponsor its charitable work.</p>
+          </li>
+          <li>
+            <h3>Send your contribution</h3>
+            <p>Give by check, wire, ACH, stock, or crypto. You can also recommend a grant from a donor-advised fund or give through your foundation. Once approved, grants can go out in days.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="projects">
+        <h2>What you can fund</h2>
+        <p>You can back established nonprofits and teams that haven’t formed one yet. Explore a few projects that have used HCB.</p>
+        <%= render "marketing/funder_projects", recipients: funder_recipients(show_public_grids: @show_public_grids) %>
+        <aside class="funder-story" aria-labelledby="argosy">
+          <p>Case study · Argosy Foundation</p>
+          <h3 id="argosy">One program, 500+ robotics teams</h3>
+          <p>The <a href="https://www.argosyfnd.org" target="_blank" rel="noopener">Argosy Foundation</a>, founded by John Abele (co-founder of Boston Scientific), set out to fund FIRST Robotics teams nationwide. Today, thanks to HCB's financial infrastructure, more than 500 teams receive funding every year through a single, transparent grantmaking program.</p>
+          <p>Beyond handling grant distribution, administration, and compliance, HCB gives the Argosy Foundation something a year-end report never could: a real-time, grant-by-grant view of where their funding goes and the impact it's creating, with less overhead, not more.</p>
+        </aside>
+        <% if @show_testimonials %>
+          <h3>Funders on HCB</h3>
+          <blockquote>
+            “With HCB, we could start accepting tax-deductible donations and operate under a charitable structure on a much faster timeline. They do amazing work. I would’ve supported them regardless.”
+            <footer>Mitchell Hashimoto, creator of Ghostty and co-founder of HashiCorp</footer>
+          </blockquote>
+        <% end %>
+      </section>
+
+      <section id="reporting">
+        <h2>Tracking spending</h2>
+        <p>Request read-only access to a project’s books to review receipts and export reports. Try searching for “payroll” in this example from a fictional research lab.</p>
+        <%= render "marketing/example_ledger" %>
+      </section>
+
+      <section id="comparison">
+        <h2>Giving options</h2>
+        <%= render "marketing/funder_comparison", expanded: @show_comparison_faq %>
+        <p class="ais-crosslink">Already giving through a foundation or donor-advised fund? You can use it to fund a project sponsored by The Hack Foundation. <a href="#talk-to-us">Talk to our team</a></p>
+      </section>
+
+      <section id="foundation">
+        <h2>The foundation</h2>
+        <p>HCB is a program of The Hack Foundation, also known as Hack Club, a 501(c)(3) public charity. We’ve sponsored organizations since <%= @stats[:founded] %>. US donors can deduct eligible gifts.</p>
+        <%= render "marketing/foundation_links", stats: @stats %>
+        <%= render "marketing/guide_funders", logos: logos.drop(6), caption: "Other funders of teams on HCB" %>
+      </section>
+
+      <% if @show_comparison_faq %>
+        <section id="questions">
+          <h2>Common questions</h2>
+          <% funder_faqs(stats: @stats).flat_map { |group| group[:faqs] }.select { |faq| faq[:teaser] }.each do |faq| %>
+            <details class="ais-faq" id="<%= faq[:q].parameterize %>">
+              <summary><%= faq[:q] %></summary>
+              <p><%= faq[:a] %></p>
+            </details>
+          <% end %>
+          <a href="<%= funders_faq_path %>">See all funder questions →</a>
+        </section>
+      <% end %>
+
+      <section id="talk-to-us">
+        <% if flash[:funder_inquiry] == "received" %>
+          <h2>Message received</h2>
+          <p role="status">We sent a confirmation to your inbox. Melanie, Paul, or Gary will reply within one business day.</p>
+        <% else %>
+          <h2>Talk to our team</h2>
+          <p>Tell us what you’d like to fund. We’ll walk you through fees and next steps. For urgent grants of $50,000 or more, <a href="mailto:meagan@hackclub.com">email Meagan</a>.</p>
+          <%= render "marketing/guide_team" %>
+          <div class="mk-ais-talk__form">
+            <% if flash[:error].present? %>
+              <p role="alert"><%= flash[:error] %></p>
+            <% end %>
+            <%= render "marketing/funder_inquiry_form" %>
+          </div>
+        <% end %>
+      </section>
+    </div>
+  </div>
+</div>

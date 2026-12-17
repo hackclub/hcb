@@ -30,7 +30,7 @@ jobs:
       actions: read # Required for Claude to read CI results on PRs
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -51,4 +51,73 @@ jobs:
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://docs.claude.com/en/docs/claude-code/cli-reference for available options
           # claude_args: '--allowed-tools Bash(gh pr:*)'
+          # A full PR review must end with the verdict marker sync_review_label reads.
+          claude_args: >-
+            --append-system-prompt "When you review a whole pull request, follow the hcb-review skill and end your tracking comment with its Step 5 verdict line, in backticks on its own line: hcb-claude-review: verdict=passed|failed sha=<head SHA> coverage=complete|partial needs_verification=<count>. Never write it as an HTML comment; those are stripped from your comment. Never add or remove labels yourself."
+
+  # Sets the "passed claude review" label from the verdict marker the hcb-review
+  # skill writes at the end of a full `@claude review`, instead of trusting the
+  # model to run `gh pr edit` itself. Same rules as claude-review.yml. No marker
+  # (a question or a narrow check) leaves the label alone. Advisory only.
+  sync_review_label:
+    name: Sync passed claude review label
+    needs: claude
+    if: github.event.issue.pull_request || github.event.pull_request
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Sync label from the review verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          SINCE: ${{ github.event.comment.created_at || github.event.review.submitted_at }}
+        run: |
+          LABEL="passed claude review"
+
+          # Newest claude[bot] comment (top-level or review thread) touched since the trigger.
+          BODY=$( {
+            gh api --paginate "repos/$GH_REPO/issues/$PR_NUMBER/comments?since=$SINCE&per_page=100" \
+              --jq '.[] | select(.user.login == "claude[bot]") | {t: .updated_at, b: .body}'
+            gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/comments?since=$SINCE&per_page=100" \
+              --jq '.[] | select(.user.login == "claude[bot]") | {t: .updated_at, b: .body}'
+          } | jq -rs 'map(select(.b | contains("hcb-claude-review: verdict="))) | sort_by(.t) | last | .b // ""')
+
+          # A visible line, not an HTML comment: the action strips those from Claude's comment.
+          MARKER=$(printf '%s' "$BODY" | grep -oE 'hcb-claude-review: verdict=[a-z]+ sha=[0-9a-f]+ coverage=[a-z]+ needs_verification=[0-9]+' | tail -n 1 || true)
+          if [ -z "$MARKER" ]; then
+            echo "No full-review verdict marker from claude[bot]; leaving the label alone."
+            exit 0
+          fi
+          field() { printf '%s' "$MARKER" | sed -nE "s/.* $1=([^ ]+).*/\1/p"; }
+          VERDICT=$(field verdict)
+          SHA=$(field sha)
+          COVERAGE=$(field coverage)
+          UNVERIFIED=$(field needs_verification)
+
+          HEAD_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
+          # A PR that edits the review rules, agent config or CI is never auto-labeled.
+          FILES=$(gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          RULES_CHANGED=false
+          if printf '%s\n' "$FILES" | grep -Eq '^(REVIEW\.md$|CLAUDE\.md$|AGENTS\.md$|\.mcp\.json$|\.claude/|\.github/)'; then
+            RULES_CHANGED=true
+          fi
+
+          if [ "$VERDICT" = "passed" ] && [ "$UNVERIFIED" = "0" ] \
+            && [ "$SHA" = "$HEAD_SHA" ] && [ "$RULES_CHANGED" = "false" ]; then
+            gh label create "$LABEL" --color "0e8a16" \
+              --description "Advisory: PR passed automated HCB Claude review on latest commit" 2>/dev/null || true
+            gh pr edit "$PR_NUMBER" --add-label "$LABEL"
+            # Close the window between the check above and the add.
+            AFTER_SHA=$(gh pr view "$PR_NUMBER" --json headRefOid --jq '.headRefOid')
+            if [ "$AFTER_SHA" != "$HEAD_SHA" ]; then
+              gh pr edit "$PR_NUMBER" --remove-label "$LABEL" 2>/dev/null || true
+            fi
+          else
+            echo "::warning::Label withheld: verdict=$VERDICT sha=$SHA head=$HEAD_SHA coverage=$COVERAGE needs_verification=$UNVERIFIED rules_changed=$RULES_CHANGED"
+            gh pr edit "$PR_NUMBER" --remove-label "$LABEL" 2>/dev/null || true
+          fi
 

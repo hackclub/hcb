@@ -1,10 +1,10 @@
 <% title "Transfers for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :transfers %>
-<%= render "events/transfers/modal" if policy(@event).new_transfer? %>
-<%= render "card_grants/create_modal" if policy(@event).card_grant_overview? %>
+<%= render "events/transfers/modal" if allowed_to?(:new_transfer?, @event) %>
+<%= render "card_grants/create_modal" if allowed_to?(:card_grant_overview?, @event) %>
 
-<% if @transfers.empty? && organizer_signed_in? && !params[:q].present? && !params[:filter].present? %>
+<% if @transfers.empty? && organizer_signed_in? && !params[:q].present? && !params[:status].present? && !params[:transfer_type].present? %>
   <%= render "events/one_pager",
     title: "Transfers",
     screenshots: {
@@ -32,8 +32,8 @@
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/transfers" target="_blank" class="underline">how we do transfers on HQ!</a></span>
     <% end %>
 
-    <% if policy(@event).new_transfer? %>
-      <%= link_to event_transfers_new_path(event_id: @event.slug), class: "w-full btn bg-success", data: { behavior: "modal_trigger", modal: "send_transfer" } do %>
+    <% if allowed_to?(:new_transfer?, @event) %>
+      <%= link_to event_transfers_new_path(event_id: @event.slug), class: "w-full btn bg-success", data: { modal: "send_transfer" } do %>
         <%= inline_icon "payment-transfer" %>
         Send
       <% end %>
@@ -48,8 +48,8 @@
       <%= badge_for @transfers.total_count, class: "bg-muted" %>
     </span>
 
-    <% if policy(@event).new_transfer? %>
-      <%= link_to event_transfers_new_path(event_id: @event.slug), class: "btn bg-success", data: { behavior: "modal_trigger", modal: "send_transfer" } do %>
+    <% if allowed_to?(:new_transfer?, @event) %>
+      <%= link_to event_transfers_new_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "send_transfer" } do %>
         <%= inline_icon "payment-transfer" %>
         Send
       <% end %>
@@ -73,22 +73,20 @@
 
   <div class="flex items-center gap-2 flex-col-reverse sm:flex-row mb-2">
     <%= form_with(model: false, local: true, method: :get, class: "flex-1 w-full sm:w-auto") do |form| %>
-    <%= render "events/filters/search", form: %>
+      <%= render "events/filters/search", form: %>
     <% end %>
-    <div class="filterbar">
-      <%= link_to "All", "?filter=all", class: "filterbar__item", "aria-selected": !["deposited", "in_transit", "canceled"].include?(params[:filter]), role: "tab" %>
-      <%= link_to "Deposited", "?filter=deposited", class: "filterbar__item", "aria-selected": params[:filter] == "deposited", role: "tab" %>
-      <%= link_to "In transit", "?filter=in_transit", class: "filterbar__item", "aria-selected": params[:filter] == "in_transit", role: "tab" %>
-      <%= link_to "Canceled", "?filter=canceled", class: "filterbar__item", "aria-selected": params[:filter] == "canceled", role: "tab" %>
-    </div>
+
+    <%= render "events/filters/menu", filters: @filter_options unless @has_filter %>
   </div>
+
+  <%= render "events/filters/bar", filters: @filter_options if @has_filter %>
 
   <% if @transfers.any? %>
     <article class="table-container">
       <table>
         <thead>
           <tr>
-            <th><%# icon %></th>
+            <th class="w-0"><%# icon %></th>
             <th>Status</th>
             <th>Date</th>
             <th>To</th>
@@ -99,7 +97,6 @@
 
         <tbody>
           <% @transfers.each do |d| %>
-            <% transfer_popover_title = "Transfer of #{render_money(d.local_hcb_code.amount_cents_by_event(@event).abs)}" %>
             <tr class="<%= "clickable" if organizer_signed_in? %>">
               <td class="transaction__icon">
                 <% if d.is_a?(Check) || d.is_a?(IncreaseCheck) %>
@@ -135,7 +132,7 @@
                 <%= format_date d.created_at %>
               </td>
               <td style="max-width: 15ch" class="overflow-hidden truncate" title="<%= d.name %>">
-                <% if d.is_a?(Disbursement) %>
+                <% if d.is_a?(Disbursement::Outgoing) %>
                   <strong>
                     <% if d.destination_event.is_public? || organizer_signed_in?(d.destination_event) %>
                       <%= link_to d.destination_event.name, d.destination_event, style: "z-index:1;pointer-events:auto" %>
@@ -148,7 +145,7 @@
                 <% end %>
               </td>
               <td style="max-width: 25ch;" class="overflow-hidden truncate">
-                <% if d.is_a?(Disbursement) %>
+                <% if d.is_a?(Disbursement::Outgoing) %>
                   <%= d.name %>
                 <% else %>
                   <%= d.try(:payment_for) %>
@@ -171,13 +168,15 @@
                       <%= ledger_amount %>
                     </span>
                   <% end %>
+                <% when Disbursement::Outgoing %>
+                  <%= render_money(-d.amount) %>
                 <% else %>
                   <%= render_money(d.amount) %>
                 <% end %>
 
                 <% if organizer_signed_in? %>
-                  <%# the link below can be changed back to `d.local_hcb_code.hashid` after hcb_codes are converted into proper associations and are preloaded in the controller %>
-                  <%= link_to "", hcb_code_url(d.hcb_code), class: "stretched-link", data: popovers_enabled? && transfer_popover_title ? popover_data(title: transfer_popover_title, src: d.local_hcb_code.popover_path, frame_id: d.local_hcb_code.public_id, state_url: hcb_code_url(d.hcb_code), external_link: hcb_code_url(d.hcb_code)) : nil %>
+                  <% transfer_popover_title = "Transfer of #{render_money(d.local_hcb_code.amount_cents_by_event(@event).abs)}" %>
+                  <%= link_to "", ledger_item_path(d.ledger_item), class: "stretched-link", data: ledger_item_popover_data(d.ledger_item, title: transfer_popover_title) %>
                 <% end %>
               </td>
             </tr>

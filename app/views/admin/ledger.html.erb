@@ -5,8 +5,8 @@
     <%= render "events/filters/search", form: %>
     <%= form.text_field :amount, value: params[:amount], placeholder: "Amount (¢)", class: "!max-w-full sm:!max-w-[200px]" %>
     <div class="flex flex-col sm:flex-row shrink-0 gap-2 -mt-1 w-full sm:w-[unset]">
-        <%= combobox_tag :user_id, user_search_admin_index_path, placeholder: "User", class: "!max-w-full !min-w-full sm:!min-w-56", value: @user&.to_combobox_display %>
-        <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-56", value: @event&.to_combobox_display %>
+        <%= combobox_tag :user_id, user_search_admin_index_path, placeholder: "User", class: "!max-w-full !min-w-full sm:!min-w-56", selected: @user %>
+        <%= combobox_tag :event_id, event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !min-w-full sm:!min-w-56", selected: @event %>
     </div>
   </div>
 
@@ -47,14 +47,14 @@
   <table>
     <thead>
       <tr>
-        <th class="w-8"></th>
+        <th class="w-8"><%# selection checkbox %></th>
         <th class="w-32">ID</th>
         <th class="w-32">Date</th>
         <th>Memo</th>
         <th>Bank account</th>
         <th class="w-24">Amount</th>
-        <th clas="w-64">HCB Code</th>
-        <th class="w-24">Event</th>
+        <th class="w-64">HCB Code</th>
+        <th class="w-24 text-right">Event</th>
         <th class="w-24">Actions</th>
       </tr>
     </thead>
@@ -70,7 +70,7 @@
           <td><%= ct.bank_account_name %></td>
           <td class="nowrap"><%= ct.amount.format %></td>
           <td><%= ct.hcb_code %></td>
-          <td><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
+          <td class="text-right"><%= link_to ct.canonical_event_mapping.event.id, ct.canonical_event_mapping.event if ct.canonical_event_mapping.try(:event) %></td>
           <td>
             <%= link_to "Process", transaction_admin_path(ct) unless ct.event.present? %>
             <%= link_to "View", transaction_admin_path(ct) if ct.event.present? %>
@@ -94,7 +94,8 @@
   <% end %>
 
   <div class="flex mt-2 gap-2 items-center justify-end">
-      <%= combobox_tag "event_id", event_search_admin_index_path, placeholder: "Event", class: "!max-w-full !w-56" %>
+      <%# `id` is set because the filter form above already uses the derived one. %>
+      <%= combobox_tag "event_id", event_search_admin_index_path, id: "bulk_map_event_id", placeholder: "Event", class: "!max-w-full !w-56" %>
       <%= form.submit "Bulk Map to Event", "data-turbo-confirm": "Are you sure you want to bulk map these transactions?" %>
   </div>
 <% end %>

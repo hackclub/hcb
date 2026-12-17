@@ -2,6 +2,7 @@
 
 import { Controller } from '@hotwired/stimulus'
 import { loadStripe } from '@stripe/stripe-js'
+import swal from '../common/swal'
 
 import themes from '../common/stripeThemes'
 
@@ -24,6 +25,11 @@ export default class extends Controller {
     })
 
     const paymentElement = this.elements.create('payment', {
+      // Our themes (see stripeThemes) style inputs as borderless boxes filled
+      // with `colorBackground`, which only read as fields on the page's own
+      // card. Stripe's default layout is now an accordion, whose panel is
+      // painted that same color and swallows them.
+      layout: 'tabs',
       business: {
         name: 'HCB',
       },
@@ -56,7 +62,7 @@ export default class extends Controller {
           }
           this.errorsTarget.appendChild(flash)
         } else {
-          alert(result.error.message)
+          swal('Payment error', result.error.message, 'error')
         }
       }
     }

@@ -14,6 +14,7 @@
 #
 #  index_canonical_pending_settled_map_on_canonical_pending_tx_id  (canonical_pending_transaction_id)
 #  index_canonical_pending_settled_mappings_on_canonical_tx_id     (canonical_transaction_id)
+#  index_canonical_pending_settled_mappings_on_updated_at          (updated_at)
 #
 # Foreign Keys
 #
@@ -38,6 +39,10 @@ class CanonicalPendingSettledMapping < ApplicationRecord
     end
 
     canonical_transaction.update(ledger_item: canonical_pending_transaction.ledger_item)
+  end
+
+  after_commit if: -> { canonical_pending_transaction.ledger_item.present? } do
+    canonical_pending_transaction.ledger_item.map!
   end
 
 end
