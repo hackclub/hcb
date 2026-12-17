@@ -779,7 +779,7 @@ RSpec.describe "MCP server", type: :request do
       expect(Receipt.count).to eq(0)
     end
 
-    it "keeps file_url out of the logs" do
+    it "keeps file_url and attached files' download links out of the logs" do
       stub_file
       logged = nil
       subscriber = ActiveSupport::Notifications.subscribe("start_processing.action_controller") { |event| logged = event.payload }
@@ -788,6 +788,11 @@ RSpec.describe "MCP server", type: :request do
 
       expect(logged[:params].to_s).not_to include("files.example.com")
       expect(logged[:params].dig("params", "arguments", "file_url")).to eq("[FILTERED]")
+
+      call_tool("upload_receipt_from_url", { file: { download_url: file_url, file_id: "file_abc123", file_name: "" } })
+
+      expect(Receipt.last.file.filename.to_s).to eq("receipt.png")
+      expect(logged[:params].to_s).not_to include("files.example.com")
     ensure
       ActiveSupport::Notifications.unsubscribe(subscriber)
     end
@@ -811,6 +816,31 @@ RSpec.describe "MCP server", type: :request do
       expect(a_request(:get, file_url)).not_to have_been_made
     ensure
       McpService::ReceiptDownload::SLOTS.release(taken)
+    end
+
+    it "marks file as a file ChatGPT fills in from an attachment" do
+      tool = mcp("tools/list").dig("result", "tools").find { |t| t["name"] == "upload_receipt_from_url" }
+
+      expect(tool.dig("_meta", "openai/fileParams")).to eq(["file"])
+      expect(tool.dig("inputSchema", "properties", "file", "properties").keys).to contain_exactly("download_url", "file_id", "mime_type", "file_name")
+      expect(tool.dig("inputSchema", "properties", "file", "required")).to contain_exactly("download_url", "file_id")
+      expect(tool.dig("inputSchema", "required")).to be_blank
+    end
+
+    it "downloads a file attached in ChatGPT, named by its file_name" do
+      hcb_code = create_transaction
+      url = "https://files.oaiusercontent.com/file-abc123?se=2026-12-16&sig=xyz"
+      stub_file(url, content_type: "application/octet-stream")
+
+      result = call_tool("upload_receipt_from_url", { transaction_id: hcb_code.public_id, file: { download_url: url, file_id: "file_abc123", mime_type: "image/png", file_name: "lunch receipt.png" } })
+
+      expect(result["isError"]).to be_falsey
+      expect(Receipt.sole).to have_attributes(receiptable: hcb_code.ledger_item, upload_method: "mcp")
+      expect(Receipt.sole.file.blob).to have_attributes(filename: "lunch receipt.png", content_type: "image/png")
+    end
+
+    it "asks for a link or a file when given neither" do
+      expect(error_text(call_tool("upload_receipt_from_url", {}))).to include("file_url")
     end
 
     it "refuses transactions the user can't upload to, without downloading the file" do
