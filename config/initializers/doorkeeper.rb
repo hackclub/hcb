@@ -79,7 +79,8 @@ Doorkeeper.configure do
   #   * `resource_owner` - authorized resource owner instance (if present)
   #
   custom_access_token_expires_in do |context|
-    AdminMcpService::OauthApplication::TOKEN_TTL if (context.scopes.to_a & AdminMcpController::SCOPES).any?
+    scopes = Doorkeeper::OAuth::Scopes.from_string(context.scopes.to_s).to_a
+    AdminMcpService::OauthApplication::TOKEN_TTL if (scopes & AdminMcpController::SCOPES).any?
   end
 
   # Reuse access token for the same resource owner within an application (disabled by default).
@@ -178,7 +179,8 @@ Doorkeeper.configure do
   # so admins re-authenticate through HCB's live session rather than holding
   # indefinitely rotating database-access tokens.
   use_refresh_token do |context|
-    (context.scopes.to_a & AdminMcpController::SCOPES).empty?
+    scopes = Doorkeeper::OAuth::Scopes.from_string(context.scopes.to_s).to_a
+    (scopes & AdminMcpController::SCOPES).empty?
   end
 
   enable_application_owner confirmation: true

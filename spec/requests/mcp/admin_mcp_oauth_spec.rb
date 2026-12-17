@@ -134,7 +134,7 @@ RSpec.describe "Admin MCP OAuth and isolation", type: :request do
              "Authorization" => "Bearer #{token_body["access_token"]}"
            }
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body.dig("result", "tools").map { |t| t["name"] }).to contain_exactly("schema_overview", "describe_table", "sql")
+      expect(response.parsed_body.dig("result", "tools").map { |t| t["name"] }).to eq(["run_blazer_query"])
 
       # Isolated from /mcp and /api/v4
       post "/mcp",

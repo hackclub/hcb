@@ -16,7 +16,7 @@ module AdminMcpService
     module Connection
       class ConfigurationError < StandardError; end
 
-      STATEMENT_TIMEOUT_MS = 15_000
+      STATEMENT_TIMEOUT_MS = 30_000
       LOCK_TIMEOUT_MS = 2_000
       MAX_POOL_SIZE = [ENV.fetch("RAILS_MAX_THREADS", 3).to_i, 2].max
 

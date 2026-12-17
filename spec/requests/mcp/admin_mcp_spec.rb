@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Admin MCP SQL-first tools", type: :request do
+RSpec.describe "Admin MCP Blazer SQL tool", type: :request do
   let(:admin) { create(:user, :make_admin) }
   let(:auditor) { create(:user, :make_auditor) }
   let(:admin_app) do
@@ -21,100 +21,80 @@ RSpec.describe "Admin MCP SQL-first tools", type: :request do
     response.parsed_body
   end
 
-  def call_tool(name, arguments = {}, tok: token)
-    mcp("tools/call", { name:, arguments: }, tok:)["result"]
+  def call_query(arguments = {}, tok: token)
+    mcp("tools/call", { name: "run_blazer_query", arguments: }, tok:)["result"]
   end
 
-  describe "schema_overview" do
-    it "lists cataloged tables filtered by domain or search, omits columns, excludes forbidden tables, and logs audit" do
+  describe "query execution, caps, and auditing" do
+    it "runs read-only SQL, audits to Blazer::Audit, caps rows in Postgres, and scrubs binary" do
       expect do
-        @result = call_tool("schema_overview", { domain: "organizations", search: "event" })
-      end.to change(AdminMcpAuditLog, :count).by(1)
+        @result = call_query({ sql: "SELECT 42 AS answer, true AS ok, E'\\\\xdeadbeef'::bytea AS raw" })
+      end.to change(Blazer::Audit, :count).by(1)
 
       expect(@result["isError"]).to be_falsey
-      body = @result["structuredContent"]
-      names = body["tables"].map { |t| t["table"] }
-      expect(names).to include("events")
-      expect(body["tables"].first).not_to have_key("columns")
-      expect(body["tables"].find { |t| t["table"] == "events" }).to include("primary_key" => "id", "url_template" => "/{id}")
+      expect(@result["structuredContent"]).to eq(
+        "columns"   => ["answer", "ok", "raw"],
+        "rows"      => [[42, true, "<binary 4 bytes>"]],
+        "row_count" => 1,
+        "truncated" => false
+      )
+      expect(Blazer::Audit.last).to have_attributes(user: admin, data_source: "main")
 
-      all_names = call_tool("schema_overview")["structuredContent"]["tables"].map { |t| t["table"] }
-      expect(all_names).not_to include("login_codes", "oauth_applications", "oauth_access_grants", "api_tokens", "admin_mcp_audit_logs")
+      capped = call_query({ sql: "SELECT generate_series(1, 5) AS n", limit: 2 })["structuredContent"]
+      expect(capped).to eq("columns" => ["n"], "rows" => [[1], [2]], "row_count" => 2, "truncated" => true)
 
-      expect(AdminMcpAuditLog.last).to have_attributes(user: admin, api_token: token, tool_name: "schema_overview", status: "ok")
+      stub_const("AdminMcpService::Tools::RunBlazerQuery::MAX_RESPONSE_BYTES", 50)
+      byte_capped = call_query({ sql: "SELECT repeat('a', 30) AS pad, generate_series(1, 4) AS n", limit: 10 })["structuredContent"]
+      expect(byte_capped["truncated"]).to be(true)
+      expect(byte_capped["row_count"]).to be < 4
     end
 
-    it "allows auditors and admins pretending not to be admin" do
-      pretending_admin = create(:user, :make_admin, pretend_is_not_admin: true)
-      [auditor, pretending_admin].each do |staff|
+    it "allows CTEs, information_schema tables/columns, auditors, and admins pretending not to be admin" do
+      schema_res = call_query({ sql: "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'events'" })
+      expect(schema_res["isError"]).to be_falsey
+      expect(schema_res.dig("structuredContent", "rows")).to eq([["events"]])
+
+      cte_res = call_query({ sql: "WITH x AS (SELECT 1 AS n) SELECT n FROM x" })
+      expect(cte_res["isError"]).to be_falsey
+
+      [auditor, create(:user, :make_admin, pretend_is_not_admin: true)].each do |staff|
         staff_token = create(:api_token, user: staff, application: admin_app, scopes: AdminMcpController::READ_SCOPE)
-        expect(call_tool("schema_overview", { domain: "users" }, tok: staff_token)["isError"]).to be_falsey
+        expect(call_query({ sql: "SELECT 1" }, tok: staff_token)["isError"]).to be_falsey
       end
     end
   end
 
-  describe "describe_table" do
-    it "returns exact allowed columns, enums, and indexes while hiding secret and encrypted columns" do
-      result = call_tool("describe_table", { tables: ["users", "donations"] })
-      expect(result["isError"]).to be_falsey
-
-      by_name = result["structuredContent"]["tables"].index_by { |t| t["table"] }
-
-      users_cols = by_name["users"]["columns"].map { |c| c["name"] }
-      expect(users_cols).to include("id", "email", "access_level")
-      expect(users_cols).not_to include("birthday_ciphertext", "webauthn_id")
-      expect(by_name["users"]["excluded_column_count"]).to be >= 2
-
-      access_level_col = by_name["users"]["columns"].find { |c| c["name"] == "access_level" }
-      expect(access_level_col["enum"]).to include("admin" => 1, "auditor" => 3)
-
-      donations_cols = by_name["donations"]["columns"].map { |c| c["name"] }
-      expect(donations_cols).to include("id", "amount", "event_id")
-      expect(donations_cols).not_to include("stripe_client_secret")
+  describe "SQL hardening and credential exclusion" do
+    it "rejects multi-statement SQL, writes, DDL, SET/COMMIT, locking clauses, and dangerous functions" do
+      [
+        "SELECT 1; SELECT 2",
+        "COMMIT; UPDATE events SET name = 'x'",
+        "SET statement_timeout = 0; SELECT 1",
+        "INSERT INTO tags (label) VALUES ('x')",
+        "UPDATE events SET name = 'x'",
+        "DELETE FROM tags",
+        "WITH x AS (DELETE FROM tags RETURNING id) SELECT * FROM x",
+        "SELECT * INTO tmp_events FROM events",
+        "SELECT * FROM events FOR UPDATE",
+        "SELECT pg_sleep(10)",
+        "SELECT set_config('statement_timeout', '0', false)",
+        "SELECT current_setting('data_directory')",
+        "SELECT query_to_xml('SELECT code FROM login_codes', true, false, '')",
+        "SELECT * FROM pg_catalog.pg_stat_activity",
+        "SELECT * FROM information_schema.role_table_grants"
+      ].each do |bad_sql|
+        res = call_query({ sql: bad_sql })
+        expect(res["isError"]).to be(true), "Expected rejection for: #{bad_sql}"
+      end
     end
 
-    it "rejects forbidden tables and suggests close matches for typos" do
-      forbidden = call_tool("describe_table", { table: "login_codes" })
-      expect(forbidden["isError"]).to be(true)
-      expect(forbidden.dig("content", 0, "text")).to include("restricted")
+    it "blocks forbidden credential tables and strips restricted columns even on SELECT * and row_to_json" do
+      %w[login_codes oauth_applications oauth_access_grants oauth_device_grants api_tokens user_sessions user_totps versions].each do |table|
+        res = call_query({ sql: "SELECT * FROM #{table} LIMIT 1" })
+        expect(res["isError"]).to be(true), "Expected #{table} to be blocked"
+        expect(res.dig("content", 0, "text")).to include("restricted")
+      end
 
-      typo = call_tool("describe_table", { table: "evnts" })
-      expect(typo["isError"]).to be(true)
-      expect(typo.dig("content", 0, "text")).to include("events")
-    end
-  end
-
-  describe "sql" do
-    it "runs read-only SQL with CSV default, JSON/NDJSON options, freshness metadata, binary scrubbing, and audit logging" do
-      expect do
-        @csv = call_tool("sql", { query: "SELECT 42 AS answer, 'hello' AS greeting, E'\\\\xdeadbeef'::bytea AS raw" })
-      end.to change(AdminMcpAuditLog, :count).by(1)
-
-      expect(@csv["isError"]).to be_falsey
-      expect(@csv["structuredContent"]).to include(
-        "format"    => "csv",
-        "columns"   => ["answer", "greeting", "raw"],
-        "row_count" => 1,
-        "has_more"  => false,
-        "data"      => "answer,greeting,raw\n42,hello,<binary 4 bytes>\n"
-      )
-      expect(@csv["structuredContent"]["freshness"]).to include("as_of", "replica_lag_seconds")
-      expect(AdminMcpAuditLog.last).to have_attributes(
-        user: admin,
-        api_token: token,
-        tool_name: "sql",
-        row_count: 1,
-        status: "ok"
-      )
-
-      json_res = call_tool("sql", { query: "SELECT 42 AS answer, true AS ok", format: "json" })["structuredContent"]
-      expect(json_res["data"]).to eq([{ "answer" => 42, "ok" => true }])
-
-      ndjson_res = call_tool("sql", { query: "SELECT generate_series(1, 2) AS n", format: "ndjson" })["structuredContent"]
-      expect(ndjson_res["data"]).to eq("{\"n\":1}\n{\"n\":2}\n")
-    end
-
-    it "strips excluded credential columns even on SELECT * and row_to_json" do
       event = create(:event)
       donation_id = Donation.insert!(
         {
@@ -123,66 +103,52 @@ RSpec.describe "Admin MCP SQL-first tools", type: :request do
           email: "donor@example.com",
           amount: 500,
           aasm_state: "pending",
-          stripe_client_secret: "pi_secret_should_never_leak",
           created_at: Time.current,
           updated_at: Time.current
         },
         returning: :id
       ).rows.first.first
 
-      star = call_tool("sql", { query: "SELECT * FROM donations WHERE id = #{donation_id}", format: "json" })
+      star = call_query({ sql: "SELECT * FROM donations WHERE id = #{donation_id}" })
       expect(star["isError"]).to be_falsey
-      expect(star["structuredContent"]["columns"]).not_to include("stripe_client_secret")
-      expect(star["structuredContent"]["data"].to_json).not_to include("pi_secret_should_never_leak")
+      expect(star.dig("structuredContent", "columns")).not_to include("stripe_client_secret")
 
-      row_json = call_tool("sql", { query: "SELECT row_to_json(donations) AS payload FROM donations WHERE id = #{donation_id}", format: "json" })
+      row_json = call_query({ sql: "SELECT row_to_json(donations) AS payload FROM donations WHERE id = #{donation_id}" })
       expect(row_json["isError"]).to be_falsey
-      expect(row_json["structuredContent"]["data"].to_json).not_to include("pi_secret_should_never_leak")
+      payload = JSON.parse(row_json.dig("structuredContent", "rows", 0, 0).to_s)
+      expect(payload).not_to have_key("stripe_client_secret")
 
-      explicit = call_tool("sql", { query: "SELECT stripe_client_secret FROM donations WHERE id = #{donation_id}" })
-      expect(explicit["isError"]).to be(true)
-      expect(explicit.dig("content", 0, "text")).to include("restricted")
+      [
+        "SELECT stripe_client_secret FROM donations",
+        "SELECT d.stripe_client_secret FROM donations d",
+        "SELECT birthday_ciphertext FROM users",
+        "SELECT dkim_key FROM g_suites"
+      ].each do |bad_sql|
+        res = call_query({ sql: bad_sql })
+        expect(res["isError"]).to be(true), "Expected rejection for: #{bad_sql}"
+        expect(res.dig("content", 0, "text")).to include("restricted")
+      end
     end
 
-    it "cursor-paginates by row limit and byte cap, and rejects tampered or foreign cursors" do
-      query = "SELECT generate_series(1, 5) AS n"
-      page1 = call_tool("sql", { query:, limit: 2, format: "json" })["structuredContent"]
-      expect(page1).to include("row_count" => 2, "has_more" => true, "data" => [{ "n" => 1 }, { "n" => 2 }])
-      expect(page1["next_cursor"]).to be_present
+    it "never exposes ApplicationPolicy secret fields, ciphertext/bidx, or plaintext credential columns" do
+      Rails.application.eager_load!
+      leaks = []
+      credential_pattern = /(?:^|_)(?:secret|password|token|code_digest|dkim_key|verification_key|private_key)(?:$|_)/i
+      allowed_false_positives = Set.new(%w[events.enable_secret_santa])
 
-      page2 = call_tool("sql", { query:, cursor: page1["next_cursor"] })["structuredContent"]
-      expect(page2).to include("row_count" => 2, "has_more" => true, "data" => [{ "n" => 3 }, { "n" => 4 }])
+      (ActiveRecord::Base.connection.tables - AdminMcpService::SqlGuard::FORBIDDEN_TABLES.to_a).each do |table|
+        ActiveRecord::Base.connection.columns(table).map(&:name).each do |col|
+          next if AdminMcpService::SqlGuard.excluded_column?(table, col)
 
-      page3 = call_tool("sql", { query:, cursor: page2["next_cursor"] })["structuredContent"]
-      expect(page3).to include("row_count" => 1, "has_more" => false, "data" => [{ "n" => 5 }])
-      expect(page3["next_cursor"]).to be_nil
+          next unless col.end_with?("_ciphertext", "_bidx") ||
+                      AdminMcpService::SqlGuard.secret_policy_columns.fetch(table, Set.new).include?(col) ||
+                      (credential_pattern.match?(col) && !allowed_false_positives.include?("#{table}.#{col}"))
 
-      # Cursor cannot be reused by a different user or different query
-      other_token = create(:api_token, user: auditor, application: admin_app, scopes: AdminMcpController::READ_SCOPE)
-      foreign = call_tool("sql", { query:, cursor: page1["next_cursor"] }, tok: other_token)
-      expect(foreign["isError"]).to be(true)
-      expect(foreign.dig("content", 0, "text")).to include("does not match")
+          leaks << "#{table}.#{col}"
+        end
+      end
 
-      wrong_query = call_tool("sql", { query: "SELECT generate_series(1, 6) AS n", cursor: page1["next_cursor"] })
-      expect(wrong_query["isError"]).to be(true)
-
-      # Byte-cap pagination
-      stub_const("AdminMcpService::Sql::Runner::MAX_RESPONSE_BYTES", 60)
-      capped = call_tool("sql", { query: "SELECT repeat('a', 30) AS pad, generate_series(1, 4) AS n", limit: 10 })["structuredContent"]
-      expect(capped["truncated_by_bytes"]).to be(true)
-      expect(capped["has_more"]).to be(true)
-      expect(capped["next_cursor"]).to be_present
-      expect(capped["row_count"]).to be < 4
-    end
-
-    it "returns DidYouMean hints on bad column and table names" do
-      bad_col = call_tool("sql", { query: "SELECT ful_name FROM users LIMIT 1" })
-      expect(bad_col["isError"]).to be(true)
-      expect(bad_col.dig("content", 0, "text")).to include("full_name")
-
-      bad_table = call_tool("sql", { query: "SELECT id FROM evnts LIMIT 1" })
-      expect(bad_table["isError"]).to be(true)
-      expect(bad_table.dig("content", 0, "text")).to include("events")
+      expect(leaks).to be_empty, "Exposed restricted columns: #{leaks.join(", ")}"
     end
 
     it "enforces PostgreSQL read-only transactions and extended-protocol single-statement execution" do
@@ -202,37 +168,28 @@ RSpec.describe "Admin MCP SQL-first tools", type: :request do
       allow(ENV).to receive(:[]).with("ADMIN_MCP_DATABASE_URL").and_return(nil)
       allow(ENV).to receive(:[]).with("BLAZER_DATABASE_URL").and_return(nil)
 
-      res = call_tool("sql", { query: "SELECT 1" })
+      res = call_query({ sql: "SELECT 1" })
       expect(res["isError"]).to be(true)
       expect(res.dig("content", 0, "text")).to include("ADMIN_MCP_DATABASE_URL")
     end
 
-    it "enforces fail-closed rate limiting and acquires concurrency slots before burning rate-limit quota" do
+    it "acquires concurrency slots before rate limiting and fails closed when cache is unavailable" do
       cache = ActiveSupport::Cache::MemoryStore.new
       allow(Rails).to receive(:cache).and_return(cache)
-      stub_const("AdminMcpService::Sql::Runner::QUERIES_PER_MINUTE", 1)
+      stub_const("AdminMcpService::Tools::RunBlazerQuery::QUERIES_PER_MINUTE", 1)
 
-      # Busy rejection must NOT consume the rate-limit slot
-      taken = AdminMcpService::Sql::Runner::SLOTS.drain_permits
+      taken = AdminMcpService::Tools::RunBlazerQuery::SLOTS.drain_permits
       begin
-        busy = call_tool("sql", { query: "SELECT 1" })
-        expect(busy["isError"]).to be(true)
-        expect(busy.dig("content", 0, "text")).to include("busy")
+        expect(call_query({ sql: "SELECT 1" }).dig("content", 0, "text")).to include("busy")
       ensure
-        AdminMcpService::Sql::Runner::SLOTS.release(taken)
+        AdminMcpService::Tools::RunBlazerQuery::SLOTS.release(taken)
       end
 
-      # First actual query succeeds; second hits rate limit
-      expect(call_tool("sql", { query: "SELECT 1" })["isError"]).to be_falsey
-      limited = call_tool("sql", { query: "SELECT 1" })
-      expect(limited["isError"]).to be(true)
-      expect(limited.dig("content", 0, "text")).to include("too quickly")
+      expect(call_query({ sql: "SELECT 1" })["isError"]).to be_falsey
+      expect(call_query({ sql: "SELECT 1" }).dig("content", 0, "text")).to include("too quickly")
 
-      # Redis / cache outage fails closed instead of allowing unlimited queries
       allow(cache).to receive(:increment).and_return(nil)
-      unavailable = call_tool("sql", { query: "SELECT 1" })
-      expect(unavailable["isError"]).to be(true)
-      expect(unavailable.dig("content", 0, "text")).to include("rate limiter is temporarily unavailable")
+      expect(call_query({ sql: "SELECT 1" }).dig("content", 0, "text")).to include("rate limiter is temporarily unavailable")
     end
   end
 end
