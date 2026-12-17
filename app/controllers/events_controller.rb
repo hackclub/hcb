@@ -525,7 +525,7 @@ class EventsController < ApplicationController
 
     if @q
       # Last four digits are hidden from non-organizers, so they must not be searchable either
-      searchable = allowed_to?(:view_private_details?, @event) ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
+      searchable = allowed_to?(:view_card_number?, @event) ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
       all_stripe_cards = all_stripe_cards.where(searchable, q: "%#{StripeCard.sanitize_sql_like(@q)}%")
     end
 

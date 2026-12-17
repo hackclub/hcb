@@ -6,6 +6,12 @@ class StripeCardPolicy < ApplicationPolicy
   def shipping? = staff?(:read) || reader?
   def transactions? = staff?(:read) || reader? || cardholder?
 
+  # On a card charge: the merchant, the charge method and the decline reason
+  # for the team and the cardholder, and the card network's verification data
+  # for the team.
+  def view_charge_details? = auditor_or_reader? || cardholder?
+  alias_rule :view_verification_data?, to: :auditor_or_reader?
+
   # The cardholder's shipping and billing address.
   def view_cardholder_address? = staff?(:read) || cardholder?
 

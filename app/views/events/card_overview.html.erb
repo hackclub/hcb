@@ -1,7 +1,7 @@
 <% title "Cards for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :cards %>
-<% if @event.stripe_cards.any? || !allowed_to?(:view_private_details?, @event) || @has_filter %>
+<% if @event.stripe_cards.any? || !allowed_to?(:view_card_ordering?, @event) || @has_filter %>
   <% if current_user.try(:full_name).try(:blank?) %>
     <h1 class="heading">
       <span class="flex items-center">
@@ -101,9 +101,9 @@
       <%= paginate @paginated_stripe_cards %>
     <% end %>
 
-    <% if allowed_to?(:view_private_details?, @event) || @event.used_emburse? %>
+    <% if allowed_to?(:view_your_cards_link?, @event) || @event.used_emburse? %>
       <section class="grid mt3">
-        <% if allowed_to?(:view_private_details?, @event) %>
+        <% if allowed_to?(:view_your_cards_link?, @event) %>
           <div class="text-center">
             <%= link_to my_cards_path, class: "btn bg-accent" do %>
               All your cards →
@@ -156,7 +156,7 @@
   <% end %>
 <% end %>
 
-<% if allowed_to?(:view_private_details?, @event) %>
+<% if allowed_to?(:view_card_ordering?, @event) %>
   <%= modal "Order a card", id: "order_card" do %>
     <%= render "stripe_cards/form", stripe_card: StripeCard.new %>
   <% end %>

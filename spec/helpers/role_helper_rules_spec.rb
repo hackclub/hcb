@@ -35,6 +35,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       StripeCard.new(event:, stripe_cardholder: StripeCardholder.new(user: holder)).tap { it.association(:user).target = holder }
     end
     emburse_card = ->(event, holder) { EmburseCard.new(event:, user: holder) }
+    org = ->(event, _holder) { event }
     pre_authorization = lambda do |event, holder|
       CardGrant::PreAuthorization.new.tap do
         it.association(:event).target = event
@@ -43,9 +44,19 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     end
 
     {
+      "EventPolicy#view_card_number?"                        => [org, ->(record) { organizer_signed_in?(record) }],
+      "EventPolicy#open_card_page?"                          => [org, ->(record) { organizer_signed_in?(record) }],
+      "EventPolicy#view_card_ordering?"                      => [org, ->(record) { organizer_signed_in?(record) }],
+      "EventPolicy#view_your_cards_link?"                    => [org, ->(record) { organizer_signed_in?(record) }],
       "CardGrantPolicy#show?"                                => [grant, ->(record) { organizer_signed_in?(record.event) || record.user == current_user }],
       "CardGrantPolicy#contact_support?"                     => [grant, ->(record) { record.user == current_user || organizer_signed_in?(record.event, as: :member) }],
+      "CardGrantPolicy#view_as_organizer?"                   => [grant, ->(record) { organizer_signed_in?(record.event) }],
+      "CardGrantPolicy#view_pre_authorization_details?"      => [grant, ->(record) { organizer_signed_in?(record.event) }],
+      "CardGrantPolicy#view_grant_details?"                  => [grant, ->(record) { organizer_signed_in?(record.event) }],
+      "CardGrantPolicy#grant_controls?"                      => [grant, ->(record) { organizer_signed_in?(record.event, as: :member) }],
       "StripeCardPolicy#transactions?"                       => [card, ->(record) { organizer_signed_in?(record.event) || record.user == current_user }],
+      "StripeCardPolicy#view_charge_details?"                => [card, ->(record) { record.user == current_user || organizer_signed_in?(record.event) }],
+      "StripeCardPolicy#view_verification_data?"             => [card, ->(record) { organizer_signed_in?(record.event) }],
       "StripeCardPolicy#view_cardholder_address?"            => [card, ->(record) { record.user == current_user || auditor_signed_in? }],
       "StripeCardPolicy#grant_card_page?"                    => [card, ->(_record) { auditor_signed_in? }],
       "StripeCardPolicy#enable_cash_withdrawal?"             => [card, ->(_record) { admin_signed_in? }],
