@@ -730,6 +730,10 @@ Rails.application.routes.draw do
   resources :emburse_transactions, only: [:index, :edit, :update, :show]
 
   resources :donations, only: [:show, :update] do
+    member do
+      get "receipt"
+    end
+
     collection do
       get "jwks", to: "donations#jwks", defaults: { format: :json }
       get "start/:event_name", to: "donations#start_donation", as: "start_donation"
