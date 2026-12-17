@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# Staff-only UI that isn't about one record, like admin links and tools:
-# `allowed_to?(:read?, :staff)`. read? is auditors and admins, write? admins.
+# Staff UI that isn't about any one record, like the admin sidebar. Rules
+# name what they show and alias to auditor? or admin?:
+#
+#   alias_rule :view_admin_sidebar?, to: :auditor?
+#
+# and are asked as `allowed_to?(:view_admin_sidebar?, :staff)`.
 class StaffPolicy < ApplicationPolicy
-  def read? = staff?(:read)
-  def write? = staff?(:write)
-
 end
