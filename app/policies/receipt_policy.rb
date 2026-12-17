@@ -26,6 +26,9 @@ class ReceiptPolicy < ApplicationPolicy
 
   def link? = record.receiptable.nil? && record.user == user
   def reverse? = record.user == user && unlocked?
+  # Asked with Receipt: picking CSV files on the upload form. Receipt checks
+  # on create that a CSV comes from an auditor.
+  alias_rule :attach_csv?, to: :auditor?
 
   private
 

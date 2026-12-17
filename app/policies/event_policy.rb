@@ -3,6 +3,9 @@
 class EventPolicy < ApplicationPolicy
   def index? = user.present?
   def index_in_v4? = auditor_or_reader?
+  # Asked with Event: every org, not only the viewer's, in the org switcher;
+  # and the orgs' names on the money printer leaderboard.
+  alias_rule :list_every_organization?, :view_money_printer_names?, to: :auditor?
 
   # Event homepage
   def show? = is_public || auditor_or_reader?
@@ -30,6 +33,11 @@ class EventPolicy < ApplicationPolicy
 
   def balance_by_date? = is_public || auditor_or_reader?
 
+  # Staff tools on the org's transactions: running balances, ordering by when
+  # transactions were mapped, and the transactions list as a page of its own
+  # outside its frame.
+  alias_rule :view_running_balances?, :order_transactions?, :view_transactions_list_as_page?, to: :auditor?
+
   # Readers may view settings; every settings form is disabled unless
   # `update?` passes, and mutations are gated on `update?` server-side.
   def edit? = auditor_or_reader?
@@ -51,8 +59,14 @@ class EventPolicy < ApplicationPolicy
 
   def validate_slug? = admin_or_member?
 
+  # The admin tab in the org's settings.
+  alias_rule :view_admin_settings?, to: :auditor?
+
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
+  # A person's own information, so its own rule.
+  # Filtering the team by members' ages.
+  def filter_active_teenagers? = staff?(:read)
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
   # Drafts (and the upcoming monthly announcement) and who follows the org.
   alias_rule :view_announcement_drafts?, :view_followers?, to: :auditor_or_reader?
