@@ -144,6 +144,19 @@ RSpec.describe Reimbursement::ExpensesController do
         expect(flash[:error]).to eq("Expenses can only be moved to another report belonging to the same person.")
         expect(expense.reload.report).to eq(original_report)
       end
+
+      # The second `authorize!` in #update checks the expense in its new
+      # report. Action Policy reuses one policy per record for the request, so
+      # this fails if that policy answers from before the move.
+      it "refuses one of the owner's reports in an event they don't manage" do
+        original_report = expense.report
+        destination = create(:reimbursement_report, user: owner, event: create(:event))
+
+        patch(:update, params: { id: expense.id, reimbursement_expense: { reimbursement_report_id: destination.id } })
+
+        expect(flash[:error]).to eq("You are not authorized to perform this action.")
+        expect(expense.reload.report).to eq(original_report)
+      end
     end
 
     context "when moving an expense by report reference" do

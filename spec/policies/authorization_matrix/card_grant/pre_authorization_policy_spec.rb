@@ -2,9 +2,7 @@
 
 require "rails_helper"
 
-# Who can see, fill in and decide a card grant's pre-authorization. Pins the
-# rules themselves, so they stay pinned once the PunditLegacy copy and its
-# equivalence spec are gone.
+# Who can see, fill in and decide a card grant's pre-authorization.
 RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
   staff_and_org = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   managers = %i[manager parent_manager]
@@ -70,11 +68,11 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
     end
 
     it "is still open to staff and the grantee, and to nobody else" do
-      expect(described_class.new(create(:user, :make_auditor), orphan).show?).to be(true)
-      expect(described_class.new(create(:user, :make_admin), orphan).update?).to be(true)
-      expect(described_class.new(orphan.user, orphan).update?).to be(true)
-      expect(described_class.new(orphan.card_grant.sent_by, orphan).show?).to be(false)
-      expect(described_class.new(nil, orphan).show?).to be(false)
+      expect(described_class.new(orphan, user: create(:user, :make_auditor)).apply(:show?)).to be(true)
+      expect(described_class.new(orphan, user: create(:user, :make_admin)).apply(:update?)).to be(true)
+      expect(described_class.new(orphan, user: orphan.user).apply(:update?)).to be(true)
+      expect(described_class.new(orphan, user: orphan.card_grant.sent_by).apply(:show?)).to be(false)
+      expect(described_class.new(orphan, user: nil).apply(:show?)).to be(false)
     end
 
     # As with Pundit, an admin can still decide it.
@@ -82,7 +80,7 @@ RSpec.describe CardGrant::PreAuthorizationPolicy, type: :policy do
       it "still allows #{rule} for an admin" do
         admin = create(:user, :make_admin)
 
-        expect(described_class.new(admin, orphan).public_send(rule)).to be(true)
+        expect(described_class.new(orphan, user: admin).apply(rule)).to be(true)
       end
     end
   end
