@@ -7,7 +7,7 @@ class Event
 
     def create
       @termination_request = @event.termination_requests.build(termination_request_params.merge(requested_by: current_user))
-      authorize @termination_request
+      authorize! @termination_request
 
       if @termination_request.save
         flash[:success] = "Termination request submitted. Our team will be in touch shortly."
@@ -20,7 +20,7 @@ class Event
 
     def withdraw
       @termination_request = @event.termination_requests.find(params[:id])
-      authorize @termination_request
+      authorize! @termination_request
 
       @termination_request.withdraw!
 

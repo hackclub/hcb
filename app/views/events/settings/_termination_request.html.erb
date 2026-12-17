@@ -15,7 +15,7 @@
       Our team will reach out to confirm the details and the next steps.
     </p>
     <blockquote class="mt0 mb2 muted" style="white-space: pre-wrap;"><%= pending.reason %></blockquote>
-    <% if policy(pending).withdraw? %>
+    <% if allowed_to?(:withdraw?, pending) %>
       <%= button_to "Withdraw request",
                     withdraw_event_termination_request_path(event, pending),
                     method: :post,
@@ -28,7 +28,7 @@
       Its cards are canceled, its donation page is taken down, and remaining funds have to be spent or transferred out first.
       Once we process the request, this cannot be undone.
     </p>
-    <% if policy(Event::TerminationRequest.new(event:)).create? %>
+    <% if allowed_to?(:create?, Event::TerminationRequest.new(event:)) %>
       <%= link_to "Request termination",
                   "#",
                   class: "btn bg-error",

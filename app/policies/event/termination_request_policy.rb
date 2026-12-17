@@ -1,42 +1,25 @@
 # frozen_string_literal: true
 
-class Event
-  class TerminationRequestPolicy < ApplicationPolicy
-    def index?
-      user&.auditor?
-    end
+class Event::TerminationRequestPolicy < ApplicationPolicy
+  def index? = staff?(:read)
+  def show? = staff?(:read)
 
-    def show?
-      user&.auditor?
-    end
+  # Only a contract signee can ask HCB to terminate the organization, since
+  # they are the ones bound by the fiscal sponsorship agreement. Admins get
+  # no shortcut here: terminating is the organization's decision to make.
+  def create? = signee?
 
-    # Only a contract signee can ask HCB to terminate the organization, since
-    # they are the ones bound by the fiscal sponsorship agreement. Admins get
-    # no shortcut here: terminating is the organization's decision to make.
-    def create?
-      signee?
-    end
+  def withdraw? = record.pending? && signee?
 
-    def withdraw?
-      record.pending? && signee?
-    end
+  def close? = staff?(:write)
+  def reopen? = staff?(:write)
 
-    def close?
-      user&.admin?
-    end
+  private
 
-    def reopen?
-      user&.admin?
-    end
+  def signee?
+    return false unless user
 
-    private
-
-    def signee?
-      return false unless user
-
-      OrganizerPosition.find_by(event: record.event, user:)&.is_signee? || false
-    end
-
+    OrganizerPosition.find_by(event: record.event, user:)&.is_signee? || false
   end
 
 end
