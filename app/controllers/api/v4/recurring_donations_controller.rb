@@ -9,7 +9,7 @@ module Api
       before_action :set_recurring_donation, only: [:show]
 
       def index
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
 
         recurring_donations = @event.recurring_donations.includes(:event).order(created_at: :desc)
 
@@ -19,7 +19,7 @@ module Api
       end
 
       def show
-        authorize @recurring_donation.event, :show_in_v4?
+        authorize! @recurring_donation.event, to: :show_in_v4?
       end
 
       private
