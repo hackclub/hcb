@@ -14,7 +14,19 @@ class Reimbursement::ExpensePolicy < ApplicationPolicy
 
   # Guards the same nil == nil comparison as HcbCodePolicy#user_made_purchase?.
   def user_made_expense? = user.present? && record&.report&.user == user
-  alias_rule :receiptable_upload?, to: :user_made_expense?
+
+  # Who may attach receipts to this expense, through ReceiptablePolicy: the
+  # report's submitter, who may not be in the organization, or its members.
+  def receiptable_upload? = staff?(:write) || user_made_expense? || member?
+
+  # Who may delete a receipt attached to this expense, through ReceiptPolicy:
+  # the report's submitter, who may not be in the organization, or a manager.
+  # Mileage and fee expenses have only ever let any member delete instead.
+  def receipt_destroy?
+    return member? unless record.instance_of?(Reimbursement::Expense)
+
+    user_made_expense? || manager?
+  end
 
   private
 
