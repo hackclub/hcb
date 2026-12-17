@@ -3,7 +3,7 @@
 require "net/http"
 
 class StaticPagesController < ApplicationController
-  skip_after_action :verify_authorized # do not force pundit
+  skip_verify_authorized
   skip_before_action :signed_in_user, only: [:index, :mobile, :branding, :roles, :security]
   skip_before_action :redirect_to_onboarding, only: [:mobile, :branding, :roles, :security]
 
@@ -19,25 +19,34 @@ class StaticPagesController < ApplicationController
 
     @service = StaticPageService::Index.new(current_user:)
 
-    @events = @service.events
+    # Load once and split in Ruby; the view previously re-queried (and
+    # re-preloaded) the relation for each of any?/size/not_hidden/hidden.
+    @events = @service.events.to_a
+    @visible_events, @hidden_events = @events.partition { |event| event.hidden_at.nil? }
 
     featured_event_ids = %w[org_MpJurQ org_Y0zun7 org_Y1ZuDz org_DyuReR org_Jounxy org_0zuXDP org_1Zu4Jr org_5Gu7Lo org_E1uGdn org_G3uq7b]
 
-    @featured_events = featured_event_ids.map do |id|
-      Event.find_by_public_id(id)
-    end.select do |event|
-      event&.is_public? && event.is_indexable?
-    end.sample(3)
+    if current_user.is_teenager? # Only rendered for teenagers (see _explore partial)
+      @featured_events = Event.where_public_id(featured_event_ids)
+                              .where(is_public: true, is_indexable: true)
+                              .preload(:event_tags, *StaticPageService::Index::EVENT_CARD_PRELOADS)
+                              .to_a
+                              .sample(3)
+    else
+      @featured_events = []
+    end
+
+    @active_card_counts = @service.active_card_counts(@events)
 
     @organizer_positions = @service.organizer_positions.not_hidden
     @invites = @service.invites
     @invite_requests = @service.invite_requests
     @applications = @service.applications
 
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
-      @activities = PublicActivity::Activity.all.order(created_at: :desc).page(params[:page]).per(25)
+    if viewing_all_activities?
+      @activities = PublicActivity::Activity.all.order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
-      @activities = PublicActivity::Activity.for_user(current_user).order(created_at: :desc).page(params[:page]).per(25)
+      @activities = PublicActivity::Activity.for_user(current_user).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     end
 
     @show_event_reorder_tip = current_user.organizer_positions.where.not(sort_index: nil).none?
@@ -50,6 +59,9 @@ class StaticPagesController < ApplicationController
       redirect_to(root_path, flash: { error: "You are not authorized to visit this page." })
       return
     end
+
+    # With the admin redesign, these tools live on the admin homepage.
+    return redirect_to(home_admin_index_path) if Admin::SidebarLayout.enabled_for?(current_user)
 
     @transaction_volume = CanonicalTransaction.included_in_stats.sum("abs(amount_cents)")
   end
@@ -65,12 +77,6 @@ class StaticPagesController < ApplicationController
   end
 
   def branding
-    @logos = [
-      { name: "Original Light", criteria: "For white or light colored backgrounds.", background: "smoke" },
-      { name: "Original Dark", criteria: "For black or dark colored backgrounds.", background: "black" },
-      { name: "Outlined Black", criteria: "For white or light colored backgrounds.", background: "snow" },
-      { name: "Outlined White", criteria: "For black or dark colored backgrounds.", background: "black" }
-    ]
     @icons = [
       { name: "Icon Original", criteria: "The original HCB logo.", background: "smoke" },
       { name: "Icon Dark", criteria: "HCB logo in dark mode.", background: "black" }

@@ -28,6 +28,8 @@ class Metric
     class TotalSpent < Metric
       include Subject
 
+      # Metric::Hcb::SpendingByUser ranks users by this same total in SQL, so
+      # change both together.
       def calculate
         card = RawStripeTransaction.joins("JOIN stripe_cardholders on raw_stripe_transactions.stripe_transaction->>'cardholder' = stripe_cardholders.stripe_id").where("EXTRACT(YEAR FROM date_posted) = ?", Metric.year).where(stripe_cardholders: { user_id: user.id }).sum(:amount_cents)
         ach = AchTransfer.where(creator_id: user.id, rejected_at: nil).where("EXTRACT(YEAR FROM created_at) = ?", Metric.year).sum(:amount)

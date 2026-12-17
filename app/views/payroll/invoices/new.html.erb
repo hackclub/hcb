@@ -21,7 +21,28 @@
           <%= form.label :name, "Description" %>
           <span class="muted block">What is this invoice for?</span>
         </div>
-        <%= form.text_field :name, placeholder: "e.g. Engineering hours (Jun 1–15)", required: true %>
+        <%= form.text_field :name, placeholder: "e.g. Engineering hours", required: true %>
+      </div>
+
+      <div class="menu__divider my-0"></div>
+
+      <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+        <div>
+          <%= form.label :start_date, "Period" %>
+          <span class="muted block">When was this work done?</span>
+        </div>
+        <div
+          data-controller="date-range-picker"
+          data-date-range-picker-mode-value="popover"
+          data-date-range-picker-required-value="true"
+          data-date-range-picker-initial-start-value="<%= @invoice.start_date&.iso8601 %>"
+          data-date-range-picker-initial-end-value="<%= @invoice.end_date&.iso8601 %>"
+          data-date-range-picker-min-value="<%= @position.start_date&.iso8601 %>"
+          data-date-range-picker-max-value="<%= @position.end_date&.iso8601 %>"
+          data-date-range-picker-name-start-value="<%= form.field_name(:start_date) %>"
+          data-date-range-picker-name-end-value="<%= form.field_name(:end_date) %>"
+          data-date-range-picker-id-start-value="<%= form.field_id(:start_date) %>"
+          data-date-range-picker-id-end-value="<%= form.field_id(:end_date) %>"></div>
       </div>
 
       <div class="menu__divider my-0"></div>
@@ -55,7 +76,7 @@
 
       <div class="menu__divider my-0"></div>
 
-      <%= render "events/transfers/attach_receipt", form:, required: true,
+      <%= render "events/transfers/attach_receipt", form:, event: @position.event, required: true,
             label: "Invoice or timesheet", hint: "Attach an invoice, timesheet, or other supporting document" %>
     </div>
 
