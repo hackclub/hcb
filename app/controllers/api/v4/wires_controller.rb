@@ -8,12 +8,12 @@ module Api
       before_action :set_api_event, only: [:index, :create]
 
       def index
-        authorize @event, :transfers_in_v4?
-        @wires = paginate_cursor(@event.wires.order(created_at: :desc).to_a, &:public_id)
+        authorize! @event, to: :transfers_in_v4?
+        @wires = paginate_cursor(@event.wires.includes(:event, user: { profile_picture_attachment: :blob }).order(created_at: :desc).to_a, &:public_id)
       end
 
       def show
-        @wire = authorize Wire.find_by_public_id!(params[:id])
+        @wire = authorize! Wire.find_by_public_id!(params[:id])
 
         render :show, status: :ok
       end
@@ -21,7 +21,7 @@ module Api
       def create
         @wire = @event.wires.build(wire_params.except(:file).merge(user: current_user))
 
-        authorize @wire
+        authorize! @wire
 
         if @wire.usd_amount_cents > SudoModeHandler::THRESHOLD_CENTS
           return render json: {

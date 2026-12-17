@@ -1,28 +1,12 @@
 # frozen_string_literal: true
 
 class BankAccountPolicy < ApplicationPolicy
-  def index?
-    user.auditor?
-  end
+  secret :plaid_access_token
 
-  def new?
-    user.admin?
-  end
-
-  def update?
-    user.admin?
-  end
-
-  def create?
-    user.admin?
-  end
-
-  def show?
-    user.auditor?
-  end
-
-  def reauthenticate?
-    user.admin?
-  end
+  def index? = staff?(:read)
+  def show? = staff?(:read)
+  def create? = staff?(:write)
+  def update? = staff?(:write)
+  def reauthenticate? = staff?(:write)
 
 end

@@ -1,3 +1,5 @@
+<%# locals: (payments:, show_stats:, footer: nil) %>
+
 <% if show_stats %>
   <div class="statset mt3 mb3">
     <div class="stat stat--small">
@@ -27,6 +29,7 @@
 
 <% if payments.blank? %>
   <%= blankslate "No payments found!" %>
+  <%= footer %>
 <% else %>
   <article class="table-container">
     <table>
@@ -53,7 +56,7 @@
               <td><%= payment.employee.event.name %></td>
             <% end %>
             <td>
-              <%= link_to payment.title, "#", data: { behavior: "modal_trigger", modal: "employee_payment_#{payment.id}" } %>
+              <%= link_to payment.title, "#", data: { modal: "employee_payment_#{payment.id}" } %>
               <%= render "employee/payments/modal", payment: %>
             </td>
             <td>
@@ -66,5 +69,6 @@
         <% end %>
       </tbody>
     </table>
+    <%= footer %>
   </article>
 <% end %>
