@@ -15,8 +15,7 @@ class ApplicationController < ActionController::Base
   # for an ID.
   before_action :reject_unknown_format, if: -> { request.get? || request.head? }
 
-  include Pundit::Authorization
-  include AuthorizationCoexistence
+  include Authorization
   include SessionsHelper
   include ToursHelper
   include PublicActivity::StoreController
@@ -67,7 +66,7 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # Force usage of Pundit on actions
+  # Every action must check a policy or skip_verify_authorized!.
   after_action :verify_authorized, unless: -> { controller_path.starts_with?("doorkeeper/") || controller_path.starts_with?("audits1984/") }
 
   rescue_from Authz::NotAuthorized, with: :user_not_authorized

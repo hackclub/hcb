@@ -36,7 +36,7 @@
       <%= form.text_area :description, placeholder: "This was for...", class: "w-100 fit flex-grow min-h-[96px]", data: { "expense-form-target": "field", behavior: "ctrl_enter_submit" } %>
     </div>
   <% end %>
-  <% if policy(expense).approve? %>
+  <% if allowed_to?(:approve?, expense) %>
     <% if !expense.approved? && expense.report.submitted? %>
       <%= link_to reimbursement_expense_approve_path(expense_id: expense.id), class: "btn bg-success", data: { turbo: true, "turbo-method": "post" } do %>
         <%= inline_icon "thumbsup" %>
