@@ -112,6 +112,44 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
         expect(expense.ledger_item.reload.repayments.sole.repaying_ledger_item).to eq(income.ledger_item)
       end
 
+      context "from a transfer" do
+        include_context "a splittable transfer"
+
+        def choose(*items) = post :create, params: { item_id: incoming_item.hashid, other_ledger_item_ids: items.map(&:hashid) }
+
+        it "links one expense the whole transfer fits in" do
+          hotel = create(:canonical_transaction, event:, amount_cents: -100_00).ledger_item
+          incoming_item
+
+          expect { choose(hotel) }.not_to change(Disbursement, :count)
+          expect(flash[:success]).to eq("Marked as a repayment.")
+          expect(incoming_item.reload.repaying_repayment.repaid_ledger_item).to eq(hotel)
+        end
+
+        it "requests a reversal and a repayment for each of several expenses" do
+          choose(pizza, tape)
+
+          expect(flash[:success]).to eq("Requested a reversing transfer and 2 repayment transfers. HCB staff will review them together.")
+          expect(original.repayment_split_transfers.map(&:repayment_split_role)).to contain_exactly(:reversal, :repayment, :repayment)
+        end
+
+        it "requests a remainder transfer too when the expenses come to less than the transfer" do
+          choose(tape, tape)
+
+          expect(flash[:success]).to eq("Requested a reversing transfer and 1 repayment transfer. HCB staff will review them together.")
+          expect(original.repayment_split_transfers.map { |d| [d.repayment_split_role, d.amount] }).to contain_exactly([:reversal, 100_00], [:repayment, 40_00], [:remainder, 60_00])
+        end
+
+        it "refuses expenses that come to more than the transfer" do
+          other = create(:canonical_transaction, event:, amount_cents: -50_00).ledger_item
+
+          choose(pizza, other)
+
+          expect(flash[:error]).to eq("Selected expenses add up to more than the transfer. Review your selection and try again.")
+          expect(original.repayment_split_transfers).to be_empty
+        end
+      end
+
       it "shows why a match was refused" do
         other_expense = create(:canonical_transaction, event:, amount_cents: -100_00)
 

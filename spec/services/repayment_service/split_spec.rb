@@ -103,11 +103,31 @@ RSpec.describe RepaymentService::Split do
     expect { split(pizza, tape) }.to raise_error(described_class::UserError)
   end
 
-  it "needs the expenses to add up to the transfer" do
+  it "sends what the expenses don't account for again as a plain transfer" do
+    income; tape
+    balances = -> { [sender, event].map { |e| Event.find(e.id).balance_available_v2_cents } }
+    before = balances.call
+
+    reversal, repayment, remainder = split(tape)
+
+    expect(reversal).to have_attributes(amount: 100_00, repayment_split_role: :reversal)
+    expect(repayment).to have_attributes(amount: 40_00, repaid_ledger_item: tape.ledger_item, repayment_split_role: :repayment)
+    expect(remainder).to have_attributes(source_event: sender, destination_event: event, amount: 60_00, transfer_type: "transfer", name: "Remainder: Supplies", should_charge_fee: false, repayment_split_role: :remainder)
+    expect(remainder.review_group).to contain_exactly(reversal, repayment, remainder)
+    expect(balances.call).to eq(before)
+  end
+
+  it "won't split for expenses that add up to more than the transfer" do
     other = create(:canonical_transaction, event:, amount_cents: -50_00)
 
-    expect { split(pizza, other) }.to raise_error(described_class::UserError, /must add up to the transfer amount/)
+    expect { split(pizza, other) }.to raise_error(described_class::UserError, /more than the transfer/)
     expect(Disbursement.where.not(repayment_split_of_id: nil)).to be_empty
+  end
+
+  it "leaves one expense the whole transfer fits in to be linked" do
+    hotel = create(:canonical_transaction, event:, amount_cents: -100_00)
+
+    expect { split(hotel) }.to raise_error(described_class::UserError)
   end
 
   it "won't split for an expense that isn't the recipient's" do

@@ -239,6 +239,15 @@ class Disbursement < ApplicationRecord
   # Whether this transfer has been reversed and resent as repayments.
   def repayment_split? = repayment_split_transfers.not_failed.exists?
 
+  # This transfer's part in a repayment split: the reversal sends the
+  # original back, the repayments and the remainder send it again.
+  def repayment_split_role
+    return if repayment_split_of_id.nil?
+    return :repayment if transfer_type_repayment?
+
+    source_event_id == repayment_split_of.event_id ? :reversal : :remainder
+  end
+
   # The transfers reviewed with this one: the rest of a repayment split, which
   # only adds up to no change in either balance as a whole. Just this one otherwise.
   def review_group

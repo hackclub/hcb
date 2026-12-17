@@ -1,15 +1,17 @@
 # frozen_string_literal: true
 
 module RepaymentService
-  # Fixes a plain transfer that paid back several of the recipient's expenses.
-  # A repayment repays one expense, so the transfer is undone and redone: one
-  # transfer sends the money back, and a repayment transfer per expense sends
-  # it again. They're real transfers that staff review as one set (see
-  # Disbursement#review_group).
+  # Fixes a plain transfer that paid back some of the recipient's expenses,
+  # in whole or in part. A repayment repays one expense, for what it's for,
+  # so the transfer is undone and redone: one transfer sends the money back,
+  # a repayment transfer per expense sends it again, and whatever the
+  # expenses don't account for is sent again as a plain transfer. They're
+  # real transfers that staff review as one set (see Disbursement#review_group).
   class Split
     UserError = Mark::UserError
 
     NOT_SPLITTABLE = "This transaction can't be marked as a repayment."
+    OVER = "Selected expenses add up to more than the transfer. Review your selection and try again."
 
     def initialize(ledger_item:, repaid_ledger_item_hashids:, created_by:)
       @ledger_item = ledger_item
@@ -29,12 +31,16 @@ module RepaymentService
         # (see Mark) meanwhile. Sorted so overlapping splits lock in the same order.
         ids = Ledger::Item.where_hashid(@hashids).ids
         Ledger::Item.where(id: [@ledger_item.id, *ids]).order(:id).lock.load
-        raise UserError, NOT_SPLITTABLE unless @hashids.many? && Repayment.splittable?(@ledger_item, @created_by)
+        raise UserError, NOT_SPLITTABLE unless Repayment.splittable?(@ledger_item, @created_by)
 
         expenses = Repayment.picker_candidates(@ledger_item, @created_by).where(id: ids).order(:id).to_a
         unrepaid_cents = Repayment.unrepaid_cents_by_item(expenses)
         raise UserError, "One of the selected expenses changed or was repaid before you submitted. Refresh and try again." if expenses.size != @hashids.size || unrepaid_cents.value?(0)
-        raise UserError, "Selected expenses must add up to the transfer amount. Review your selection and try again." if unrepaid_cents.values.sum != transfer.amount
+
+        remainder_cents = transfer.amount - unrepaid_cents.values.sum
+        raise UserError, OVER if remainder_cents.negative?
+        # One expense with the whole transfer left to repay is linked instead (see Mark).
+        raise UserError, NOT_SPLITTABLE if expenses.one? && remainder_cents.zero?
 
         reversal = create_transfer(
           transfer,
@@ -61,7 +67,22 @@ module RepaymentService
           )
         end
 
-        [reversal, *repayments]
+        # What the expenses don't account for stays what it was: a transfer, under the original's categories.
+        remainder = if remainder_cents.positive?
+                      create_transfer(
+                        transfer,
+                        source_event_id: transfer.source_event.id,
+                        destination_event_id: transfer.destination_event.id,
+                        name: "Remainder: #{transfer.name}".truncate(60),
+                        amount_cents: remainder_cents,
+                        transfer_type: "transfer",
+                        source_transaction_category_slug: transfer.source_transaction_category&.slug,
+                        destination_transaction_category_slug: transfer.destination_transaction_category&.slug,
+                        category_assignment_strategy: "automatic"
+                      )
+                    end
+
+        [reversal, *repayments, *remainder]
       end
     rescue ActiveRecord::RecordInvalid, DisbursementService::Create::UserError
       raise UserError, "Couldn't create the repayment transfers. One of the organizations may be frozen. Try again, or contact HCB if this keeps happening."

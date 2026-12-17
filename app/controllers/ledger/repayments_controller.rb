@@ -31,9 +31,10 @@ class Ledger
       hashids = Array(params[:other_ledger_item_ids]).compact_blank.uniq.presence || [params[:other_ledger_item_id]]
 
       begin
-        if hashids.many?
+        if split?(hashids)
           transfers = RepaymentService::Split.new(ledger_item: @item, repaid_ledger_item_hashids: hashids, created_by: current_user).run
-          flash[:success] = "Requested a reversing transfer and #{transfers.size - 1} repayment transfers. HCB staff will review them together."
+          repayments = transfers.count(&:transfer_type_repayment?)
+          flash[:success] = "Requested a reversing transfer and #{repayments} repayment #{"transfer".pluralize(repayments)}. HCB staff will review them together."
         else
           RepaymentService::Mark.new(ledger_item: @item, other_ledger_item_hashid: hashids.first, created_by: current_user).run
           flash[:success] = @item.amount_cents.negative? ? "Marked as repaid." : "Marked as a repayment."
@@ -46,6 +47,14 @@ class Ledger
     end
 
     private
+
+    # Several expenses, or one with less left to repay than the transfer, take
+    # new transfers (see RepaymentService::Split). One that the transfer fits in is linked.
+    def split?(hashids)
+      return true if hashids.many?
+
+      hashids.first.present? && Repayment.splittable?(@item, current_user) && !Repayment.match_candidates(@item, current_user).where_hashid(hashids).exists?
+    end
 
     def set_item
       @item = Ledger::Item.find_by_hashid!(params[:item_id])
