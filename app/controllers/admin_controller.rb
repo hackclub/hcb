@@ -1377,10 +1377,12 @@ class AdminController < Admin::BaseController
   end
 
   def set_event
-    @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
+    ActiveRecord::Base.transaction do
+      @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
 
-    safely do
-      ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
+      # No organization picked means unmap: a nil ledger removes the primary mapping.
+      event = Event.find_by(id: params[:event_id])
+      ledger = Ledger.find_or_create_by!(primary: true, event:) if event
 
       Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
     end
@@ -1402,11 +1404,10 @@ class AdminController < Admin::BaseController
             user: current_user
           ).run
 
-          safely do
-            ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
+          event = Event.find_by(id: params[:event_id])
+          ledger = Ledger.find_or_create_by!(primary: true, event:) if event
 
-            Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
-          end
+          Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
         rescue => e
           return redirect_to ledger_admin_index_path, flash: { error: e.message }
         end
