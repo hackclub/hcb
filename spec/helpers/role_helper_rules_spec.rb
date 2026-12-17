@@ -7,6 +7,9 @@ require "rails_helper"
 RSpec.describe "Rules that replace role helpers", type: :helper do
   include AuthorizationMatrix::Helpers
 
+  # The invoice rows create a sponsor, which otherwise calls Stripe.
+  before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer) }
+
   {
     "auditor_or_reader?" => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
     "admin_or_member?"   => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
