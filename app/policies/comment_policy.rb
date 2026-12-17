@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class CommentPolicy < ApplicationPolicy
-  # Signed out, Pundit's Scope raised; this shows nothing instead.
+  # Signed-out visitors see no comments.
   relation_scope do |relation|
     if staff?(:read)
       relation.all

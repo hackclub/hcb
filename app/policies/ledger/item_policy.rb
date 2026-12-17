@@ -12,6 +12,10 @@ class Ledger::ItemPolicy < ApplicationPolicy
   def pin? = member?
   alias_rule :unpin?, :rename?, :invoice_as_personal_transaction?, :dispute?, to: :pin?
 
+  # The remove button on an item's tags. Admins get it on an item with no
+  # org too.
+  def remove_tag? = staff?(:write) || toggle_tag?
+
   # Members link money in on their own ledger. A manager of another
   # organization can link a transfer it sent, from here or from their own
   # side. Repayment.match_candidates decides which transactions each sees.
@@ -21,7 +25,8 @@ class Ledger::ItemPolicy < ApplicationPolicy
   end
 
   # A ledger item has one primary ledger (an org's or a card grant's), so a
-  # tag applies within that one org. Callers pass the tag to the facade.
+  # tag applies within that one org. Asked as a rule, there's no tag; callers
+  # that have one call toggle_tag?(tag) on the policy.
   def toggle_tag?(tag = nil)
     return false if tag_event.nil?
     return false unless member?(tag_event)
