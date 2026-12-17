@@ -91,6 +91,12 @@ textarea {
   & svg {
     @extend .muted;
   }
+
+  // The expense form wraps a read-only field in a tooltip <div>
+  & > .tooltipped {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 // The date range picker in forms: one field holding both dates
