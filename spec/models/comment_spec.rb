@@ -70,4 +70,21 @@ RSpec.describe Comment, type: :model, versioning: true do
       end
     end
   end
+
+  describe "#reactions_by_emoji" do
+    it "groups preloaded reactions the same way as the query" do
+      users = create_list(:user, 3)
+      Comment::Reaction.create!(comment:, reactor: users[0], emoji: "👍", created_at: 3.minutes.ago)
+      Comment::Reaction.create!(comment:, reactor: users[1], emoji: "🎉", created_at: 2.minutes.ago)
+      Comment::Reaction.create!(comment:, reactor: users[2], emoji: "👍", created_at: 5.minutes.ago)
+      Comment::Reaction.create!(comment:, reactor: users[1], emoji: "👍", created_at: 1.minute.ago).destroy!
+
+      queried = Comment.find(comment.id).reactions_by_emoji
+      preloaded = Comment.includes(reactions: :reactor).find(comment.id).reactions_by_emoji
+
+      expect(preloaded.transform_values { |reactions| reactions.map(&:id) }).to eq(queried.transform_values { |reactions| reactions.map(&:id) })
+      expect(preloaded.keys).to eq(["👍", "🎉"])
+      expect(preloaded["👍"].map(&:reactor)).to eq([users[2], users[0]])
+    end
+  end
 end
