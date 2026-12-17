@@ -23,7 +23,8 @@ module ReceiptService
 
     # The system prompt for reading a receipt's text. Don't change it (or MODEL, or how .features asks) beyond
     # adding a feature to read: this is the baseline the squished matcher (Match) is measured against, and a new
-    # line here can shift how the other features are read.
+    # line here can shift how the other features are read. Coolhand tracks each change as a new version of the
+    # prompt, so baseline results are compared within a version.
     PROMPT = [
       "You are a helpful assistant that extracts important features from receipts. You must extract the following features in JSON format:",
       FEATURES.map { |name, guidance| guidance ? "#{name} // #{guidance}" : name.to_s }.join("\n"),
