@@ -17,7 +17,7 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       it "does not authorize a reader of the item's primary ledger event" do
         organizer_position = create(:organizer_position, event:, role: :reader)
 
-        expect(described_class.new(organizer_position.user, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: organizer_position.user).apply(:upload?)).to be_falsey
       end
 
       it "does not authorize an unrelated user" do
@@ -27,11 +27,11 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       it "does not authorize a member of another event" do
         organizer_position = create(:organizer_position, event: create(:event))
 
-        expect(described_class.new(organizer_position.user, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: organizer_position.user).apply(:upload?)).to be_falsey
       end
 
       it "does not authorize a signed out user" do
-        expect(described_class.new(nil, ledger_item).upload?).to be_falsey
+        expect(described_class.new(ledger_item, user: nil).apply(:upload?)).to be_falsey
       end
 
       it "authorizes a member of a card grant's event for an item on the grant's ledger" do
@@ -40,7 +40,7 @@ RSpec.describe ReceiptablePolicy, type: :policy do
         create(:ledger_mapping, :on_primary, ledger: card_grant.ledger, ledger_item: grant_item)
         organizer_position = create(:organizer_position, event: card_grant.event)
 
-        expect(described_class.new(organizer_position.user, grant_item).upload?).to be(true)
+        expect(described_class.new(grant_item, user: organizer_position.user).apply(:upload?)).to be(true)
       end
 
       it "does not raise for an unmapped item with no primary ledger" do
@@ -79,7 +79,7 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       it "does not authorize a reader of the event the HCB code is on" do
         organizer_position = create(:organizer_position, event:, role: :reader)
 
-        expect(described_class.new(organizer_position.user, charge).upload?).to be_falsey
+        expect(described_class.new(charge, user: organizer_position.user).apply(:upload?)).to be_falsey
       end
 
       it "does not authorize an unrelated user" do
@@ -89,11 +89,11 @@ RSpec.describe ReceiptablePolicy, type: :policy do
       it "does not authorize a member of another event" do
         organizer_position = create(:organizer_position, event: create(:event))
 
-        expect(described_class.new(organizer_position.user, charge).upload?).to be_falsey
+        expect(described_class.new(charge, user: organizer_position.user).apply(:upload?)).to be_falsey
       end
 
       it "does not authorize a signed out user" do
-        expect(described_class.new(nil, charge).upload?).to be_falsey
+        expect(described_class.new(charge, user: nil).apply(:upload?)).to be_falsey
       end
     end
 
