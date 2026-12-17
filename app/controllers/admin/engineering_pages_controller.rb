@@ -4,7 +4,7 @@ module Admin
   # Break-glass: lets an admin open a PagerDuty incident against the engineering
   # on-call escalation policy when something urgent is wrong with HCB.
   class EngineeringPagesController < ApplicationController
-    skip_after_action :verify_authorized # do not force pundit
+    skip_verify_authorized
 
     # ApplicationController's bare `protect_from_forgery` resolves to
     # :null_session, which doesn't sign the request out here (Current.session is
