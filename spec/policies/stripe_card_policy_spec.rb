@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::StripeCardPolicy, type: :policy do
+RSpec.describe StripeCardPolicy, type: :policy do
   def allowed?(user, rule, card) = Authz.for(user).allowed_to?(rule, card)
 
   let(:event) { create(:event) }

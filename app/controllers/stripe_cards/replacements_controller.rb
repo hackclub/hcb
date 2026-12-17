@@ -96,7 +96,7 @@ module StripeCards
 
     def set_flow
       unless StripeCard::ReplacementFlow.supported?(params[:flow])
-        skip_authorization
+        skip_verify_authorized!
         raise ActionController::BadRequest, "Unsupported replacement flow"
       end
 
@@ -113,7 +113,7 @@ module StripeCards
 
     def set_reason
       unless ::StripeCardService::Replace::REASONS.include?(params[:reason])
-        skip_authorization
+        skip_verify_authorized!
         raise ActionController::BadRequest, "Unsupported replacement reason"
       end
 
