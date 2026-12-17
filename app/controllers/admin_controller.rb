@@ -1380,9 +1380,7 @@ class AdminController < Admin::BaseController
     @canonical_transaction = ::CanonicalTransactionService::SetEvent.new(canonical_transaction_id: params[:id], event_id: params[:event_id], user: current_user).run
 
     safely do
-      ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
-
-      Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
+      Ledger::Mapping.map_primary!(ledger: primary_ledger_for_event_id(params[:event_id]), ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
     end
 
     redirect_after_mapping(@canonical_transaction)
@@ -1403,9 +1401,7 @@ class AdminController < Admin::BaseController
           ).run
 
           safely do
-            ledger = Ledger.find_or_create_by!(primary: true, event_id: params[:event_id])
-
-            Ledger::Mapping.map_primary!(ledger:, ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
+            Ledger::Mapping.map_primary!(ledger: primary_ledger_for_event_id(params[:event_id]), ledger_item: @canonical_transaction.ledger_item, mapped_by: current_user)
           end
         rescue => e
           return redirect_to ledger_admin_index_path, flash: { error: e.message }
@@ -1790,6 +1786,16 @@ class AdminController < Admin::BaseController
   end
 
   private
+
+  # The primary ledger an admin's pick maps a transaction onto, or nil when no
+  # organization was picked, which unmaps the transaction (as
+  # CanonicalTransactionService::SetEvent does for its event mapping).
+  def primary_ledger_for_event_id(event_id)
+    event = Event.find_by(id: event_id)
+    return if event.nil?
+
+    Ledger.find_or_create_by!(primary: true, event:)
+  end
 
   # In the redesign a transaction is mapped from a popover over the ledger (or
   # whichever list opened it), so go back to that list, ready for the next
