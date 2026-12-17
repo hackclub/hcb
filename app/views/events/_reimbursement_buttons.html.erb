@@ -11,7 +11,7 @@
       class: "tooltipped tooltipped--s", "aria-label": "Public form" %>
 <% end %>
 <% if organizer_signed_in?(as: :member) %>
-  <% if policy(@event.reimbursement_reports.build).bulk_create? %>
+  <% if allowed_to?(:bulk_create?, @event.reimbursement_reports.build) %>
     <%= link_to event_reimbursement_reports_bulk_upload_path(@event), class: "btn btn--primary whitespace-nowrap" do %>
       <%= inline_icon "share" %> Upload a CSV
     <% end %>

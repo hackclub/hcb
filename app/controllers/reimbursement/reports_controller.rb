@@ -52,11 +52,11 @@ module Reimbursement
     end
 
     def bulk_upload_form
-      authorize @event.reimbursement_reports.build, :bulk_create?
+      authorize! @event.reimbursement_reports.build, to: :bulk_create?
     end
 
     def bulk_upload
-      authorize @event.reimbursement_reports.build, :bulk_create?
+      authorize! @event.reimbursement_reports.build, to: :bulk_create?
 
       unless params[:csv_file].present?
         flash.now[:error] = "Please select a CSV file to upload"
@@ -80,7 +80,7 @@ module Reimbursement
     end
 
     def bulk_upload_template
-      authorize @event.reimbursement_reports.build, :bulk_create?
+      authorize! @event.reimbursement_reports.build, to: :bulk_create?
 
       csv_content = CSV.generate do |csv|
         csv << Reimbursement::ReportService::BulkCreate::ALL_HEADERS
