@@ -22,8 +22,11 @@ class Contract
         return
       elsif @contract.voided?
         # An old link to a reissued contract leads to its replacement, but only for the same person (a cosigner can change on reissue)
-        replacement = @contract.contractable.contracts.where(aasm_state: [:sent, :signed]).first&.party(@party.role)
-        return redirect_to contract_party_path(replacement) if replacement && (replacement.hcb? || replacement.email == @party.email)
+        reissued = @contract.latest_reissued_contract
+        replacement = reissued.party(@party.role) if reissued&.sent? || reissued&.signed?
+        if replacement && (replacement.hcb? || replacement.email&.casecmp?(@party.email))
+          return redirect_to contract_party_path(replacement)
+        end
 
         @contracts = signed_in? ? current_user.contracts.sent.select { |contract| contract.party(:signee).present? } : []
         render "contract/parties/voided"
