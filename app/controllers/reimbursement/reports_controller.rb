@@ -215,7 +215,7 @@ module Reimbursement
     # organization a report can be started for, besides yourself.
     def teammate_search
       event = Event.friendly.find(params[:event_id])
-      authorize event, :reimbursements?
+      authorize! event, to: :reimbursements?
 
       q = params[:q].to_s.strip.presence
       users = event.users.excluding(current_user).reorder(:full_name, :id)
