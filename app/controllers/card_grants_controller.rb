@@ -224,7 +224,7 @@ class CardGrantsController < ApplicationController
 
     authorize! @card_grant
 
-    if @card_grant.pre_authorization&.unauthorized? && !organizer_signed_in?
+    if @card_grant.pre_authorization&.unauthorized? && !allowed_to?(:view_private_details?, @event)
       return redirect_to card_grant_pre_authorizations_path(@card_grant)
     end
 
