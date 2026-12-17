@@ -75,7 +75,10 @@ class ApiToken < ApplicationRecord
   def abbreviated = "#{token[..7]}...#{token[-3..]}"
 
   # Tokens for the MCP server (/mcp). They only work there, not on the v4 API.
-  def mcp? = McpController::SCOPES.any? { |scope| scopes.include?(scope) }
+  def mcp? = scopes.include?(McpController::SCOPE)
+
+  # Tokens for the Admin MCP server (/admin/mcp). Isolated from /mcp and /api/v4.
+  def admin_mcp? = (scopes.to_a & AdminMcpController::SCOPES).any?
 
   def geocode_result
     return nil unless ip_address.present?

@@ -10,8 +10,6 @@ class McpController < ActionController::API
   include PublicActivity::StoreController
 
   SCOPE = "mcp"
-  BLAZER_SCOPE = "mcp:blazer"
-  SCOPES = [SCOPE, BLAZER_SCOPE].freeze
 
   attr_reader :current_user, :current_token
 
@@ -42,7 +40,7 @@ class McpController < ActionController::API
   # Whether `token` may act through the MCP server. McpReceiptsController
   # checks the same for the token an upload URL was made for.
   def self.usable_token?(token)
-    token.present? && token.accessible? && token.scopes.include?(SCOPE) && !token.user.locked?
+    token.present? && token.accessible? && token.mcp? && !token.admin_mcp? && !token.user.locked?
   end
 
   private

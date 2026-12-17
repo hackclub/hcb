@@ -78,9 +78,9 @@ Doorkeeper.configure do
   #   * `scopes` - the requested scopes (see Doorkeeper::OAuth::Scopes)
   #   * `resource_owner` - authorized resource owner instance (if present)
   #
-  # custom_access_token_expires_in do |context|
-  #   context.client.additional_settings.implicit_oauth_expiration
-  # end
+  custom_access_token_expires_in do |context|
+    AdminMcpService::OauthApplication::TOKEN_TTL if (context.scopes.to_a & AdminMcpController::SCOPES).any?
+  end
 
   # Reuse access token for the same resource owner within an application (disabled by default).
   #
@@ -174,7 +174,12 @@ Doorkeeper.configure do
   # `grant_type` - the grant type of the request (see Doorkeeper::OAuth)
   # `scopes` - the requested scopes (see Doorkeeper::OAuth::Scopes)
 
-  use_refresh_token
+  # Admin MCP grants expire after TOKEN_TTL (8h) and do not mint refresh tokens,
+  # so admins re-authenticate through HCB's live session rather than holding
+  # indefinitely rotating database-access tokens.
+  use_refresh_token do |context|
+    (context.scopes.to_a & AdminMcpController::SCOPES).empty?
+  end
 
   enable_application_owner confirmation: true
 
@@ -191,8 +196,9 @@ Doorkeeper.configure do
   # https://doorkeeper.gitbook.io/guides/ruby-on-rails/scopes
   #
   # default_scopes  :public
-  # :mcp and :"mcp:blazer" are for the MCP server (McpController) only; the v4 API refuses tokens with them.
-  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp, :"mcp:blazer"
+  # :mcp is for the user MCP server (McpController) and :"admin_mcp:read" is for
+  # the Admin MCP server (AdminMcpController). The v4 API refuses both.
+  optional_scopes :read, :write, :"admin:read", :"admin:write", :"admin:comments:read", :"admin:comments:write", :mcp, :"admin_mcp:read"
 
   # Allows to restrict only certain scopes for grant_type.
   # By default, all the scopes will be available for all the grant types.
@@ -310,10 +316,11 @@ Doorkeeper.configure do
   #
   grant_flows %w[authorization_code client_credentials device_code]
 
-  # The shared MCP application has no secret and only signs in through the
-  # consent screen, so it can't use the device or client credentials flows.
+  # The shared MCP applications have no secret and only sign in through the
+  # consent screen, so they can't use the device or client credentials flows.
   allow_grant_flow_for_client do |grant_flow, client|
-    client.uid != McpService::OauthApplication::UID || grant_flow.to_s == "authorization_code"
+    mcp_uids = [McpService::OauthApplication::UID, AdminMcpService::OauthApplication::UID]
+    !mcp_uids.include?(client.uid) || grant_flow.to_s == "authorization_code"
   end
 
   # Allows to customize OAuth grant flows that +each+ application support.
@@ -354,9 +361,13 @@ Doorkeeper.configure do
   #
   # Be default all Resource Owners are authorized to any Client (application).
   #
-  # Block locked users from authorizing OAuth applications
+  # Block locked users from authorizing OAuth applications, and restrict
+  # the Admin MCP application to active auditors/admins.
   authorize_resource_owner_for_client do |client, resource_owner|
-    !resource_owner.locked?
+    next false if resource_owner.locked?
+    next resource_owner.auditor?(override_pretend: true) if client.uid == AdminMcpService::OauthApplication::UID
+
+    true
   end
 
   # Allows additional data fields to be sent while granting access to an application,
@@ -435,19 +446,29 @@ Doorkeeper.configure do
       next if refresh_token.blank?
 
       token = ApiToken.by_refresh_token(refresh_token)
-      if token&.user&.locked? ||
-         (token&.scopes&.include?(McpController::BLAZER_SCOPE) && !token.user&.auditor?(override_pretend: true))
+      if token&.user&.locked? || token&.admin_mcp?
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
     when "authorization_code"
-      # Every MCP client shares one public application (McpService::OauthApplication),
-      # so each code must be bound with PKCE to the client that asked for it.
+      # Every MCP client shares a public application, so each code must be bound
+      # with PKCE. Admin MCP grants also re-check client binding and auditor status.
       grant = Doorkeeper::AccessGrant.by_token(controller.params[:code].to_s)
-      if grant && (grant.scopes.to_a & McpController::SCOPES).any? && grant.code_challenge.blank?
+      next unless grant
+
+      grant_scopes = grant.scopes.to_a
+      is_admin_mcp = (grant_scopes & AdminMcpController::SCOPES).any?
+      is_user_mcp = grant_scopes.include?(McpController::SCOPE)
+
+      if (is_user_mcp || is_admin_mcp) && grant.code_challenge.blank?
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
-      if grant&.scopes&.include?(McpController::BLAZER_SCOPE) && !User.find_by(id: grant.resource_owner_id)&.auditor?(override_pretend: true)
-        raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+
+      if is_admin_mcp
+        owner = User.find_by(id: grant.resource_owner_id)
+        unless grant.application&.uid == AdminMcpService::OauthApplication::UID &&
+               owner.present? && !owner.locked? && owner.auditor?(override_pretend: true)
+          raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
+        end
       end
     end
   end
@@ -519,44 +540,32 @@ Doorkeeper.configure do
   # realm "Doorkeeper"
 end
 
-# The shared MCP application takes any well-formed callback instead of a
-# registered list, so MCP clients never need registering (see McpService::OauthApplication).
+# The shared MCP applications validate callbacks via their respective policies
+# (see McpService::OauthApplication and AdminMcpService::OauthApplication), and
+# admin_mcp:* scopes are strictly confined to hcb-admin-mcp for auditors/admins.
 Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
   private
 
   def validate_redirect_uri
-    return super unless client&.uid == McpService::OauthApplication::UID
-
-    McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
+    case client&.uid
+    when McpService::OauthApplication::UID
+      McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
+    when AdminMcpService::OauthApplication::UID
+      AdminMcpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
+    else
+      super
+    end
   end
 
-  # Only hcb-mcp may receive mcp:blazer, and only when an auditor/admin opts in on the consent screen.
   def validate_scopes
-    return super unless scopes.include?(McpController::BLAZER_SCOPE)
-    return false unless client&.uid == McpService::OauthApplication::UID && resource_owner&.auditor?(override_pretend: true)
+    requested = scopes.to_a
+    if client&.uid == AdminMcpService::OauthApplication::UID || (requested & AdminMcpController::SCOPES).any?
+      return false unless client&.uid == AdminMcpService::OauthApplication::UID
+      return false unless resource_owner&.auditor?(override_pretend: true)
 
-    scopes.all? { |s| McpController::SCOPES.include?(s) }
+      return requested.any? && requested.all? { |s| AdminMcpController::SCOPES.include?(s) }
+    end
+
+    super
   end
 end)
-
-# Strip mcp:blazer from incoming params so it can only be granted via the opt-in
-# checkbox on the consent screen (never pre-selected via a crafted authorize URL).
-mcp_blazer_consent_scope = Module.new do
-  private
-
-  def pre_auth_params
-    p = super
-    if p[:client_id] == McpService::OauthApplication::UID
-      scopes = Doorkeeper::OAuth::Scopes.from_string(p[:scope].to_s).to_a - [McpController::BLAZER_SCOPE]
-      if action_name == "create" && params[:include_blazer] == "1" && current_resource_owner&.auditor?(override_pretend: true)
-        scopes << McpController::BLAZER_SCOPE
-      end
-      p[:scope] = scopes.join(" ")
-    end
-    p
-  end
-end
-
-Rails.application.config.to_prepare do
-  Doorkeeper::AuthorizationsController.prepend(mcp_blazer_consent_scope)
-end

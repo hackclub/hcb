@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_143000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -138,6 +138,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.datetime "created_at", null: false
     t.date "start"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "admin_mcp_audit_logs", force: :cascade do |t|
+    t.bigint "api_token_id"
+    t.jsonb "arguments", default: {}, null: false
+    t.integer "byte_size"
+    t.datetime "created_at", null: false
+    t.integer "duration_ms"
+    t.text "error_message"
+    t.integer "row_count"
+    t.text "statement"
+    t.string "status", null: false
+    t.string "tool_name", null: false
+    t.bigint "user_id", null: false
+    t.index ["api_token_id"], name: "index_admin_mcp_audit_logs_on_api_token_id"
+    t.index ["created_at"], name: "index_admin_mcp_audit_logs_on_created_at"
+    t.index ["tool_name", "created_at"], name: "index_admin_mcp_audit_logs_on_tool_name_and_created_at"
+    t.index ["user_id", "created_at"], name: "index_admin_mcp_audit_logs_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_admin_mcp_audit_logs_on_user_id"
   end
 
   create_table "ahoy_events", force: :cascade do |t|
@@ -3210,6 +3229,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   add_foreign_key "admin_ledger_audit_tasks", "hcb_codes"
   add_foreign_key "admin_ledger_audit_tasks", "ledger_items"
   add_foreign_key "admin_ledger_audit_tasks", "users", column: "reviewer_id"
+  add_foreign_key "admin_mcp_audit_logs", "api_tokens"
+  add_foreign_key "admin_mcp_audit_logs", "users"
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"

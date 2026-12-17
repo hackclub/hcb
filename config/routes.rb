@@ -19,6 +19,12 @@ Rails.application.routes.draw do
   get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"
   get ".well-known/oauth-authorization-server", to: "mcp_oauth#authorization_server"
 
+  # Admin Model Context Protocol server: see AdminMcpService::Server and AdminMcpOauthController.
+  match "admin/mcp", to: "admin_mcp#handle", via: [:get, :post, :delete], as: :admin_mcp
+  post "admin/mcp/oauth/register", to: "admin_mcp_oauth#register", as: :admin_mcp_oauth_register
+  get ".well-known/oauth-protected-resource/admin/mcp", to: "admin_mcp_oauth#protected_resource", as: :admin_mcp_protected_resource_metadata
+  get ".well-known/oauth-authorization-server/admin/mcp", to: "admin_mcp_oauth#authorization_server", as: :admin_mcp_authorization_server_metadata
+
   constraints AdminConstraint do
     mount Sidekiq::Web => "/sidekiq"
     mount MaintenanceTasks::Engine, at: "/maintenance_tasks"

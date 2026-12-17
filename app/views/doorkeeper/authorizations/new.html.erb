@@ -9,7 +9,36 @@
 %>
 <% @hide_footer = true %>
 
-<% if @pre_auth.client.uid == McpService::OauthApplication::UID %>
+<% if @pre_auth.client.uid == AdminMcpService::OauthApplication::UID %>
+  <% redirect_uri = URI.parse(@pre_auth.redirect_uri) %>
+  <% destination = if AdminMcpService::OauthApplication.loopback?(redirect_uri)
+                     "an app on this computer"
+                   elsif redirect_uri.scheme == "https"
+                     redirect_uri.host
+                   else
+                     "the app that opens #{redirect_uri.scheme}:// links"
+                   end %>
+
+  <h2 class="border-none center regular mt5 mb2">Connect an AI app to HCB Admin MCP?</h2>
+
+  <section class="mb-2 p-3">
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+      <p class="mt0">
+        This grants <strong>read-only SQL access</strong> to HCB's admin database (scope: <code><%= @pre_auth.scope %></code>).
+        Every tool call and query is logged under your account. Access expires after 8 hours with no automatic refresh.
+      </p>
+    </div>
+
+    <div class="flex items-start">
+      <span class="muted mr2"><%= inline_icon "important" %></span>
+      <p class="mt0">
+        You'll be sent back to <strong><%= destination %></strong>.
+        Only connect if you started this there and trust it with admin database access.
+      </p>
+    </div>
+  </section>
+<% elsif @pre_auth.client.uid == McpService::OauthApplication::UID %>
   <%# Every MCP client shares this application and any app can sign in through it, so say where the user is being sent back to %>
   <% redirect_uri = URI.parse(@pre_auth.redirect_uri) %>
   <% destination = if McpService::OauthApplication.loopback?(redirect_uri)
@@ -35,13 +64,6 @@
         Only connect if you started this there and trust it.
       </p>
     </div>
-
-    <% if current_user.auditor?(override_pretend: true) %>
-      <label class="flex items-start gap-2 mt2">
-        <%= check_box_tag :include_blazer, "1", false, form: "mcp-connect-form", class: "mt1" %>
-        <span>Also allow running SQL queries through Blazer (access to all HCB data Blazer can read, logged in Blazer's audit log under your account).</span>
-      </label>
-    <% end %>
   </section>
 <% else %>
   <h2 class="border-none center regular mt5 mb2">Connect <strong><%= @pre_auth.client.name %></strong> to your HCB account?</h2>
@@ -80,7 +102,7 @@
         scope: @pre_auth.scope,
         code_challenge: @pre_auth.code_challenge,
         code_challenge_method: @pre_auth.code_challenge_method,
-      }, form: { id: "mcp-connect-form", data: { turbo: false } } %>
+      }, form: { data: { turbo: false } } %>
 </div>
 
 <div class="center mt2">
