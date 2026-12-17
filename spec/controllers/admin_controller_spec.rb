@@ -666,6 +666,18 @@ RSpec.describe AdminController do
       expect(response.body).to include('value="Account closed"')
     end
 
+    it "warns in the confirmation when the suggested transfer's amount is far from the refund's" do
+      wise_transfer = deposited_wise_transfer(wise_id: "987567568", usd_amount_cents: 900_00)
+      returned = wise_refund(amount_cents: 127_50, memo: "WISE INC 7568REFUND")
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :transaction, params: { id: returned.id }
+
+      expect(response.body).to include("Map as return of Wise transfer ##{wise_transfer.id}")
+      expect(response.body).to include("$127.50 isn&#39;t within 15% of the $900.00 this transfer sent")
+      expect(response.body).not_to include("Wise&#39;s ACH account")
+    end
+
     it "warns in the confirmation when the suggested transfer already has a refund mapped" do
       admin = create(:user, :make_admin)
       wise_transfer = deposited_wise_transfer(wise_id: "987567568")
@@ -815,7 +827,7 @@ RSpec.describe AdminController do
 
       option = JSON.parse(response.body).find { |o| o["value"] == failed.id.to_s }
       expect(option["return_reason"]).to eq("Account closed")
-      expect(option["duplicate_refund_warning"]).to be_nil
+      expect(option["warning"]).to be_nil
     end
 
     it "flags transfers that already have a refund mapped" do
@@ -829,7 +841,22 @@ RSpec.describe AdminController do
 
       option = JSON.parse(response.body).find { |o| o["value"] == wise_transfer.id.to_s }
       expect(option["sublabel"]).to include("refund already mapped")
-      expect(option["duplicate_refund_warning"]).to include("transaction ##{first_refund.id}")
+      expect(option["warning"]).to include("transaction ##{first_refund.id}")
+    end
+
+    it "warns about a transfer that doesn't look like the refund's instead of hiding it" do
+      far_off = deposited_wise_transfer(wise_id: "77774101", usd_amount_cents: 900_00)
+      returned = create(:canonical_transaction, amount_cents: 127_50) # not from Wise's ACH account
+      mapped_to = create(:event)
+      create(:canonical_event_mapping, canonical_transaction: returned, event: mapped_to)
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :wise_transfer_return_search, params: { canonical_transaction_id: returned.id, q: "77774101" }, format: :json
+
+      option = JSON.parse(response.body).find { |o| o["value"] == far_off.id.to_s }
+      expect(option["warning"]).to include("didn't come from Wise's ACH account")
+      expect(option["warning"]).to include("$127.50 isn't within 15% of the $900.00 this transfer sent")
+      expect(option["warning"]).to include("mapped to #{mapped_to.name}, and this will move it to #{far_off.event.name}")
     end
 
     it "searches every transfer with a mapped debit by ID, Wise ID, or recipient" do

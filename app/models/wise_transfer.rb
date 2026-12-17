@@ -115,6 +115,11 @@ class WiseTransfer < ApplicationRecord
     canonical_transaction.memo[REFUND_MEMO_WISE_ID_REGEX]
   end
 
+  # How far a refund's amount can be from a transfer's and still look like its return.
+  def self.return_amount_range(amount_cents)
+    (amount_cents * 0.85).floor..(amount_cents * 1.15).ceil
+  end
+
   after_create do
     generate_quote!
 
@@ -336,6 +341,27 @@ class WiseTransfer < ApplicationRecord
     return nil if refunds.empty?
 
     "⚠️ Wise transfer ##{id} already has a refund mapped: #{refunds.map { |ct| "#{Money.from_cents(ct.amount_cents).format} (transaction ##{ct.id})" }.join(", ")}. Mapping this one too will count the return twice."
+  end
+
+  # Signs that a transaction isn't this transfer's refund. They're shown in the
+  # mapping confirmation rather than enforced: refunds don't always look the
+  # way we expect, and the admin mapping one is the one who has checked.
+  def return_mapping_warnings(canonical_transaction)
+    # Already mapped as a Wise return, which the mapping itself refuses.
+    return [] if canonical_transaction.transaction_source_type == self.class.name
+
+    hcb_code = canonical_transaction.local_hcb_code
+    mapped_event = canonical_transaction.event
+    amount_matches = usd_amount_cents.nil? || self.class.return_amount_range(canonical_transaction.amount_cents).cover?(usd_amount_cents)
+    warnings = []
+
+    warnings << "This transaction didn't come from Wise's ACH account." unless self.class.wise_ach?(canonical_transaction)
+    warnings << "This transaction already has an HCB code (#{hcb_code.hcb_code}), which this will replace." if hcb_code && !hcb_code.unknown?
+    warnings << "This transaction is mapped to #{mapped_event.name}, and this will move it to #{event.name}." if mapped_event && mapped_event != event
+    warnings << "This transaction has already settled a pending transaction." if canonical_transaction.canonical_pending_settled_mapping.present?
+    warnings << "#{canonical_transaction.amount.format} isn't within 15% of the #{usd_amount.format} this transfer sent." unless amount_matches
+
+    warnings.map { |warning| "⚠️ #{warning}" } + [duplicate_refund_warning].compact
   end
 
   def settled_ledger_item

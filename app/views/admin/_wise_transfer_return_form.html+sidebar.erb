@@ -8,8 +8,8 @@
                              "If it paid out a reimbursement, the associated reimbursement report will also be cancelled and its payout holding returned to the organization."
                            end %>
 <% confirm = ["Map this transaction as funds returned from #{wise_transfer ? "Wise transfer ##{wise_transfer.id}" : "the selected Wise transfer"} and mark it as failed?", reimbursement_warning].compact.join(" ") %>
-<%# For the combobox path the warning is added client-side from the picked option (see wise_return_controller.js). %>
-<% confirm = [confirm, wise_transfer&.duplicate_refund_warning].compact.join("\n\n") %>
+<%# For the combobox path the warnings are added client-side from the picked option (see wise_return_controller.js). %>
+<% confirm = [confirm, *wise_transfer&.return_mapping_warnings(canonical_transaction)].join("\n\n") %>
 
 <%= form_with model: false, local: true, url: set_wise_transfer_return_path(canonical_transaction), method: :post, data: { turbo_frame: "_top" }, class: "flex flex-col gap-3 m0" do |form| %>
   <% if wise_transfer %>

@@ -134,7 +134,7 @@ class AdminController < Admin::BaseController
     if wise_id_suffix
       amount = @canonical_transaction.amount_cents
       by_wise_id = returnable_wise_transfers(amount_cents: amount).where("wise_transfers.wise_id LIKE ?", "%#{wise_id_suffix}")
-      narrowed = by_wise_id.one? ? by_wise_id : by_wise_id.where(usd_amount_cents: wise_return_amount_range(amount))
+      narrowed = by_wise_id.one? ? by_wise_id : by_wise_id.where(usd_amount_cents: WiseTransfer.return_amount_range(amount))
 
       @suggested_wise_return = narrowed.first if narrowed.one?
     end
@@ -567,15 +567,13 @@ class AdminController < Admin::BaseController
                      end
 
     render json: combobox_page(wise_transfers).map { |wise_transfer|
-      duplicate_refund_warning = wise_transfer.duplicate_refund_warning
-
       {
         value: wise_transfer.id.to_s,
         label: helpers.combobox_display(wise_transfer),
-        sublabel: [wise_transfer.combobox_sublabel, ("⚠️ refund already mapped" if duplicate_refund_warning)].compact.join(" · "),
+        sublabel: [wise_transfer.combobox_sublabel, ("⚠️ refund already mapped" if wise_transfer.refund_received?)].compact.join(" · "),
         badge: helpers.combobox_badge(wise_transfer),
         return_reason: wise_transfer.return_reason,
-        duplicate_refund_warning:
+        warning: wise_transfer.return_mapping_warnings(canonical_transaction).join("\n\n").presence
       }
     }
   end
@@ -1962,7 +1960,7 @@ class AdminController < Admin::BaseController
   def recommended_wise_returns(canonical_transaction)
     amount = canonical_transaction.amount_cents
     wise_id_suffix = WiseTransfer.refunded_wise_id_suffix(canonical_transaction)
-    by_amount = WiseTransfer.where(sent_at: 6.months.ago..).where(usd_amount_cents: wise_return_amount_range(amount))
+    by_amount = WiseTransfer.where(sent_at: 6.months.ago..).where(usd_amount_cents: WiseTransfer.return_amount_range(amount))
 
     recommended = returnable_wise_transfers(amount_cents: amount)
     if wise_id_suffix
@@ -1973,10 +1971,6 @@ class AdminController < Admin::BaseController
     else
       recommended.merge(by_amount)
     end
-  end
-
-  def wise_return_amount_range(amount_cents)
-    (amount_cents * 0.85).floor..(amount_cents * 1.15).ceil
   end
 
   # The page's HcbCodes in one query, for `admin_popover_data_for(record,
