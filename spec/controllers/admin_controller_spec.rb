@@ -106,6 +106,7 @@ RSpec.describe AdminController do
         expect(canonical_transaction.reload.event).to eq(event)
         expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
         expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
+        expect(flash[:success_link]).to eq(transaction_admin_path(canonical_transaction))
       end
 
       it "keeps a checked filter's repeated params when closing the popover" do
@@ -125,6 +126,7 @@ RSpec.describe AdminController do
         expect(canonical_transaction.reload.event).to be_nil
         expect(response).to redirect_to(ledger_with_popover)
         expect(flash[:error]).to eq("Mapping failed")
+        expect(flash[:success_link]).to be_nil
       end
 
       it "says the transaction was unmapped when no organization is picked" do
