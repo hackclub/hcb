@@ -41,16 +41,16 @@ RSpec.describe Api::V4::DisbursementsController do
         expect(response.parsed_body["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id }])
 
         disbursement = Disbursement.last
-        expect(disbursement.repaid_ledger_items).to eq([expense.ledger_item])
+        expect(disbursement.repaid_ledger_item).to eq(expense.ledger_item)
         expect(disbursement.source_transaction_category.slug).to eq("food-fun")
-        expect(expense.reload.category.slug).to eq(Repayment::CATEGORY_SLUG)
+        expect(expense.reload.category.slug).to eq("food-fun")
       end
 
       it "requires the transaction being repaid" do
         repay
 
         expect(response).to have_http_status(:bad_request)
-        expect(response.parsed_body["messages"]).to eq(["Choose the transactions you're repaying."])
+        expect(response.parsed_body["messages"]).to eq(["Choose the transaction you're repaying."])
         expect(Disbursement.count).to eq(0)
       end
 
@@ -101,7 +101,7 @@ RSpec.describe Api::V4::DisbursementsController do
         post(:create, params: { event_id: source_event.public_id, to_organization_id: public_event.public_id, name: "Repaying", amount_cents: 100_00, transfer_type: "repayment", repaid_transaction_id: public_expense.local_hcb_code.public_id }, as: :json)
 
         expect(response).to have_http_status(:created)
-        expect(Disbursement.last.repaid_ledger_items).to eq([public_expense.ledger_item])
+        expect(Disbursement.last.repaid_ledger_item).to eq(public_expense.ledger_item)
         expect(response.parsed_body["repays"]).to eq([{ "id" => nil }])
       end
 

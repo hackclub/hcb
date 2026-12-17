@@ -29,7 +29,7 @@ RSpec.describe Api::V4::RepaymentsController do
   describe "#candidates" do
     it "lists transactions of the same amount to match with" do
       income
-      create(:canonical_transaction, event:, amount_cents: 50_00)
+      create(:canonical_transaction, event:, amount_cents: 150_00)
 
       get :candidates, params: params_for(expense), as: :json
 
@@ -83,9 +83,9 @@ RSpec.describe Api::V4::RepaymentsController do
     end
 
     it "explains why a match was refused" do
-      smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
+      larger = create(:canonical_transaction, event:, amount_cents: 150_00)
 
-      post :create, params: params_for(expense, other_transaction_id: smaller.local_hcb_code.public_id), as: :json
+      post :create, params: params_for(expense, other_transaction_id: larger.local_hcb_code.public_id), as: :json
 
       expect(response).to have_http_status(:bad_request)
       expect(response.parsed_body["messages"]).to eq(["That transaction can't be matched with this one."])

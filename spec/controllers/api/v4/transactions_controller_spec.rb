@@ -202,8 +202,7 @@ RSpec.describe Api::V4::TransactionsController do
     it "hides the other side when it's in an organization the user can't see" do
       elsewhere = create(:canonical_transaction, event: create(:event, is_public: false), amount_cents: 100_00)
       # Money in on another ledger can't be marked, so skip the checks to stand in for a link the user can't see.
-      repayment = Repayment.new(repaying_ledger_item: elsewhere.ledger_item.reload)
-      repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 100_00)
+      repayment = Repayment.new(repaying_ledger_item: elsewhere.ledger_item.reload, repaid_ledger_item: expense.ledger_item.reload, amount_cents: 100_00)
       repayment.save!(validate: false)
 
       get :show, params: { id: expense.local_hcb_code.public_id }, as: :json
@@ -242,7 +241,7 @@ RSpec.describe Api::V4::TransactionsController do
       # with it, since a repayment transfer must match what it repays.
       def repayment_transfer(*traits)
         transfer = build(:disbursement, *traits, source_event: sender, event:, amount: 100_00, transfer_type: "repayment")
-        transfer.build_repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 100_00)
+        transfer.build_repayment(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 100_00)
         transfer.save!
         transfer
       end

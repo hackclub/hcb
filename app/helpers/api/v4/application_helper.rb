@@ -122,7 +122,7 @@ module Api
         disbursement = ledger_item.linked_object.disbursement if ledger_item.linked_object_type.in?(["Disbursement::Outgoing", "Disbursement::Incoming"])
         repaying_item = disbursement ? disbursement.incoming_disbursement.ledger_item : ledger_item
 
-        Array(disbursement&.repaid_ledger_items) + Array(repaying_item&.repaying_repayment&.repaid_ledger_items)
+        [disbursement&.repaid_ledger_item, repaying_item&.repaying_repayment&.repaid_ledger_item].compact
       end
 
     end

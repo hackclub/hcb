@@ -20,7 +20,7 @@ module Api
         if transfer_type == "repayment"
           authorize! @disbursement, to: :repay?
 
-          # Leaving the id out is the service's error ("Choose the transactions
+          # Leaving the id out is the service's error ("Choose the transaction
           # you're repaying"). An id that's given but isn't one of the
           # destination's unrepaid expenses gets the same error whether it's
           # made up, already repaid or from another organization, so it
@@ -40,7 +40,7 @@ module Api
           requested_by_id: current_user.id,
           fronted: Disbursement.frontable?(source_event: @source_event, destination_event: @destination_event, requested_by: current_user),
           transfer_type:,
-          repaid_ledger_item_ids: Array(repaid_ledger_item&.id),
+          repaid_ledger_item_id: repaid_ledger_item&.id,
           # Only used by payments; the service checks it against the categories organizers can pick.
           payment_category_slug: params[:payment_category_slug].presence,
           # Repayments and payments categorize both sides deliberately, so they're manual.
