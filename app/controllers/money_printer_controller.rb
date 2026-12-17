@@ -5,7 +5,7 @@ class MoneyPrinterController < ApplicationController
 
   skip_before_action :signed_in_user
   skip_before_action :redirect_to_onboarding
-  skip_after_action :verify_authorized
+  skip_verify_authorized
 
   def index
     return head :not_found unless Flipper.enabled?(FLAG, current_user)

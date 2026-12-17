@@ -2,7 +2,7 @@
 
 <% pre_authorization_tooltip = if label.presence
                                  label
-                               elsif policy(card_grant).disable_pre_authorization?
+                               elsif allowed_to?(:disable_pre_authorization?, card_grant)
                                  "Disable pre-authorizations for this grant"
                                else
                                  "You don't have permission to perform this action"
@@ -11,7 +11,7 @@
               method: :post,
               form_class: "contents",
               class: "btn btn--list-item",
-              disabled: !policy(card_grant).disable_pre_authorization?,
+              disabled: !allowed_to?(:disable_pre_authorization?, card_grant),
               data: { turbo: true, turbo_frame: "_top" } do %>
   <%= inline_icon "pre-authorization", size: 20 %>
   <div>

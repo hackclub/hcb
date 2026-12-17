@@ -5,7 +5,7 @@ class ExportsController < ApplicationController
   include SetEvent
   before_action :set_event, only: [:transactions, :reimbursements]
   skip_before_action :signed_in_user
-  skip_after_action :verify_authorized, only: :collect_email
+  skip_verify_authorized only: :collect_email
 
   def download
     @export = Export.find_signed(params[:id], purpose: :download) || not_found
@@ -17,7 +17,7 @@ class ExportsController < ApplicationController
   end
 
   def transactions
-    authorize @event, :show?
+    authorize! @event, to: :show?
 
     should_queue = @event.canonical_transactions.size > 300
 
@@ -117,7 +117,7 @@ class ExportsController < ApplicationController
   end
 
   def reimbursements
-    authorize @event, :reimbursements?
+    authorize! @event, to: :reimbursements?
 
     respond_to do |format|
       format.csv do

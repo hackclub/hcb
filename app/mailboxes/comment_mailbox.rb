@@ -6,7 +6,6 @@ class CommentMailbox < ApplicationMailbox
   # mail --> Mail object, this actual email
   # inbound_email => ActionMailbox::InboundEmail record --> the active storage record
 
-  include Pundit::Authorization
   include HasAttachments
 
   before_processing :set_user
@@ -21,7 +20,7 @@ class CommentMailbox < ApplicationMailbox
     return bounce_missing_comment unless @comment && @commentable && ensure_permissions?
 
     comment = @commentable.comments.build({
-                                            content: EmailReplyParser.parse_reply(text || body).encode("utf-8", invalid: :replace, undef: :replace),
+                                            content: reply_content,
                                             file: @attachments&.first,
                                             admin_only: @comment.admin_only,
                                             user: @user
@@ -31,6 +30,15 @@ class CommentMailbox < ApplicationMailbox
   end
 
   private
+
+  # Some clients reply with only an HTML part, so fall back to its text
+  # before giving up; EmailReplyParser can't take nil.
+  def reply_content
+    content = text || html && Loofah.html5_fragment(html).to_text || body
+    return if content.blank?
+
+    EmailReplyParser.parse_reply(content).encode("utf-8", invalid: :replace, undef: :replace)
+  end
 
   def set_comment
     comment_public_id = mail.to.first.match(/\+(.*)@/i).captures.first
@@ -48,7 +56,7 @@ class CommentMailbox < ApplicationMailbox
   def ensure_permissions?
     return false if @comment.nil?
 
-    Pundit.policy(@user, @comment).new?
+    Authz.for(@user).allowed_to?(:new?, @comment)
   end
 
   def bounce_missing_comment
