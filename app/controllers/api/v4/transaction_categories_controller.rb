@@ -6,7 +6,7 @@ module Api
     # and know which ones a payment transfer accepts.
     class TransactionCategoriesController < ApplicationController
       # The list is the same for everyone.
-      skip_after_action :verify_authorized, only: [:index]
+      skip_verify_authorized only: [:index]
 
       def index
         @categories = TransactionCategory::Definition::ALL.values

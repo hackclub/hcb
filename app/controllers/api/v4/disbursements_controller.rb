@@ -18,7 +18,7 @@ module Api
         transfer_type = params[:transfer_type].presence || "transfer"
 
         if transfer_type == "repayment"
-          authorize @disbursement, :repay?
+          authorize! @disbursement, to: :repay?
 
           # Leaving the id out is the service's error ("Choose the transactions
           # you're repaying"). An id that's given but isn't one of the
