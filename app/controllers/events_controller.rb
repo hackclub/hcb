@@ -223,7 +223,7 @@ class EventsController < ApplicationController
       subledger: @subledger
     ).run
 
-    if (@minimum_amount || @maximum_amount) && !organizer_signed_in?
+    if (@minimum_amount || @maximum_amount) && !allowed_to?(:view_verification_deposits?, @event)
       @all_transactions.reject!(&:likely_account_verification_related?)
     end
 

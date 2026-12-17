@@ -89,6 +89,9 @@ class EventPolicy < ApplicationPolicy
   def create_stripe_card? = admin_or_member? && is_not_demo_mode?
   def documentation? = auditor_or_reader? && record.plan.documentation_enabled?
   def statements? = show?
+  # Account verification deposits in the org's transaction lists and statements,
+  # and the comments and merchant details in its transaction exports.
+  alias_rule :view_verification_deposits?, :export_transaction_details?, to: :auditor_or_reader?
   def statement_of_activity? = show? && staff?(:read)
   def async_balance? = show?
   def async_sub_organization_balance? = sub_organizations?

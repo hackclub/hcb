@@ -124,6 +124,36 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "InvoicePolicy#refund?"                       => [->(_event) { admin_signed_in? }, ->(_event, user) { InvoicePolicy.new(Invoice.new, user:).apply(:refund?) }],
     "RecurringDonationPolicy#view_donor_popover?" => [->(_event) { current_user&.admin? || false }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:view_donor_popover?) }],
     "RecurringDonationPolicy#cancel_for_donor?"   => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { RecurringDonationPolicy.new(RecurringDonation.new(event:), user:).apply(:cancel_for_donor?) }],
+  ).merge(
+    "EventPolicy#view_verification_deposits?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:view_verification_deposits?) }],
+    "EventPolicy#export_transaction_details?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:export_transaction_details?) }],
+    "CanonicalTransactionPolicy#view_verification_deposits?" => [
+      ->(event) { organizer_signed_in?(event) },
+      ->(event, user) { CanonicalTransactionPolicy.new(CanonicalTransaction.new.tap { it.association(:event).target = event }, user:).apply(:view_verification_deposits?) }
+    ],
+    "CanonicalTransactionPolicy#rename_memo?"                => [
+      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :member) },
+      ->(event, user) { CanonicalTransactionPolicy.new(CanonicalTransaction.new.tap { it.association(:event).target = event }, user:).apply(:rename_memo?) }
+    ],
+    "CanonicalPendingTransactionPolicy#rename_memo?"         => [
+      ->(event) { OrganizerPosition.role_at_least?(current_user, event, :member) },
+      ->(event, user) { CanonicalPendingTransactionPolicy.new(CanonicalPendingTransaction.new.tap { it.association(:event).target = event }, user:).apply(:rename_memo?) }
+    ],
+    "Ledger::ItemPolicy#view_verification_deposits?"         => [
+      ->(event) { organizer_signed_in?(event) },
+      ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(event:, primary: true) }, user:).apply(:view_verification_deposits?) }
+    ],
+    # A card grant's ledger has no org; the grant's pages set @event to the grant's org.
+    "Ledger::ItemPolicy#view_verification_deposits? (grant)" => [
+      ->(event) { organizer_signed_in?(event) },
+      ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(card_grant: CardGrant.new(event:), primary: true) }, user:).apply(:view_verification_deposits?) }
+    ],
+    "Ledger::ItemPolicy#view_admin_only_comments?"           => [
+      ->(_event) { auditor_signed_in? },
+      ->(event, user) { Ledger::ItemPolicy.new(Ledger::Item.new.tap { it.association(:primary_ledger).target = Ledger.new(event:, primary: true) }, user:).apply(:view_admin_only_comments?) }
+    ],
+    "HcbCodePolicy#view_admin_only_comments?"                => [->(_event) { auditor_signed_in? }, ->(_event, user) { HcbCodePolicy.new(HcbCode.new, user:).apply(:view_admin_only_comments?) }],
+    "EmburseTransactionPolicy#view_receipts?"                => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EmburseTransactionPolicy.new(EmburseTransaction.new(event:), user:).apply(:view_receipts?) }],
   ).each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
