@@ -59,6 +59,7 @@ class Ledger
     has_paper_trail
 
     include Commentable
+    include Commenting
     include Receiptable
     # Card-locking scopes, columns, and the materializer. See the concern.
     include CardLocking::ChargeBehavior
@@ -92,8 +93,6 @@ class Ledger
       WiseTransfer
     ].freeze
 
-    # TODO: THIS IS SO TEMPORARY REMOVE ASAP
-    has_many :comments, -> { order(:created_at) }, as: :commentable, inverse_of: :commentable, through: :hcb_code
     has_many :ledger_item_tags, class_name: "Ledger::Item::Tag", foreign_key: :ledger_item_id, inverse_of: :ledger_item, dependent: :destroy
     has_many :tags, through: :ledger_item_tags, source: :tag
 
