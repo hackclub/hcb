@@ -44,6 +44,8 @@ module PendingTransactionEngine
             included_local_hcb_code_associations << :tags
             included_local_hcb_code_associations << { ledger_item: [:tags, { primary_ledger: [:event, { card_grant: :event }] }] }
             cpts = CanonicalPendingTransaction.includes([:raw_pending_stripe_transaction,
+                                                         :event,
+                                                         :subledger,
                                                          order_by_mapped_at ? :canonical_pending_event_mapping : nil,
                                                          { local_hcb_code: included_local_hcb_code_associations }])
                                               .unsettled
