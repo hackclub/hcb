@@ -68,7 +68,7 @@ RSpec.describe Authz::Membership do
     expect(described_class::ROLES.map { OrganizerPosition.role_at_least?(manager, nil, it) }).to all(be(false))
   end
 
-  # Pundit policies in the v4 API hand OrganizerPosition.role_at_least? this wrapper.
+  # In v4, policies hand model methods this wrapper (scoped_user).
   context "with the v4 API's ApiAdminContext as the user" do
     def context_for(user, scopes: "")
       ApiAdminContext.new(user, create(:api_token, user:, scopes:))
@@ -361,17 +361,17 @@ RSpec.describe Authz::Membership do
       end
     end
 
-    describe "through a converted policy" do
+    describe "through a policy" do
       let(:recipient) { create(:payment_recipient, event: child) }
 
-      def allowed?(rule = :show?, as: user) = Pundit.policy(as, recipient).public_send(rule)
+      def allowed?(rule = :show?, as: user, api: nil) = PaymentRecipientPolicy.new(recipient, user: as, api:).apply(rule)
 
-      it "answers the Authz policy and OrganizerPosition.role_at_least? from one entry" do
+      it "answers the policy and OrganizerPosition.role_at_least? from one entry" do
         position_for(user, child, :member)
         expect(OrganizerPosition.role_at_least?(user, child, :member)).to be(true)
 
         expect(organizer_position_queries { expect(allowed?).to be(true) }).to eq(0)
-        expect(organizer_position_queries { expect(Authz::PaymentRecipientPolicy.new(recipient, user:).apply(:destroy?)).to be(true) }).to eq(0)
+        expect(organizer_position_queries { expect(PaymentRecipientPolicy.new(recipient, user:).apply(:destroy?)).to be(true) }).to eq(0)
       end
 
       it "follows a position through being added, lowered and removed" do
@@ -400,12 +400,12 @@ RSpec.describe Authz::Membership do
 
       it "gives a v4 admin token its shortcut only with admin:write, whichever token asked first" do
         admin = create(:user, :make_admin)
-        with_scope = ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: "admin:write"))
-        without_scope = ApiAdminContext.new(admin, create(:api_token, user: admin, scopes: "admin:read"))
+        with_scope = Authz::ApiAccess.new(token: create(:api_token, user: admin, scopes: "admin:write"), resource: nil)
+        without_scope = Authz::ApiAccess.new(token: create(:api_token, user: admin, scopes: "admin:read"), resource: nil)
 
-        expect(allowed?(as: without_scope)).to be(false)
-        expect(allowed?(as: with_scope)).to be(true)
-        expect(allowed?(as: without_scope)).to be(false)
+        expect(allowed?(as: admin, api: without_scope)).to be(false)
+        expect(allowed?(as: admin, api: with_scope)).to be(true)
+        expect(allowed?(as: admin, api: without_scope)).to be(false)
       end
     end
 

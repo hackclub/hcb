@@ -1,3 +1,12 @@
 # frozen_string_literal: true
 
-RecurringDonationPolicy = Authz::PunditFacade.for(Authz::RecurringDonationPolicy)
+class RecurringDonationPolicy < ApplicationPolicy
+  def create? = record.event.donation_page_available? && !record.event.demo_mode?
+
+  def show? = true
+  alias_rule :pay?, :finished?, to: :show?
+
+  def update? = !record.canceled?
+  alias_rule :cancel?, to: :update?
+
+end

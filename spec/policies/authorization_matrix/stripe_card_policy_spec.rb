@@ -2,8 +2,7 @@
 
 require "rails_helper"
 
-# Who can see and control a card. Pins the rules themselves, so they stay
-# pinned once PunditLegacy::StripeCardPolicy and its equivalence spec are gone.
+# Who can see and control a card.
 RSpec.describe StripeCardPolicy, type: :policy do
   staff_and_org = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   org = %i[reader member manager parent_reader parent_member parent_manager]
@@ -197,21 +196,21 @@ RSpec.describe StripeCardPolicy, type: :policy do
     end
 
     it "is still visible to auditors, and to nobody outside staff" do
-      expect(described_class.new(create(:user, :make_auditor), orphan).show?).to be(true)
-      expect(described_class.new(create(:user), orphan).show?).to be(false)
-      expect(described_class.new(nil, orphan).show?).to be(false)
+      expect(described_class.new(orphan, user: create(:user, :make_auditor)).apply(:show?)).to be(true)
+      expect(described_class.new(orphan, user: create(:user)).apply(:show?)).to be(false)
+      expect(described_class.new(orphan, user: nil).apply(:show?)).to be(false)
     end
 
     it "can't be frozen, canceled or renamed by its cardholder" do
-      policy = described_class.new(orphan.user, orphan)
+      policy = described_class.new(orphan, user: orphan.user)
 
-      expect([policy.freeze?, policy.defrost?, policy.cancel?, policy.update?]).to all(be(false))
+      expect([policy.apply(:freeze?), policy.apply(:defrost?), policy.apply(:cancel?), policy.apply(:update?)]).to all(be(false))
     end
 
     # As with Pundit, an admin can still control the card.
     %i[freeze? defrost? cancel? update? edit?].each do |rule|
       it "still lets an admin #{rule.to_s.delete_suffix("?")} it" do
-        expect(described_class.new(create(:user, :make_admin), orphan).public_send(rule)).to be(true)
+        expect(described_class.new(orphan, user: create(:user, :make_admin)).apply(rule)).to be(true)
       end
     end
   end

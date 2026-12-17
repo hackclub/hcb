@@ -161,6 +161,17 @@ RSpec.describe "MCP server", type: :request do
       expect(result["isError"]).to be(true)
       expect(result.dig("content", 0, "text")).to include("permission")
     end
+
+    # MCP tokens never carry the admin scopes, so an admin is a regular user here.
+    it "refuses an admin organizations they aren't in" do
+      admin = create(:user, :make_admin)
+      token = create(:api_token, user: admin, scopes: "mcp")
+
+      result = call_tool("list_transactions", { organization_id: create(:event).public_id }, token:)
+
+      expect(result["isError"]).to be(true)
+      expect(result.dig("content", 0, "text")).to include("permission")
+    end
   end
 
   describe "get_transaction" do
