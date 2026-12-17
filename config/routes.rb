@@ -13,6 +13,7 @@ Rails.application.routes.draw do
   # These sit above the events routes, which would otherwise take /mcp as a slug.
   match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
   post "mcp/receipts", to: "mcp_receipts#create", as: :mcp_receipts, format: false
+  put "mcp/receipts/staged", to: "mcp_receipts#stage", as: :mcp_staged_receipt, format: false
   post "mcp/oauth/register", to: "mcp_oauth#register", as: :mcp_oauth_register
   get ".well-known/oauth-protected-resource/mcp", to: "mcp_oauth#protected_resource", as: :mcp_protected_resource_metadata
   get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"

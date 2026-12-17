@@ -15,32 +15,66 @@ module McpService
       Tools::UploadReceiptFromUrl,
     ].freeze
 
+    TOOLS_WITH_FILE_UPLOAD = [
+      Tools::ListOrganizations,
+      Tools::ListTransactions,
+      Tools::ListFilterValues,
+      Tools::GetTransaction,
+      Tools::ListMissingReceipts,
+      Tools::UploadReceiptFile,
+      Tools::UploadReceiptFromUrl,
+    ].freeze
+
     INSTRUCTIONS = <<~TEXT.squish
       HCB is Hack Club's fiscal sponsorship platform. These tools read an organization's transactions
       and upload receipts for them. Start with list_organizations to find an organization's ID.
       To filter transactions by person, tag, category or merchant, get the values from list_filter_values.
       Amounts are in cents; negative amounts are money leaving the organization.
       Transaction IDs look like txn_... and organization IDs like org_...
-      To upload a receipt, get a URL from upload_receipt and POST the file to it as multipart/form-data
-      in a field named "file". If you can't send files but have a link that downloads the receipt without
-      signing in, give the link to upload_receipt_from_url instead; HCB downloads it.
+      To upload a receipt, use upload_receipt (following its input schema and description). If you only
+      have a link that downloads the receipt without signing in, give the link to upload_receipt_from_url
+      instead; HCB downloads it.
     TEXT
 
     module_function
 
     def build(user:, token:)
-      MCP::Server.new(
+      capabilities = MCP::Server::Capabilities.new
+      capabilities.support_tools
+      capabilities.support_extensions(FileUpload::EXTENSION_ID => { upload: {} })
+
+      parameter_filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+      server = MCP::Server.new(
         name: "hcb",
         title: "HCB",
         version: "1.0.0",
         website_url: Rails.application.routes.url_helpers.root_url,
         instructions: INSTRUCTIONS,
         tools: TOOLS,
+        capabilities:,
+        request_state_security: FileUpload.request_state_security,
+        input_required_legacy_shim: false,
         server_context: { hcb: Context.new(user:, token:) },
         configuration: MCP::Configuration.new(
-          exception_reporter: ->(exception, context) { Rails.error.report(exception, context: { mcp: context }) }
+          exception_reporter: ->(exception, context) { Rails.error.report(exception, context: { mcp: parameter_filter.filter(context) }) }
         )
       )
+
+      server.tools_list_handler do |params, server_context:|
+        use_file_tool?(params, server_context) ? TOOLS_WITH_FILE_UPLOAD : TOOLS
+      end
+
+      server
+    end
+
+    def use_file_tool?(params, server_context)
+      return true if FileUpload.extension_enabled?(server_context)
+      return false unless params.is_a?(Hash) && FileUpload.read_key(params, :name) == Tools::UploadReceipt.name_value
+      return true unless FileUpload.read_key(params, :requestState).nil?
+
+      arguments = FileUpload.read_key(params, :arguments)
+      arguments.is_a?(Hash) && (arguments.key?(:file) || arguments.key?("file"))
     end
 
   end
