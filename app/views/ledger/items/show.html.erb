@@ -2,7 +2,7 @@
 
 <% if @item.primary_ledger&.event.present? %>
   <% @event = @item.primary_ledger.event %>
-  <%= render "events/nav" %>
+  <%= render "events/nav" unless @frame %>
 <% end %>
 
 <%= turbo_frame_tag @item.public_id, target: "_top" do %>
