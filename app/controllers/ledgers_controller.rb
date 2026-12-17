@@ -3,7 +3,7 @@
 class LedgersController < ApplicationController
   def show
     @ledger = Ledger.find_by_hashid!(params[:id])
-    authorize @ledger
+    authorize! @ledger
 
     @event = @ledger.event || @ledger.card_grant&.event
 

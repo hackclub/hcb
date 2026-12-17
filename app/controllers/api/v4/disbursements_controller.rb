@@ -12,7 +12,7 @@ module Api
         @destination_event = Event.find_by_public_id(params[:to_organization_id]) || Event.friendly.find(params[:to_organization_id])
         @disbursement = Disbursement.new(destination_event: @destination_event, source_event: @source_event)
 
-        authorize @disbursement
+        authorize! @disbursement
 
         # Plain transfers stay the default so existing clients don't change.
         transfer_type = params[:transfer_type].presence || "transfer"

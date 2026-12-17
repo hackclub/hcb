@@ -1,6 +1,6 @@
 <% title "Account settings" %>
 <% page_md %>
-<% disabled = !policy(@user).update? %>
+<% disabled = !allowed_to?(:update?, @user) %>
 
 <%= render "users/nav", selected: :settings_billing_address %>
 
