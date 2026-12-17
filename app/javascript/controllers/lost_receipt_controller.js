@@ -73,14 +73,17 @@ export default class extends Controller {
     const signature = this.signatureTarget
     const normalize = text => text.trim().replace(/\s+/g, ' ').toLowerCase()
     const typed = normalize(signature.value)
-    const name = normalize(signature.dataset.name || '')
+    const names = JSON.parse(signature.dataset.names || '[]')
+      .map(normalize)
+      .filter(Boolean)
     signature.setCustomValidity(
-      !name || typed === name
+      names.length === 0 || names.includes(typed)
         ? ''
         : 'Type your name as it appears on your HCB account.'
     )
     // Stay quiet while they're still partway through typing it.
-    this.signatureErrorTarget.hidden = !name || name.startsWith(typed)
+    this.signatureErrorTarget.hidden =
+      names.length === 0 || names.some(name => name.startsWith(typed))
     this.addButtonTarget.disabled = this.itemTargets.length >= 50
     this.removeButtonTargets.forEach(button => {
       button.disabled = this.itemTargets.length <= 1

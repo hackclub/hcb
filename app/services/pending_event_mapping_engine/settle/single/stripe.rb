@@ -13,6 +13,9 @@ module PendingEventMappingEngine
           return if raw_pending_stripe_transaction.nil?
 
           cpt = raw_pending_stripe_transaction.canonical_pending_transaction
+          # A refund or later capture arrives after the charge's first capture
+          # settled it. Leave those alone, like PendingEventMappingEngine::Settle::Stripe.
+          return if cpt.nil? || cpt.settled?
 
           CanonicalPendingTransactionService::Settle.new(
             canonical_transaction: @canonical_transaction,
