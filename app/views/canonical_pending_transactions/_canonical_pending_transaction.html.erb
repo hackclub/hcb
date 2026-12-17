@@ -123,7 +123,7 @@
         <% end %>
       <% end %>
       <% if pt.local_hcb_code %>
-        <%= list_badge_for allowed_to?(:view_admin_only_comments?, pt.local_hcb_code) ? pt.local_hcb_code.comments.size : pt.local_hcb_code.not_admin_only_comments_count, "comment", "post", optional: true %>
+        <%= list_badge_for allowed_to?(:view_admin_only_comments?, pt.local_hcb_code) ? pt.local_hcb_code.comments_count : pt.local_hcb_code.not_admin_only_comments_count, "comment", "post", optional: true %>
         <%# The item's cached count: it covers a reimbursement's expense receipts and leaves out a lost receipt statement. %>
         <%= list_badge_for ledger_item&.receipt_count || 0, "receipt", "payment-docs", optional: ledger_item.nil? || ledger_item.receipt_optional?, required: ledger_item.present? && ledger_item.missing_receipt? %>
       <% end %>
@@ -132,10 +132,6 @@
   <td class="nowrap text-right transaction__amount">
     <%= render_money pt.amount %>
   </td>
-  <% if @show_running_balance %>
-    <td></td>
-  <% end %>
-
   <% if local_assigns[:show_author_column] %>
     <% cache "pt_#{pt.hcb_code}_author", expires_in: 5.minutes, race_condition_ttl: 1.minute do %>
       <% author = pt.local_hcb_code.author %>

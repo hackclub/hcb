@@ -46,9 +46,9 @@ module SearchService
           end
         end
         if @query["subtype"]
-          return transactions.search_memo(@query["query"]).select(&types["transaction"]["subtypes"][@query["subtype"]]).first(50)
+          return transactions.search_memo(@query["query"]).preload(:event).select(&types["transaction"]["subtypes"][@query["subtype"]]).first(50)
         else
-          return transactions.search_memo(@query["query"]).first(50)
+          return transactions.search_memo(@query["query"]).preload(:event).first(50)
         end
       end
 
