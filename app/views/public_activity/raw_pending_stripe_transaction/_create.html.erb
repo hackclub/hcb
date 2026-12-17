@@ -6,24 +6,25 @@
 <% event = ledger_item&.primary_ledger&.event || ledger_item&.primary_ledger&.card_grant&.event %>
 
 <% if ledger_item %>
+  <% card = card_charge&.stripe_card || activity.trackable.stripe_card %>
   <% if card_charge&.stripe_refund? %>
-    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card: activity.trackable.stripe_card, url: ledger_item_path(ledger_item) } do %>
+    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card:, url: ledger_item_path(ledger_item) } do %>
       was refunded <%= render_money card_charge.refunded_amount_cents %> from <i><%= ledger_item.memo %></i> for <%= link_to event&.name, event %>
     <% end %>
   <% elsif ledger_item.declined? %>
-    <%= render layout: "/public_activity/common", locals: { possessive: true, current_user:, activity:, card: activity.trackable.stripe_card, url: ledger_item_path(ledger_item) } do %>
+    <%= render layout: "/public_activity/common", locals: { possessive: true, current_user:, activity:, card:, url: ledger_item_path(ledger_item) } do %>
       <%= link_to event&.name, event %> card was declined for <%= render_money activity.trackable.amount_cents.abs %> at <i><%= ledger_item.memo %></i>
     <% end %>
   <% elsif card_charge&.stripe_cash_withdrawal? %>
-    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card: activity.trackable.stripe_card, url: ledger_item_path(ledger_item) } do %>
+    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card:, url: ledger_item_path(ledger_item) } do %>
       withdrew <%= render_money card_charge.stripe_atm_fee ? ledger_item.amount_cents.abs - card_charge.stripe_atm_fee : ledger_item.amount_cents.abs %> from <i><%= humanized_merchant_name(card_charge.stripe_merchant_data) %></i> for <%= link_to event&.name, event %>
     <% end %>
   <% elsif event.present? %>
-    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card: activity.trackable.stripe_card, url: ledger_item_path(ledger_item) } do %>
+    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card:, url: ledger_item_path(ledger_item) } do %>
       spent <%= render_money ledger_item.amount_cents.abs %> on <%= link_to ledger_item.memo, ledger_item_path(ledger_item) %> for <%= link_to event.name, event %>
     <% end %>
   <% else %>
-    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card: activity.trackable.stripe_card, url: ledger_item_path(ledger_item) } do %>
+    <%= render layout: "/public_activity/common", locals: { activity:, current_user:, card:, url: ledger_item_path(ledger_item) } do %>
       spent <%= render_money ledger_item.amount_cents.abs %> on <%= link_to ledger_item.memo, ledger_item_path(ledger_item) %>
     <% end %>
   <% end %>
