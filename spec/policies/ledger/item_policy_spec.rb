@@ -81,8 +81,7 @@ RSpec.describe Ledger::ItemPolicy, type: :policy do
     end
   end
 
-  # Built in memory, like spec/authz/equivalence/ledger/item_policy_spec.rb:
-  # these pin cardholder? on its own, for when the Pundit copy is gone.
+  # Built in memory, to pin cardholder? on its own.
   describe "#show? for a card charge, by cardholder" do
     let(:cardholder) { create(:user) }
 

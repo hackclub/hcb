@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "events/nav", selected: :sub_organizations %>
 
-<% if organizer_signed_in? %>
+<% if allowed_to?(:view_scoped_tags?, @event) %>
   <%= turbo_stream_from @event, :scoped_tags %>
 <% end %>
 
@@ -80,7 +80,7 @@
       </article>
     </div>
 
-    <% unless organizer_signed_in? %>
+    <% unless allowed_to?(:view_private_sub_organizations?, @event) %>
       <p class="muted mt-2">Only transparent sub-organizations are listed.</p>
     <% end %>
   <% elsif @search %>
@@ -100,7 +100,7 @@
 
   <% if @sub_organizations.any? %>
     <ul id="sub_organizations" class="grid grid--medium-narrow text-left w-100 mt0">
-      <%= render partial: "events/event_card", collection: @sub_organizations, as: :event, locals: { show_scoped_tags: true } %>
+      <%= render partial: "events/event_card", collection: @sub_organizations, as: :event, locals: { show_scoped_tags: true, active_card_counts: @active_card_counts } %>
     </ul>
     <%= paginate @sub_organizations %>
   <% elsif @hidden_sub_organizations.none? %>
@@ -111,7 +111,7 @@
     <details id="hidden_sub_organizations" class="w-full text-left">
       <summary><h4 class="inline-block pb-0 border-none muted">Hidden sub-organizations</h4></summary>
       <ul class="grid grid--medium-narrow text-left mt0">
-        <%= render partial: "events/event_card", collection: @hidden_sub_organizations, as: :event, locals: { show_scoped_tags: true } %>
+        <%= render partial: "events/event_card", collection: @hidden_sub_organizations, as: :event, locals: { show_scoped_tags: true, active_card_counts: @active_card_counts } %>
       </ul>
     </details>
   <% end %>

@@ -1,4 +1,4 @@
-<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true, running_balances: nil, lazy_tag_menu: false) %>
+<%# locals: (item:, show_author: true, receipt_upload_button: false, show_event_name: false, receipt_drop: true, running_balances: nil, lazy_tag_menu: true) %>
 
 <% date = time_tag(item.datetime, item.datetime.strftime("%b %e, %Y")) %>
 
@@ -10,7 +10,7 @@
   ReceiptsController#create authorizes the upload with. A picker whose rows are
   there to be chosen, not worked on, passes `receipt_drop: false`.
 %>
-<% can_upload_receipt = current_user.present? && item.accepts_receipts? && item.hcb_code.present? && Authz.for(current_user).allowed_to?(:upload?, item, with: ReceiptablePolicy) %>
+<% can_upload_receipt = (receipt_drop || receipt_upload_button) && current_user.present? && item.accepts_receipts? && item.hcb_code.present? && Authz.for(current_user).allowed_to?(:upload?, item, with: ReceiptablePolicy) %>
 <% drop_target = receipt_drop && can_upload_receipt %>
 
 <tr
@@ -68,7 +68,7 @@
   </td>
   <td class="nowrap">
     <span class="flex items-center justify-end">
-      <% if !organizer_signed_in? && item.likely_account_verification_related? %>
+      <% if item.likely_account_verification_related? && !allowed_to?(:view_verification_deposits?, item) %>
         <%= redacted_amount %>
       <% else %>
         <%= item.amount.format %>
