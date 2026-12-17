@@ -15,8 +15,8 @@ module Reimbursement
       end
     end
 
-    def move_expense_event_options
-      @move_expense_event_options ||= current_user.events.not_hidden.filter_demo_mode(false).pluck(:name, :id)
+    def move_expense_event_choices
+      @move_expense_event_choices ||= event_combobox_choices(current_user.events.not_hidden.filter_demo_mode(false).reorder(:name).select(:id, :name))
     end
     # rubocop:enable Rails/HelperInstanceVariable
 
