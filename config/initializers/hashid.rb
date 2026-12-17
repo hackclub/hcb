@@ -26,7 +26,7 @@ module HashidQueryable
   # counts themselves.
   #
   # The relation is NOT scoped to an owner. Scope it (`event.payees
-  # .where_hashid(...)`) or `policy_scope` it before exposing the records.
+  # .where_hashid(...)`) or `authorized_scope` it before exposing the records.
   #
   # Input is assumed to be user-supplied: anything that isn't a hashid this
   # model can decode is dropped, so a wholly invalid list matches nothing rather

@@ -5,8 +5,14 @@
 <%= csrf_meta_tags %>
 <%# csp_meta_tag reads Rails' CSP config, which is unset since secure_headers owns ours, so it renders nothing %>
 <%= tag.meta name: "csp-nonce", content: content_security_policy_script_nonce %>
-<meta name="theme-color" content="<%= @is_dark && !force_light ? "#17171d" : "#f9fafc" %>">
+<% if content_for?(:theme_color) %>
+  <%= yield :theme_color %>
+<% else %>
+  <meta name="theme-color" content="<%= @is_dark && !force_light ? "#17171d" : "#f9fafc" %>">
+<% end %>
 <meta name="apple-itunes-app" content="app-id=6465424810">
+<%# Lets scripts gate fixes that ship with the admin redesign (see mentions.js). %>
+<%= tag.meta name: "admin-redesign", content: "true" if Admin::SidebarLayout.enabled_for?(current_user) %>
 
 <%# Marketing pages force light, so skip the system-theme script that would flip them to dark. %>
 <%= javascript_include_tag "dark", 'data-turbo-track': "reload" unless force_light || bare %>

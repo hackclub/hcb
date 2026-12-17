@@ -1,6 +1,6 @@
 /* eslint react/prop-types:0 */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   KBarProvider,
   KBarPortal,
@@ -22,6 +22,7 @@ export default function CommandBar({
   admin_override_pretend = false,
   adminUrls = {},
   has_followed_events = false,
+  admin_redesign = false,
 }) {
   return (
     <div style={{ position: 'relative', zIndex: '100000000' }}>
@@ -31,7 +32,9 @@ export default function CommandBar({
             a => a.id !== 'my-feed' || has_followed_events
           ),
           ...(admin || admin_override_pretend
-            ? adminActions(adminUrls, !admin && admin_override_pretend)
+            ? adminActions(adminUrls, !admin && admin_override_pretend).filter(
+                a => a.id !== 'admin-home' || admin_redesign
+              )
             : []),
         ]}
         options={{
@@ -46,6 +49,7 @@ export default function CommandBar({
         }}
       >
         <ButtonTrigger />
+        <OrganizationActions />
         <KBarPortal>
           {/* Over modals, and looks after its own focus (app/javascript/modal.js) */}
           <KBarPositioner
@@ -116,6 +120,37 @@ function EmptyState() {
   )
 }
 
+// Lives outside KBarPortal, which unmounts its children whenever the bar
+// closes, so the organizations are fetched once, the first time it opens,
+// rather than every time it opens.
+function OrganizationActions() {
+  const [actions, setActions] = useState([])
+  const requested = useRef(false)
+  const { showing } = useKBar(state => ({
+    showing: state.visualState !== 'hidden',
+  }))
+
+  useRegisterActions(actions, [actions])
+
+  useEffect(() => {
+    if (!showing || requested.current) return
+    requested.current = true
+
+    fetch('/events.json')
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        return response.json()
+      })
+      .then(data => setActions(generateEventActions(data)))
+      .catch(error => {
+        console.error('Error:', error)
+        requested.current = false // Try again the next time it opens
+      })
+  }, [showing])
+
+  return null
+}
+
 function SearchAndResults() {
   const [actions, setActions] = useState([])
   const { search, searching, searched, searchedFor, currentRootActionId } =
@@ -135,21 +170,6 @@ function SearchAndResults() {
     })
 
   useRegisterActions(actions, [actions])
-
-  useEffect(() => {
-    async function fetchOrganizations() {
-      try {
-        const response = await fetch('/events.json')
-        if (response.ok) {
-          const data = await response.json()
-          setActions([...actions, ...generateEventActions(data)])
-        }
-      } catch (error) {
-        console.error('Error:', error)
-      }
-    }
-    fetchOrganizations()
-  }, [])
 
   useEffect(() => {
     if (search != null) {

@@ -36,7 +36,7 @@ module Api
 
         @ach_transfer = @event.ach_transfers.build(ach_transfer_params.except(:file).merge(creator: current_user))
 
-        authorize @ach_transfer
+        authorize! @ach_transfer
 
         if @ach_transfer.amount > SudoModeHandler::THRESHOLD_CENTS
           # Don't let API submit ACH transfers above sudo mode threshold

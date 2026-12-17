@@ -8,12 +8,12 @@ module Api
       before_action :set_api_event, only: [:index, :create]
 
       def index
-        authorize @event, :transfers_in_v4?
+        authorize! @event, to: :transfers_in_v4?
         @checks = @event.increase_checks.includes(user: { profile_picture_attachment: :blob }).order(created_at: :desc)
       end
 
       def show
-        @check = authorize IncreaseCheck.find_by_public_id!(params[:id]), :show_in_v4?
+        @check = authorize! IncreaseCheck.find_by_public_id!(params[:id]), to: :show_in_v4?
       end
 
       require_oauth2_scope "transactions:read", :show
@@ -41,7 +41,7 @@ module Api
           )
         )
 
-        authorize @check
+        authorize! @check
 
         if @check.amount > SudoModeHandler::THRESHOLD_CENTS
           return render json: {
