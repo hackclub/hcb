@@ -1,54 +1,19 @@
 # frozen_string_literal: true
 
 class OrganizerPositionInvitePolicy < ApplicationPolicy
-  def index?
-    user&.auditor? || record.event&.users&.include?(user)
-  end
-
-  def new?
-    admin_or_manager?
-  end
-
-  def create?
-    admin_or_manager?
-  end
-
-  def show?
-    user&.auditor? || record.user == user
-  end
-
-  def accept?
-    record.user == user
-  end
-
-  def reject?
-    record.user == user
-  end
-
-  def cancel?
-    admin_or_manager?
-  end
-
-  def destroy?
-    cancel?
-  end
-
-  def resend?
-    admin_or_manager?
-  end
-
-  def change_position_role?
-    admin_or_manager? && !record.signee?
-  end
-
-  def send_contract?
-    user&.admin?
-  end
+  def index? = staff?(:read) || record.event&.users&.include?(user) || false
+  def create? = admin_or_manager?
+  def show? = staff?(:read) || record.user == user
+  def accept? = record.user == user
+  def reject? = record.user == user
+  def cancel? = admin_or_manager?
+  def destroy? = cancel?
+  def resend? = admin_or_manager?
+  def change_position_role? = admin_or_manager? && !record.signee?
+  def send_contract? = staff?(:write)
 
   private
 
-  def admin_or_manager?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :manager)
-  end
+  def admin_or_manager? = staff?(:write) || manager?
 
 end

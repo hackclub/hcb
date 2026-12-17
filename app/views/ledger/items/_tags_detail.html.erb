@@ -15,7 +15,7 @@
   a card grant's item gets no "Create tag" link in its menu (see
   ledger/items/_tag_menu_content) and, without tags to toggle, no menu at all.
 %>
-<% can_toggle = event.present? && policy(item).toggle_tag? && (event.tags.any? || @event.present?) %>
+<% can_toggle = event.present? && allowed_to?(:toggle_tag?, item) && (event.tags.any? || @event.present?) %>
 <% if event.present? && (item.tags.any? || can_toggle) %>
   <% row = capture do %>
     <div>

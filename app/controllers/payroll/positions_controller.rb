@@ -6,15 +6,16 @@ module Payroll
 
     CONTRACT_RELEVANT_ATTRIBUTES = %w[title rate_cents rate_unit start_date end_date description combine_contract_attachment].freeze
 
+    skip_before_action :signed_in_user, only: :onboarding
     before_action :set_event, only: [:new, :create]
     before_action :set_position, only: [:show, :edit, :update, :contract, :terminate]
 
     def show
-      authorize @position
+      authorize! @position
       @frame = params[:frame].present?
-      invoice_policy = policy(@position.invoices.build)
-      @can_review = invoice_policy.approve?
-      @can_upload_invoice = invoice_policy.on_behalf?
+      invoice = @position.invoices.build
+      @can_review = allowed_to?(:approve?, invoice)
+      @can_upload_invoice = allowed_to?(:on_behalf?, invoice)
       @invoices = @position.invoices.includes(:reviewed_by, payment: { current_attempt: { payout: :ledger_item } }).order(created_at: :desc)
       @payments = @position.payee.payments.order(created_at: :desc)
 
@@ -25,20 +26,32 @@ module Payroll
 
     def onboarding
       @position = Payroll::Position.find_by_hashid!(params[:id])
-      authorize @position
+
+      # The onboarding emails add the invited address as `email`, so pass it
+      # on to fill in the sign-in form.
+      unless signed_in?
+        skip_verify_authorized!
+        return redirect_to auth_users_path(return_to: request.original_url, require_reload: true, email: params[:email])
+      end
+
+      authorize! @position
 
       @contractor_party = @position.contract&.party(:contractor)
       @contractor_party.sync_with_docuseal
+    rescue Authz::NotAuthorized
+      @invited_email = User.new(email: @position.payee.email).redacted_email
+      @return_to = root_path
+      render "users/logout", layout: "login", status: :forbidden
     end
 
     def new
-      authorize @event, policy_class: Payroll::PositionPolicy
+      authorize! @event, with: Payroll::PositionPolicy
       @payee = @event.payees.not_archived.find_by_hashid(params[:payee_id]) if params[:payee_id].present?
       render layout: "transfer"
     end
 
     def create
-      authorize @event, policy_class: Payroll::PositionPolicy
+      authorize! @event, with: Payroll::PositionPolicy
 
       @payee = @event.payees.not_archived.find_by_hashid(position_params[:payee_id])
       @position = Payroll::Position.new(
@@ -78,7 +91,7 @@ module Payroll
     # GET, so this action stays safe (idempotent, no external calls). Sending
     # happens from #create/#update instead.
     def contract
-      authorize @position
+      authorize! @position
       @contract = @position.contracts.not_voided.order(created_at: :desc).first
 
       if @contract.nil?
@@ -92,13 +105,13 @@ module Payroll
     end
 
     def edit
-      authorize @position
+      authorize! @position
       @payee = @position.payee
       render layout: "transfer"
     end
 
     def update
-      authorize @position
+      authorize! @position
 
       @position.assign_attributes({
         title: position_params[:title],
@@ -114,7 +127,7 @@ module Payroll
       @position.file.attach(attachment) if attachment
 
       will_void_contract = contract_terms_changed?(attachment_changed: attachment.present?)
-      authorize @position, :void_pending_contract? if will_void_contract
+      authorize! @position, to: :void_pending_contract? if will_void_contract
 
       if @position.save
         void_pending_contract! if will_void_contract
@@ -132,7 +145,7 @@ module Payroll
     end
 
     def terminate
-      authorize @position
+      authorize! @position
 
       @position.mark_terminated!
 

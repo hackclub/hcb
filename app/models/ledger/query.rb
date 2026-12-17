@@ -94,7 +94,7 @@ class Ledger
       # (EagerLoadPolymorphicError). It also costs one query per distinct
       # linked_object_type in the result, not one per row.
       results.order(self.class.pending_first.asc, datetime: :desc, created_at: :desc, id: :desc)
-             .preload(:author, :linked_object, :tags, :hcb_code, { primary_ledger: [:event, { card_grant: :event }] }, *preloads)
+             .preload({ author: { profile_picture_attachment: :blob } }, :linked_object, :tags, :hcb_code, { primary_ledger: [:event, { card_grant: :event }] }, *preloads)
     end
 
     # Pending items sort first regardless of datetime.

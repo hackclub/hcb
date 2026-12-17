@@ -15,7 +15,7 @@
 #  rejected_at                         :datetime
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
-#  transfer_type                       :string
+#  transfer_type                       :string           not null
 #  created_at                          :datetime         not null
 #  updated_at                          :datetime         not null
 #  destination_ledger_id               :bigint           not null
@@ -134,12 +134,10 @@ class Disbursement < ApplicationRecord
   has_many :t_transactions, class_name: "Transaction", inverse_of: :disbursement
   has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
-  has_many :repaid_ledger_items, through: :repayment
+  has_one :repaid_ledger_item, through: :repayment
 
-  # What the transfer is for. Decides how each side is categorized. Nil only
-  # on transfers made before types existed.
-  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: { allow_nil: true }
-  validates :transfer_type, presence: true, on: :create
+  # What the transfer is for. Decides how each side is categorized.
+  enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: true
 
   validates_presence_of :source_event_id,
                         :event_id,
@@ -147,7 +145,7 @@ class Disbursement < ApplicationRecord
                         :name
 
   validates :amount, numericality: { greater_than: 0 }
-  validate :repayment_allocations_match_amount, if: :transfer_type_repayment?
+  validate :repayment_matches_amount, if: :transfer_type_repayment?
   # A repayment pays back an expense, so it isn't revenue to charge a fee on.
   validates :should_charge_fee, absence: { message: "can't be charged on a repayment" }, if: :transfer_type_repayment?, on: :create
   validate :events_are_different
@@ -282,9 +280,9 @@ class Disbursement < ApplicationRecord
 
   private
 
-  def repayment_allocations_match_amount
-    unless repayment && repayment.allocations.reject(&:marked_for_destruction?).sum { |allocation| allocation.amount_cents.to_i } == amount
-      errors.add(:amount, "must match the selected transaction total. Review your selection and try again.")
+  def repayment_matches_amount
+    unless repayment && repayment.amount_cents == amount
+      errors.add(:amount, "must match the repayment amount. Review your selection and try again.")
     end
   end
 
