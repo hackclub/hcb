@@ -22,6 +22,7 @@ RSpec.describe Api::V4::DisbursementsController do
 
       expect(response).to have_http_status(:created)
       disbursement = Disbursement.last
+      expect(response.headers["Location"]).to end_with("/api/v4/transfers/#{disbursement.public_id}")
       expect(disbursement.transfer_type).to eq("transfer")
       expect(disbursement.source_transaction_category.slug).to eq("internal-transfer")
     end
@@ -42,6 +43,69 @@ RSpec.describe Api::V4::DisbursementsController do
       post(:create, params: { event_id: source_event.public_id, to_organization_id: public_event.public_id, name: "Public", amount_cents: 40_00 }, as: :json)
       expect(response).to have_http_status(:created)
       expect(Disbursement.last.canonical_pending_transactions.map(&:fronted)).to eq([false, false])
+    end
+  end
+
+  describe "#show" do
+    let(:source_event) { create(:event) }
+    let(:destination_event) { create(:event) }
+    let(:disbursement) { create(:disbursement, source_event:, event: destination_event) }
+
+    def authenticate(user, scopes: nil)
+      token = create(:api_token, user:, scopes:)
+      request.headers["Authorization"] = "Bearer #{token.token}"
+    end
+
+    it "returns the transfer to a member of the sending organization" do
+      user = create(:user)
+      create(:organizer_position, user:, event: source_event)
+      authenticate(user)
+
+      get :show, params: { id: disbursement.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => disbursement.public_id, "object" => "disbursement")
+    end
+
+    it "returns the transfer to a member of the receiving organization" do
+      user = create(:user)
+      create(:organizer_position, user:, event: destination_event)
+      authenticate(user)
+
+      get :show, params: { id: disbursement.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "doesn't return the transfer to an unrelated user" do
+      authenticate(create(:user))
+
+      get :show, params: { id: disbursement.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "returns 404 for an unknown ID" do
+      get :show, params: { id: "xfr_notreal" }, as: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "lets a restricted token through with transactions:read" do
+      authenticate(user, scopes: "restricted transactions:read")
+
+      get :show, params: { id: disbursement.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without transactions:read" do
+      authenticate(user, scopes: "restricted read")
+
+      get :show, params: { id: disbursement.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
     end
   end
 end

@@ -47,4 +47,88 @@ RSpec.describe Api::V4::WiresController do
       expect(Receipt.where(receiptable: hcb_code)).to be_empty
     end
   end
+
+  def authenticate(user, scopes: nil)
+    token = create(:api_token, user:, scopes:)
+    request.headers["Authorization"] = "Bearer #{token.token}"
+  end
+
+  describe "#index" do
+    it "lets a restricted token through with transactions:read" do
+      authenticate(user, scopes: "restricted transactions:read")
+
+      get :index, params: { event_id: event.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without transactions:read" do
+      authenticate(user, scopes: "restricted read")
+
+      get :index, params: { event_id: event.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+  end
+
+  describe "#show" do
+    let(:wire) { create(:wire, event:, user:) }
+
+    before do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+    end
+
+    it "returns the wire by public ID" do
+      get :show, params: { id: wire.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => wire.public_id, "object" => "wire")
+    end
+
+    it "returns the wire to a reader of the organization" do
+      reader = create(:user)
+      create(:organizer_position, user: reader, event:, role: :reader)
+      authenticate(reader)
+
+      get :show, params: { id: wire.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => wire.public_id)
+    end
+
+    it "doesn't return the wire to an unrelated user" do
+      authenticate(create(:user))
+
+      get :show, params: { id: wire.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+
+    it "returns 404 for an unknown ID" do
+      get :show, params: { id: "wir_notreal" }, as: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body).to include("error" => "resource_not_found")
+    end
+
+    it "lets a restricted token through with transactions:read" do
+      authenticate(user, scopes: "restricted transactions:read")
+
+      get :show, params: { id: wire.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without transactions:read" do
+      authenticate(user, scopes: "restricted read")
+
+      get :show, params: { id: wire.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+  end
 end

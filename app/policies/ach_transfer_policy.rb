@@ -7,6 +7,7 @@ class AchTransferPolicy < ApplicationPolicy
   def new? = staff?(:read) || reader?
   def create? = can_transfer? && !record.event.demo_mode
   def show? = staff?(:read)
+  def show_in_v4? = staff?(:read) || reader?
   def view_account_routing_numbers? = staff?(:write) || manager?
   def cancel? = can_transfer?
   def transfer_confirmation_letter? = can_transfer?

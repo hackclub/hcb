@@ -42,16 +42,85 @@ RSpec.describe Api::V4::ChecksController do
     end
   end
 
+  def authenticate(user, scopes: nil)
+    token = create(:api_token, user:, scopes:)
+    request.headers["Authorization"] = "Bearer #{token.token}"
+  end
+
+  describe "#index" do
+    it "lets a restricted token through with transactions:read" do
+      authenticate(user, scopes: "restricted transactions:read")
+
+      get :index, params: { event_id: event.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without transactions:read" do
+      authenticate(user, scopes: "restricted read")
+
+      get :index, params: { event_id: event.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+  end
+
   describe "#show" do
-    # Pundit answered ApplicationPolicy#show? (false) here, a 403.
-    it "refuses with 403, not a server error" do
-      check = event.increase_checks.create!(
+    let(:check) do
+      event.increase_checks.create!(
         amount: 123_45, payment_for: "Snacks", memo: "Test memo", recipient_name: "Orpheus",
         recipient_email: "orpheus@example.com", address_line1: "15 Falls Rd.", address_city: "Shelburne",
         address_state: "VT", address_zip: "05482", user:
       )
+    end
 
-      get :show, params: { id: check.public_id, format: :json }
+    it "returns the check by public ID" do
+      get :show, params: { id: check.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => check.public_id, "object" => "increase_check")
+    end
+
+    it "returns the check to a reader of the organization" do
+      reader = create(:user)
+      create(:organizer_position, user: reader, event:, role: :reader)
+      authenticate(reader)
+
+      get :show, params: { id: check.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include("id" => check.public_id)
+    end
+
+    it "doesn't return the check to an unrelated user" do
+      authenticate(create(:user))
+
+      get :show, params: { id: check.public_id }, as: :json
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to eq("error" => "not_authorized")
+    end
+
+    it "returns 404 for an unknown ID" do
+      get :show, params: { id: "ick_notreal" }, as: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body).to include("error" => "resource_not_found")
+    end
+
+    it "lets a restricted token through with transactions:read" do
+      authenticate(user, scopes: "restricted transactions:read")
+
+      get :show, params: { id: check.public_id }, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a restricted token without transactions:read" do
+      authenticate(user, scopes: "restricted read")
+
+      get :show, params: { id: check.public_id }, as: :json
 
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body).to eq("error" => "not_authorized")

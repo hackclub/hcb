@@ -7,6 +7,12 @@ module Api
 
       before_action :set_api_event, only: [:create]
 
+      def show
+        @disbursement = authorize! Disbursement.find_by_public_id!(params[:id]), to: :show_in_v4?
+      end
+
+      require_oauth2_scope "transactions:read", :show
+
       def create
         @source_event = @event
         @destination_event = Event.find_by_public_id(params[:to_organization_id]) || Event.friendly.find(params[:to_organization_id])
@@ -26,7 +32,7 @@ module Api
           category_assignment_strategy: "automatic"
         ).run
 
-        render :show, status: :created, location: api_v4_transaction_path(@disbursement)
+        render :show, status: :created, location: api_v4_disbursement_path(@disbursement.public_id)
       end
 
       require_oauth2_scope "transfers:write", :create

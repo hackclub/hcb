@@ -7,6 +7,7 @@ class IncreaseCheckPolicy < ApplicationPolicy
   def show? = false
   def new? = staff?(:read) || reader?
   def create? = can_transfer?
+  def show_in_v4? = staff?(:read) || reader?
   def approve? = staff?(:write)
   def stop? = can_transfer? && record.can_stop?
   def reject? = can_transfer?
