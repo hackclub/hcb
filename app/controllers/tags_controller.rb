@@ -6,7 +6,7 @@ class TagsController < ApplicationController
   before_action :set_event
 
   def create
-    authorize @event, policy_class: TagPolicy
+    authorize! @event, with: TagPolicy
 
     label = params[:label].strip
     tag = Tag.where(label: label, event: @event).first_or_initialize(color: params[:color], emoji: params[:emoji])
@@ -21,7 +21,7 @@ class TagsController < ApplicationController
 
     if params[:ledger_item_id].present?
       ledger_item = Ledger::Item.find_by_hashid!(params[:ledger_item_id])
-      raise Pundit::NotAuthorizedError unless policy(ledger_item).toggle_tag?(tag)
+      raise Authz::Forbidden unless policy_for(record: ledger_item).toggle_tag?(tag)
 
       suppress(ActiveRecord::RecordNotUnique) do
         ledger_item.tags << tag
@@ -32,9 +32,9 @@ class TagsController < ApplicationController
   end
 
   def update
-    tag = Tag.find(params[:id])
+    tag = Tag.find_by_hashid!(params[:id])
 
-    authorize tag
+    authorize! tag
 
     tag.update(label: params[:label].strip, color: params[:color], emoji: params[:emoji])
 
@@ -44,9 +44,9 @@ class TagsController < ApplicationController
   # Drag-and-drop on the tags settings page: move one tag to `index` and
   # renumber the event's tags around it (see tag_sort_controller.js).
   def set_index
-    tag = @event.tags.find(params[:id])
+    tag = @event.tags.find_by_hashid!(params[:id])
 
-    authorize tag, :update?
+    authorize! tag, to: :update?
 
     index = Integer(params.require(:index), exception: false)
     tags = @event.tags.to_a
@@ -63,16 +63,20 @@ class TagsController < ApplicationController
   end
 
   def destroy
-    tag = Tag.find(params[:id])
+    tag = Tag.find_by_hashid!(params[:id])
 
-    authorize tag
+    authorize! tag
 
     tag.destroy!
 
     respond_to do |format|
       format.turbo_stream do
-        streams = [turbo_stream.remove_all("[data-tag='#{tag.id}']")]
+        streams = [turbo_stream.remove_all("[data-tag='#{tag.hashid}']")]
         streams << turbo_stream.remove_all(".tags__divider") if @event.tags.none?
+        # The tags settings page also has a heading and a drag-to-reorder hint
+        # that depend on how many tags are left, so re-render that whole
+        # section. Pages without the frame (the ledger's tag menus) ignore it.
+        streams << turbo_stream.replace(:tags_settings, partial: "events/settings/tags", locals: { event: @event })
         render turbo_stream: streams
       end
       format.any { redirect_back fallback_location: @event }

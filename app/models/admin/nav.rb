@@ -275,10 +275,6 @@ module Admin
         name: "Misc",
         items: [
           make_item(
-            name: "Blazer",
-            path: blazer_path
-          ),
-          make_item(
             name: "Flipper",
             path: flipper_path
           ),
@@ -317,6 +313,10 @@ module Admin
           make_item(
             name: "Emails",
             path: emails_admin_index_path
+          ),
+          make_item(
+            name: "Receipts",
+            path: receipts_admin_index_path
           ),
           make_item(
             name: "Referral Programs",

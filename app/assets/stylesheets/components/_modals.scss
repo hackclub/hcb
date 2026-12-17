@@ -85,6 +85,16 @@
       max-width: 500px;
     }
 
+    // Admin process screens put details and actions side by side, so they
+    // get most of the window rather than the default two-thirds.
+    &.modal--popover--lg {
+      max-width: 1280px;
+
+      @media (min-width: 48em) {
+        width: 85vw;
+      }
+    }
+
     @media (min-width: 48em) {
       height: calc(100dvh - 24px);
       margin: 12px;
@@ -208,6 +218,29 @@
 
   &.bg-snow footer {
     border-top: 0.5px solid rgba(48, 48, 48, 0.125);
+  }
+}
+
+// Secondary context above a popover's title — the organization, on admin pages.
+.modal__subtitle {
+  margin: 0 0 0.125rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: map-get($palette, muted);
+
+  &:empty {
+    display: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
   }
 }
 
