@@ -255,15 +255,18 @@ RSpec.describe UsersController do
   describe "#edit_integrations" do
     render_views
 
-    it "shows the MCP server URL" do
+    it "shows the MCP server URL and links to the setup guide" do
       user = create(:user)
       create_session(user, verified: true)
 
       get(:edit_integrations, params: { id: user.id })
+      page = Nokogiri::HTML5(response.body)
+      guide_url = "https://help.hcb.hackclub.com/en/articles/19098606-how-do-i-connect-my-ai-assistant-to-hcb"
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("HCB MCP server")
-      expect(response.body).to include(mcp_url)
+      expect(page.at_css("#mcp_server_url")["value"]).to eq(mcp_url)
+      expect(page.at_css("a[href='#{guide_url}']")).to be_present
     end
 
     it "shows the API card above the MCP card, without an organization's API ID" do

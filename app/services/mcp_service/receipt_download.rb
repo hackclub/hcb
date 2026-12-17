@@ -44,7 +44,7 @@ module McpService
     # way Receipt's `file` takes it, returning what the block returns. The
     # download is deleted afterwards. Raises Tools::InvalidArgument, with a
     # message for the model, when the file can't be downloaded.
-    def open(url)
+    def open(url, name: nil)
       uri = parse(url)
       tempfile = Tempfile.new("mcp-receipt", binmode: true)
       response = with_slot { fetch(uri, tempfile) }
@@ -52,7 +52,7 @@ module McpService
       raise Tools::InvalidArgument, "The file at file_url is empty." if tempfile.size.zero?
 
       tempfile.rewind
-      name = filename(response, uri)
+      name = ActiveStorage::Filename.new(name.to_s).sanitized.presence || filename(response, uri)
       content_type = Marcel::MimeType.for(tempfile, name:, declared_type: response.content_type)
       tempfile.rewind
 

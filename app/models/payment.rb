@@ -156,7 +156,7 @@ class Payment < ApplicationRecord
   end
 
   def all_comments
-    Comment.where(commentable: [self, *attempts.filter_map { |attempt| attempt.payout&.local_hcb_code }]).order(:created_at)
+    Comment.where(commentable: [self, *attempts.filter_map { |attempt| attempt.payout&.ledger_item || attempt.payout&.local_hcb_code }]).order(:created_at)
   end
 
   def popover_path

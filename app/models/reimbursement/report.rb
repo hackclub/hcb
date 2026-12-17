@@ -495,18 +495,17 @@ module Reimbursement
           allow_unsupported_recipient: true, # already approved, so let it through
         )
 
-        transfer.local_hcb_code.comments.create!(content: "Created from reimbursement report #{Rails.application.routes.url_helpers.reimbursement_report_url(hashid)}", user: User.system_user)
-
         mark_rejected!(skip_mailer: true, track_activity: false)
 
         transfer
       end
 
       # The transfer's ledger item only exists once its pending transaction
-      # commits, so the comment linking to it and the receipts that belong on it
-      # both wait until after the transaction above.
+      # commits, so the comment linking to it, the comment left on it and the
+      # receipts that belong on it all wait until after the transaction above.
       ledger_item = wise_transfer.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
       comments.create!(content: "Converted to Wise transfer by @#{as.email} for processing: #{Rails.application.routes.url_helpers.ledger_item_url(ledger_item)}", user: User.system_user)
+      ledger_item.comments.create!(content: "Created from reimbursement report #{Rails.application.routes.url_helpers.reimbursement_report_url(hashid)}", user: User.system_user)
 
       expenses.each do |expense|
         expense.receipts.each do |receipt|

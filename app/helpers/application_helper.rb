@@ -9,6 +9,7 @@ module ApplicationHelper
   include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include CommentsHelper
   include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
