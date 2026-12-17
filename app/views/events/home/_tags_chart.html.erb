@@ -7,7 +7,7 @@
             It's quiet here...
           </h3>
           <p class="text-gray-500 my-1 max-w-sm">
-            <%= allowed_to?(:view_private_details?, @event) ? "You" : "They" %>
+            <%= allowed_to?(:view_as_team?, @event) ? "You" : "They" %>
             haven't tagged any transactions yet.
           </p>
         </div>

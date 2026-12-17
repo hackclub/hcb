@@ -1,4 +1,4 @@
-<% if allowed_to?(:view_private_details?, @event) %>
+<% if allowed_to?(:subscribe_to_updates?, @event) %>
   <%= turbo_stream_from @event, :transactions %>
   <%= turbo_stream_from @event, :tags %>
   <% turbo_refreshes_with method: :morph, scroll: :preserve %>
@@ -35,7 +35,7 @@
 <hr class="mt-0.5 mb-4 opacity-0 sm:opacity-50">
 
 <div class="flex flex-col gap-4 -mt-3">
-  <% if allowed_to?(:member_actions?, @event) %>
+  <% if allowed_to?(:view_quick_actions?, @event) %>
     <div class="flex max-w-full overflow-auto whitespace-nowrap scrollbar-hidden mt-3">
       <%= link_to event_transfers_new_path(@event), class: "list-badge quick-action ml-0", data: { modal: "send_transfer" } do %>
         <%= inline_icon "payment-transfer", size: 20 %>

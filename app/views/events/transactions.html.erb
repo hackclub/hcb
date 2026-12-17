@@ -1,4 +1,4 @@
-<% if allowed_to?(:view_private_details?, @event) %>
+<% if allowed_to?(:subscribe_to_updates?, @event) %>
   <%= turbo_stream_from @event, :transactions %>
   <%= turbo_stream_from @event, :tags %>
   <% turbo_refreshes_with method: :morph, scroll: :preserve %>
