@@ -1,9 +1,52 @@
 # frozen_string_literal: true
 
-Ledger::ItemPolicy = Authz::PunditFacade.for(Authz::Ledger::ItemPolicy) do
-  def toggle_tag?(tag = nil) = authz.toggle_tag?(tag)
+class Ledger::ItemPolicy < ApplicationPolicy
+  def show?
+    # An item on no ledger is for admins only.
+    return staff?(:write) unless record.primary_ledger
+
+    allowed_to?(:show?, record.primary_ledger) || cardholder?
+  end
+  alias_rule :hcb?, to: :show?
+
+  def pin? = member?
+  alias_rule :unpin?, :rename?, :invoice_as_personal_transaction?, :dispute?, to: :pin?
+
+  # Members link money in on their own ledger. A manager of another
+  # organization can link a transfer it sent, from here or from their own
+  # side. Repayment.match_candidates decides which transactions each sees.
+  def mark_repayment?
+    member? || (user.present? && user.manageable_events.exists? &&
+      allowed_to?(:repay?, ::Disbursement.new(destination_event: record.primary_ledger&.event)))
+  end
+
+  # A ledger item has one primary ledger (an org's or a card grant's), so a
+  # tag applies within that one org. Callers pass the tag to the facade.
+  def toggle_tag?(tag = nil)
+    return false if tag_event.nil?
+    return false unless member?(tag_event)
+
+    tag.nil? || tag_event == tag.event
+  end
 
   private
 
-  def authz = self.class.authz_class.new(record, **Authz.context_from_pundit(user))
+  def membership_event = record.primary_ledger&.event
+
+  # Admins hold every role, even on a card grant's ledger, which has no org.
+  def member?(...) = staff?(:write) || super
+
+  def tag_event = record.primary_ledger&.event || record.primary_ledger&.card_grant&.event
+
+  # A cardholder needn't hold a position in the card's org (a grantee, or
+  # someone whose card outlived their membership), but the charges on their
+  # own card are theirs to see, as HcbCodePolicy#show? lets them: they upload
+  # the receipt. The rest of the ledger stays the org's.
+  #
+  # The first clause keeps a signed-out request from matching a charge whose
+  # cardholder can't be resolved.
+  def cardholder?
+    user.present? && record.linked_object_type == "CardCharge" && record.linked_object&.stripe_cardholder&.user == user
+  end
+
 end

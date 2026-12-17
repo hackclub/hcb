@@ -8,7 +8,7 @@ class GSuite
       @g_suite = GSuite.find(params[:g_suite_id])
       @revocation = @g_suite.build_revocation(revocation_params.merge(reason: :other))
 
-      authorize @revocation
+      authorize! @revocation
 
       if @revocation.save
         flash[:success] = "Revocation was successfully created."
@@ -19,7 +19,7 @@ class GSuite
     end
 
     def destroy
-      authorize @g_suite_revocation
+      authorize! @g_suite_revocation
       @g_suite = @g_suite_revocation.g_suite
 
       if @g_suite_revocation.destroy

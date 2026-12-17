@@ -7,7 +7,7 @@ RSpec.describe Column::AccountNumberPolicy, type: :policy do
     let(:event) { create(:event) }
     let(:user) { create(:user) }
 
-    subject { described_class.new(user, event.build_column_account_number).create? }
+    subject { described_class.new(event.build_column_account_number, user: user).apply(:create?) }
 
     context "as a manager" do
       before { create(:organizer_position, user:, event:, role: :manager) }

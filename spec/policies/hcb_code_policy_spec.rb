@@ -12,19 +12,19 @@ RSpec.describe HcbCodePolicy, type: :policy do
       end
 
       it "does not treat a signed out visitor as the purchaser" do
-        expect(described_class.new(nil, hcb_code).user_made_purchase?).to be(false)
+        expect(described_class.new(hcb_code, user: nil).apply(:user_made_purchase?)).to be(false)
       end
 
       it "does not authorize a signed out visitor to attach a receipt" do
-        expect(described_class.new(nil, hcb_code).attach_receipt?).to be_falsey
+        expect(described_class.new(hcb_code, user: nil).apply(:attach_receipt?)).to be_falsey
       end
 
       it "does not authorize a signed out visitor through ReceiptablePolicy" do
-        expect(ReceiptablePolicy.new(nil, hcb_code).mark_no_or_lost?).to be_falsey
+        expect(ReceiptablePolicy.new(hcb_code, user: nil).apply(:mark_no_or_lost?)).to be_falsey
       end
 
       it "does not treat an unrelated signed in user as the purchaser" do
-        expect(described_class.new(create(:user), hcb_code).user_made_purchase?).to be(false)
+        expect(described_class.new(hcb_code, user: create(:user)).apply(:user_made_purchase?)).to be(false)
       end
     end
 
@@ -32,7 +32,7 @@ RSpec.describe HcbCodePolicy, type: :policy do
       cardholder = create(:stripe_cardholder)
       allow(hcb_code).to receive_messages(stripe_card?: true, stripe_cardholder: cardholder)
 
-      expect(described_class.new(cardholder.user, hcb_code).user_made_purchase?).to be(true)
+      expect(described_class.new(hcb_code, user: cardholder.user).apply(:user_made_purchase?)).to be(true)
     end
   end
 end

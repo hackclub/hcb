@@ -39,7 +39,7 @@ module PopoverHelper
     # Everyone else gets the HCB code popover instead — otherwise the injected
     # frame id (lit_…) wouldn't match the HCB page's frame (txn_…) and the
     # popover would render empty.
-    if policy(item).show?
+    if allowed_to?(:show?, item)
       popover_data(
         title: title || item.pretty_title,
         src: item.popover_path,
