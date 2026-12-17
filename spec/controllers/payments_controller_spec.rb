@@ -147,5 +147,29 @@ RSpec.describe PaymentsController do
       expect(response.body).to include(payment_comment, "wire hcb code comment")
       expect(response.body).to include("visible to #{ERB::Util.h(payee.display_name)}", "only visible to #{ERB::Util.h(event.name)}")
     end
+
+    context "with a comment on the payout's ledger item" do
+      before do
+        hcb_code = HcbCode.find_by!(hcb_code: wire.hcb_code)
+        item = hcb_code.ledger_item || create(:ledger_item, linked_object: wire).tap { |i| hcb_code.update!(ledger_item: i) }
+        create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item) unless item.primary_ledger
+        item.comments.create!(content: "wire ledger item comment", user: create(:user))
+      end
+
+      it "shows it to the organization" do
+        create_session(organizer, verified: true)
+
+        get :show, params: { id: payment.hashid }
+
+        expect(response.body).to include("wire ledger item comment", "only visible to #{ERB::Util.h(event.name)}")
+      end
+
+      it "does not show it to the payee" do
+        get :show, params: { id: payment.hashid }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("wire ledger item comment")
+      end
+    end
   end
 end

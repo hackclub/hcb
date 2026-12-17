@@ -31,7 +31,11 @@ class CommentsController < ApplicationController
 
   def edit
     @commentable = @comment.commentable
-    @event = @commentable.is_a?(Event) ? @commentable : @commentable.event
+    @event = case @commentable
+             when Event then @commentable
+             when Ledger::Item then @commentable.primary_ledger&.event
+             else @commentable.event
+             end
 
     authorize! @comment
   end
@@ -67,8 +71,8 @@ class CommentsController < ApplicationController
             "comments",
             partial: "comments/list",
             locals: {
-              comments: commentable.comments,
-              show_blankslate: commentable.comments.empty?
+              comments: commentable.all_comments,
+              show_blankslate: commentable.all_comments.empty?
             }
           )
         ]
