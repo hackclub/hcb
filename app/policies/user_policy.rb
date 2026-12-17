@@ -26,6 +26,14 @@ class UserPolicy < ApplicationPolicy
              :admin_details_payments?, :admin_details_reimbursement_reports?, :admin_details_stripe_cards?,
              :admin_details_stripe_transactions?, to: :admin_details?
 
+  # The admin page's Lock account, Running balance and Bypass phone
+  # verification settings.
+  alias_rule :change_admin_settings?, to: :admin?
+
+  # A person's own information, so its own rule.
+  # Changing their phone number more often than the daily limit allows.
+  def skip_phone_change_limit? = staff?(:write)
+
   def impersonate? = staff?(:write)
   alias_rule :suppress_card_locking?, :clear_card_locking_suppression?, to: :impersonate?
 

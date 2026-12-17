@@ -122,7 +122,7 @@ class LegalEntity
     end
 
     def manageable_legal_entities
-      current_user&.admin? ? LegalEntity.all : current_user&.legal_entities
+      allowed_to?(:manage_anyones_payout_methods?, LegalEntity) ? LegalEntity.all : current_user&.legal_entities
     end
 
     def set_payout_method

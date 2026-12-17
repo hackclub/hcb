@@ -444,7 +444,7 @@ class UsersController < ApplicationController
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
     end
 
-    if admin_signed_in?
+    if allowed_to?(:change_admin_settings?, @user)
       if @user.auditor? && params[:user][:running_balance_enabled].present?
         enable_running_balance = params[:user][:running_balance_enabled] == "1"
         if @user.running_balance_enabled? != enable_running_balance
@@ -486,7 +486,7 @@ class UsersController < ApplicationController
       end
     end
 
-    if @user.phone_number_changed? && @user.phone_number_update_count(since: 24.hours.ago) >= 2 && !admin_signed_in?
+    if @user.phone_number_changed? && @user.phone_number_update_count(since: 24.hours.ago) >= 2 && !allowed_to?(:skip_phone_change_limit?, @user)
       flash[:error] = "You're updating your phone number too quickly. Contact support at hcb@hackclub.com."
       Rails.error.report Errors::TwilioAbuseError.new("User #{@user.id} is updating their phone number too quickly.")
       return redirect_back_or_to edit_user_path(@user)
@@ -652,7 +652,7 @@ class UsersController < ApplicationController
       attributes << :pretend_is_not_admin
     end
 
-    if admin_signed_in?
+    if allowed_to?(:change_admin_settings?, @user)
       attributes << :phone_number_verification_bypassed
     end
 

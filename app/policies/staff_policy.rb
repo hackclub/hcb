@@ -32,5 +32,8 @@ class StaffPolicy < ApplicationPolicy
   alias_rule :view_page_load_stats?, to: :auditor?
   # /console, where audits1984 lists console sessions to audit.
   alias_rule :audit_console_sessions?, to: :auditor?
+  # Turning any feature flag on or off for a user or org, not only the betas
+  # FeaturesController lists.
+  alias_rule :toggle_any_feature_flag?, to: :admin?
 
 end
