@@ -348,6 +348,16 @@ RSpec.describe HcbCode, type: :model do
         expect(hcb_code.all_comments).to include(comment)
       end
 
+      it "is the ledger item's comments when the code has one" do
+        disbursement = create(:disbursement)
+        hcb_code = disbursement.outgoing_disbursement.local_hcb_code
+        hcb_code.update!(ledger_item: create(:ledger_item, linked_object: disbursement.outgoing_disbursement))
+        on_item = create(:comment, commentable: hcb_code.ledger_item, user:)
+        shared = create(:comment, commentable: disbursement, user:)
+
+        expect(hcb_code.all_comments).to contain_exactly(on_item, shared)
+      end
+
       context "when the code belongs to a payment payout" do
         let(:event) { create(:event, :with_positive_balance) }
         let(:payee) { create(:payee, event:) }
@@ -366,7 +376,7 @@ RSpec.describe HcbCode, type: :model do
 
         it "shares comments with the Payment" do
           hcb_code = wire.local_hcb_code
-          hcb_code_comment = create(:comment, commentable: hcb_code, user:)
+          hcb_code_comment = create(:comment, commentable: hcb_code.ledger_item || hcb_code, user:)
           payment_comment = create(:comment, commentable: payment, user:)
 
           expect(hcb_code.shared_commentable?).to be true
@@ -381,6 +391,27 @@ RSpec.describe HcbCode, type: :model do
           expect(hcb_code.shared_commentable?).to be false
           expect(hcb_code.shared_commentable).to be_nil
         end
+      end
+    end
+
+    describe "#comments_count" do
+      it "reads the counts cached on the ledger item" do
+        hcb_code = create(:hcb_code, ledger_item: create(:ledger_item))
+        create(:comment, commentable: hcb_code.ledger_item)
+        create(:comment, commentable: hcb_code.ledger_item, admin_only: true)
+
+        hcb_code.reload
+        expect(hcb_code.comments_count).to eq(2)
+        expect(hcb_code.not_admin_only_comments_count).to eq(1)
+      end
+
+      it "counts the code's own comments when it has no ledger item" do
+        hcb_code = create(:hcb_code)
+        create(:comment, commentable: hcb_code)
+        create(:comment, commentable: hcb_code, admin_only: true)
+
+        expect(hcb_code.comments_count).to eq(2)
+        expect(hcb_code.not_admin_only_comments_count).to eq(1)
       end
     end
 
