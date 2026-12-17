@@ -42,8 +42,8 @@ class ReceiptsController < ApplicationController
 
     @receipts = Receipt.find(params[:receipt_ids])
 
-    @receipts.each { |receipt| authorize receipt }
-    authorize @receiptable, policy_class: ReceiptablePolicy
+    @receipts.each { |receipt| authorize! receipt }
+    authorize! @receiptable, with: ReceiptablePolicy
 
     Receipt.transaction do
       @receipts.each { |receipt| receipt.update!(receiptable: @receiptable) }
