@@ -284,6 +284,7 @@ class UsersController < ApplicationController
     authorize! @user
 
     @limit = Governance::Admin::Transfer::Limit.find_by(user_id: @user.id)
+    @limit_boosts = @limit&.boosts&.last(10)&.reverse || []
     # The redesign shows permissions beside the settings, rather than in the details frame.
     @permissions_overview = User::PermissionsOverview.new(user: @user) if admin_sidebar_shell?
 

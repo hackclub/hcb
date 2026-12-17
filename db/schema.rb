@@ -1375,6 +1375,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.integer "attempted_amount_cents", null: false
     t.datetime "created_at", null: false
     t.integer "current_limit_amount_cents", null: false
+    t.text "current_limit_boosts"
     t.integer "current_limit_remaining_amount_cents", null: false
     t.integer "current_limit_used_amount_cents", null: false
     t.datetime "current_limit_window_ended_at", null: false
@@ -1395,6 +1396,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
 
   create_table "governance_admin_transfer_limits", force: :cascade do |t|
     t.integer "amount_cents", null: false
+    t.text "boost_reason"
+    t.text "boosts"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
