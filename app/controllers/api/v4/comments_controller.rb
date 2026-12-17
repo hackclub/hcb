@@ -23,7 +23,7 @@ module Api
         )
 
         authorize! @comment
-        raise Pundit::NotAuthorizedError if @comment.admin_only && !can_admin?(:write)
+        raise Authz::Forbidden if @comment.admin_only && !can_admin?(:write)
 
         @comment.save!
 
@@ -39,7 +39,7 @@ module Api
         @comment.assign_attributes(params.permit(:content, :admin_only))
 
         authorize! @comment, to: :set_admin_only? if @comment.admin_only_changed?
-        raise Pundit::NotAuthorizedError if @comment.admin_only_changed? && !can_admin?(:write)
+        raise Authz::Forbidden if @comment.admin_only_changed? && !can_admin?(:write)
 
         @comment.save!
 

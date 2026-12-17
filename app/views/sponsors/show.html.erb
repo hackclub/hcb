@@ -39,7 +39,7 @@
 
 <h2 class="heading">
   Invoices
-  <% if InvoicePolicy.new(current_user, @event).create? %>
+  <% if Authz.for(current_user).allowed_to?(:create?, @event, with: Authz::InvoicePolicy) %>
     <%= link_to new_event_invoice_path(@event), class: "btn btn--icon bg-success" do %>
       <%= inline_icon "send" %>
       Send an invoice
