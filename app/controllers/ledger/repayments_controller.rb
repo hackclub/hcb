@@ -10,7 +10,7 @@ class Ledger
 
     # Rows for the picker: the transactions this one could be matched with.
     def candidates
-      authorize @item, :mark_repayment?
+      authorize! @item, to: :mark_repayment?
 
       # The rows are ledger/_item, which reads these per item (see Ledger::Query#execute);
       # the author column is off, so the author isn't needed.
@@ -23,7 +23,7 @@ class Ledger
     end
 
     def create
-      authorize @item, :mark_repayment?
+      authorize! @item, to: :mark_repayment?
 
       begin
         RepaymentService::Mark.new(ledger_item: @item, other_ledger_item_hashid: params[:other_ledger_item_id], created_by: current_user).run

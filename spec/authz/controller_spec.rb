@@ -2,13 +2,13 @@
 
 require "rails_helper"
 
-# Authz policies as controllers reach them: who the policy sees, which token
+# Policies as controllers reach them: who the policy sees, which token
 # scopes count, and what a request remembers between checks.
-RSpec.describe "Authz policies in controllers" do
+RSpec.describe "Policies in controllers" do
   include SessionSupport
 
-  policy = Class.new(Authz::ApplicationPolicy) do
-    def self.name = "Authz::TestPolicy"
+  policy = Class.new(ApplicationPolicy) do
+    def self.name = "TestPolicy"
 
     def staff_read? = staff?(:read)
     def staff_write? = staff?(:write)
@@ -93,7 +93,7 @@ RSpec.describe "Authz policies in controllers" do
       expect(response.parsed_body).to eq([false, true])
     end
 
-    it "asks the rule again after the record changes, as Pundit does" do
+    it "asks the rule again after the record changes" do
       get :changed_record, params: { id: create(:event).id }
 
       expect(response.parsed_body).to eq([true, false])
@@ -103,6 +103,17 @@ RSpec.describe "Authz policies in controllers" do
       get :changed_record_authorize, params: { id: create(:event).id }
 
       expect(response.parsed_body).to eq([true, false, "unauthorized"])
+    end
+
+    it "asks again with Action Policy's per-thread cache on, as outside tests" do
+      ActionPolicy::PerThreadCache.enabled = true
+
+      get :changed_record, params: { id: create(:event).id }
+
+      expect(response.parsed_body).to eq([true, false])
+    ensure
+      ActionPolicy::PerThreadCache.enabled = false
+      ActionPolicy::PerThreadCache.clear_all
     end
   end
 

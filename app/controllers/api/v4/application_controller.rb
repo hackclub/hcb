@@ -4,8 +4,7 @@ module Api
   module V4
     class ApplicationController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
-      include Pundit::Authorization
-      include AuthorizationCoexistence
+      include Authorization
       include PublicActivity::StoreController
       include ErrorHandling
       include AdminScopeCheckable
@@ -16,6 +15,9 @@ module Api
       after_action :verify_authorized
 
       authorize :api, through: :authz_api_access
+      # Action Policy registers these only if helper_method exists when it's
+      # included, which it doesn't yet on ActionController::API. Views need them.
+      helper_method :allowed_to?, :authorized_scope
 
       before_action :authenticate!
       before_action :set_expand
@@ -23,7 +25,7 @@ module Api
       before_action :set_paper_trail_controller_info
 
       def not_found
-        skip_authorization
+        skip_verify_authorized!
         render json: { error: "not_found" }, status: :not_found
       end
 
@@ -39,10 +41,6 @@ module Api
 
       def info_for_paper_trail
         { api_token_id: current_token&.id }
-      end
-
-      def pundit_user
-        current_user && ApiAdminContext.new(current_user, current_token, resource: admin_scope_resource)
       end
 
       # Never nil, so v4 always checks token scopes for staff access.
@@ -63,7 +61,7 @@ module Api
 
       def require_admin_scope!(level)
         unless can_admin?(level)
-          skip_authorization
+          skip_verify_authorized!
           render json: { error: "not_authorized" }, status: :forbidden
         end
       end
@@ -83,13 +81,13 @@ module Api
 
         # restricted tokens shouldn't work on actions without explicit scopes (most of them)
         if required_scopes.empty?
-          raise Pundit::NotAuthorizedError
+          raise Authz::Forbidden
         end
 
         current_scopes = current_token.scopes || []
         has_required_scopes = required_scopes.all? { |scope| current_scopes.include?(scope) }
 
-        raise Pundit::NotAuthorizedError unless has_required_scopes
+        raise Authz::Forbidden unless has_required_scopes
       end
 
       def set_expand
