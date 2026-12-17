@@ -21,7 +21,7 @@ class CardGrantPolicy < ApplicationPolicy
 
   # The grant's controls (pause spending, convert to a reimbursement report).
   # The grantee gets them too, which the view checks.
-  alias_rule :grant_controls?, to: :admin_or_member?
+  alias_rule :use_grant_controls?, to: :admin_or_member?
 
   # Whether the grant page offers the support form.
   def contact_support? = cardholder? || staff?(:write) || member?

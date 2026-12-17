@@ -8,11 +8,14 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
   include AuthorizationMatrix::Helpers
 
   {
-    "auditor_or_reader?" => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
-    "admin_or_member?"   => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
-    "admin_or_manager?"  => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
-    "auditor?"           => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor?) }],
-    "admin?"             => [->(_event) { admin_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin?) }],
+    "auditor_or_reader?"                                               => [->(event) { organizer_signed_in?(event) }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor_or_reader?) }],
+    "admin_or_member?"                                                 => [->(event) { organizer_signed_in?(event, as: :member) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_member?) }],
+    "admin_or_manager?"                                                => [->(event) { OrganizerPosition.role_at_least?(current_user, event, :manager) }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin_or_manager?) }],
+    "auditor?"                                                         => [->(_event) { auditor_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:auditor?) }],
+    "admin?"                                                           => [->(_event) { admin_signed_in? }, ->(event, user) { EventPolicy.new(event, user:).apply(:admin?) }],
+    "StaffPolicy#open_admin_popovers?"                                 => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:open_admin_popovers?) }],
+    "StripeCard::PersonalizationDesignPolicy#choose_unlisted_designs?" => [->(_event) { auditor_signed_in? }, ->(_event, user) { StripeCard::PersonalizationDesignPolicy.new(StripeCard::PersonalizationDesign, user:).apply(:choose_unlisted_designs?) }],
+    "EmburseCardRequestPolicy#show?"                                   => [->(_event) { auditor_signed_in? }, ->(event, user) { EmburseCardRequestPolicy.new(EmburseCardRequest.new(event:), user:).apply(:show?) }],
   }.each do |rule, (helper_answer, rule_answer)|
     describe rule do
       AuthorizationMatrix::PERSONAS.each do |persona|
@@ -53,12 +56,12 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
       "CardGrantPolicy#view_as_team?"                        => [grant, ->(record) { organizer_signed_in?(record.event) }],
       "CardGrantPolicy#view_pre_authorization_details?"      => [grant, ->(record) { organizer_signed_in?(record.event) }],
       "CardGrantPolicy#view_grant_details?"                  => [grant, ->(record) { organizer_signed_in?(record.event) }],
-      "CardGrantPolicy#grant_controls?"                      => [grant, ->(record) { organizer_signed_in?(record.event, as: :member) }],
+      "CardGrantPolicy#use_grant_controls?"                  => [grant, ->(record) { organizer_signed_in?(record.event, as: :member) }],
       "StripeCardPolicy#transactions?"                       => [card, ->(record) { organizer_signed_in?(record.event) || record.user == current_user }],
       "StripeCardPolicy#view_charge_details?"                => [card, ->(record) { record.user == current_user || organizer_signed_in?(record.event) }],
       "StripeCardPolicy#view_verification_data?"             => [card, ->(record) { organizer_signed_in?(record.event) }],
       "StripeCardPolicy#view_cardholder_address?"            => [card, ->(record) { record.user == current_user || auditor_signed_in? }],
-      "StripeCardPolicy#grant_card_page?"                    => [card, ->(_record) { auditor_signed_in? }],
+      "StripeCardPolicy#open_grant_card_page?"               => [card, ->(_record) { auditor_signed_in? }],
       "StripeCardPolicy#enable_cash_withdrawal?"             => [card, ->(_record) { admin_signed_in? }],
       "EmburseCardPolicy#view_on_emburse?"                   => [emburse_card, ->(record) { record.user == current_user || auditor_signed_in? }],
       "CardGrant::PreAuthorizationPolicy#organizer_approve?" => [pre_authorization, ->(record) { OrganizerPosition.role_at_least?(current_user, record.event, :manager) }],

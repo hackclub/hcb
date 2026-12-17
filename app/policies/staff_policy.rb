@@ -7,4 +7,7 @@
 #
 # and are asked as `allowed_to?(:view_admin_sidebar?, :staff)`.
 class StaffPolicy < ApplicationPolicy
+  # Rows in admin tables open in popovers.
+  alias_rule :open_admin_popovers?, to: :admin?
+
 end

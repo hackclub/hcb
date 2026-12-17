@@ -6,7 +6,7 @@
 
   <%# Rendered up front since several hide themselves, and an empty card shouldn't show. %>
   <% controls = [] %>
-  <% if allowed_to?(:grant_controls?, card_grant) || own %>
+  <% if allowed_to?(:use_grant_controls?, card_grant) || own %>
     <% controls << render("stripe_cards/actions/freeze", stripe_card:, variant: "control", label: "Pause spending", subtitle: "You can unfreeze it yourself at any time") if stripe_card.present? %>
     <% controls << render("card_grants/actions/convert_to_reimbursement_report", card_grant:, variant: "control", label: own ? "I paid out of pocket" : "Create reimbursement report", subtitle: "Swap the balance for a reimbursement") %>
     <% if own %>
