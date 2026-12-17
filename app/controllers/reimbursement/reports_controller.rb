@@ -28,7 +28,7 @@ module Reimbursement
       # user, so it can run against an empty report. Creating the user first
       # meant a denied request still left a User row behind, for any event id,
       # whether or not the organization had a public reimbursement page.
-      authorize @event.reimbursement_reports.build, :create?
+      authorize! @event.reimbursement_reports.build, to: :create?
 
       user = User.create_with(creation_method: :reimbursement_report).find_or_create_by!(email: report_params[:email])
       @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: organizer_signed_in? ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
