@@ -51,6 +51,11 @@ class CardCharge < ApplicationRecord
     (raw_stripe_transactions.last || raw_pending_stripe_transaction)&.stripe_transaction&.dig("merchant_data")
   end
 
+  # What Stripe called the merchant, for naming one YellowPages doesn't know.
+  def stripe_merchant_name
+    merchant_data&.dig("name")&.strip.presence&.titleize
+  end
+
   def merchant_currency
     (raw_stripe_transactions.last || raw_pending_stripe_transaction)&.stripe_transaction&.dig("merchant_currency")
   end
