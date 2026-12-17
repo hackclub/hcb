@@ -4,11 +4,7 @@ class DisbursementPolicy < ApplicationPolicy
   def show? = staff?(:read)
 
   # Readable by anyone with read access to either side of the transfer.
-  def show_in_v4?
-    user&.auditor? ||
-      OrganizerPosition.role_at_least?(user, record.source_event, :reader) ||
-      OrganizerPosition.role_at_least?(user, record.destination_event, :reader)
-  end
+  def show_in_v4? = staff?(:read) || reader?(record.source_event) || reader?(record.destination_event)
 
   def can_send?(role: :manager)
     return true if staff?(:write)

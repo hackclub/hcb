@@ -3,10 +3,7 @@
 class WirePolicy < ApplicationPolicy
   def new? = staff?(:read) || reader?
   def show? = staff?(:read)
-
-  def show_in_v4?
-    auditor_or_user?
-  end
+  def show_in_v4? = staff?(:read) || reader?
 
   # Anyone holding the signed tracking link can also view it (see `WiresController#track`).
   def track?
