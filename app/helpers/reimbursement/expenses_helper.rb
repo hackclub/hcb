@@ -10,7 +10,7 @@ module Reimbursement
       @move_expense_report_options[report.id] ||= begin
         reports = report.user.reimbursement_reports.draft.where.not(id: report.id)
         # Organizers moving someone else's expense can only authorize moves within their own event.
-        reports = reports.where(event_id: report.event_id) unless admin_signed_in? || current_user == report.user
+        reports = reports.where(event_id: report.event_id) unless allowed_to?(:move_expenses_to_any_org?, report) || current_user == report.user
         reports.order(created_at: :desc).pluck(:name, :id)
       end
     end

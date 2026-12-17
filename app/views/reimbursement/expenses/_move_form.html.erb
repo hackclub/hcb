@@ -8,7 +8,7 @@
     <%= form.select(:reimbursement_report_id,
           move_expense_report_options(expense.report),
           { prompt: "Select a report…", required: false, include_blank: "Select a report..." }, data: { herb_set: "selected_reimbursement_report_id=$value" }) %>
-    <% unless admin_signed_in? %>
+    <% unless allowed_to?(:move_expenses_to_any_org?, expense.report) %>
       <span class="muted mt1">You can transfer an expense to any report of yours.</span>
     <% end %>
   </div>
@@ -19,7 +19,7 @@
           move_expense_event_options,
           { prompt: "Select an event…", required: false }, data: { herb_set: "selected_event_id=$value" }
         ) %>
-    <% unless admin_signed_in? %>
+    <% unless allowed_to?(:move_expenses_to_any_org?, expense.report) %>
       <span class="muted mt1">You can transfer an expense to any report of yours.</span>
     <% end %>
   </div>
@@ -28,7 +28,7 @@
   </div>
 <% end %>
 
-<% if admin_signed_in? %>
+<% if allowed_to?(:admin_move?, expense) %>
   <% admin_tool("mt2") do %>
     <%= form_with(model: expense.becomes(Reimbursement::Expense), local: true, data: { turbo: false }) do |form| %>
       <div class="field mb1">

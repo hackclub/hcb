@@ -85,6 +85,13 @@ class EventPolicy < ApplicationPolicy
   def promotions? = auditor_or_reader?
   def reimbursements_pending_review_icon? = show?
   def contractors_pending_review_icon? = show?
+  # The team filing a report for someone: the public form leaves the email
+  # blank, the report names them as its inviter, and they go back to the
+  # org's reimbursements after creating or deleting one.
+  alias_rule :skip_reimbursee_prefill?, :record_as_inviter?, :return_to_org_reimbursements?, to: :auditor_or_reader?
+  # Someone whose own report is on an org they aren't on sees their own nav
+  # on it; staff see the org's.
+  alias_rule :view_org_nav_on_own_reports?, to: :auditor?
   def reimbursements? = auditor_or_reader? && record.plan.reimbursements_enabled?
   def employees? = auditor_or_reader? && Flipper.enabled?(:payroll_2025_02_13, record)
 
