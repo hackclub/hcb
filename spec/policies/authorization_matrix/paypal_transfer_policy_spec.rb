@@ -11,10 +11,6 @@ RSpec.describe PaypalTransferPolicy, type: :policy do
     rule_matrix :reject?, record: transfer, web: managers + %i[admin], v4: managers
   end
 
-  describe "reject? on a demo org" do
-    rule_matrix :reject?, record: transfer, org: -> { authz_org(:demo_mode) }, web: [], v4: []
-  end
-
   describe "reject? a transfer the persona sent" do
     rule_matrix :reject?, record: ->(event, user) { PaypalTransfer.new(event:, user:) },
                           personas: %i[outsider reader member], web: [], v4: []

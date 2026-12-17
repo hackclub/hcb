@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class AnnouncementPolicy < ApplicationPolicy
-  def new? = admin_or_manager? && !record.event.demo_mode?
-  def create? = admin_or_manager? && !record.event.demo_mode?
+  def new? = admin_or_manager?
+  def create? = admin_or_manager?
   def show? = record.published? || staff?(:read) || reader?
 
   # Only the author may edit an announcement. We don't keep a history of
