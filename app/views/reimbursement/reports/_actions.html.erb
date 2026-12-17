@@ -1,4 +1,4 @@
-<% member_viewing = !OrganizerPosition.role_at_least?(current_user, report.event, :manager) && current_user != report.user && !admin_signed_in? %>
+<% member_viewing = !allowed_to?(:review_report?, report) && current_user != report.user %>
 <% payout_method = report.payout_method&.details %>
 
 <div id="action-wrapper" class="mt-5">
@@ -32,7 +32,7 @@
                   data: { "file-drop-target" => "fileInput" } %>
             </div>
           <% end %>
-        <% elsif current_user == report.user && !admin_signed_in? %>
+        <% elsif current_user == report.user && !allowed_to?(:use_hcb_review_controls?, report) %>
           <div class="btn bg-success disabled" class="tooltipped tooltipped--n" aria-label="Expenses can't be added to locked reports">
             <%= inline_icon "plus" %>
             Add <%= report.expenses.any? ? "another" : "an" %> expense
@@ -47,7 +47,7 @@
 
       <% if report.locked? %>
         <div style="flex-grow: 1;" class="flex sm:justify-start sm:items-center">
-          <% if report.reimbursement_requested? && !admin_signed_in? %>
+          <% if report.reimbursement_requested? && !allowed_to?(:use_hcb_review_controls?, report) %>
             <%= link_to reimbursement_report_draft_path(report_id: report.id), class: "btn bg-muted w-full sm:w-auto", data: { turbo_method: :post } do %>
               <%= inline_icon "reply" %>
               Mark as draft
@@ -115,7 +115,7 @@
                 <% end %>
               </div>
             </div>
-          <% elsif admin_signed_in? %>
+          <% elsif allowed_to?(:payout_methods?, report) %>
             <%= link_to payouts_user_path(user), class: "btn bg-warning", data: { modal: "edit_payout" } do %>
               <%= inline_icon "profile" %>
               <%= report.payout_holding&.failed? || report.payout_method.present? ? "Edit" : "Add" %> <%= user.first_name %>'s payout information
@@ -234,7 +234,7 @@
               <% end %>
             <% end %>
           <% end %>
-          <% if report.reviewer_selectable? && !OrganizerPosition.role_at_least?(current_user, report.event, :manager) && !report.reviewer.present? %>
+          <% if report.reviewer_selectable? && !allowed_to?(:skip_choosing_reviewer?, report) && !report.reviewer.present? %>
             <%= link_to "#", class: "btn bg-info whitespace-nowrap", data: { modal: "submit_report" } do %>
               <%= button %>
             <% end %>
@@ -312,7 +312,7 @@
             <%= inline_icon "thumbsup" %>
             Approve and reimburse
           <% end %>
-        <% elsif report.reimbursement_requested? && !admin_signed_in? %>
+        <% elsif report.reimbursement_requested? && !allowed_to?(:use_hcb_review_controls?, report) %>
           <div class="btn bg-info disabled" style="opacity: 0.75" disabled>
             <%= inline_icon "clock" %>
             Pending HCB team review

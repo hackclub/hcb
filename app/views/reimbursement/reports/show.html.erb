@@ -40,7 +40,7 @@
       <% end %>
     <% end %>
 
-    <% if @report.draft? && (organizer_signed_in?(as: :member) || @report.user == current_user) %>
+    <% if @report.draft? && (allowed_to?(:view_destroy_button?, @report) || @report.user == current_user) %>
       <%= pop_icon_to "delete",
                       reimbursement_report_path(@report),
                       data: { turbo_confirm: "Are you sure?", turbo_method: :delete, turbo_confirm_danger: true },
@@ -67,7 +67,7 @@
                       class: "tooltipped tooltipped--w",
                       style: "height: 32px; width: 32px;",
                       'aria-label': "View this report's properties." %>
-    <% elsif organizer_signed_in?(as: :member) || allowed_to?(:change_event?, @report) || (@report.reviewer_assignable_by_creator? && allowed_to?(:edit?, @report)) %>
+    <% elsif allowed_to?(:view_settings_button?, @report) || allowed_to?(:change_event?, @report) || (@report.reviewer_assignable_by_creator? && allowed_to?(:edit?, @report)) %>
       <%= pop_icon_to "settings",
                       "#",
                       data: { modal: "edit" },
@@ -121,7 +121,7 @@
     <%= form.hidden_field :commentable_type, value: @commentable.class %>
     <%= form.hidden_field :commentable_id, value: @report.id %>
     <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "(Optional) Describe your changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>
-    <% if @report.event.present? && @report.reviewer_selectable? && !OrganizerPosition.role_at_least?(current_user, @report.event, :manager) && !@report.reviewer.present? %>
+    <% if @report.event.present? && @report.reviewer_selectable? && !allowed_to?(:skip_choosing_reviewer?, @report) && !@report.reviewer.present? %>
       <% if @report.assigned_reviewer_required? %>
         <p><%= @report.event.name %> would like you to select a reviewer for your reimbursement report.</p>
       <% end %>
