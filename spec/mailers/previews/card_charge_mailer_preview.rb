@@ -1,6 +1,14 @@
 # frozen_string_literal: true
 
 class CardChargeMailerPreview < ActionMailer::Preview
+  def approved
+    CardChargeMailer.with(canonical_pending_transaction: CanonicalPendingTransaction.stripe.last).approved
+  end
+
+  def declined
+    CardChargeMailer.with(canonical_pending_transaction: CanonicalPendingTransaction.stripe.last).declined
+  end
+
   def reversed
     CardChargeMailer.with(ledger_item:).reversed
   end
