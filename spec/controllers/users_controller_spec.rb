@@ -217,6 +217,34 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#edit_admin superadmin settings" do
+    render_views
+
+    let(:superadmin) { create(:user, access_level: :superadmin) }
+    let(:user) { create(:user) }
+
+    it "shows a superadmin the access level and transfer limit forms" do
+      create_session(superadmin, verified: true)
+
+      get(:edit_admin, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("user[access_level]")
+      expect(response.body).to include(update_admin_transfer_limit_user_path(user))
+    end
+
+    it "hides them from an admin impersonating a superadmin" do
+      create_session(superadmin, verified: true).update!(impersonated_by: create(:user, :make_admin))
+
+      get(:edit_admin, params: { id: user.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Admin transfer limit")
+      expect(response.body).not_to include("user[access_level]")
+      expect(response.body).not_to include(update_admin_transfer_limit_user_path(user))
+    end
+  end
+
   describe "#edit_security" do
     render_views
 
@@ -596,6 +624,35 @@ RSpec.describe UsersController do
       patch(:update, params: { id: user.id, user: { pretend_is_not_admin: "1" } })
 
       expect(user.reload.pretend_is_not_admin).to eq(false)
+    end
+
+    it "lets an admin who is pretending not to be one switch it back off" do
+      admin_user = create(:user, :make_admin, pretend_is_not_admin: true)
+      create_session(admin_user, verified: true)
+
+      patch(:update, params: { id: admin_user.id, user: { pretend_is_not_admin: "0" } })
+
+      expect(admin_user.reload.pretend_is_not_admin).to eq(false)
+    end
+
+    it "lets a superadmin change someone's access level" do
+      superadmin = create(:user, access_level: :superadmin)
+      user = create(:user)
+      create_session(superadmin, verified: true)
+
+      patch(:update, params: { id: user.id, user: { access_level: "auditor" } })
+
+      expect(user.reload.access_level).to eq("auditor")
+    end
+
+    it "does not let an admin impersonating a superadmin change someone's access level" do
+      superadmin = create(:user, access_level: :superadmin)
+      user = create(:user)
+      create_session(superadmin, verified: true).update!(impersonated_by: create(:user, :make_admin))
+
+      patch(:update, params: { id: user.id, user: { access_level: "auditor" } })
+
+      expect(user.reload.access_level).to eq("user")
     end
   end
 
