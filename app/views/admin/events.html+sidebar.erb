@@ -72,10 +72,10 @@
   </thead>
   <tbody>
     <% @events.each do |event| %>
-      <tr class="<%= "shade-yellow" if event.pending? || event.unapproved? || event.demo_mode? %> <%= "shade-orange" if event.omit_stats? %>">
+      <tr class="<%= "shade-yellow" if event.pending? || event.unapproved? %> <%= "shade-orange" if event.omit_stats? %>">
         <td class="muted"><%= event.id %></td>
         <% if event.activated_at? %>
-          <td title="Demo org created on <%= event.created_at.strftime("%Y-%m-%d") %> (<%= distance_of_time_in_words(event.created_at, event.activated_at) %> earlier)">
+          <td title="Organization created on <%= event.created_at.strftime("%Y-%m-%d") %> (<%= distance_of_time_in_words(event.created_at, event.activated_at) %> earlier)">
             <div style="display: flex; align-items: center; gap: 5px">
               <%= event.activated_at.strftime("%Y-%m-%d") %> <%= inline_icon "info", size: 24, style: "color: #338eda" %>
             </div>

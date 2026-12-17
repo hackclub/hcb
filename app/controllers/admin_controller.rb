@@ -1870,7 +1870,7 @@ class AdminController < Admin::BaseController
     @sort_by = params[:sort_by].presence || "date_desc"
     # The values admin/filters/_events shows, so the partial doesn't read the ivars.
     @event_filters = {
-      transparent: @transparent, omitted: @omitted, demo_mode: @demo_mode, active: @active, hidden: @hidden,
+      transparent: @transparent, omitted: @omitted, active: @active, hidden: @hidden,
       funded: @funded, organized_by: @organized_by, country: @country, point_of_contact: @point_of_contact,
       activity_since: @activity_since_date, plan: @plan, tagged_with: @tagged_with, risk_level: @risk_level,
       sort_by: @sort_by, pending: @pending, unapproved: @unapproved, approved: @approved, rejected: @rejected,

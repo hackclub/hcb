@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # As the Pundit policies did, the v3 API's single-record rules ask whether the
-# record's org is transparent, not whether it's listed or in demo mode (only
+# record's org is transparent, not whether it's listed (only
 # Api::V3::ActivityPolicy asks for a listed org). Donations also can't be pending.
 RSpec.describe "v3 API policies on a transparent org" do
   records = {
@@ -21,9 +21,8 @@ RSpec.describe "v3 API policies on a transparent org" do
   }.freeze
 
   orgs = {
-    "listed"       => { is_indexable: true, demo_mode: false },
-    "unlisted"     => { is_indexable: false, demo_mode: false },
-    "in demo mode" => { is_indexable: true, demo_mode: true },
+    "listed"   => { is_indexable: true },
+    "unlisted" => { is_indexable: false },
   }.freeze
 
   records.each do |policy, record|
@@ -48,7 +47,7 @@ RSpec.describe "v3 API policies on a transparent org" do
     %i[show? transactions? donations? transfers? invoices? ach_transfers? checks? card_charges? cards?
        wire_transfers? wise_transfers? check_deposits? reimbursed_expenses? hcb_fees?].each do |rule|
       it "#{rule} follows transparency alone" do
-        expect(described_class.new(build_stubbed(:event, :demo_mode, is_public: true, is_indexable: false), user: nil).apply(rule)).to be(true)
+        expect(described_class.new(build_stubbed(:event, is_public: true, is_indexable: false), user: nil).apply(rule)).to be(true)
         expect(described_class.new(build_stubbed(:event, is_public: false), user: nil).apply(rule)).to be(false)
       end
     end

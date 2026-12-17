@@ -13,7 +13,7 @@ RSpec.describe "Policies in controllers" do
     def staff_read? = staff?(:read)
     def staff_write? = staff?(:write)
     def create? = member?
-    def show? = !record.demo_mode?
+    def show? = !record.financially_frozen?
   end
 
   describe ApplicationController, type: :controller do
@@ -35,7 +35,7 @@ RSpec.describe "Policies in controllers" do
         skip_verify_authorized!
         event = Event.find(params[:id])
         before = allowed_to?(:show?, event, with: policy)
-        event.demo_mode = true
+        event.financially_frozen = true
         render json: [before, allowed_to?(:show?, event, with: policy)]
       end
 
@@ -44,7 +44,7 @@ RSpec.describe "Policies in controllers" do
         event = Event.find(params[:id])
         authorize! event, to: :show?, with: policy
         before = allowance_to(:show?, event, with: policy).value
-        event.demo_mode = true
+        event.financially_frozen = true
         after = allowance_to(:show?, event, with: policy).value
         authorize! event, to: :show?, with: policy
         render json: [before, after, "authorized"]
