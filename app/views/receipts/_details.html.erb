@@ -19,6 +19,13 @@
     <strong style="font-weight: 600;">Size</strong>
     <%= number_to_human_size receipt.file.blob.byte_size %>
   </div>
+
+  <% if receipt.upload_method.present? %>
+    <% admin_tool("", "div", style: "grid-template-columns: 7rem auto;") do %>
+      <strong style="font-weight: 600;">Upload method</strong>
+      <%= receipt.upload_method.humanize.gsub(/\b(api|hcb|mcp|sms)\b/i, &:upcase) %>
+    <% end %>
+  <% end %>
 </section>
 
 <% if receipt.textual_content.present? %>

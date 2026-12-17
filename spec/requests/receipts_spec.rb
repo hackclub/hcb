@@ -37,4 +37,31 @@ RSpec.describe "Receipts", type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  describe "receipt details" do
+    def upload_method_row
+      Nokogiri::HTML5(response.body).css(".details > .admin-tools").find { |row| row.text.include?("Upload method") }
+    end
+
+    it "shows admins how the receipt was uploaded" do
+      admin = create(:user, :make_admin)
+      upload_receipt(admin)
+      sign_in_with(admin)
+
+      get my_inbox_path
+
+      expect(upload_method_row.text.squish).to eq("Upload method Receipt center")
+    end
+
+    it "hides the upload method from everyone else" do
+      user = create(:user)
+      upload_receipt(user)
+      sign_in_with(user)
+
+      get my_inbox_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Upload method")
+    end
+  end
 end
