@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Who can open the busiest org pages today (by AppSignal traffic), so moving
-# their policies to Authz can't change it unnoticed.
+# Who can open the busiest org pages today (by AppSignal traffic), so
+# reworking their policies can't change it unnoticed.
 RSpec.describe "Authorization matrix: web pages", type: :request do
   org_members = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   org_not_found = "We couldn’t find that organization!"

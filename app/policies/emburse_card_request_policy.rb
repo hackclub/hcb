@@ -1,3 +1,8 @@
 # frozen_string_literal: true
 
-EmburseCardRequestPolicy = Authz::PunditFacade.for(Authz::EmburseCardRequestPolicy)
+class EmburseCardRequestPolicy < ApplicationPolicy
+  def index? = staff?(:read)
+  def show? = staff?(:read)
+  def export? = staff?(:read)
+
+end
