@@ -2,13 +2,13 @@
 
 require "rails_helper"
 
-# auditor_or_reader?, admin_or_member? and admin_or_manager? are for feature
-# rules to alias to. Views, controllers and helpers ask the feature rule
-# (`allowed_to?(:view_donor_email?, donation)`), so each place names what it
-# shows and the policy decides who sees it.
+# auditor_or_reader?, admin_or_member?, admin_or_manager?, auditor? and
+# admin? are for feature rules to alias to. Views, controllers and helpers ask
+# the feature rule (`allowed_to?(:view_donor_email?, donation)`), so each
+# place names what it shows and the policy decides who sees it.
 RSpec.describe "Shared rules" do
   it "aren't asked for directly outside policies" do
-    shared = Regexp.union(%w[auditor_or_reader? admin_or_member? admin_or_manager?].map { |rule| ":#{rule}" })
+    shared = Regexp.union(%w[auditor_or_reader? admin_or_member? admin_or_manager? auditor? admin?].map { |rule| ":#{rule}" })
     files = Dir[Rails.root.join("app/{views,controllers,helpers,components,mailers}/**/*.{rb,erb}")]
 
     offenders = files.flat_map do |file|
