@@ -1,3 +1,13 @@
 # frozen_string_literal: true
 
-OrganizerPositionInvite::RequestPolicy = Authz::PunditFacade.for(Authz::OrganizerPositionInvite::RequestPolicy)
+class OrganizerPositionInvite::RequestPolicy < ApplicationPolicy
+  def create? = record.requester == user && record.link.active?
+  def approve? = admin_or_manager?
+  def deny? = admin_or_manager? || record.requester == user
+
+  private
+
+  def admin_or_manager? = staff?(:write) || manager?
+  def membership_event = record.link.event
+
+end

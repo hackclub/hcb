@@ -52,7 +52,7 @@ class FeaturesController < ApplicationController
       @actor = current_user
     end
     @feature = params[:feature]
-    authorize @actor
+    authorize! @actor
   end
 
   def actor_features_index(actor)

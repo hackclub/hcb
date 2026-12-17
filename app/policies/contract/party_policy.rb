@@ -1,3 +1,17 @@
 # frozen_string_literal: true
 
-Contract::PartyPolicy = Authz::PunditFacade.for(Authz::Contract::PartyPolicy)
+class Contract::PartyPolicy < ApplicationPolicy
+  def show?
+    if record.user.present?
+      return true if record.role == "hcb" && staff?(:write)
+
+      return record.user == user
+    end
+
+    true
+  end
+
+  alias_rule :completed?, to: :show?
+  def resend? = staff?(:write)
+
+end
