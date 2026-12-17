@@ -22,10 +22,10 @@ RSpec.describe LegalEntitiesController do
       post :create_from_tax_form, params: {
         new_tax_form_id: tax_form.hashid,
         old_le_id: legal_entity.hashid,
-        name: "Acme Subsidiary"
+        name: "Acme Sub-organization"
       }
 
-      new_le = LegalEntity.find_by(name: "Acme Subsidiary")
+      new_le = LegalEntity.find_by(name: "Acme Sub-organization")
 
       expect(new_le).to be_present
       expect(new_le.tin_hash).to eq("def")
@@ -40,10 +40,10 @@ RSpec.describe LegalEntitiesController do
       post :create_from_tax_form, params: {
         new_tax_form_id: tax_form.hashid,
         old_le_id: legal_entity.hashid,
-        name: "Acme Subsidiary"
+        name: "Acme Sub-organization"
       }
 
-      new_le = LegalEntity.find_by(name: "Acme Subsidiary")
+      new_le = LegalEntity.find_by(name: "Acme Sub-organization")
 
       expect(pending.reload.payee.legal_entity).to eq(new_le)
     end
@@ -117,6 +117,26 @@ RSpec.describe LegalEntitiesController do
       expect(legal_entity.reload).not_to be_archived
       expect(flash[:error]).to be_present
       expect(response).to redirect_to(legal_entity_path(legal_entity))
+    end
+  end
+
+  describe "GET #show" do
+    render_views
+
+    it "renders the full page without a frame" do
+      get :show, params: { id: legal_entity.hashid }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Payment information for Acme")
+      expect(response.body).not_to include("turbo-frame id=\"legal_entity_#{legal_entity.hashid}\"")
+    end
+
+    it "wraps the details in a frame for the admin popover" do
+      request.headers["Turbo-Frame"] = "legal_entity_#{legal_entity.hashid}"
+      get :show, params: { id: legal_entity.hashid, frame: true }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("turbo-frame id=\"legal_entity_#{legal_entity.hashid}\"")
     end
   end
 end

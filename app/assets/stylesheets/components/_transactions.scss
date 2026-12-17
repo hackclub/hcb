@@ -1,12 +1,60 @@
 .table-container {
-  border: 1px solid rgba(200, 200, 200, 0.3);
+  border: 0.5px solid var(--table-border);
   border-radius: 8px;
   overflow-x: auto;
 }
 
 @media (min-width: 72em) {
   .table-container {
-    max-width: calc(100vw - 20rem);
+    // The admin layout opts out by setting `--table-max-width: none` on an
+    // ancestor: its wide tables scroll inside `.table-scroll` instead.
+    max-width: var(--table-max-width, calc(100vw - 20rem));
+  }
+}
+
+// A table that sizes to its content rather than filling its container.
+.table--autosize {
+  width: auto;
+  min-width: 0;
+}
+
+// Scrolls a wide table sideways, so the surrounding `.table-container` doesn't
+// have to. A scroll container would capture the footer's `position: sticky`
+// and stop it sticking to the bottom of the viewport. Also wraps tables outside
+// a `.table-container` in the admin layout, whose `#main` clips sideways
+// overflow.
+.table-container:has(> .table-scroll) {
+  overflow: visible;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+// A footer strip inside a `.table-container`, for pagination and counts. It
+// sticks to the bottom of the viewport while the table runs past it, so it's an
+// opaque floating surface like a menu rather than a tint over the rows.
+.table-footer {
+  background-color: $white;
+  box-shadow: var(--shadow-menu);
+  padding: 0 20px;
+  border-radius: var(--radius-lg);
+  margin: 10px;
+  display: flex;
+  align-items: center;
+  position: sticky;
+  bottom: 10px;
+  z-index: 1;
+  min-height: 50px;
+  // On a phone the count and the pagination each take a row, and the
+  // pagination buttons wrap, rather than running off the side of the screen.
+  flex-wrap: wrap;
+  column-gap: 12px;
+
+  nav {
+    flex-wrap: wrap;
   }
 }
 
@@ -66,6 +114,7 @@
       right: 0;
       bottom: 0;
       opacity: 0.1;
+      pointer-events: none;
       background-image: url('frc-background.png');
       background-size: 24em;
       background-position: center;
@@ -113,16 +162,16 @@ html[data-dark='true'] {
       content: '';
       position: absolute;
       inset: -0.25rem 0;
+      pointer-events: none;
     }
   }
 
-  span:not(.badge):not(.list-badge):first-of-type {
+  // The memo text: the first plain span, skipping status and tag badges
+  $memo-text: 'span:not(.badge):not(.list-badge):first-of-type';
+
+  #{$memo-text} {
     max-width: 100%;
     overflow: hidden;
-
-    @media screen and (max-width: 32em) {
-      max-width: 32ch; // reduce character count on mobile
-    }
 
     &:not(:has(span)) {
       display: inline-block;
@@ -132,6 +181,14 @@ html[data-dark='true'] {
 
     &.memo-underline > span:hover {
       text-decoration: underline;
+    }
+  }
+
+  // Reduce the character count on mobile. Fluid memos fill their cell and
+  // truncate on their own, so they skip the clamp.
+  &:not(.transaction__memo--fluid) #{$memo-text} {
+    @media screen and (max-width: 32em) {
+      max-width: 32ch;
     }
   }
 
@@ -145,16 +202,79 @@ html[data-dark='true'] {
     line-height: 1.3;
     padding: 0.25rem 0.625rem;
   }
+}
 
-  .suggested_tag {
-    max-width: 0px;
+// The organization a transaction belongs to, shown under its memo when rows
+// from several orgs share one table. Long org names truncate.
+.transaction__event {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+
+  a {
+    color: map-get($palette, muted);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 }
 
-// Grey out the memo for pending transactions. The memo link uses
-// `color: inherit`, so setting the cell's color muted greys it in both themes.
-.transaction__memo--pending {
-  color: map-get($palette, muted);
+// The "Older receipts" group is a <details>, and its header is the <summary>.
+// Hide the default disclosure triangle in favour of the caret in the header.
+.receipt-card > summary {
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+// The heading's bottom margin is the gap between it and the table below, but on
+// a collapsible group it would have to vanish when collapsed or it reads as dead
+// space under the header. Toggling it snaps the card 8px mid-animation, so the
+// gap lives on the table instead: there it sits inside ::details-content and is
+// revealed by the same block-size transition.
+details.receipt-card {
+  > summary > .heading {
+    margin-bottom: 0;
+  }
+
+  > .table-container {
+    margin-top: 0.5rem;
+  }
+
+  // Turn with the disclosure rather than snapping when it opens.
+  .flip-when-open {
+    transition: transform 0.5s;
+  }
+}
+
+.transaction__receipt-action {
+  width: 1%;
+}
+
+.receipt-card {
+  .transaction__date {
+    min-width: 7.5rem;
+  }
+
+  .transaction__memo {
+    width: 100%;
+    max-width: 0;
+    min-width: 12rem;
+  }
+
+  .transaction__amount {
+    min-width: 7rem;
+  }
+
+  .transaction__receipt-action {
+    min-width: 21rem;
+  }
 }
 
 // Fills the remaining table width and truncates with an ellipsis instead of
@@ -172,9 +292,8 @@ html[data-dark='true'] {
   visibility: visible;
 }
 
-.transaction:hover .suggested_tag,
-.suggested_tag[aria-expanded='true'] {
-  max-width: 125px;
+.transaction:not(:hover) .add-tag-badge:not([aria-expanded='true']) {
+  width: 1px;
 }
 
 [class^='transaction--']:target {
@@ -205,19 +324,20 @@ html[data-dark='true'] {
   }
 }
 
-.transaction__fee_icon {
-  svg {
-    height: 18px;
-    width: 18px;
-    margin-left: 3px;
+@keyframes highlight-row {
+  from {
+    background-color: map-get($palette, warning);
+  }
+  to {
+    background-color: none;
   }
 }
 
 .transaction:has(.renamed) {
-  animation: highlight 2s;
+  animation: highlight-row 2s;
 }
 
-.transaction:has(.renaming) {
+.transaction:has(.renaming:not([hidden])) {
   background-image:
     linear-gradient(90deg, $orange 50%, transparent 50%),
     linear-gradient(90deg, $orange 50%, transparent 50%),

@@ -4,31 +4,42 @@ class PaymentsController < ApplicationController
   include SetEvent
 
   before_action :set_event, only: [:new, :create]
-  before_action :set_payment, only: [:show, :cancel]
+  before_action :set_payment, only: [:show, :cancel, :retry]
 
   def show
-    authorize @payment
+    authorize! @payment
     @event = @payment.event
     @payout_method = @payment.attempts.first&.payout_method || @payment.legal_entity&.default_payout_method
   end
 
   def new
-    authorize @event, policy_class: PaymentPolicy
-    @payment = Payment.new
+    authorize! @event, with: PaymentPolicy
+    @payment = Payment.new(purpose: params[:purpose])
+    @payment.amount_cents = params[:amount_cents] if params[:amount_cents]
     @payee = @event.payees.not_archived.find_by_hashid(params[:payee_id]) if params[:payee_id].present?
     @recent_payments = @payee.payments.order(created_at: :desc).limit(5) if @payee
     render layout: "transfer"
   end
 
   def create
-    authorize @event, policy_class: PaymentPolicy
+    authorize! @event, with: PaymentPolicy
 
-    @payee = @event.payees.not_archived.find_by_hashid!(payment_params[:payee_id])
-    @legal_entity = @payee.legal_entity
+    @payee = @event.payees.not_archived.find_by_hashid(payment_params[:payee_id])
+    @legal_entity = @payee&.legal_entity
     @payment = Payment.new(payment_params.except(:payee_id, :file).merge(creator: current_user, payee: @payee, currency: "USD"))
+
+    if @payee.nil?
+      flash.now[:error] = "Please choose a recipient for this payment."
+      return render :new, layout: "transfer", status: :unprocessable_content
+    end
 
     if payment_params[:file].blank?
       flash.now[:error] = "Please attach a receipt or invoice for this payment."
+      return render :new, layout: "transfer", status: :unprocessable_content
+    end
+
+    if @legal_entity&.managed? && @legal_entity.default_payout_method.nil? && LegalEntity::PayoutMethod.details_class_for(params.dig(:user, :payout_method_type).presence).nil?
+      flash.now[:error] = "Please choose a payout method for this payment."
       return render :new, layout: "transfer", status: :unprocessable_content
     end
 
@@ -60,12 +71,24 @@ class PaymentsController < ApplicationController
   end
 
   def cancel
-    authorize @payment
+    authorize! @payment
 
-    @payment.mark_canceled!
+    @payment.mark_canceled!(current_user)
 
     flash[:success] = "Payment canceled"
     redirect_back_or_to payment_path(@payment)
+  end
+
+  def retry
+    authorize! @payment
+
+    begin
+      @payment.retry!
+    rescue ArgumentError => e
+      flash[:error] = e.message
+    end
+
+    redirect_to @payment
   end
 
   private
@@ -88,7 +111,7 @@ class PaymentsController < ApplicationController
   end
 
   def payment_params
-    params.require(:payment).permit(:amount, :purpose, :payee_id, file: [])
+    params.require(:payment).permit(:amount, :purpose, :payee_id, :classification, file: [])
   end
 
   def set_payment

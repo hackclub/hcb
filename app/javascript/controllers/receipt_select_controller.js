@@ -3,7 +3,7 @@ import fuzzysort from 'fuzzysort'
 
 class Receipt {
   constructor(el) {
-    this.filename = el.querySelector('strong').innerText.trim()
+    this.filename = el.dataset.receiptFilename ?? ''
     this.id = el.getAttribute('data-receipt-id')
     this.content = el.getAttribute('data-textual-content')
   }
@@ -15,14 +15,14 @@ class Receipt {
 
 export default class extends Controller {
   static targets = ['receipt', 'select', 'confirm', 'noResults', 'search']
-  static values = { selected: String }
 
   select(e) {
     const prevReceiptId = this.selectElement.value + ''
 
-    document
-      .querySelectorAll('.receipt--selected')
-      .forEach(el => el.classList.remove('receipt--selected'))
+    document.querySelectorAll('.receipt--selected').forEach(el => {
+      el.classList.remove('receipt--selected')
+      el.setAttribute('aria-pressed', 'false')
+    })
 
     const receiptId = e.currentTarget.getAttribute('data-receipt-id')
 
@@ -35,6 +35,7 @@ export default class extends Controller {
     this.confirmTarget.disabled = false
     this.selectElement.value = receiptId
     e.currentTarget.classList.add('receipt--selected')
+    e.currentTarget.setAttribute('aria-pressed', 'true')
 
     this.#render()
   }

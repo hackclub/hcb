@@ -1,6 +1,8 @@
+<%# locals: () %>
+
 <% if @event.logo.attached? %>
     <div class="relative donations-logo">
-        <% if policy(@event).update? %>
+        <% if allowed_to?(:update?, @event) %>
             <%= form_with model: @event, data: { "controller" => "form" }, class: "embedded-display-none" do |form| %>
                 <%= form.file_field :logo, required: true, class: "display-none", accept: "image/png,image/jpeg", data: { action: "change->form#submit" } %>
                 <%= form.label :logo do %>
@@ -13,7 +15,7 @@
                 <% end %>
             <% end %>
 
-            <%= link_to event_remove_logo_path(@event), method: :post do %>
+            <%= link_to event_remove_logo_path(@event), data: { turbo_method: :post } do %>
                 <div
                     role="button"
                     class="donations-logo-edit-btn donations-logo-edit-btn--left pointer select-none tooltipped tooltipped--e line-height-0 absolute rounded-full flex items-center justify-center embedded-display-none"
@@ -39,7 +41,7 @@
                 href="<%= Rails.application.routes.url_helpers.rails_representation_url(@event.logo.variant(resize: "16x16")) %>">
         <% end %>
     <% end %>
-<% elsif policy(@event).update? %>
+<% elsif allowed_to?(:update?, @event) %>
     <%= form_with model: @event, data: { "controller" => "form" }, class: "embedded-display-none" do |form| %>
         <%= form.file_field :logo, required: true, class: "display-none", accept: "image/png,image/jpeg", data: { action: "change->form#submit" } %>
         <%= form.label :logo do %>

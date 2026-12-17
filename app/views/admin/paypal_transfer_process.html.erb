@@ -10,6 +10,8 @@
 
 <h3>Transfer Details</h3>
 
+<%= render "events/mission_statement", event: @paypal_transfer.event %>
+
 <table class="table--autosize">
   <tbody>
     <tr>
@@ -64,7 +66,9 @@
   </tbody>
 </table>
 
-<%= render partial: "receipts/receipt", collection: @paypal_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+<div class="grid receipts_list text-left mt2 mb2">
+  <%= render partial: "receipts/receipt", collection: @paypal_transfer.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+</div>
 
 <hr>
 
@@ -88,3 +92,5 @@
 <% if @paypal_transfer.may_mark_failed? %>
   <%= button_to "Mark failed", mark_failed_paypal_transfer_path(@paypal_transfer) %>
 <% end %>
+
+<%= render "governance/admin/transfer/approval_attempts/history", transfer: @paypal_transfer %>

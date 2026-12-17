@@ -54,7 +54,7 @@ export const generateEventActions = data => {
     ...data.filter(restrictedFilter).map(event => ({
       id: `${event.slug}-transactions`,
       name: 'Transactions',
-      perform: navigate(`/${event.slug}/transactions`),
+      perform: navigate(`/${event.slug}/ledger`),
       icon: <Icon glyph="bank-account" size={16} />,
       parent: event.slug,
       keywords: 'ledger payments',
@@ -351,6 +351,15 @@ export const adminActions = (adminUrls, isPretending) => {
       icon: <Icon glyph="bolt" size={16} />,
       priority: Priority.HIGH,
     },
+    {
+      id: 'admin-home',
+      section: 'Admin Tools',
+      priority: Priority.HIGH,
+      name: 'Admin home',
+      keywords: 'admin tools dashboard',
+      icon: <Icon glyph="admin" size={16} />,
+      perform: navigate('/admin/home'),
+    },
     // spending
     {
       id: 'admin-ach-transfers',
@@ -385,6 +394,15 @@ export const adminActions = (adminUrls, isPretending) => {
       perform: navigate('/admin/wires'),
     },
     {
+      id: 'admin-wire-lookup',
+      section: 'Admin Tools',
+      priority: Priority.HIGH,
+      name: 'Wire lookup',
+      keywords: 'uetr swift tracking wire',
+      icon: <Icon glyph="web" size={16} />,
+      perform: navigate('/admin/wire_lookup'),
+    },
+    {
       id: 'admin-wise-transfers',
       section: 'Admin Tools',
       priority: Priority.HIGH,
@@ -416,6 +434,14 @@ export const adminActions = (adminUrls, isPretending) => {
       name: 'Pending ledger',
       icon: <Icon glyph="list" size={16} />,
       perform: navigate('/admin/pending_ledger'),
+    },
+    {
+      id: 'admin-ledger-items',
+      section: 'Admin Tools',
+      priority: Priority.HIGH,
+      name: 'Ledger items',
+      icon: <Icon glyph="list" size={16} />,
+      perform: navigate('/admin/ledger_items'),
     },
     {
       id: 'admin-raw-transactions',

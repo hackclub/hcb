@@ -1,0 +1,37 @@
+<%= turbo_frame_tag :admin_details_stripe_cards do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Stripe cards</h3>
+    <% if @stripe_cards.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Last 4</th>
+                <th>Card type</th>
+                <th>Status</th>
+                <th>Expires on</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @stripe_cards.each do |card| %>
+                <tr>
+                  <td><%= card.last4 %></td>
+                  <td><%= card.card_type.to_s.humanize %></td>
+                  <td><%= admin_status_badge(card.status_text) %></td>
+                  <td class="<%= "primary bold" if card.expired? %>"><%= Date.parse("#{card.stripe_exp_month}/#{card.stripe_exp_year}").strftime("%m/%y") %></td>
+                  <td><%= admin_view_icon(stripe_card_path(card), data: { turbo_frame: "_top" }) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @stripe_cards, entry_name: "stripe cards" %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty">No stripe cards</p>
+    <% end %>
+  </section>
+<% end %>

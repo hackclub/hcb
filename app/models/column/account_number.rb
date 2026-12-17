@@ -18,6 +18,7 @@
 # Indexes
 #
 #  index_column_account_numbers_on_account_number_bidx  (account_number_bidx) UNIQUE
+#  index_column_account_numbers_on_column_id            (column_id) UNIQUE
 #  index_column_account_numbers_on_event_id             (event_id) UNIQUE
 #
 # Foreign Keys
@@ -27,6 +28,12 @@
 module Column
   class AccountNumber < ApplicationRecord
     belongs_to :event
+
+    # Column's account numbers are 12 digits, its routing numbers 9, and its BICs 8
+    # characters. The page shows that many dots for a detail that isn't generated yet.
+    ACCOUNT_NUMBER_LENGTH = 12
+    ROUTING_NUMBER_LENGTH = 9
+    BIC_CODE_LENGTH = 8
 
     has_encrypted :account_number, :routing_number, :bic_code
 

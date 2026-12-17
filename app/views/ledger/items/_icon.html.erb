@@ -1,0 +1,8 @@
+<%# locals: (ledger_item:) %>
+
+<% icon = ledger_item.icon %>
+<% if icon.is_a?(YellowPages::Merchant) %>
+  <%= merchant_icon(icon, style: "height: 1.2em") %>
+<% else %>
+  <%= inline_icon(icon, size: 32) %>
+<% end %>
