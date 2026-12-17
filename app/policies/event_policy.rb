@@ -8,6 +8,10 @@ class EventPolicy < ApplicationPolicy
   def show? = is_public || auditor_or_reader?
   def show_in_v4? = auditor_or_reader?
 
+  # Pages about one of the org's records (a card grant's pre-authorization)
+  # show the org's nav to its team and the viewer's own nav to anyone else.
+  alias_rule :view_org_nav?, to: :auditor_or_reader?
+
   # Turbo frames for the event homepage (show)
   alias_rule :team_stats?, :recent_activity?, :balance_transactions?, :balance_chart?,
              :merchants_chart?, :categories_chart?, :tags_chart?, :users_chart?,
@@ -28,6 +32,11 @@ class EventPolicy < ApplicationPolicy
   def pin? = admin_or_member?
   alias_rule :unpin?, to: :pin?
 
+  # Rows on the org's lists (transfers, payments, invoices, a contractor's
+  # payments, pinned transactions) open the transaction for its team. The
+  # unpin button shows to the same viewers; unpin? decides whether it works.
+  alias_rule :link_transactions?, :view_unpin_button?, to: :auditor_or_reader?
+
   def permit_merchant? = admin_or_member?
 
   def update? = admin_or_manager?
@@ -39,6 +48,8 @@ class EventPolicy < ApplicationPolicy
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
   def announcement_overview? = is_public || record.announcements.published.any? || auditor_or_reader?
+  # Drafts (and the upcoming monthly announcement) and who follows the org.
+  alias_rule :view_announcement_drafts?, :view_followers?, to: :auditor_or_reader?
   def feed? = announcement_overview?
   def emburse_card_overview? = is_public || auditor_or_reader?
   def card_overview? = show? && record.approved? && record.plan.cards_enabled?
@@ -57,6 +68,9 @@ class EventPolicy < ApplicationPolicy
   def g_suite_create? = admin_or_manager? && is_not_demo_mode? && record.plan.google_workspace_enabled?
   def g_suite_verify? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
   def transfers? = show? && record.plan.transfers_enabled?
+
+  # The "get started" guide an empty tab shows its team instead of an empty list.
+  alias_rule :view_get_started_guides?, to: :auditor_or_reader?
 
   def payments?
     Flipper.enabled?(:payments_contractors_refresh_2026_06_26, record) && show? && record.plan.transfers_enabled?
@@ -89,6 +103,8 @@ class EventPolicy < ApplicationPolicy
   def reimbursements_pending_review_icon? = show?
   def contractors_pending_review_icon? = show?
   def reimbursements? = auditor_or_reader? && record.plan.reimbursements_enabled?
+  # The reimbursements settings icon and "New" button.
+  alias_rule :manage_reimbursements?, to: :admin_or_member?
   def employees? = auditor_or_reader? && Flipper.enabled?(:payroll_2025_02_13, record)
 
   # Gating on the sub-organizations this viewer may see, rather than on all of
@@ -98,6 +114,9 @@ class EventPolicy < ApplicationPolicy
     (is_public || auditor_or_reader?) && (record.subevents_enabled? || record.visible_subevents(scoped_user).exists?)
   end
   alias_rule :async_sub_organization_rows?, to: :sub_organizations?
+  # Live scoped tag updates, and whether the list includes sub-organizations
+  # that aren't transparent.
+  alias_rule :view_scoped_tags?, :view_private_sub_organizations?, to: :auditor_or_reader?
 
   def sub_organizations_in_v4? = auditor_or_reader? && sub_organizations?
 
@@ -124,6 +143,8 @@ class EventPolicy < ApplicationPolicy
   def request_call? = signee?
   alias_rule :hide_onboarding_message?, to: :request_call?
   def ledger? = is_public || auditor_or_reader?
+  # The team's ledger has links and tag controls the cached public one doesn't.
+  alias_rule :view_team_ledger?, to: :auditor_or_reader?
 
   private
 

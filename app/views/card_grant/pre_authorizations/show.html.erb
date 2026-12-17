@@ -1,6 +1,6 @@
 <% title "Grant to #{@card_grant.user.name}" %>
-<%= render "events/nav", selected: :transfers if allowed_to?(:view_private_details?, @event) %>
-<%= render "users/nav", selected: :home unless allowed_to?(:view_private_details?, @event) %>
+<%= render "events/nav", selected: :transfers if allowed_to?(:view_org_nav?, @event) %>
+<%= render "users/nav", selected: :home unless allowed_to?(:view_org_nav?, @event) %>
 
 <%= turbo_stream_from @pre_authorization %>
 

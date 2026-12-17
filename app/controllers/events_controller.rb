@@ -476,7 +476,7 @@ class EventsController < ApplicationController
     @announcement = Announcement.new
     @announcement.event = @event
 
-    if allowed_to?(:view_private_details?, @event)
+    if allowed_to?(:view_announcement_drafts?, @event)
       @all_announcements = Announcement.saved.where(event: @event).order(published_at: :desc, created_at: :desc)
     else
       @all_announcements = Announcement.published.where(event: @event).order(published_at: :desc, created_at: :desc)
@@ -1782,7 +1782,7 @@ class EventsController < ApplicationController
         !@missing_receipts
     )
 
-    @cacheable = !(allowed_to?(:view_private_details?, @event) || has_filters)
+    @cacheable = !(allowed_to?(:view_team_ledger?, @event) || has_filters)
   end
 
   def set_timeframe
@@ -1808,7 +1808,7 @@ class EventsController < ApplicationController
   # Status and total paid are computed in Ruby, so contractors are sorted in
   # memory. Without a sort param they stay newest first.
   def sorted_contractors(contractors, columns)
-    column = columns.find { |c| c[:key] == params[:sort] } if allowed_to?(:view_private_details?, @event)
+    column = columns.find { |c| c[:key] == params[:sort] } if allowed_to?(:contractor_details?, @event)
     return contractors unless column
 
     sorted = contractors.sort_by { |c| [column[:sort_by].call(c), c.created_at] }
