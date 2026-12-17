@@ -81,15 +81,17 @@
 
 <% if !can_choose %>
   <p class="muted">Only <%= @payee.email %> can choose who's being paid.</p>
+  <% if @legal_entities.empty? %>
+    <% admin_tool "px-2 py-1 mb-4" do %>
+      <p class="m-0">The user being paid doesn't have any legal entities yet - they must log in first!</p>
+    <% end %>
+  <% end %>
 <% else %>
   <% if @legal_entities.empty? %>
     <p>
       You don't have a legal entity to choose yet. Add the business you're being paid on
       behalf of, or contact us to be paid personally.
     </p>
-    <% admin_tool "px-2 py-1 mb-4" do %>
-      <p class="m-0">The user being paid doesn't have any legal entities yet - they must log in first!</p>
-    <% end %>
   <% end %>
 
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
