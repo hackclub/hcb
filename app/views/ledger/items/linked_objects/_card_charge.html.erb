@@ -4,6 +4,7 @@
 <% event = card_charge.stripe_card.event %>
 
 <% instance = ledger_item.hashid %>
+<% amount_breakdown = card_charge.amount_breakdown %>
 
 <% renderable_amount_cents = card_charge.stripe_atm_fee ? ledger_item.amount_cents.abs - card_charge.stripe_atm_fee : ledger_item.amount_cents.abs %>
 
@@ -112,6 +113,9 @@
         <span><strong><%= restricted_detail_label %></strong></span>
       <% end %>
     </div>
+    <% if ledger_item.author == current_user || organizer_signed_in?(event) %>
+      <%= render "card_charges/amount_breakdown", breakdown: amount_breakdown, modal_id: "amount_breakdown_#{instance}" %>
+    <% end %>
     <% if ledger_item.cpt_count > 0 %>
       <div>
         <span style="height: 100%;">
@@ -156,6 +160,8 @@
 </article>
 
 <% if ledger_item.author == current_user || organizer_signed_in?(event) %>
+  <%= render "card_charges/amount_breakdown_modal", breakdown: amount_breakdown, modal_id: "amount_breakdown_#{instance}" %>
+
   <%= modal "Merchant details", id: "merchant_details_#{instance}" do %>
 
     <div class="details mb2">
