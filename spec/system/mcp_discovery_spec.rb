@@ -39,9 +39,28 @@ RSpec.describe "Discovering HCB MCP", type: :system do
     expect(page).to have_css("#mcp:focus #mcp_server_url")
   end
 
+  it "remembers dismissing the Receipt Bin tip independently of the sidebar" do
+    visit my_inbox_path
+
+    within("#receipt-bin-mcp-callout") do
+      expect(page).to have_link("Set up HCB MCP", href: setup_path)
+      find("button[aria-label='Dismiss']").click
+    end
+
+    expect(page).to have_no_css("#receipt-bin-mcp-callout")
+    within("#sidebar") { expect(page).to have_link("Set up HCB MCP", href: setup_path) }
+
+    visit my_inbox_path
+    expect(page).to have_no_css("#receipt-bin-mcp-callout")
+    within("#sidebar") { expect(page).to have_link("Set up HCB MCP", href: setup_path) }
+  end
+
   it "links straight to setup in the sidebar when Wrapped isn't being promoted" do
     visit my_cards_path
-    within("#sidebar") { click_link "Set up HCB MCP" }
+    within("#sidebar") do
+      expect(page).to have_text("Upload receipts from Claude or ChatGPT, or ask about your spending.")
+      click_link "Set up HCB MCP"
+    end
 
     expect(page).to have_css("#mcp:focus #mcp_server_url")
     expect(page).to have_no_css("#sidebar a[href='#{setup_path}']")

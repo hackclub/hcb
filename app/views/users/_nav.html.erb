@@ -79,7 +79,7 @@
     <% if signed_in? && local_assigns[:selected] != :settings_integrations %>
       <%= render layout: "application/dismissible_callout",
                  locals: { key: "hide_hcb_mcp", id: "hcb-mcp-dialog", article_class: "bg-gradient-to-r from-violet-800 to-purple text-white text-sm" } do %>
-        Ask Claude or ChatGPT about your spending.
+        Upload receipts from Claude or ChatGPT, or ask about your spending.
         <%= link_to "Set up HCB MCP", settings_integrations_path(anchor: "mcp"), class: "block mt-1 bold !text-white", data: { dismissible_target: "link" } %>
       <% end %>
     <% end %>
