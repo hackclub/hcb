@@ -1,71 +1,83 @@
-<%# locals: (ledger: nil, items:, table_only: true, filter: nil, show_fee: false) %>
+<%# locals: (ledger: nil, items:, frame_id: ledger.present? ? dom_id(ledger) : "ledger", table_only: true, filter: nil, show_fee: false, show_author: true, receipt_upload_button: false, show_event_name: false, show_pagination: true, blankslate_text: "This ledger has no items yet", running_balances: nil, lazy_tag_menu: false) %>
 
-<% if !table_only && ledger.present? %>
-  <section class="details mb-4">
-    <div>
-      <strong>Type</strong>
-      <span><%= ledger.primary? ? "Primary Ledger" : "Non-Primary Ledger" %></span>
-    </div>
-
-    <% if ledger.event %>
+<%#
+  `frame_id: nil` renders the table without a turbo frame, for pages that put
+  several of these tables side by side (see my/inbox). `show_pagination: false`
+  leaves the paginator to the caller, for lists that aren't a Kaminari page.
+  `running_balances` is the ledger's balance after each item, keyed by item id
+  (Ledger::Query.running_balance_cents); passing it adds the column.
+%>
+<% ledger_content = capture do %>
+  <% if !table_only && ledger.present? %>
+    <section class="details mb-4">
       <div>
-        <strong>Event</strong>
-        <span><%= link_to ledger.event.name, event_path(ledger.event) %></span>
+        <strong>Type</strong>
+        <span><%= ledger.primary? ? "Primary Ledger" : "Non-Primary Ledger" %></span>
       </div>
-    <% end %>
 
-    <% if ledger.card_grant %>
+      <% if ledger.event %>
+        <div>
+          <strong>Event</strong>
+          <span><%= link_to ledger.event.name, event_path(ledger.event) %></span>
+        </div>
+      <% end %>
+
+      <% if ledger.card_grant %>
+        <div>
+          <strong>Card Grant</strong>
+          <span><%= link_to ledger.card_grant.name, card_grant_path(ledger.card_grant) %></span>
+        </div>
+      <% end %>
+
       <div>
-        <strong>Card Grant</strong>
-        <span><%= link_to ledger.card_grant.name, card_grant_path(ledger.card_grant) %></span>
+        <strong>Balance</strong>
+        <span><%= ledger.balance.format %></span>
       </div>
-    <% end %>
+    </section>
 
-    <div>
-      <strong>Balance</strong>
-      <span><%= ledger.balance.format %></span>
+    <h2>Ledger Items</h2>
+
+    <div class="flex items-center mb2 flex-col sm:flex-row">
+      <div class="flex-grow">
+        <%= page_entries_info items, entry_name: "item" %>
+      </div>
+      <%= paginate items %>
     </div>
-  </section>
+  <% end %>
 
-  <h2>Ledger Items</h2>
+  <% if defined?(filter) %>
+    <%= filter %>
+  <% end %>
 
-  <div class="flex items-center mb2 flex-col sm:flex-row">
-    <div class="flex-grow">
-      <%= page_entries_info items, entry_name: "item" %>
+  <% if items.present? %>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th><%# icon %></th>
+            <th class="hidden sm:table-cell">Date</th>
+            <th>Memo</th>
+            <th class="text-right">Amount</th>
+            <% if running_balances %><th class="text-right hidden sm:table-cell">Running balance</th><% end %>
+            <% if show_author %><th class="hidden sm:table-cell"><%# user avatar %></th><% end %>
+            <% if receipt_upload_button %><th><%# receipt buttons %></th><% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <%= render partial: "ledgers/pending_fee_transaction", locals: { ledger:, running_balances: } if show_fee && ledger.present? %>
+          <%= render partial: "ledger/item", locals: { show_author:, receipt_upload_button:, show_event_name:, running_balances:, lazy_tag_menu: }, collection: items, as: :item %>
+        </tbody>
+      </table>
     </div>
-    <%= paginate items %>
-  </div>
+
+    <%= paginate items if show_pagination %>
+  <% else %>
+    <%= blankslate blankslate_text %>
+  <% end %>
 <% end %>
 
-<% if defined?(filter) %>
-  <%= filter %>
-<% end %>
-
-<% if items.any? %>
-  <div class="table-container">
-    <table>
-      <thead>
-        <tr>
-          <th><%# icon %></th>
-          <th>Date</th>
-          <th>Memo</th>
-          <th><%# receipt count %></th>
-          <th class="text-right">Amount</th>
-          <% admin_tool("", "th") do %>
-            Short Code
-          <% end %>
-          <th><%# user avatar %></th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <%= render partial: "ledgers/pending_fee_transaction", locals: { ledger: } if show_fee && ledger.present? %>
-        <%= render partial: "ledger/item", collection: items, as: :item %>
-      </tbody>
-    </table>
-  </div>
-
-  <%= paginate items %>
+<% if frame_id %>
+  <%= turbo_frame_tag(frame_id) { ledger_content } %>
 <% else %>
-  <%= blankslate "This ledger has no items yet" %>
+  <%= ledger_content %>
 <% end %>

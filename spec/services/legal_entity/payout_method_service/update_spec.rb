@@ -42,6 +42,57 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(default.details.routing_number).to eq("021000021")
     end
 
+    it "stores a trimmed user-provided name and ignores a blank one" do
+      named = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: valid_ach_attrs,
+        name: "  My Chase Bank Account  "
+      )
+      expect(named.run).to be(true)
+      expect(named.payout_method.name).to eq("My Chase Bank Account")
+
+      unnamed = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: valid_ach_attrs,
+        name: "   "
+      )
+      expect(unnamed.run).to be(true)
+      expect(unnamed.payout_method.name).to be_nil
+    end
+
+    it "keeps the existing ACH numbers when they come back masked (e.g. a nickname-only edit)" do
+      existing = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: { account_number: "••••5678", routing_number: "•••••0021" },
+        name: "My Chase Bank Account",
+        replacing: existing
+      )
+
+      expect(service.run).to be(true)
+      expect(service.payout_method.name).to eq("My Chase Bank Account")
+      expect(service.payout_method.details.account_number).to eq("12345678")
+      expect(service.payout_method.details.routing_number).to eq("021000021")
+    end
+
+    it "updates the ACH numbers when the user actually re-enters them" do
+      existing = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: { account_number: "87654321", routing_number: "021000021" },
+        replacing: existing
+      )
+
+      expect(service.run).to be(true)
+      expect(service.payout_method.details.account_number).to eq("87654321")
+    end
+
     it "replaces the existing default and unsets the previous one" do
       old = seed_default(LegalEntity::PayoutMethod::Check.new(
                            address_line1: "1 Main St", address_city: "New York",
@@ -116,6 +167,98 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(user.reload.default_payout_method.details).to be_a(LegalEntity::PayoutMethod::WiseTransfer)
     end
 
+    def failed_payout_holding_for(report, **transfer)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled, **transfer).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+    end
+
+    it "refuses to switch to Wise while a payout that failed on another rail is outstanding" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      old_pm = seed_default(LegalEntity::PayoutMethod::Wire.new(account_number: "GB29NWBK60161331926819", bic_code: "NWBKGB2L", recipient_country: 1))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed, name: "Train tickets")
+      stub_request(:get, /api\.column\.com\/institutions/) # the wire factory's recipient bank is German
+        .to_return(status: 200, body: { country_code: "DE" }.to_json, headers: { "Content-Type" => "application/json" })
+      payout_holding = failed_payout_holding_for(report, wire: create(:wire, event: create(:event, :with_positive_balance)))
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs
+      )
+
+      expect(service.run).to be(false)
+      expect(service.error_messages.sole).to eq(
+        "The failed international wire payout for \"Train tickets\" can't be sent again as a Wise transfer. " \
+        "Choose an ACH, check or wire method to send it again, or contact HCB to cancel the report."
+      )
+      expect(user.reload.default_payout_method).to eq(old_pm)
+      expect(report.reload.legal_entity_payout_method).to eq(old_pm)
+      expect(payout_holding.reload).to be_failed
+    end
+
+    it "still re-points a failed Wise payout to updated Wise details" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      old_pm = seed_default(LegalEntity::PayoutMethod::WiseTransfer.new(valid_wise_attrs))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed, currency: "CAD")
+      wise_transfer = WiseTransfer.create!(
+        event: create(:event), user:, amount_cents: 10_00, currency: "CAD", recipient_country: "CA",
+        address_postal_code: "M5V2T6", recipient_name: "Fiona Hackworth", recipient_email: "fiona@example.com",
+        payment_for: "Reimbursement", quoted_usd_amount_cents: 7_50 # skips generate_quote!, which needs a live exchange rate
+      )
+      payout_holding = failed_payout_holding_for(report, wise_transfer:)
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs.merge(address_line1: "2 Main St"),
+        replacing: old_pm
+      )
+
+      expect(service.run).to be(true)
+      expect(report.reload.legal_entity_payout_method).to eq(user.reload.default_payout_method)
+      expect(payout_holding.reload).to be_settled
+    end
+
+    it "lets a non-default Wise method be edited alongside a failed non-Wise payout, since that payout stays where it is" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      default_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      wise_pm = user.personal_legal_entity.payout_methods.create!(default: false, details: LegalEntity::PayoutMethod::WiseTransfer.new(valid_wise_attrs))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
+      payout_holding = failed_payout_holding_for(report)
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs.merge(address_line1: "2 Main St"),
+        make_default: false,
+        replacing: wise_pm
+      )
+
+      expect(service.run).to be(true)
+      expect(report.reload.legal_entity_payout_method).to eq(default_pm)
+      expect(payout_holding.reload).to be_failed
+    end
+
+    it "lets a non-default Wise method be added alongside a failed non-Wise payout, since nothing is re-pointed to it" do
+      create(:event, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+      old_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
+      payout_holding = failed_payout_holding_for(report)
+
+      service = described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::WiseTransfer",
+        details_attrs: valid_wise_attrs,
+        make_default: false
+      )
+
+      expect(service.run).to be(true)
+      expect(report.reload.legal_entity_payout_method).to eq(old_pm)
+      expect(payout_holding.reload).to be_failed
+    end
+
     it "re-points reports with a failed payout to the corrected method" do
       seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
       report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
@@ -138,43 +281,6 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(report.reload.legal_entity_payout_method).to eq(new_pm)
     end
 
-    it "only re-points failed reports tied to the method being replaced" do
-      other_method = user.personal_legal_entity.payout_methods.create!(
-        default: false,
-        details: LegalEntity::PayoutMethod::Wire.new(
-          account_number: "GB29NWBK60161331926819", bic_code: "NWBKGB2L", recipient_country: 1,
-          address_line1: "1 Main St", address_city: "London", address_state: "England",
-          address_postal_code: "SW1A 1AA"
-        )
-      )
-      seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
-      replaced_default = user.default_payout_method
-
-      # Failed report using the default (will be corrected by this update).
-      on_default = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
-      # Failed report pinned to a different method (must stay put).
-      on_other = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
-      on_other.update_columns(legal_entity_payout_method_id: other_method.id)
-      [on_default, on_other].each do |report|
-        Reimbursement::PayoutHolding.insert_all([{
-                                                  reimbursement_reports_id: report.id, amount_cents: 100,
-                                                  aasm_state: "failed", created_at: Time.current, updated_at: Time.current
-                                                }])
-      end
-
-      described_class.new(
-        legal_entity: user.personal_legal_entity,
-        details_type: "LegalEntity::PayoutMethod::AchTransfer",
-        details_attrs: valid_ach_attrs,
-        replacing: replaced_default
-      ).run
-
-      new_default = user.reload.default_payout_method
-      expect(new_default).not_to eq(replaced_default)
-      expect(on_default.reload.legal_entity_payout_method).to eq(new_default)
-      expect(on_other.reload.legal_entity_payout_method).to eq(other_method)
-    end
-
     it "re-points draft reports to the corrected method" do
       seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
       report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft)
@@ -191,37 +297,6 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       new_pm = user.reload.default_payout_method
       expect(new_pm).not_to eq(old_pm)
       expect(report.reload.legal_entity_payout_method).to eq(new_pm)
-    end
-
-    it "only re-points draft reports tied to the method being replaced" do
-      other_method = user.personal_legal_entity.payout_methods.create!(
-        default: false,
-        details: LegalEntity::PayoutMethod::Wire.new(
-          account_number: "GB29NWBK60161331926819", bic_code: "NWBKGB2L", recipient_country: 1,
-          address_line1: "1 Main St", address_city: "London", address_state: "England",
-          address_postal_code: "SW1A 1AA"
-        )
-      )
-      seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
-      replaced_default = user.default_payout_method
-
-      # Draft using the default (will be corrected by this update).
-      on_default = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft)
-      # Draft pinned to a different method (must stay put).
-      on_other = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft)
-      on_other.update_columns(legal_entity_payout_method_id: other_method.id)
-
-      described_class.new(
-        legal_entity: user.personal_legal_entity,
-        details_type: "LegalEntity::PayoutMethod::AchTransfer",
-        details_attrs: valid_ach_attrs,
-        replacing: replaced_default
-      ).run
-
-      new_default = user.reload.default_payout_method
-      expect(new_default).not_to eq(replaced_default)
-      expect(on_default.reload.legal_entity_payout_method).to eq(new_default)
-      expect(on_other.reload.legal_entity_payout_method).to eq(other_method)
     end
 
     it "leaves healthy in-flight reports pinned to their own payout method on update" do
@@ -267,6 +342,53 @@ RSpec.describe LegalEntity::PayoutMethodService::Update do
       expect(new_pm).not_to eq(old)
       expect(new_pm).not_to be_archived
       expect(new_pm.details.account_number).to eq("99999999")
+    end
+
+    it "moves only the reports on the replaced method when it is not the default" do
+      default_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      other_pm = user.personal_legal_entity.payout_methods.create!(default: false, details: LegalEntity::PayoutMethod::AchTransfer.new(account_number: "99999999", routing_number: "021000021"))
+      on_other = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft, legal_entity_payout_method: other_pm)
+      on_default = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft)
+      failed_on_default = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed)
+      Reimbursement::PayoutHolding.insert_all([{
+                                                reimbursement_reports_id: failed_on_default.id, amount_cents: 100,
+                                                aasm_state: "failed", created_at: Time.current, updated_at: Time.current
+                                              }])
+
+      described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: { account_number: "88888888", routing_number: "021000021" },
+        make_default: false,
+        replacing: other_pm
+      ).run
+
+      replacement = user.personal_legal_entity.payout_methods.unarchived.where(default: false).sole
+      expect(on_other.reload.legal_entity_payout_method).to eq(replacement)
+      expect(on_default.reload.legal_entity_payout_method).to eq(default_pm)
+      expect(failed_on_default.reload.legal_entity_payout_method).to eq(default_pm)
+      expect(failed_on_default.payout_holding).to be_failed
+    end
+
+    it "moves failed and draft reports off other methods when the replacement is the default" do
+      default_pm = seed_default(LegalEntity::PayoutMethod::AchTransfer.new(valid_ach_attrs))
+      other_pm = user.personal_legal_entity.payout_methods.create!(default: false, details: LegalEntity::PayoutMethod::AchTransfer.new(account_number: "99999999", routing_number: "021000021"))
+      failed_on_other = create(:reimbursement_report, user:, event: create(:event), aasm_state: :reimbursed, legal_entity_payout_method: other_pm)
+      Reimbursement::PayoutHolding.insert_all([{
+                                                reimbursement_reports_id: failed_on_other.id, amount_cents: 100,
+                                                aasm_state: "failed", created_at: Time.current, updated_at: Time.current
+                                              }])
+
+      described_class.new(
+        legal_entity: user.personal_legal_entity,
+        details_type: "LegalEntity::PayoutMethod::AchTransfer",
+        details_attrs: { account_number: "88888888", routing_number: "021000021" },
+        make_default: true,
+        replacing: default_pm
+      ).run
+
+      expect(failed_on_other.reload.legal_entity_payout_method).to eq(user.reload.default_payout_method)
+      expect(failed_on_other.payout_holding).to be_settled
     end
 
     it "keeps the new record as default when the replaced one was default" do

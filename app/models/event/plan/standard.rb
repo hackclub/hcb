@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -48,10 +49,6 @@ class Event
       end
 
       def exempt_from_wire_minimum?
-        false
-      end
-
-      def requires_reimbursement_expense_categorization?
         false
       end
 

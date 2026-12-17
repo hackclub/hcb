@@ -13,10 +13,11 @@ class LegalEntity
     class Update
       attr_reader :payout_method
 
-      def initialize(legal_entity:, details_type:, details_attrs: {}, make_default: true, replacing: nil)
+      def initialize(legal_entity:, details_type:, details_attrs: {}, name: nil, make_default: true, replacing: nil)
         @legal_entity = legal_entity
         @details_type = details_type
         @details_attrs = details_attrs || {}
+        @name = name&.strip.presence
         @make_default = make_default
         @replacing = replacing
       end
@@ -26,13 +27,14 @@ class LegalEntity
         apply_business_rules
         return false if @payout_method.errors.any?
 
-        replaced_method = @replacing
-
         # autosave: true on :details saves the detail record and the payout
         # method together, atomically, even inside the controller's transaction.
         saved = @payout_method.save
         if saved
-          repoint_failed_and_draft_reports(replaced_method) if @replacing || @make_default
+          if @replacing || @make_default
+            repoint_failed_and_draft_reports
+            retry_failed_payments
+          end
           @replacing.archive! if @replacing && @replacing != @payout_method
         end
         saved
@@ -46,28 +48,64 @@ class LegalEntity
         @payout_method&.error_messages || []
       end
 
+      # Why a Wise method can't be made the default for `legal_entity` right
+      # now, or nil. A new default takes over the entity's failed payouts (see
+      # #repoint_failed_and_draft_reports), and a payout that failed on another
+      # rail can't go out again through Wise: its amount was fixed in USD when
+      # the report was approved, while a Wise transfer is quoted with its own
+      # fee and conversion. Replacing a method can't cross rails, since an edit
+      # keeps the method's type, so only default saves are checked.
+      def self.wise_unavailable_reason(legal_entity)
+        payout_holding = Reimbursement::PayoutHolding.failed_non_wise.where(report: Reimbursement::Report.where(user: legal_entity.users)).first
+        return if payout_holding.nil?
+
+        report = payout_holding.report
+        "The failed #{report.transfer_text} payout for \"#{report.name}\" can't be sent again as a Wise transfer. Choose an ACH, check or wire method to send it again, or contact HCB to cancel the report."
+      end
+
       private
 
       def build_payout_method
         details_class = LegalEntity::PayoutMethod.details_class_for(@details_type)
-        pm = LegalEntity::PayoutMethod.new(legal_entity: @legal_entity, default: @make_default)
-        pm.details = details_class.new(@details_attrs) if details_class
+        pm = LegalEntity::PayoutMethod.new(legal_entity: @legal_entity, default: @make_default, name: @name)
+        pm.details = details_class.new(preserved_details_attrs(details_class)) if details_class
         pm
+      end
+
+      # Masked fields (e.g. ACH account / routing numbers) are shown masked in the
+      # edit form. If a value comes back still masked, the user didn't change it.
+      # keep the existing value instead of overwriting it with the mask. This lets
+      # a nickname-only edit succeed without re-entering the account details.
+      def preserved_details_attrs(details_class)
+        attrs = @details_attrs.dup
+        existing = @replacing&.details
+        return attrs unless existing.is_a?(details_class)
+
+        attrs.each do |field, value|
+          attrs[field] = existing.public_send(field) if value.to_s.include?("•")
+        end
+        attrs
       end
 
       def apply_business_rules
         if @payout_method.details.nil?
           @payout_method.errors.add(:base, "is invalid. Please choose another method.")
+        elsif @make_default && @payout_method.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && (reason = self.class.wise_unavailable_reason(@legal_entity))
+          @payout_method.errors.add(:base, reason)
         end
       end
 
-      def repoint_failed_and_draft_reports(replaced_method)
-        on_replaced_method = Reimbursement::Report
-                             .where(user: @legal_entity.users)
-                             .where(legal_entity_payout_method_id: replaced_method&.id)
+      # A replaced method is archived in #run, so the failed and draft reports on
+      # it move to its replacement. Only a new default also takes over the ones
+      # pointed at other methods: that is how fixing payout details after a
+      # failed payout gets it sent again, and editing a non-default method
+      # shouldn't pull payouts away from the default.
+      def repoint_failed_and_draft_reports
+        reports = Reimbursement::Report.where(user: @legal_entity.users)
+        reports = reports.where(legal_entity_payout_method: @replacing) unless @make_default
 
-        failed = on_replaced_method.joins(:payout_holding).where(reimbursement_payout_holdings: { aasm_state: :failed })
-        draft = on_replaced_method.where(aasm_state: :draft)
+        failed = reports.joins(:payout_holding).where(reimbursement_payout_holdings: { aasm_state: :failed })
+        draft = reports.where(aasm_state: :draft)
 
         # update! runs validations and records the change in paper_trail; each
         # is wrapped in safely so a single report that can't be repointed is
@@ -75,10 +113,19 @@ class LegalEntity
         # payout-method change or the other repoints.
         (failed + draft).each do |report|
           safely do
-            report.update!(legal_entity_payout_method: @payout_method)
-            report.convert_report_currency!(@payout_method.currency) if report.mismatched_currency?
+            ActiveRecord::Base.transaction do
+              report.update!(legal_entity_payout_method: @payout_method)
+              report.convert_report_currency!(@payout_method.currency) if report.mismatched_currency?
+              report.payout_holding.mark_settled! if report.payout_holding&.failed?
+            end
           end
         end
+      end
+
+      def retry_failed_payments
+        failed_payments = @legal_entity.payments.where(aasm_state: :sent).select { |payment| payment.attempts.order(created_at: :desc).first.failed? }
+
+        failed_payments.each(&:retry!)
       end
 
     end

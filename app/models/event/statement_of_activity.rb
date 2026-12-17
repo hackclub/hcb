@@ -69,29 +69,35 @@ class Event
     memo_wise def category_totals
       totals = transactions.includes(:category).group("category.slug").sum(:amount_cents)
 
-      # Ideally, we'd use the preprocessed transactions categories provided by `grouped_transactions`. However, in this case, it's more efficient to use the raw `transactions` so that we can compute the majority of these category totals in SQL. Then, we use `grouped_transactions` to correct/replace the category totals for Internal Transfers (which get split into Intra/Inter org transfers)
-      if totals.key?(INTERNAL_TRANSFER_SLUG)
-        virtual_totals = grouped_transactions
-                         .slice(INTRA_ORG_TRANSFER, INTER_ORG_TRANSFER)
-                         .transform_keys(&:slug)
-                         .transform_values { |txns| txns.sum(&:amount_cents) }
+      # Ideally, we'd use the preprocessed transactions categories provided by `grouped_transactions`. However, in this case, it's more efficient to use the raw `transactions` so that we can compute the majority of these category totals in SQL. Then, we use `grouped_transactions` to correct/replace the category totals for Internal Transfers (which get split into Intra/Inter org transfers) and for payments between organizations in the statement (which move to Intra org transfers)
+      intra_payments = grouped_transactions.fetch(INTRA_ORG_TRANSFER, []).reject { |t| t.category.slug == INTERNAL_TRANSFER_SLUG }
+      return totals unless totals.key?(INTERNAL_TRANSFER_SLUG) || intra_payments.any?
 
-        totals.except(INTERNAL_TRANSFER_SLUG).merge(virtual_totals)
-      else
-        totals
-      end
+      intra_payments.each { |t| totals[t.category.slug] -= t.amount_cents }
+      virtual_totals = grouped_transactions
+                       .slice(INTRA_ORG_TRANSFER, INTER_ORG_TRANSFER)
+                       .transform_keys(&:slug)
+                       .transform_values { |txns| txns.sum(&:amount_cents) }
+
+      totals.except(INTERNAL_TRANSFER_SLUG).merge(virtual_totals)
     end
 
     memo_wise def net_asset_change
       transactions.sum(:amount_cents)
     end
 
+    # Repayments pay an expense back, so they lower expenses rather than count
+    # as revenue.
     memo_wise def total_revenue
-      transactions.where("amount_cents > 0").sum(:amount_cents)
+      transactions.where("amount_cents > 0").sum(:amount_cents) - repayments_received - intra_org_transfer_amounts.select(&:positive?).sum
     end
 
     memo_wise def total_expense
-      transactions.where("amount_cents < 0").sum(:amount_cents)
+      transactions.where("amount_cents < 0").sum(:amount_cents) + repayments_received - intra_org_transfer_amounts.select(&:negative?).sum
+    end
+
+    memo_wise def repayments_received
+      transactions.where("amount_cents > 0").where(ledger_item_id: Repayment.received_ledger_items.select(:id)).sum(:amount_cents)
     end
 
     memo_wise def xlsx
@@ -174,6 +180,17 @@ class Event
 
     attr_reader(:start_date_param, :end_date_param)
 
+    # Money moved between two included organizations is neither raised nor spent by the group.
+    # Only transfers with both legs in range are left out, so raised + spent still equals net.
+    def intra_org_transfer_amounts
+      grouped_transactions.fetch(INTRA_ORG_TRANSFER, [])
+                          .group_by { |transaction| transaction.hcb_code.to_s[DISBURSEMENT_HCB_CODE_REGEX, 1] }
+                          .values
+                          .select { |legs| legs.sum(&:amount_cents).zero? }
+                          .flatten
+                          .map(&:amount_cents)
+    end
+
     memo_wise def grouped_transactions
       transactions.includes(:category, :local_hcb_code, :event).group_by do |transaction|
         reporting_category_for(transaction)
@@ -182,29 +199,42 @@ class Event
 
     def reporting_category_for(transaction)
       category = transaction.category
-      return category unless category&.slug == INTERNAL_TRANSFER_SLUG
-
       disbursement_id = transaction.hcb_code.to_s[DISBURSEMENT_HCB_CODE_REGEX, 1]&.to_i
-      return category unless disbursement_id
+      return category unless category && disbursement_id
 
-      intra_organization_disbursement_ids.include?(disbursement_id) ? INTRA_ORG_TRANSFER : INTER_ORG_TRANSFER
+      disbursement = intra_organization_disbursements[disbursement_id]
+      if category.slug == INTERNAL_TRANSFER_SLUG
+        disbursement ? INTRA_ORG_TRANSFER : INTER_ORG_TRANSFER
+      # A payment between two organizations in the statement is neither's
+      # revenue or expense. A repayment isn't in
+      # intra_organization_disbursements, so it keeps its category.
+      elsif disbursement&.transfer_type_payment?
+        INTRA_ORG_TRANSFER
+      else
+        category
+      end
     end
 
-    memo_wise def intra_organization_disbursement_ids
+    # Transfers in the statement with both organizations in it, by id: those
+    # categorized as internal transfers, and payments. A repayment is left out,
+    # whatever its category, since its sides then report the repaid expense:
+    # repayments_received already takes its incoming side out of revenue.
+    memo_wise def intra_organization_disbursements
       event_ids = events.map(&:id)
+      disbursement_transactions = transactions.where("canonical_transactions.hcb_code ~ ?", "^HCB-(500|550)-\\d+$")
+      disbursement_id_sql = Arel.sql("substring(canonical_transactions.hcb_code from 'HCB-(?:500|550)-(\\d+)')::int")
+      internal_transfer_ids = disbursement_transactions
+                              .joins(:category_mapping)
+                              .where(transaction_category_mappings: { category: TransactionCategory.where(slug: INTERNAL_TRANSFER_SLUG) })
+                              .select(disbursement_id_sql)
+      # A repayment transfer, or one marked as a repayment, is linked through its incoming side (see Repayment.markable_item).
+      repayment_ids = Repayment.received_ledger_items.where(linked_object_type: "Disbursement::Incoming").select(:linked_object_id)
 
-      disbursement_ids = transactions
-                         .joins(:category_mapping)
-                         .where(transaction_category_mappings: { category: TransactionCategory.where(slug: INTERNAL_TRANSFER_SLUG) })
-                         .where("canonical_transactions.hcb_code ~ ?", "^HCB-(500|550)-\\d+$")
-                         .pluck(Arel.sql("substring(canonical_transactions.hcb_code from 'HCB-(?:500|550)-(\\d+)')::int"))
-                         .uniq
-
-      return Set.new if disbursement_ids.empty?
-
-      Disbursement.where(id: disbursement_ids, source_event_id: event_ids, event_id: event_ids)
-                  .pluck(:id)
-                  .to_set
+      in_scope = Disbursement.where(source_event_id: event_ids, event_id: event_ids).where.not(id: repayment_ids)
+      in_scope.where(id: internal_transfer_ids)
+              .or(in_scope.transfer_type_payment.where(id: disbursement_transactions.select(disbursement_id_sql)))
+              .select(:id, :transfer_type)
+              .index_by(&:id)
     end
 
     def transactions

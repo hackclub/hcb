@@ -1,34 +1,17 @@
 # frozen_string_literal: true
 
 class PayeePolicy < ApplicationPolicy
-  def index?
-    EventPolicy.new(user, record).new_payment?
-  end
+  # Asked about the org. `with:` since `allowed_to?` would otherwise ask the
+  # org of this policy.
+  def index? = allowed_to?(:create_payment?, record, with: EventPolicy)
 
-  def create?
-    EventPolicy.new(user, record.event).new_payment?
-  end
+  # `with:` so a deleted org (nil) is still asked, and refused, as Pundit did.
+  def create? = allowed_to?(:create_payment?, record.event, with: EventPolicy)
 
-  def update?
-    member?
-  end
+  def update? = staff?(:write) || manager?
+  alias_rule :archive?, to: :update?
 
-  def archive?
-    member?
-  end
-
-  def choose_legal_entity?
-    user.auditor? || user.email == record.email
-  end
-
-  def set_legal_entity?
-    record.legal_entity.nil? && (user.admin? || user.email == record.email)
-  end
-
-  private
-
-  def member?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :member)
-  end
+  def choose_legal_entity? = user.present? && (staff?(:read) || user.email == record.email)
+  def set_legal_entity? = record.legal_entity.nil? && user.present? && (staff?(:write) || user.email == record.email)
 
 end

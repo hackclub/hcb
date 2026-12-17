@@ -6,7 +6,7 @@ class TransactionsController < ApplicationController
   skip_before_action :signed_in_user
 
   def index
-    authorize Transaction
+    authorize! Transaction
 
     @needs_action = Transaction.needs_action
     @transactions = Transaction.order(:date).includes(:bank_account).page params[:page]
@@ -16,7 +16,7 @@ class TransactionsController < ApplicationController
     begin
       # DEPRECATED
       @transaction = Transaction.with_deleted.find(params[:id])
-      authorize @transaction
+      authorize! @transaction
 
       @event = @transaction.event
 
@@ -24,7 +24,7 @@ class TransactionsController < ApplicationController
     rescue ActiveRecord::RecordNotFound => e
       @transaction = CanonicalTransaction.find(params[:id])
 
-      authorize @transaction
+      authorize! @transaction
 
       @event = @transaction.event
       @hcb_code = @transaction.local_hcb_code
@@ -33,7 +33,7 @@ class TransactionsController < ApplicationController
 
   def edit
     @transaction = Transaction.find(params[:id])
-    authorize @transaction
+    authorize! @transaction
     @event = @transaction.event
 
     # so the fee relationship fields render
@@ -55,7 +55,7 @@ class TransactionsController < ApplicationController
 
   def update
     @transaction = Transaction.find(params[:id])
-    authorize @transaction
+    authorize! @transaction
 
     currently_categorized = @transaction.categorized?
     fee_relationship = @transaction.fee_relationship
@@ -85,7 +85,7 @@ class TransactionsController < ApplicationController
 
         redirect_to @transaction
       else
-        render :edit, status: :unprocessable_entity
+        render :edit, status: :unprocessable_content
       end
     end
   end

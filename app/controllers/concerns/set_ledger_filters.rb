@@ -3,23 +3,95 @@
 module SetLedgerFilters
   extend ActiveSupport::Concern
 
+  # Params that narrow a ledger. `q` is excluded because the search box renders
+  # outside the filter menu; `subledger` because it picks which ledger to show
+  # rather than filtering one.
+  FILTER_PARAMS = %i[
+    tag user type start end minimum_amount maximum_amount
+    missing_receipts merchant direction category
+  ].freeze
+
+  TYPE_PREDICATES = {
+    "ach_transfer"           => { "$eq": "AchTransfer" },
+    "mailed_check"           => { "$in": ["Check", "IncreaseCheck"] },
+    "hcb_transfer"           => { "$in": ["Disbursement::Outgoing", "Disbursement::Incoming"] },
+    "card_charge"            => { "$eq": "CardCharge" },
+    "check_deposit"          => { "$eq": "CheckDeposit" },
+    "donation"               => { "$eq": "Donation" },
+    "invoice"                => { "$eq": "Invoice" },
+    "fiscal_sponsorship_fee" => { "$eq": "BankFee" },
+    "reimbursement"          => { "$eq": "Reimbursement::ExpensePayout" },
+    "wire"                   => { "$eq": "Wire" },
+    "paypal_transfer"        => { "$eq": "PaypalTransfer" },
+    "wise_transfer"          => { "$eq": "WiseTransfer" }
+  }.freeze
+
+  # Zero-amount items are subject to a status allowlist.
+  VISIBLE = {
+    "$or": [
+      { amount_cents: { "$ne": 0 } },
+      { status: { "$in": ["settled", "pending", "reversed"] } }
+    ]
+  }.freeze
+
   included do
     private
+
+    # Filtering is what makes a transparent organization expensive to read
+    # anonymously: every combination is a separate, uncacheable trip through the
+    # transaction engines. Anonymous readers get the unfiltered page.
+    #
+    # Runs before the filters are resolved, because resolving them is most of the
+    # cost.
+    def reject_disabled_filters
+      @ledger_filters_disabled = !signed_in?
+      return unless @ledger_filters_disabled
+      return if FILTER_PARAMS.none? { |name| params[name].present? }
+
+      render plain: "Invalid parameters. Please try again", status: :bad_request
+    end
+
+    # Accepts what the filter menu's date range picker does (see `#parseDate` in
+    # date_range_picker_controller.js): YYYY-MM-DD from year 1000, where a typed
+    # month or day can be a single digit. Anything else (a hand-edited URL, say)
+    # is ignored rather than raising `Date::Error`. The pattern is checked first
+    # because `strptime` ignores trailing characters. Zero-padded so the picker
+    # can prefill it.
+    def parse_filter_date(value)
+      return unless value.is_a?(String) && value.match?(/\A[1-9]\d{3}-\d{1,2}-\d{1,2}\z/)
+
+      Date.strptime(value, "%Y-%m-%d").iso8601
+    rescue Date::Error
+      nil
+    end
+
+    # The `start` or `end` filter. One that's ignored (see `parse_filter_date`)
+    # is also taken out of the request's query, which the page's filter links
+    # and forms are built from; it would ride along on every later filter.
+    def filter_date_param(name)
+      date = parse_filter_date(params[name])
+      if date.nil?
+        params.delete(name)
+        request.query_parameters.delete(name)
+      end
+      date
+    end
 
     def set_ledger_filters
       # The search query name was historically `search`. It has since been renamed
       # to `q`. This following line retains backwards compatibility.
       params[:q] ||= params[:search]
 
+      reject_disabled_filters
+      return if performed?
+
       if params[:tag]
         @tag = Tag.find_by(event_id: @event.id, label: params[:tag])
       end
 
-      @user = @event.users.friendly.find(params[:user], allow_nil: true) if params[:user]
-
       @type = params[:type].presence
-      @start_date = params[:start].presence
-      @end_date = params[:end].presence
+      @start_date = filter_date_param(:start)
+      @end_date = filter_date_param(:end)
       @minimum_amount = params[:minimum_amount].presence ? Money.from_amount(params[:minimum_amount].to_f) : nil
       @maximum_amount = params[:maximum_amount].presence ? Money.from_amount(params[:maximum_amount].to_f) : nil
       @missing_receipts = params[:missing_receipts].present?
@@ -33,20 +105,20 @@ module SetLedgerFilters
                  else
                    [@ledger]
                  end
-      author_ids = Ledger::Item.where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id)).select(:author_id)
-      @users = User.where(id: author_ids).or(User.where(id: @event.users.select(:id))).with_attached_profile_picture.order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
 
-      if @merchant
-        merchant = @event.merchants.find { |merchant| merchant[:id] == @merchant }
+      author_ids = Ledger::Item
+                   .where(id: Ledger::Mapping.where(ledger: @ledgers).select(:ledger_item_id))
+                   .where.not(author_id: nil)
+                   .distinct
+                   .select(:author_id)
+      organizer_ids = @event.users.select(:id)
+      @users = User.where("users.id IN (#{author_ids.to_sql} UNION #{organizer_ids.to_sql})")
+                   .with_attached_profile_picture
+                   .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
 
-        @merchant_name = merchant.present? ? merchant[:name] : "Merchant #{@merchant}"
-      end
+      @user = @users.friendly.find(params[:user], allow_nil: true) if params[:user]
 
-      @ledger_filters_disabled = !signed_in?
-      has_filters = @tag || @user || @type || @start_date || @end_date || @minimum_amount || @maximum_amount || @missing_receipts || @merchant || @direction || @category
-      if @ledger_filters_disabled && has_filters
-        render plain: "Invalid parameters. Please try again", status: :bad_request
-      end
+      @merchant_name = @event.merchant_name(@merchant) || "Merchant #{@merchant}" if @merchant
     end
 
     def ledger_query
@@ -81,30 +153,15 @@ module SetLedgerFilters
       # Whole-day inclusive end bound, matching the old transactions page
       query << { datetime: { "$lt": @end_date.to_date.next_day } } if @end_date.present?
 
-      query << { author: { "$eq": @user.slug } } if @user.present?
+      query << { author: { "$eq": @user&.slug || params[:user] } } if params[:user].present?
 
-      if @type.present?
-        linked_object_type = {
-          "ach_transfer"           => { "$eq": "AchTransfer" },
-          "mailed_check"           => { "$in": ["Check", "IncreaseCheck"] },
-          "hcb_transfer"           => { "$in": ["Disbursement::Outgoing", "Disbursement::Incoming"] },
-          "card_charge"            => { "$eq": "CardCharge" },
-          "check_deposit"          => { "$eq": "CheckDeposit" },
-          "donation"               => { "$eq": "Donation" },
-          "invoice"                => { "$eq": "Invoice" },
-          "fiscal_sponsorship_fee" => { "$eq": "BankFee" },
-          "reimbursement"          => { "$eq": "Reimbursement::ExpensePayout" },
-          "wire"                   => { "$eq": "Wire" },
-          "paypal_transfer"        => { "$eq": "PaypalTransfer" },
-          "wise_transfer"          => { "$eq": "WiseTransfer" }
-        }[@type]
+      query << { tag: { "$eq": @tag.id } } if @tag.present?
+      query << { category: { "$eq": @category.slug } } if @category.present?
+      query << { merchant: { "$eq": @merchant } } if @merchant.present?
 
-        query << { linked_object_type: }
-      end
+      query << { linked_object_type: TYPE_PREDICATES[@type] } if @type.present?
 
-      # TODO: add filtering for merchant and category
-
-      query << { status: { "$in": [nil, "settled", "pending", "reversed"] } } # TODO: add not null validation and remove nil status from here
+      query << VISIBLE
       Ledger::Query.new({ "$and": query })
     end
 

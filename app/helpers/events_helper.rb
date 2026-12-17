@@ -3,6 +3,20 @@
 require "cgi"
 
 module EventsHelper
+  EventReviewStatus = Data.define(:label, :badge_class, :explanation)
+
+  # Copy for the admin review modal: the state's badge label, badge colour, and
+  # a line explaining which transitions are still available.
+  def event_review_status(event)
+    if event.approved?
+      EventReviewStatus.new(label: "Approved", badge_class: "bg-success", explanation: "You can still bring it back to pending or reject it.")
+    elsif event.rejected?
+      EventReviewStatus.new(label: "Rejected", badge_class: "bg-error", explanation: "This organization was rejected, which can't be undone.")
+    else
+      EventReviewStatus.new(label: "Pending", badge_class: "bg-pending", explanation: "This organization is waiting on your review.")
+    end
+  end
+
   # Items in the NAV_ITEMS array can be either nav links or sections, and are rendered in order:
 
   # Nav link schema
@@ -36,7 +50,7 @@ module EventsHelper
       icon: "checkmark",
       symbol: :activation_flow,
       adminTool: true,
-      available_proc: ->(event) { policy(event).activation_flow? }
+      available_proc: ->(event) { allowed_to?(:activation_flow?, event) }
     },
     {
       name: "Sign",
@@ -59,7 +73,7 @@ module EventsHelper
       tooltip: "See everything at-a-glance",
       icon: "home",
       symbol: :home,
-      available_proc: ->(event) { policy(event).show? }
+      available_proc: ->(event) { allowed_to?(:show?, event) }
     },
     {
       name: "Announcements",
@@ -67,24 +81,15 @@ module EventsHelper
       tooltip: "View your announcements",
       icon: "announcement",
       symbol: :announcements,
-      available_proc: ->(event) { policy(event).announcement_overview? }
+      available_proc: ->(event) { allowed_to?(:announcement_overview?, event) }
     },
     {
       name: "Transactions",
-      path_proc: ->(event_id) { event_transactions_path(event_id:) },
+      path_proc: ->(event_id) { event_ledger_path(event_id:) },
       tooltip: "View detailed ledger",
       icon: "bank-account",
       symbol: :transactions,
-      available_proc: ->(event) { policy(event).transactions? }
-    },
-    {
-      name: "Ledger",
-      path_proc: ->(event_id) { event_ledger_path(event_id:) },
-      tooltip: "Preview the new ledger",
-      icon: "card-list",
-      symbol: :ledger,
-      available_proc: ->(event) { policy(event).ledger? },
-      beta: true
+      available_proc: ->(event) { allowed_to?(:transactions?, event) }
     },
     {
       name: "Account numbers",
@@ -92,11 +97,11 @@ module EventsHelper
       tooltip: "View account numbers",
       icon: "hashtag",
       symbol: :account_number,
-      available_proc: ->(event) { policy(event).account_number? }
+      available_proc: ->(event) { allowed_to?(:account_number?, event) }
     },
     {
       section: "Receive",
-      available_proc: ->(event) { policy(event).donation_overview? || policy(event).invoices? || policy(event.check_deposits.build).index? }
+      available_proc: ->(event) { allowed_to?(:donation_overview?, event) || allowed_to?(:invoices?, event) || allowed_to?(:index?, event.check_deposits.build) }
     },
     {
       name: "Donations",
@@ -105,7 +110,7 @@ module EventsHelper
       icon: "support",
       data: { tour_step: "donations" },
       symbol: :donations,
-      available_proc: ->(event) { policy(event).donation_overview? }
+      available_proc: ->(event) { allowed_to?(:donation_overview?, event) }
     },
     {
       name: "Invoices",
@@ -113,7 +118,7 @@ module EventsHelper
       tooltip: "Collect sponsor payments",
       icon: "payment-docs",
       symbol: :invoices,
-      available_proc: ->(event) { policy(event).invoices? }
+      available_proc: ->(event) { allowed_to?(:invoices?, event) }
     },
     {
       name: "Check deposits",
@@ -121,11 +126,11 @@ module EventsHelper
       tooltip: "Deposit a check",
       icon: "cheque",
       symbol: :deposit_check,
-      available_proc: ->(event) { policy(event.check_deposits.build).index? }
+      available_proc: ->(event) { allowed_to?(:index?, event.check_deposits.build) }
     },
     {
       section: "Spend",
-      available_proc: ->(event) { policy(event).card_overview? || policy(event).card_grant_overview? || policy(event).transfers? || policy(event).reimbursements? || policy(event).employees? }
+      available_proc: ->(event) { allowed_to?(:card_overview?, event) || allowed_to?(:card_grant_overview?, event) || allowed_to?(:transfers?, event) || allowed_to?(:reimbursements?, event) || allowed_to?(:employees?, event) }
     },
     {
       name: "Cards",
@@ -134,7 +139,7 @@ module EventsHelper
       icon: "card",
       data: { tour_step: "cards" },
       symbol: :cards,
-      available_proc: ->(event) { policy(event).card_overview? }
+      available_proc: ->(event) { allowed_to?(:card_overview?, event) }
     },
     {
       name: "Grants",
@@ -142,7 +147,7 @@ module EventsHelper
       tooltip: "Manage card grants",
       icon: "bag",
       symbol: :card_grants,
-      available_proc: ->(event) { policy(event).card_grant_overview? }
+      available_proc: ->(event) { allowed_to?(:card_grant_overview?, event) }
     },
     {
       name: "Transfers",
@@ -150,7 +155,7 @@ module EventsHelper
       tooltip: "Send & transfer money",
       icon: "payment-transfer",
       symbol: :transfers,
-      available_proc: ->(event) { policy(event).transfers? && !Flipper.enabled?(:payments_contractors_refresh_2026_06_26, event) }
+      available_proc: ->(event) { allowed_to?(:transfers?, event) && !Flipper.enabled?(:payments_contractors_refresh_2026_06_26, event) }
     },
     {
       name: "Payments",
@@ -158,8 +163,17 @@ module EventsHelper
       tooltip: "Send & transfer money",
       icon: "payment-transfer",
       symbol: :payments,
+      available_proc: ->(event) { allowed_to?(:payments?, event) }
+    },
+    {
+      name: "Contractors",
+      path_proc: ->(event_id) { event_contractors_path(event_id:) },
+      async_badge_proc: ->(event) { event_contractors_pending_review_icon_path(event) },
+      tooltip: "Manage payroll",
+      icon: "person-badge",
+      symbol: :contractors,
       beta: true,
-      available_proc: ->(event) { policy(event).payments? }
+      available_proc: ->(event) { allowed_to?(:contractors?, event) }
     },
     {
       name: "Reimbursements",
@@ -168,20 +182,11 @@ module EventsHelper
       tooltip: "Reimburse team members & volunteers",
       icon: "reimbursement",
       symbol: :reimbursements,
-      available_proc: ->(event) { policy(event).reimbursements? }
-    },
-    {
-      name: "Contractors",
-      path_proc: ->(event_id) { event_contractors_path(event_id:) },
-      tooltip: "Manage payroll",
-      icon: "person-badge",
-      symbol: :contractors,
-      beta: true,
-      available_proc: ->(event) { policy(event).contractors? }
+      available_proc: ->(event) { allowed_to?(:reimbursements?, event) }
     },
     {
       section: "",
-      available_proc: ->(event) { policy(event).team? || policy(event).promotions? || policy(event).g_suite_overview? || policy(event).documentation? || policy(event).sub_organizations? }
+      available_proc: ->(event) { allowed_to?(:team?, event) || allowed_to?(:promotions?, event) || allowed_to?(:g_suite_overview?, event) || allowed_to?(:documentation?, event) || allowed_to?(:sub_organizations?, event) }
     },
     {
       name: "Team",
@@ -189,24 +194,24 @@ module EventsHelper
       tooltip: "Manage your team",
       icon: "people-2",
       symbol: :team,
-      available_proc: ->(event) { policy(event).team? }
+      available_proc: ->(event) { allowed_to?(:team?, event) }
     },
     {
       name: "Perks",
       path_proc: ->(event_id) { event_promotions_path(event_id:) },
       tooltip: "Receive promos & discounts",
-      dynamic_tooltip: ->(event) { !policy(event).promotions? ? "Your account isn't eligble for receive promos & discounts" : "Receive promos & discounts" },
+      dynamic_tooltip: ->(event) { !allowed_to?(:promotions?, event) ? "Your account isn't eligible to receive promos & discounts" : "Receive promos & discounts" },
       icon: "perks",
       data: { tour_step: "perks" },
       symbol: :promotions,
-      available_proc: ->(event) { policy(event).promotions? }
+      available_proc: ->(event) { allowed_to?(:promotions?, event) }
     },
     {
       name: "Google Workspace",
       path_proc: ->(event_id) { event_g_suite_overview_path(event_id:) },
       tooltip: "Manage domain Google Workspace",
       dynamic_tooltip: lambda do |event|
-        if !policy(event).g_suite_overview?
+        if !allowed_to?(:g_suite_overview?, event)
           "Your organization isn't eligible for Google Workspace."
         else
           if event.g_suites.any?
@@ -218,7 +223,7 @@ module EventsHelper
       end,
       icon: "google",
       symbol: :google_workspace,
-      available_proc: ->(event) { policy(event).g_suite_overview? }
+      available_proc: ->(event) { allowed_to?(:g_suite_overview?, event) }
     },
     {
       name: "Documents",
@@ -226,19 +231,19 @@ module EventsHelper
       tooltip: "View legal documents and financial statements",
       icon: "docs",
       symbol: :documentation,
-      available_proc: ->(event) { policy(event).documentation? }
+      available_proc: ->(event) { allowed_to?(:documentation?, event) }
     },
     {
       name: "Sub-organizations",
       path_proc: ->(event_id) { event_sub_organizations_path(event_id:) },
-      tooltip: "Create & manage subsidiary organizations",
+      tooltip: "Create & manage sub-organizations",
       icon: "channels",
       symbol: :sub_organizations,
-      available_proc: ->(event) { policy(event).sub_organizations? }
+      available_proc: ->(event) { allowed_to?(:sub_organizations?, event) }
     },
     {
       dropdown: "Settings",
-      available_proc: ->(event) { policy(event).edit? },
+      available_proc: ->(event) { allowed_to?(:edit?, event) },
       tooltip: "Edit organization settings",
       icon: "settings",
       dropdown_items: [
@@ -316,6 +321,12 @@ module EventsHelper
     }
   ].freeze
 
+  # Dots in place of an account detail: either it's hidden until someone clicks
+  # the eye, or it hasn't been generated yet and `length` is how long it will be.
+  def masked_account_detail(value, length)
+    "•" * (value.present? ? value.length : length)
+  end
+
   def events_nav(event = @event, selected: nil)
     NAV_ITEMS.select { |i| instance_exec(event, &i[:available_proc]) }.map do |item|
       item.dup.tap do |h|
@@ -359,30 +370,12 @@ module EventsHelper
       return ""
     end
 
-    link_to children, (disabled ? "javascript:" : url), options.merge(
+    link_to children, (disabled ? nil : url), options.merge(
       class: "dock__item #{"tooltipped tooltipped--e" if tooltip} #{"disabled" if disabled} #{"admin-tools" if admin}",
       'aria-label': tooltip,
       'aria-current': selected ? "page" : "false",
       'aria-disabled': disabled ? "true" : "false",
     )
-  end
-
-  def show_mock_data?(event = @event)
-    false
-  end
-
-  def paypal_transfers_airtable_form_url(embed: false, event: nil, user: nil)
-    # The airtable form is located within the Bank Promotions base
-    form_id = "4j6xJB5hoRus"
-    embed_url = "https://forms.hackclub.com/t/#{form_id}"
-    url = "https://forms.hackclub.com/t/#{form_id}"
-
-    prefill = []
-    prefill << "prefill_Event/Project+Name=#{CGI.escape(event.name)}" if event
-    prefill << "prefill_Submitter+Name=#{CGI.escape(user.full_name)}" if user
-    prefill << "prefill_Submitter+Email=#{CGI.escape(user.email)}" if user
-
-    "#{embed ? embed_url : url}?#{prefill.join("&")}"
   end
 
   def transaction_memo(tx)
@@ -394,65 +387,38 @@ module EventsHelper
     end
   end
 
-  def humanize_audit_log_value(field, value)
-
-    if field == "point_of_contact_id"
-      return User.find(value).email
-    end
-
-    if field == "maximum_amount_cents"
-      return render_money(value.to_s)
-    end
-
-    if field == "event_id"
-      return Event.find(value).name
-    end
-
-    if field == "reviewer_id"
-      return User.find(value).name
-    end
-
-    return "Yes" if value == true
-    return "No" if value == false
-
-    if field.ends_with?("_at")
-      begin
-        return local_time(value)
-      rescue
-        return value
-      end
-    end
-
-    return value
-  end
-
-  def render_audit_log_field(field)
-    field.delete_suffix("_cents").humanize
-  end
-
-  def render_audit_log_value(field, value, color:)
-    return tag.span "unset", class: "muted" if value.nil? || value.try(:empty?)
-
-    return tag.span humanize_audit_log_value(field, value), class: color
-  end
-
   def show_org_switcher?
     signed_in? && current_user.events.not_hidden.count > 1
   end
 
   def check_filters?(filter_options, params)
-    filter_options.any? do |opt|
-      key = opt[:key].to_s
+    filter_options.any? { |opt| active_filter_params(opt, params).any? }
+  end
 
-      case opt[:type]
-      when "date_range"
-        params["#{opt[:key_base]}_before"].present? || params["#{opt[:key_base]}_after"].present?
-      when "amount_range"
-        params["#{opt[:key_base]}_less_than"].present? || params["#{opt[:key_base]}_greater_than"].present?
-      else
-        params[key].present?
-      end
+  # Param keys for this filter option that currently have a value. Range filters
+  # can have up to two (e.g. both "after" and "before" on a date range).
+  def active_filter_params(filter_option, params)
+    keys = case filter_option[:type]
+           when "date_range"
+             ["#{filter_option[:key_base]}_after", "#{filter_option[:key_base]}_before"]
+           when "amount_range"
+             ["#{filter_option[:key_base]}_greater_than", "#{filter_option[:key_base]}_less_than"]
+           else
+             [filter_option[:key].to_s]
+           end
+
+    keys.select { |key| params[key].present? }
+  end
+
+  # Resolves an applied filter value to the label shown for it in the filter
+  # dropdown. Both the dropdown and the chips use this so they can't disagree
+  # about how a value is spelled.
+  def filter_option_label(filter_option, value)
+    labels = Array(filter_option[:options]).to_h do |option|
+      option.is_a?(Array) ? [option.last.to_s, option.first] : [option.to_s, option.humanize]
     end
+
+    labels[value.to_s] || value.to_s.humanize
   end
 
   def validate_filter_options(filter_options, params)
@@ -464,6 +430,10 @@ module EventsHelper
         validate_amount_range(opt[:key_base], params)
       end
     end
+  end
+
+  def hq_without_reader_access?(event)
+    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, event, :reader)
   end
 
   def auto_discover_feed(event)

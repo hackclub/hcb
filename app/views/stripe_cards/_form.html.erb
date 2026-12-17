@@ -1,4 +1,4 @@
-<% unless current_user.phone_number_verified? %>
+<% unless current_user.phone_number_verified_or_bypassed? %>
   <%= render "application/callout", type: "warning", title: "A verified phone number is required to issue a card." do %>
     Please <%= link_to "verify your phone number", my_settings_path, class: "info" %> before continuing.
   <% end %>
@@ -95,11 +95,7 @@
             </span>
             <div style="display: flex; flex-direction: row; justify-content: start; width: 100%;">
               <div class="stripe-card--<%= design.color %>" style="display: flex; justify-content: end; align-items: center; width: 80%; border-radius: 0px 12px; padding: 1.5rem; padding-top: 1.5rem; padding-left: 0.5rem;">
-                <div class="stripe-card__personalization_image_wrapper">
-                  <div class="stripe-card__personalization_inner_image_wrapper">
-                    <%= image_tag design.logo, alt: design.name_without_id, class: "stripe-card__personalization-image" %>
-                  </div>
-                </div>
+                <%= image_tag design.logo, alt: design.name_without_id, class: "stripe-card__personalization-image" %>
               </div>
             </div>
           <% end %>

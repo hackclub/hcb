@@ -11,12 +11,12 @@
 #  failed_at     :datetime
 #  metric        :jsonb
 #  processing_at :datetime
-#  subject_type  :string
 #  type          :string           not null
 #  year          :integer
 #  created_at    :datetime         not null
 #  updated_at    :datetime         not null
 #  subject_id    :bigint
+#  subject_type  :string
 #
 # Indexes
 #
@@ -72,7 +72,7 @@ class Metric
           END"
                             )
                             .order(Arel.sql("SUM(raw_stripe_transactions.amount_cents) * -1 DESC"))
-                            .each_with_object({}) { |item, hash| hash[self.geocode(item[:location])] = item[:amount_spent] }
+                            .then { |rows| sum_by_geocoded_location(rows) }
 
       end
 
