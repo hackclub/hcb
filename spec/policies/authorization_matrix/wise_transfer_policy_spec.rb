@@ -35,7 +35,7 @@ RSpec.describe WiseTransferPolicy, type: :policy do
   end
 
   # Asked about a blank transfer: anyone on any org, and staff. An admin
-  # pretending not to be one is on no org. Signed out, Pundit raised.
+  # pretending not to be one is on no org. Signed-out visitors can't.
   describe "generate_quote?" do
     on_some_org = %i[outsider reader member manager parent_reader parent_member parent_manager child_manager]
 

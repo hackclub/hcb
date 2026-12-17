@@ -53,6 +53,7 @@ RSpec.describe EventsController do
       recipient_name:,
       recipient_email:,
       payment_for: "Speaker fee",
+      recipient_birthday: "01/15/1990",
       # Set so the after_create hook skips generate_quote!, which would
       # otherwise reach for a live exchange rate.
       quoted_usd_amount_cents: 130_00,
@@ -282,8 +283,8 @@ RSpec.describe EventsController do
       end
 
       # The maximum_amount filter used to compile to a malformed `$and` query
-      # that raised Ledger::Query::Error inside the action (only Pundit was
-      # rescued), 500ing the page. Amount-range filtering itself is covered in
+      # that raised Ledger::Query::Error inside the action (only authorization
+      # errors were rescued), 500ing the page. Amount-range filtering itself is covered in
       # the query spec.
       it "accepts the maximum_amount filter without raising" do
         item = create(:ledger_item, amount_cents: 100, datetime: Time.current)

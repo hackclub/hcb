@@ -73,7 +73,7 @@
           Manually mark as paid
         <% end %>
       <% end %>
-      <% if ledger_item.linked_object_type == "Donation" && organizer_signed_in?(as: :member) %>
+      <% if ledger_item.linked_object_type == "Donation" && allowed_to?(:view_edit_donor_button?, ledger_item.linked_object) %>
         <%= link_to "#", data: { modal: "update_donation_#{ledger_item.linked_object.hashid}" }, class: "flex items-center" do %>
           <%= inline_icon "person", size: 24 %>
           Edit donor

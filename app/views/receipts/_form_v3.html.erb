@@ -91,7 +91,7 @@
                               required: true,
                               disabled: !can_upload,
                               class: "sr-only",
-                              accept: "image/*,image/heic,.pdf#{",.csv" if auditor_signed_in?}",
+                              accept: "image/*,image/heic,.pdf#{",.csv" if allowed_to?(:attach_csv?, Receipt)}",
                               direct_upload: true,
                               data: {
                                 "file-drop-target" => "fileInput",
