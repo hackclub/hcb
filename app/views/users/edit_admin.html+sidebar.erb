@@ -74,7 +74,7 @@
             <% end %>
           </div>
 
-          <% if superadmin_signed_in? %>
+          <% if allowed_to?(:change_access_level?, @user) %>
             <div class="field mb-4">
               <%= form.label :access_level, "Access level" %>
               <%= form.select :access_level,
@@ -139,7 +139,7 @@
         <h3 class="eyebrow m-0">Admin transfer limit</h3>
 
         <p class="m0">Currently <strong><%= @limit ? render_money(@limit.amount_cents) : "None" %></strong></p>
-        <% if superadmin_signed_in? %>
+        <% if allowed_to?(:update?, @limit || Governance::Admin::Transfer::Limit.new(user: @user)) %>
           <%= form_with url: update_admin_transfer_limit_user_path(@user), method: :post, class: "m0" do |form| %>
             <div class="field">
               <%= form.label :limit_amount, "Set admin transfer limit (dollars)" %>

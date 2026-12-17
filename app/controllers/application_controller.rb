@@ -22,6 +22,10 @@ class ApplicationController < ActionController::Base
   include SetGovernanceRequestContext
   include ThemeDetection
 
+  # Policies see the signed-in User::Session as user_session (`session` is
+  # Rails's cookie session). v4 controllers have none to pass.
+  authorize :user_session, through: :current_session
+
   protect_from_forgery
 
   # Ensure users are signed in. Create one-off exceptions to this on routes

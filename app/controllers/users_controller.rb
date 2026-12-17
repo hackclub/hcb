@@ -194,8 +194,7 @@ class UsersController < ApplicationController
   end
 
   def edit_security
-    show_impersonated_sessions = auditor_signed_in? || current_session.impersonated?
-    @sessions = show_impersonated_sessions ? @user.user_sessions : @user.user_sessions.not_impersonated
+    @sessions = allowed_to?(:view_impersonated_sessions?, @user) ? @user.user_sessions : @user.user_sessions.not_impersonated
     @sessions = @sessions.not_expired
     oauth_tokens_by_app = @user.api_tokens
                                .where.not(application_id: nil)
@@ -440,7 +439,7 @@ class UsersController < ApplicationController
         if @user == current_user
           flash[:error] = "As much as you might desire to, you cannot lock yourself out."
           return redirect_to admin_user_path(@user)
-        elsif @user.admin? && !superadmin_signed_in?
+        elsif @user.admin? && !allowed_to?(:lock_admin_accounts?, @user)
           flash[:error] = "Only superadmins can lock or unlock admins."
           return redirect_to admin_user_path(@user)
         elsif locked && @user.superadmin?
@@ -631,7 +630,7 @@ class UsersController < ApplicationController
       }
     end
 
-    if @user == current_user && current_user.admin_override_pretend?
+    if allowed_to?(:change_pretend_is_not_admin?, @user)
       attributes << :pretend_is_not_admin
     end
 
@@ -639,7 +638,7 @@ class UsersController < ApplicationController
       attributes << :phone_number_verification_bypassed
     end
 
-    if superadmin_signed_in?
+    if allowed_to?(:change_access_level?, @user)
       attributes << :access_level
     end
 

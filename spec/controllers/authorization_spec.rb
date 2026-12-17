@@ -184,11 +184,12 @@ RSpec.describe Authorization do
       expect { get :action_policy_non_predicate_rule }.to raise_error(ActionPolicy::NonPredicateRule)
     end
 
-    it "passes the signed-in user to Action Policy" do
+    it "passes the signed-in user and their session to Action Policy" do
       user = create(:user)
-      allow(controller).to receive(:current_user).and_return(user)
+      user_session = create(:user_session, user:)
+      allow(controller).to receive_messages(current_user: user, current_session: user_session)
 
-      expect(controller.authorization_context).to eq(user:)
+      expect(controller.authorization_context).to eq(user:, user_session:)
     end
 
     it "adds no action to a controller" do

@@ -29,6 +29,19 @@ class UserPolicy < ApplicationPolicy
   # The admin page's Lock account, Running balance and Bypass phone
   # verification settings.
   alias_rule :change_admin_settings?, to: :admin?
+  # The admin page's Access level, and locking or unlocking an admin's account
+  # (the controller checks that the account is an admin's).
+  alias_rule :change_access_level?, :lock_admin_accounts?, to: :superadmin?
+
+  # A person's own information, so its own rule.
+  # Their own "pretend not to be admin" setting. Staff who are pretending
+  # still pass, to switch it back off.
+  def change_pretend_is_not_admin? = own_account? && scoped_user.admin_override_pretend?
+
+  # A person's own information, so its own rule.
+  # Sessions started by impersonating them, in their security page's session
+  # list: shown to auditors, and on an impersonated session.
+  def view_impersonated_sessions? = staff?(:read) || user_session&.impersonated?
 
   # A person's own information, so its own rule.
   # Changing their phone number more often than the daily limit allows.
