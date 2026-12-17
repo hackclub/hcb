@@ -478,7 +478,7 @@ module EventsHelper
 
   # Why the current user can't toggle the requirement, or nil if they can.
   def two_factor_authentication_requirement_disabled_reason(event)
-    return nil if policy(event).toggle_two_factor_authentication_requirement?
+    return nil if allowed_to?(:toggle_two_factor_authentication_requirement?, event)
 
     if !OrganizerPosition.exists?(event:, user: current_user, is_signee: true)
       "Only a contract signee or HCB staff can change this setting."

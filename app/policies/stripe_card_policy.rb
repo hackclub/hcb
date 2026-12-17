@@ -23,7 +23,7 @@ class StripeCardPolicy < ApplicationPolicy
 
   def ephemeral_keys?
     return false if record.card_grant&.pre_authorization&.unauthorized?
-    return false if record.event&.two_factor_authentication_overdue_for?(user)
+    return false if user && record.event&.two_factor_authentication_overdue_for?(user)
 
     cardholder?
   end

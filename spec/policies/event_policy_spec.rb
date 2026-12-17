@@ -6,7 +6,7 @@ RSpec.describe EventPolicy, type: :policy do
   describe "#toggle_two_factor_authentication_requirement?" do
     let(:event) { create(:event) }
 
-    subject { described_class.new(user, event).toggle_two_factor_authentication_requirement? }
+    subject { described_class.new(event, user:).apply(:toggle_two_factor_authentication_requirement?) }
 
     context "as a contract signee with two-factor authentication" do
       let(:user) { create(:user, :with_two_factor_authentication) }
