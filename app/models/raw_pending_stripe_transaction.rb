@@ -18,14 +18,18 @@
 #  index_raw_pending_stripe_transactions_on_cardholder_id          (((((stripe_transaction -> 'card'::text) -> 'cardholder'::text) ->> 'id'::text)))
 #  index_raw_pending_stripe_transactions_on_status_text            (((stripe_transaction ->> 'status'::text))) USING hash
 #  index_raw_pending_stripe_transactions_on_stripe_transaction_id  (stripe_transaction_id) UNIQUE
+#  index_raw_pending_stripe_transactions_on_updated_at             (updated_at)
 #
 class RawPendingStripeTransaction < ApplicationRecord
   monetize :amount_cents
 
   has_one :canonical_pending_transaction
+  has_one :card_charge
 
   scope :reversed, -> { where("stripe_transaction->>'status' = 'reversed'") }
   scope :pending, -> { where("stripe_transaction->>'status' = 'pending'") }
+
+  after_create :link_card_charge!
 
   include PublicActivity::Model
   tracked owner: proc{ |controller, record| record.stripe_card&.user || User.system_user }, event_id: proc { |controller, record| record.stripe_card&.event&.id }, recipient: proc { |controller, record| record.stripe_card&.user }, only: [:create]
@@ -60,6 +64,10 @@ class RawPendingStripeTransaction < ApplicationRecord
 
   def authorization_method
     stripe_transaction["authorization_method"].humanize.downcase
+  end
+
+  def link_card_charge!
+    CardCharge.link_raw_pending_stripe_transaction!(self)
   end
 
   private

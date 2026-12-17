@@ -42,6 +42,8 @@ module TransactionEngine
 
           return wire if wire
 
+          return card_charge if card_charge
+
           nil
         end
       end
@@ -116,7 +118,8 @@ module TransactionEngine
 
       def likely_column_ach
         column_ach_transfer_id = @canonical_transaction.raw_column_transaction&.column_transaction&.dig("transaction_id")
-        return AchTransfer.find_by(column_id: column_ach_transfer_id)
+        # A reversal is a separate transfer at Column, whose funds belong to the transfer it reverses
+        return AchTransfer.find_by(column_id: column_ach_transfer_id) || AchTransfer.find_by(reversal_column_id: column_ach_transfer_id)
       end
 
       def likely_column_realtime_transfer
@@ -177,6 +180,12 @@ module TransactionEngine
 
       def wire
         @canonical_transaction.transaction_source if @canonical_transaction.transaction_source_type == Wire.name
+      end
+
+      def card_charge
+        return nil unless @canonical_transaction.transaction_source_type == "RawStripeTransaction"
+
+        @canonical_transaction.transaction_source.card_charge
       end
 
       def event

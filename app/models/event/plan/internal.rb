@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -33,10 +34,6 @@ class Event
 
       def features
         Event::Plan.available_features
-      end
-
-      def requires_reimbursement_expense_categorization?
-        true
       end
 
       def omit_stats

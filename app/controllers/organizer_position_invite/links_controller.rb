@@ -7,13 +7,13 @@ class OrganizerPositionInvite
     before_action :set_link, except: [:index, :new, :create]
 
     def index
-      authorize @event.organizer_position_invite_links.build
+      authorize! @event.organizer_position_invite_links.build
 
       @invite_links = @event.organizer_position_invite_links.active
     end
 
     def show
-      authorize @link
+      authorize! @link
 
       unless @link.active?
         flash[:error] = "This invite link has expired."
@@ -40,14 +40,14 @@ class OrganizerPositionInvite
     end
 
     def new
-      authorize @event.organizer_position_invite_links.build
+      authorize! @event.organizer_position_invite_links.build
     end
 
     def create
-      expires_in = ActiveSupport::Duration.build(params[:expires_on].to_time - Time.now).seconds.to_i if params[:expires_on].present?
+      expires_in = Time.zone.parse(params[:expires_on])&.then { |t| (t - Time.current).to_i } if params[:expires_on].present?
       @link = @event.organizer_position_invite_links.build({ creator: current_user, expires_in: }.compact)
 
-      authorize @link
+      authorize! @link
 
       if @link.save
         @invite_links = @event.organizer_position_invite_links.active
@@ -59,12 +59,12 @@ class OrganizerPositionInvite
           }
         end
       else
-        render :new, status: :unprocessable_entity
+        render :new, status: :unprocessable_content
       end
     end
 
     def deactivate
-      authorize @link
+      authorize! @link
 
       @event = @link.event
       @invite_links = @event.organizer_position_invite_links.active
@@ -82,7 +82,7 @@ class OrganizerPositionInvite
           format.html { redirect_to event_team_path(event: @event), flash: { error: "Failed to deactivate invite link." } }
           format.turbo_stream {
             flash.now[:error] = "Failed to deactivate invite link."
-            render turbo_stream: turbo_stream.replace("invite_links_section", partial: "events/invite_links_section", locals: { event: @event, invite_links: @invite_links }), status: :unprocessable_entity
+            render turbo_stream: turbo_stream.replace("invite_links_section", partial: "events/invite_links_section", locals: { event: @event, invite_links: @invite_links }), status: :unprocessable_content
           }
         end
       end
@@ -91,7 +91,7 @@ class OrganizerPositionInvite
     private
 
     def set_link
-      @link = OrganizerPositionInvite::Link.find_by_hashid(params[:id])
+      @link = OrganizerPositionInvite::Link.find_by_hashid!(params[:id])
     end
 
   end

@@ -1,16 +1,9 @@
 # frozen_string_literal: true
 
-module Column
-  class AccountNumberPolicy < ApplicationPolicy
-    def create?
-      # Usually, we don't allow auditors to create. However, this is needed for account numbers because we create them on-demand during page load.
-      user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :manager)
-    end
-
-    def update?
-      user&.admin?
-    end
-
-  end
+class Column::AccountNumberPolicy < ApplicationPolicy
+  # Auditors don't usually create, but account numbers are created on demand
+  # during page load.
+  def create? = (staff?(:read) || manager?) && record.event.plan.account_number_enabled? && !record.event.demo_mode?
+  def update? = staff?(:write)
 
 end

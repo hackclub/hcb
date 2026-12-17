@@ -1,50 +1,21 @@
 # frozen_string_literal: true
 
 class WiseTransferPolicy < ApplicationPolicy
-  def new?
-    auditor_or_user?
-  end
+  def new? = staff?(:read) || reader?
+  def create? = can_transfer?
+  def show? = staff?(:read)
+  def approve? = staff?(:write)
+  def reject? = staff?(:write)
+  def update? = staff?(:write)
+  def mark_sent? = staff?(:write)
+  def mark_failed? = staff?(:write)
 
-  def create?
-    user_who_can_transfer?
-  end
-
-  def approve?
-    user&.admin?
-  end
-
-  def reject?
-    user_who_can_transfer?
-  end
-
-  def update?
-    user&.admin?
-  end
-
-  def mark_sent?
-    user&.admin?
-  end
-
-  def mark_failed?
-    user_who_can_transfer?
-  end
-
-  def generate_quote?
-    user&.auditor? || user.events.any?
-  end
+  # Signed out, Pundit raised on `user.events`.
+  def generate_quote? = staff?(:read) || (user.present? && user.events.any?)
 
   private
 
-  def auditor_or_user?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def admin_or_user?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def user_who_can_transfer?
-    EventPolicy.new(user, record.event).create_transfer?
-  end
+  # Without an org (it was deleted) nobody can. Pundit refused here too.
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

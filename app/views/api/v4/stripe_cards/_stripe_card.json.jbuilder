@@ -18,16 +18,16 @@ object_shape(json, stripe_card) do
   json.total_spent_cents stripe_card.total_spent if expand?(:total_spent_cents)
   json.balance_available stripe_card.balance_available if expand?(:balance_available)
 
-  json.organization stripe_card.event, partial: "api/v4/events/event", as: :event if expand?(:organization)
-  json.user         stripe_card.user,  partial: "api/v4/users/user",   as: :user  if expand?(:user)
-  json.last_frozen_by stripe_card.last_frozen_by, partial: "api/v4/users/user", as: :user if expand?(:last_frozen_by)
+  expand_association(json, :organization, stripe_card.event, partial: "api/v4/events/event", as: :event)
+  expand_association(json, :user,           stripe_card.user,            partial: "api/v4/users/user",   as: :user)
+  expand_association(json, :last_frozen_by, stripe_card.last_frozen_by,  partial: "api/v4/users/user",   as: :user)
 
   if stripe_card.physical?
     json.personalization do
       json.color stripe_card.personalization_design.color
       json.logo_url rails_blob_url(stripe_card.personalization_design.logo)
     end
-    json.shipping if policy(stripe_card).shipping? do
+    json.shipping if allowed_to?(:shipping?, stripe_card) do
       json.status stripe_card.remote_shipping_status
       json.eta stripe_card.shipping_eta
       json.address do

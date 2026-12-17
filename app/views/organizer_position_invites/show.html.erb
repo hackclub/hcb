@@ -1,15 +1,27 @@
 <% title "You’ve been invited to #{@invite.event.name}" %>
 
 <% if @invite.contract && !@invite.contract.signed? %>
-  <% pending_signee = @invite.contract.pending_signee_information %>
-  <%= render "application/callout", type: "warning", title: "You have a pending contract for this organization." do %>
-    <% if pending_signee %>
-      The contract is still pending because <%= pending_signee[:label] %> (<%= pending_signee[:email] %>) hasn't signed it yet.
+  <% contract = @invite.contract %>
+  <% signee = contract.party(:signee) %>
+  <% cosigner = contract.party(:cosigner) %>
+  <div class="max-w-3xl mx-auto">
+    <% if signee&.signed? %>
+      <%= render "application/callout", type: "warning", title: "You've signed the contract for this organization. It's under review." do %>
+        <% if cosigner && !cosigner.signed? %>
+          We're waiting for your parent / legal guardian to sign it.
+        <% else %>
+          The HCB team is reviewing it. We'll email you once it's complete.
+        <% end %>
+        <%= help_message %>
+      <% end %>
     <% else %>
-      If you have signed the contract, it may still be pending because your parent / legal guardian or HCB point of contact hasn't signed it.
+      <%= render "application/callout", type: "warning", title: "You have a pending contract for this organization." do %>
+        The contract is still pending because you (<%= signee&.email %>) haven't signed it yet.
+        This is a fiscal sponsorship agreement between you and HCB. <%= link_to "Read our help article", "https://help.hcb.hackclub.com/en/articles/15409924-what-is-the-fiscal-sponsorship-agreement" %> for more information on the fiscal sponsorship agreement.
+        <%= help_message %>
+      <% end %>
     <% end %>
-    <%= help_message %>
-  <% end %>
+  </div>
 <% end %>
 
 <main class="center max-w-3xl card mt4 md-p3 mx-auto">
@@ -28,16 +40,16 @@
   <% end %>
 
   <div class="flex justify-center items-center flex-wrap mt-3 gap-2">
-    <%= link_to "Reject", organizer_position_invite_reject_path(@invite), method: :post, class: "btn bg-error" %>
-    <% if @invite.contract && !@invite.contract.party(:signee)&.signed? %>
+    <%= link_to "Reject", organizer_position_invite_reject_path(@invite), data: { turbo_method: :post }, class: "btn bg-error" %>
+    <% if @invite.contract && !@invite.contract.signed? && !@invite.contract.party(:signee)&.signed? %>
       <% if @invite.contract.party(:signee).present? %>
         <%= link_to "View pending contract", contract_party_path(@invite.contract.party(:signee)), class: "btn bg-accent" %>
-      <% else %>
+      <% elsif @invite.contract.sent_with_docuseal? %>
         <%= link_to "View pending contract", @invite.contract.signee_docuseal_url, class: "btn bg-accent" %>
       <% end %>
     <% else %>
       <% disabled = @invite.contract.present? && !@invite.contract.signed? %>
-      <p class="tooltipped my-0" aria-label="<%= "The contract must be signed before you can accept this invite" if disabled %>"><%= link_to "Accept invitation", organizer_position_invite_accept_path(@invite), method: :post, class: "btn bg-success #{"pointer-events-none" if disabled}", disabled: %></p>
+      <p class="tooltipped my-0" aria-label="<%= "The contract must be signed before you can accept this invite" if disabled %>"><%= link_to "Accept invitation", organizer_position_invite_accept_path(@invite), data: { turbo_method: :post }, class: "btn bg-success #{"pointer-events-none" if disabled}", disabled: %></p>
     <% end %>
   </div>
 </main>

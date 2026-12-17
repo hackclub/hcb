@@ -21,119 +21,97 @@ RSpec.describe IncreaseChecksController do
     }.merge(overrides)
   end
 
-  # describe "stop" do
-  #   it "stops a stoppable check" do
-  #     user = create(:user)
-  #     event = create(:event, :with_positive_balance)
-  #     create(:organizer_position, user:, event:)
-  #     check = event.increase_checks.create!(
-  #       build_check_attributes(column_id: "col_test123", column_status: "issued")
-  #     )
+  describe "approve" do
+    it "credits the approval to the admin who approved it" do
+      limit = create(:governance_admin_transfer_limit)
+      event = create(:event, :with_positive_balance)
+      check = event.increase_checks.create!(build_check_attributes(user: create(:user)))
 
-  #     sign_in(user)
+      allow(ColumnService).to receive(:post).with(/\/account-numbers\z/, anything).and_return(
+        { "id" => "acno_1234", "account_number" => "1234", "routing_number" => "1234", "bic" => "1234" }
+      )
+      allow(ColumnService).to receive(:post).with("/transfers/checks/issue", anything).and_return(
+        { "id" => "chkt_1234", "status" => "issued", "delivery_status" => "created" }
+      )
 
-  #     allow(ColumnService).to receive(:post)
-  #       .with("/transfers/checks/col_test123/stop-payment", idempotency_key: "stop_col_test123")
-  #       .and_return({ "status" => "stopped", "delivery_status" => "failed" })
+      create_session(limit.user, verified: true)
 
-  #     post(:stop, params: { id: check.id })
+      PublicActivity.with_tracking { post(:approve, params: { id: check.id }) }
 
-  #     expect(response).to redirect_to(hcb_code_path(check.local_hcb_code))
-  #     expect(check.reload.column_status).to eq("stopped")
-  #   end
+      expect(flash[:error]).to be_nil
+      expect(check.reload).to be_approved
+      expect(PublicActivity::Activity.find_by!(trackable: check, key: "increase_check.approved").owner).to eq(limit.user)
+    end
+  end
 
-  #   it "denies users without transfer permissions" do
-  #     user = create(:user)
-  #     event = create(:event, :with_positive_balance)
-  #     # no organizer position — user has no access to the event
-  #     check = event.increase_checks.create!(
-  #       build_check_attributes(column_id: "col_test456", column_status: "issued")
-  #     )
+  describe "reject" do
+    it "credits the rejection to the admin who rejected it" do
+      admin = create(:user, :make_admin)
+      event = create(:event, :with_positive_balance)
+      check = event.increase_checks.create!(build_check_attributes(user: create(:user)))
 
-  #     sign_in(user)
+      create_session(admin, verified: true)
 
-  #     post(:stop, params: { id: check.id })
+      PublicActivity.with_tracking { post(:reject, params: { id: check.id }) }
 
-  #     expect(response).to redirect_to(root_path)
-  #     expect(flash[:error]).to be_present
-  #   end
+      expect(check.reload).to be_rejected
+      expect(PublicActivity::Activity.find_by!(trackable: check, key: "increase_check.rejected").owner).to eq(admin)
+    end
+  end
 
-  #   it "denies stopping a check that is not in a stoppable state" do
-  #     user = create(:user)
-  #     event = create(:event, :with_positive_balance)
-  #     create(:organizer_position, user:, event:)
-  #     check = event.increase_checks.create!(
-  #       build_check_attributes(column_id: "col_test789", column_status: "pending_deposit")
-  #     )
+  describe "stop" do
+    it "stops a stoppable check" do
+      user = create(:user)
+      event = create(:event, :with_positive_balance)
+      create(:organizer_position, user:, event:)
+      check = event.increase_checks.create!(
+        build_check_attributes(column_id: "col_test123", column_status: "issued")
+      )
 
-  #     sign_in(user)
+      create_session(user, verified: true)
 
-  #     post(:stop, params: { id: check.id })
+      allow(ColumnService).to receive(:post)
+        .with("/transfers/checks/col_test123/stop-payment", idempotency_key: "stop_col_test123")
+        .and_return({ "status" => "stopped", "delivery_status" => "failed" })
 
-  #     expect(response).to redirect_to(root_path)
-  #     expect(flash[:error]).to be_present
-  #   end
-  # end
+      post(:stop, params: { id: check.id })
 
-  # describe "reissue" do
-  #   it "copies all attributes to the reissued check" do
-  #     user = create(:user, :make_admin)
-  #     event = create(:event, :with_positive_balance)
-  #     check = event.increase_checks.create!(
-  #       build_check_attributes(column_id: "col_original", column_status: "issued")
-  #     )
+      expect(response).to redirect_to(hcb_code_path(check.local_hcb_code))
+      expect(check.reload.column_status).to eq("stopped")
+    end
 
-  #     sign_in(user)
+    it "denies users without transfer permissions" do
+      user = create(:user)
+      event = create(:event, :with_positive_balance)
+      # no organizer position — user has no access to the event
+      check = event.increase_checks.create!(
+        build_check_attributes(column_id: "col_test456", column_status: "issued")
+      )
 
-  #     allow(ColumnService).to receive(:post)
-  #       .with("/transfers/checks/col_original/stop-payment", idempotency_key: "stop_col_original")
-  #       .and_return({ "status" => "stopped", "delivery_status" => "failed" })
+      create_session(user, verified: true)
 
-  #     allow(ColumnService).to receive(:post)
-  #       .with(match(/\/account-numbers\z/), anything)
-  #       .and_return({ "id" => "acno_test", "account_number" => "123", "routing_number" => "456", "bic" => "789" })
+      post(:stop, params: { id: check.id })
 
-  #     allow(ColumnService).to receive(:post)
-  #       .with("/transfers/checks/issue", anything)
-  #       .and_return({
-  #                     "id"              => "col_new",
-  #                     "check_number"    => "1002",
-  #                     "status"          => "issued",
-  #                     "delivery_status" => "created",
-  #                   })
+      expect(response).to redirect_to(root_path)
+      expect(flash[:error]).to be_present
+    end
 
-  #     post(:reissue, params: { id: check.id })
+    it "denies stopping a check that is not in a stoppable state" do
+      user = create(:user)
+      event = create(:event, :with_positive_balance)
+      create(:organizer_position, user:, event:)
+      check = event.increase_checks.create!(
+        build_check_attributes(column_id: "col_test789", column_status: "pending_deposit")
+      )
 
-  #     new_check = check.reload.reissued_as
-  #     expect(response).to redirect_to(hcb_code_path(new_check.local_hcb_code))
+      create_session(user, verified: true)
 
-  #     columns_that_differ = %w[
-  #       id created_at updated_at approved_at aasm_state reissued_for_id
-  #       column_id column_status column_delivery_status column_object check_number
-  #     ]
+      post(:stop, params: { id: check.id })
 
-  #     columns_to_compare = check.attributes.keys - columns_that_differ
-
-  #     expect(new_check.attributes.slice(*columns_to_compare))
-  #       .to eq(check.attributes.slice(*columns_to_compare))
-  #   end
-
-  #   it "denies non-admins" do
-  #     user = create(:user)
-  #     event = create(:event, :with_positive_balance)
-  #     create(:organizer_position, user:, event:)
-  #     check = event.increase_checks.create!(
-  #       build_check_attributes(column_id: "col_test_deny", column_status: "issued")
-  #     )
-
-  #     sign_in(user)
-
-  #     post(:reissue, params: { id: check.id })
-
-  #     expect(response).to redirect_to(root_path)
-  #     expect(flash[:error]).to be_present
-  #   end
-  # end
+      expect(response).to redirect_to(root_path)
+      expect(flash[:error]).to be_present
+    end
+  end
 
   describe "create" do
     def increase_check_params
@@ -181,6 +159,29 @@ RSpec.describe IncreaseChecksController do
       expect(check.address_state).to eq("VT")
       expect(check.address_zip).to eq("05482")
       expect(check.send_email_notification).to eq(false)
+    end
+
+    it "saves the company with the recipient and fills it in when the recipient is picked again" do
+      user = create(:user)
+      event = create(:event, :with_positive_balance)
+      create(:organizer_position, user:, event:)
+
+      create_session(user, verified: true)
+
+      post(:create, params: { event_id: event.friendly_id, increase_check: increase_check_params.merge(recipient_company: "  Hack Club  ") })
+      first_check = event.increase_checks.sole
+      expect(first_check.recipient_company).to eq("Hack Club")
+
+      # A picked recipient's fieldset is disabled, so its details are not submitted.
+      post(:create, params: {
+             event_id: event.friendly_id,
+             increase_check: increase_check_params.except(:recipient_company, :address_line1, :address_line2, :address_city, :address_state, :address_zip)
+                                                  .merge(payment_recipient_id: first_check.payment_recipient.hashid)
+           })
+
+      second_check = event.increase_checks.where.not(id: first_check.id).sole
+      expect(second_check.recipient_company).to eq("Hack Club")
+      expect(second_check.address_line1).to eq("15 Falls Rd.")
     end
 
     it "requires sudo mode for transactions over $500" do

@@ -3,6 +3,11 @@
 require "rails_helper"
 
 RSpec.describe HcbCode, type: :model do
+  def stub_payment_legal_entity(payment)
+    legal_entity = double("LegalEntity", payable?: false, default_payout_method: nil).as_null_object
+    allow(payment).to receive(:legal_entity).and_return(legal_entity)
+  end
+
   describe "disbursement integration" do
     describe "#outgoing_disbursement?" do
       it "returns true for HCB-500-* codes" do
@@ -69,6 +74,15 @@ RSpec.describe HcbCode, type: :model do
         hcb_code.outgoing_disbursement = sentinel
         expect(hcb_code.outgoing_disbursement).to equal(sentinel)
       end
+
+      it "resolves to the outgoing lens with a negative amount" do
+        disbursement = create(:disbursement)
+        hcb_code = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
+
+        expect(hcb_code.outgoing_disbursement).to be_a(Disbursement::Outgoing)
+        expect(hcb_code.outgoing_disbursement.id).to eq(disbursement.id)
+        expect(hcb_code.outgoing_disbursement.amount).to eq(-disbursement.amount)
+      end
     end
 
     describe "#incoming_disbursement" do
@@ -104,6 +118,41 @@ RSpec.describe HcbCode, type: :model do
         hcb_code.incoming_disbursement = sentinel
         expect(hcb_code.incoming_disbursement).to equal(sentinel)
       end
+
+      it "resolves to the incoming lens with a positive amount" do
+        disbursement = create(:disbursement)
+        hcb_code = HcbCode.find_or_create_by(hcb_code: disbursement.incoming_hcb_code)
+
+        expect(hcb_code.incoming_disbursement).to be_a(Disbursement::Incoming)
+        expect(hcb_code.incoming_disbursement.id).to eq(disbursement.id)
+        expect(hcb_code.incoming_disbursement.amount).to eq(disbursement.amount)
+      end
+    end
+
+    describe "#amount_cents_by_event" do
+      let(:event) { create(:event) }
+
+      it "returns the negative outgoing amount for an outgoing disbursement code" do
+        disbursement = create(:disbursement)
+        hcb_code = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
+
+        expect(hcb_code.amount_cents_by_event(event)).to eq(-disbursement.amount)
+      end
+
+      it "returns the positive incoming amount for an incoming disbursement code" do
+        disbursement = create(:disbursement)
+        hcb_code = HcbCode.find_or_create_by(hcb_code: disbursement.incoming_hcb_code)
+
+        expect(hcb_code.amount_cents_by_event(event)).to eq(disbursement.amount)
+      end
+
+      it "resolves disbursement amounts without the deprecated HcbCode#disbursement accessors" do
+        disbursement = create(:disbursement)
+        hcb_code = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
+
+        expect(Rails.application.deprecators[:hcb]).not_to receive(:warn)
+        hcb_code.amount_cents_by_event(event)
+      end
     end
 
     # The goal is to deprecate this method entirely with the disbursement splitting work
@@ -118,16 +167,16 @@ RSpec.describe HcbCode, type: :model do
         before do
           # Create CPTs for the disbursement with both events
           outgoing_cpt = create(:canonical_pending_transaction, amount_cents: -disbursement.amount)
-          outgoing_cpt.update_column(:hcb_code, disbursement.hcb_code)
+          outgoing_cpt.update_column(:hcb_code, disbursement.outgoing_hcb_code)
           create(:canonical_pending_event_mapping, canonical_pending_transaction: outgoing_cpt, event: source_event)
 
           incoming_cpt = create(:canonical_pending_transaction, amount_cents: disbursement.amount)
-          incoming_cpt.update_column(:hcb_code, disbursement.hcb_code)
+          incoming_cpt.update_column(:hcb_code, disbursement.outgoing_hcb_code)
           create(:canonical_pending_event_mapping, canonical_pending_transaction: incoming_cpt, event: destination_event)
         end
 
         it "returns both source and destination events" do
-          hcb_code = HcbCode.find_by(hcb_code: disbursement.hcb_code)
+          hcb_code = HcbCode.find_by(hcb_code: disbursement.outgoing_hcb_code)
           hcb_code.instance_variable_set(:@events, nil)
 
           expect(hcb_code.events).to contain_exactly(source_event, destination_event)
@@ -165,12 +214,12 @@ RSpec.describe HcbCode, type: :model do
 
         before do
           outgoing_cpt = create(:canonical_pending_transaction, amount_cents: -disbursement.amount)
-          outgoing_cpt.update_column(:hcb_code, disbursement.hcb_code)
+          outgoing_cpt.update_column(:hcb_code, disbursement.outgoing_hcb_code)
           create(:canonical_pending_event_mapping, canonical_pending_transaction: outgoing_cpt, event: source_event)
         end
 
         it "returns the first event" do
-          hcb_code = HcbCode.find_by(hcb_code: disbursement.hcb_code)
+          hcb_code = HcbCode.find_by(hcb_code: disbursement.outgoing_hcb_code)
           hcb_code.instance_variable_set(:@events, nil)
 
           expect(hcb_code.event).to eq(source_event)
@@ -220,6 +269,119 @@ RSpec.describe HcbCode, type: :model do
           expect(hcb_code.type).to eq(:card_grant)
         end
       end
+
+      it "returns :check_deposit for check deposit codes" do
+        hcb_code = HcbCode.new(hcb_code: "HCB-402-1")
+
+        expect(hcb_code.type).to eq(:check_deposit)
+      end
+    end
+
+    describe "#shared_commentable?" do
+      let(:disbursement) { create(:disbursement) }
+
+      it "returns true for outgoing disbursement codes" do
+        outgoing = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
+
+        expect(outgoing.shared_commentable?).to be true
+      end
+
+      it "returns true for incoming disbursement codes" do
+        incoming = HcbCode.find_or_create_by(hcb_code: disbursement.incoming_hcb_code)
+
+        expect(incoming.shared_commentable?).to be true
+      end
+
+      it "returns false for non-disbursement codes" do
+        hcb_code = create(:hcb_code)
+
+        expect(hcb_code.shared_commentable?).to be false
+      end
+    end
+
+    describe "#shared_commentable" do
+      let(:disbursement) { create(:disbursement) }
+
+      it "returns the Disbursement for outgoing disbursement codes" do
+        outgoing = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
+
+        expect(outgoing.shared_commentable).to eq(disbursement)
+      end
+
+      it "returns the Disbursement for incoming disbursement codes" do
+        incoming = HcbCode.find_or_create_by(hcb_code: disbursement.incoming_hcb_code)
+
+        expect(incoming.shared_commentable).to eq(disbursement)
+      end
+
+      it "returns nil for non-disbursement codes" do
+        hcb_code = create(:hcb_code)
+
+        expect(hcb_code.shared_commentable).to be_nil
+      end
+    end
+
+    describe "#all_comments" do
+      let(:disbursement) { create(:disbursement) }
+      let(:user) { create(:user) }
+
+      it "includes comments on both the HcbCode and the Disbursement" do
+        outgoing = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
+        hcb_code_comment = create(:comment, commentable: outgoing, user:)
+        disbursement_comment = create(:comment, commentable: disbursement, user:)
+
+        expect(outgoing.all_comments).to include(hcb_code_comment, disbursement_comment)
+      end
+
+      it "does not include comments from the paired HcbCode" do
+        outgoing = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
+        incoming = HcbCode.find_or_create_by(hcb_code: disbursement.incoming_hcb_code)
+        incoming_comment = create(:comment, commentable: incoming, user:)
+
+        expect(outgoing.all_comments).not_to include(incoming_comment)
+      end
+
+      it "returns regular comments for non-disbursement codes" do
+        hcb_code = create(:hcb_code)
+        comment = create(:comment, commentable: hcb_code, user:)
+
+        expect(hcb_code.all_comments).to include(comment)
+      end
+
+      context "when the code belongs to a payment payout" do
+        let(:event) { create(:event, :with_positive_balance) }
+        let(:payee) { create(:payee, event:) }
+        let(:payment) do
+          p = build(:payment, payee:)
+          stub_payment_legal_entity(p)
+          p.save!
+          p
+        end
+        let(:wire) { create(:wire, account_number: "DE89370400440532013000", event:) }
+
+        before do
+          stub_request(:get, /api\.column\.com\/institutions/).to_return_json(status: 200, body: { country_code: "DE" })
+          create(:payment_attempt, :wire, payment:, payout: wire, payout_method: create(:legal_entity_payout_method_wire, details: build(:wire_payout_method_details, account_number: "DE89370400440532013000", bic_code: "DEUTDEDB", recipient_country: :DE, address_city: "Berlin", address_postal_code: "10115", address_state: "Berlin")))
+        end
+
+        it "shares comments with the Payment" do
+          hcb_code = wire.local_hcb_code
+          hcb_code_comment = create(:comment, commentable: hcb_code, user:)
+          payment_comment = create(:comment, commentable: payment, user:)
+
+          expect(hcb_code.shared_commentable?).to be true
+          expect(hcb_code.shared_commentable).to eq(payment)
+          expect(hcb_code.shared_commentable_label).to eq(payee.display_name)
+          expect(hcb_code.all_comments).to contain_exactly(hcb_code_comment, payment_comment)
+        end
+
+        it "doesn't share comments on a wire outside of a payment" do
+          hcb_code = create(:wire, account_number: "DE89370400440532013000", event:).local_hcb_code
+
+          expect(hcb_code.shared_commentable?).to be false
+          expect(hcb_code.shared_commentable).to be_nil
+        end
+      end
     end
 
     describe "#humanized_type" do
@@ -254,6 +416,12 @@ RSpec.describe HcbCode, type: :model do
         hcb_code = HcbCode.find_or_create_by(hcb_code: disbursement.outgoing_hcb_code)
 
         expect(hcb_code.humanized_type).to eq("Card grant")
+      end
+
+      it "returns 'Check deposit' for check deposits" do
+        hcb_code = HcbCode.new(hcb_code: "HCB-402-1")
+
+        expect(hcb_code.humanized_type).to eq("Check deposit")
       end
     end
   end

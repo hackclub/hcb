@@ -5,18 +5,18 @@
 # Table name: metrics
 #
 #  id            :bigint           not null, primary key
-#  aasm_state    :string
+#  aasm_state    :string           not null
 #  canceled_at   :datetime
 #  completed_at  :datetime
 #  failed_at     :datetime
 #  metric        :jsonb
 #  processing_at :datetime
-#  subject_type  :string
 #  type          :string           not null
 #  year          :integer
 #  created_at    :datetime         not null
 #  updated_at    :datetime         not null
 #  subject_id    :bigint
+#  subject_type  :string
 #
 # Indexes
 #
@@ -29,7 +29,9 @@ class Metric
       include Subject
 
       def calculate
-        user.reimbursement_reports.where(aasm_state: %i[submitted reimbursement_requested reimbursement_approved reimbursed]).count
+        # Counts the same reports as ReimbursementAmount (paid this year), so the
+        # slide's count and amount always describe the same reports.
+        user.reimbursement_reports.reimbursed.where("EXTRACT(YEAR FROM reimbursed_at) = ?", Metric.year).count
       end
 
     end
