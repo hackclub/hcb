@@ -64,6 +64,11 @@ class EventPolicy < ApplicationPolicy
 
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
+  # The team page: the mailto link to every member, and searching members by email.
+  alias_rule :view_member_emails?, :search_by_email?, to: :auditor_or_reader?
+  # The org's contact email, often a person's address. A person's own
+  # information, so its own rule.
+  def view_contact_email? = staff?(:read)
   # A person's own information, so its own rule.
   # Filtering the team by members' ages.
   def filter_active_teenagers? = staff?(:read)
@@ -156,6 +161,12 @@ class EventPolicy < ApplicationPolicy
 
   def donation_overview? = show? && donation_page?
   def donation_page? = record.approved? && record.plan.donations_enabled? && record.donation_page_enabled?
+  # Donor names (anonymous ones too) and emails on the donations page and in
+  # its search.
+  alias_rule :view_donor_details?, to: :auditor_or_reader?
+  # The org's own team gets a blank donation form rather than one filled in
+  # with their name and email.
+  alias_rule :skip_donor_prefill?, to: :auditor_or_reader?
   def invoices? = show? && record.approved? && (record.plan.invoices_enabled? || record.invoices.any?)
   def export_invoices? = invoices? && auditor_or_reader?
   def sponsors? = invoices? && auditor_or_reader?
