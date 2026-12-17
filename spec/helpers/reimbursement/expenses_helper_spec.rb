@@ -13,7 +13,12 @@ RSpec.describe Reimbursement::ExpensesHelper, type: :helper do
     before do
       create(:reimbursement_report, user: owner, event:, aasm_state: "submitted") # not a draft
       create(:reimbursement_report, event:) # someone else's draft
-      allow(helper).to receive(:admin_signed_in?).and_return(false)
+
+      # Helper specs don't run through a controller, so wire up
+      # `allowed_to?` the way ApplicationController does.
+      helper.singleton_class.define_method(:allowed_to?) do |rule, record|
+        ActionPolicy.lookup(record).new(record, user: current_user).apply(rule)
+      end
     end
 
     it "lists the owner's other draft reports for the owner" do
@@ -29,6 +34,15 @@ RSpec.describe Reimbursement::ExpensesHelper, type: :helper do
       allow(helper).to receive(:current_user).and_return(create(:user))
 
       expect(helper.move_expense_report_options(report)).to eq([["Same event", same_event_draft.id]])
+    end
+
+    it "lists the owner's draft reports in every org for an admin" do
+      allow(helper).to receive(:current_user).and_return(create(:user, :make_admin))
+
+      expect(helper.move_expense_report_options(report)).to contain_exactly(
+        ["Same event", same_event_draft.id],
+        ["Other event", other_event_draft.id]
+      )
     end
 
     it "queries once per request" do

@@ -93,6 +93,40 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       end
     end
 
+    describe "GET #tag_menu" do
+      let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
+      let(:delete_button) { %(action="#{event_tag_path(event, tag)}") }
+
+      it "lists the event's tags to toggle, each with a delete button, then a divider and the Create tag link" do
+        tag
+
+        get :tag_menu, params: { item_id: item.hashid, create_tag: "true" }
+
+        expect(response).to be_successful
+        expect(response.body).to include(ledger_item_toggle_tag_path(item))
+        expect(response.body).to include(delete_button)
+        expect(response.body).to include("tags__divider")
+        expect(response.body).to include("Create tag")
+      end
+
+      it "offers the Create tag link alone, with no divider, when the org has no tags yet" do
+        get :tag_menu, params: { item_id: item.hashid, create_tag: "true" }
+
+        expect(response.body).to include("Create tag")
+        expect(response.body).not_to include("tags__divider")
+      end
+
+      it "offers the org's tags without a Create tag link or its divider off the org's pages" do
+        tag
+
+        get :tag_menu, params: { item_id: item.hashid, create_tag: "false" }
+
+        expect(response.body).to include(ledger_item_toggle_tag_path(item))
+        expect(response.body).not_to include("Create tag")
+        expect(response.body).not_to include("tags__divider")
+      end
+    end
+
     describe "GET #dispute" do
       it "sends a disputable transaction to the dispute form with a link to the item" do
         create(:canonical_transaction, amount_cents: -500, date: 10.days.ago, ledger_item_id: item.id)
@@ -504,6 +538,24 @@ RSpec.describe Ledger::ItemsController, type: :controller do
 
       expect(response).to redirect_to(root_path)
       expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+  end
+
+  context "as an auditor" do
+    before { create_session(create(:user, :make_auditor), verified: true) }
+
+    describe "GET #show" do
+      it "lists the item's comments and posts new ones to the item" do
+        item = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code.ledger_item
+        comment = create(:comment, commentable: item, content: "On the item")
+
+        get :show, params: { id: item.hashid }
+
+        expect(response).to be_successful
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css("#comment-#{comment.hashid}")).to be_present
+        expect(page.at_css("form[action='#{ledger_item_comments_path(item)}']")).to be_present
+      end
     end
   end
 end

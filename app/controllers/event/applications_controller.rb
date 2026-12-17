@@ -363,13 +363,13 @@ class Event
     end
 
     def prevent_access_after_submission
-      unless @application.draft? || current_user.auditor?
+      unless @application.draft? || allowed_to?(:open_steps_in_any_state?, @application)
         redirect_to application_path(@application)
       end
     end
 
     def prevent_access_if_archived
-      if @application.archived? && !current_user.auditor?
+      if @application.archived? && !allowed_to?(:open_steps_in_any_state?, @application)
         redirect_to application_path(@application)
       end
     end
