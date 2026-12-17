@@ -4,6 +4,7 @@ class IncreaseChecksController < ApplicationController
   include SetEvent
   include ResolvesPaymentRecipient
   include Admin::TransferApprovable
+  include Admin::ReviewRedirect
   include Admin::PaymentApprovable
 
   before_action :set_event, only: %i[new create]
@@ -12,7 +13,7 @@ class IncreaseChecksController < ApplicationController
   def new
     @check = @event.increase_checks.build
 
-    authorize @check
+    authorize! @check
 
     render layout: "transfer"
   end
@@ -22,7 +23,7 @@ class IncreaseChecksController < ApplicationController
 
     @check = @event.increase_checks.build(check_params.except(:file).merge(user: current_user))
 
-    authorize @check
+    authorize! @check
 
     if @check.amount > SudoModeHandler::THRESHOLD_CENTS
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
@@ -34,7 +35,7 @@ class IncreaseChecksController < ApplicationController
           uploader: current_user,
           attachments: check_params[:file],
           upload_method: :transfer_create_page,
-          receiptable: @check.local_hcb_code
+          receiptable: @check.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
         ).run!
       end
       redirect_to url_for(@check.local_hcb_code), flash: { success: "Your check has been sent!" }
@@ -60,15 +61,15 @@ class IncreaseChecksController < ApplicationController
   end
 
   def approve
-    authorize @check
+    authorize! @check
     return unless enforce_sudo_mode
 
     ensure_admin_may_approve!(@check, amount_cents: @check.amount)
     ensure_legal_entity_payable!(@check, classification: params[:classification])
 
-    @check.send_check!
+    @check.send_check!(approved_by: current_user)
 
-    redirect_to increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
+    redirect_after_review increase_check_process_admin_path(@check), flash: { success: "Check has been sent!" }
 
   rescue Faraday::Error => e
     redirect_to increase_check_process_admin_path(@check), flash: { error: "Something went wrong: #{ColumnService.error_to_admin_message(e)}" }
@@ -77,17 +78,17 @@ class IncreaseChecksController < ApplicationController
   end
 
   def reject
-    authorize @check
+    authorize! @check
 
     @check.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    @check.mark_rejected!
+    @check.mark_rejected!(current_user)
 
     redirect_back_or_to increase_check_process_admin_path(@check), flash: { success: "Check has been canceled." }
   end
 
   def stop
-    authorize @check
+    authorize! @check
 
     @check.stop!
 
@@ -102,6 +103,7 @@ class IncreaseChecksController < ApplicationController
       :amount,
       :payment_for,
       :recipient_name,
+      :recipient_company,
       :address_line1,
       :address_line2,
       :address_city,

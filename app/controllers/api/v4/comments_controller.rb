@@ -4,8 +4,8 @@ module Api
   module V4
     class CommentsController < ApplicationController
       def index
-        @hcb_code = authorize HcbCode.find_by_public_id!(params[:transaction_id]), :show?
-        @comments = policy_scope(@hcb_code.comments).includes(:user).order(created_at: :asc)
+        @hcb_code = authorize! HcbCode.find_by_public_id!(params[:transaction_id]), to: :show?
+        @comments = authorized_scope(@hcb_code.comments).includes(file_attachment: :blob, user: { profile_picture_attachment: :blob }).order(created_at: :asc)
       end
 
       require_oauth2_scope "comments:read", :index
@@ -22,7 +22,8 @@ module Api
           file: params[:file]
         )
 
-        authorize @comment
+        authorize! @comment
+        raise Authz::Forbidden if @comment.admin_only && !can_admin?(:write)
 
         @comment.save!
 
@@ -30,6 +31,38 @@ module Api
       end
 
       require_oauth2_scope "comments:write", :create
+
+      def update
+        @comment = Comment.find_by_public_id!(params[:id])
+        authorize! @comment
+
+        @comment.assign_attributes(params.permit(:content, :admin_only))
+
+        authorize! @comment, to: :set_admin_only? if @comment.admin_only_changed?
+        raise Authz::Forbidden if @comment.admin_only_changed? && !can_admin?(:write)
+
+        @comment.save!
+
+        render "show"
+      end
+
+      require_oauth2_scope "comments:write", :update
+
+      def destroy
+        @comment = Comment.find_by_public_id!(params[:id])
+        authorize! @comment
+
+        @comment.destroy!
+        render json: { message: "Comment successfully deleted" }, status: :ok
+      end
+
+      require_oauth2_scope "comments:write", :destroy
+
+      private
+
+      def admin_scope_resource
+        :comments
+      end
 
     end
   end

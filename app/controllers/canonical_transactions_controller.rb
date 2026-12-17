@@ -7,21 +7,19 @@ class CanonicalTransactionsController < ApplicationController
   def show
     @canonical_transaction = CanonicalTransaction.find(params[:id])
 
-    authorize @canonical_transaction
+    authorize! @canonical_transaction
 
-    redirect_to transaction_url(params[:id])
+    redirect_to transaction_path(params[:id])
   end
 
   def set_category
     @canonical_transaction = CanonicalTransaction.find(params[:id])
 
-    authorize @canonical_transaction
+    authorize! @canonical_transaction
 
     slug = params.dig(:canonical_transaction, :category_slug)
 
-    TransactionCategoryService
-      .new(model: @canonical_transaction)
-      .set!(slug:, assignment_strategy: "manual")
+    Repayment::Chain.set_category!(@canonical_transaction, slug:)
 
     message = "Transaction category was successfully updated."
 
@@ -40,7 +38,7 @@ class CanonicalTransactionsController < ApplicationController
   end
 
   def waive_fee
-    authorize CanonicalTransaction
+    authorize! CanonicalTransaction
 
     ct = CanonicalTransaction.find(params[:id])
 
@@ -49,11 +47,11 @@ class CanonicalTransactionsController < ApplicationController
     fee.reason = :revenue_waived
     fee.save!
 
-    redirect_to transaction_url(params[:id])
+    redirect_to transaction_path(params[:id])
   end
 
   def unwaive_fee
-    authorize CanonicalTransaction
+    authorize! CanonicalTransaction
 
     ct = CanonicalTransaction.find(params[:id])
 
@@ -65,19 +63,7 @@ class CanonicalTransactionsController < ApplicationController
     fee.reason = :revenue
     fee.save!
 
-    redirect_to transaction_url(params[:id])
-  end
-
-  def mark_bank_fee
-    authorize CanonicalTransaction
-
-    ct = CanonicalTransaction.find(params[:id])
-
-    fee = ct.fee
-    fee.reason = :hack_club_fee
-    fee.save!
-
-    redirect_to transaction_url(params[:id])
+    redirect_to transaction_path(params[:id])
   end
 
 end
