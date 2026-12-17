@@ -27,7 +27,7 @@ module TransactionGroupingEngine
             :tags,
             { primary_ledger: [:event, { card_grant: :event }] },
             { repayments: [:disbursement, { repaying_ledger_item: :hcb_code }] },
-            { repaying_repayment: { repaid_ledger_items: :hcb_code } }
+            { repaying_repayment: { repaid_ledger_item: :hcb_code } }
           ]
         }
         hcb_code_objects = HcbCode

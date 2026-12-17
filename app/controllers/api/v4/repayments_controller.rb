@@ -12,7 +12,7 @@ module Api
 
       # Transactions this one could be marked as a repayment with.
       def candidates
-        authorize @ledger_item, :mark_repayment?
+        authorize! @ledger_item, to: :mark_repayment?
 
         # `id` breaks ties, so candidates with the same time keep their order
         # from one page to the next and `after` doesn't skip or repeat one.
@@ -26,7 +26,7 @@ module Api
       require_oauth2_scope "ledgers:read", :candidates
 
       def create
-        authorize @ledger_item, :mark_repayment?
+        authorize! @ledger_item, to: :mark_repayment?
 
         # `transaction_id` is this transaction, from the path.
         other = HcbCode.find_by_public_id!(params.require(:other_transaction_id)).ledger_item

@@ -6,12 +6,12 @@ module Api
       include SetEvent
 
       before_action :set_api_event, only: [:update, :memo_suggestions]
-      skip_after_action :verify_authorized, only: [:missing_receipt]
+      skip_verify_authorized only: [:missing_receipt]
 
       def index
         @event = Event.find_by_public_id(params[:id]) || Event.find_by!(slug: params[:id]) # we don't use set_api_event here because it is passed as id in the url
 
-        authorize @event, :show_in_v4?
+        authorize! @event, to: :show_in_v4?
 
         return index_from_ledger if ledger_engine?
 
@@ -50,7 +50,7 @@ module Api
       require_oauth2_scope "ledgers:read", :index
 
       def show
-        @hcb_code = authorize HcbCode.find_by_public_id!(params[:id])
+        @hcb_code = authorize! HcbCode.find_by_public_id!(params[:id])
 
         if params[:event_id]
           set_api_event
@@ -74,7 +74,7 @@ module Api
       require_oauth2_scope "ledgers:read", :missing_receipt
 
       def update
-        @hcb_code = authorize HcbCode.find_by_public_id(params[:id])
+        @hcb_code = authorize! HcbCode.find_by_public_id!(params[:id])
 
         ActiveRecord::Base.transaction do
           if params.key? :memo
@@ -86,13 +86,13 @@ module Api
             ledger_item = @hcb_code.ledger_item
             raise ActiveRecord::RecordNotFound if ledger_item.nil?
 
-            authorize ledger_item, :toggle_tag?
+            authorize! ledger_item, to: :toggle_tag?
 
             tags = Array(params[:tag_ids]).map { |id| Tag.find_by_public_id!(id) }
 
             tags.each do |tag|
-              authorize tag, :toggle_tag?
-              raise Pundit::NotAuthorizedError unless policy(ledger_item).toggle_tag?(tag)
+              authorize! tag, to: :toggle_tag?
+              raise Authz::Forbidden unless policy_for(record: ledger_item).toggle_tag?(tag)
             end
 
             ledger_item.tags = tags
@@ -107,14 +107,14 @@ module Api
       require_oauth2_scope "transactions:write", :update
 
       def memo_suggestions
-        @hcb_code = authorize HcbCode.find_by_public_id(params[:id]), :update?
+        @hcb_code = authorize! HcbCode.find_by_public_id!(params[:id]), to: :update?
 
         @suggested_memos = ::HcbCodeService::SuggestedMemos.new(hcb_code: @hcb_code, event: @event).run.first(4)
       end
 
       def mark_no_receipt
         @hcb_code = HcbCode.find_by_public_id!(params[:id])
-        authorize @hcb_code, :mark_no_or_lost?, policy_class: ReceiptablePolicy
+        authorize! @hcb_code, to: :mark_no_or_lost?, with: ReceiptablePolicy
 
         @hcb_code.no_or_lost_receipt!
         render json: { message: "Transaction marked as no/lost receipt" }, status: :ok
