@@ -3,6 +3,9 @@
 <% invoice = ledger_item.linked_object %>
 <% sponsor = invoice.sponsor %>
 
+<%# @event is the org this page shows. It can be nil, and can differ from the record's org. %>
+<% show_private_details = @event ? allowed_to?(:view_private_details?, @event) : allowed_to?(:read?, :staff) %>
+
 <%= render partial: "application/admin_viewer", locals: { record: sponsor } %>
 <%= render partial: "application/admin_viewer", locals: { record: invoice.payout } if invoice.payout.present? %>
 <%= render partial: "application/admin_viewer", locals: { record: invoice.fee_reimbursement } if invoice.fee_reimbursement.present? %>
@@ -15,7 +18,7 @@
   <% end %>
 <% end %>
 
-<% if admin_signed_in? %>
+<% if allowed_to?(:refund?, invoice) %>
   <%= modal "Issue refund", id: "refund_invoice_#{invoice.hashid}" do %>
     <%= form_with url: refund_invoice_path(id: invoice.id) do |form| %>
       <div class="field">
@@ -116,7 +119,7 @@
     <% end %>
     <p>
       <strong>Billed to</strong>
-      <% if organizer_signed_in? %>
+      <% if show_private_details %>
         <span><%= mail_to sponsor.contact_email.downcase %></span>
       <% else %>
         <span><strong><%= restricted_detail_label %></strong></span>
@@ -137,7 +140,7 @@
     </p>
     <p>
       <strong>Address</strong>
-      <% if organizer_signed_in? %>
+      <% if show_private_details %>
         <span>
         <%= sponsor.address_line1 %><br>
         <% if sponsor.address_line2.present? %>
@@ -194,19 +197,19 @@
     <% if invoice.open_v2? && allowed_to?(:void?, invoice) %>
       <%= link_to "Void",
         invoice_void_path(invoice.id),
-        disabled: !organizer_signed_in?,
+        disabled: !show_private_details,
         data: { turbo_method: :post, turbo_confirm: "Are you sure you want to void this invoice? Voided invoices cannot be paid and this action cannot be undone.", turbo_confirm_danger: true },
         class: "btn bg-error mr1 right" %>
     <% end %>
     <% if !invoice.void_v2? && allowed_to?(:archive?, invoice) %>
       <%= link_to (invoice.archived? ? "Un-archive" : "Archive"),
         (invoice.archived? ? invoice_unarchive_path(invoice) : invoice_archive_path(invoice)),
-        disabled: !organizer_signed_in?,
+        disabled: !show_private_details,
         data: { turbo_method: :post },
         class: "btn bg-muted" %>
     <% end %>
-    <%= link_to organizer_signed_in? ? invoice_hosted_path(invoice.hashid) : root_path,
-      disabled: !organizer_signed_in?,
+    <%= link_to show_private_details ? invoice_hosted_path(invoice.hashid) : root_path,
+      disabled: !show_private_details,
       class: "btn bg-accent ml-auto",
       target: "_blank" do %>
         <%= inline_icon "external" %>
@@ -268,7 +271,7 @@
             Reason given: "<%= invoice.manually_marked_as_paid_reason %>"
           </p>
           <% if invoice.manually_marked_as_paid_attachment.attached? %>
-            <p><%= link_to "Download provided attachment", invoice.manually_marked_as_paid_attachment if organizer_signed_in? %></p>
+            <p><%= link_to "Download provided attachment", invoice.manually_marked_as_paid_attachment if show_private_details %></p>
           <% end %>
         </div>
         <div class="details">
@@ -279,7 +282,7 @@
       <section class="pt2 pb2 details">
         <p>
           <strong>Recipient email</strong>
-          <% if organizer_signed_in? %>
+          <% if show_private_details %>
             <%= mail_to sponsor.contact_email, sponsor.contact_email.downcase %>
           <% else %>
             <strong><%= restricted_detail_label %></strong>
@@ -323,7 +326,7 @@
         </p>
         <p>
           <strong>Expiration</strong>
-          <% if organizer_signed_in? %>
+          <% if show_private_details %>
             <%= invoice.payment_method_card_exp_month.to_s.rjust(2, "0") %> / <%= invoice.payment_method_card_exp_year %>
           <% else %>
             MM / YYYY (<%= restricted_detail_label %>)

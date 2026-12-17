@@ -77,7 +77,7 @@ class RecurringDonationsController < ApplicationController
     # The admin recurring donations table opens this page in a popover
     # (PopoverHelper#recurring_donation_popover_data). The frame shows the
     # donor's email, so it's admin-only; everyone else gets the normal page.
-    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && current_user&.admin?
+    render :frame, layout: false if params[:frame].present? && turbo_frame_request? && allowed_to?(:admin_frame?, @recurring_donation)
   end
 
   def edit

@@ -9,4 +9,7 @@ class RecurringDonationPolicy < ApplicationPolicy
   def update? = !record.canceled?
   alias_rule :cancel?, to: :update?
 
+  # The donor's details in the admin recurring donations popover.
+  def admin_frame? = staff?(:write)
+
 end

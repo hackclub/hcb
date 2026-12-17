@@ -739,8 +739,8 @@ class EventsController < ApplicationController
       # donor's name and email are still stored, so a search that matched
       # either would reveal them to anyone who can see this page. Only viewers
       # who can already see those details (the view gates them on
-      # `organizer_signed_in?` too) get those matches.
-      relation = if organizer_signed_in?
+      # `view_private_details?` too) get those matches.
+      relation = if allowed_to?(:view_private_details?, @event)
                    relation.search_name(params[:q])
                  else
                    relation.public_search_name(params[:q]).where(anonymous: false)
