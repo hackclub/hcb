@@ -64,7 +64,7 @@ class LegalEntity
 
     # Fills in newly required fields in place. Allowed while locked, since it can't change existing details.
     def complete_details
-      authorize @payout_method
+      authorize! @payout_method
 
       attrs = params.fetch(:payout_method_details, {}).permit(*@payout_method.missing_required_fields)
       @payout_method.complete_details!(attrs)
