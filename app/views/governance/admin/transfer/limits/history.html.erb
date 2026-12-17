@@ -17,7 +17,7 @@
               <%= version.created_at.strftime("%b %-d, %Y") %>
             </td>
             <td class="py-[10px]">
-              <%= number_to_currency(changes["amount_cents"]&.last.to_i / 100.0) %>
+              <%= render_money(changes["amount_cents"]&.last) %>
             </td>
             <td class="text-right">
               <%= user_mention changer, default_name: "Unknown" %>

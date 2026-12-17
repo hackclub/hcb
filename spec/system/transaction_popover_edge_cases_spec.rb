@@ -76,6 +76,8 @@ RSpec.describe "Transaction popover edge cases", type: :system do
   # Its content changes underneath, so a modal from what it showed before would cover what it shows now
   it "closes modals opened from it when it loads something else" do
     open_popover
+    # Loading the transaction moves what's added below it, which would make a click on that miss
+    expect(page).to have_css("#{popover} turbo-frame##{hcb_code.public_id}[complete]")
     html = ApplicationController.render(inline: <<~ERB)
       <%= modal "Related", id: "related" do %>
         <a href="#" id="relink">Show the transaction again</a>
@@ -103,6 +105,9 @@ RSpec.describe "Transaction popover edge cases", type: :system do
     open_popover
     execute_script("Turbo.visit('/my/cards')")
     expect(page).to have_current_path("/my/cards")
+    # Let this page's lazy frames finish loading before leaving. Turbo reads a frame's response
+    # body without awaiting it, so leaving mid-read throws an unhandled AbortError that fails the spec.
+    evaluate_async_script("Promise.all([...document.querySelectorAll('turbo-frame')].map(frame => frame.loaded)).then(() => arguments[0]())")
     expect(page).to have_no_css(".modal-backdrop", visible: :all)
 
     execute_script("Turbo.visit(arguments[0])", ledger_path)
