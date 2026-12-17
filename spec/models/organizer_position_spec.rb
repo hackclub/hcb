@@ -29,6 +29,31 @@ RSpec.describe OrganizerPosition, type: :model do
     end
   end
 
+  describe ".role_at_least?" do
+    let(:event) { create(:event) }
+    let(:member) { create(:organizer_position, event:, role: :member).user }
+
+    it "keeps access during the two-factor grace period" do
+      require_two_factor_authentication!(event, at: 1.day.ago)
+
+      expect(described_class.role_at_least?(member, event, :member)).to eq(true)
+    end
+
+    it "shuts out members who ran out their two-factor grace period" do
+      require_two_factor_authentication!(event, at: 8.days.ago)
+
+      expect(described_class.role_at_least?(member, event, :reader)).to eq(false)
+      expect(described_class.role_at_least?(member, event, :member)).to eq(false)
+    end
+
+    it "keeps access for members who use two-factor authentication" do
+      member = create(:organizer_position, event:, role: :member, user: create(:user, :with_two_factor_authentication)).user
+      require_two_factor_authentication!(event, at: 8.days.ago)
+
+      expect(described_class.role_at_least?(member, event, :member)).to eq(true)
+    end
+  end
+
   describe "demoting to reader" do
     it "freezes their cards, crediting whoever changed the role" do
       manager = create(:user)

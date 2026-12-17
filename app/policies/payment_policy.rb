@@ -6,7 +6,7 @@ class PaymentPolicy < ApplicationPolicy
     return true if staff?(:read)
     return true if user.present? && record.legal_entity&.users&.exists?(id: user.id)
 
-    user.present? && record.event.users.exists?(id: user.id)
+    reader?
   end
 
   # `with:` since `allowed_to?` would otherwise ask the org of this policy.

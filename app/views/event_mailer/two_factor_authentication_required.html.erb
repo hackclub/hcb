@@ -1,0 +1,46 @@
+<p>Hi <%= @user.first_name.presence || @user.name %>,</p>
+
+<% if @user == @whodunnit %>
+  <p>
+    You enabled required two-factor authentication for <strong><%= @event.name %></strong>.
+    We've notified your team; every member needs two-factor authentication enabled on their HCB account to keep access.
+  </p>
+<% else %>
+  <p>
+    <%= @whodunnit.name %> (<%= @whodunnit_is_signee ? "a contract signee" : "an HCB admin" %>)
+    now requires two-factor authentication for <strong><%= @event.name %></strong>.
+    Every member needs two-factor authentication enabled on their HCB account to keep access.
+  </p>
+<% end %>
+
+<% if @already_enabled %>
+  <% unless @user == @whodunnit %>
+    <p>
+      You already have two-factor authentication enabled, so there's nothing you need to do, just keep it enabled to retain access. Thanks for keeping your account secure!
+    </p>
+  <% end %>
+<% else %>
+  <p>
+    <strong>You don't have two-factor authentication enabled yet.</strong>
+    <% if @deadline.present? %>
+      Please <%= link_to "enable it in your security settings", settings_security_url %> before <strong><%= @deadline.in_time_zone(@timezone).strftime("%B %-d, %Y at %-l:%M %p %Z") %></strong>.
+      After that, you won't be able to access <%= @event.name %> on HCB until you enable it (your membership won't be removed, and access returns automatically as soon as it's enabled).
+    <% else %>
+      Please <%= link_to "enable it in your security settings", settings_security_url %> as soon as you can, or you won't be able to access <%= @event.name %> on HCB until you enable it.
+    <% end %>
+  </p>
+
+  <p>
+    To set it up, open your <%= link_to "security settings", settings_security_url %> and add any one second factor: a verified phone number (for SMS codes), an authenticator app under "Time-based one time passwords", or a security key.
+    Then switch on "Enable two factor authentication" under "Login preferences" and click "Update preferences".
+  </p>
+
+  <p>
+    Having trouble setting it up? Reply to this email or contact us at <%= mail_to "hcb@hackclub.com" %>.
+  </p>
+<% end %>
+
+<p>
+  From,<br>
+  The HCB Team
+</p>

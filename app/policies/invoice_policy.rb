@@ -13,7 +13,7 @@ class InvoicePolicy < ApplicationPolicy
     return false if same_event && event.unapproved?
     return true if event.is_public?
 
-    same_event && user.present? && user.events.pluck(:id).include?(event_ids.first)
+    same_event && reader?(event)
   end
 
   def new? = !unapproved? && (is_public? || reader?(record&.sponsor&.event))

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class OrganizerPositionInvitePolicy < ApplicationPolicy
-  def index? = staff?(:read) || record.event&.users&.include?(user) || false
+  def index? = staff?(:read) || reader?
   def create? = admin_or_manager?
   def show? = staff?(:read) || record.user == user
   def accept? = record.user == user

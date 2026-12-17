@@ -34,6 +34,16 @@ class EventPolicy < ApplicationPolicy
   alias_rule :remove_header_image?, :remove_background_image?, :remove_logo?, :enable_feature?,
              :disable_feature?, :toggle_fee_waiver_eligible?, to: :update?
 
+  # Only a contract signee who uses two-factor authentication themselves can
+  # require it of the organization (or lift the requirement). HCB admins can
+  # too, so there's a way out when the only signee is gone.
+  def toggle_two_factor_authentication_requirement?
+    return true if staff?(:write)
+    return false unless signee?
+
+    user.use_two_factor_authentication?
+  end
+
   def validate_slug? = admin_or_member?
   def destroy? = staff?(:write) && record.demo_mode?
   def team? = is_public || auditor_or_reader?
@@ -129,7 +139,12 @@ class EventPolicy < ApplicationPolicy
   def admin_or_manager? = staff?(:write) || manager?
   def auditor_or_reader? = staff?(:read) || reader?
 
-  def signee? = OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
+  def signee?
+    return false if user.nil? || record.two_factor_authentication_overdue_for?(user)
+
+    OrganizerPosition.find_by(event: record, user:)&.is_signee? || false
+  end
+
   def is_not_demo_mode? = !record.demo_mode?
   def is_public = record.is_public?
 
