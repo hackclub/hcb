@@ -1448,6 +1448,20 @@ RSpec.describe EventsController do
         expect(response.body).to include("Private Sub-organization")
       end
 
+      it "keeps every tag on a card when filtering the grid by one tag", :aggregate_failures do
+        alpha = Event::ScopedTag.create!(name: "alpha", parent_event: parent)
+        beta = Event::ScopedTag.create!(name: "beta", parent_event: parent)
+        transparent_sub.scoped_tags << [alpha, beta]
+        sign_in_organizer_of(parent)
+
+        get(:sub_organizations, params: { event_id: parent.slug, view: "grid", tag: "alpha" })
+
+        main_list = Nokogiri::HTML5(response.body).at_css("ul#sub_organizations")
+        tags = main_list.css(".event_#{transparent_sub.id}_scoped_tags [data-scoped-tag]").map { |badge| badge.text.strip }
+        expect(main_list.text).not_to include("Private Sub-organization")
+        expect(tags).to match_array(%w[alpha beta])
+      end
+
       it "renders every descendant as a collapsible tree in the XLSX export", :aggregate_failures do
         nested = create(:event, parent: transparent_sub, is_public: true, name: "Nested Sub-organization")
         sign_in_organizer_of(parent)

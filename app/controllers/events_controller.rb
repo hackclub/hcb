@@ -1538,7 +1538,7 @@ class EventsController < ApplicationController
 
     relation = @event.subevents.where(id: visible_descendant_ids).includes(:scoped_tags, :parent, logo_attachment: :blob, background_image_attachment: :blob, organizer_positions: :user)
     relation = relation.where("name ILIKE ?", "%#{search}%") if search.present?
-    relation = relation.joins(:scoped_tags).where("event_scoped_tags.id = #{scoped_tag.id}") if scoped_tag.present?
+    relation = relation.where(id: Event::ScopedTagsEvent.where(event_scoped_tag_id: scoped_tag.id).select(:event_id)) if scoped_tag.present?
     relation = relation.order(created_at: :desc)
 
     @filter_options = [
