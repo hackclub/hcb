@@ -15,7 +15,7 @@ class ApplicationController < ActionController::Base
   # for an ID.
   before_action :reject_unknown_format, if: -> { request.get? || request.head? }
 
-  include Pundit::Authorization
+  include Authorization
   include SessionsHelper
   include ToursHelper
   include PublicActivity::StoreController
@@ -66,10 +66,10 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # Force usage of Pundit on actions
+  # Every action must check a policy or skip_verify_authorized!.
   after_action :verify_authorized, unless: -> { controller_path.starts_with?("doorkeeper/") || controller_path.starts_with?("audits1984/") }
 
-  rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
+  rescue_from Authz::NotAuthorized, with: :user_not_authorized
 
   rescue_from ActionView::MissingTemplate, with: :not_found
 
@@ -115,9 +115,9 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  def render_pdf(filename, template: "#{controller_path}/#{action_name}")
+  def render_pdf(filename, template: "#{controller_path}/#{action_name}", fit_to_one_page: false)
     html = render_to_string(template:, formats: :pdf, layout: false)
-    send_data CloudflareBrowserRun.pdf(html), filename: "#{filename}.pdf", type: :pdf, disposition: :inline
+    send_data CloudflareBrowserRun.pdf(html, fit_to_one_page:), filename: "#{filename}.pdf", type: :pdf, disposition: :inline
   end
 
   # Called by the audits1984 engine (mounted at /console) to authenticate auditors.
@@ -148,7 +148,10 @@ class ApplicationController < ActionController::Base
   end
 
   def info_for_paper_trail
-    { impersonated_by_id: current_session&.impersonated_by_id }
+    {
+      impersonated_by_id: current_session&.impersonated_by_id,
+      user_session_id: current_session&.id
+    }
   end
 
   def not_found

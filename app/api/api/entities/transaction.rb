@@ -66,13 +66,15 @@ module Api
 
         expose :receipts do
           expose :count, documentation: { type: "integer" } do |transaction, options|
-            transaction.receipts.size
+            # The item's cached count, which leaves out a lost receipt statement.
+            transaction.ledger_item&.receipt_count || 0
           end
           expose :missing, documentation: { type: "boolean" } do |transaction, options|
             # This logic really needs to be moved inside the HcbCode model
             [:card_charge, :card_force_capture].include?(transaction.type) &&
               !transaction.no_or_lost_receipt? &&
-              transaction.receipts.none?
+              # From the same cached count as `count` above.
+              transaction.without_receipt?
           end
         end
 

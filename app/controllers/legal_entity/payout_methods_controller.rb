@@ -7,7 +7,7 @@ class LegalEntity
     before_action :require_unlocked_method, only: [:update, :archive]
 
     def create
-      authorize LegalEntity::PayoutMethod.new(legal_entity:), :create?
+      authorize! LegalEntity::PayoutMethod.new(legal_entity:), to: :create?
 
       service = LegalEntity::PayoutMethodService::Update.new(
         legal_entity:,
@@ -21,12 +21,21 @@ class LegalEntity
         flash[:success] = "Payout method added."
         redirect_back_or_to settings_payouts_path
       else
-        render_error_payout_settings(service.payout_method)
+        respond_to do |format|
+          format.turbo_stream do
+            assign_payout_settings_error(service.payout_method)
+            render template: "legal_entity/payout_methods/create", status: :unprocessable_content
+          end
+
+          format.html do
+            render_error_payout_settings(service.payout_method)
+          end
+        end
       end
     end
 
     def update
-      authorize @payout_method
+      authorize! @payout_method
 
       service = LegalEntity::PayoutMethodService::Update.new(
         legal_entity: @payout_method.legal_entity,
@@ -46,7 +55,7 @@ class LegalEntity
     end
 
     def set_default
-      authorize @payout_method
+      authorize! @payout_method
 
       @payout_method.update!(default: true)
       flash[:success] = "Default payout method updated."
@@ -54,7 +63,7 @@ class LegalEntity
     end
 
     def archive
-      authorize @payout_method
+      authorize! @payout_method
 
       # A default method can only be removed when it's the user's last active
       # method; otherwise they must promote another method to default first.
@@ -93,13 +102,17 @@ class LegalEntity
     end
 
     def render_error_payout_settings(payout_method)
+      assign_payout_settings_error(payout_method)
+      flash.now[:error] = payout_method.error_messages.to_sentence
+
+      render template: "users/edit_payout", status: :unprocessable_content
+    end
+
+    def assign_payout_settings_error(payout_method)
       @legal_entity = payout_method.legal_entity || legal_entity
       @user = legal_entity&.users&.find_by(id: params[:user_id]) || current_user
       @payout_method = payout_method
       @legal_entities = @user.legal_entities
-      flash.now[:error] = payout_method.error_messages.to_sentence
-
-      render template: "users/edit_payout", status: :unprocessable_content
     end
 
     def legal_entity
@@ -117,7 +130,7 @@ class LegalEntity
       @payout_method = scope.find_by(id: params[:id])
       return if @payout_method
 
-      skip_authorization
+      skip_verify_authorized!
       flash[:error] = "Payout method not found."
       redirect_back_or_to settings_payouts_path
     end

@@ -19,6 +19,100 @@ describe AchTransfersController do
     end
   end
 
+  describe "reverse" do
+    let(:event) { create(:event) }
+    let(:ach_transfer) do
+      create(:canonical_pending_transaction, amount_cents: 1000, event:, fronted: true)
+      create(:ach_transfer, event:, column_id: "acht_original", aasm_state: :deposited)
+    end
+
+    before do
+      allow(ColumnService).to receive(:post).with("/transfers/ach/acht_original/reverse", anything).and_return({ "id" => "acht_reversal" })
+    end
+
+    it "sends the reversal to Column and remembers its id" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount", description: "Paid twice" }
+
+      expect(ColumnService).to have_received(:post).with(
+        "/transfers/ach/acht_original/reverse",
+        { reason: "incorrect_amount", description: "Paid twice", idempotency_key: "reverse_#{ach_transfer.id}" }
+      )
+      expect(ach_transfer.reload.reversal_column_id).to eq("acht_reversal")
+      expect(ach_transfer).to be_deposited
+      expect(response).to redirect_to(hcb_code_path(ach_transfer.local_hcb_code.hashid))
+      expect(flash[:success]).to include("Reversal sent")
+    end
+
+    it "goes back to the page the button was on" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount", redirect_to: ledger_item_path(ach_transfer.ledger_item) }
+
+      expect(response).to redirect_to(ledger_item_path(ach_transfer.ledger_item))
+      expect(ach_transfer.reload.reversal_column_id).to eq("acht_reversal")
+    end
+
+    it "ignores a redirect to another host" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount", redirect_to: "https://example.com/phish" }
+
+      expect(response).to redirect_to(hcb_code_path(ach_transfer.local_hcb_code.hashid))
+    end
+
+    it "requires sudo mode" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(:sudo_mode_2015_07_21, admin)
+      create_session(admin, verified: true)
+      travel(3.hours)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount" }
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(ColumnService).not_to have_received(:post)
+      expect(ach_transfer.reload.reversal_column_id).to be_nil
+    end
+
+    it "refuses a manager of the organization" do
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create_session(manager, verified: true)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount" }
+
+      expect(ColumnService).not_to have_received(:post)
+      expect(flash[:error]).to eq("You are not authorized to perform this action.")
+    end
+
+    it "shows Column's error when the reversal is refused" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+      stub_request(:post, "https://api.column.com/transfers/ach/acht_original/reverse")
+        .to_return_json(status: 400, body: { message: "Reversal window has passed" })
+      allow(ColumnService).to receive(:post).and_call_original
+
+      post :reverse, params: { id: ach_transfer.id, reason: "incorrect_amount" }
+
+      expect(ach_transfer.reload.reversal_column_id).to be_nil
+      expect(flash[:error]).to eq("Column rejected the reversal: Reversal window has passed")
+    end
+
+    it "refuses an unknown reason" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      post :reverse, params: { id: ach_transfer.id, reason: "felt_like_it" }
+
+      expect(ColumnService).not_to have_received(:post)
+      expect(flash[:error]).to include("unknown reversal reason")
+    end
+  end
+
   describe "validate_routing_number" do
     before do
       user = create(:user)

@@ -7,7 +7,7 @@ module Column
 
     def create
       if @event.column_account_number.nil?
-        column_account_number = authorize @event.build_column_account_number
+        column_account_number = authorize! @event.build_column_account_number
         column_account_number.save!
         @animated = true
 
@@ -24,14 +24,12 @@ module Column
           ]
         end
 
-        if Flipper.enabled?(:new_ledger_everywhere_2026_07_13, current_user)
-          @ledger = @event.ledger
-          @ledger_items = @ledger.items.none.page(1)
-        end
+        @ledger = @event.ledger
+        @ledger_items = @ledger.items.none.page(1)
 
         render "events/account_number", status: :unprocessable_content
       else
-        skip_authorization
+        skip_verify_authorized!
         redirect_to account_number_event_path(@event)
       end
 
@@ -42,7 +40,7 @@ module Column
     end
 
     def update
-      authorize @event.column_account_number
+      authorize! @event.column_account_number
       @event.column_account_number.update!(params.require(:column_account_number).permit(:deposit_only))
       redirect_back_or_to account_number_event_path(@event)
     end

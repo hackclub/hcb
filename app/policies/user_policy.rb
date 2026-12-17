@@ -1,176 +1,36 @@
 # frozen_string_literal: true
 
 class UserPolicy < ApplicationPolicy
-  def show?
-    user.auditor? || record == user
-  end
+  def show? = staff?(:read) || own_account?
 
-  def impersonate?
-    user.admin?
-  end
+  def edit? = staff?(:read) || own_account?
+  alias_rule :edit_address?, :edit_payout?, :edit_tax?, :edit_featurepreviews?, :edit_security?,
+             :edit_notifications?, :edit_integrations?, to: :edit?
 
-  def edit?
-    user.auditor? || record == user
-  end
+  # In v4 the pretend override also needs the token's admin read scope.
+  def edit_admin? = staff?(:read) || (own_account? && scoped_user.admin_override_pretend?)
+  alias_rule :toggle_pretend_is_not_admin?, to: :edit_admin?
 
-  def generate_totp?
-    user.admin? || record == user
-  end
+  def update? = staff?(:write) || own_account?
+  alias_rule :generate_totp?, :enable_totp?, :disable_totp?, :disable_backup_codes?, :delete_profile_picture?,
+             :reset_billing_address?, :start_sms_auth_verification?, :complete_sms_auth_verification?,
+             :receipt_report?, :enable_feature?, :disable_feature?, :logout_session?, :logout_all?, to: :update?
 
-  def enable_totp?
-    user.admin? || record == user
-  end
+  def generate_backup_codes? = own_account?
+  alias_rule :activate_backup_codes?, to: :generate_backup_codes?
 
-  def disable_totp?
-    user.admin? || record == user
-  end
+  def admin_details? = staff?(:read)
+  alias_rule :audit_log?, :admin_details_ach_transfers?, :admin_details_check_deposits?, :admin_details_disbursements?,
+             :admin_details_emails?, :admin_details_emburse_cards?, :admin_details_increase_checks?,
+             :admin_details_invoices?, :admin_details_lob_checks?, :admin_details_missing_receipts?,
+             :admin_details_payments?, :admin_details_reimbursement_reports?, :admin_details_stripe_cards?,
+             :admin_details_stripe_transactions?, to: :admin_details?
 
-  def generate_backup_codes?
-    record == user
-  end
+  def impersonate? = staff?(:write)
+  alias_rule :suppress_card_locking?, :clear_card_locking_suppression?, to: :impersonate?
 
-  def activate_backup_codes?
-    record == user
-  end
+  private
 
-  def disable_backup_codes?
-    user.admin? || record == user
-  end
-
-  def edit_address?
-    user.auditor? || record == user
-  end
-
-  def edit_payout?
-    user.auditor? || record == user
-  end
-
-  def edit_tax?
-    user.auditor? || record == user
-  end
-
-  def edit_featurepreviews?
-    user.auditor? || record == user
-  end
-
-  def edit_security?
-    user.auditor? || record == user
-  end
-
-  def edit_notifications?
-    user.auditor? || record == user
-  end
-
-  def edit_integrations?
-    user.auditor? || record == user
-  end
-
-  def edit_admin?
-    user.auditor? || (record == user && user.admin_override_pretend?)
-  end
-
-  def admin_details?
-    user.auditor?
-  end
-
-  def admin_details_ach_transfers?
-    admin_details?
-  end
-
-  def admin_details_check_deposits?
-    admin_details?
-  end
-
-  def admin_details_disbursements?
-    admin_details?
-  end
-
-  def admin_details_emails?
-    admin_details?
-  end
-
-  def admin_details_emburse_cards?
-    admin_details?
-  end
-
-  def admin_details_increase_checks?
-    admin_details?
-  end
-
-  def admin_details_invoices?
-    admin_details?
-  end
-
-  def admin_details_lob_checks?
-    admin_details?
-  end
-
-  def admin_details_missing_receipts?
-    admin_details?
-  end
-
-  def admin_details_reimbursement_reports?
-    admin_details?
-  end
-
-  def admin_details_stripe_cards?
-    admin_details?
-  end
-
-  def admin_details_stripe_transactions?
-    admin_details?
-  end
-
-  def update?
-    user.admin? || record == user
-  end
-
-  def delete_profile_picture?
-    user.admin? || record == user
-  end
-
-  def reset_billing_address?
-    user.admin? || record == user
-  end
-
-  def toggle_sms_auth?
-    user.admin? || record == user
-  end
-
-  def start_sms_auth_verification?
-    user.admin? || record == user
-  end
-
-  def complete_sms_auth_verification?
-    user.admin? || record == user
-  end
-
-  def receipt_report?
-    user.admin? || record == user
-  end
-
-  def enable_feature?
-    user.admin? || record == user
-  end
-
-  def disable_feature?
-    user.admin? || record == user
-  end
-
-  def logout_session?
-    user.admin? || record == user
-  end
-
-  def logout_all?
-    user.admin? || record == user
-  end
-
-  def toggle_pretend_is_not_admin?
-    user.auditor? || (record == user && user.admin_override_pretend?)
-  end
-
-  def suppress_card_locking?
-    user.admin?
-  end
+  def own_account? = user.present? && record == user
 
 end

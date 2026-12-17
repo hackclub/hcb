@@ -4,10 +4,10 @@ class ExportsController < ApplicationController
   include SetEvent
   before_action :set_event, only: [:transactions, :reimbursements]
   skip_before_action :signed_in_user
-  skip_after_action :verify_authorized, only: :collect_email
+  skip_verify_authorized only: :collect_email
 
   def transactions
-    authorize @event, :show?
+    authorize! @event, to: :show?
 
     should_queue = @event.canonical_transactions.size > 300
 
@@ -107,7 +107,7 @@ class ExportsController < ApplicationController
   end
 
   def reimbursements
-    authorize @event, :reimbursements?
+    authorize! @event, to: :reimbursements?
 
     respond_to do |format|
       format.csv do
@@ -142,7 +142,7 @@ class ExportsController < ApplicationController
 
     @start = start_date.beginning_of_month
     if @start >= Date.today.beginning_of_month
-      return render plain: "Can not create a financial statement for #{@start.strftime("%B %Y")}.", status: :bad_request
+      return render plain: "Cannot create a financial statement for #{@start.strftime("%B %Y")}.", status: :bad_request
     end
 
     @end = end_date.end_of_month
