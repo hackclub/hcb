@@ -76,6 +76,9 @@ class EventPolicy < ApplicationPolicy
   def new_payment? = payments? && new_transfer?
   def create_payment? = payments? && create_transfer?
   def transfers_in_v4? = show_in_v4? && transfers?
+  # The org's saved recipients to pick from on the transfer forms, and
+  # matching recipients' emails when searching the transfers and payments pages.
+  alias_rule :choose_saved_recipients?, :search_recipient_emails?, to: :auditor_or_reader?
 
   def card_grant_overview?
     (is_public || auditor_or_reader?) && (record.plan.card_grants_enabled? || record.card_grants.any?)
