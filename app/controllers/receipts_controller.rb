@@ -241,7 +241,7 @@ class ReceiptsController < ApplicationController
   end
 
   def restore_original
-    authorize @receipt
+    authorize! @receipt
 
     @receipt.restore_original_file!
 
