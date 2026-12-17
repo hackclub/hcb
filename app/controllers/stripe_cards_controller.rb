@@ -8,7 +8,7 @@ class StripeCardsController < ApplicationController
 
   def index
     @cards = StripeCard.all
-    authorize @cards
+    authorize! @cards
   end
 
   # Backs the organization combobox on the order card form at /my/cards.
@@ -33,14 +33,14 @@ class StripeCardsController < ApplicationController
     # Only show shipping for physical cards if the eta is in the future and they haven't already been activated or canceled.
     @stripe_cards = current_user.stripe_cards.cards_in_shipping
 
-    skip_authorization # do not force pundit
+    skip_verify_authorized!
 
     render :shipping, layout: false
   end
 
   def freeze
     @card = StripeCard.find(params[:id])
-    authorize @card
+    authorize! @card
 
     if @card.frozen?
       flash[:error] = "Card is already frozen"
@@ -59,10 +59,10 @@ class StripeCardsController < ApplicationController
 
   def cancel
     @card = StripeCard.find(params[:id])
-    authorize @card
+    authorize! @card
 
     begin
-      @card.cancel!
+      @card.cancel!(canceled_by: current_user)
       flash[:success] = "Card canceled"
     rescue => e
       flash[:error] = "Card could not be canceled"
@@ -73,10 +73,10 @@ class StripeCardsController < ApplicationController
 
   def defrost
     @card = StripeCard.find(params[:id])
-    authorize @card
+    authorize! @card
 
     begin
-      @card.defrost!
+      @card.defrost!(defrosted_by: current_user)
       flash[:success] = "Card defrosted"
     rescue => e
       flash[:error] = "Card could not be defrosted"
@@ -89,11 +89,11 @@ class StripeCardsController < ApplicationController
     @card = StripeCard.includes(:event, :user).find(params[:id])
 
     if @card.card_grant.present? && !auditor_signed_in?
-      authorize @card.card_grant
+      authorize! @card.card_grant
       return redirect_to card_grant_path(@card.card_grant, frame: params[:frame])
     end
 
-    authorize @card
+    authorize! @card
 
     if params[:show_details] == "true"
       return unless enforce_sudo_mode
@@ -104,17 +104,9 @@ class StripeCardsController < ApplicationController
     @show_card_details = params[:show_details] == "true"
     @event = @card.event
 
-    # Grant cards (viewable here by auditors) keep their charges on the card
-    # grant's ledger rather than the event's.
     @per = safe_per(25)
-    @ledger = @card.card_grant&.ledger || @event.ledger
-    # Narrowing to this card's charges has no expression in Ledger::Query, so it
-    # chains onto the executed relation. The charges go in as a relation, which
-    # lands as an IN (subquery) rather than a list of ids to carry around.
-    @items = Ledger::Query.new({ linked_object_type: "CardCharge" })
-                          .execute(ledgers: [@ledger])
-                          .where(linked_object_id: @card.card_charges.select(:id))
-                          .page(params[:page]).per(@per)
+    @ledger = @card.ledger
+    @items = @card.ledger_items.page(params[:page]).per(@per)
 
     if params[:frame] == "true" && turbo_frame_request?
       @frame = true
@@ -126,12 +118,12 @@ class StripeCardsController < ApplicationController
   end
 
   def new
-    authorize @event, :new_stripe_card?, policy_class: EventPolicy
+    authorize! @event, to: :new_stripe_card?, with: EventPolicy
   end
 
   def create
     event = Event.find(params[:stripe_card][:event_id])
-    authorize event, :create_stripe_card?, policy_class: EventPolicy
+    authorize! event, to: :create_stripe_card?, with: EventPolicy
 
     sc = stripe_card_params
 
@@ -171,12 +163,12 @@ class StripeCardsController < ApplicationController
   def edit
     @card = StripeCard.find(params[:id])
     @event = @card.event
-    authorize @card
+    authorize! @card
   end
 
   def update
     card = StripeCard.find(params[:id])
-    authorize card
+    authorize! card
     if card.update(params.require(:stripe_card).permit(:name))
       flash[:success] = "Card's name has been successfully updated!"
     else
@@ -188,7 +180,7 @@ class StripeCardsController < ApplicationController
 
   def enable_cash_withdrawal
     card = StripeCard.find(params[:id])
-    authorize card
+    authorize! card
     card.toggle!(:cash_withdrawal_enabled)
     if card.cash_withdrawal_enabled?
       confetti!(emojis: %w[💵 💴 💶 💷])
@@ -202,7 +194,7 @@ class StripeCardsController < ApplicationController
   def ephemeral_keys
     card = StripeCard.find(params[:id])
 
-    authorize card
+    authorize! card
 
     ephemeral_key = card.ephemeral_key(nonce: params[:nonce])
 

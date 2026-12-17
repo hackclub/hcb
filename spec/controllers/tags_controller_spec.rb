@@ -137,3 +137,45 @@ RSpec.describe TagsController, "#set_index" do
     end
   end
 end
+
+RSpec.describe TagsController, "#destroy" do
+  include SessionSupport
+
+  render_views
+
+  let(:user) { create(:user) }
+  let(:event) { create(:event, name: "Hack Club") }
+  # The apostrophe is HTML-escaped in the rendered heading.
+  let(:heading) { ERB::Util.html_escape("Hack Club's tags") }
+
+  before do
+    create(:organizer_position, user:, event:, role: :member)
+    create_session(user, verified: true)
+  end
+
+  def destroy(tag)
+    delete(:destroy, params: { event_id: event.slug, id: tag.hashid }, format: :turbo_stream)
+  end
+
+  it "re-renders the settings section without the heading when the last tag is deleted" do
+    tag = create(:tag, event:, label: "Conference")
+
+    destroy(tag)
+
+    expect(response).to have_http_status(:ok)
+    expect(Tag.exists?(tag.id)).to be(false)
+    expect(response.body).to include(%(action="replace" target="tags_settings"))
+    expect(response.body).not_to include(heading)
+    expect(response.body).not_to include("Conference")
+  end
+
+  it "drops the drag-to-reorder hint when one tag is left" do
+    conference, travel = %w[Conference Travel].map { |label| create(:tag, event:, label:) }
+
+    destroy(travel)
+
+    expect(response.body).to include(heading)
+    expect(response.body).to include(conference.label)
+    expect(response.body).not_to include("Drag tags to reorder them")
+  end
+end

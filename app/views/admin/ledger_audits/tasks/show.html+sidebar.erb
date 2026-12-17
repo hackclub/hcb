@@ -1,0 +1,151 @@
+<% @hcb_code = @task.hcb_code %>
+<% @event = @hcb_code.event %>
+<% event = @event %>
+
+<% title "Ledger audit" %>
+<% hcb_code_button = link_to @hcb_code.hcb_code, hcb_code_path(@hcb_code), target: "_blank", class: "btn btn-small bg-muted font-mono" %>
+<% content_for :admin_actions, hcb_code_button %>
+
+<%# With the admin redesign, an audit's popover (PopoverHelper#ledger_audit_popover_data) walks through
+    its tasks in this frame: reviewing one loads the next in place. On the full page it's only a wrapper. %>
+<%# Tasks flagged by hand from a transaction (TasksController#create) belong to no audit. %>
+<% frame_id = dom_id(@ledger_audit || @task) %>
+<%# Inside the popover, reviewing a task loads the next one in the same frame. %>
+<% review_frame = (frame_id if turbo_frame_request?) %>
+<%= turbo_frame_tag frame_id, target: "_top" do %>
+<div class="ledger-audit-task">
+  <%# The page's header actions don't show in the popover, so link the HCB code here. %>
+  <% if turbo_frame_request? %>
+    <p class="mt-0"><%= hcb_code_button %></p>
+  <% end %>
+  <% if @hcb_code.receipts.any? { |r| r.extracted_incorrect_amount_cents? } %>
+    <div class="warning bold mb2">
+      ⚠️ Please check these receipts closely, we suspect that their amounts don't match
+    </div>
+  <% end %>
+
+  <% if @hcb_code.receipts.any? { |r| r.extracted_incorrect_merchant? } %>
+    <div class="warning bold mb2">
+      ⚠️ Please check these receipts closely, we suspect that the merchant doesn't match.
+    </div>
+  <% end %>
+
+  <% if @hcb_code.receipts.any? { |r| r.duplicated? } %>
+    <div class="warning bold mb2">
+      ⚠️ We suspect that one or more of these receipts have been used before
+    </div>
+  <% end %>
+
+  <div class="hcb_code mt2">
+    <div class="hcb_code_wrapper <%= event.plan.is_a?(Event::Plan::HackClubAffiliate) ? "hack_club_hq" : "" %>">
+      <%= render partial: "hcb_codes/rich_metadata" %>
+    </div>
+    <div class="receipts_wrapper_mobile">
+      <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
+    </div>
+    <div class="event_wrapper">
+      <%= link_to event, class: "ledger-audit-task__event-link draggable text-decoration-none" do %>
+        <li class="ledger-audit-task__event-card card card--hover flex flex-col justify-between h-100 mx-auto <%= "card--background-image" if event.background_image.attached? %>">
+          <div id="event-<%= event.id %>-title" class="flex mb2">
+            <% if event.logo.attached? %>
+              <div class="ledger-audit-task__event-name">
+                <%= image_tag event.logo, height: 24, width: 24, class: "rounded display-inline align-bottom" %>
+                <strong class="h3 leading-[1.125] display-inline">
+                  <%= event.name %>
+                </strong>
+              </div>
+            <% else %>
+              <strong class="h3 leading-[1.125] display-inline">
+                <%= event.name %>
+              </strong>
+            <% end %>
+            <% if @hcb_code.stripe_card&.subledger.present? %>
+              <div class="badge bg-info ml1">Card Grant</div>
+            <% end %>
+          </div>
+          <% if event.demo_mode? %>
+            <div class="badge bg-info ml0 mb2">Playground Mode</div>
+          <% end %>
+          <div class="h4 leading-[1.125] mb2 flex justify-between item-center">
+            <span class="ledger-audit-task__stat nowrap flex items-center">
+              <%= inline_icon "payment", size: 16, class: "ledger-audit-task__balance-icon muted align-middle", 'aria-label': "Dollar sign" %>
+              <%= turbo_frame_tag "event_balance_#{event.public_id}", src: event_async_balance_path(event), data: { turbo_permanent: true, controller: "cached-frame", action: "turbo:frame-render->cached-frame#cache" }, loading: :lazy do %>
+                <strong>-</strong>
+              <% end %>
+            </span>
+            <span class="ledger-audit-task__stat flex items-center">
+              <%= inline_icon "card", size: 20, class: "ledger-audit-task__cards-icon muted align-middle", 'aria-label': "Cards" %>
+              <strong><%= event.stripe_cards.active.count %></strong>
+            </span>
+          </div>
+          <div class="ledger-audit-task__avatars avatar-row">
+            <% event.organizer_positions.each do |position| %>
+              <%= avatar_for position.user %>
+            <% end %>
+          </div>
+          <section class="details mb0 mt2">
+            <p>
+              <strong>Category</strong>
+              <span>
+                <% Event::BADGES.each do |_key, badge| %>
+                  <% if event.send(badge[:qualifier]) %>
+                    <span title="<%= badge[:emoji] %> <%= badge[:description] %>"><%= badge[:emoji] %></span>
+                  <% end %>
+                <% end %>
+              </span>
+            </p>
+            <p>
+              <strong>Organization tags</strong>
+              <span class="flex items-center gap-2 flex-wrap w-[250px]">
+                <% event.event_tags.each do |tag| %>
+                  <span class="badge bg-info m-0"><%= tag.name %></span>
+                <% end %>
+              </span>
+            </p>
+            <p>
+              <strong>Current plan</strong>
+              <span><%= @event.plan.label.titleize %></span>
+            </p>
+            <p>
+              <strong>Joined HCB</strong>
+              <span><%= (event.activated_at || @event.created_at).strftime("%B %-d, %Y") %></span>
+            </p>
+            <p>
+              <strong>Fee on revenue</strong>
+              <span><%= number_to_percentage(@event.revenue_fee * 100, significant: true, strip_insignificant_zeros: true) %></span>
+            </p>
+            <% if @event.plan.is_a?(Event::Plan::HighSchoolHackathon) %>
+              <p>
+                <strong>
+                  <a
+                    href="https://blog.hcb.hackclub.com/posts/hackathon-grants-and-0-fee-241524">Fee waiver</a> expiration
+                </strong>
+                <span>December 31st, 2023</span>
+              </p>
+            <% end %>
+            <p>
+              <strong>Organization ID</strong>
+              <span><%= @event.id %></span>
+            </p>
+          </section>
+        </li>
+
+      <% end %>
+    </div>
+    <div class="receipts_wrapper_desktop">
+      <%= render "receipts/list_v2", receipts: @hcb_code.receipts %>
+    </div>
+  </div>
+
+  <div class="action_row">
+    <%= link_to "Looks good! 🌈 ✨", admin_ledger_audits_task_reviewed_path(@task), class: "btn", data: { turbo_method: :post, turbo_frame: review_frame } %>
+    <%= link_to "Looks fishy... 🐡", admin_ledger_audits_task_flagged_path(@task), class: "btn bg-error", data: { turbo_method: :post, turbo_frame: review_frame } %>
+  </div>
+
+  <div class="ledger-audit-task__comments mt4">
+    <h3>HCB Code Comments</h3>
+    <%= render "comments/list", comments: @hcb_code.comments %>
+    <%= render "comments/form", commentable: @hcb_code %>
+  </div>
+</div>
+<% end %>
