@@ -87,7 +87,7 @@ RSpec.describe LedgersController, type: :controller do
       render_views
 
       let(:item) { create(:ledger_item) }
-      let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
+      let(:tag) { event.tag_list.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
       let(:delete_button) { %(action="#{event_tag_path(event, tag)}") }
 
       before do

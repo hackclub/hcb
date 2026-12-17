@@ -2,7 +2,10 @@
 
 FactoryBot.define do
   factory :tag do
-    association :event
+    transient do
+      event { association :event }
+    end
+    tag_list { event.tag_list }
     sequence(:label) { |n| "Tag #{n}" }
     emoji { "🏷️" }
     color { "muted" }

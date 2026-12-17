@@ -64,7 +64,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
     end
 
     describe "POST #toggle_tag" do
-      let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
+      let(:tag) { event.tag_list.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
       it "adds the tag and then removes it on a second toggle" do
         post :toggle_tag, params: { item_id: item.hashid, tag_id: tag.hashid }
@@ -77,7 +77,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
       it "refuses a tag from another organization" do
         other_event = create(:event)
         create(:organizer_position, user: member_user, event: other_event, role: :member)
-        other_tag = other_event.tags.create!(label: "Other", emoji: "🎉", color: "red")
+        other_tag = other_event.tag_list.tags.create!(label: "Other", emoji: "🎉", color: "red")
 
         post :toggle_tag, params: { item_id: item.hashid, tag_id: other_tag.hashid }
 
@@ -242,7 +242,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
     end
 
     describe "tags" do
-      let(:tag) { event.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
+      let(:tag) { event.tag_list.tags.create!(label: "Snacks", emoji: "🍕", color: "muted") }
 
       before { item.tags << tag }
 
@@ -281,7 +281,7 @@ RSpec.describe Ledger::ItemsController, type: :controller do
         hcb_event = create(:event, id: EventMappingEngine::EventIds::HACK_CLUB_BANK)
         allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true)
         group = create(:fee_reimbursement_group, key: "2026_42")
-        hcb_tag = hcb_event.tags.create!(label: "Fees", emoji: "🏦", color: "muted")
+        hcb_tag = hcb_event.tag_list.tags.create!(label: "Fees", emoji: "🏦", color: "muted")
         group.ledger_item.tags << hcb_tag
         create_session(create(:user, :make_auditor), verified: true)
 

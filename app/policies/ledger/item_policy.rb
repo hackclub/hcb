@@ -20,13 +20,14 @@ class Ledger::ItemPolicy < ApplicationPolicy
       allowed_to?(:repay?, ::Disbursement.new(destination_event: record.primary_ledger&.event)))
   end
 
-  # A ledger item has one primary ledger (an org's or a card grant's), so a
-  # tag applies within that one org. Callers pass the tag to the facade.
+  # A ledger item has one primary ledger (an org's or a card grant's), so
+  # only a tag from that ledger's list can be applied. Callers pass the tag
+  # to the facade.
   def toggle_tag?(tag = nil)
     return false if tag_event.nil?
     return false unless member?(tag_event)
 
-    tag.nil? || tag_event == tag.event
+    tag.nil? || record.primary_ledger.tag_list_id == tag.tag_list_id
   end
 
   private
