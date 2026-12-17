@@ -113,7 +113,7 @@ HCB is Hack Club's fiscal sponsorship and banking platform. Its voice is direct,
 ## What Not to Flag
 
 - **Personal taste with no HCB precedent** (e.g., Tailwind vs. Basscss class choice when the rendered result matches HCB, or preferring a synonym when the copy is already accurate and on-voice).
-- **Linter or code-review territory:** formatting, whitespace, quote style, import order (`bin/lint`), strict locals, N+1s, Pundit internals, migrations, or non-UX bugs.
+- **Linter or code-review territory:** formatting, whitespace, quote style, import order (`bin/lint`), strict locals, N+1s, Action Policy internals, migrations, or non-UX bugs.
 - **Pre-existing issues outside the diff:** do not ask authors to clean up untouched neighboring UI; if directly adjacent and jarring, at most add one clearly non-blocking note.
 - **Seasonal or deliberately temporary changes:** holiday gags (e.g., St. Patrick's Day homepage `#5604` → `#5619`), birthday tooltips (`tooltipped_logo?`), dev-mode flavor text, and playful `admin_tool` labels (`ledger/items/show.html.erb:93-103`) unless they leak to non-admins.
 - **Explicitly scoped stop-gaps** where the PR notes the planned follow-up.
