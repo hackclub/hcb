@@ -16,7 +16,7 @@ module Reimbursement
     def create
       @event = Event.find(report_params[:event_id])
       user = User.create_with(creation_method: :reimbursement_report).find_or_create_by!(email: report_params[:email])
-      @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: organizer_signed_in? ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
+      @report = @event.reimbursement_reports.build(report_params.except(:email, :receipt_id, :value).merge(user:, inviter: allowed_to?(:record_as_inviter?, @event) ? current_user : nil, currency: user.default_payout_method&.currency || "USD"))
 
       authorize! @report
 
@@ -40,7 +40,7 @@ module Reimbursement
         end
         if current_user && user == current_user
           redirect_to @report
-        elsif admin_signed_in? || organizer_signed_in?
+        elsif allowed_to?(:return_to_org_reimbursements?, @event)
           redirect_to event_reimbursements_path(@event), flash: { success: "Report successfully created." }
         else
           # User not signed in (creating via public page)
@@ -88,7 +88,7 @@ module Reimbursement
       authorize! @report
       @commentable = @report
       @comments = @commentable.comments
-      @use_user_nav = @event.nil? || current_user == @user && !@event.users.include?(@user) && !auditor_signed_in?
+      @use_user_nav = @event.nil? || current_user == @user && !@event.users.include?(@user) && !allowed_to?(:view_org_nav_on_own_reports?, @event)
       @editing = params[:edit].to_i
 
     end
@@ -233,7 +233,7 @@ module Reimbursement
     def submit
       authorize! @report
 
-      if @report.reviewer_selectable? && !OrganizerPosition.role_at_least?(current_user, @report.event, :manager) && !@report.reviewer.present? && (@report.assigned_reviewer_required? || params[:reviewer_id].present?)
+      if @report.reviewer_selectable? && !allowed_to?(:skip_choosing_reviewer?, @report) && !@report.reviewer.present? && (@report.assigned_reviewer_required? || params[:reviewer_id].present?)
         reviewer = User.find_by_public_id!(params[:reviewer_id])
         unless @report.eligible_reviewers.exists?(reviewer.id)
           flash[:error] = "The selected reviewer is not eligible for this report."
@@ -520,7 +520,7 @@ module Reimbursement
 
       @report.destroy
 
-      if organizer_signed_in? && @event
+      if @event && allowed_to?(:return_to_org_reimbursements?, @event)
         redirect_to event_reimbursements_path(@event)
       else
         redirect_to my_reimbursements_path
