@@ -2,10 +2,11 @@
 
 module DonationService
   class Refund
-    def initialize(donation_id:, amount:, reason: nil)
+    def initialize(donation_id:, amount:, reason: nil, refunded_by: nil)
       @donation_id = donation_id
       @amount = amount
       @reason = reason
+      @refunded_by = refunded_by
     end
 
     def run
@@ -14,7 +15,7 @@ module DonationService
 
       ActiveRecord::Base.transaction do
         # 1. Mark refunded
-        donation.mark_refunded!
+        donation.mark_refunded!(@refunded_by, @amount)
 
         # 2. Un-front all pending transaction associated with this donation
         donation.canonical_pending_transactions.find_each { |cpt| cpt.update(fronted: false) }

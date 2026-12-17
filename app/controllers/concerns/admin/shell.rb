@@ -16,7 +16,7 @@ module Admin
       def admin_shell(only:)
         actions = Array(only).map(&:to_s)
         # nil falls back to the controller's usual layout.
-        layout -> { "admin" if actions.include?(action_name) && auditor_signed_in? && !turbo_frame_request? }
+        layout -> { "admin" if actions.include?(action_name) && allowed_to?(:view_admin_sidebar?, :staff) && !turbo_frame_request? }
       end
     end
 

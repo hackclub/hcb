@@ -128,12 +128,7 @@ class OrganizerPositionInvitesController < ApplicationController
   end
 
   def invite_params
-    permitted_params = [:email, :role, :enable_controls, :initial_control_allowance_amount]
-
-    if admin_signed_in?
-      permitted_params.push(:cosigner_email, :include_videos, :is_signee)
-    end
-    params.require(:organizer_position_invite).permit(permitted_params)
+    params.require(:organizer_position_invite).permit(policy_for(record: OrganizerPositionInvite).permitted_attributes)
   end
 
 end
