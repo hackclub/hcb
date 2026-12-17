@@ -42,7 +42,7 @@ module McpService
             amount: Money.from_cents(amount_cents),
             requested_by_id: context.user.id,
             fronted: Disbursement.frontable?(source_event:, destination_event:, requested_by: context.user),
-            # Admins act as regular users over MCP (see Context#pundit_user), so
+            # Admins act as regular users over MCP (see Context#authorize!), so
             # their transfers are reviewed and balance-checked like anyone else's.
             skip_auto_approve: true,
             # Only plain transfers for now, like the v4 API: a payment needs a
