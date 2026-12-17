@@ -38,29 +38,14 @@ module McpService
 
     module_function
 
-    def build(user:, token:)
+    def build(user:, token:, blazer: false)
       MCP::Server.new(
-        name: "hcb",
-        title: "HCB",
+        name: blazer ? "hcb-blazer" : "hcb",
+        title: blazer ? "HCB Blazer" : "HCB",
         version: "1.0.0",
         website_url: Rails.application.routes.url_helpers.root_url,
-        instructions: INSTRUCTIONS,
-        tools: TOOLS,
-        server_context: { hcb: Context.new(user:, token:) },
-        configuration: MCP::Configuration.new(
-          exception_reporter: ->(exception, context) { Rails.error.report(exception, context: { mcp: context }) }
-        )
-      )
-    end
-
-    def build_blazer(user:, token:)
-      MCP::Server.new(
-        name: "hcb-blazer",
-        title: "HCB Blazer",
-        version: "1.0.0",
-        website_url: Rails.application.routes.url_helpers.root_url,
-        instructions: BLAZER_INSTRUCTIONS,
-        tools: BLAZER_TOOLS,
+        instructions: blazer ? BLAZER_INSTRUCTIONS : INSTRUCTIONS,
+        tools: blazer ? BLAZER_TOOLS : TOOLS,
         server_context: { hcb: Context.new(user:, token:) },
         configuration: MCP::Configuration.new(
           exception_reporter: ->(exception, context) { Rails.error.report(exception, context: { mcp: context }) }

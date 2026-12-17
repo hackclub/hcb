@@ -522,4 +522,10 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
 
     McpService::OauthApplication.allowed_redirect_uri?(redirect_uri)
   end
+
+  def validate_scopes
+    return false if scopes.include?(McpController::BLAZER_SCOPE) && client&.uid != McpService::OauthApplication::BLAZER_UID
+
+    super
+  end
 end)

@@ -9,9 +9,6 @@ module McpService
       DEFAULT_LIMIT = 100
       MAX_LIMIT = 500
       QUERIES_PER_MINUTE = 30
-
-      # Queries run on web threads and can take up to Blazer's statement timeout (30s).
-      # Cap concurrent MCP queries per Puma worker so slow queries can't starve other requests.
       SLOTS = Concurrent::Semaphore.new([ENV.fetch("RAILS_MAX_THREADS", 3).to_i / 3, 1].max)
 
       tool_name "run_blazer_query"
@@ -19,7 +16,7 @@ module McpService
       description <<~DESCRIPTION.squish
         Runs a read-only PostgreSQL query in HCB's Blazer sandbox (same read-only database connection,
         statement timeout, rolled-back transaction, and audit log as Blazer).
-        Always include a LIMIT in SQL when querying large tables; responses are also capped at `limit` rows
+        Always include a LIMIT for large tables; responses are also capped at `limit` rows
         (default #{DEFAULT_LIMIT}, max #{MAX_LIMIT}).
         Inspect schema with information_schema.tables and information_schema.columns.
       DESCRIPTION
@@ -27,7 +24,7 @@ module McpService
         properties: {
           sql: { type: "string", description: "The PostgreSQL query to execute in Blazer's sandbox." },
           data_source: { type: "string", description: "Blazer data source ID (default #{DEFAULT_DATA_SOURCE.inspect})." },
-          limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "Maximum number of rows to return (default #{DEFAULT_LIMIT}, max #{MAX_LIMIT})." }
+          limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, description: "Max rows to return (default #{DEFAULT_LIMIT}, max #{MAX_LIMIT})." }
         },
         required: ["sql"]
       )
@@ -37,6 +34,7 @@ module McpService
         private
 
         def perform(context, sql:, data_source: DEFAULT_DATA_SOURCE, limit: DEFAULT_LIMIT)
+          # Like ApiAdminContext, ignore pretend_is_not_admin for API/MCP tokens.
           raise Authz::Forbidden unless context.user.auditor?(override_pretend: true)
 
           sql = sql.to_s.strip
@@ -46,12 +44,10 @@ module McpService
           raise InvalidArgument, "limit must be between 1 and #{MAX_LIMIT}." unless limit.between?(1, MAX_LIMIT)
 
           source = Blazer.data_sources.fetch(data_source.to_s, nil)
-          unless source
-            raise InvalidArgument, "Unknown data_source: #{data_source.inspect}. Valid data sources: #{Blazer.data_sources.keys.join(", ")}."
-          end
+          raise InvalidArgument, "Unknown data_source: #{data_source.inspect}. Valid: #{Blazer.data_sources.keys.join(", ")}." unless source
 
           # config/blazer.yml falls back to DATABASE_URL when BLAZER_DATABASE_URL is unset.
-          # Fail closed in production so LLM-generated SQL never runs on the read-write database user.
+          # Fail closed in production so LLM-generated SQL never runs on the read-write DB user.
           if Rails.env.production? && source.id == DEFAULT_DATA_SOURCE && ENV["BLAZER_DATABASE_URL"].blank?
             raise InvalidArgument, "Blazer MCP is unavailable because BLAZER_DATABASE_URL is not configured."
           end
@@ -60,24 +56,11 @@ module McpService
             raise InvalidArgument, "You're running queries too quickly. Wait a minute and try again."
           end
 
-          result = with_slot do
-            statement = Blazer::Statement.new(sql, source)
-            Blazer::RunStatement.new.perform(statement, user: context.user)
-          end
-
+          result = with_slot { Blazer::RunStatement.new.perform(Blazer::Statement.new(sql, source), user: context.user) }
           raise InvalidArgument, result.error if result.error.present?
 
-          total_rows = result.rows.size
-          rows = result.rows.first(limit).map { |row| row.map { |value| serialize_value(value) } }
-
-          {
-            data_source: source.id,
-            columns: result.columns,
-            rows:,
-            row_count: rows.size,
-            total_rows:,
-            truncated: total_rows > limit
-          }
+          rows = result.rows.first(limit).map { |row| row.map { |v| serialize_value(v) } }
+          { data_source: source.id, columns: result.columns, rows:, row_count: rows.size, total_rows: result.rows.size, truncated: result.rows.size > limit }
         rescue Blazer::Error => e
           raise InvalidArgument, e.message
         end

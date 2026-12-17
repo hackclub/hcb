@@ -5,72 +5,26 @@
 # endpoint (RFC 7591) that hands every client the one shared application.
 # The authorization and token endpoints themselves are Doorkeeper's.
 class McpOauthController < ActionController::API
-  # RFC 9728: tells clients which authorization server issues tokens for /mcp.
+  # RFC 9728: tells clients which authorization server issues tokens for /mcp (or /mcp/blazer).
   def protected_resource
-    render_protected_resource(
-      resource: mcp_url,
-      authorization_server: issuer,
-      scope: McpController::SCOPE,
-      name: "HCB"
-    )
-  end
-
-  def blazer_protected_resource
-    render_protected_resource(
-      resource: mcp_blazer_url,
-      authorization_server: mcp_blazer_url,
-      scope: McpController::BLAZER_SCOPE,
-      name: "HCB Blazer"
-    )
+    render json: {
+      resource: blazer? ? mcp_blazer_url : mcp_url,
+      authorization_servers: [blazer? ? mcp_blazer_url : issuer],
+      scopes_supported: [oauth_scope],
+      bearer_methods_supported: ["header"],
+      resource_name: blazer? ? "HCB Blazer" : "HCB"
+    }
   end
 
   # RFC 8414: describes HCB's Doorkeeper to MCP clients.
   def authorization_server
-    render_authorization_server(
-      issuer:,
-      registration_endpoint: mcp_oauth_register_url,
-      scope: McpController::SCOPE
-    )
-  end
-
-  def blazer_authorization_server
-    render_authorization_server(
-      issuer: mcp_blazer_url,
-      registration_endpoint: mcp_blazer_oauth_register_url,
-      scope: McpController::BLAZER_SCOPE
-    )
-  end
-
-  # RFC 7591, minus the new application: every client gets the one shared
-  # application (see McpService::OauthApplication). Nothing is stored.
-  def register
-    register_application(scope: McpController::SCOPE) { McpService::OauthApplication.find_or_create! }
-  end
-
-  def register_blazer
-    register_application(scope: McpController::BLAZER_SCOPE) { McpService::OauthApplication.find_or_create_blazer! }
-  end
-
-  private
-
-  def render_protected_resource(resource:, authorization_server:, scope:, name:)
     render json: {
-      resource:,
-      authorization_servers: [authorization_server],
-      scopes_supported: [scope],
-      bearer_methods_supported: ["header"],
-      resource_name: name
-    }
-  end
-
-  def render_authorization_server(issuer:, registration_endpoint:, scope:)
-    render json: {
-      issuer:,
+      issuer: blazer? ? mcp_blazer_url : issuer,
       authorization_endpoint: oauth_authorization_url,
       token_endpoint: oauth_token_url,
       revocation_endpoint: oauth_revoke_url,
-      registration_endpoint:,
-      scopes_supported: [scope],
+      registration_endpoint: blazer? ? mcp_blazer_oauth_register_url : mcp_oauth_register_url,
+      scopes_supported: [oauth_scope],
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       code_challenge_methods_supported: ["S256"],
@@ -78,7 +32,9 @@ class McpOauthController < ActionController::API
     }
   end
 
-  def register_application(scope:)
+  # RFC 7591, minus the new application: every client gets the one shared
+  # application (see McpService::OauthApplication). Nothing is stored.
+  def register
     redirect_uris = Array(params[:redirect_uris]).map(&:to_s).compact_blank
 
     if redirect_uris.empty? || !redirect_uris.all? { |uri| McpService::OauthApplication.allowed_redirect_uri?(uri) }
@@ -88,7 +44,7 @@ class McpOauthController < ActionController::API
       }
     end
 
-    application = yield
+    application = blazer? ? McpService::OauthApplication.find_or_create_blazer! : McpService::OauthApplication.find_or_create!
 
     render status: :created, json: {
       client_id: application.uid,
@@ -98,8 +54,18 @@ class McpOauthController < ActionController::API
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
-      scope:
+      scope: oauth_scope
     }
+  end
+
+  private
+
+  def blazer?
+    request.path_parameters[:blazer] == true
+  end
+
+  def oauth_scope
+    blazer? ? McpController::BLAZER_SCOPE : McpController::SCOPE
   end
 
   def issuer
