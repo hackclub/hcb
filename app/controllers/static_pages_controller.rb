@@ -41,6 +41,8 @@ class StaticPagesController < ApplicationController
     @organizer_positions = @service.organizer_positions.not_hidden
     @invites = @service.invites
     @invite_requests = @service.invite_requests
+    @pending_card_grants = @service.pending_card_grants.to_a
+    @activated_card_grants = @service.activated_card_grants.to_a
     @applications = @service.applications
 
     if viewing_all_activities?
