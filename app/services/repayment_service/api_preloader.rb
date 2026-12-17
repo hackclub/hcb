@@ -19,7 +19,7 @@ module RepaymentService
       return if items.empty? && hcb_codes.empty?
 
       # Whether each transaction was repaid or repays something
-      preload(items, [{ repayments: [:disbursement, :repaying_ledger_item] }, { repaying_repayment: :repaid_ledger_items }])
+      preload(items, [{ repayments: [:disbursement, :repaying_ledger_item] }, { repaying_repayment: :repaid_ledger_item }])
 
       # A transfer shows what it repays on both its sides, and a repayment by
       # transfer is shown by the transfer's incoming side (or its outgoing
@@ -29,14 +29,14 @@ module RepaymentService
       disbursements = transfer_items.filter_map { |item| item.linked_object&.disbursement } +
                       items.flat_map { |item| item.repayments.filter_map(&:disbursement) } +
                       transfer_hcb_code_disbursements(hcb_codes)
-      preload(disbursements, [:repayment, :repaid_ledger_items])
+      preload(disbursements, [:repayment, :repaid_ledger_item])
       preload(disbursements.flat_map { |d| [d.incoming_disbursement, d.outgoing_disbursement] }, :ledger_item)
-      preload(disbursements.filter_map { |d| d.incoming_disbursement.ledger_item }, { repaying_repayment: :repaid_ledger_items })
+      preload(disbursements.filter_map { |d| d.incoming_disbursement.ledger_item }, { repaying_repayment: :repaid_ledger_item })
 
       # The transactions on the other side of each repayment, and what deciding
       # whether the viewer can see them reads
       shown = items.flat_map { |item| helper.repaid_by_ledger_items(item) + helper.repaid_ledger_items(item) } +
-              disbursements.flat_map(&:repaid_ledger_items)
+              disbursements.filter_map(&:repaid_ledger_item)
       preload(shown, [:hcb_code, { primary_ledger: [:event, { card_grant: :event }] }])
     end
 

@@ -310,7 +310,7 @@ RSpec.describe Api::V4::TransactionsController do
           transfer = build(:disbursement, :deposited, source_event: sender, event:, amount: amount_cents)
           if sent_as_repayment
             transfer.transfer_type = "repayment"
-            transfer.build_repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents:)
+            transfer.build_repayment(repaid_ledger_item: expense.ledger_item.reload, amount_cents:)
           end
           transfer.save!
 
@@ -323,8 +323,7 @@ RSpec.describe Api::V4::TransactionsController do
 
           next unless repaid && !sent_as_repayment
 
-          repayment = Repayment.new(repaying_ledger_item: incoming.ledger_item.reload, created_by: user)
-          repayment.allocations.build(repaid_ledger_item: expense.ledger_item.reload, amount_cents:)
+          repayment = Repayment.new(repaying_ledger_item: incoming.ledger_item.reload, repaid_ledger_item: expense.ledger_item.reload, amount_cents:, created_by: user)
           repayment.save!(validate: false)
         end
       end
