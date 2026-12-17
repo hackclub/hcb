@@ -4,6 +4,8 @@ class WiseTransferPolicy < ApplicationPolicy
   def new? = staff?(:read) || reader?
   def create? = can_transfer?
   def show? = staff?(:read)
+  # The Process button and the banner it sits in.
+  alias_rule :view_processing_tools?, to: :auditor?
   def approve? = staff?(:write)
   def reject? = staff?(:write)
   def update? = staff?(:write)
@@ -11,6 +13,31 @@ class WiseTransferPolicy < ApplicationPolicy
   def mark_failed? = staff?(:write)
 
   def generate_quote? = staff?(:read) || (user.present? && user.events.any?)
+
+  # Attributes a transfer form may set. Asked about the WiseTransfer class.
+  def permitted_attributes
+    attrs = [:memo,
+             :amount,
+             :payment_for,
+             :recipient_name,
+             :recipient_email,
+             :account_number,
+             :institution_number,
+             :branch_number,
+             :recipient_country,
+             :currency,
+             :address_line1,
+             :address_line2,
+             :address_city,
+             :address_postal_code,
+             :address_state,
+             :wise_id,
+             :wise_recipient_id,
+             { file: [] }] + WiseTransfer.recipient_information_accessors
+    attrs << :usd_amount if staff?(:write)
+
+    attrs
+  end
 
   private
 
