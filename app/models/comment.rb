@@ -18,7 +18,6 @@
 #
 # Indexes
 #
-#  index_comments_on_commentable_id_and_commentable_type  (commentable_id,commentable_type)
 #  index_comments_on_commentable_type_and_commentable_id  (commentable_type,commentable_id)
 #  index_comments_on_updated_at                           (updated_at)
 #  index_comments_on_user_id                              (user_id)
@@ -97,8 +96,7 @@ class Comment < ApplicationRecord
   end
 
   def shared?
-    # currently the only situation where we share comments at the moment. If we expand this, do something smarter
-    commentable_type == "Disbursement"
+    commentable_type.in?(%w[Disbursement Payment])
   end
 
   # This regex was stolen from URI::MailTo::EMAIL_REGEXP

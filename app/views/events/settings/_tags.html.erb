@@ -1,6 +1,6 @@
 <%# locals: (event:) %>
 
-<% disabled = !TagPolicy.new(current_user, event).create? %>
+<% disabled = !Authz.for(current_user).allowed_to?(:create?, event, with: TagPolicy) %>
 
 <%= turbo_frame_tag :tags_settings do %>
   <h3 class="mb1" id="cards_heading">Create a new tag</h3>

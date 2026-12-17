@@ -10,7 +10,7 @@ class Event
     def create
       @scoped_tag = @event.subevent_scoped_tags.build(name: params[:name])
 
-      authorize @scoped_tag
+      authorize! @scoped_tag
 
       if @scoped_tag.save
         if params[:subevent_id]
@@ -35,7 +35,7 @@ class Event
     end
 
     def destroy
-      authorize @scoped_tag
+      authorize! @scoped_tag
 
       @scoped_tag.destroy!
 
@@ -50,7 +50,7 @@ class Event
     end
 
     def toggle_tag
-      authorize @scoped_tag
+      authorize! @scoped_tag
 
       unless @scoped_tag.parent_event.subevents.include?(@event)
         flash[:error] = "Cannot add tag of a different parent organization to this organization"

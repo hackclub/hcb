@@ -19,6 +19,19 @@ RSpec.describe HcbCodesController, type: :controller do
       link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
       expect(link["href"]).to include("s=#{secret}")
     end
+
+    it "lets a signed-in user the policy refuses upload with the secret" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+      create_session(create(:user), verified: true)
+
+      get :attach_receipt, params: { id: hcb_code.hashid, s: hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day) }
+
+      expect(response).to be_successful
+      input = Nokogiri::HTML.fragment(response.body).at_css("input[type=file]")
+      expect(input["disabled"]).to be_nil
+    end
   end
 
   describe "GET #show" do
@@ -154,9 +167,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
       it "is hidden once the expense has been repaid" do
         disbursement = create(:disbursement, event:)
-        repayment = disbursement.build_repayment
-        repayment.allocations.build(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
-        repayment.save!(validate: false)
+        disbursement.build_repayment(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00).save!(validate: false)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
@@ -204,8 +215,8 @@ RSpec.describe HcbCodesController, type: :controller do
         expect(response.body).to include("Mark as repaid")
       end
 
-      it "is hidden when nothing has the same amount" do
-        create(:canonical_transaction, event:, amount_cents: 50_00)
+      it "is hidden when nothing has an amount that fits" do
+        create(:canonical_transaction, event:, amount_cents: 150_00)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 

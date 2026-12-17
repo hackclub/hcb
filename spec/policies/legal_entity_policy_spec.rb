@@ -11,33 +11,33 @@ RSpec.describe LegalEntityPolicy, type: :policy do
 
   describe "#show_masked_tin?" do
     it "lets the taxpayer see their own masked TIN" do
-      expect(described_class.new(owner, legal_entity).show_masked_tin?).to be true
+      expect(described_class.new(legal_entity, user: owner).apply(:show_masked_tin?)).to be true
     end
 
     it "does not let an admin see a payee's masked TIN" do
-      expect(described_class.new(admin, legal_entity).show_masked_tin?).to be false
+      expect(described_class.new(legal_entity, user: admin).apply(:show_masked_tin?)).to be false
     end
 
     it "does not let an auditor see a payee's masked TIN" do
-      expect(described_class.new(auditor, legal_entity).show_masked_tin?).to be false
+      expect(described_class.new(legal_entity, user: auditor).apply(:show_masked_tin?)).to be false
     end
 
     it "does not let an unrelated user see a payee's masked TIN" do
-      expect(described_class.new(stranger, legal_entity).show_masked_tin?).to be false
+      expect(described_class.new(legal_entity, user: stranger).apply(:show_masked_tin?)).to be false
     end
   end
 
   describe "#switch?" do
     it "lets the owner move their own entity's pending payments" do
-      expect(described_class.new(owner, legal_entity).switch?).to be true
+      expect(described_class.new(legal_entity, user: owner).apply(:switch?)).to be true
     end
 
     it "does not let an unrelated user move someone else's pending payments" do
-      expect(described_class.new(stranger, legal_entity).switch?).to be false
+      expect(described_class.new(legal_entity, user: stranger).apply(:switch?)).to be false
     end
 
     it "does not let a non-member admin move someone else's pending payments" do
-      expect(described_class.new(admin, legal_entity).switch?).to be false
+      expect(described_class.new(legal_entity, user: admin).apply(:switch?)).to be false
     end
   end
 
@@ -45,7 +45,7 @@ RSpec.describe LegalEntityPolicy, type: :policy do
     # LegalEntitiesController calls `authorize` with each of these. A missing one
     # raises NoMethodError at request time rather than denying access.
     it "defines every policy method the controllers ask for" do
-      policy = described_class.new(owner, legal_entity)
+      policy = described_class.new(legal_entity, user: owner)
 
       expect(policy).to respond_to(:show?, :replace?, :switch?, :show_masked_tin?)
     end

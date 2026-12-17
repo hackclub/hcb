@@ -1,0 +1,20 @@
+<% title "New Teenagers Leaderboard" %>
+
+<div class="table-container">
+<table>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th class="text-right"># of new teenagers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @leaderboard.each do |user, new_teenagers_count| %>
+      <tr>
+        <td><%= user_mention user %></td>
+        <td class="text-right"><%= new_teenagers_count %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>

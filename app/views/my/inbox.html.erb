@@ -78,7 +78,7 @@
 <%= turbo_stream_from current_user, :receipt_bin %>
 <%= turbo_frame_tag "suggested_pairings", src: suggested_pairings_path %>
 
-<div class="mt2 mb3">
+<div class="mt2 mb3 receipt-bin-uploader">
   <%= render partial: "receipts/form_v3", locals: {
         upload_method: "receipt_center",
         restricted_dropzone: true,
@@ -89,7 +89,7 @@
 
 <%= render partial: "receipts/blankslate", locals: { count: @receipts.size } %>
 
-<ul class="grid grid--medium-narrow text-left w-100 mt0" id="receipts_list">
+<ul class="grid receipt-bin-list text-left w-100 mt0" id="receipts_list">
   <% @receipts.each do |receipt| %>
     <li class="flex grid flex-col justify-between h-100 mx-auto" id="receipt_<%= receipt.id %>">
       <%= render partial: "receipts/receipt", locals: { receipt:, show_delete_button: true, show_reimbursements_button: true, link_to_file: true, turbo_for_deletion: true } %>
