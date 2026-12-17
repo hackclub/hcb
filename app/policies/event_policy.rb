@@ -74,6 +74,12 @@ class EventPolicy < ApplicationPolicy
   def emburse_card_overview? = is_public || auditor_or_reader?
   def card_overview? = show? && record.approved? && record.plan.cards_enabled?
   def card_overview_in_v4? = show_in_v4? && card_overview?
+
+  # On the cards tab: last four digits (and searching on them), card rows
+  # that open the card's page, the card ordering pitch and form, and the
+  # link to the viewer's own cards.
+  alias_rule :view_card_number?, :open_card_page?, :view_card_ordering?, :view_your_cards_link?, to: :auditor_or_reader?
+
   def new_stripe_card? = create_stripe_card?
   def create_stripe_card? = admin_or_member? && is_not_demo_mode?
   def documentation? = auditor_or_reader? && record.plan.documentation_enabled?

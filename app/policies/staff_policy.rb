@@ -37,5 +37,7 @@ class StaffPolicy < ApplicationPolicy
   alias_rule :toggle_any_feature_flag?, to: :admin?
   # Logins made by impersonating someone, in activity feeds.
   alias_rule :view_impersonated_logins?, to: :auditor?
+  # Rows in admin tables open in popovers.
+  alias_rule :open_admin_popovers?, to: :admin?
 
 end
