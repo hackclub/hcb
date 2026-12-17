@@ -51,20 +51,43 @@ module AdminMcpService
     }.freeze
 
     ALLOWED_INFO_SCHEMA_TABLES = Set.new(%w[tables columns]).freeze
-    ALLOWED_PG_FUNCTIONS = Set.new(%w[pg_typeof pg_size_pretty pg_column_size]).freeze
     ALLOWED_FUNC_SCHEMAS = Set.new(["", "public", "pg_catalog"]).freeze
 
-    FORBIDDEN_FUNCTIONS = Set.new(%w[
-                                    set_config current_setting query_to_xml query_to_xml_and_xmlschema
-                                    table_to_xml table_to_xml_and_xmlschema database_to_xml database_to_xml_and_xmlschema
-                                    schema_to_xml schema_to_xml_and_xmlschema cursor_to_xml cursor_to_xmlschema
-                                    xpath xpath_exists lo_import lo_export lo_get lo_put lo_from_bytea lo_create
-                                    lo_unlink lo_open lo_read lo_write lo_lseek lo_lseek64 lo_tell lo_tell64
-                                    lo_truncate lo_truncate64 nextval setval currval lastval txid_current
-                                    txid_current_if_assigned dblink dblink_exec dblink_connect dblink_connect_u
-                                    dblink_open dblink_fetch dblink_close dblink_disconnect dblink_send_query
-                                    dblink_get_result dblink_is_busy dblink_cancel_query dblink_error_message
-                                  ]).freeze
+    # Explicit allowlist of safe read-only SQL functions. Using an allowlist
+    # instead of a denylist prevents SPI/dynamic-SQL functions (such as ts_stat,
+    # query_to_xml, dblink) and server/filesystem helpers from bypassing table
+    # and column restrictions.
+    ALLOWED_FUNCTIONS = Set.new(%w[
+                                  abs age any_value array_agg array_append array_cat array_dims array_length
+                                  array_lower array_position array_positions array_prepend array_remove
+                                  array_replace array_to_string array_upper avg bit_and bit_or bit_xor
+                                  bool_and bool_or btrim cardinality cbrt ceil ceiling char_length
+                                  character_length coalesce concat concat_ws count cume_dist current_date
+                                  current_time current_timestamp date_bin date_part date_trunc dense_rank
+                                  div encode every exp extract first_value floor format generate_series
+                                  generate_subscripts greatest hcb_code_type initcap isfinite
+                                  json_array_elements json_array_elements_text json_array_length
+                                  json_build_array json_build_object json_each json_each_text
+                                  json_extract_path json_extract_path_text json_object_keys json_strip_nulls
+                                  json_typeof jsonb_array_elements jsonb_array_elements_text
+                                  jsonb_array_length jsonb_build_array jsonb_build_object jsonb_each
+                                  jsonb_each_text jsonb_extract_path jsonb_extract_path_text
+                                  jsonb_object_keys jsonb_path_exists jsonb_path_match jsonb_path_query
+                                  jsonb_path_query_array jsonb_path_query_first jsonb_pretty
+                                  jsonb_strip_nulls jsonb_typeof justify_days justify_hours justify_interval
+                                  lag last_value lead least left length ln localtime localtimestamp log
+                                  log10 lower lpad ltrim make_date make_interval make_time make_timestamp
+                                  make_timestamptz max md5 min mod now nth_value ntile nullif octet_length
+                                  overlay percent_rank percentile_cont percentile_disc pg_column_size
+                                  pg_size_pretty pg_typeof pi position pow power quote_ident quote_literal
+                                  rank regexp_count regexp_instr regexp_like regexp_match regexp_matches
+                                  regexp_replace regexp_split_to_array regexp_split_to_table
+                                  regexp_substr repeat replace reverse right round row_number row_to_json
+                                  rpad rtrim sign split_part sqrt stddev stddev_pop stddev_samp string_agg
+                                  string_to_array strpos substr substring sum timezone to_char to_date
+                                  to_json to_jsonb to_number to_timestamp translate trim trunc unnest upper
+                                  var_pop var_samp variance width_bucket
+                                ]).freeze
 
     FORBIDDEN_NODES = Set.new(%i[
                                 insert_stmt update_stmt delete_stmt merge_stmt create_stmt create_table_as_stmt
@@ -228,7 +251,9 @@ module AdminMcpService
 
       @referenced_tables.add(table)
       raw_columns = @column_lookup.call(table)
-      return if raw_columns.empty?
+      # Reject tables that don't exist in `public` so unqualified catalog names
+      # (e.g. `pg_settings`, `pg_stat_activity`) cannot resolve via pg_catalog.
+      raise Error, "Unknown table '#{table}'." if raw_columns.empty?
 
       allowed = raw_columns.reject { |col| self.class.excluded_column?(table, col) }
       if allowed.size < raw_columns.size
@@ -249,10 +274,7 @@ module AdminMcpService
       name = parts.last.to_s
 
       raise Error, "Function '#{parts.join(".")}' is not allowed." unless ALLOWED_FUNC_SCHEMAS.include?(schema)
-
-      if FORBIDDEN_FUNCTIONS.include?(name) || (name.start_with?("pg_") && !ALLOWED_PG_FUNCTIONS.include?(name))
-        raise Error, "Function '#{name}' is not allowed."
-      end
+      raise Error, "Function '#{name}' is not allowed." unless ALLOWED_FUNCTIONS.include?(name)
 
       func_call.class.descriptor.each do |field|
         next if field.name == "funcname"

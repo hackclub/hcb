@@ -66,6 +66,8 @@ RSpec.describe "Admin MCP Blazer SQL tool", type: :request do
 
   describe "SQL hardening and credential exclusion" do
     it "rejects multi-statement SQL, writes, DDL, SET/COMMIT, locking clauses, and dangerous functions" do
+      LoginCode.create!(user: admin)
+
       [
         "SELECT 1; SELECT 2",
         "COMMIT; UPDATE events SET name = 'x'",
@@ -80,7 +82,10 @@ RSpec.describe "Admin MCP Blazer SQL tool", type: :request do
         "SELECT set_config('statement_timeout', '0', false)",
         "SELECT current_setting('data_directory')",
         "SELECT query_to_xml('SELECT code FROM login_codes', true, false, '')",
+        "SELECT * FROM ts_stat('SELECT to_tsvector(''simple'', code) FROM login_codes')",
         "SELECT * FROM pg_catalog.pg_stat_activity",
+        "SELECT * FROM pg_stat_activity",
+        "SELECT * FROM pg_settings",
         "SELECT * FROM information_schema.role_table_grants"
       ].each do |bad_sql|
         res = call_query({ sql: bad_sql })
@@ -159,6 +164,23 @@ RSpec.describe "Admin MCP Blazer SQL tool", type: :request do
         expect { conn.exec_params("SELECT 1; SELECT 2", []) }
           .to raise_error(PG::SyntaxError, /multiple commands/)
       end
+    end
+
+    it "rejects superuser or writable primary roles on dedicated connections" do
+      fake_conn = instance_double(PG::Connection, finished?: false, close: nil)
+      allow(PG).to receive(:connect).and_return(fake_conn)
+      allow(fake_conn).to receive(:exec_params).and_return(
+        [{ "rolsuper" => "f", "in_recovery" => "f", "can_write" => "t" }]
+      )
+
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("ADMIN_MCP_DATABASE_URL").and_return("postgres://writable@localhost/hcb")
+
+      res = call_query({ sql: "SELECT 1" })
+      expect(res["isError"]).to be(true)
+      expect(res.dig("content", 0, "text")).to include("refuses to connect with a superuser or writable primary role")
+    ensure
+      AdminMcpService::Sql::Connection.reset_pool!
     end
 
     it "fails closed outside test when neither ADMIN_MCP_DATABASE_URL nor BLAZER_DATABASE_URL is configured" do

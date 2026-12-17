@@ -111,7 +111,35 @@ module AdminMcpService
           end
 
           close_quietly(conn) if conn
-          PG.connect(url)
+          new_conn = PG.connect(url)
+          verify_read_only_role!(new_conn)
+          new_conn
+        rescue
+          close_quietly(new_conn) if defined?(new_conn) && new_conn
+          raise
+        end
+
+        def verify_read_only_role!(conn)
+          row = conn.exec_params(<<~SQL, []).first
+            SELECT
+              rolsuper,
+              pg_is_in_recovery() AS in_recovery,
+              (
+                has_table_privilege(current_user, 'public.events', 'INSERT') OR
+                has_table_privilege(current_user, 'public.events', 'UPDATE') OR
+                has_table_privilege(current_user, 'public.events', 'DELETE')
+              ) AS can_write
+            FROM pg_catalog.pg_roles
+            WHERE rolname = current_user
+          SQL
+
+          is_super = [true, "t"].include?(row["rolsuper"])
+          in_recovery = [true, "t"].include?(row["in_recovery"])
+          can_write = [true, "t"].include?(row["can_write"])
+
+          if is_super || (!in_recovery && can_write)
+            raise ConfigurationError, "Admin MCP SQL refuses to connect with a superuser or writable primary role."
+          end
         end
 
         def release(conn, url)
