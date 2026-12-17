@@ -64,7 +64,7 @@ module Users
           contractorEarnings: Metric::User::ContractorEarnings.from(@user).metric,
           contractorsPaid: Metric::User::ContractorsPaid.from(@user).metric
         },
-        organizations: @user.events.to_h do |event|
+        organizations: @user.events.with_attached_logo.to_h do |event|
           [
             event.name,
             {
