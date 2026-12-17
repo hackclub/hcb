@@ -152,19 +152,12 @@ RSpec.describe Authorization do
       expect(response).to have_http_status(:accepted)
     end
 
-    it "finds a record's policy in Authz" do
-      stub_const("Authz::EventPolicy", Class.new(allowing))
+    it "finds a record's top-level policy" do
+      stub_const("EventPolicy", Class.new(allowing))
 
       get :action_policy_lookup
 
       expect(response).to have_http_status(:ok)
-    end
-
-    it "never uses a policy outside Authz" do
-      stub_const("EventPolicy", Class.new(allowing))
-      hide_const("Authz::EventPolicy")
-
-      expect { get :action_policy_lookup }.to raise_error(ActionPolicy::NotFound)
     end
 
     describe "an Action Policy denial a view raises" do
@@ -176,7 +169,7 @@ RSpec.describe Authorization do
     end
 
     it "doesn't count a rescued lookup failure as a check" do
-      hide_const("Authz::EventPolicy")
+      hide_const("EventPolicy")
 
       expect { get :action_policy_lookup_rescued }.to raise_error(ActionPolicy::UnauthorizedAction)
     end
@@ -290,19 +283,14 @@ RSpec.describe Authorization do
       expect(response).to have_http_status(:accepted)
     end
 
-    it "finds a record's policy in Authz" do
-      stub_const("Authz::EventPolicy", Class.new(allowing))
+    it "finds a record's top-level policy, not one in Api::V4 or Api::V3" do
+      stub_const("EventPolicy", Class.new(allowing))
+      stub_const("Api::V4::EventPolicy", Class.new(denying))
+      stub_const("Api::V3::EventPolicy", Class.new(denying))
 
       get :action_policy_lookup
 
       expect(response).to have_http_status(:ok)
-    end
-
-    it "never uses a policy outside Authz" do
-      stub_const("EventPolicy", Class.new(allowing))
-      hide_const("Authz::EventPolicy")
-
-      expect { get :action_policy_lookup }.to raise_error(ActionPolicy::NotFound)
     end
 
     it "still requires a check" do
@@ -316,7 +304,7 @@ RSpec.describe Authorization do
     end
 
     it "doesn't count a rescued lookup failure as a check" do
-      hide_const("Authz::EventPolicy")
+      hide_const("EventPolicy")
 
       expect { get :action_policy_lookup_rescued }.to raise_error(ActionPolicy::UnauthorizedAction)
     end

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Who can see and control a card.
-RSpec.describe Authz::StripeCardPolicy, type: :policy do
+RSpec.describe StripeCardPolicy, type: :policy do
   staff_and_org = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
   org = %i[reader member manager parent_reader parent_member parent_manager]
   managers = %i[manager parent_manager]

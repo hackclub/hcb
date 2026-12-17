@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::Payroll::InvoicePolicy, type: :policy do
+RSpec.describe Payroll::InvoicePolicy, type: :policy do
   let(:organizer) { create(:user) }
   let(:event) { create(:event, organizers: [organizer]) }
   let(:legal_entity) { create(:legal_entity) }

@@ -1,4 +1,4 @@
-# Fields that look sensitive but aren't declared in an Authz policy yet.
+# Fields that look sensitive but aren't declared in a policy yet.
 # This list may only shrink. See field_declarations_spec.rb.
 AchTransfer#recipient_email
 AchTransfer#recipient_tel

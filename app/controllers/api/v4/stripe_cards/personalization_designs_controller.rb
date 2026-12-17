@@ -9,7 +9,7 @@ module Api
         def index
           if params[:event_id].present?
             set_api_event
-            authorize! @event, to: :create_stripe_card?, with: Authz::EventPolicy
+            authorize! @event, to: :create_stripe_card?, with: EventPolicy
 
             @designs = [@event.stripe_card_personalization_designs&.available, ::StripeCard::PersonalizationDesign.common.available].flatten.compact
           else

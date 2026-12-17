@@ -16,7 +16,7 @@ module Authz
       @api = api
     end
 
-    def authorization_namespace = Authz
+    def authorization_namespace = nil
     def authorization_strict_namespace = true
 
   end

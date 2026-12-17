@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Who may do what with a Wise transfer.
-RSpec.describe Authz::WiseTransferPolicy, type: :policy do
+RSpec.describe WiseTransferPolicy, type: :policy do
   transfer = ->(event) { WiseTransfer.new(event:) }
   on_the_org = %i[reader member manager parent_reader parent_member parent_manager]
   managers = %i[manager parent_manager]

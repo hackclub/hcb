@@ -17,7 +17,7 @@ module Api
       end
 
       def create
-        authorize! @event, to: :create?, with: Authz::InvoicePolicy
+        authorize! @event, to: :create?, with: InvoicePolicy
 
         due_date = invoice_params["due_date"].to_datetime
 

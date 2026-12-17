@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Who gets through the pages whose policies have moved to Authz.
+# Who gets through the pages whose policies were converted from Pundit.
 RSpec.describe "Authorization matrix: converted policies", type: :request do
   org_members = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
 

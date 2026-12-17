@@ -237,7 +237,7 @@ RSpec.describe PopoverHelper, type: :helper do
       # `allowed_to?` the way ApplicationController does.
       current_user = user
       helper.singleton_class.define_method(:allowed_to?) do |rule, record|
-        ActionPolicy.lookup(record, namespace: Authz, strict_namespace: true).new(record, user: current_user).apply(rule)
+        ActionPolicy.lookup(record).new(record, user: current_user).apply(rule)
       end
     end
 

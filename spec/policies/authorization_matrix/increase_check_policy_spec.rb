@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Who may do what with a check, on the web and in v4. Staff need the matching
 # admin scope in v4; "pretend not to be admin" only counts on the web.
-RSpec.describe Authz::IncreaseCheckPolicy, type: :policy do
+RSpec.describe IncreaseCheckPolicy, type: :policy do
   check = ->(event) { IncreaseCheck.new(event:) }
   issued = ->(event) { IncreaseCheck.new(event:, aasm_state: "approved", column_status: "issued") }
   on_the_org = %i[reader member manager parent_reader parent_member parent_manager]

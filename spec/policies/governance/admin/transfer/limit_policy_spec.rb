@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::Governance::Admin::Transfer::LimitPolicy, type: :policy do
+RSpec.describe Governance::Admin::Transfer::LimitPolicy, type: :policy do
   describe "#update?" do
     let(:limit) { create(:governance_admin_transfer_limit) }
 

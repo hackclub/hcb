@@ -23,7 +23,7 @@ module Api
 
       def create
         @tag = @event.tags.build(params.permit(:label, :color, :emoji))
-        authorize! @event, with: Authz::TagPolicy
+        authorize! @event, with: TagPolicy
         @tag.save!
         render :show, status: :created
       end

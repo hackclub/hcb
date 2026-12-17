@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Spending controls cap what a member can spend, and an allowance raises the
 # cap, so who may set either decides who can move money on a card.
-RSpec.describe Authz::OrganizerPosition::Spending::ControlPolicy, type: :policy do
+RSpec.describe OrganizerPosition::Spending::ControlPolicy, type: :policy do
   control_on = ->(role) { ->(event) { OrganizerPosition::Spending::Control.new(organizer_position: create(:organizer_position, event:, role:)) } }
   managers = %i[manager parent_manager]
 
@@ -108,7 +108,7 @@ RSpec.describe Authz::OrganizerPosition::Spending::ControlPolicy, type: :policy 
   end
 end
 
-RSpec.describe Authz::OrganizerPosition::Spending::Control::AllowancePolicy, type: :policy do
+RSpec.describe OrganizerPosition::Spending::Control::AllowancePolicy, type: :policy do
   managers = %i[manager parent_manager]
   # Built as OrganizerPosition::Spending::Control::AllowancesController#create builds it.
   allowance_on = lambda do |role|

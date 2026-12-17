@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::WirePolicy, type: :policy do
+RSpec.describe WirePolicy, type: :policy do
   before do
     stub_request(:get, /api\.column\.com\/institutions\/.*/)
       .to_return(status: 200, body: '{"country_code": "DE"}', headers: { "Content-Type" => "application/json" })

@@ -998,7 +998,7 @@ class EventsController < ApplicationController
   def contractors_pending_review_icon
     authorize! @event
     # Only reviewers see a count; the badge is hidden (count 0) for everyone else.
-    @contractors_pending_review_count = allowed_to?(:review?, @event, with: Authz::Payroll::PositionPolicy) ? @event.payroll_invoices.submitted.count : 0
+    @contractors_pending_review_count = allowed_to?(:review?, @event, with: Payroll::PositionPolicy) ? @event.payroll_invoices.submitted.count : 0
 
     render :contractors_pending_review_icon, layout: false
   end
@@ -1020,7 +1020,7 @@ class EventsController < ApplicationController
 
     @contractors = @event.payroll_positions.includes(:event, payee: :payments).order(created_at: :desc)
 
-    can_review = allowed_to?(:review?, @event, with: Authz::Payroll::PositionPolicy)
+    can_review = allowed_to?(:review?, @event, with: Payroll::PositionPolicy)
     @pending_invoice_counts = can_review ? @event.payroll_invoices.submitted.group(:payroll_position_id).count : {}
 
     counts_by_status = @contractors.to_a.group_by(&:status).transform_values(&:count)

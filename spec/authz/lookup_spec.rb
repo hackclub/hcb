@@ -14,80 +14,85 @@ RSpec.describe "Action Policy settings" do
   end
 
   describe "Action Policy lookup" do
-    let(:authz_expense_policy) { Class.new(ActionPolicy::Base) }
+    let(:expense_policy) { Class.new(ActionPolicy::Base) }
 
     it "ignores a model's policy_class" do
       expense = Reimbursement::Expense.new
       expense.define_singleton_method(:policy_class) { Class.new(ActionPolicy::Base) }
 
-      stub_const("Authz::Reimbursement::ExpensePolicy", authz_expense_policy)
+      stub_const("Reimbursement::ExpensePolicy", expense_policy)
 
-      expect(ActionPolicy.lookup(expense, namespace: Authz, strict_namespace: true)).to eq(authz_expense_policy)
+      expect(ActionPolicy.lookup(expense)).to eq(expense_policy)
     end
 
     it "uses the parent model's policy for a subclass that shares its table" do
-      stub_const("Authz::Reimbursement::ExpensePolicy", authz_expense_policy)
+      stub_const("Reimbursement::ExpensePolicy", expense_policy)
 
-      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.new, namespace: Authz, strict_namespace: true)).to eq(authz_expense_policy)
-      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.where(id: 0), namespace: Authz, strict_namespace: true)).to eq(authz_expense_policy)
+      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.new)).to eq(expense_policy)
+      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.where(id: 0))).to eq(expense_policy)
     end
 
-    it "never falls back to a policy outside Authz" do
-      stub_const("EventPolicy", Class.new(ActionPolicy::Base))
-      hide_const("Authz::EventPolicy")
+    it "uses the top-level policy whatever namespace the caller gives" do
+      stub_const("EventPolicy", event_policy = Class.new(ActionPolicy::Base))
+      stub_const("Api::V4::EventPolicy", Class.new(ActionPolicy::Base))
+      stub_const("Narrow", Module.new)
+      stub_const("Narrow::EventPolicy", Class.new(ActionPolicy::Base))
 
-      expect { ActionPolicy.lookup(Event.new, namespace: Authz, strict_namespace: true) }
-        .to raise_error(ActionPolicy::NotFound)
+      expect(ActionPolicy.lookup(Event.new)).to eq(event_policy)
+      expect(ActionPolicy.lookup(:event)).to eq(event_policy)
+      expect(ActionPolicy.lookup(Event.new, namespace: Api::V4)).to eq(event_policy)
+      expect(ActionPolicy.lookup(Event.new, namespace: Narrow)).to eq(event_policy)
     end
 
-    it "stays in Authz when the caller gives no namespace or another one" do
-      hide_const("Authz::EventPolicy")
+    # Action Policy would start in a v4 controller's namespace (Api::V4) and
+    # walk up through Api, so it would find a policy there first.
+    it "never gives a v4 caller a policy in Api" do
+      stub_const("EventPolicy", event_policy = Class.new(ActionPolicy::Base))
+      stub_const("Api::EventPolicy", Class.new(ActionPolicy::Base))
 
-      expect { ActionPolicy.lookup(Event.new) }.to raise_error(ActionPolicy::NotFound)
-      expect { ActionPolicy.lookup(Event.new, namespace: Api) }.to raise_error(ActionPolicy::NotFound)
-      expect { ActionPolicy.lookup(:event) }.to raise_error(ActionPolicy::NotFound)
-
-      authz_event_policy = Class.new(ActionPolicy::Base)
-      stub_const("Authz::EventPolicy", authz_event_policy)
-
-      expect(ActionPolicy.lookup(Event.new)).to eq(authz_event_policy)
-      expect(ActionPolicy.lookup(:event)).to eq(authz_event_policy)
+      expect(ActionPolicy.lookup(Event.new, namespace: Api::V4)).to eq(event_policy)
     end
 
-    it "keeps a namespace inside Authz, without falling back to a broader policy" do
-      authz_event_policy = Class.new(ActionPolicy::Base)
-      stub_const("Authz::EventPolicy", authz_event_policy)
-      stub_const("Authz::Narrow", Module.new)
+    it "finds v3 policies only in Api::V3, without falling back to a top-level one" do
+      expect(ActionPolicy.lookup(Event.new, namespace: Api::V3)).to eq(Api::V3::EventPolicy)
+      expect(ActionPolicy.lookup(:event, namespace: Api::V3)).to eq(Api::V3::EventPolicy)
 
-      expect { ActionPolicy.lookup(Event.new, namespace: Authz::Narrow) }.to raise_error(ActionPolicy::NotFound)
-
-      narrow_event_policy = Class.new(ActionPolicy::Base)
-      stub_const("Authz::Narrow::EventPolicy", narrow_event_policy)
-
-      expect(ActionPolicy.lookup(Event.new, namespace: Authz::Narrow)).to eq(narrow_event_policy)
+      expect(UserPolicy).to be_present
+      expect { ActionPolicy.lookup(User.new, namespace: Api::V3) }.to raise_error(ActionPolicy::NotFound)
     end
 
-    it "rejects an Authz constant that points at a class outside Authz" do
-      stub_const("EventPolicy", Class.new(ActionPolicy::Base))
-      stub_const("Authz::EventPolicy", EventPolicy)
+    # Grape defines Api::V3.namespace, which Action Policy calls to walk up.
+    it "answers NotFound for a v3 lookup that misses, including through a parent model" do
+      stub_const("Reimbursement::ExpensePolicy", expense_policy)
 
-      expect { ActionPolicy.lookup(Event.new) }.to raise_error(ActionPolicy::NotFound)
-      expect { ActionPolicy.lookup(:event) }.to raise_error(ActionPolicy::NotFound)
+      expect { ActionPolicy.lookup(Reimbursement::Expense::Mileage.new, namespace: Api::V3) }.to raise_error(ActionPolicy::NotFound)
+
+      stub_const("Api::V3::Reimbursement::ExpensePolicy", v3_expense_policy = Class.new(ActionPolicy::Base))
+
+      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.new, namespace: Api::V3)).to eq(v3_expense_policy)
+    end
+
+    # Policies now sit beside models, so a model's nested name mustn't resolve
+    # to a top-level policy through the model's ancestors.
+    it "doesn't mistake a top-level policy for one nested in a model" do
+      stub_const("PlanPolicy", Class.new(ActionPolicy::Base))
+
+      expect { ActionPolicy.lookup(Event::Plan.new) }.to raise_error(ActionPolicy::NotFound)
     end
 
     it "uses the nearest parent's policy when several models share a table" do
-      stub_const("Authz::Event::PlanPolicy", Class.new(ActionPolicy::Base))
-      stub_const("Authz::Event::Plan::FeeWaivedPolicy", authz_fee_waived_policy = Class.new(ActionPolicy::Base))
+      stub_const("Event::PlanPolicy", Class.new(ActionPolicy::Base))
+      stub_const("Event::Plan::FeeWaivedPolicy", fee_waived_policy = Class.new(ActionPolicy::Base))
 
-      expect(ActionPolicy.lookup(Event::Plan::HackClubHQ.new)).to eq(authz_fee_waived_policy)
+      expect(ActionPolicy.lookup(Event::Plan::HackClubHQ.new)).to eq(fee_waived_policy)
     end
 
     it "prefers a subclass's own policy to its parent's" do
-      stub_const("Authz::Reimbursement::ExpensePolicy", authz_expense_policy)
-      stub_const("Authz::Reimbursement::Expense::MileagePolicy", authz_mileage_policy = Class.new(ActionPolicy::Base))
+      stub_const("Reimbursement::ExpensePolicy", expense_policy)
+      stub_const("Reimbursement::Expense::MileagePolicy", mileage_policy = Class.new(ActionPolicy::Base))
 
-      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.new)).to eq(authz_mileage_policy)
-      expect(ActionPolicy.lookup(Reimbursement::Expense::Fee.new)).to eq(authz_expense_policy)
+      expect(ActionPolicy.lookup(Reimbursement::Expense::Mileage.new)).to eq(mileage_policy)
+      expect(ActionPolicy.lookup(Reimbursement::Expense::Fee.new)).to eq(expense_policy)
     end
 
     it "finds nothing for a record that isn't a model" do
@@ -96,7 +101,7 @@ RSpec.describe "Action Policy settings" do
     end
 
     it "never falls back to a policy for ApplicationRecord" do
-      stub_const("Authz::ApplicationRecordPolicy", Class.new(ActionPolicy::Base))
+      stub_const("ApplicationRecordPolicy", Class.new(ActionPolicy::Base))
 
       expect { ActionPolicy.lookup(Login.new) }.to raise_error(ActionPolicy::NotFound)
       expect { ActionPolicy.lookup(Login.where(id: 0)) }.to raise_error(ActionPolicy::NotFound)
@@ -106,39 +111,38 @@ RSpec.describe "Action Policy settings" do
     # ours to authorize.
     it "never falls back to a broad policy for a model outside ApplicationRecord",
        pending: "the STI parent lookup walks past ActiveRecord::Base for models not under ApplicationRecord" do
-      stub_const("Authz::ActiveRecord::BasePolicy", Class.new(ActionPolicy::Base))
-      stub_const("Authz::ObjectPolicy", Class.new(ActionPolicy::Base))
+      stub_const("ActiveRecord::BasePolicy", Class.new(ActionPolicy::Base))
+      stub_const("ObjectPolicy", Class.new(ActionPolicy::Base))
 
       expect { ActionPolicy.lookup(PaperTrail::Version.new) }.to raise_error(ActionPolicy::NotFound)
     end
 
-    it "finds a relation's policy in Authz" do
-      hide_const("Authz::EventPolicy")
+    it "finds a relation's policy" do
+      hide_const("EventPolicy")
 
       expect { ActionPolicy.lookup(Event.where(id: 0)) }.to raise_error(ActionPolicy::NotFound)
 
-      stub_const("Authz::EventPolicy", authz_event_policy = Class.new(ActionPolicy::Base))
+      stub_const("EventPolicy", event_policy = Class.new(ActionPolicy::Base))
 
-      expect(ActionPolicy.lookup(Event.where(id: 0))).to eq(authz_event_policy)
+      expect(ActionPolicy.lookup(Event.where(id: 0))).to eq(event_policy)
     end
 
-    it "stays in Authz for a check inside a policy" do
-      outer = Class.new(ActionPolicy::Base) do
-        authorize :user, allow_nil: true
-
+    it "uses top-level policies for a check inside a v3 policy" do
+      stub_const("Api::V3::OuterPolicy", Class.new(ApplicationPolicy) do
         def show? = allowed_to?(:show?, Event.new)
-      end
-      hide_const("Authz::EventPolicy")
-
-      expect { outer.new(nil, user: nil).apply(:show?) }.to raise_error(ActionPolicy::NotFound)
-
-      stub_const("Authz::EventPolicy", Class.new(ActionPolicy::Base) do
+      end)
+      stub_const("EventPolicy", Class.new(ActionPolicy::Base) do
         authorize :user, allow_nil: true
 
         def show? = true
       end)
+      stub_const("Api::V3::EventPolicy", Class.new(ActionPolicy::Base) do
+        authorize :user, allow_nil: true
 
-      expect(outer.new(nil, user: nil).apply(:show?)).to be(true)
+        def show? = false
+      end)
+
+      expect(Api::V3::OuterPolicy.new(nil, user: nil).apply(:show?)).to be(true)
     end
   end
 
