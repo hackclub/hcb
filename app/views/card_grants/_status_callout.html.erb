@@ -23,7 +23,7 @@
     <p class="m-0">
       Converted <%= canceled_when_by %>. The card no longer works; the money is paid out through the report instead.
     </p>
-    <% if policy(card_grant.reimbursement_report).show? %>
+    <% if allowed_to?(:show?, card_grant.reimbursement_report) %>
       <%= link_to "View reimbursement report", card_grant.reimbursement_report, class: "btn mt-3" %>
     <% end %>
   <% end %>
@@ -72,7 +72,7 @@
         Frozen by <%= user_mention frozen_by, disable_tooltip: true %>.
       <% end %>
       Nothing can be charged to it until it's defrosted.
-      <% if policy(stripe_card).defrost? %>
+      <% if allowed_to?(:defrost?, stripe_card) %>
         You can defrost it from the controls below.
       <% elsif card_grant.event.financially_frozen? || card_grant.user.locked? %>
         Only the HCB team can defrost it. <%= help_message %>
@@ -83,7 +83,7 @@
       <% end %>
     </p>
     <%# Grantees can't defrost a card someone else froze, so point them straight at whoever can. %>
-    <% if contactable && !policy(stripe_card).defrost? && !card_grant.event.financially_frozen? && !card_grant.user.locked? %>
+    <% if contactable && !allowed_to?(:defrost?, stripe_card) && !card_grant.event.financially_frozen? && !card_grant.user.locked? %>
       <%= render "card_grants/support_contact", card_grant:, classes: "btn mt-3" %>
     <% end %>
   <% end %>

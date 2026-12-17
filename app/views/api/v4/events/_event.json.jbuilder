@@ -32,7 +32,7 @@ object_shape(json, event, object_name: "organization") do
     json.total_raised_cents event.total_raised
   end
 
-  if policy(event).account_number? && expand?(:account_number)
+  if allowed_to?(:account_number?, event) && expand?(:account_number)
     json.account_number event.account_number
     json.routing_number event.routing_number
     json.swift_bic_code event.bic_code

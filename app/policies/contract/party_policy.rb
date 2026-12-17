@@ -1,23 +1,17 @@
 # frozen_string_literal: true
 
-class Contract
-  class PartyPolicy < ApplicationPolicy
-    def show?
-      if record.user.present?
-        return true if record.role == "hcb" && user&.admin?
+class Contract::PartyPolicy < ApplicationPolicy
+  def show?
+    if record.user.present?
+      return true if record.role == "hcb" && staff?(:write)
 
-        return record.user == user
-      end
-
-      true
+      return record.user == user
     end
 
-    def resend?
-      user&.admin?
-    end
-
-    alias_method :completed?, :show?
-
+    true
   end
+
+  alias_rule :completed?, to: :show?
+  def resend? = staff?(:write)
 
 end

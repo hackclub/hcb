@@ -1,0 +1,37 @@
+<%= turbo_frame_tag :admin_details_payments do %>
+  <section class="admin-detail-section flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Payments received</h3>
+    <% if @payments.present? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Organization</th>
+                <th>Purpose</th>
+                <th class="text-right">Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @payments.each do |payment| %>
+                <tr>
+                  <td><%= format_date payment.created_at %></td>
+                  <td><%= link_to payment.event.name, event_path(payment.event), data: { turbo_frame: "_top" } %></td>
+                  <td class="wrap"><%= link_to payment.purpose, payment_path(payment), data: { turbo_frame: "_top" } %></td>
+                  <td class="text-right"><%= render_money payment.amount %></td>
+                  <td><%= admin_status_badge(payment.state_text, payment.state_color) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+
+        <%= render "admin/table_footer", collection: @payments, entry_name: "payments" %>
+      </div>
+    <% else %>
+      <p class="admin-detail-empty">No payments received</p>
+    <% end %>
+  </section>
+<% end %>

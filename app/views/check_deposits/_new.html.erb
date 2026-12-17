@@ -1,6 +1,6 @@
 <%# locals: (event:) %>
 
-<% disabled = !policy(event.check_deposits.build).create? %>
+<% disabled = !allowed_to?(:create?, event.check_deposits.build) %>
 
 <%= form_with model: [event, event.check_deposits.build], class: "pt-2" do |form| %>
   <div class="field">

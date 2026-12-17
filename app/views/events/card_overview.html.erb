@@ -69,7 +69,7 @@
             <div class="flex items-center gap-2">
               <%= link_to upsert_query_params(user: user.public_id, page: nil), class: "flex items-center gap-2 text-decoration-none text-inherit hover:text-inherit flex-1 min-w-0" do %>
                 <%= user_mention user %>
-                <%= badge_for cards.count, class: "bg-muted flex-shrink-0 mx-0" %>
+                <%= badge_for cards.count(&:active?), class: "bg-muted flex-shrink-0 mx-0" %>
                 <div class="menu__divider flex-1 ml-2"></div>
               <% end %>
             </div>
