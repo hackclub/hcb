@@ -2,7 +2,7 @@
 
 <% totu_tooltip = if label.presence
                     label
-                  elsif policy(card_grant).toggle_one_time_use?
+                  elsif allowed_to?(:toggle_one_time_use?, card_grant)
                     if card_grant.one_time_use
                       "Allow for unlimited authorizations on this card"
                     else
@@ -15,7 +15,7 @@
               method: :post,
               form_class: "contents",
               class: "btn btn--list-item",
-              disabled: !policy(card_grant).toggle_one_time_use?,
+              disabled: !allowed_to?(:toggle_one_time_use?, card_grant),
               data: { turbo: true, turbo_frame: "_top" } do %>
   <%= inline_icon "private", size: 20 %>
   <div>

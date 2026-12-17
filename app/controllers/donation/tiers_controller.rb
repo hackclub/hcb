@@ -12,7 +12,7 @@ class Donation
     before_action :hide_seasonal_decorations, only: [:start]
 
     def start
-      authorize @event, :donation_page?
+      authorize! @event, to: :donation_page?
 
       return unless build_donation_page!(event: @event, params:, request:)
 
@@ -24,7 +24,7 @@ class Donation
       tier = Donation::Tier.find_by_hashid!(params[:id])
       return head status: :not_found unless tier
 
-      authorize tier, :update?
+      authorize! tier, to: :update?
 
       index = params[:index]
 
@@ -52,7 +52,7 @@ class Donation
         published: false
       )
 
-      authorize @tier, :create?
+      authorize! @tier, to: :create?
       @tier.save!
 
       announcement = Announcement::Templates::NewDonationTier.new(
@@ -63,7 +63,7 @@ class Donation
       redirect_to edit_event_path(@event.slug, tab: "donations"),
                   flash: {
                     success: {
-                      text: "Donation tier created successfully.",
+                      text: "Donation tier created.",
                       link: edit_announcement_path(announcement),
                       link_text: "Create an announcement!"
                     }
@@ -75,7 +75,7 @@ class Donation
 
     def update
       @event.donation_tiers.where(id: params[:tiers]&.keys).find_each do |tier|
-        authorize tier, :update?
+        authorize! tier, to: :update?
 
         data = tier_params(tier.id)
 
@@ -87,7 +87,7 @@ class Donation
         )
       end
 
-      render json: { success: true, message: "Donation tiers updated successfully." }
+      render json: { success: true, message: "Donation tiers updated." }
     rescue ActiveRecord::RecordInvalid => e
       redirect_to edit_event_path(@event.slug, tab: "donations"),
                   flash: { error: e.message }
@@ -95,34 +95,17 @@ class Donation
 
     def destroy
       @tier = @event.donation_tiers.find(params[:format])
-      authorize @tier, :destroy?
+      authorize! @tier, to: :destroy?
 
       @tier.destroy
       redirect_to edit_event_path(@event.slug, tab: "donations"),
-                  flash: { success: "Donation tiers updated successfully." }
+                  flash: { success: "Donation tier deleted." }
     rescue ActiveRecord::RecordInvalid => e
       redirect_to edit_event_path(@event.slug, tab: "donations"),
                   flash: { error: e.message }
     end
 
     private
-
-    def check_dark_param
-      if params[:dark].present? || cookies[:donation_dark]
-        @dark = true
-        cookies[:donation_dark] = true
-      end
-    end
-
-    def check_background_param
-      # because we're going to be injecting this value into a stylesheet,
-      # we ensure that it's a hex code to prevent: https://css-tricks.com/css-security-vulnerabilities/
-      @background = params[:background] unless (params[:background] =~ /\A[0-9a-fA-F]{6}\z/).nil?
-    end
-
-    def hide_seasonal_decorations
-      @hide_seasonal_decorations = true
-    end
 
     def tier_params(id)
       params

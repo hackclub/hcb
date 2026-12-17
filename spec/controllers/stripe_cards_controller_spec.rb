@@ -137,6 +137,19 @@ RSpec.describe StripeCardsController do
         expect(response.body).not_to include("15 Falls Rd")
       end
 
+      it "doesn't link a shipping card to a private organization the cardholder has since left", :aggregate_failures do
+        setup_shipping_context => { user:, event: }
+        event.update_column(:is_public, false)
+        allow(Stripe::Issuing::Card).to receive(:retrieve).and_return(Stripe::Issuing::Card.construct_from({ shipping: { status: "pending", eta: 3.days.from_now.to_i, tracking_number: nil } }))
+        OrganizerPosition.find_by!(user:, event:).destroy!
+        create_session(user, verified: true)
+
+        get(:shipping)
+
+        expect(response.body).to include("is on the way!", ERB::Util.html_escape(event.name))
+        expect(Nokogiri::HTML5(response.body).css("a[href='#{event_path(event)}']")).to be_empty
+      end
+
       it "shows the shipping address to the cardholder and auditors" do
         setup_shipping_context => { card:, user: }
 
@@ -224,6 +237,50 @@ RSpec.describe StripeCardsController do
 
       expect(flash[:error]).to eq("Card is already frozen")
       expect(card.reload.last_frozen_by).to eq(User.system_user)
+    end
+  end
+
+  describe "card activities" do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    before do
+      allow(StripeService::Issuing::Card).to receive(:update)
+    end
+
+    def stub_stripe_status(status)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |card|
+        card.stripe_status = status
+        card
+      end
+    end
+
+    def card_activity(card)
+      PublicActivity::Activity.where(trackable: card).sole
+    end
+
+    it "credits the manager who cancelled someone's card" do
+      setup_context => { card:, event:, user: cardholder }
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      create_session(manager, verified: true)
+      stub_stripe_status("canceled")
+
+      post(:cancel, params: { id: card.id })
+
+      expect(card_activity(card)).to have_attributes(key: "stripe_card.cancelled", owner: manager, recipient: cardholder, event_id: event.id)
+    end
+
+    it "credits the cardholder who unfroze their card" do
+      setup_context => { card:, event:, user: cardholder }
+      card.update!(stripe_status: "inactive", last_frozen_by: cardholder)
+      create_session(cardholder, verified: true)
+      stub_stripe_status("active")
+
+      post(:defrost, params: { id: card.id })
+
+      expect(card_activity(card)).to have_attributes(key: "stripe_card.defrosted", owner: cardholder, recipient: cardholder, event_id: event.id)
     end
   end
 end

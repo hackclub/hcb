@@ -25,6 +25,7 @@
 #  index_hcb_codes_on_ledger_item_id          (ledger_item_id)
 #  index_hcb_codes_on_open_receipt_due_at     (receipt_due_at) WHERE ((receipt_due_at IS NOT NULL) AND (receipt_resolved_at IS NULL))
 #  index_hcb_codes_on_short_code              (short_code) UNIQUE
+#  index_hcb_codes_on_updated_at              (updated_at)
 #
 # Foreign Keys
 #
@@ -55,8 +56,6 @@ class HcbCode < ApplicationRecord
 
   has_many :hcb_code_tags
 
-  has_many :suggested_pairings
-
   has_one :pin, required: false
 
   belongs_to :event, optional: true
@@ -67,9 +66,11 @@ class HcbCode < ApplicationRecord
   # `belongs_to :ledger_item` since a `through:` needs its association defined
   # first. Nested through, so read-only — write via `ledger_item.tags`.
   has_many :tags, through: :ledger_item, source: :tags, class_name: "::Tag"
-
-  # Card-locking scopes, columns, and the materializer. See the concern.
-  include CardLocking::ChargeBehavior
+  # Receipts live on the ledger item as well
+  # (https://github.com/hackclub/hcb/issues/14106); this reads through to them,
+  # replacing the `has_many` Receiptable declared. A code with no ledger item
+  # has none. Read-only like `tags` — attach via the ledger item.
+  has_many :receipts, through: :ledger_item, source: :receipts
 
   scope :on_main_ledger, -> { where(subledger_id: nil) }
   scope :mapped, -> { where.not(event_id: nil).or(where.not(subledger_id: nil)) }
@@ -91,8 +92,8 @@ class HcbCode < ApplicationRecord
     date "Transaction date"
     hashid "URL" do |hashid| "https://hcb.hackclub.com/hcb/#{hashid}" end
     memo
-    receipts size: "Receipt count"
-    receipts "Has receipt?" do |receipts| receipts.exists? end
+    ledger_item "Receipt count" do |ledger_item| ledger_item&.receipt_count || 0 end
+    ledger_item "Has receipt?" do |ledger_item| ledger_item.present? && ledger_item.receipt_count > 0 end
   end
 
   def popover_path(**params)
@@ -133,6 +134,7 @@ class HcbCode < ApplicationRecord
     return :donation if donation?
     return :ach if ach_transfer?
     return :check if check? || increase_check?
+    return :check_deposit if check_deposit?
     return :card_grant if card_grant?
     return :disbursement if outgoing_disbursement? || incoming_disbursement?
     return :card_charge if stripe_card?
@@ -265,7 +267,7 @@ class HcbCode < ApplicationRecord
 
   def pretty_title(show_event_name: true, show_amount: false, event: self.event)
     event_preposition = [:unknown, :invoice, :ach, :check, :card_charge, :bank_fee, :card_grant].include?(type || :unknown) ? "in" : "to"
-    amount_preposition = [:transaction, :donation, :disbursement, :card_charge, :bank_fee, :card_grant].include?(type || :unknown) ? "of" : "for"
+    amount_preposition = [:transaction, :donation, :disbursement, :card_charge, :bank_fee, :card_grant, :check_deposit].include?(type || :unknown) ? "of" : "for"
 
     amount_preposition = "refunded" if stripe_refund?
 
@@ -496,14 +498,24 @@ class HcbCode < ApplicationRecord
     @outgoing_disbursement = Disbursement.find_by(id: hcb_i2)&.outgoing_disbursement
   end
 
-  # Overrides shared_commentable? in Commentable concern to avoid
-  # unnecessary database read
+  # Overrides shared_commentable? in Commentable concern to avoid loading
+  # disbursements; only payout codes read the database to find their payment
   def shared_commentable?
-    outgoing_disbursement? || incoming_disbursement?
+    outgoing_disbursement? || incoming_disbursement? || payment.present?
   end
 
   def shared_commentable
-    (outgoing_disbursement || incoming_disbursement)&.disbursement
+    (outgoing_disbursement || incoming_disbursement)&.disbursement || payment
+  end
+
+  def shared_commentable_label
+    (outgoing_disbursement || incoming_disbursement)&.counterparty_label || payment&.payee&.display_name
+  end
+
+  def payment
+    return @payment if defined?(@payment)
+
+    @payment = (wire || ach_transfer || wise_transfer || increase_check)&.payment
   end
 
   def card_grant
@@ -628,39 +640,10 @@ class HcbCode < ApplicationRecord
       fee_reimbursement_group || card_charge
   end
 
-  # The `:receipt_required` scope determines the type of
-  # transaction based on its HCB Code, for reference:
-  # HCB-300: ACH Transfers (receipts required starting from Feb. 2024; marked_no_or_lost_receipt_at backfilled on 7/1/2026)
-  # HCB-310: Wires
-  # HCB-350: PayPal Transfers
-  # HCB-400 & HCB-401: Checks & Increase Checks (receipts required starting from Feb. 2024; marked_no_or_lost_receipt_at backfilled on 7/1/2026)
-  # HCB-600: Stripe card charges (always required)
-  # HCB-601: Stripe force captures (always required)
-  # @sampoder
-
-  # receipt_required (the scope) diverges from receipt_required?
-  # in a couple of ways:
-  #
-  # 1) it doesn't consider event plan
-  # 2) it doesn't consider the amount of the HCB code
-  #
-  # this is because these two things are expensive to compute on an HCB code.
-
-  scope :receipt_required, -> {
-    joins("LEFT JOIN canonical_pending_transactions ON canonical_pending_transactions.hcb_code = hcb_codes.hcb_code")
-      .joins("LEFT JOIN canonical_pending_declined_mappings ON canonical_pending_declined_mappings.canonical_pending_transaction_id = canonical_pending_transactions.id")
-      .where("(hcb_codes.hcb_code LIKE 'HCB-600%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-300%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-400%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-401%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-350%' AND canonical_pending_declined_mappings.id IS NULL)
-              OR (hcb_codes.hcb_code LIKE 'HCB-310%' AND canonical_pending_declined_mappings.id IS NULL)
-              ")
-  }
-
-  # we optionally take an event parameter here. this
-  # is a performance optimisation because it allows us to
-  # load the event once on the ledger and never again
+  # Whether a receipt is required is the ledger item's call
+  # (Ledger::Item#receipt_required?, cached on the item); every page, mailer and
+  # API reads it there. This copy only backs the Receiptable concern's own use
+  # on HCB codes (its upload task and #missing_receipt?).
   def receipt_required?(event = self.event, type = self.type)
     return false if pt&.declined?
 
@@ -674,10 +657,6 @@ class HcbCode < ApplicationRecord
     false
   end
 
-  def receipt_optional?(event = self.event, type = self.type)
-    !receipt_required?(event, type)
-  end
-
   # we have a custom implementation here for caching
   def missing_receipt?(event = self.event, type = self.type)
     receipt_required?(event, type) && without_receipt? && !no_or_lost_receipt?
@@ -687,6 +666,20 @@ class HcbCode < ApplicationRecord
     return reimbursement_expense_payout.expense.receipts if reimbursement_expense_payout? && reimbursement_expense_payout.present?
 
     super
+  end
+
+  # A code's receipts live on its ledger item (see `has_many :receipts`), and
+  # the item's cached count (Ledger::Item#calculate_receipt_count) is what
+  # counts as a receipt: a lost receipt statement is in `receipts` but doesn't.
+  # A code with no ledger item has none.
+  def without_receipt?
+    ledger_item.nil? || ledger_item.receipt_count == 0
+  end
+
+  # The same, for the receipt scopes and the raw transaction queries. Keyed on
+  # the code's own columns so they can use it without a join.
+  def self.receipts_exist_sql
+    "EXISTS (#{Ledger::Item.select("1").where("ledger_items.id = hcb_codes.ledger_item_id AND ledger_items.receipt_count > 0").to_sql})"
   end
 
   def local_hcb_code
@@ -721,7 +714,7 @@ class HcbCode < ApplicationRecord
     users = []
     users += self.comments.includes(:user).map(&:user)
     users += self.comments.flat_map(&:mentioned_users)
-    users += self.events.includes(:users).select { |e| !current_user || Pundit.policy(current_user, e).team? }.flat_map(&:users)
+    users += self.events.includes(:users).select { |e| !current_user || Authz.for(current_user).allowed_to?(:team?, e) }.flat_map(&:users)
     users += self.events.includes(:point_of_contact).map(&:point_of_contact)
 
     users.compact.uniq
