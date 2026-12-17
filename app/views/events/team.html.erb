@@ -92,7 +92,7 @@
       <tbody>
       <% if @all_positions.any? %>
         <%= turbo_frame_tag "team_position" do %>
-          <%= render partial: "organizer_positions/organizer_position_row", collection: @positions, as: :organizer_position %>
+          <%= render partial: "organizer_positions/organizer_position_row", collection: @positions, as: :organizer_position, locals: { active_card_counts: @active_card_counts, pending_removal_position_ids: @pending_removal_position_ids, last_seen_at_by_user_id: @last_seen_at_by_user_id } %>
         <% end %>
       <% end %>
       </tbody>
@@ -107,7 +107,7 @@
   <% if @all_positions.any? %>
     <%= turbo_frame_tag "team_position" do %>
       <div class="grid grid-cols-1 lg:grid-cols-2">
-        <%= render partial: "organizer_positions/organizer_position", collection: @positions %>
+        <%= render partial: "organizer_positions/organizer_position", collection: @positions, locals: { active_card_counts: @active_card_counts, pending_removal_position_ids: @pending_removal_position_ids } %>
       </div>
       <%= paginate @positions %>
     <% end %>
