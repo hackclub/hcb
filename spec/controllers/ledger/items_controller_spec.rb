@@ -142,6 +142,40 @@ RSpec.describe Ledger::ItemsController, type: :controller do
   end
 
   describe "GET #show" do
+    context "when the charge is part of a subscription" do
+      include_context "card locking charges"
+
+      let(:charge) do
+        stripe_card = create(:stripe_card, :with_stripe_id, stripe_cardholder: create(:stripe_cardholder, user:), event:)
+        ledger_items = [70, 40, 10].map do |days_ago|
+          create_settled_card_charge(user:, stripe_card:, settled_at: days_ago.days.ago, amount_cents: -20_00, merchant_network_id: "vercel-1", merchant_category_code: "5734")
+        end
+        attach_authorization(ledger_items.last, pending_transaction: true)
+        ledger_items.each { |ledger_item| Ledger::Subscription::Detect.new(ledger_item.reload).run }
+        ledger_items.last.reload
+      end
+
+      it "skips the subscription lookup for a cardholder" do
+        create_session(user, verified: true)
+        expect(charge.subscription_id).to be_present
+        allow(Ledger::Item).to receive(:find_by_hashid!).with(charge.hashid).and_return(charge)
+        expect(charge).not_to receive(:subscription)
+
+        get :show, params: { id: charge.hashid }
+
+        expect(response).to be_successful
+        expect(response.body).not_to include("Detected as a subscription")
+      end
+
+      it "shows the subscription to an auditor" do
+        create_session(create(:user, :make_auditor), verified: true)
+
+        get :show, params: { id: charge.hashid }
+
+        expect(response.body).to include("Detected as a subscription").and include("(this charge)")
+      end
+    end
+
     context "when the item has no HCB code" do
       it "renders for an auditor" do
         create_session(create(:user, :make_auditor), verified: true)
