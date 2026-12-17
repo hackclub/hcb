@@ -13,7 +13,7 @@ class StripeCardsController < ApplicationController
 
   # Backs the organization combobox on the order card form at /my/cards.
   def event_search
-    skip_authorization # only lists the user's own organizations
+    skip_verify_authorized! # only lists the user's own organizations
 
     q = params[:q].to_s.strip.presence
     events = current_user.card_issuing_events.select(:id, :name, :slug)
