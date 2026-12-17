@@ -8,12 +8,12 @@ module Api
       before_action :set_api_event, only: [:index, :create]
 
       def index
-        authorize @event, :transfers_in_v4?
-        @checks = @event.increase_checks.order(created_at: :desc)
+        authorize! @event, to: :transfers_in_v4?
+        @checks = @event.increase_checks.includes(user: { profile_picture_attachment: :blob }).order(created_at: :desc)
       end
 
       def show
-        @check = authorize IncreaseCheck.find_by_public_id!(params[:id])
+        @check = authorize! IncreaseCheck.find_by_public_id!(params[:id])
       end
 
       def create
@@ -39,7 +39,7 @@ module Api
           )
         )
 
-        authorize @check
+        authorize! @check
 
         if @check.amount > SudoModeHandler::THRESHOLD_CENTS
           return render json: {
