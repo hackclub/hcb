@@ -1,0 +1,6 @@
+<%# The Cancel link under an admin form. Inside a modal's frame (see
+    admin/_form_modal_link) it closes the modal; as a full page it goes to
+    `path`. %>
+<%# locals: (path:) %>
+<% data = turbo_frame_request? ? { modal_close: true } : { turbo_frame: "_top" } %>
+<%= link_to "Cancel", path, class: "font-medium text-muted no-underline hover:text-blue focus:text-blue", data: %>

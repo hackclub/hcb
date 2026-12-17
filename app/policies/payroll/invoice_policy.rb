@@ -1,51 +1,42 @@
 # frozen_string_literal: true
 
-module Payroll
-  class InvoicePolicy < ApplicationPolicy
-    def new?
-      contractor? || on_behalf?
-    end
+class Payroll::InvoicePolicy < ApplicationPolicy
+  def create? = contractor? || on_behalf?
 
-    def create?
-      contractor? || on_behalf?
-    end
+  # Anyone who can see the contractor's page sees its invoices. The contractor
+  # sees theirs from My Pay instead, never the page, which holds the org's own
+  # comments about them.
+  def show? = allowed_to?(:show?, record.payroll_position, with: Payroll::PositionPolicy)
 
-    def on_behalf?
-      record.payroll_position.onboarded? && reviewer?
-    end
+  def on_behalf? = record.payroll_position.onboarded? && reviewer?
 
-    def approve?
-      reviewer?
-    end
+  def approve? = reviewer?
+  alias_rule :reject?, to: :approve?
 
-    def reject?
-      reviewer?
-    end
+  def cancel? = payee_member?
 
-    def cancel?
-      payee_member?
-    end
+  private
 
-    private
+  # Only a member of the payee's legal entity submits invoices.
+  def contractor? = record.payroll_position.onboarded? && payee_member?
 
-    # Only a member of the legal entity the position's payee belongs to may
-    # submit invoices against it.
-    def contractor?
-      record.payroll_position.onboarded? && payee_member?
-    end
+  def payee_member?
+    return false if user.blank?
 
-    def payee_member?
-      return false if user.blank?
-
-      legal_entity = record.payroll_position.payee.legal_entity
-      legal_entity.present? && legal_entity.users.exists?(id: user.id)
-    end
-
-    # Reviewing (approving/rejecting) an invoice is gated by the same permission
-    # as reviewing the underlying position, and never by the contractor themselves.
-    def reviewer?
-      !payee_member? && Payroll::PositionPolicy.new(user, record.payroll_position).review?
-    end
-
+    legal_entity = record.payroll_position.payee.legal_entity
+    legal_entity.present? && legal_entity.users.exists?(id: user.id)
   end
+
+  # The contractor being paid, recognized as in PositionPolicy#onboarding?: a
+  # member of the payee's legal entity, or the person the payee was invited as.
+  def payee?
+    return false if user.blank?
+
+    payee_email = record.payroll_position.payee.email
+    payee_member? || (payee_email.present? && user.email.casecmp?(payee_email))
+  end
+
+  # Never the contractor themselves.
+  def reviewer? = !payee? && allowed_to?(:review?, record.payroll_position)
+
 end

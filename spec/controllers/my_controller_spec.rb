@@ -89,6 +89,15 @@ RSpec.describe MyController do
         expect(ivar(:cards_by_event).keys).to eq([zebra, aardvark])
       end
 
+      it "counts only active cards in each organization's badge" do
+        create_card
+        2.times { create_card(stripe_status: "canceled") }
+
+        get :cards
+
+        expect(response.parsed_body.at_css("section .eyebrow + .badge").text).to eq("1")
+      end
+
       context "in the list view" do
         def list_page
           get :cards, params: { view: "list" }
