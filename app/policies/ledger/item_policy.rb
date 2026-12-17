@@ -12,6 +12,10 @@ class Ledger::ItemPolicy < ApplicationPolicy
   def pin? = member?
   alias_rule :unpin?, :rename?, :invoice_as_personal_transaction?, :dispute?, to: :pin?
 
+  # The remove button on an item's tags. Admins get it on an item with no
+  # org too.
+  def remove_tag? = staff?(:write) || toggle_tag?
+
   # Members link money in on their own ledger. A manager of another
   # organization can link a transfer it sent, from here or from their own
   # side. Repayment.match_candidates decides which transactions each sees.
