@@ -16,6 +16,14 @@ class OrganizerPositionPolicy < ApplicationPolicy
   def can_request_removal? = admin_or_manager? || record.user == user
   def view_allowances? = admin_or_manager? || record.user == user || staff?(:read)
 
+  # A team member's card or row: their email and the actions block.
+  alias_rule :view_email?, :view_actions?, to: :auditor_or_reader?
+  # A person's own information, so not auditor_or_reader?.
+  def view_phone? = staff?(:read)
+  # A person's own information, so not auditor_or_reader?.
+  def view_last_active? = staff?(:read)
+  def manage_contract? = staff?(:write)
+
   private
 
   def admin_or_contract_signee? = staff?(:write) || ::OrganizerPosition.find_by(user:, event: record.event)&.is_signee || false
