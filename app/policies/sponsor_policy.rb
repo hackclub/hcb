@@ -11,6 +11,8 @@ class SponsorPolicy < ApplicationPolicy
   def edit? = admin_or_member?
   def update? = admin_or_member?
   def destroy? = admin_or_member?
+  # The org picker on the sponsor form. Asked about the Sponsor class.
+  alias_rule :choose_organization?, to: :auditor?
 
   # Attributes a sponsor form may set. Asked about the Sponsor class.
   def permitted_attributes

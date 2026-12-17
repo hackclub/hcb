@@ -20,4 +20,9 @@ class AnnouncementPolicy < ApplicationPolicy
   # Each icon still asks its own rule.
   alias_rule :view_actions?, to: :admin_or_member?
 
+  # Staff see these buttons, disabled, even when they can't use them.
+  def view_publish_button? = publish? || staff?(:read)
+  def view_edit_button? = edit? || staff?(:read)
+  def view_destroy_button? = destroy? || staff?(:read)
+
 end
