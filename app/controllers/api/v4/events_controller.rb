@@ -55,7 +55,7 @@ module Api
       require_oauth2_scope "organizations:read", :show
 
       def freeze
-        authorize @event
+        authorize! @event
         @event.update!(financially_frozen: true)
 
         render :show
