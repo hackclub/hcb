@@ -125,7 +125,7 @@ RSpec.describe Contract::Party, type: :model do
       expect(described_class.for(event:, user: create(:user, :make_auditor))).to be_nil
     end
 
-    # Whatever this offers, Contract::PartyPolicy#show? has to allow, or the
+    # Whatever this offers, Authz::Contract::PartyPolicy#show? has to allow, or the
     # banner links somewhere the viewer bounces off. The reverse is deliberately
     # untrue: the policy also allows anyone to open a party that has no user, so
     # this must stay the narrower of the two.
@@ -136,12 +136,12 @@ RSpec.describe Contract::Party, type: :model do
         party = described_class.for(event:, user:)
 
         expect(party).to be_present
-        expect(Contract::PartyPolicy.new(user, party).show?).to be true
+        expect(Authz::Contract::PartyPolicy.new(party, user: user).apply(:show?)).to be true
       end
     end
 
     # The banner that calls this renders for signed out visitors too, and
-    # Contract::PartyPolicy#show? lets anyone open a party that has no user, so
+    # Authz::Contract::PartyPolicy#show? lets anyone open a party that has no user, so
     # this guard is the only thing keeping a cosigner's signing link private.
     it "returns nothing to a signed out visitor, even when a party has no HCB account" do
       invite = create(:organizer_position_invite, event:, user: signee)

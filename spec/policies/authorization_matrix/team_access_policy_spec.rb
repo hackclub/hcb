@@ -6,7 +6,7 @@ require "rails_helper"
 # approve requests to join. A slip here hands out access to an org's money.
 managers = %i[manager parent_manager]
 
-RSpec.describe OrganizerPositionPolicy, type: :policy do
+RSpec.describe Authz::OrganizerPositionPolicy, type: :policy do
   someone = ->(role, **attributes) { ->(event) { create(:organizer_position, event:, role:, **attributes) } }
   own = ->(event, user) { OrganizerPosition.find_by!(event:, user:) }
 
@@ -22,21 +22,21 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
     it "allows the org's signee" do
       signee = create(:organizer_position, event:, role: :manager, is_signee: true).user
 
-      expect(described_class.new(signee, position).destroy?).to be(true)
+      expect(described_class.new(position, user: signee).apply(:destroy?)).to be(true)
     end
 
     it "denies a signee of the parent org, and of another org" do
       parent_signee = create(:organizer_position, event: event.parent, role: :manager, is_signee: true).user
       other_signee = create(:organizer_position, event: create(:event), role: :manager, is_signee: true).user
 
-      expect(described_class.new(parent_signee, position).destroy?).to be(false)
-      expect(described_class.new(other_signee, position).destroy?).to be(false)
+      expect(described_class.new(position, user: parent_signee).apply(:destroy?)).to be(false)
+      expect(described_class.new(position, user: other_signee).apply(:destroy?)).to be(false)
     end
 
     it "denies a signee who was removed from the org" do
       removed = create(:organizer_position, event:, role: :manager, is_signee: true).tap(&:destroy).user
 
-      expect(described_class.new(removed, position).destroy?).to be(false)
+      expect(described_class.new(position, user: removed).apply(:destroy?)).to be(false)
     end
   end
 
@@ -94,7 +94,7 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
   end
 end
 
-RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
+RSpec.describe Authz::OrganizerPositionDeletionRequestPolicy, type: :policy do
   request_for = ->(role) { ->(event) { OrganizerPositionDeletionRequest.new(organizer_position: create(:organizer_position, event:, role:)) } }
 
   describe "create? for someone else" do
@@ -137,7 +137,7 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   it "create? denies someone already removed from the org asking for their own removal" do
     removed = create(:organizer_position, event: create(:event), role: :member).tap(&:destroy)
 
-    expect(described_class.new(removed.user, OrganizerPositionDeletionRequest.new(organizer_position: removed)).create?).to be(false)
+    expect(described_class.new(OrganizerPositionDeletionRequest.new(organizer_position: removed), user: removed.user).apply(:create?)).to be(false)
   end
 
   describe "reading requests" do
@@ -167,7 +167,7 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   end
 end
 
-RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
+RSpec.describe Authz::OrganizerPositionInvitePolicy, type: :policy do
   invite = ->(**attributes) { ->(event) { build(:organizer_position_invite, event:, **attributes) } }
   to_viewer = ->(event, user) { build(:organizer_position_invite, event:, user:) }
 
@@ -231,7 +231,7 @@ RSpec.describe OrganizerPositionInvitePolicy, type: :policy do
   end
 end
 
-RSpec.describe OrganizerPositionInvite::LinkPolicy, type: :policy do
+RSpec.describe Authz::OrganizerPositionInvite::LinkPolicy, type: :policy do
   link = ->(event) { event.organizer_position_invite_links.build(creator: create(:user)) }
 
   describe "managing invite links" do
@@ -248,7 +248,7 @@ RSpec.describe OrganizerPositionInvite::LinkPolicy, type: :policy do
   end
 end
 
-RSpec.describe OrganizerPositionInvite::RequestPolicy, type: :policy do
+RSpec.describe Authz::OrganizerPositionInvite::RequestPolicy, type: :policy do
   on_link = ->(event, creator, **attributes) { OrganizerPositionInvite::Link.create!(event:, creator:, **attributes) }
   from_someone = ->(event) { OrganizerPositionInvite::Request.new(link: on_link.call(event, create(:user)), requester: create(:user)) }
   everyone = AuthorizationMatrix::PERSONAS - %i[signed_out]

@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Some of the actions with their own `rescue Authz::NotAuthorized`. Each
-# answers an Action Policy denial as it answered a Pundit one.
+# Some of the actions with their own `rescue Authz::NotAuthorized`, and how
+# each answers a denial.
 RSpec.describe "Actions that rescue a denial" do
   denying = Class.new(ActionPolicy::Base) do
     authorize :user, allow_nil: true

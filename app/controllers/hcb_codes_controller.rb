@@ -4,7 +4,7 @@ class HcbCodesController < ApplicationController
   include TagsHelper
 
   skip_before_action :signed_in_user, only: [:attach_receipt, :receipt_status, :show]
-  skip_after_action :verify_authorized, only: [:receipt_status]
+  skip_verify_authorized only: [:receipt_status]
 
   def show
     @hcb_code = HcbCode.find_by(hcb_code: params[:id]) || HcbCode.find(params[:id])
@@ -57,7 +57,7 @@ class HcbCodesController < ApplicationController
       redirect_to card_grant_path(@hcb_code.stripe_card.card_grant, frame: params[:frame])
     elsif @hcb_code.outgoing_disbursement?
       incoming_hcb_code = @hcb_code.outgoing_disbursement.disbursement.incoming_disbursement.local_hcb_code
-      if signed_in? && HcbCodePolicy.new(current_user, incoming_hcb_code).show?
+      if signed_in? && allowed_to?(:show?, incoming_hcb_code)
         redirect_to hcb_code_path(incoming_hcb_code.hashid)
       else
         raise
@@ -166,7 +166,7 @@ class HcbCodesController < ApplicationController
     @hcb_code = HcbCode.find_signed(@secret, purpose: :receipt_status)
 
     if @hcb_code.nil?
-      raise Pundit::NotAuthorizedError
+      raise Authz::Forbidden
     end
 
     file_name = @hcb_code.ledger_item&.missing_receipt? ? "receipt_status_upload.png" : "receipt_status_uploaded.png"

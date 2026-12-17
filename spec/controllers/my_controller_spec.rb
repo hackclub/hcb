@@ -543,7 +543,7 @@ RSpec.describe MyController do
     before { sign_in_verified(user) }
 
     it "renders the cardholder's charges missing a receipt as ledger rows, with an upload button" do
-      # The upload affordance is gated on ReceiptablePolicy#upload?; the shared
+      # The upload affordance is gated on Authz::ReceiptablePolicy#upload?; the shared
       # context's Stripe payload names the cardholder by database id rather than
       # Stripe id, so authorize through membership instead.
       create(:organizer_position, user:, event:)

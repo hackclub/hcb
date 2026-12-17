@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class ReceiptsController < ApplicationController
-  skip_after_action :verify_authorized, only: :create # do not force pundit
+  skip_verify_authorized only: :create
   skip_before_action :signed_in_user, only: :create
   before_action :set_paper_trail_whodunnit, only: :create
   before_action :find_receiptable, only: [:create, :link, :link_modal]

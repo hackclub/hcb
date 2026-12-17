@@ -8,7 +8,7 @@ class Event
     before_action :set_steps, only: [:show, :sign_agreement]
     after_action :record_pageview
     skip_before_action :signed_in_user, only: [:new, :apply, :create, :unsubscribe]
-    skip_after_action :verify_authorized, only: :create
+    skip_verify_authorized only: :create
     skip_before_action :redirect_to_onboarding
 
     layout "apply"

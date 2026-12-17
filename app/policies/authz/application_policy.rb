@@ -6,9 +6,56 @@ module Authz
     # Authz::ApiAccess in v4, nil on the web.
     authorize :api, optional: true
 
+    # Who may see each field of the record that needs a rule:
+    #
+    #   public_field :purpose                 anyone who can see the record
+    #   sensitive :email, with: :view_email?  whoever that rule allows
+    #   secret :token                         never shown back once issued
+    #
+    # A secret still leaves once, where it's issued (the OAuth token response,
+    # an emailed link), and models read it for their own methods.
+    #
+    # spec/authz/field_declarations_spec.rb fails for an encrypted or
+    # sensitive-looking column that isn't declared, and spec/support/
+    # sensitive_fields.rb for a view that shows a sensitive one its rule
+    # didn't allow.
+    class_attribute :field_rules, instance_writer: false, default: {}.freeze
+
+    class << self
+      def public_field(*fields) = declare_fields(fields, :public)
+      def secret(*fields) = declare_fields(fields, :secret)
+
+      def sensitive(*fields, with:)
+        raise ArgumentError, "with: must name a rule, like :view_email?" unless with.is_a?(Symbol) && with.end_with?("?")
+
+        declare_fields(fields, with)
+      end
+
+      # The model whose fields this policy declares. Override when the
+      # policy's name doesn't match it.
+      def record_class = name.delete_prefix("Authz::").delete_suffix("Policy").constantize
+
+      private
+
+      def declare_fields(fields, rule)
+        self.field_rules = field_rules.merge(fields.index_with { rule }).freeze
+      end
+
+    end
+
     # So `allowed_to?` inside a rule looks in Authz too.
     def authorization_namespace = Authz
     def authorization_strict_namespace = true
+
+    def field_visible?(field)
+      rule = field_rules.fetch(field) { raise ArgumentError, "#{self.class.name} doesn't declare #{field}" }
+
+      case rule
+      when :public then true
+      when :secret then false
+      else apply(rule)
+      end
+    end
 
     private
 
@@ -36,12 +83,12 @@ module Authz
 
     def membership_event = record.event
 
-    # The user as Pundit saw it, for model methods that check staff themselves
-    # (Event#visible_subevents asks auditor?). In v4 that's an ApiAdminContext,
-    # whose staff checks need the token's admin scopes.
+    # The user for model methods that check staff themselves (Event#visible_subevents
+    # asks auditor?). In v4 that's an ApiAdminContext, whose staff checks need the
+    # token's admin scopes.
     #
     # FOR NOW, like the no-org guard: goes when those methods take staff? instead.
-    def pundit_user = user && api ? ::ApiAdminContext.new(user, api.token, resource: api.resource) : user
+    def scoped_user = user && api ? ::ApiAdminContext.new(user, api.token, resource: api.resource) : user
 
   end
 end

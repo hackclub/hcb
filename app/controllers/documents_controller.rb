@@ -5,7 +5,7 @@ class DocumentsController < ApplicationController
 
   before_action :set_event, only: [:index, :new, :fiscal_sponsorship_letter, :verification_letter], if: -> { params[:id] || params[:event_id] }
   before_action :set_document, except: [:common_index, :index, :new, :create, :fiscal_sponsorship_letter, :verification_letter]
-  skip_after_action :verify_authorized, only: [:index]
+  skip_verify_authorized only: [:index]
 
   def common_index
     authorize! @active_documents = Document.common.active

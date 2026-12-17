@@ -93,7 +93,7 @@ RSpec.describe "Authz policies in controllers" do
       expect(response.parsed_body).to eq([false, true])
     end
 
-    it "asks the rule again after the record changes, as Pundit does" do
+    it "asks the rule again after the record changes" do
       get :changed_record, params: { id: create(:event).id }
 
       expect(response.parsed_body).to eq([true, false])
@@ -103,6 +103,17 @@ RSpec.describe "Authz policies in controllers" do
       get :changed_record_authorize, params: { id: create(:event).id }
 
       expect(response.parsed_body).to eq([true, false, "unauthorized"])
+    end
+
+    it "asks again with Action Policy's per-thread cache on, as outside tests" do
+      ActionPolicy::PerThreadCache.enabled = true
+
+      get :changed_record, params: { id: create(:event).id }
+
+      expect(response.parsed_body).to eq([true, false])
+    ensure
+      ActionPolicy::PerThreadCache.enabled = false
+      ActionPolicy::PerThreadCache.clear_all
     end
   end
 

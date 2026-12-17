@@ -9,7 +9,7 @@ class DonationsController < ApplicationController
   include Rails::Pagination
   include TurnstileProtection
 
-  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code, :jwks]
+  skip_verify_authorized only: [:finish_donation, :finished, :qr_code, :jwks]
   skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code, :jwks]
   before_action :set_donation, only: [:show, :update]
   before_action :set_event, only: [:start_donation, :make_donation, :qr_code, :export, :export_donors]

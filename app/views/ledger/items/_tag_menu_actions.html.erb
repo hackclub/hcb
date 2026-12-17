@@ -14,7 +14,7 @@
     <% end %>
   </div>
 <% end %>
-<% if @event.present? && TagPolicy.new(current_user, @event).create? %>
+<% if @event.present? && Authz.for(current_user).allowed_to?(:create?, @event, with: Authz::TagPolicy) %>
   <% if event.tags.any? %>
     <div class="menu__divider tags__divider"></div>
   <% end %>
