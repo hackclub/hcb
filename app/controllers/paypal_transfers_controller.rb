@@ -7,7 +7,7 @@ class PaypalTransfersController < ApplicationController
   before_action :set_paypal_transfer, only: %i[approve reject mark_failed]
 
   def approve
-    authorize @paypal_transfer
+    authorize! @paypal_transfer
 
     ensure_admin_may_approve!(@paypal_transfer, amount_cents: @paypal_transfer.amount_cents)
     @paypal_transfer.mark_approved!
@@ -19,7 +19,7 @@ class PaypalTransfersController < ApplicationController
   end
 
   def reject
-    authorize @paypal_transfer
+    authorize! @paypal_transfer
 
     @paypal_transfer.mark_rejected!
 
@@ -29,7 +29,7 @@ class PaypalTransfersController < ApplicationController
   end
 
   def mark_failed
-    authorize @paypal_transfer
+    authorize! @paypal_transfer
 
     @paypal_transfer.mark_failed!
 

@@ -48,7 +48,7 @@
               <%= link_to "", sponsor_path(sponsor), class: "stretched-link", "aria-label": "View #{sponsor.name}" %>
             </td>
             <td style="text-align: right;">
-              <% if policy(sponsor).edit? %>
+              <% if allowed_to?(:edit?, sponsor) %>
                 <%= link_to "Edit", edit_sponsor_path(sponsor), class: "btn btn-small bg-info pointer-events-auto" %>
               <% end %>
             </td>

@@ -1,3 +1,8 @@
 # frozen_string_literal: true
 
-StripeCard::PersonalizationDesignPolicy = Authz::PunditFacade.for(Authz::StripeCard::PersonalizationDesignPolicy)
+class StripeCard::PersonalizationDesignPolicy < ApplicationPolicy
+  def show? = staff?(:read)
+  def make_common? = staff?(:write)
+  def make_unlisted? = staff?(:write)
+
+end

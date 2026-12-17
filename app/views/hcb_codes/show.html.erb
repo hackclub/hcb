@@ -55,7 +55,7 @@
   <% if viewing_disbursement.present? %>
     <% counterparty_hcb_code = viewing_disbursement.counterparty.local_hcb_code %>
     <% counterparty_commentable = counterparty_hcb_code.ledger_item || counterparty_hcb_code %>
-    <% if policy(counterparty_hcb_code).show? && counterparty_commentable.comments.any? %>
+    <% if allowed_to?(:show?, counterparty_hcb_code) && counterparty_commentable.comments.any? %>
       <p class="muted">
         <%= link_to counterparty_hcb_code do %>
           View <%= pluralize(counterparty_commentable.comments.count, "other comment") %> from <%= viewing_disbursement.counterparty_label %>

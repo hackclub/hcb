@@ -5,7 +5,7 @@ class CommentsController < ApplicationController
   before_action :set_commentable, except: [:edit, :update, :destroy]
 
   def new
-    authorize @commentable
+    authorize! @commentable
     @comment = @commentable.comments.new
   end
 
@@ -13,7 +13,7 @@ class CommentsController < ApplicationController
     @comment = @commentable.comments.build(comment_params)
     @comment.user = current_user
 
-    authorize @comment
+    authorize! @comment
 
     if @comment.save
       flash[:success] = "Comment created."
@@ -37,15 +37,15 @@ class CommentsController < ApplicationController
              else @commentable.event
              end
 
-    authorize @comment
+    authorize! @comment
   end
 
   def update
-    authorize @comment
+    authorize! @comment
 
     @comment.assign_attributes(comment_update_params)
 
-    authorize @comment, :set_admin_only? if @comment.admin_only_changed?
+    authorize! @comment, to: :set_admin_only? if @comment.admin_only_changed?
 
     if @comment.save
       flash[:success] = "Comment successfully updated"
@@ -60,7 +60,7 @@ class CommentsController < ApplicationController
   end
 
   def destroy
-    authorize @comment
+    authorize! @comment
     commentable = @comment.commentable
     @comment.destroy!
 

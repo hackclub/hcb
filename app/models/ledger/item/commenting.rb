@@ -51,7 +51,7 @@ class Ledger
         users = comments.includes(:user).map(&:user)
         users += comments.flat_map(&:mentioned_users)
         if event
-          users += event.users if !current_user || Pundit.policy(current_user, event).team?
+          users += event.users if !current_user || Authz.for(current_user).allowed_to?(:team?, event)
           users << event.point_of_contact
         end
 

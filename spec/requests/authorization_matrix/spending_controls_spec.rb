@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The spending control pages, end to end: the policies are reached through
-# `authorize` in the controllers and `policy(...)` in the view.
+# `authorize!` in the controllers and `allowed_to?` in the view.
 RSpec.describe "Authorization matrix: spending controls", type: :request do
   managers = %i[manager parent_manager]
   controls_page = /\/spending\/controls\z/
