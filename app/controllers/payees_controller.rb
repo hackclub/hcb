@@ -128,10 +128,10 @@ class PayeesController < ApplicationController
   end
 
   def link_tax_legal_entity
-    authorize @payee
+    authorize! @payee
 
     le = LegalEntity.find_by_hashid!(params[:legal_entity_id])
-    authorize le, :link_as_tax_legal_entity?
+    authorize! le, to: :link_as_tax_legal_entity?
 
     link_payee_to_tax_legal_entity(@payee) { le }
   end

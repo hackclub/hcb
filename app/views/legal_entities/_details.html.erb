@@ -82,7 +82,7 @@
     <% own_active_entities = legal_entity.users.include?(current_user) ? current_user.legal_entities.reject(&:archived?) : nil %>
     <% replacement = legal_entity.current_replacement if legal_entity.managed? %>
 
-    <% if replacement.present? && policy(replacement).show? %>
+    <% if replacement.present? && allowed_to?(:show?, replacement) %>
       <p>
         This legal entity has been archived. Payments from <%= legal_entity.managing_event.name %>
         now go through <%= link_to "its replacement", legal_entity_path(replacement) %>.

@@ -125,7 +125,7 @@ class LegalEntitiesController < ApplicationController
 
     # A managed payee keeps its managed entity and links it to the new one.
     if payee&.managed?
-      authorize payee, :link_tax_legal_entity?
+      authorize! payee, to: :link_tax_legal_entity?
 
       link_payee_to_tax_legal_entity(payee) { le.tap(&:save!) }
       return
