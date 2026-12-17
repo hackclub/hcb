@@ -8,7 +8,7 @@ class Employee
       @employee = Employee.find(employee_payment_params[:employee_id])
       @payment = @employee.payments.build(employee_payment_params)
 
-      authorize @payment
+      authorize! @payment
       if @payment.save
         ::ReceiptService::Create.new(
           uploader: current_user,
@@ -24,7 +24,7 @@ class Employee
 
     def review
       @payment = Employee::Payment.find(params[:payment_id])
-      authorize @payment
+      authorize! @payment
       @payment.update(review_message: params[:review_message]) if params[:review_message]
       @payment.update(reviewed_by: current_user)
       if params[:approved]
@@ -38,7 +38,7 @@ class Employee
 
     def stub
       @payment = Employee::Payment.find(params[:payment_id])
-      authorize @payment
+      authorize! @payment
       render_pdf "paystub"
     end
 

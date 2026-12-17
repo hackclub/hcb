@@ -1,0 +1,185 @@
+// The funder guide uses the same paper, grid and color tokens as the AI safety guides.
+.grant-planner {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+
+  &__rows {
+    display: grid;
+    gap: 10px;
+    padding-block: 16px;
+    margin-block: 16px;
+    border-block: 1px dashed var(--edge);
+  }
+
+  label {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    font-size: var(--text);
+    font-weight: 500;
+    margin: 0;
+  }
+
+  &__category {
+    flex-shrink: 0;
+  }
+
+  &__share {
+    display: block;
+    width: min(34cqi, 116px);
+    margin-top: 3px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--edge);
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      display: block;
+      height: 100%;
+      width: var(--share, 0%);
+      background: var(--accent);
+    }
+  }
+
+  &__amount {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    max-width: 100%;
+
+    input {
+      field-sizing: content;
+      min-width: 104px;
+      max-width: 100%;
+      padding: 8px 30px 8px 10px;
+      background: var(--quiet);
+      border: 0;
+      border-radius: 6px;
+      font: inherit;
+      color: var(--ink);
+      text-align: right;
+      letter-spacing: -0.025em;
+      line-height: 1.4;
+      font-weight: 550;
+
+      &[aria-invalid='true'] {
+        outline: 1px solid var(--accent);
+      }
+      &:read-only {
+        background: none;
+        padding-right: 0;
+        & + svg {
+          display: none;
+        }
+      }
+    }
+    input + svg {
+      position: absolute;
+      right: 10px;
+      pointer-events: none;
+      color: var(--copy);
+    }
+  }
+
+  [role='alert'] {
+    color: var(--accent);
+    margin-bottom: 12px;
+    font-size: var(--small);
+  }
+
+  &__total {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-weight: 600;
+    output {
+      font-size: 1.5rem;
+      letter-spacing: -0.04em;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @container (max-width: 289px) {
+    label {
+      font-size: var(--small);
+      @container (max-width: 259px) {
+        > svg {
+          display: none;
+        }
+      }
+    }
+    &__amount input {
+      font-size: var(--text);
+    }
+  }
+}
+
+.funder-projects {
+  margin: 24px 0 32px;
+  border-bottom: 1px solid var(--edge);
+
+  summary span {
+    flex: 1;
+  }
+  summary img {
+    object-fit: contain;
+    border-radius: 6px;
+    background: white;
+  }
+  small {
+    display: block;
+    color: var(--copy);
+    font-size: var(--small);
+    font-weight: 400;
+  }
+  ul {
+    color: var(--copy);
+    padding-left: 20px;
+  }
+  svg {
+    display: inline-block;
+    vertical-align: middle;
+  }
+}
+
+.funder-guide #projects {
+  h3 {
+    margin: 24px 0 8px;
+    font-size: var(--lead);
+  }
+  blockquote {
+    margin: 20px 0;
+    padding-left: 20px;
+    border-left: 2px solid var(--accent);
+    footer {
+      margin-top: 8px;
+      font-size: var(--small);
+      color: var(--copy);
+    }
+  }
+}
+
+.funder-guide #projects .funder-story {
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--quiet);
+  border-radius: 12px;
+  p:first-child {
+    color: var(--accent);
+    font-size: var(--small);
+    font-weight: 600;
+  }
+  h3 {
+    margin: 12px 0;
+    font-size: clamp(1.25rem, 3vw, 1.625rem);
+  }
+}
+
+.funder-guide #questions > a {
+  display: inline-block;
+  margin-top: 16px;
+}

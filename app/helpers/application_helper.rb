@@ -9,6 +9,7 @@ module ApplicationHelper
   include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include CommentsHelper
   include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
@@ -296,14 +297,22 @@ module ApplicationHelper
     end
 
     if stripe_obj.nil?
-      record
+      admin_inspectable_fields(record)
     else
       result = {}
-      result[record.class] = record
+      result[record.class] = admin_inspectable_fields(record)
       result["stripe_obj"] = stripe_obj
 
       result
     end
+  end
+
+  # A record's fields for the staff inspector, without the ones Lockbox
+  # decrypts (its JSON already left them out). The pages made for those
+  # fields check who may see them.
+  def admin_inspectable_fields(record)
+    encrypted = record.class.try(:lockbox_attributes)&.keys&.map(&:to_s) || []
+    (record.attribute_names - encrypted).index_with { |name| record.read_attribute(name) }
   end
 
   def development_mode_flavor

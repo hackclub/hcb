@@ -768,7 +768,7 @@ class AdminController < Admin::BaseController
   def ach_reject
     ach_transfer = AchTransfer.find(params[:id])
     ach_transfer.mark_rejected!(current_user)
-    ach_transfer.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    ach_transfer.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_after_review ach_start_approval_admin_path(ach_transfer), flash: { success: "Success" }
   rescue => e
@@ -783,13 +783,13 @@ class AdminController < Admin::BaseController
 
   def disbursement_approve
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :approve?
+    authorize! disbursement, to: :approve?
     return unless enforce_sudo_mode
 
     disbursement.approve_by_admin(current_user)
 
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise
   rescue => e
     Rails.error.report(e)
@@ -798,14 +798,15 @@ class AdminController < Admin::BaseController
 
   def disbursement_reject
     disbursement = Disbursement.find(params[:id])
-    authorize disbursement, :reject?
+    authorize! disbursement, to: :reject?
 
     disbursement.mark_rejected!(current_user)
 
-    disbursement.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    hcb_code = disbursement.local_hcb_code
+    (hcb_code.ledger_item || hcb_code).comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_after_review disbursement_process_admin_path(disbursement), flash: { success: "Success" }
-  rescue Pundit::NotAuthorizedError
+  rescue Authz::NotAuthorized
     raise
   rescue => e
     Rails.error.report(e)

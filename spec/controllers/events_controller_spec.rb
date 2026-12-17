@@ -272,7 +272,7 @@ RSpec.describe EventsController do
       # Receipt and comment changes stream fresh counts into this element
       it "wraps each row's badges in an element that streams can target" do
         hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
-        create(:comment, commentable: hcb_code)
+        create(:comment, commentable: hcb_code.ledger_item)
 
         get(:ledger, params: { event_id: event.slug })
 
@@ -292,6 +292,18 @@ RSpec.describe EventsController do
         get(:ledger, params: { event_id: event.slug, maximum_amount: 500 })
 
         expect(response).to have_http_status(:ok)
+      end
+
+      it "offers the members and anyone who authored a transaction in the user filter, by name" do
+        create(:organizer_position, user: create(:user, full_name: "Zed Member"), event:)
+        item = create(:ledger_item, datetime: Time.current)
+        Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+        item.update_columns(author_id: create(:user, full_name: "Abe Former").id)
+
+        get(:ledger, params: { event_id: event.slug })
+
+        users = Nokogiri::HTML5(response.body).css("[data-tabs-target='tab']#user a").map { |link| link.text.squish }
+        expect(users).to eq(["Abe Former", "Zed Member"])
       end
 
       # The default status filter hides declined/failed/rejected/canceled/
@@ -518,6 +530,16 @@ RSpec.describe EventsController do
       link = page.at_css("#donations_settings a[href='#{start_donation_donations_path(event)}']")
       expect(link).to be_present
       expect(link.parent.text).to include("header image")
+    end
+
+    it "shows the organization's API ID on the integrations tab" do
+      event = create(:event)
+      sign_in_organizer_of(event)
+
+      get(:edit, params: { id: event.slug, tab: "integrations" })
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.at_css("#organization_id")["value"]).to eq(event.public_id)
     end
 
     it "lists managers as reimbursement reviewers, letting parent organization managers be opted in" do
@@ -1195,6 +1217,13 @@ RSpec.describe EventsController do
       expect(page.text).not_to include("Organizer Card")
     end
 
+    it "counts only active cards in each cardholder's badge" do
+      create_card(organizer)
+      2.times { create_card(organizer, stripe_status: "canceled") }
+
+      expect(page_for.at_css("section .mention + .badge").text).to eq("1")
+    end
+
     it "groups cards by user with the viewer first and previews three per user", :aggregate_failures do
       other = create(:user, full_name: "Aaron Aardvark")
       create_card(other)
@@ -1206,6 +1235,19 @@ RSpec.describe EventsController do
       expect(sections.map { |s| s.text.squish }).to eq([organizer.initial_name, other.initial_name])
       expect(page.css(".mixed-grid").first.css(".stripe-card").count).to eq(3)
       expect(page.text).to include("+1 more")
+    end
+
+    it "orders the other cardholders by how many active cards they have" do
+      fewer_active = create(:user, full_name: "Aaron Aardvark")
+      create_card(fewer_active)
+      3.times { create_card(fewer_active, stripe_status: "canceled") }
+      more_active = create(:user, full_name: "Mallory Mole")
+      2.times { create_card(more_active) }
+      create_card(organizer)
+
+      sections = page_for.css("section .mention")
+
+      expect(sections.map { |s| s.text.squish }).to eq([organizer.initial_name, more_active.initial_name, fewer_active.initial_name])
     end
 
     it "drops the page number when toggling between grid and list" do
@@ -1829,6 +1871,20 @@ RSpec.describe EventsController do
 
   describe "#transactions_list" do
     let(:event) { create(:event, is_public: true) }
+
+    context "with a comment on a transaction's ledger item" do
+      render_views
+
+      it "counts it in the row's badge" do
+        create_session(create(:user, :make_admin), verified: true)
+        hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
+        create(:comment, commentable: hcb_code.ledger_item)
+
+        get(:transactions_list, params: { event_id: event.slug })
+
+        expect(Nokogiri::HTML5(response.body).at_css(".list-badge[aria-label='1 comment']")).to be_present
+      end
+    end
 
     it "serves the unfiltered list to an anonymous reader" do
       get(:transactions_list, params: { event_id: event.slug })

@@ -38,6 +38,7 @@ gem "countries"
 gem "country_select", "~> 8.0"
 
 gem "faraday", "~> 1.10.6" # web requests
+gem "ssrf_filter", "~> 1.5" # fetches URLs users give us without reaching internal addresses
 
 # Receipt matching runs the LLM alongside the Ruby matcher (apprentice mode) and reports to Coolhand.
 gem "squishling", "~> 0.8.1"
@@ -104,7 +105,8 @@ gem "flipper-active_record"
 gem "flipper-active_support_cache_store" # caches flag reads via Rails.cache
 gem "flipper-ui"
 
-gem "pundit" # implements authorization policies
+# Pinned: config/initializers/action_policy.rb calls a private lookup helper.
+gem "action_policy", "0.7.8" # implements authorization policies
 
 # API V3
 gem "grape", "~> 4.0"
@@ -156,13 +158,14 @@ group :test do
   gem "factory_bot_rails" # Test data
   gem "rspec-abq" # Distributes specs across parallel runners in CI
   gem "simplecov", require: false # Code coverage
+  gem "test-prof", "~> 1.7" # Test suite profiling (FactoryProf, EventProf, let_it_be, ...)
   gem "webmock"
 end
 
 group :development, :test do
   gem "erb_lint", require: false
-  gem "rubocop"
-  gem "rubocop-rails", "~> 2.30"
+  gem "rubocop", require: false
+  gem "rubocop-rails", "~> 2.30", require: false
   gem "relaxed-rubocop"
   gem "brakeman" # static security vulnerability scanner
 

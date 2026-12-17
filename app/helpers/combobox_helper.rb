@@ -68,6 +68,12 @@ module ComboboxHelper
     end
   end
 
+  # `choices:` for picking among the handful of organizations someone is on.
+  # Values are ids, which is what the forms that submit them look up.
+  def event_combobox_choices(events)
+    events.map { |event| { value: event.id.to_s, label: combobox_display(event) } }
+  end
+
   def combobox_display(record)
     record.to_combobox_display
   end

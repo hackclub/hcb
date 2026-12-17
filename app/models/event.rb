@@ -293,6 +293,9 @@ class Event < ApplicationRecord
 
   MAX_PARENT_DEPTH = 50
   validate(:parent_id_is_acyclical)
+  # Roles come down the tree, so moving an organization changes them
+  after_save -> { Current.role_at_least_cache = nil }, if: :saved_change_to_parent_id?
+  after_rollback -> { Current.role_at_least_cache = nil }
 
   scope :event_ids_with_pending_fees, -> do
     query = <<~SQL
@@ -1082,6 +1085,20 @@ class Event < ApplicationRecord
     emails
   end
 
+  # The users a ledger's user filter offers, by name: the organization's
+  # members, and anyone who authored an item on `ledgers`, so that someone who
+  # has since left the team can still be filtered by.
+  def ledger_users(ledgers: [ledger])
+    author_ids = Ledger::Item
+                 .where(id: Ledger::Mapping.where(ledger: ledgers).select(:ledger_item_id))
+                 .where.not(author_id: nil)
+                 .distinct
+                 .select(:author_id)
+
+    User.where("users.id IN (#{author_ids.to_sql} UNION #{users.select(:id).to_sql})")
+        .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+  end
+
   # The merchants the organization's cards have been charged at, most charged
   # first: one row per network id with its name and its number of ledger
   # items. Grouped in Postgres over the ledger's card charge items (the
@@ -1101,7 +1118,7 @@ class Event < ApplicationRecord
     charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
 
     rows.map do |network_id, count, charge_id|
-      { id: network_id, name: names[network_id].presence || stripe_merchant_name(charges[charge_id]) || network_id, count: }
+      { id: network_id, name: names[network_id].presence || charges[charge_id]&.stripe_merchant_name || network_id, count: }
     end
   end
 
@@ -1112,7 +1129,7 @@ class Event < ApplicationRecord
     return name if name.present?
 
     charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
-    stripe_merchant_name(CardCharge.find(charge_id)) if charge_id
+    CardCharge.find(charge_id).stripe_merchant_name if charge_id
   end
 
   def point_of_contact_history
@@ -1233,10 +1250,6 @@ class Event < ApplicationRecord
     return if plan&.default_values.blank?
 
     update!(plan.default_values)
-  end
-
-  def stripe_merchant_name(charge)
-    charge&.merchant_data&.dig("name")&.strip.presence&.titleize
   end
 
   def parent_id_is_acyclical

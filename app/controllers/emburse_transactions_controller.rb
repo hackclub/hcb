@@ -8,7 +8,7 @@ class EmburseTransactionsController < ApplicationController
   skip_before_action :signed_in_user
 
   def index
-    authorize EmburseTransaction
+    authorize! EmburseTransaction
     @all_et = EmburseTransaction.undeclined.order(created_at: :desc).page params[:page]
     @emburse_transactions = @all_et.where(event_id: nil) + @all_et.where.not(event_id: nil)
   end
@@ -43,7 +43,7 @@ class EmburseTransactionsController < ApplicationController
 
   def show
     @emburse_transaction = EmburseTransaction.includes(:event, emburse_card: :user).find(params[:id])
-    authorize @emburse_transaction
+    authorize! @emburse_transaction
 
     @commentable = @emburse_transaction
     @comments = @commentable.comments.includes(:user)
@@ -61,7 +61,7 @@ class EmburseTransactionsController < ApplicationController
 
   def set_emburse_transaction
     @emburse_transaction = EmburseTransaction.find(params[:id])
-    authorize @emburse_transaction
+    authorize! @emburse_transaction
   end
 
 end

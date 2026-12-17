@@ -55,7 +55,7 @@
           <%= render partial: "events/scoped_tags/scoped_tag", collection: event.valid_scoped_tags, locals: { subevent: event } %>
         </span>
 
-        <% if policy(event).toggle_scoped_tag? %>
+        <% if allowed_to?(:toggle_scoped_tag?, event) %>
           <div data-controller="menu" class="inline">
             <button class="badge m-0 menu__toggle menu__toggle--arrowless border-none bg-muted" data-menu-target="toggle" data-action="menu#toggle">+ Add tag</button>
             <div class="menu__content menu__content--2 menu__content--compact menu__content--left text-sm" data-menu-target="content">

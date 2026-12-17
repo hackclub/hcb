@@ -2,28 +2,21 @@
 <%# herb:slots client %>
 <%# herb:state (selected_teen_led: initial_teen_led) %>
 
-<fieldset class="border-0 p-0 m-0">
-  <legend class="app-begin__field-label">
-    Who is applying? <span class="text-primary">*</span>
-  </legend>
-
-  <div class="field field--options max-w-none mb-0 relative">
-    <%= form.radio_button :teen_led, "false", { checked: initial_teen_led == "false", required: true, class: "absolute !block opacity-0", data: { herb_set: "selected_teen_led=$value" } } %>
-    <%= form.label :teen_led, value: "false" do %>
-      <strong>Over 18</strong>
-      <small>Adult-led, college, or youth-serving</small>
-    <% end %>
-    <%= form.radio_button :teen_led, "true", { checked: initial_teen_led == "true", required: true, class: "absolute !block opacity-0", data: { herb_set: "selected_teen_led=$value" } } %>
-    <%= form.label :teen_led, value: "true" do %>
-      <strong>18 or under</strong>
-      <small>Teen-led project</small>
+<fieldset class="border-0 p-0 m-0 min-w-0">
+  <legend class="font-bold text-base mb-2 p-0">How old are you?</legend>
+  <div class="field--options relative !max-w-none">
+    <% { "false" => "Over 18", "true" => "18 or under" }.each do |value, label| %>
+      <%= form.radio_button :teen_led, value, checked: initial_teen_led == value, required: true, class: "sr-only !block", data: { herb_set: "selected_teen_led=$value" } %>
+      <%= form.label :teen_led, label, value:, class: "font-bold cursor-pointer !text-black dark:!text-snow" %>
     <% end %>
   </div>
 </fieldset>
 
-<p class="app-begin__hint" hidden="<%= selected_teen_led != "false" %>">
-  Your organization operates as a Model A project of <strong>The Hack Foundation</strong> (EIN 81-2908499, d.b.a. Hack Club) with <span class="whitespace-nowrap">501(c)(3)</span> status, cards, payroll, and a live ledger. Most teams onboard in 2–5 business days (48–72 hours when a grant is ready to wire).
-</p>
-<p class="app-begin__hint" hidden="<%= selected_teen_led != "true" %>">
-  Teen-led clubs, hackathons, robotics teams, and student nonprofits qualify with no minimum budget. Get full <span class="whitespace-nowrap">501(c)(3)</span> status, cards, and a live financial stack at a flat 7% fee, $0 upfront.
-</p>
+<div class="order-last" aria-live="polite">
+  <p class="app-begin__hint mt-3 mb-0 text-sm text-pretty" hidden="<%= selected_teen_led != "false" %>">
+    Most teams get set up in 2–5 business days. You’ll tell us about your project, team, and budget.
+  </p>
+  <p class="app-begin__hint mt-3 mb-0 text-sm text-pretty" hidden="<%= selected_teen_led != "true" %>">
+    Teen-led projects have no minimum budget or upfront cost. HCB charges a flat 7% fee.
+  </p>
+</div>

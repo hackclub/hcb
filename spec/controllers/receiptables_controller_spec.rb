@@ -299,6 +299,9 @@ RSpec.describe ReceiptablesController do
       ApplicationRecord.descendants
                        .filter { _1.include?(Receiptable) }
                        .each do |klass|
+        # The v3 API's read-only HcbCode subclass, which inherits Receiptable.
+        next if klass == Api::Models::CardCharge
+
         expect(ReceiptablesController::RECEIPTABLE_TYPE_MAP).to have_key(klass.to_s)
       end
     end
