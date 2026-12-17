@@ -128,8 +128,6 @@ RSpec.describe AdminController do
       end
 
       it "says the transaction was unmapped when no organization is picked" do
-        # As in production, where `safely` swallows the blank ledger lookup.
-        allow(Safely).to receive(:raise_envs).and_return([])
         request.headers["Referer"] = ledger_with_popover
 
         post :set_event, params: { id: canonical_transaction.id, event_id: "" }
@@ -152,6 +150,17 @@ RSpec.describe AdminController do
 
         expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
       end
+    end
+
+    it "removes the ledger mapping when no organization is picked" do
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      ledger_item = canonical_transaction.reload.ledger_item
+      expect(ledger_item.reload.primary_ledger.event).to eq(event)
+
+      post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+
+      expect(canonical_transaction.reload.event).to be_nil
+      expect(ledger_item.reload.primary_mapping).to be_nil
     end
 
     it "goes to the process page without the admin redesign" do
