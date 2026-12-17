@@ -1,7 +1,12 @@
 # frozen_string_literal: true
 
 class HcbCodePolicy < ApplicationPolicy
-  def show? = staff?(:read) || present_in_events? || (record.stripe_cardholder.present? && record.stripe_cardholder.user == user)
+  def show?
+    return false if user.nil? # don't run checks if the user isn't signed in
+
+    staff?(:read) || present_in_events? || (record.stripe_cardholder.present? && record.stripe_cardholder.user == user)
+  end
+
   def update? = gte_member_in_events?
   def comment? = gte_member_in_events?
   def attach_receipt? = staff?(:write) || gte_member_in_events? || user_made_purchase?

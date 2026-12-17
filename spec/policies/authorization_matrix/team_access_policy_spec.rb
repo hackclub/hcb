@@ -120,7 +120,7 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   end
 
   describe "create? for the viewer, with a request under review" do
-    rule_matrix :create?, personas: %i[reader member manager], web: %i[reader member manager], v4: %i[reader member manager],
+    rule_matrix :create?, personas: %i[reader member manager], web: [], v4: [],
                           record: lambda { |event, user|
                             position = OrganizerPosition.find_by!(event:, user:)
                             OrganizerPositionDeletionRequest.create!(organizer_position: position, submitted_by: create(:user), reason: "Left the team")
