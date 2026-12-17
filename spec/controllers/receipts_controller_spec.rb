@@ -261,6 +261,64 @@ RSpec.describe ReceiptsController do
       expect(stream.inner_html).to include("Uploaded!")
     end
 
+    describe "from the receipts inbox" do
+      def upload(**params)
+        post(:create, params: {
+               receiptable_type: "Ledger::Item",
+               receiptable_id: ledger_item.id,
+               upload_method: "receipts_page",
+               file: [fixture_file_upload("receipt.png", "image/png")],
+               **params
+             }, format: :turbo_stream)
+
+        Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[action='refresh']")
+      end
+
+      before { request.headers["Referer"] = my_inbox_url(page: 2) }
+
+      it "refreshes the page so the row and its counts drop off, with a flash" do
+        refresh = upload
+
+        expect(refresh).to be_present
+        # Turbo ignores a refresh tagged with the id of a request it just made
+        expect(refresh["request-id"]).to be_nil
+        expect(flash[:success]).to eq("Receipt added!")
+      end
+
+      it "#link from the row's Select modal refreshes the page too" do
+        receipt = ::ReceiptService::Create.new(
+          receiptable: nil,
+          uploader: User.last,
+          attachments: [fixture_file_upload("receipt.png", "image/png")],
+          upload_method: :receipts_page
+        ).run!.first
+
+        post(:link, params: { receipt_id: receipt.id, receiptable_type: "Ledger::Item", receiptable_id: ledger_item.id }, format: :turbo_stream)
+
+        expect(Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[action='refresh']")).to be_present
+      end
+
+      it "doesn't refresh under a transaction popover opened over the inbox, which would close it" do
+        expect(upload(upload_method: "transaction_popover", popover: "HcbCode:#{hcb_code.hashid}")).to be_nil
+        expect(flash[:success]).to be_nil
+      end
+
+      it "doesn't refresh other pages, which keep the row" do
+        request.headers["Referer"] = hcb_code_url(hcb_code)
+
+        expect(upload).to be_nil
+        expect(flash[:success]).to be_nil
+      end
+
+      it "doesn't refresh or flash for someone who can't upload to the transaction" do
+        create_session(create(:user), verified: true)
+
+        expect(upload).to be_nil
+        expect(ledger_item.receipts).to be_empty
+        expect(flash[:success]).to be_nil
+      end
+    end
+
     # A transaction's page lists the earlier charges of its subscription, and a
     # receipt can be dropped on any of those rows.
     describe "#create from an HCB code page" do

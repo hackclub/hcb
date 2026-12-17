@@ -1,5 +1,6 @@
 <% title "My receipts" %>
 <% page_md %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <%= render "users/nav", selected: :receipts %>
 
 <h1 class="heading border-0 mb-0">

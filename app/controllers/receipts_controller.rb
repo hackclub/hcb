@@ -418,6 +418,13 @@ class ReceiptsController < ApplicationController
           locals: { item: ledger_item.reload, updated: true }
         )
       )
+
+      # The inbox only lists charges missing a receipt, so reload it rather than
+      # leave the row (and the counts above it) looking like nothing happened
+      if !@frame && on_inbox_page?
+        flash[:success] = "Receipt added!" if ledger_item.receipt_count.positive?
+        streams.append(turbo_stream.refresh(request_id: nil))
+      end
     end
 
     # The ledger item show page lists the item's own receipts (see
@@ -492,6 +499,11 @@ class ReceiptsController < ApplicationController
   def on_ledger_item_page?
     route = Rails.application.routes.recognize_path(request.referrer)
     return route[:controller].classify == "Ledger::Item"
+  end
+
+  def on_inbox_page?
+    route = Rails.application.routes.recognize_path(request.referrer)
+    route[:controller] == "my" && route[:action] == "inbox"
   end
 
   def set_transaction_display_data
