@@ -501,7 +501,7 @@ module Reimbursement
           ::ReceiptService::Create.new(
             receiptable: ledger_item,
             uploader: as,
-            attachments: [receipt.file.blob],
+            attachments: [receipt],
             upload_method: :duplicate
           ).run!
         end

@@ -24,6 +24,9 @@ class ReceiptPolicy < ApplicationPolicy
     false
   end
 
+  # undoing an automatic rotation
+  alias_rule :restore_original?, to: :destroy?
+
   def link? = record.receiptable.nil? && record.user == user
   def reverse? = record.user == user && unlocked?
 

@@ -84,6 +84,10 @@ class Receipt < ApplicationRecord
     end
   end
 
+  # The file exactly as it was uploaded. Only present when we auto-rotated
+  # `file`, so the original is never lost and the rotation can be undone.
+  has_one_attached :original_file
+
   validates :file, attached: true, content_type: /(\Aimage\/.*\z|application\/pdf|text\/csv)/
   validate :csv_uploaded_by_auditor, on: :create
   MAX_FILE_SIZE = 50.megabytes
@@ -128,18 +132,24 @@ class Receipt < ApplicationRecord
 
   SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS = %w[quick_expense email_receipt_bin].freeze
 
+  # Above the rotation below, so a card unlock doesn't wait on it.
+  after_commit(on: [:create, :update]) { CardLocking::ReceiptResolution.on_receipt_upsert(self) }
+  after_commit(on: :destroy) { CardLocking::ReceiptResolution.on_receipt_destroy(self) }
+
   after_create_commit do
-    # Queue async job to suggest pairings for the newly uploaded receipt. It
-    # extracts the receipt's text itself, so extraction isn't queued separately
-    # (see https://github.com/hackclub/hcb/issues/7123).
-    unless Receipt::SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS.include?(upload_method.to_s) || lost_receipt_statement?
-      # certain interfaces run suggestions synchronously
+    if Receipt::SYNCHRONOUS_SUGGESTION_UPLOAD_METHODS.include?(upload_method.to_s)
+      # These interfaces run suggestions right after creating the receipt, so
+      # rotation has to happen here to come first. It runs on a separate
+      # instance: saving this one inside its own commit callback would stop
+      # the remaining create callbacks from firing.
+      reload if Receipt.find(id).auto_rotate
+    elsif !lost_receipt_statement?
+      # Rotates the receipt, then extracts its text and suggests pairings.
+      # Not done here because uploads would wait on it, several files at a time.
+      # see https://github.com/hackclub/hcb/issues/7123
       Receipt::SuggestPairingsJob.perform_later(self)
     end
   end
-
-  after_commit(on: [:create, :update]) { CardLocking::ReceiptResolution.on_receipt_upsert(self) }
-  after_commit(on: :destroy) { CardLocking::ReceiptResolution.on_receipt_destroy(self) }
 
   validate :has_owner
 
@@ -246,6 +256,66 @@ class Receipt < ApplicationRecord
     end
   end
 
+  # People often photograph receipts sideways or upside down. If we're sure
+  # that happened, replace `file` with an upright copy and keep the upload
+  # as `original_file`. Only ever runs once per receipt. Returns true if it
+  # rotated the file.
+  def auto_rotate!
+    # Only raster images ActiveStorage can process. Copies of receipts were
+    # already checked when first uploaded.
+    return false unless file.variable? && !original_file.attached? && !duplicate?
+
+    file.blob.open do |upload|
+      degrees = ::ReceiptService::DetectRotation.new(path: upload.path).run
+      next false if degrees.nil?
+
+      # PNGs and JPEGs keep their format; anything else (HEIC, WebP, GIF, ...) is written
+      # out as a JPEG since ImageMagick can't encode them all. The format is
+      # always given: a file with no extension (SMS) would otherwise become a JPEG.
+      keep_format = file.content_type.in?(%w[image/png image/jpeg])
+      format = file.content_type == "image/png" ? "png" : "jpg"
+      # before touching the record, so a failure here changes nothing
+      rotated = ImageProcessing::MiniMagick.source(upload.path).rotate(degrees).convert(format).call
+
+      # One save, so we never end up with the original kept but the file not
+      # rotated. The lock reloads, and raises if the receipt has been deleted.
+      # Having the blob on original_file is what stops ActiveStorage from
+      # purging it when `file` is replaced.
+      # (Not `with_lock`: this model aliases `transaction` to the receiptable.)
+      Receipt.transaction do
+        lock!
+        self.original_file = file.blob
+        self.file = {
+          io: rotated,
+          filename: keep_format ? file.filename.to_s : "#{file.filename.base}.jpg",
+          content_type: keep_format ? file.content_type : "image/jpeg"
+        }
+        save!
+      end
+
+      true
+    end
+  end
+
+  # Never lets a rotation problem fail an upload.
+  def auto_rotate
+    auto_rotate!
+  rescue MiniMagick::Error, ImageProcessing::Error, ActiveRecord::RecordNotFound
+    false # an image our tools can't read, or a receipt deleted meanwhile; leave it be
+  rescue => e
+    Rails.error.report(e, context: { receipt_id: id })
+    false
+  end
+
+  def auto_rotated?
+    original_file.attached? && original_file.blob_id != file.blob_id # equal again after an undo
+  end
+
+  # Undoes auto_rotate!. original_file stays attached so we don't rotate it again.
+  def restore_original_file!
+    update!(file: original_file.blob) if original_file.attached?
+  end
+
   def extracted_incorrect_amount_cents?
     if receiptable.respond_to?(:amount_cents) && extracted_total_amount_cents
       return extracted_total_amount_cents.abs != receiptable.amount_cents.abs
@@ -267,7 +337,7 @@ class Receipt < ApplicationRecord
       ::ReceiptService::Create.new(
         receiptable: new_receiptable,
         uploader: receipt.user,
-        attachments: [receipt.file.blob],
+        attachments: [receipt],
         upload_method: :duplicate,
       ).run!
     end
