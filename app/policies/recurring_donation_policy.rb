@@ -9,8 +9,6 @@ class RecurringDonationPolicy < ApplicationPolicy
   def update? = !record.canceled?
   alias_rule :cancel?, to: :update?
 
-  def restart?
-    user&.admin? && record.canceled?
-  end
+  def restart? = staff?(:write) && record.canceled?
 
 end
