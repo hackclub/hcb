@@ -294,17 +294,17 @@ class CardGrantsController < ApplicationController
 
   def accept_as_reimbursement
     if @card_grant.reimbursement_report.present? && (@card_grant.user == current_user || current_user.admin?)
-      authorize @card_grant.reimbursement_report, :show?
+      authorize! @card_grant.reimbursement_report, to: :show?
       return redirect_to @card_grant.reimbursement_report, flash: { success: "Opened a reimbursement report for your grant." }
     end
 
-    authorize @card_grant
+    authorize! @card_grant
 
     report = @card_grant.with_lock do
       next @card_grant.reimbursement_report if @card_grant.reimbursement_report
 
       # Re-authorize on the locked, reloaded record so a concurrent activation can't be converted.
-      authorize @card_grant
+      authorize! @card_grant
       @card_grant.convert_to_reimbursement_report!(accepted_by: current_user)
     end
 
