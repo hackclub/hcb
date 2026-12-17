@@ -2,7 +2,7 @@
 <% page_md %>
 <%= render "users/nav", selected: :settings_tax %>
 
-<% show_tin = policy(@legal_entity).show_masked_tin? %>
+<% show_tin = allowed_to?(:show_masked_tin?, @legal_entity) %>
 <% for_name = @legal_entity.person? ? "" : " for #{@legal_entity.display_name}" %>
 <% next_req = @legal_entity.pending_payable_requirements(requires_tax_form: @legal_entity.tax_form_required?).first %>
 <% mismatched = @legal_entity.mismatched_tax_form || @legal_entity.entity_type_mismatched_tax_form if @legal_entity.completed_tax_form? %>
@@ -16,7 +16,7 @@
       if your payments exceed IRS reporting thresholds.
     </p>
 
-    <% if @completed_tax_form.present? && @legal_entity.effective_electronic_consent.nil? && policy(@completed_tax_form).update_electronic_consent? %>
+    <% if @completed_tax_form.present? && @legal_entity.effective_electronic_consent.nil? && allowed_to?(:update_electronic_consent?, @completed_tax_form) %>
       <%= render "application/callout", type: "info", title: "Choose how to receive your tax forms", class: "mt-0" do %>
         <p class="mt0">
           You haven't told us whether you'd like to receive tax forms<%= for_name %> electronically or by mail.

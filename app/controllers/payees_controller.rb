@@ -10,7 +10,7 @@ class PayeesController < ApplicationController
   class InvalidManualPayeeEntityType < StandardError; end
 
   def index
-    authorize @event, policy_class: PayeePolicy
+    authorize! @event, with: PayeePolicy
     all = @event.payees.not_archived.includes(:payments, legal_entity: [:managing_event, :tax_legal_entity])
     payees = params[:q].present? ? all.search(params[:q]) : all
     @payees = payees.order(created_at: :desc).page(params[:page]).per(5)
@@ -26,7 +26,7 @@ class PayeesController < ApplicationController
     end
 
     payee = @event.payees.build(display_name: params[:name], email: params[:email])
-    authorize payee
+    authorize! payee
 
     ActiveRecord::Base.transaction do
       if manual
@@ -48,7 +48,7 @@ class PayeesController < ApplicationController
 
   def update
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
-    authorize payee
+    authorize! payee
 
     # Locked so the email can't change while the recipient is linking.
     if payee.with_lock { payee.update(payee_params) }
@@ -75,7 +75,7 @@ class PayeesController < ApplicationController
 
   def archive
     payee = @event.payees.not_archived.find_by_hashid!(params[:id])
-    authorize payee
+    authorize! payee
 
     payee.archive!
 
@@ -84,7 +84,7 @@ class PayeesController < ApplicationController
   end
 
   def check_email
-    authorize @event, :create_payment?
+    authorize! @event, to: :create_payment?
 
     email = Payee.normalize_value_for(:email, params[:email])
     destination = params[:destination].presence || "payments"
@@ -104,7 +104,7 @@ class PayeesController < ApplicationController
   end
 
   def choose_legal_entity
-    authorize @payee
+    authorize! @payee
 
     if @payee.legal_entity&.can_link_tax_legal_entity? && !@payee.legal_entity.tin_banned?
       @legal_entities = LegalEntity.active_owned_by(User.find_by(email: @payee.email))
@@ -137,10 +137,10 @@ class PayeesController < ApplicationController
   end
 
   def set_legal_entity
-    authorize @payee
+    authorize! @payee
 
     le = LegalEntity.find_by_hashid!(params[:legal_entity_id])
-    authorize le
+    authorize! le
 
     if le.tin_banned?
       flash[:error] = "This legal entity is banned."

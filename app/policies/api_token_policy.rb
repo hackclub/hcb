@@ -1,3 +1,8 @@
 # frozen_string_literal: true
 
-ApiTokenPolicy = Authz::PunditFacade.for(Authz::ApiTokenPolicy)
+class ApiTokenPolicy < ApplicationPolicy
+  secret :token, :refresh_token
+
+  def make_eternal? = staff?(:write)
+
+end

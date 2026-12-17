@@ -2,10 +2,10 @@
 
 require "rails_helper"
 
-RSpec.describe Authz::ApplicationPolicy do
+RSpec.describe ApplicationPolicy do
   def policy_class(&block)
     Class.new(described_class) do
-      def self.name = "Authz::TestPolicy"
+      def self.name = "TestPolicy"
       class_eval(&block) if block
     end
   end
@@ -28,7 +28,7 @@ RSpec.describe Authz::ApplicationPolicy do
       expect(policy.apply(:index?)).to be(true)
     end
 
-    it "answers new? with create? and edit? with update?, like Pundit's base" do
+    it "answers new? with create? and edit? with update?" do
       policy = policy_class do
         def create? = true
         def update? = false
@@ -54,7 +54,7 @@ RSpec.describe Authz::ApplicationPolicy do
 
       expect(policy.apply(:show?)).to be(false)
       expect(policy.apply(:outer?)).to be(false)
-      expect(policy.apply_r(:outer?).reasons.details).to include("authz/test": [:show?])
+      expect(policy.apply_r(:outer?).reasons.details).to include(test: [:show?])
     end
 
     it "uses new? and edit? when the policy defines them" do
@@ -81,34 +81,30 @@ RSpec.describe Authz::ApplicationPolicy do
       expect(klass.new(nil, user: nil).apply_scope(Event.all, type: :active_record_relation).to_sql).to include('"events"."id" = 0')
     end
 
-    it "looks up policies for other records in Authz only" do
+    it "looks up policies for other records" do
       asks_about_event = policy_class { def show? = allowed_to?(:show?, record.event) }
       policy = asks_about_event.new(build(:organizer_position), user: nil)
 
-      # Never the Pundit EventPolicy
-      hide_const("Authz::EventPolicy")
+      hide_const("EventPolicy")
       expect { policy.apply(:show?) }.to raise_error(ActionPolicy::NotFound)
 
-      stub_const("Authz::EventPolicy", Class.new(described_class) { def show? = true })
+      stub_const("EventPolicy", Class.new(described_class) { def show? = true })
       expect(policy.apply(:show?)).to be(true)
     end
   end
 
   describe "looking up other policies" do
-    it "never falls back to the Pundit policy of a namespaced model" do
-      # A namespaced model with only a Pundit policy.
-      stub_const("AuthzLookup::Widget", Class.new(ApplicationRecord) { self.table_name = "users" })
-      stub_const("AuthzLookup::WidgetPolicy", Class.new(::ApplicationPolicy))
-      policy = policy_class.new(nil, user: nil)
+    it "uses top-level policies, not ones in its own namespace" do
+      stub_const("Narrow::OuterPolicy", policy_class { def show? = allowed_to?(:show?, Event.new) })
+      stub_const("Narrow::EventPolicy", Class.new(described_class) { def show? = false })
+      stub_const("EventPolicy", Class.new(described_class) { def show? = true })
 
-      [AuthzLookup::Widget.new, AuthzLookup::Widget, AuthzLookup::Widget.all, :"authz_lookup/widget"].each do |target|
-        expect { policy.policy_for(record: target) }.to raise_error(ActionPolicy::NotFound)
-      end
+      expect(Narrow::OuterPolicy.new(nil, user: nil).apply(:show?)).to be(true)
     end
 
     it "hands the user and the token on to the other policy" do
       asks_about_event = policy_class { def show? = allowed_to?(:update?, record.event) }
-      stub_const("Authz::EventPolicy", Class.new(described_class) { def update? = staff?(:write) })
+      stub_const("EventPolicy", Class.new(described_class) { def update? = staff?(:write) })
       admin = create(:user, :make_admin)
       position = build(:organizer_position)
       api = ->(scopes) { Authz::ApiAccess.new(token: create(:api_token, user: admin, scopes:), resource: nil) }
@@ -182,9 +178,9 @@ RSpec.describe Authz::ApplicationPolicy do
     end
 
     # FOR NOW, for model methods that check staff themselves.
-    it "hands model methods the user as Pundit saw it" do
+    it "hands model methods the user with the token's admin scopes" do
       auditor = create(:user, :make_auditor)
-      asks = policy_class { def show? = pundit_user.auditor? }
+      asks = policy_class { def show? = scoped_user.auditor? }
 
       expect(asks.new(event, user: auditor).apply(:show?)).to be(true)
       expect(asks.new(event, user: auditor, api: api("read")).apply(:show?)).to be(false)
@@ -274,15 +270,61 @@ RSpec.describe Authz::ApplicationPolicy do
     end
   end
 
-  describe "#pundit_user" do
+  describe "field declarations" do
+    let(:declaring) do
+      policy_class do
+        public_field :memo
+        sensitive :account_number, with: :view_numbers?
+        secret :token
+
+        def view_numbers? = user.present?
+      end
+    end
+
+    it "shows public fields to anyone and secrets to no one" do
+      policy = declaring.new(nil, user: create(:user, :make_admin))
+
+      expect(policy.field_visible?(:memo)).to be(true)
+      expect(policy.field_visible?(:token)).to be(false)
+    end
+
+    it "asks a sensitive field's rule" do
+      expect(declaring.new(nil, user: create(:user)).field_visible?(:account_number)).to be(true)
+      expect(declaring.new(nil, user: nil).field_visible?(:account_number)).to be(false)
+    end
+
+    it "raises for a field the policy doesn't declare" do
+      expect { declaring.new(nil, user: nil).field_visible?(:email) }.to raise_error(ArgumentError, /doesn't declare email/)
+    end
+
+    it "needs a sensitive field's rule to be a rule" do
+      expect { policy_class { sensitive :memo, with: :public } }.to raise_error(ArgumentError, /must name a rule/)
+      expect { policy_class { sensitive :memo, with: "view?" } }.to raise_error(ArgumentError, /must name a rule/)
+    end
+
+    it "keeps a subclass's declarations off its parent" do
+      child = Class.new(declaring) { secret :memo }
+
+      expect(child.field_rules[:memo]).to eq(:secret)
+      expect(declaring.field_rules[:memo]).to eq(:public)
+      expect(described_class.field_rules).to be_empty
+    end
+
+    it "finds the model from the policy's name" do
+      expect(AchTransferPolicy.record_class).to eq(AchTransfer)
+      expect(User::EmailUpdatePolicy.record_class).to eq(User::EmailUpdate)
+    end
+  end
+
+  describe "#scoped_user" do
     let(:event) { create(:event) }
-    let(:asks) { policy_class { def show? = pundit_user.auditor? } }
+    let(:asks) { policy_class { def show? = scoped_user.auditor? } }
 
     def api(user, scopes, resource: nil) = Authz::ApiAccess.new(token: create(:api_token, user:, scopes:), resource:)
 
     it "isn't a rule, and callers can't reach it" do
-      expect(described_class.private_method_defined?(:pundit_user)).to be(true)
-      expect(Authz::PunditFacade.rules(asks)).to eq([:show?])
+      expect(described_class.private_method_defined?(:scoped_user)).to be(true)
+      expect(AuthorizationMatrix.rules(asks)).to eq([:show?])
     end
 
     it "answers staff checks as ApiAdminContext does for every persona and v4 scope" do
@@ -293,8 +335,8 @@ RSpec.describe Authz::ApplicationPolicy do
         nobody: create(:user),
       }
       both = policy_class do
-        def show? = pundit_user.auditor?
-        def update? = pundit_user.admin?
+        def show? = scoped_user.auditor?
+        def update? = scoped_user.admin?
       end
 
       users.each do |name, user|
@@ -319,7 +361,7 @@ RSpec.describe Authz::ApplicationPolicy do
     end
 
     it "is nil for a signed-out caller, in v4 too" do
-      signed_out = policy_class { def show? = pundit_user.nil? }
+      signed_out = policy_class { def show? = scoped_user.nil? }
 
       expect(signed_out.new(event, user: nil).apply(:show?)).to be(true)
       expect(signed_out.new(event, user: nil, api: Authz::ApiAccess.new(token: nil, resource: nil)).apply(:show?)).to be(true)

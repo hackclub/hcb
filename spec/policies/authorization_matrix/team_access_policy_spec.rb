@@ -22,21 +22,21 @@ RSpec.describe OrganizerPositionPolicy, type: :policy do
     it "allows the org's signee" do
       signee = create(:organizer_position, event:, role: :manager, is_signee: true).user
 
-      expect(described_class.new(signee, position).destroy?).to be(true)
+      expect(described_class.new(position, user: signee).apply(:destroy?)).to be(true)
     end
 
     it "denies a signee of the parent org, and of another org" do
       parent_signee = create(:organizer_position, event: event.parent, role: :manager, is_signee: true).user
       other_signee = create(:organizer_position, event: create(:event), role: :manager, is_signee: true).user
 
-      expect(described_class.new(parent_signee, position).destroy?).to be(false)
-      expect(described_class.new(other_signee, position).destroy?).to be(false)
+      expect(described_class.new(position, user: parent_signee).apply(:destroy?)).to be(false)
+      expect(described_class.new(position, user: other_signee).apply(:destroy?)).to be(false)
     end
 
     it "denies a signee who was removed from the org" do
       removed = create(:organizer_position, event:, role: :manager, is_signee: true).tap(&:destroy).user
 
-      expect(described_class.new(removed, position).destroy?).to be(false)
+      expect(described_class.new(position, user: removed).apply(:destroy?)).to be(false)
     end
   end
 
@@ -137,7 +137,7 @@ RSpec.describe OrganizerPositionDeletionRequestPolicy, type: :policy do
   it "create? denies someone already removed from the org asking for their own removal" do
     removed = create(:organizer_position, event: create(:event), role: :member).tap(&:destroy)
 
-    expect(described_class.new(removed.user, OrganizerPositionDeletionRequest.new(organizer_position: removed)).create?).to be(false)
+    expect(described_class.new(OrganizerPositionDeletionRequest.new(organizer_position: removed), user: removed.user).apply(:create?)).to be(false)
   end
 
   describe "reading requests" do

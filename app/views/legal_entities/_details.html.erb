@@ -1,6 +1,6 @@
 <%# locals: (legal_entity:) %>
 
-<% show_tin = policy(legal_entity).show_masked_tin? %>
+<% show_tin = allowed_to?(:show_masked_tin?, legal_entity) %>
 <% tax_le = legal_entity.tax_entity %>
 <% tax_form_required = legal_entity.tax_form_required? %>
 <% payable = legal_entity.payable?(requires_tax_form: tax_form_required) %>
