@@ -1,41 +1,13 @@
 # frozen_string_literal: true
 
-class OrganizerPositionInvite
-  class LinkPolicy < ApplicationPolicy
-    def index?
-      admin_or_manager?
-    end
+class OrganizerPositionInvite::LinkPolicy < ApplicationPolicy
+  def index? = admin_or_manager?
+  def show? = true
+  def create? = admin_or_manager?
+  def deactivate? = admin_or_manager?
 
-    def show?
-      true
-    end
+  private
 
-    def new?
-      admin_or_manager?
-    end
-
-    def create?
-      admin_or_manager?
-    end
-
-    def deactivate?
-      admin_or_manager?
-    end
-
-    private
-
-    def admin?
-      user&.admin?
-    end
-
-    def manager?
-      OrganizerPosition.role_at_least?(user, record.event, :manager)
-    end
-
-    def admin_or_manager?
-      admin? || manager?
-    end
-
-  end
+  def admin_or_manager? = staff?(:write) || manager?
 
 end
