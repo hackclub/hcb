@@ -522,4 +522,38 @@ RSpec.describe Reimbursement::Report, type: :model do
       expect(report.team_review_required?).to be(false)
     end
   end
+
+  describe ".amount_cents_by_id" do
+    def add_expense(report, cents, state, type: "Reimbursement::Expense")
+      create(:reimbursement_expense, report:).update_columns(amount_cents: cents, aasm_state: state, type:)
+    end
+
+    it "matches #amount_cents for every report" do
+      event = create(:event)
+
+      %w[draft submitted reimbursement_requested reimbursement_approved reimbursed rejected reversed].each do |state|
+        [nil, 1_000, 100_000].each do |maximum_amount_cents|
+          report = create(:reimbursement_report, event:)
+          report.update_columns(aasm_state: state, maximum_amount_cents:)
+          add_expense(report, 3_000, "approved")
+          add_expense(report, 2_000, "approved")
+          add_expense(report, 700, "pending")
+          add_expense(report, 500, "approved", type: Reimbursement::Expense::Fee.name)
+          add_expense(report, 900, "approved", type: nil)
+        end
+
+        create(:reimbursement_report, event:).update_columns(aasm_state: state)
+
+        non_usd = create(:reimbursement_report, event:)
+        non_usd.update_columns(aasm_state: state, currency: "EUR", maximum_amount_cents: 1_000)
+        add_expense(non_usd, 4_000, "approved")
+        add_expense(non_usd, 600, "pending")
+      end
+
+      reports = Reimbursement::Report.where(event:)
+
+      expect(reports.count).to eq(7 * 5)
+      expect(described_class.amount_cents_by_id(reports)).to eq(reports.to_h { [_1.id, _1.amount_cents] })
+    end
+  end
 end

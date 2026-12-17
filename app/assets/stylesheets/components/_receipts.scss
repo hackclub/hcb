@@ -30,9 +30,9 @@
   }
 }
 
-// Behind the :receipt_zigzag_edge_2026_12_11 flag: the card ends in a zigzag
-// edge, like paper torn off a till, with the same paper, hairline edge and
-// soft shadow as the flat card. The edge is drawn with drop-shadows so it
+// Behind the :receipt_zigzag_edge_2026_12_11 flag: a receipt card ends in a
+// zigzag edge, like paper torn off a till, with the same paper, hairline edge
+// and soft shadow as the flat card. The edge is drawn with drop-shadows so it
 // follows the teeth; a focus or drop ring (--surface-ring) does the same.
 // Leave var(--tooth) of space below.
 @mixin zigzag-edge {
@@ -68,31 +68,14 @@
     height: calc(var(--tooth) + 1px);
     background-color: var(--paper);
     // Each tile is one tooth pointing down from its centre, with its tip and
-    // the notches either side rounded off, so the paper ends in a soft zigzag
+    // the notches either side rounded off, so the paper ends in a soft zigzag.
+    // `round` stretches the teeth a touch so a whole number fits the card,
+    // whatever its width: no sliver of a tooth at either corner.
     $teeth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 8' preserveAspectRatio='none'%3E%3Cpath d='M0 0H16V1Q15 1 14.3 1.9L9.2 7Q8 8.2 6.8 7L1.7 1.9Q1 1 0 1Z'/%3E%3C/svg%3E")
-      50% 0 / calc(2 * var(--tooth)) 100% repeat-x;
+      0 0 / calc(2 * var(--tooth)) 100% round no-repeat;
     -webkit-mask: $teeth;
     mask: $teeth;
     pointer-events: none;
-  }
-}
-
-// Back to the flat card, for a zigzag add-a-receipt card that spans the row
-@mixin flat-edge {
-  --tooth: 0px;
-
-  border-radius: var(--radius-lg);
-  margin-bottom: 0;
-  box-shadow: var(--shadow-sm);
-  filter: none;
-  overflow: hidden;
-
-  &::before {
-    display: block;
-  }
-
-  &::after {
-    display: none;
   }
 }
 
@@ -176,17 +159,22 @@
   border-top: none;
 }
 
-// Name on the left, file size on the right; long names wrap rather than trail off
+// Name on the left, file size on the right. In a card too narrow for both
+// (a reimbursement expense's), the size drops to its own line, so the name
+// keeps the full width.
 .receipt__heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0 0.75rem;
 }
 
 // One line. The middle-truncate controller shortens long names in the
 // middle; the CSS ellipsis is only the fallback before it runs.
 .receipt__name {
+  // The basis is the least room a name needs before the size wraps below it
+  flex: 1 1 7rem;
   min-width: 0;
   font-weight: 600;
   line-height: 1.35;
@@ -378,25 +366,9 @@
   overflow: hidden;
 }
 
-.receipt-ticket--zigzag {
-  @include zigzag-edge;
-  // Let the teeth hang below
-  overflow: visible;
-
-  // The sheet no longer clips its halves, so round the top one itself
-  .receipt-ticket__main {
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  }
-}
-
 // Inside attach_receipt's banner card, the card is the edge
 .receipt-ticket--in-card {
   box-shadow: none;
-
-  &.receipt-ticket--zigzag {
-    @include flat-edge;
-    box-shadow: none;
-  }
 
   &:not(.dropzone *)::before {
     display: none;
@@ -610,6 +582,25 @@ input:focus-visible + .receipt-ticket__main {
   }
 }
 
+// The narrowest tiles (a reimbursement expense's): less padding, and no icon,
+// so "Receipt Bin" still fits
+@container (max-width: 12rem) {
+  .receipt-ticket__main,
+  .receipt-ticket__stub {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .receipt-ticket__bin.btn {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+
+    svg {
+      display: none;
+    }
+  }
+}
+
 .receipt-ticket__links {
   display: flex;
   flex-wrap: wrap;
@@ -622,7 +613,8 @@ input:focus-visible + .receipt-ticket__main {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.8125rem;
-  white-space: nowrap;
+  // Wraps only in a tile narrower than the link itself
+  text-align: center;
   color: $muted-text;
   text-decoration: none;
 
@@ -673,11 +665,6 @@ input:focus-visible + .receipt-ticket__main {
 @container (min-width: 36rem) {
   .receipt-ticket {
     flex-direction: row;
-  }
-
-  // A card this wide isn't a tile among the receipts, so no torn edge
-  .receipt-ticket--zigzag:not(.receipt-ticket--in-card) {
-    @include flat-edge;
   }
 
   .receipt-ticket__main {
@@ -935,15 +922,6 @@ input:focus-visible + .receipt-ticket__main {
     > .receipt-uploader {
     grid-column: 1 / -1;
   }
-}
-
-// The add-a-receipt card spanning the row (a transaction with no receipts yet,
-// or the Receipt Bin's) isn't a tile among the receipts, so no torn edge
-.receipts-gallery:not(:has(> .receipts_list > .receipt, > .receipt--uploading))
-  > .receipt-uploader
-  .receipt-ticket--zigzag:not(.receipt-ticket--in-card),
-.receipt-bin-uploader .receipt-ticket--zigzag:not(.receipt-ticket--in-card) {
-  @include flat-edge;
 }
 
 // A reimbursement expense's receipts (reimbursement/expenses/_receipts): the

@@ -78,7 +78,7 @@
   <% else %>
     <%= blankslate "No cards found!" %>
   <% end %>
-  <%= turbo_frame_tag :my_missing_receipts_list, src: my_missing_receipts_list_path, target: "_top" %>
+  <%= turbo_frame_tag :my_missing_receipts_list, src: my_missing_receipts_list_path(preview: 1), target: "_top", loading: :lazy %>
   <% if @emburse_cards.any? %>
     <details class="mt3">
       <summary>

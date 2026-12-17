@@ -27,11 +27,8 @@ module Commentable
     shared_commentable.present?
   end
 
+  # Everything shown on this record's page
   def all_comments
-    if shared_commentable
-      Comment.where(commentable: self).or(Comment.where(commentable: shared_commentable)).order(:created_at)
-    else
-      comments
-    end
+    Comment.where(commentable: [self, shared_commentable].compact).order(:created_at)
   end
 end
