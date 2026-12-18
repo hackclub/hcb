@@ -37,7 +37,7 @@ RSpec.describe OrganizerPositionDeletionRequestsController, type: :controller do
 
     get :show, params: { id: opdr.id }
 
-    expect(page.at_css("main.admin-app")).to be_nil
+    expect(page.at_css("#tooltip-container")).to be_nil # not a whole page
     expect(page.at_css("turbo-frame#organizer_position_deletion_request_#{opdr.id}")).to be_present
   end
 end

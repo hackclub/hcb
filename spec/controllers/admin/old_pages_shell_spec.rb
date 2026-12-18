@@ -22,6 +22,12 @@ RSpec.shared_context "admin old pages" do
     page.at_css("main.admin-app").present?
   end
 
+  # Turbo frame requests get turbo-rails' bare frame layout, not a whole page
+  # (every page layout renders the tooltip container).
+  def frame_layout?
+    page.at_css("#tooltip-container").nil?
+  end
+
   def page_heading
     page.at_css("#main h2")&.text&.squish
   end
@@ -170,7 +176,7 @@ RSpec.describe UsersController, type: :controller do
       get :edit_admin, params: { id: user.id }
 
       expect(response).to have_http_status(:ok)
-      expect(admin_shell?).to be(false)
+      expect(frame_layout?).to be(true)
       frame = page.at_css("turbo-frame#user_admin_#{user.id}")
       expect(frame).to be_present
       expect(frame.at_css("a.btn[href='#{impersonate_user_path(user.id)}']")).to be_present
@@ -212,7 +218,7 @@ RSpec.describe UsersController, type: :controller do
       request.headers["Turbo-Frame"] = "admin_details"
 
       get :admin_details, params: { id: user.id }
-      expect(admin_shell?).to be(false)
+      expect(frame_layout?).to be(true)
       expect(page.at_css("turbo-frame#admin_details .admin-tools")).to be_nil
       expect(page.at_css("turbo-frame#admin_details .table-container td", text: "Hack Club HQ")).to be_present
       %w[missing_receipts stripe_cards stripe_transactions emburse_cards invoices reimbursement_reports check_deposits
@@ -241,6 +247,7 @@ RSpec.describe UsersController, type: :controller do
 
         get action, params: { id: user.id }
         expect(response).to have_http_status(:ok)
+        expect(frame_layout?).to be(true)
         expect(page.at_css("turbo-frame##{action}")).to be_present
         expect(page.at_css("turbo-frame##{action} h3.eyebrow")).to be_present
         expect(page.at_css("turbo-frame##{action} .admin-tools")).to be_nil
