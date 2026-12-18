@@ -44,11 +44,239 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "#show" do
+    render_views
+
+    def header_badges(body)
+      Nokogiri::HTML5(body).css("h3 .badge").map { |badge| badge.text.squish }
+    end
+
+    it "shows a single review requested badge naming the assigned reviewer" do
+      creator = create(:user)
+      event = create(:event)
+      reviewer = create(:user, full_name: "Fiona Hackworth")
+      create(:organizer_position, user: reviewer, event:)
+      report = create(:reimbursement_report, user: creator, event:, reviewer:, aasm_state: :submitted)
+
+      create_session(creator, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(header_badges(response.body)).to eq(["Review requested from Fiona H"])
+    end
+
+    it "shows an expense's category change in the timeline by label", versioning: true do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      report = create(:reimbursement_report, user: member, event:)
+      expense = create(:reimbursement_expense, report:, memo: "Flights", transaction_category_slug: "travel")
+      report.update!(aasm_state: "submitted")
+      expense.update!(transaction_category_slug: "food-fun")
+      create_session(member, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      changes = Nokogiri::HTML5(response.body).css(".conversation_item li").map { |li| li.text.squish }
+      expect(changes).to include("Category: Travel → Food / fun")
+    end
+
+    it "shows a change to the legacy category code in the timeline by its label", versioning: true do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:)
+      report = create(:reimbursement_report, user: member, event:)
+      expense = create(:reimbursement_expense, report:, memo: "Flights", transaction_category_slug: "travel")
+      report.update!(aasm_state: "submitted")
+      # The enum is gone, so this is the change as PaperTrail recorded it while
+      # the column was in use: the accounting codes, not their labels.
+      expense.versions.create!(
+        event: "update",
+        whodunnit: member.id.to_s,
+        object: { "reimbursement_report_id" => report.id, "expense_number" => expense.expense_number },
+        object_changes: { "category" => [8110, 8130] }
+      )
+      create_session(member, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      changes = Nokogiri::HTML5(response.body).css(".conversation_item li").map { |li| li.text.squish }
+      expect(changes).to include("Category: Travel → Food & Entertainment")
+    end
+
+    it "asks submitters for a reviewer based on the organization's setting" do
+      event = create(:event)
+      member = create(:user)
+      create(:organizer_position, user: member, event:, role: :member)
+      report = create(:reimbursement_report, user: member, event:)
+      create_session(member, verified: true)
+
+      reviewer_selects = lambda do
+        get(:show, params: { id: report.id })
+        Nokogiri::HTML5(response.body).css('select[name="reviewer_id"]')
+      end
+
+      expect(reviewer_selects.call).to be_empty
+
+      event.update!(reimbursement_reviewer_selection: :optional)
+      selects = reviewer_selects.call
+      expect(selects).not_to be_empty
+      expect(selects.map { |select| select["required"] }).to all(be_nil)
+      expect(selects.map { |select| select.at_css("option").text }).to all(eq("No preference"))
+
+      event.update!(reimbursement_reviewer_selection: :required)
+      selects = reviewer_selects.call
+      expect(selects).not_to be_empty
+      expect(selects.map { |select| select["required"] }).to all(eq("required"))
+    end
+
+    it "never asks card grant submitters for a reviewer" do
+      event = create(:event, :card_grant_event, :with_positive_balance)
+      member = create(:user)
+      create(:organizer_position, user: member, event:, role: :member)
+      card_grant = create(:card_grant, event:, user: member)
+      report = create(:reimbursement_report, user: member, event:, card_grant:)
+      create_session(member, verified: true)
+
+      event.update!(reimbursement_reviewer_selection: :optional)
+      get(:show, params: { id: report.id })
+      body = Nokogiri::HTML5(response.body)
+      expect(body.css('select[name="reviewer_id"]')).to be_empty
+      expect(body.css('select[name="reimbursement_report[reviewer_id]"]')).not_to be_empty
+
+      event.update!(reimbursement_reviewer_selection: :required)
+      get(:show, params: { id: report.id })
+      expect(Nokogiri::HTML5(response.body).css('select[name="reviewer_id"]')).to be_empty
+    end
+
+    it "shows the status badge when no reviewer is assigned" do
+      creator = create(:user)
+      event = create(:event)
+      report = create(:reimbursement_report, user: creator, event:, aasm_state: :submitted)
+
+      create_session(creator, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(header_badges(response.body)).to eq(["Review Requested"])
+    end
+
+    context "when the submitter's payout method is missing a date of birth" do
+      let(:creator) { create(:user, full_name: "Fiona Hackworth") }
+      let(:event) { create(:event) }
+      let(:report) do
+        payout_method = creator.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+        payout_method.details.update!(recipient_birthday: nil)
+        create(:reimbursement_report, user: creator, event:, aasm_state: :reimbursement_requested, legal_entity_payout_method: payout_method, currency: "GBP").tap do |report|
+          report.expenses.create!(value: 12.34, memo: "Stickers")
+        end
+      end
+
+      it "asks the submitter to complete it, even while the method is locked" do
+        create_session(creator, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("complete your payout information")
+
+        # The form lives in the payout methods modal, which loads its frame when opened
+        get(:payout_methods, params: { report_id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("payout_method_details[recipient_birthday]")
+      end
+
+      it "tells admins what the submitter needs to add instead of offering approval" do
+        create_session(create(:user, :make_admin), verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("add the recipient&#39;s date of birth to their payout method")
+        expect(response.body).not_to include("Approve &amp; send Wise reimbursement")
+      end
+
+      it "offers admins an Edit button, since the method exists and only needs a field" do
+        create_session(create(:user, :make_admin), verified: true)
+
+        get(:show, params: { id: report.id })
+
+        button = Nokogiri::HTML5(response.body).at_css("a[data-modal='edit_payout']")
+        expect(button.text.squish).to start_with("Edit Fiona's payout information")
+      end
+
+      it "tells organizers they're waiting on the submitter" do
+        manager = create(:user)
+        create(:organizer_position, user: manager, event:, role: :manager)
+        create_session(manager, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Waiting on Fiona")
+      end
+    end
+
+    it "loads every expense's receipts without a query per expense" do
+      creator = create(:user)
+      report = create(:reimbursement_report, user: creator, event: create(:event))
+      add_expense = lambda do
+        expense = report.expenses.create!(value: 12.34, memo: "Lunch", transaction_category_slug: "food-fun")
+        ::ReceiptService::Create.new(receiptable: expense, uploader: creator, attachments: [file_fixture("receipt.png")], upload_method: :receipts_page).run!
+      end
+      receipt_queries = lambda do
+        count = 0
+        counter = ->(*, payload) { count += 1 if payload[:sql].match?(/FROM "(receipts|active_storage_attachments|suggested_pairings)"/) && !payload[:cached] }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get(:show, params: { id: report.id }) }
+        count
+      end
+      create_session(creator, verified: true)
+
+      # The first render of a receipt generates its preview, which adds
+      # queries of its own, so each count is taken on a second render.
+      add_expense.call
+      receipt_queries.call
+      with_one = receipt_queries.call
+      3.times { add_expense.call }
+      receipt_queries.call
+      with_four = receipt_queries.call
+
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML5(response.body).css("#expenses ul.receipts_list > div.receipt").size).to eq(4)
+      expect(with_four).to eq(with_one)
+    end
+
+    # ReceiptPolicy#destroy? doesn't know a report is locked (its unlocked? reads
+    # a `locked` the expense never defines), so the view has to hide the button
+    it "shows a locked report's receipts without a delete button" do
+      creator = create(:user)
+      event = create(:event)
+      report = create(:reimbursement_report, user: creator, event:)
+      expense = report.expenses.create!(value: 12.34, memo: "Lunch", transaction_category_slug: "food-fun")
+      receipt = ::ReceiptService::Create.new(receiptable: expense, uploader: creator, attachments: [file_fixture("receipt.png")], upload_method: :receipts_page).run!.first
+      create_session(creator, verified: true)
+
+      get(:show, params: { id: report.id })
+      card = Nokogiri::HTML5(response.body).at_css("#receipts_for_#{expense.id} #receipt_#{receipt.id}")
+      expect(card.at_css("[aria-label='Delete this receipt']")).to be_present
+
+      report.update!(aasm_state: "submitted")
+
+      get(:show, params: { id: report.id })
+      card = Nokogiri::HTML5(response.body).at_css("#receipts_for_#{expense.id} #receipt_#{receipt.id}")
+      expect(card).to be_present
+      expect(card.at_css("[aria-label='Delete this receipt']")).to be_nil
+    end
+  end
+
   describe "#edit" do
     render_views
 
     context "when the report is backed by a card grant" do
-      it "disables the organization select and explains why" do
+      it "disables the organization picker and explains why" do
         admin = create(:user, :make_admin)
         event = create(:event)
         card_grant = create(:card_grant, event:, user: admin, sent_by: admin)
@@ -57,30 +285,89 @@ RSpec.describe Reimbursement::ReportsController do
         create_session(admin, verified: true)
 
         get(:edit, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        picker = Nokogiri::HTML5(response.body).at_css(".combobox")
 
         expect(response).to have_http_status(:ok)
-        expect(select_tag).to be_present
-        expect(select_tag).to include('disabled="disabled"')
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_present
+        expect(picker["data-combobox-url-value"]).to be_nil
+        expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
         expect(response.body).to include("backed by a card grant")
       end
     end
 
     context "when the report is not backed by a card grant" do
-      it "leaves the organization select enabled" do
+      it "gives an admin a search picker rather than a list of every organization" do
         admin = create(:user, :make_admin)
-        event = create(:event)
+        event = create(:event, name: "Current Org")
+        create(:event, name: "Unrelated Org")
         report = create(:reimbursement_report, user: admin, event:)
 
         create_session(admin, verified: true)
 
         get(:edit, params: { id: report.id })
-        select_tag = response.body[/<select[^>]*name="reimbursement_report\[event_id\]"[^>]*>/]
+        page = Nokogiri::HTML5(response.body)
+        picker = page.at_css(".combobox")
 
         expect(response).to have_http_status(:ok)
-        expect(select_tag).to be_present
-        expect(select_tag).not_to include("disabled")
+        expect(page.at_css('select[name="reimbursement_report[event_id]"]')).to be_nil
+        expect(picker["data-combobox-url-value"]).to eq(event_search_admin_index_path)
+        expect(picker["data-combobox-label-value"]).to eq("Current Org")
+        expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
+        expect(response.body).not_to include("Unrelated Org")
         expect(response.body).not_to include("backed by a card grant")
+      end
+
+      it "lets a manager pick among their own organizations" do
+        manager = create(:user)
+        event = create(:event, name: "Current Org")
+        other_event = create(:event, name: "Other Org")
+        create(:event, name: "Unrelated Org")
+        create(:organizer_position, user: manager, event:, role: :manager)
+        create(:organizer_position, user: manager, event: other_event, role: :manager)
+        report = create(:reimbursement_report, user: manager, event:)
+
+        create_session(manager, verified: true)
+
+        get(:edit, params: { id: report.id })
+        picker = Nokogiri::HTML5(response.body).at_css(".combobox")
+
+        expect(response).to have_http_status(:ok)
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_nil
+        expect(picker["data-combobox-url-value"]).to be_nil
+        expect(JSON.parse(picker["data-combobox-choices-value"]).pluck("label")).to contain_exactly("Current Org", "Other Org")
+        expect(picker["data-combobox-label-value"]).to eq("Current Org")
+        expect(picker.at_css('input[type="hidden"][name="reimbursement_report[event_id]"]')["value"]).to eq(event.id.to_s)
+      end
+
+      it "shows a submitter who cannot move the report only its organization, disabled" do
+        submitter = create(:user)
+        event = create(:event, name: "Current Org")
+        other_event = create(:event, name: "Other Org")
+        create(:organizer_position, user: submitter, event:, role: :member)
+        create(:organizer_position, user: submitter, event: other_event, role: :member)
+        report = create(:reimbursement_report, user: submitter, event:)
+
+        create_session(submitter, verified: true)
+
+        get(:edit, params: { id: report.id })
+        picker = Nokogiri::HTML5(response.body).at_css(".combobox")
+
+        expect(response).to have_http_status(:ok)
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_present
+        expect(JSON.parse(picker["data-combobox-choices-value"]).pluck("label")).to eq(["Current Org"])
+      end
+    end
+
+    context "when the report has no event" do
+      it "renders with the user nav" do
+        user = create(:user)
+        report = create(:reimbursement_report, user:, event: nil)
+
+        create_session(user, verified: true)
+
+        get(:edit, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
       end
     end
   end
@@ -213,6 +500,112 @@ RSpec.describe Reimbursement::ReportsController do
       end
     end
 
+    context "when the report has no event yet" do
+      # Reports created by email, SMS or Discord start without an event.
+      # ReportPolicy#change_event? lets the creator place such a report on
+      # an event, under the same rules as ReportPolicy#create?.
+
+      it "lets the creator place it on an event they are a member of" do
+        creator = create(:user)
+        own_event = create(:event)
+        create(:organizer_position, user: creator, event: own_event, role: :member)
+        report = create(:reimbursement_report, user: creator, event: nil)
+
+        create_session(creator, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { event_id: own_event.id }
+              })
+
+        expect(flash[:success]).to be_present
+        expect(report.reload.event).to eq(own_event)
+      end
+
+      it "lets the creator place it on an event whose public reimbursement page is enabled" do
+        creator = create(:user)
+        open_event = create(:event, public_reimbursement_page_enabled: true)
+        report = create(:reimbursement_report, user: creator, event: nil)
+
+        create_session(creator, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { event_id: open_event.id }
+              })
+
+        expect(flash[:success]).to be_present
+        expect(report.reload.event).to eq(open_event)
+      end
+
+      it "blocks placing it on an event the creator is not part of" do
+        creator = create(:user)
+        victim_event = create(:event, public_reimbursement_page_enabled: false)
+        report = create(:reimbursement_report, user: creator, event: nil)
+
+        create_session(creator, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { event_id: victim_event.id }
+              })
+
+        expect(flash[:error]).to match(/not authorized/i)
+        expect(report.reload.event).to be_nil
+      end
+
+      it "blocks placing it on a demo-mode event" do
+        creator = create(:user)
+        demo_event = create(:event, :demo_mode)
+        report = create(:reimbursement_report, user: creator, event: nil)
+
+        create_session(creator, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { event_id: demo_event.id }
+              })
+
+        expect(flash[:error]).to match(/not authorized/i)
+        expect(report.reload.event).to be_nil
+      end
+
+      it "blocks a nonexistent event id without raising" do
+        creator = create(:user)
+        report = create(:reimbursement_report, user: creator, event: nil)
+
+        create_session(creator, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { event_id: 999_999_999 }
+              })
+
+        expect(flash[:error]).to match(/not authorized/i)
+        expect(report.reload.event).to be_nil
+      end
+
+      it "keeps a second event change manager-only" do
+        creator = create(:user)
+        own_event = create(:event)
+        create(:organizer_position, user: creator, event: own_event, role: :member)
+        other_event = create(:event)
+        create(:organizer_position, user: creator, event: other_event, role: :member)
+        report = create(:reimbursement_report, user: creator, event: nil)
+        report.update!(event: own_event)
+
+        create_session(creator, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { event_id: other_event.id }
+              })
+
+        expect(flash[:error]).to match(/not authorized/i)
+        expect(report.reload.event).to eq(own_event)
+      end
+    end
+
     context "reviewer_id assignment" do
       it "does not assign the reviewer when set by a non-manager creator" do
         creator = create(:user)
@@ -228,6 +621,44 @@ RSpec.describe Reimbursement::ReportsController do
                 reimbursement_report: { reviewer_id: manager.id }
               })
 
+        expect(report.reload.reviewer_id).to be_nil
+      end
+
+      it "lets a card grant recipient assign a reviewer from the settings menu" do
+        event = create(:event, :card_grant_event, :with_positive_balance)
+        recipient = create(:user)
+        reviewer = create(:user)
+        create(:organizer_position, user: reviewer, event:)
+        card_grant = create(:card_grant, event:, user: recipient)
+        report = create(:reimbursement_report, user: recipient, event:, card_grant:)
+
+        event.update!(reimbursement_reviewer_selection: :optional)
+        create_session(recipient, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { report_name: report.name, reviewer_id: reviewer.id }
+              })
+
+        expect(report.reload.reviewer_id).to eq(reviewer.id)
+      end
+
+      it "rejects an ineligible reviewer from a card grant recipient" do
+        event = create(:event, :card_grant_event, :with_positive_balance)
+        recipient = create(:user)
+        outsider = create(:user)
+        card_grant = create(:card_grant, event:, user: recipient)
+        report = create(:reimbursement_report, user: recipient, event:, card_grant:)
+
+        event.update!(reimbursement_reviewer_selection: :optional)
+        create_session(recipient, verified: true)
+
+        patch(:update, params: {
+                id: report.id,
+                reimbursement_report: { report_name: report.name, reviewer_id: outsider.id }
+              })
+
+        expect(response).to have_http_status(:unprocessable_content)
         expect(report.reload.reviewer_id).to be_nil
       end
 
@@ -316,7 +747,8 @@ RSpec.describe Reimbursement::ReportsController do
         default: false,
         details: LegalEntity::PayoutMethod::WiseTransfer.new(
           address_line1: "1 Main St", address_city: "London", address_state: "England",
-          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP"
+          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP",
+          recipient_birthday: "01/15/1990"
         )
       )
       report = create(:reimbursement_report, user:, event: create(:event), aasm_state: :draft)
@@ -371,6 +803,137 @@ RSpec.describe Reimbursement::ReportsController do
 
       expect(flash[:error]).to match(/not authorized/i)
       expect(report.reload.legal_entity_payout_method).to eq(default_pm)
+    end
+  end
+
+  describe "#payout_methods" do
+    render_views
+
+    def ach
+      LegalEntity::PayoutMethod::AchTransfer.new(account_number: "12345678", routing_number: "021000021")
+    end
+
+    it "keeps the payout methods out of the report page, behind a frame that loads when the modal opens" do
+      user = create(:user)
+      user.personal_legal_entity.payout_methods.create!(default: true, details: ach)
+      report = create(:reimbursement_report, user:, event: create(:event))
+      create_session(user, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      frame = Nokogiri::HTML5(response.body).at_css("dialog#edit_payout turbo-frame#report_payout_methods")
+      expect(frame["src"]).to eq(reimbursement_report_payout_methods_path(report))
+      expect(frame["loading"]).to eq("lazy")
+      expect(response.body).not_to include("payout-methods__rows")
+    end
+
+    it "renders the reimbursee's payout methods inside the frame" do
+      user = create(:user)
+      user.personal_legal_entity.payout_methods.create!(default: true, details: ach)
+      report = create(:reimbursement_report, user:, event: create(:event))
+      create_session(user, verified: true)
+
+      get(:payout_methods, params: { report_id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      frame = Nokogiri::HTML5(response.body).at_css("turbo-frame#report_payout_methods")
+      expect(frame.at_css(".payout-methods__rows")).to be_present
+      expect(frame.at_css("[data-modal='add_payout_method_modal']")).to be_present
+    end
+
+    it "shows neither the modal nor the methods to a manager who isn't the reimbursee" do
+      user = create(:user)
+      user.personal_legal_entity.payout_methods.create!(default: true, details: ach)
+      manager = create(:user)
+      event = create(:event)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      report = create(:reimbursement_report, user:, event:)
+      create_session(manager, verified: true)
+
+      get(:show, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML5(response.body).at_css("dialog#edit_payout")).to be_nil
+
+      get(:payout_methods, params: { report_id: report.id })
+
+      expect(response).not_to have_http_status(:ok)
+      expect(response.body).not_to include("payout-methods")
+    end
+  end
+
+  describe "#update_currency" do
+    it "converts the report and returns to it" do
+      stub_request(:get, /api\.column\.com\/institutions/)
+        .to_return(status: 200, body: { country_code: "GB" }.to_json, headers: { "Content-Type" => "application/json" })
+
+      user = create(:user)
+      wise = user.personal_legal_entity.payout_methods.create!(
+        default: true,
+        details: LegalEntity::PayoutMethod::WiseTransfer.new(
+          address_line1: "1 Main St", address_city: "London", address_state: "England",
+          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP",
+          recipient_birthday: "01/15/1990"
+        )
+      )
+      report = create(:reimbursement_report, user:, event: create(:event))
+      report.update_columns(currency: "USD", legal_entity_payout_method_id: wise.id)
+      create_session(user, verified: true)
+
+      post(:update_currency, params: { report_id: report.id })
+
+      expect(response).to redirect_to(reimbursement_report_path(report))
+      expect(report.reload.currency).to eq("GBP")
+      expect(flash[:success]).to eq("Report successfully updated to GBP.")
+    end
+  end
+
+  describe "#submit" do
+    it "lets submitters pick any manager, including ones who opted out of reviewing" do
+      event = create(:event, reimbursement_reviewer_selection: :required)
+      member = create(:user)
+      other_member = create(:user)
+      opted_out = create(:user)
+      create(:organizer_position, user: member, event:, role: :member)
+      create(:organizer_position, user: other_member, event:, role: :member)
+      create(:organizer_position, user: opted_out, event:, role: :manager).reimbursement_reviewer_opt_ins.destroy_all
+      report = create(:reimbursement_report, user: member, event:)
+
+      create_session(member, verified: true)
+
+      post(:submit, params: { report_id: report.id, reviewer_id: other_member.public_id })
+
+      expect(flash[:error]).to eq("The selected reviewer is not eligible for this report.")
+      expect(report.reload.reviewer).to be_nil
+
+      post(:submit, params: { report_id: report.id, reviewer_id: opted_out.public_id })
+
+      expect(flash[:error]).not_to eq("The selected reviewer is not eligible for this report.")
+    end
+
+    it "lets submitters skip picking a reviewer when it's optional" do
+      event = create(:event, reimbursement_reviewer_selection: :optional)
+      member = create(:user)
+      create(:organizer_position, user: member, event:, role: :member)
+      report = create(:reimbursement_report, user: member, event:)
+
+      create_session(member, verified: true)
+
+      post(:submit, params: { report_id: report.id, reviewer_id: "" })
+
+      expect(response).to redirect_to(reimbursement_report_path(report))
+    end
+
+    it "does not raise for an eventless draft report" do
+      user = create(:user)
+      report = create(:reimbursement_report, user:, event: nil)
+
+      create_session(user, verified: true)
+
+      post(:submit, params: { report_id: report.id })
+
+      expect(response).to redirect_to(reimbursement_report_path(report))
+      expect(report.reload).to be_draft
     end
   end
 
@@ -432,6 +995,49 @@ RSpec.describe Reimbursement::ReportsController do
     end
   end
 
+  describe "paying out a report whose payout method is missing a date of birth" do
+    let(:creator) { create(:user, full_name: "Fiona Hackworth") }
+    let(:report) do
+      payout_method = creator.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+      payout_method.details.update!(recipient_birthday: nil)
+      create(:reimbursement_report, user: creator, event: create(:event), aasm_state: :reimbursement_requested, legal_entity_payout_method: payout_method, currency: "GBP").tap do |report|
+        report.expenses.create!(value: 12.34, memo: "Stickers")
+      end
+    end
+    let(:message) { "Fiona Hackworth needs to add the recipient's date of birth to their payout method before this report can be paid." }
+
+    before do
+      allow_any_instance_of(GovernanceService::Admin::Transfer::Approval).to receive(:ensure_may_approve!)
+      create_session(create(:user, :make_admin), verified: true)
+    end
+
+    it "won't convert it to a Wise transfer" do
+      expect {
+        post(:convert_to_wise_transfer, params: { report_id: report.id })
+      }.not_to change(WiseTransfer, :count)
+
+      expect(response).to redirect_to(reimbursement_report_path(report))
+      expect(flash[:error]).to eq(message)
+    end
+
+    it "won't approve it" do
+      post(:admin_approve, params: { report_id: report.id, wise_total_without_fees: "15", wise_total_including_fees: "16" })
+
+      expect(response).to redirect_to(reimbursement_report_path(report))
+      expect(flash[:error]).to eq(message)
+      expect(report.reload).to be_reimbursement_requested
+    end
+
+    it "won't send the Wise transfer" do
+      expect(Reimbursement::PayoutHoldingService::ProcessSingle).not_to receive(:new)
+
+      post(:admin_send_wise_transfer, params: { report_id: report.id })
+
+      expect(response).to redirect_to(reimbursement_report_path(report))
+      expect(flash[:error]).to eq(message)
+    end
+  end
+
   describe "#destroy" do
     it "lets an external contributor delete their own draft report" do
       user = create(:user)
@@ -468,6 +1074,161 @@ RSpec.describe Reimbursement::ReportsController do
 
       expect(flash[:error]).to match(/not authorized/i)
       expect(report.reload).to be_present
+    end
+  end
+
+  describe "#retry" do
+    before do
+      create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+    end
+
+    def failed_payout_holding_for(report)
+      Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled).tap do |payout_holding|
+        payout_holding.mark_sent!
+        payout_holding.mark_failed!
+      end
+    end
+
+    it "settles a failed payout so the nightly job re-creates it" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(response).to redirect_to(report)
+    end
+
+    it "does not let a non-admin retry a failed payout" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested)
+      payout_holding = failed_payout_holding_for(report)
+
+      create_session(report.user, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/not authorized/i)
+    end
+
+    it "refuses to retry a payout that has not failed" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested)
+      payout_holding = Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :settled)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(flash[:error]).to match(/failed payouts/i)
+    end
+
+    it "refuses to retry a payout whose report has no payout method" do
+      admin = create(:user, :make_admin)
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, user: admin, event: create(:event))
+      allow(report).to receive(:payout_method).and_return(nil)
+      allow(Reimbursement::Report).to receive(:find).and_return(report)
+      payout_holding = failed_payout_holding_for(report)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/no payout method on file/i)
+    end
+
+    it "refuses to retry a payout whose payout method is unsupported" do
+      admin = create(:user, :make_admin)
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, user: admin, event: create(:event), currency: "USD")
+      check = admin.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_method = report.payout_method
+      allow(report).to receive(:payout_method).and_return(payout_method)
+      allow(payout_method).to receive(:unsupported?).and_return(true)
+      allow(Reimbursement::Report).to receive(:find).and_return(report)
+      payout_holding = failed_payout_holding_for(report)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/unsupported/i)
+    end
+
+    it "refuses to retry a wise payout" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "GBP")
+      wise = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:wise_transfer_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, wise.id)
+      payout_holding = failed_payout_holding_for(report)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/wise/i)
+    end
+
+    it "refuses to retry a payout whose payout method was removed" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      check.archive!
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_failed
+      expect(flash[:error]).to match(/removed/i)
+    end
+
+    it "settles a failed ACH payout" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      ach = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:ach_transfer_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, ach.id)
+      payout_holding = failed_payout_holding_for(report)
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(flash[:success]).to match(/nightly/i)
+    end
+
+    it "does not raise when the holding stops being failed before the lock is taken" do
+      report = create(:reimbursement_report, aasm_state: :reimbursement_requested, currency: "USD")
+      check = report.user.personal_legal_entity.payout_methods.create!(default: false, details: build(:check_payout_method_details))
+      report.update_column(:legal_entity_payout_method_id, check.id)
+      payout_holding = failed_payout_holding_for(report)
+      allow(Reimbursement::Report).to receive(:find).and_return(report)
+      # The user resaves their payout settings (which settles failed holdings)
+      # between the controller loading the holding and locking it.
+      allow(payout_holding).to receive(:lock!).and_wrap_original do |lock, *args|
+        Reimbursement::PayoutHolding.find(payout_holding.id).mark_settled!
+        lock.call(*args)
+      end
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      post(:retry, params: { report_id: report.id })
+
+      expect(payout_holding.reload).to be_settled
+      expect(flash[:error]).to match(/failed payouts/i)
     end
   end
 
@@ -516,6 +1277,351 @@ RSpec.describe Reimbursement::ReportsController do
         expect(response.body).not_to include("Mission statement")
         expect(response.body).not_to include("Non-auditor mission statement")
       end
+    end
+
+    context "when the viewer is the creator of a report with no event" do
+      it "renders the edit icon and leaves the organization picker enabled" do
+        creator = create(:user)
+        report = create(:reimbursement_report, user: creator, event: nil)
+
+        create_session(creator, verified: true)
+
+        get(:show, params: { id: report.id })
+        picker = Nokogiri::HTML5(response.body).at_css("dialog#edit .combobox")
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Edit this report&#39;s properties.")
+        expect(picker.at_css('input[role="combobox"]')["disabled"]).to be_nil
+        expect(picker.at_css('input[role="combobox"]')["required"]).to be_nil
+      end
+    end
+
+    context "when the report is closed" do
+      def form_controls
+        Nokogiri::HTML5(response.body).css("dialog#edit input[name^='reimbursement_report'], dialog#edit select")
+      end
+
+      let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+      let(:manager) { create(:user) }
+      let(:report) { create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursed, reviewer: manager, maximum_amount_cents: 500_00) }
+
+      before do
+        create(:event, :with_positive_balance, id: EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING)
+        create(:organizer_position, user: manager, event:, role: :manager)
+        Reimbursement::PayoutHolding.create!(report:, amount_cents: 10_00, aasm_state: :sent)
+      end
+
+      it "shows the settings to a manager with every field disabled and no way to save" do
+        create_session(manager, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(response.body).to include("Report settings")
+        expect(form_controls.map { |control| control["name"] }).to contain_exactly(
+          "reimbursement_report[report_name]",
+          "reimbursement_report[report_to]",
+          "reimbursement_report[maximum_amount]",
+          "reimbursement_report[event_id]",
+          "reimbursement_report[reviewer_id]"
+        )
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        selected = Nokogiri::HTML5(response.body).css("select[name='reimbursement_report[reviewer_id]'] option[selected]")
+        expect(selected.map { |option| option["value"].to_i }).to eq([manager.id])
+      end
+
+      it "lets the creator, who is not an organizer, view the settings too" do
+        create_session(report.user, verified: true)
+
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("View this report&#39;s properties.")
+        expect(form_controls).to all(satisfy("be disabled") { |control| control.has_attribute?("disabled") })
+        expect(response.body).not_to include("Update report")
+        expect(response.body).not_to include("Delete report")
+      end
+    end
+
+    context "when expenses were edited after the report was submitted", versioning: true do
+      it "shows the expense edits in the timeline, but not edits made while drafting" do
+        admin = create(:user, :make_admin, full_name: "Ops Person")
+        report = create(:reimbursement_report, currency: "EUR")
+        expense = create(:reimbursement_expense, report:, memo: "Draft memo", value: 10)
+        expense.update!(memo: "Train ticket")
+        fee = create(:reimbursement_expense, report:, memo: "Wise transfer fee")
+        report.update!(aasm_state: :submitted)
+
+        PaperTrail.request(whodunnit: admin.id) { expense.update!(value: 7.5, memo: "Train ticket (capped)") }
+        fee.destroy
+
+        create_session(admin, verified: true)
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        timeline = Nokogiri::HTML5(response.body).css(".comments .conversation_item").map { |item| item.text.squish }
+        edit = timeline.find { |text| text.include?("edited expense ##{expense.expense_number}") }
+
+        expect(edit).to include("Ops P")
+        expect(edit).to include("Amount: €10.00 → €7.50")
+        expect(edit).to include("Memo: Train ticket → Train ticket (capped)")
+        expect(timeline.join).not_to include("Draft memo")
+        expect(timeline.join).not_to include("Wise transfer fee")
+      end
+
+      it "keeps the history of an expense that was later deleted, marked as deleted and without a link" do
+        admin = create(:user, :make_admin)
+        report = create(:reimbursement_report)
+        report.update!(aasm_state: :submitted)
+        expense = create(:reimbursement_expense, report:, memo: "Hotel", value: 80)
+        expense.update!(memo: "Hostel")
+        expense.destroy
+
+        create_session(admin, verified: true)
+        get(:show, params: { id: report.id })
+
+        expect(response).to have_http_status(:ok)
+        timeline = Nokogiri::HTML5(response.body).css(".comments .conversation_item")
+        edit = timeline.find { |item| item.text.squish.include?("edited expense ##{expense.expense_number}") }
+
+        expect(edit.text.squish).to include("edited expense ##{expense.expense_number} (deleted)")
+        expect(edit.text.squish).to include("Memo: Hotel → Hostel")
+        expect(edit.css("a[href='##{expense.expense_number}']")).to be_empty
+        expect(timeline.map { |item| item.text.squish }).not_to include(a_string_matching(/removed expense|destroy/))
+      end
+    end
+
+  end
+
+  describe "#update maximum amount and reviewer" do
+    let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+    let(:reviewer) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :manager) } }
+
+    def submit_maximum_amount_and_reviewer(actor, report)
+      create_session(actor, verified: true)
+
+      patch(:update, params: {
+              id: report.id,
+              reimbursement_report: { report_name: "Renamed", maximum_amount: "250.00", reviewer_id: reviewer.id }
+            })
+
+      report.reload
+    end
+
+    def card_grant_report(recipient, aasm_state: :draft)
+      event.update!(reimbursement_reviewer_selection: :optional)
+      card_grant = create(:card_grant, event:, user: recipient)
+      create(:reimbursement_report, user: recipient, event:, card_grant:, aasm_state:)
+    end
+
+    it "saves both for an admin" do
+      report = create(:reimbursement_report, user: create(:user), event:)
+
+      report = submit_maximum_amount_and_reviewer(create(:user, :make_admin), report)
+
+      expect(report.maximum_amount_cents).to eq(250_00)
+      expect(report.reviewer_id).to eq(reviewer.id)
+    end
+
+    it "saves both for a manager" do
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :submitted)
+
+      report = submit_maximum_amount_and_reviewer(manager, report)
+
+      expect(report.maximum_amount_cents).to eq(250_00)
+      expect(report.reviewer_id).to eq(reviewer.id)
+    end
+
+    it "saves both for a manager of the parent organization" do
+      parent_manager = create(:user)
+      event.update!(parent: create(:event))
+      create(:organizer_position, user: parent_manager, event: event.parent, role: :manager)
+      report = create(:reimbursement_report, user: create(:user), event:)
+
+      report = submit_maximum_amount_and_reviewer(parent_manager, report)
+
+      expect(report.maximum_amount_cents).to eq(250_00)
+      expect(report.reviewer_id).to eq(reviewer.id)
+    end
+
+    it "saves only the reviewer for a manager once reimbursement is requested" do
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      report = create(:reimbursement_report, user: create(:user), event:, aasm_state: :reimbursement_requested)
+
+      report = submit_maximum_amount_and_reviewer(manager, report)
+
+      expect(report.maximum_amount_cents).to be_nil
+      expect(report.reviewer_id).to eq(reviewer.id)
+    end
+
+    it "saves neither for a member editing their own draft" do
+      member = create(:user)
+      create(:organizer_position, user: member, event:, role: :member)
+      report = create(:reimbursement_report, user: member, event:)
+
+      report = submit_maximum_amount_and_reviewer(member, report)
+
+      expect(report.name).to eq("Renamed")
+      expect(report.maximum_amount_cents).to be_nil
+      expect(report.reviewer_id).to be_nil
+    end
+
+    it "saves neither for a reader editing their own draft" do
+      reader = create(:user)
+      create(:organizer_position, user: reader, event:, role: :reader)
+      report = create(:reimbursement_report, user: reader, event:)
+
+      report = submit_maximum_amount_and_reviewer(reader, report)
+
+      expect(report.name).to eq("Renamed")
+      expect(report.maximum_amount_cents).to be_nil
+      expect(report.reviewer_id).to be_nil
+    end
+
+    it "saves neither for an outside contributor editing their own draft" do
+      contributor = create(:user)
+      report = create(:reimbursement_report, user: contributor, event:)
+
+      report = submit_maximum_amount_and_reviewer(contributor, report)
+
+      expect(report.name).to eq("Renamed")
+      expect(report.maximum_amount_cents).to be_nil
+      expect(report.reviewer_id).to be_nil
+    end
+
+    it "saves only the reviewer for a card grant recipient editing their own draft" do
+      recipient = create(:user)
+      create(:organizer_position, user: recipient, event:, role: :member)
+      report = card_grant_report(recipient)
+
+      report = submit_maximum_amount_and_reviewer(recipient, report)
+
+      expect(report.maximum_amount_cents).to be_nil
+      expect(report.reviewer_id).to eq(reviewer.id)
+    end
+
+    it "saves neither for a card grant recipient once reimbursement is requested" do
+      recipient = create(:user)
+      report = card_grant_report(recipient, aasm_state: :reimbursement_requested)
+
+      report = submit_maximum_amount_and_reviewer(recipient, report)
+
+      expect(report.name).to eq("Renamed")
+      expect(report.maximum_amount_cents).to be_nil
+      expect(report.reviewer_id).to be_nil
+    end
+
+    {
+      "an auditor"  => ->(_event) { create(:user, :make_auditor) },
+      "a member"    => ->(event) { create(:user).tap { |user| create(:organizer_position, user:, event:, role: :member) } },
+      "an outsider" => ->(_event) { create(:user) },
+    }.each do |actor_description, build_actor|
+      it "does not let #{actor_description} update someone else's report" do
+        report = create(:reimbursement_report, user: create(:user), event:)
+
+        report = submit_maximum_amount_and_reviewer(instance_exec(event, &build_actor), report)
+
+        expect(flash[:error]).to match(/not authorized/i)
+        expect(report.name).not_to eq("Renamed")
+        expect(report.maximum_amount_cents).to be_nil
+        expect(report.reviewer_id).to be_nil
+      end
+    end
+  end
+
+  describe "maximum amount and reviewer fields on the edit form" do
+    render_views
+
+    let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
+
+    def maximum_amount_field?
+      Nokogiri::HTML5(response.body).at_css("input[name='reimbursement_report[maximum_amount]']").present?
+    end
+
+    def reviewer_options
+      Nokogiri::HTML5(response.body).css("select[name='reimbursement_report[reviewer_id]'] option").map { |option| [option.text, option["value"]] }
+    end
+
+    def reviewer_option_ids
+      reviewer_options.map(&:last).compact_blank.map(&:to_i)
+    end
+
+    it "hides both from a member editing their own draft" do
+      member = create(:user)
+      create(:organizer_position, user: member, event:, role: :member)
+      report = create(:reimbursement_report, user: member, event:)
+      create_session(member, verified: true)
+
+      get(:edit, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(maximum_amount_field?).to eq(false)
+      expect(reviewer_options).to be_empty
+    end
+
+    it "hides both from an auditor viewing the report" do
+      report = create(:reimbursement_report, user: create(:user), event:)
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get(:show, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(maximum_amount_field?).to eq(false)
+      expect(reviewer_options).to be_empty
+    end
+
+    it "shows both to a manager, offering every eligible reviewer" do
+      manager = create(:user)
+      create(:organizer_position, user: manager, event:, role: :manager)
+      event.update!(parent: create(:event))
+      parent_manager = create(:user)
+      create(:organizer_position, user: parent_manager, event: event.parent, role: :manager)
+      create(:organizer_position, user: create(:user), event:, role: :member)
+      report = create(:reimbursement_report, user: create(:user), event:)
+      create_session(manager, verified: true)
+
+      get(:edit, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(maximum_amount_field?).to eq(true)
+      expect(reviewer_options.first).to eq(["Anyone", ""])
+      expect(reviewer_option_ids).to contain_exactly(manager.id, parent_manager.id)
+    end
+
+    it "shows both to an admin" do
+      reviewer = create(:user)
+      create(:organizer_position, user: reviewer, event:, role: :manager)
+      report = create(:reimbursement_report, user: create(:user), event:)
+      create_session(create(:user, :make_admin), verified: true)
+
+      get(:edit, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(maximum_amount_field?).to eq(true)
+      expect(reviewer_option_ids).to contain_exactly(reviewer.id)
+    end
+
+    it "shows a card grant recipient who is also a member only the reviewer field, with the eligible reviewers" do
+      recipient = create(:user)
+      create(:organizer_position, user: recipient, event:, role: :member)
+      reviewer = create(:user)
+      create(:organizer_position, user: reviewer, event:, role: :manager)
+      event.update!(reimbursement_reviewer_selection: :optional)
+      card_grant = create(:card_grant, event:, user: recipient)
+      report = create(:reimbursement_report, user: recipient, event:, card_grant:)
+      create_session(recipient, verified: true)
+
+      get(:edit, params: { id: report.id })
+
+      expect(response).to have_http_status(:ok)
+      expect(maximum_amount_field?).to eq(false)
+      expect(reviewer_options.first).to eq(["No preference", ""])
+      expect(reviewer_option_ids).to contain_exactly(reviewer.id)
     end
   end
 end

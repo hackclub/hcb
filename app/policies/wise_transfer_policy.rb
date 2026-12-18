@@ -1,54 +1,47 @@
 # frozen_string_literal: true
 
 class WiseTransferPolicy < ApplicationPolicy
-  def new?
-    auditor_or_user?
-  end
+  def new? = staff?(:read) || reader?
+  def create? = can_transfer?
+  def show? = staff?(:read)
+  # The Process button and the banner it sits in.
+  alias_rule :view_processing_tools?, to: :auditor?
+  def approve? = staff?(:write)
+  def reject? = staff?(:write)
+  def update? = staff?(:write)
+  def mark_sent? = staff?(:write)
+  def mark_failed? = staff?(:write)
 
-  def create?
-    user_who_can_transfer?
-  end
+  def generate_quote? = staff?(:read) || (user.present? && user.events.any?)
 
-  def show?
-    user&.auditor?
-  end
+  # Attributes a transfer form may set. Asked about the WiseTransfer class.
+  def permitted_attributes
+    attrs = [:memo,
+             :amount,
+             :payment_for,
+             :recipient_name,
+             :recipient_email,
+             :account_number,
+             :institution_number,
+             :branch_number,
+             :recipient_country,
+             :currency,
+             :address_line1,
+             :address_line2,
+             :address_city,
+             :address_postal_code,
+             :address_state,
+             :wise_id,
+             :wise_recipient_id,
+             { file: [] }] + WiseTransfer.recipient_information_accessors
+    attrs << :usd_amount if staff?(:write)
 
-  def approve?
-    user&.admin?
-  end
-
-  def reject?
-    user&.admin?
-  end
-
-  def update?
-    user&.admin?
-  end
-
-  def mark_sent?
-    user&.admin?
-  end
-
-  def mark_failed?
-    user&.admin?
-  end
-
-  def generate_quote?
-    user&.auditor? || user.events.any?
+    attrs
   end
 
   private
 
-  def auditor_or_user?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def admin_or_user?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def user_who_can_transfer?
-    EventPolicy.new(user, record.event).create_transfer?
-  end
+  # Without an org (it was deleted) nobody can.
+  def can_transfer? = record.event.present? && allowed_to?(:create_transfer?, record.event)
 
 end

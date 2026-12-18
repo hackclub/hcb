@@ -28,7 +28,7 @@
       <th class="w-40">Type</th>
       <th class="w-24">Amount</th>
       <th class="w-16">CTs</th>
-      <th class="w-16">CPTs</th>
+      <th class="w-16 text-right">CPTs</th>
       <th class="w-40">Ledger</th>
       <th class="w-24">Actions</th>
     </tr>
@@ -43,7 +43,7 @@
         <td><%= ledger_item.humanized_type %></td>
         <td class="nowrap"><%= ledger_item.amount.format %></td>
         <td><%= ledger_item.ct_count %></td>
-        <td><%= ledger_item.cpt_count %></td>
+        <td class="text-right"><%= ledger_item.cpt_count %></td>
         <td>
           <% if ledger&.event %>
             <%= link_to ledger.event.name, ledger.event %>

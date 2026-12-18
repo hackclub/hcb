@@ -5,6 +5,202 @@ require "rails_helper"
 RSpec.describe AdminController do
   include SessionSupport
 
+  describe "#event_create" do
+    it "creates a frozen non-demo organization even when demo mode is requested" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+
+      post :event_create, params: {
+        name: "New organization",
+        organizer_email: "",
+        point_of_contact_id: admin.id,
+        country: "US",
+        plan: Event::Plan::Standard.name,
+        tags: [""],
+        demo_mode: "1"
+      }
+
+      expect(flash[:error]).to be_nil
+      expect(response).to redirect_to(events_admin_index_path)
+      expect(Event.find_by!(name: "New organization")).to have_attributes(demo_mode: false, financially_frozen: true)
+    end
+  end
+
+  describe "#index" do
+    render_views
+
+    it "shows what the next weekly charge collects in the admin redesign" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+
+      create(:fee, amount_cents_as_decimal: 1234.5)
+      create(:fee, amount_cents_as_decimal: 100)
+      # Already paid, so nothing is left to collect.
+      paid = create(:fee, amount_cents_as_decimal: 999_00).event
+      create(:canonical_event_mapping, event: paid, canonical_transaction: create(:canonical_transaction, amount_cents: -999_00), fee: create(:fee, reason: :hack_club_fee, amount_cents_as_decimal: 0))
+
+      get :index
+
+      expect(response).to have_http_status(:ok)
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text).to include("Fee revenue")
+      expect(card.text).to include("$13.35")
+      expect(card.text.squish).to include("Collects #{Date.current.next_occurring(:monday).strftime("%A, %b %-d")}", "Orgs 2")
+    end
+
+    it "shows the last weekly collection, the average and a trend of them" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+      FeeRevenue.create!(amount_cents: 100_00, created_at: 2.weeks.ago)
+      FeeRevenue.create!(amount_cents: 300_00, created_at: 1.week.ago)
+      # Not collected yet, so it has no amount to show.
+      FeeRevenue.create!(amount_cents: nil)
+
+      get :index
+
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text.squish).to include("#{1.week.ago.strftime("%b %-d")} $300", "Avg / wk $200")
+      series = JSON.parse(card.at_css("[data-controller='sparkline']")["data-sparkline-data-value"])
+      expect(series.map { |point| point["value"] }).to eq([100_00, 300_00])
+    end
+
+    it "leaves the trend out of the fee revenue card before any fees were collected" do
+      admin = create(:user, :make_admin)
+      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
+      create_session(admin, verified: true)
+
+      get :index
+
+      card = Nokogiri::HTML(response.body).at_css("#fee-revenue-this-week")
+      expect(card.text.squish).to include("Orgs 0")
+      expect(card.at_css("[data-controller='sparkline']")).to be_nil
+    end
+
+    it "still redirects to the organizations list without the admin redesign" do
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :index
+
+      expect(response).to redirect_to(events_admin_index_path)
+    end
+  end
+
+  describe "#set_event" do
+    let(:admin) { create(:user, :make_admin) }
+    let(:event) { create(:event) }
+    let(:canonical_transaction) { create(:canonical_transaction) }
+    let(:ledger_with_popover) { ledger_admin_index_url(exclude_top_ups: 1, popover: transaction_admin_path(canonical_transaction)) }
+
+    before { create_session(admin, verified: true) }
+
+    context "with the admin redesign" do
+      before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
+
+      it "returns to the list the popover was opened over, with the popover closed" do
+        request.headers["Referer"] = ledger_with_popover
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(canonical_transaction.reload.event).to eq(event)
+        expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
+        expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
+        expect(flash[:success_link]).to eq(transaction_admin_path(canonical_transaction))
+      end
+
+      it "keeps a checked filter's repeated params when closing the popover" do
+        request.headers["Referer"] = "#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1&popover=#{CGI.escape(transaction_admin_path(canonical_transaction))}"
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(response).to redirect_to("#{ledger_admin_index_url}?exclude_top_ups=0&exclude_top_ups=1")
+      end
+
+      it "reopens the popover over the list when mapping fails" do
+        allow(CanonicalTransactionService::SetEvent).to receive(:new).and_raise("Mapping failed")
+        request.headers["Referer"] = ledger_with_popover
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(canonical_transaction.reload.event).to be_nil
+        expect(response).to redirect_to(ledger_with_popover)
+        expect(flash[:error]).to eq("Mapping failed")
+        expect(flash[:success_link]).to be_nil
+      end
+
+      it "says the transaction was unmapped when no organization is picked" do
+        request.headers["Referer"] = ledger_with_popover
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+
+        expect(flash[:success]).to eq("Unmapped transaction ##{canonical_transaction.id}.")
+      end
+
+      it "stays on the process page when mapping from it" do
+        request.headers["Referer"] = transaction_admin_url(canonical_transaction)
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
+      end
+
+      it "ignores a referrer on another site" do
+        request.headers["Referer"] = "https://example.com/admin/ledger"
+
+        post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+        expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
+      end
+    end
+
+    it "removes the ledger mapping when no organization is picked" do
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      ledger_item = canonical_transaction.reload.ledger_item
+      expect(ledger_item.reload.primary_ledger.event).to eq(event)
+
+      post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+
+      expect(canonical_transaction.reload.event).to be_nil
+      expect(ledger_item.reload.primary_mapping).to be_nil
+    end
+
+    it "goes to the process page without the admin redesign" do
+      request.headers["Referer"] = ledger_with_popover
+
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+
+      expect(canonical_transaction.reload.event).to eq(event)
+      expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
+      expect(flash[:success]).to be_nil
+    end
+  end
+
+  describe "#pinned_cards" do
+    render_views
+
+    it "renders only the requested sidebar links and tools, in the order they were pinned, skipping unknown ids" do
+      auditor = create(:user, :make_auditor)
+      Flipper.enable(Admin::SidebarLayout::FLAG, auditor)
+      create_session(auditor, verified: true)
+      expect(Wire).not_to receive(:pending) # the Wires link's count wasn't asked for
+
+      get :pinned_cards, params: { ids: %w[card-ledger card-gone card-pvsa card-flipper card-ledger] }
+
+      expect(response).to have_http_status(:ok)
+      ids = Nokogiri::HTML(response.body).css("turbo-frame#admin_pinned_cards .admin-pinned-grid > div").map { |card| card[:id] }
+      expect(ids).to eq(%w[pinned-card-ledger pinned-card-pvsa pinned-card-flipper])
+    end
+
+    it "isn't there without the admin redesign" do
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :pinned_cards, params: { ids: %w[card-ledger] }
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "#disbursement_process" do
     render_views
 
@@ -21,6 +217,241 @@ RSpec.describe AdminController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Source mission statement")
       expect(response.body).to include("Destination mission statement")
+      expect(response.body).to include("Approval history")
+      expect(response.body).to include("No approval attempts recorded.")
+    end
+
+    it "renders each approval attempt in the approval history" do
+      viewer = create(:user, :make_admin)
+      approver = create(:user, :make_admin)
+      impersonated_admin = create(:user, :make_admin)
+      impersonator = create(:user, :make_admin)
+      disbursement = create(:disbursement)
+
+      request_context = Governance::RequestContext.create!(
+        user: impersonated_admin,
+        impersonator:,
+        authentication_session: create(:user_session, user: impersonated_admin),
+        request_id: SecureRandom.uuid,
+        ip_address: "127.0.0.1",
+        user_agent: "RSpec",
+        controller_name: "admin",
+        action_name: "disbursement_approve",
+        http_method: "POST",
+        path: "/admin/disbursement_approve",
+        occurred_at: Time.current
+      )
+
+      create_attempt = ->(user:, created_at:, **attributes) do
+        Governance::Admin::Transfer::ApprovalAttempt.create!(
+          transfer: disbursement,
+          user:,
+          limit: Governance::Admin::Transfer::Limit.find_by(user:) || create(:governance_admin_transfer_limit, user:),
+          attempted_amount_cents: 123_45,
+          current_limit_amount_cents: 1_000_00,
+          current_limit_used_amount_cents: 950_00,
+          current_limit_remaining_amount_cents: 50_00,
+          current_limit_window_started_at: created_at - 1.day,
+          current_limit_window_ended_at: created_at,
+          created_at:,
+          **attributes
+        )
+      end
+
+      create_attempt.call(user: approver, result: :approved, created_at: 3.hours.ago)
+      create_attempt.call(user: approver, result: :redundantly_approved, created_at: 2.hours.ago)
+      create_attempt.call(user: impersonated_admin, result: :denied, denial_reason: :impersonation, request_context:, created_at: 1.hour.ago)
+
+      create_session(viewer, verified: true)
+
+      get :disbursement_process, params: { id: disbursement.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("No approval attempts recorded.")
+
+      rows = Nokogiri::HTML(response.body)
+                     .xpath("//section[h4[normalize-space()='Approval history']]//tbody/tr")
+                     .map { |row| row.text.squish }
+
+      expect(rows.size).to eq(3)
+
+      # Newest first
+      expect(rows[0]).to include("Denied", "$123.45", "Attempted during an impersonation session", "Impersonated by #{impersonator.initial_name}", impersonated_admin.initial_name)
+      expect(rows[1]).to include("Re-approved", "$123.45", "Already approved by this admin", approver.initial_name)
+      expect(rows[2]).to include("Approved", "$123.45", approver.initial_name)
+      expect(rows[2]).not_to include("Re-approved", "Denied")
+    end
+  end
+
+  describe "#ach_approve" do
+    it "records a single approval attempt" do
+      limit = create(:governance_admin_transfer_limit)
+      ach_transfer = create(:ach_transfer, scheduled_on: 1.week.from_now, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_approve, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_nil
+      expect(ach_transfer.reload).to be_scheduled
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["approved"])
+    end
+
+    it "does not approve when the admin exceeds their limit" do
+      limit = create(:governance_admin_transfer_limit, amount_cents: 1)
+      ach_transfer = create(:ach_transfer, scheduled_on: 1.week.from_now, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_approve, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_present
+      expect(ach_transfer.reload).to be_pending
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["denied"])
+    end
+  end
+
+  describe "#ach_send_realtime" do
+    before do
+      allow(ColumnService).to receive(:post).with(/\/account-numbers\z/, anything).and_return(
+        { "id" => "acno_1234", "account_number" => "1234", "routing_number" => "1234", "bic" => "1234" }
+      )
+      allow(ColumnService).to receive(:post).with("/counterparties", anything).and_return({ "id" => "cpty_1234" })
+      allow(ColumnService).to receive(:post).with("/transfers/realtime", anything).and_return({ "id" => "rttr_1234" })
+    end
+
+    it "sends the transfer and records a single approval attempt" do
+      limit = create(:governance_admin_transfer_limit)
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_send_realtime, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_nil
+      expect(ach_transfer.reload).to be_in_transit
+      expect(ach_transfer).to be_realtime
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["approved"])
+    end
+
+    it "does not send when the admin exceeds their limit" do
+      limit = create(:governance_admin_transfer_limit, amount_cents: 1)
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance))
+
+      create_session(limit.user, verified: true)
+
+      post :ach_send_realtime, params: { id: ach_transfer.id }
+
+      expect(flash[:error]).to be_present
+      expect(ach_transfer.reload).to be_pending
+      expect(ColumnService).not_to have_received(:post).with("/transfers/realtime", anything)
+      expect(ach_transfer.approval_attempts.pluck(:result)).to eq(["denied"])
+    end
+  end
+
+  describe "#ledger_item" do
+    it "redirects a raw database id to the ledger item's hashid page" do
+      admin = create(:user, :make_admin)
+      item = create(:ledger_item)
+
+      create_session(admin, verified: true)
+
+      get :ledger_item, params: { id: item.id }
+
+      expect(response).to redirect_to("/transactions/#{item.hashid}")
+    end
+
+    it "404s for an unknown id" do
+      admin = create(:user, :make_admin)
+
+      create_session(admin, verified: true)
+
+      expect { get :ledger_item, params: { id: 0 } }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "#ledger_items" do
+    render_views
+
+    it "keeps the unmapped filter when searching" do
+      admin = create(:user, :make_admin)
+      create(:ledger_item, :with_primary_ledger, custom_memo: "Searchable mapped memo")
+      create(:ledger_item, custom_memo: "Searchable unmapped memo")
+
+      create_session(admin, verified: true)
+
+      get :ledger_items, params: { q: "Searchable", unmapped: "1" }
+
+      expect(response.body).to include("Searchable unmapped memo")
+      expect(response.body).not_to include("Searchable mapped memo")
+
+      get :ledger_items, params: { q: "Searchable", unmapped: "0" }
+
+      expect(response.body).to include("Searchable unmapped memo")
+      expect(response.body).to include("Searchable mapped memo")
+    end
+
+    it "keeps the non-zero filter when searching" do
+      admin = create(:user, :make_admin)
+      # An item's amount is recomputed from its transactions on save, so set it
+      # directly.
+      create(:ledger_item, custom_memo: "Searchable zero memo").update_column(:amount_cents, 0)
+      create(:ledger_item, custom_memo: "Searchable nonzero memo").update_column(:amount_cents, 500)
+
+      create_session(admin, verified: true)
+
+      get :ledger_items, params: { q: "Searchable", unmapped: "0", nonzero: "1" }
+
+      expect(response.body).to include("Searchable nonzero memo")
+      expect(response.body).not_to include("Searchable zero memo")
+
+      get :ledger_items, params: { q: "Searchable", unmapped: "0" }
+
+      expect(response.body).to include("Searchable nonzero memo")
+      expect(response.body).to include("Searchable zero memo")
+    end
+  end
+
+  describe "#reimbursements" do
+    it "shows pending reports oldest first, then closed reports newest first" do
+      admin = create(:user, :make_admin)
+      report = ->(state, requested_days_ago) do
+        create(:reimbursement_report, inviter: admin).tap do |r|
+          r.update_columns(aasm_state: state, reimbursement_requested_at: requested_days_ago.days.ago)
+        end
+      end
+
+      closed_old = report.call("reimbursed", 10)
+      open_new = report.call("submitted", 1)
+      closed_new = report.call("reimbursement_approved", 2)
+      open_old = report.call("submitted", 3)
+
+      create_session(admin, verified: true)
+
+      get :reimbursements
+
+      expect(controller.instance_variable_get(:@reports).to_a).to eq([open_old, open_new, closed_new, closed_old])
+    end
+  end
+
+  describe "#fee_revenues" do
+    render_views
+
+    it "lists every organization with an uncharged fee balance and totals them" do
+      admin = create(:user, :make_admin)
+      fronted_org = create(:event, name: "Fronted Org", plan_type: Event::Plan::Standard)
+      donation = create(:canonical_pending_transaction, amount_cents: 100_00, fronted: true)
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: donation, event: fronted_org)
+      settled_org = create(:event, name: "Settled Org")
+      create(:fee, canonical_event_mapping: nil, memo: "Revenue fee", event: settled_org, reason: :revenue, amount_cents_as_decimal: 5_00)
+
+      create_session(admin, verified: true)
+
+      get :fee_revenues
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Uncharged Fee Balance: $12.00")
+      expect(response.body).to include("Fronted Org", "Settled Org")
     end
   end
 
@@ -266,6 +697,7 @@ RSpec.describe AdminController do
         recipient_name: "Fiona Hackworth",
         recipient_email: "fiona@example.com",
         payment_for: "Speaker fee",
+        recipient_birthday: "01/15/1990",
         # Both are required once the transfer has been sent.
         wise_id: "1234567",
         wise_recipient_id: "0199a1f0-7c3a-4a0b-9b2e-6d1f8a3c5e47",
@@ -302,6 +734,72 @@ RSpec.describe AdminController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Money wiring mission statement")
     end
+
+    it "shows an admin the account and routing numbers" do
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), account_number: "86753091234", routing_number: "123456780")
+
+      create_session(create(:user, :make_admin), verified: true)
+
+      get :ach_start_approval, params: { id: ach_transfer.id }
+
+      expect(response.body).to include(ach_transfer.account_number, ach_transfer.routing_number)
+    end
+
+    it "renders for a non-admin auditor without the account and routing numbers" do
+      ach_transfer = create(:ach_transfer, event: create(:event, :with_positive_balance), account_number: "86753091234", routing_number: "123456780")
+
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :ach_start_approval, params: { id: ach_transfer.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(ach_transfer.account_number)
+      expect(response.body).not_to include(ach_transfer.routing_number)
+    end
+  end
+
+  describe "#wire_process" do
+    render_views
+
+    it "renders for a non-admin auditor" do
+      stub_request(:get, "https://api.column.com/institutions/DEUTDEDB")
+        .to_return_json(status: 200, body: { country_code: "DE" })
+      # A fixed name: the factory's Faker name can carry an apostrophe, which
+      # the page HTML-escapes, so matching the raw name on the body is flaky.
+      wire = create(:wire, :pending, recipient_name: "Orpheus", event: create(:event, :with_positive_balance))
+
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :wire_process, params: { id: wire.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Orpheus")
+    end
+  end
+
+  describe "#paypal_transfer_process" do
+    render_views
+
+    it "renders for a non-admin auditor" do
+      # New PayPal transfers are refused at validation, so save past it to
+      # stand in for one created before that.
+      paypal_transfer = PaypalTransfer.new(
+        event: create(:event, :with_positive_balance),
+        user: create(:user),
+        amount_cents: 25_00,
+        memo: "Stickers",
+        payment_for: "Stickers",
+        recipient_name: "Orpheus",
+        recipient_email: "orpheus@example.com"
+      ).tap { |transfer| transfer.save!(validate: false) }
+
+      create_session(create(:user, :make_auditor), verified: true)
+
+      get :paypal_transfer_process, params: { id: paypal_transfer.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Orpheus")
+    end
   end
 
   describe "#event_search" do
@@ -317,27 +815,26 @@ RSpec.describe AdminController do
       expect(option).to include("value" => event.id.to_s, "sublabel" => event.slug)
     end
 
-    # The dropdown labels have to match what `combobox_tag` renders for the
-    # preselected value, or re-picking the same org silently changes the text.
-    it "labels options with the admin display for an admin" do
+    it "badges options with the ID for an admin, leaving the label plain" do
       admin = create(:user, :make_admin)
       create_session(admin, verified: true)
       event = create(:event, name: "Hack Club HQ")
 
       get(:event_search, params: { q: "Hack Club HQ" }, format: :json)
 
-      labels = JSON.parse(response.body).map { |o| o["label"] }
-      expect(labels).to include("Hack Club HQ (ID: #{event.id})")
+      option = JSON.parse(response.body).find { |o| o["value"] == event.id.to_s }
+      expect(option).to include("label" => "Hack Club HQ", "badge" => "ID: #{event.id}")
     end
 
-    it "labels options with the plain name for a non-admin auditor" do
+    it "never shows a non-admin auditor the ID" do
       auditor = create(:user, :make_auditor)
       create_session(auditor, verified: true)
-      create(:event, name: "Hack Club HQ")
+      event = create(:event, name: "Hack Club HQ")
 
       get(:event_search, params: { q: "Hack Club HQ" }, format: :json)
 
-      expect(JSON.parse(response.body).map { |o| o["label"] }).to include("Hack Club HQ")
+      option = JSON.parse(response.body).find { |o| o["value"] == event.id.to_s }
+      expect(option).to include("label" => "Hack Club HQ", "badge" => nil)
     end
 
     it "paginates results without overlap across pages" do
@@ -371,9 +868,7 @@ RSpec.describe AdminController do
   end
 
   describe "#user_search" do
-    # The admin label spells out the email and ID, so repeating them in the
-    # sublabel wrapped every row to several lines.
-    it "gives an admin the detailed label and no redundant sublabel" do
+    it "gives an admin the name, the email beneath it and the ID as a badge" do
       admin = create(:user, :make_admin)
       create_session(admin, verified: true)
       user = create(:user, full_name: "Jane Doe")
@@ -382,11 +877,10 @@ RSpec.describe AdminController do
 
       expect(response).to have_http_status(:ok)
       option = JSON.parse(response.body).find { |o| o["value"] == user.id.to_s }
-      expect(option["label"]).to eq("Jane Doe (Email: #{user.email}, ID: #{user.id})")
-      expect(option["sublabel"]).to be_nil
+      expect(option).to include("label" => "Jane Doe", "sublabel" => user.email, "badge" => "ID: #{user.id}")
     end
 
-    it "gives a non-admin auditor the plain name with the email as a sublabel" do
+    it "never shows a non-admin auditor the ID" do
       auditor = create(:user, :make_auditor)
       create_session(auditor, verified: true)
       user = create(:user, full_name: "Jane Doe")
@@ -394,8 +888,22 @@ RSpec.describe AdminController do
       get(:user_search, params: { q: "Jane Doe" }, format: :json)
 
       option = JSON.parse(response.body).find { |o| o["value"] == user.id.to_s }
-      expect(option["label"]).to eq("Jane Doe")
-      expect(option["sublabel"]).to eq(user.email)
+      expect(option).to include("label" => "Jane Doe", "sublabel" => user.email, "badge" => nil)
+    end
+
+    # A label with leading or trailing space never equals the trimmed input, so
+    # picking that user was undone the moment the field lost focus.
+    it "labels nameless and space-padded users with trimmed text" do
+      admin = create(:user, :make_admin)
+      create_session(admin, verified: true)
+      nameless = create(:user, full_name: nil)
+      padded = create(:user, full_name: "Jane Doe ")
+
+      get(:user_search, format: :json)
+
+      options = JSON.parse(response.body).index_by { |o| o["value"] }
+      expect(options[nameless.id.to_s]).to include("label" => nameless.email, "sublabel" => nil)
+      expect(options[padded.id.to_s]).to include("label" => "Jane Doe", "sublabel" => padded.email)
     end
 
     it "paginates results without overlap across pages" do

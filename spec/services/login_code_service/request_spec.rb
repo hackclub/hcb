@@ -75,6 +75,18 @@ describe LoginCodeService::Request do
     end
   end
 
+  it "invalidates codes sent earlier, so only the newest one works" do
+    user = create(:user)
+    allow(LoginCodeMailer).to receive(:send_code).and_return(double(deliver_now: true))
+
+    first = described_class.new(email: user.email, ip_address:, user_agent:).run[:login_code]
+    second = described_class.new(email: user.email, ip_address:, user_agent:).run[:login_code]
+
+    expect(first.reload).not_to be_active
+    expect(second.reload).to be_active
+    expect(user.login_codes.active).to contain_exactly(second)
+  end
+
   context "errors" do
     context "when user has an error" do
       it "does not save the user, does not create a login code and returns an error" do
@@ -109,7 +121,7 @@ describe LoginCodeService::Request do
 
     it "blocks sms codes once more than 20 are sent in the window" do
       user = create(:user)
-      user.update!(phone_number: "+18556254225", use_sms_auth: true, phone_number_verified: true)
+      user.update!(phone_number: "+18556254225", phone_number_verified: true)
       stub_twilio_sms_verification(phone_number: user.phone_number, code: "123456")
 
       20.times do
@@ -140,7 +152,7 @@ describe LoginCodeService::Request do
 
     it "allows sms codes again after the rate limit window expires" do
       user = create(:user)
-      user.update!(phone_number: "+18556254225", use_sms_auth: true, phone_number_verified: true)
+      user.update!(phone_number: "+18556254225", phone_number_verified: true)
       stub_twilio_sms_verification(phone_number: user.phone_number, code: "123456")
 
       20.times do

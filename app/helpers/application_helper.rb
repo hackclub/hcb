@@ -4,19 +4,29 @@ module ApplicationHelper
   include ActionView::Helpers
   include LocalTimeHelper
 
+  include ActivitiesHelper
+  include AdminReviewHelper
+  include AdminTablesHelper
+  include AuditLogHelper
   include ComboboxHelper
+  include CommentsHelper
+  include DateFormatHelper
+  include DisputesHelper
   include DonationsHelper
   include EmburseCardsHelper
   include EventsHelper
   include GSuitesHelper
   include HcbCodeHelper
   include InvoicesHelper
+  include LegalEntitiesHelper
   include LoginsHelper
   include LogoHelper
+  include ModalHelper
   include OrganizerPosition::Spending::AllowancesHelper
   include PayeesHelper
   include PopoverHelper
   include ReceiptsHelper
+  include Reimbursement::ExpensesHelper
   include SeasonalHelper
   include SessionsHelper
   include StaticPagesHelper
@@ -27,6 +37,16 @@ module ApplicationHelper
   include TurboStreamActionsHelper
   include UsersHelper
 
+  # Flash keys that aren't messages, and so are never rendered as one.
+  def renderable_flash
+    flash.to_h.except("confetti", "confetti_emojis", "popover", "success_link")
+  end
+
+  # Inline image for PDF templates; the renderer can't reach our asset host from dev.
+  def pdf_asset_base64(path)
+    "data:#{Marcel::MimeType.for(name: path)};base64,#{Base64.strict_encode64(Rails.root.join("app/assets/images", path).binread)}"
+  end
+
   def upsert_query_params(**new_params)
     params = request.query_parameters || {}
     params.merge(new_params)
@@ -35,7 +55,7 @@ module ApplicationHelper
   def sorted_relation(relation, columns, sort:, default_direction: :desc)
     default_column = columns.find { |c| c[:default] } || columns.first
 
-    sort_key, sort_direction = organizer_signed_in? && sort&.first ? sort : [default_column[:key], default_direction]
+    sort_key, sort_direction = allowed_to?(:sort_tables?, @event) && sort&.first ? sort : [default_column[:key], default_direction]
 
     sort_direction = sort_direction.to_s.in?(%w[asc desc]) ? sort_direction : default_direction.to_s
     column_def = columns.find { |c| c[:key] == sort_key.to_s } || default_column
@@ -75,14 +95,6 @@ module ApplicationHelper
   def render_money_amount(amount, opts = {})
     opts[:unit] = ""
     render_money(amount, opts)
-  end
-
-  def render_transaction_amount(amount)
-    if Flipper.enabled?(:transactions_background_2024_06_05, current_user)
-      content_tag :div, render_money(amount), class: "badge bg-#{amount.positive? ? 'success' : 'error'}"
-    else
-      render_money amount
-    end
   end
 
   def render_percentage(decimal, params = {})
@@ -153,22 +165,6 @@ module ApplicationHelper
     end
   end
 
-  def modal_close
-    pop_icon_to "view-close", "#close_modal", class: "modal__close muted", rel: "modal:close", tabindex: 0
-  end
-
-  def modal_external_link(external_link)
-    pop_icon_to "external", sanitize(external_link), target: "_blank", size: 14, class: "modal__external muted", data: { controller: "standalone-link" }
-  end
-
-  def modal_header(text, external_link: nil)
-    content_tag :header, class: "pb2 rounded-t-lg" do
-      modal_close +
-        (external_link ? modal_external_link(external_link) : "") +
-        content_tag(:h2, sanitize(text), class: "h1 mt0 mb0 pb0 border-none")
-    end
-  end
-
   def carousel(content, current_slide, &block)
     content_tag :div, class: "carousel", data: { "controller": "carousel", "carousel-target": "carousel", "carousel-slide-value": current_slide.to_s, "carousel-length-value": content.length.to_s } do
       (content_tag :button, class: "carousel__button carousel__button--left pop", data: { "carousel-target": "left" } do
@@ -188,7 +184,8 @@ module ApplicationHelper
   end
 
   def relative_timestamp(time, **options)
-    content_tag :span, "#{options[:prefix]}#{time_ago_in_words time} ago#{options[:suffix]}", options.merge(title: time)
+    relative = time > 1.minute.ago ? "just now" : "#{time_ago_in_words time} ago"
+    content_tag :span, "#{options[:prefix]}#{relative}#{options[:suffix]}", options.merge(title: time)
   end
 
   def inline_icon(filename, **options)
@@ -249,19 +246,6 @@ module ApplicationHelper
     phone_to "+18442372290", "+1 (844) 237 2290", class: "nowrap"
   end
 
-  def format_date(date)
-    if date.nil?
-      Rails.error.unexpected "Hey! date is nil here"
-      return nil
-    end
-
-    local_time(date, "%b %e, %Y")
-  end
-
-  def format_datetime(datetime)
-    local_time(datetime, "%b %e, %Y, %l:%M %p")
-  end
-
   def home_action_size
     @home_size.to_i > 48 ? 36 : 28
   end
@@ -288,13 +272,9 @@ module ApplicationHelper
     content_for(:container_class) { "container--sm" }
   end
 
-  alias_method :page_narrow, :page_sm
-
   def page_xs
     content_for(:container_class) { "container--xs" }
   end
-
-  alias_method :page_extranarrow, :page_xs
 
   def title(text)
     content_for :title, text
@@ -317,14 +297,22 @@ module ApplicationHelper
     end
 
     if stripe_obj.nil?
-      record
+      admin_inspectable_fields(record)
     else
       result = {}
-      result[record.class] = record
+      result[record.class] = admin_inspectable_fields(record)
       result["stripe_obj"] = stripe_obj
 
       result
     end
+  end
+
+  # A record's fields for the staff inspector, without the ones Lockbox
+  # decrypts (its JSON already left them out). The pages made for those
+  # fields check who may see them.
+  def admin_inspectable_fields(record)
+    encrypted = record.class.try(:lockbox_attributes)&.keys&.map(&:to_s) || []
+    (record.attribute_names - encrypted).index_with { |name| record.read_attribute(name) }
   end
 
   def development_mode_flavor
@@ -415,14 +403,32 @@ module ApplicationHelper
     capture { link_to(name, uri.to_s, *options) }
   end
 
+  # Sanitizes a URL that we've stored (or that a third party handed us) before
+  # it's used as an `href`. Returns nil for anything that isn't a plain http(s)
+  # URL, so a stored `javascript:` link can never make it into the page.
+  #
+  # Prefer `ugc_link_to` when you're linking user-generated content; this is for
+  # the block form of `link_to`, which `ugc_link_to` doesn't support.
+  def external_url(url)
+    uri = begin
+      URI.parse(url.to_s)
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    return nil unless uri&.scheme&.downcase&.in?(%w[http https]) && uri.host.present?
+
+    ERB::Util.html_escape(uri.to_s)
+  end
+
   def dropdown_button(button_class: "bg-success", template: ->(value) { value }, **options)
     return content_tag :div, class: "relative w-fit #{options[:class]}", data: { controller: "dropdown-button", "dropdown-button-target": "container" } do
       (content_tag :div, class: "dropdown-button__container", **options[:button_container_options] do
-        (content_tag :button, class: "btn !transform-none rounded-l-md rounded-r-none #{button_class}", **options[:button_options] do
+        (content_tag :button, class: "btn !transform-none rounded-l-xl rounded-r-none #{button_class}", **options[:button_options] do
           (inline_icon options[:button_icon]) +
           (content_tag :span, template.call(options[:options][0][1]), class: "truncate", data: { "dropdown-button-target": "text", "template": template })
         end) +
-        (content_tag :button, type: "button", class: "btn !transform-none rounded-r-md rounded-l-none !w-12 ml-[2px] #{button_class}", data: { action: "click->dropdown-button#toggle" } do
+        (content_tag :button, type: "button", class: "btn !transform-none rounded-r-xl rounded-l-none !w-12 ml-[2px] #{button_class}", data: { action: "click->dropdown-button#toggle" } do
           inline_icon "down-caret", class: "!mr-0"
         end)
       end) +

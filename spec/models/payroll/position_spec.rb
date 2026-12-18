@@ -22,24 +22,24 @@ RSpec.describe Payroll::Position, type: :model do
       expect(described_class.new(start_date: nil).period_label).to be_nil
     end
 
-    it "shows a single month when there is no end date" do
+    it "shows a single date when there is no end date" do
       position = described_class.new(start_date: Date.new(2026, 4, 1))
-      expect(position.period_label).to eq("Apr 2026")
+      expect(position.period_label).to eq("Apr 1, 2026")
     end
 
     it "collapses to a single month when start and end fall in the same month" do
       position = described_class.new(start_date: Date.new(2026, 4, 1), end_date: Date.new(2026, 4, 28))
-      expect(position.period_label).to eq("Apr 2026")
+      expect(position.period_label).to eq("Apr 1–28, 2026")
     end
 
     it "shows a range within the same year" do
       position = described_class.new(start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 6, 30))
-      expect(position.period_label).to eq("Jan–Jun 2026")
+      expect(position.period_label).to eq("Jan 1 – Jun 30, 2026")
     end
 
     it "spans years when start and end fall in different years" do
       position = described_class.new(start_date: Date.new(2025, 12, 1), end_date: Date.new(2026, 2, 28))
-      expect(position.period_label).to eq("Dec 2025–Feb 2026")
+      expect(position.period_label).to eq("Dec 1, 2025 – Feb 28, 2026")
     end
   end
 
@@ -100,6 +100,33 @@ RSpec.describe Payroll::Position, type: :model do
       end
     end
 
+    describe "the payout method step" do
+      let!(:payout_method) do
+        position.legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+      end
+
+      def payout_method_step
+        position.onboarding_checklist.find { |step| step[:key] == :payout_method }
+      end
+
+      it "is complete with a payout method that's ready" do
+        expect(payout_method_step[:complete]).to be(true)
+      end
+
+      it "isn't complete while the default payout method is missing a date of birth" do
+        payout_method.details.update!(recipient_birthday: nil)
+
+        expect(payout_method_step[:complete]).to be(false)
+        expect(position.onboarding_complete?).to be(false)
+      end
+
+      it "isn't complete without a payout method" do
+        payout_method.archive!
+
+        expect(payout_method_step[:complete]).to be(false)
+      end
+    end
+
     describe "#onboarding_reminder_days" do
       it "nudges frequently at first, then every two weeks" do
         position = build(:payroll_position, start_date: Date.current, end_date: Date.current + 60.days)
@@ -143,7 +170,7 @@ RSpec.describe Payroll::Position, type: :model do
       end
 
       it "does not advance a position that is still under review" do
-        under_review = create(:payroll_position)
+        under_review = create(:payroll_position, aasm_state: :under_review)
         allow(under_review).to receive(:onboarding_complete?).and_return(true)
         under_review.refresh_onboarding_state!
         expect(under_review).to be_under_review
