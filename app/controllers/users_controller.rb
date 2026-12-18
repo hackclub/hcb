@@ -240,8 +240,20 @@ class UsersController < ApplicationController
     authorize! @user
   end
 
+  # Their defaults, or with `event_id`, their settings for one organization
   def edit_notifications
     authorize! @user
+
+    @events = @user.events.not_hidden.with_attached_logo.order("LOWER(events.name)")
+
+    if params[:event_id].present?
+      @event = @events.find_by(slug: params[:event_id])
+      # Emails link here for the organization they're about, including for
+      # people who aren't (or are no longer) on its team.
+      return redirect_to(@user == current_user ? settings_notifications_path : notifications_user_path(@user)) if @event.nil?
+    end
+
+    @preferences = Notification::Preferences.new([@user], events: :all)
   end
 
   def edit_integrations

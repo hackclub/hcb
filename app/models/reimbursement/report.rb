@@ -336,18 +336,13 @@ module Reimbursement
     end
 
     def comment_recipients_for(comment)
-      users = []
-      users += self.comments.map(&:user)
-      users += self.comments.flat_map(&:mentioned_users)
-      users << self.user
-      users += User.where(id: self.versions.pluck(:whodunnit))
+      involved = self.comments.map(&:user)
+      involved += self.comments.flat_map(&:mentioned_users)
+      involved << self.user
+      involved += User.where(id: self.versions.pluck(:whodunnit))
+      involved << self.event&.point_of_contact if comment.admin_only?
 
-      if comment.admin_only?
-        users << self.event.point_of_contact if self.event
-        return users.uniq.select(&:auditor?).reject(&:no_threads?).excluding(comment.user).collect(&:email_address_with_name)
-      end
-
-      users.uniq.excluding(comment.user).reject(&:no_threads?).collect(&:email_address_with_name)
+      comment_recipients(comment, involved:, events: [self.event])
     end
 
     def comment_mentionable(current_user: nil)

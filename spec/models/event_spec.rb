@@ -87,6 +87,26 @@ RSpec.describe Event, type: :model do
       expect(event.organizer_contact_emails { |users| users.excluding(manager) }).to contain_exactly(member.email_address_with_name, "team@example.invalid")
     end
 
+    it "leaves out organizers who turned the notification off, for everything or for this organization" do
+      Notification::Setting.choose!(user: manager, frequencies: { "donation.received" => "off" })
+
+      expect(event.organizer_contact_emails(notification: "donation.received")).to contain_exactly(member.email_address_with_name, "team@example.invalid")
+      expect(event.organizer_contact_emails(notification: "invoice.paid")).to contain_exactly(manager.email_address_with_name, member.email_address_with_name, "team@example.invalid")
+
+      Notification::Setting.choose!(user: member, event:, frequencies: { "donation.received" => "off" })
+      expect(event.organizer_contact_emails(notification: "donation.received")).to contain_exactly("team@example.invalid")
+      expect(event.organizer_contact_emails(notification: "donation.received", include_contact_email: false)).to be_empty
+    end
+
+    it "applies the notification setting after the manager and block filters" do
+      Notification::Setting.choose!(user: manager, frequencies: { "invoice.sent" => "off" })
+      other_manager = create(:user)
+      create(:organizer_position, event:, user: other_manager, role: :manager)
+
+      expect(event.organizer_contact_emails(only_managers: true, notification: "invoice.sent")).to contain_exactly(other_manager.email_address_with_name, "team@example.invalid")
+      expect(event.organizer_contact_emails(notification: "invoice.sent") { |users| users.excluding(other_manager) }).to contain_exactly(member.email_address_with_name, "team@example.invalid")
+    end
+
     it "leaves out the contact email when asked" do
       expect(event.organizer_contact_emails(include_contact_email: false)).to contain_exactly(manager.email_address_with_name, member.email_address_with_name)
     end

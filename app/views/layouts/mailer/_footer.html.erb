@@ -3,6 +3,13 @@
 <div
   class="footer section"
   style="background-image: url('<%= Rails.application.routes.url_helpers.root_url %>pattern.png');">
+  <% if @notification_type %>
+    <%# Set by ApplicationMailer#manageable_notification, for emails people can turn off %>
+    <p>
+      Getting too many emails? Choose which ones you get in your
+      <%= link_to "notification settings", settings_notifications_url(event_id: @notification_event&.slug), target: "_blank" %>.
+    </p>
+  <% end %>
   <p>
     HCB | <%= help_email %> | <%= help_phone %>
   </p>

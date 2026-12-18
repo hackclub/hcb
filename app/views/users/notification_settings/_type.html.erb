@@ -1,0 +1,28 @@
+<%# locals: (type:, enabled:, disabled:, customized: false) %>
+<%# One notification type's switch. `customized` marks a setting that was
+    changed for the organization being edited, rather than following their defaults. %>
+<% id = "notification_#{type.key.parameterize(separator: "_")}" %>
+<% field = "notification_settings[#{type.key}]" %>
+
+<div class="field field--checkbox mt1">
+  <div class="flex flex-col">
+    <span class="flex items-center gap-2 flex-wrap" style="font-weight: 700">
+      <span id="<%= id %>_name"><%= type.name %></span>
+      <% if customized %>
+        <span class="badge bg-info m-0 text-xs tooltipped tooltipped--e" aria-label="Changed for this organization">Custom</span>
+      <% end %>
+    </span>
+    <p class="h5 muted m-0" id="<%= id %>_description"><%= type.description %></p>
+  </div>
+  <div class="field--checkbox--switch ml-auto" style="flex-shrink:0">
+    <%# The hidden field makes a switch that's off submit "off", so that every
+        type on the page is in the form and none is mistaken for untouched. %>
+    <%= hidden_field_tag field, Notification::OFF, id: nil, disabled: %>
+    <%= label_tag id do %>
+      <%= check_box_tag field, Notification::INSTANT, enabled,
+            id:, disabled:,
+            aria: { labelledby: "#{id}_name", describedby: "#{id}_description" } %>
+      <span class="slider"></span>
+    <% end %>
+  </div>
+</div>

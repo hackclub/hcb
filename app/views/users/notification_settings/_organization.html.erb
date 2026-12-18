@@ -1,0 +1,19 @@
+<%# locals: (event:, user:, customized_counts:) %>
+<% customized_count = customized_counts[event] %>
+
+<li class="border-0 border-b border-solid border-neutral-200 dark:border-gray-700 last:border-b-0">
+  <%= link_to user == current_user ? settings_notifications_path(event_id: event.slug) : notifications_user_path(user, event_id: event.slug),
+        class: "flex items-center gap-2 py-2 text-decoration-none text-inherit hover:text-inherit",
+        data: { turbo_frame: "_top" } do %>
+    <% if event.logo.attached? %>
+      <%= image_tag event.logo, height: 24, width: 24, class: "rounded flex-shrink-0", alt: "" %>
+    <% else %>
+      <span class="flex-shrink-0 muted flex"><%= inline_icon "bank-account", size: 24 %></span>
+    <% end %>
+    <strong class="truncate"><%= event.name %></strong>
+    <span class="ml-auto flex-shrink-0 h5 <%= "muted" if customized_count.zero? %>">
+      <%= customized_count.zero? ? "Default" : pluralize(customized_count, "custom setting") %>
+    </span>
+    <span class="flex-shrink-0 muted flex"><%= inline_icon "view-forward", size: 20 %></span>
+  <% end %>
+</li>
