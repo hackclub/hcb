@@ -41,6 +41,18 @@ RSpec.describe "MCP server", type: :request do
 
     expect(response).to have_http_status(:unauthorized)
     expect(response.headers["WWW-Authenticate"]).to include('resource_metadata="http://www.example.com/.well-known/oauth-protected-resource/mcp"', 'scope="mcp"')
+    expect(response.parsed_body["error_description"]).to include(McpController::SETUP_GUIDE_URL)
+  end
+
+  it "sends someone opening /mcp in a browser to the setup guide, but not MCP clients" do
+    get "/mcp", headers: { "Accept" => "text/html,application/xhtml+xml,*/*;q=0.8" }
+    expect(response).to redirect_to(McpController::SETUP_GUIDE_URL)
+
+    get "/mcp", headers: { "Accept" => "text/event-stream" }
+    expect(response).to have_http_status(:unauthorized)
+
+    get "/mcp", headers: { "Accept" => "text/html", "Authorization" => "Bearer nope" }
+    expect(response).to have_http_status(:unauthorized)
   end
 
   it "refuses tokens without the mcp scope, like the v4 API's" do
