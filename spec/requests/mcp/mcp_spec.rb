@@ -41,6 +41,35 @@ RSpec.describe "MCP server", type: :request do
 
     expect(response).to have_http_status(:unauthorized)
     expect(response.headers["WWW-Authenticate"]).to include('resource_metadata="http://www.example.com/.well-known/oauth-protected-resource/mcp"', 'scope="mcp"')
+    expect(response.parsed_body["error_description"]).to include(McpController::SETUP_GUIDE_URL)
+  end
+
+  it "sends someone opening /mcp in a browser to the setup guide, without a cache serving that to MCP clients" do
+    get "/mcp", headers: { "Accept" => "text/html,application/xhtml+xml,*/*;q=0.8" }
+
+    expect(response).to have_http_status(:found)
+    expect(response).to redirect_to(McpController::SETUP_GUIDE_URL)
+    expect(response.headers["Vary"]).to include("Accept", "Authorization")
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+
+    head "/mcp", headers: { "Accept" => "TEXT/HTML" }
+    expect(response).to redirect_to(McpController::SETUP_GUIDE_URL)
+  end
+
+  it "still answers MCP clients with a 401, whatever they accept" do
+    [
+      [:get, { "Accept" => "text/event-stream" }],
+      [:get, { "Accept" => "text/event-stream, text/html;q=0.1" }],
+      [:get, { "Accept" => "*/*" }],
+      [:get, {}],
+      [:get, { "Accept" => "text/html", "Authorization" => "Bearer nope" }],
+      [:post, { "Accept" => "text/html" }],
+    ].each do |verb, headers|
+      public_send(verb, "/mcp", headers:)
+
+      expect(response).to have_http_status(:unauthorized), "#{verb} #{headers}"
+      expect(response.headers["WWW-Authenticate"]).to include('scope="mcp"')
+    end
   end
 
   it "refuses tokens without the mcp scope, like the v4 API's" do
