@@ -104,6 +104,14 @@ RSpec.describe "Admin::LegalEntities", type: :request do
     before { corporation }
 
     describe "GET /admin/legal_entities?needs_tax_link=1" do
+      it "keeps a recipient with one unbanned legal entity, and one with none at all" do
+        personal.update!(banned_reason: "fraud")
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+
+        imported_payee.update!(email: "nobody-yet@example.com")
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+      end
+
       it "lists imported managed entities that aren't linked, with the recipient's entities to choose from" do
         get admin_legal_entities_path(needs_tax_link: "1")
 
@@ -162,7 +170,9 @@ RSpec.describe "Admin::LegalEntities", type: :request do
       it "doesn't create a business for a recipient whose legal entities are all banned" do
         [personal, corporation].each { |le| le.update!(banned_reason: "fraud") }
 
-        get admin_legal_entities_path(needs_tax_link: "1")
+        expect(LegalEntity.needs_tax_link).to be_empty
+
+        get legal_entity_path(imported.hashid)
         expect(response.body).not_to include("Create business and link")
 
         post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }

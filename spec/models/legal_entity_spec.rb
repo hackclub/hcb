@@ -492,4 +492,33 @@ RSpec.describe LegalEntity, type: :model do
       end
     end
   end
+
+  describe ".tin_banned" do
+    let(:event) { create(:event) }
+
+    def expect_scope_to_match_tin_banned(*entities)
+      entities.each do |le|
+        expect(LegalEntity.tin_banned.exists?(le.id)).to eq(le.reload.tin_banned?), "#{le.name}: tin_banned? is #{le.tin_banned?}"
+        expect(LegalEntity.not_tin_banned.exists?(le.id)).to eq(!le.tin_banned?)
+      end
+    end
+
+    it "matches #tin_banned? for every way an unlinked entity can be banned" do
+      clean = create(:legal_entity, name: "clean")
+      own = create(:legal_entity, name: "own", banned_reason: "fraud")
+      shares_tin = create(:legal_entity, name: "shares TIN", tin_hash: "banned-tin")
+      create(:legal_entity, tin_hash: "banned-tin", banned_reason: "fraud")
+      other_tin = create(:legal_entity, name: "other TIN", tin_hash: "clean-tin", banned_reason: "")
+
+      via_linked = create(:legal_entity, :person, name: "via linked")
+      create(:legal_entity, :person, managing_event: event, tax_legal_entity: via_linked, banned_reason: "fraud")
+
+      via_replaced = create(:legal_entity, :person, name: "via replaced")
+      replacement = create(:legal_entity, :person, managing_event: event, tax_legal_entity: via_replaced)
+      create(:legal_entity, :person, managing_event: event, replaced_by: replacement, banned_reason: "fraud", archived_at: Time.current)
+
+      expect_scope_to_match_tin_banned(clean, own, shares_tin, other_tin, via_linked, via_replaced)
+      expect(LegalEntity.tin_banned.where(id: [clean, other_tin])).to be_empty
+    end
+  end
 end
