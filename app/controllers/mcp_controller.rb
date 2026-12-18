@@ -47,11 +47,16 @@ class McpController < ActionController::API
 
   private
 
-  # A person or agent opening /mcp as a web page gets the setup guide. MCP
-  # clients never ask for HTML, so they still get the 401 that starts sign-in.
+  # A person or agent opening /mcp as a web page gets the setup guide. Browsers
+  # list text/html first in Accept; MCP clients never ask for it, so they still
+  # get the 401 that starts sign-in.
   def send_visitors_to_setup_guide
-    return unless request.get? && request.authorization.blank? && request.headers["Accept"].to_s.include?("text/html")
+    return unless (request.get? || request.head?) && request.authorization.blank?
+    return unless request.headers["Accept"].to_s.downcase.split(",").first.to_s.strip.match?(/\Atext\/html(;|\z)/)
 
+    # Keeps a cache from handing this redirect to an MCP client.
+    response.headers["Vary"] = "Accept, Authorization"
+    response.headers["Cache-Control"] = "no-store"
     redirect_to SETUP_GUIDE_URL, allow_other_host: true
   end
 
@@ -61,7 +66,7 @@ class McpController < ActionController::API
     unless self.class.usable_token?(token)
       # Points MCP clients at the metadata that tells them how to sign in.
       response.headers["WWW-Authenticate"] = %(Bearer resource_metadata="#{mcp_protected_resource_metadata_url}", scope="#{SCOPE}")
-      return render json: { error: "invalid_token", error_description: "Connect through an MCP client. Setup guide: #{SETUP_GUIDE_URL}" }, status: :unauthorized
+      return render json: { error: "invalid_token", error_description: "Missing or invalid access token. Setup guide: #{SETUP_GUIDE_URL}" }, status: :unauthorized
     end
 
     @current_token = token
