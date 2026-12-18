@@ -29,7 +29,9 @@ RSpec.describe "Event::ApplicationsController", type: :request do
       expect(page.css(".app-begin__gallery a").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/ai-security-forum/ledger", "https://hcb.hackclub.com/green-mountain-robotics"])
       expect(page.css(".app-begin__funders a img").pluck("alt")).to contain_exactly(
         "Coefficient Giving", "Longview Philanthropy", "Gates Foundation",
-        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy"
+        "Ford Foundation", "BlueDot Impact", "Renaissance Philanthropy",
+        "Survival and Flourishing Fund", "Future of Life Institute", "Schmidt Sciences",
+        "Alfred P. Sloan Foundation", "Omidyar Network", "Founders Pledge"
       )
       expect(page.css(".app-begin__quotes summary").map { |summary| summary.text.squish }).to eq(["About Jasmine Sun", "About Richard Littauer"])
       expect(page.css(".app-begin__raised").pluck("href")).to eq(["https://hcb.hackclub.com/reboot", "https://hcb.hackclub.com/curioss"])
