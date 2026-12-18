@@ -25,4 +25,33 @@ RSpec.describe Contract, type: :model do
     end
 
   end
+
+  describe "#latest_reissued_contract" do
+    let(:payee) { create(:payee) }
+    let(:position) { create(:payroll_position, payee:) }
+
+    before do
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+    end
+
+    it "returns nil when the contract has not been reissued" do
+      contract = Contract::PayrollPosition.create!(contractable: position, include_videos: false)
+
+      expect(contract.latest_reissued_contract).to be_nil
+    end
+
+    it "returns the terminal contract in a reissue chain" do
+      first = Contract::PayrollPosition.create!(contractable: position, include_videos: false)
+      first.mark_voided!(reissuing: true)
+
+      second = Contract::PayrollPosition.create!(contractable: position, include_videos: false, reissue_of: first)
+      second.mark_voided!(reissuing: true)
+
+      third = Contract::PayrollPosition.create!(contractable: position, include_videos: false, reissue_of: second)
+
+      expect(first.latest_reissued_contract).to eq(third)
+      expect(second.latest_reissued_contract).to eq(third)
+      expect(third.latest_reissued_contract).to be_nil
+    end
+  end
 end
