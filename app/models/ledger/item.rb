@@ -303,11 +303,11 @@ class Ledger
       refresh!
     end
 
-    # Merges another ledger item into this one: its canonical transactions and
-    # canonical pending transactions are moved here, and the now-empty item is
-    # destroyed. This is the "merger of ledger items" described in
-    # `assign_linked_object!`, e.g. a CT that arrived on its own item before
-    # being matched to the CPT that already had one.
+    # Merges another ledger item into this one: its canonical transactions,
+    # canonical pending transactions, comments, receipts and tags are moved
+    # here, and the now-empty item is destroyed. This is the "merger of ledger
+    # items" described in `assign_linked_object!`, e.g. a CT that arrived on its
+    # own item before being matched to the CPT that already had one.
     #
     # The absorbed item must not have a linked object: a linked object is
     # assigned once and never changed, so there is nothing sensible to do with
@@ -332,6 +332,27 @@ class Ledger
       end
 
       ActiveRecord::Base.transaction do
+        # Comments and receipts move with update_all, as their HcbCode to
+        # Ledger::Item backfills did: they still belong to the same
+        # transaction, only on a different item. Saving each one would record
+        # a PaperTrail version that Comment#edited? shows as an edit, log a
+        # PublicActivity per comment, and refuse to move a lost receipt
+        # statement. Soft-deleted comments come along so none is left pointing
+        # at a destroyed item.
+        Comment.with_deleted.where(commentable: other).update_all(commentable_id: id)
+        Receipt.where(receiptable: other).update_all(receiptable_id: id)
+
+        # A tag this item already has stays as it is; the absorbed item's copy
+        # is destroyed with it.
+        other.ledger_item_tags.where.not(tag_id: ledger_item_tags.select(:tag_id)).update_all(ledger_item_id: id)
+
+        # The no/lost receipt mark is part of the receipts: a lost receipt
+        # statement that just moved here is what marked the absorbed item.
+        if marked_no_or_lost_receipt_at.nil? && other.marked_no_or_lost_receipt_at.present?
+          update!(marked_no_or_lost_receipt_at: other.marked_no_or_lost_receipt_at)
+          sync_no_or_lost_receipt!
+        end
+
         # Each move goes through the usual CT/CPT callbacks: both items are
         # touched (and so mapped and refreshed) as the transaction changes
         # hands, and PaperTrail records the change.
@@ -348,6 +369,12 @@ class Ledger
         # task) makes destroy! raise and rolls the whole merge back.
         other.ledger_mappings.destroy_all
         other.destroy!
+
+        # The comments, receipts and tags moved without touching this item, so
+        # map it now to recount them (and place it by the transactions it now
+        # has), then drop any tag that came from an organization it isn't on.
+        map!
+        prune_tags_outside_event!
       end
 
       self

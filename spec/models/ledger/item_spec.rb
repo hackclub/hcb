@@ -640,6 +640,76 @@ RSpec.describe Ledger::Item, type: :model do
       expect(cpt.reload.versions.last.changeset).to include("ledger_item_id" => [other.id, item.id])
     end
 
+    def attach_receipt(receiptable)
+      Receipt.create!(receiptable:, user: create(:user), upload_method: :transaction_page,
+                      file: { io: file_fixture("receipt.png").open, filename: "receipt.png" })
+    end
+
+    it "moves the other item's comments, receipts and tags onto this item" do
+      event = other.primary_ledger.event
+      Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
+
+      comment = create(:comment, commentable: other)
+      deleted_comment = create(:comment, commentable: other)
+      deleted_comment.destroy!
+      receipt = attach_receipt(other)
+      shared_tag = create(:tag, event:)
+      moved_tag = create(:tag, event:)
+      Ledger::Item::Tag.create!(ledger_item: item, tag: shared_tag)
+      Ledger::Item::Tag.create!(ledger_item: other, tag: shared_tag)
+      Ledger::Item::Tag.create!(ledger_item: other, tag: moved_tag)
+
+      item.absorb(other)
+
+      item.reload
+      expect(item.comments).to contain_exactly(comment)
+      expect(Comment.with_deleted.find(deleted_comment.id).commentable).to eq(item)
+      expect(item.receipts).to contain_exactly(receipt)
+      expect(item.tags).to contain_exactly(shared_tag, moved_tag)
+      expect(item.comment_count).to eq(1)
+      expect(item.receipt_count).to eq(1)
+
+      expect(Ledger::Item.exists?(other.id)).to be(false)
+      expect(Ledger::Item::Tag.where(ledger_item_id: other.id)).not_to exist
+    end
+
+    it "moves comments without marking them edited", versioning: true do
+      comment = create(:comment, commentable: other)
+
+      item.absorb(other)
+
+      expect(comment.reload.commentable).to eq(item)
+      expect(comment).not_to be_edited
+    end
+
+    it "carries the absorbed item's no/lost receipt mark over" do
+      marked_at = 2.days.ago.change(usec: 0)
+      other.update!(marked_no_or_lost_receipt_at: marked_at)
+
+      item.absorb(other)
+
+      expect(item.reload.marked_no_or_lost_receipt_at).to eq(marked_at)
+    end
+
+    it "keeps this item's own no/lost receipt mark" do
+      marked_at = 2.days.ago.change(usec: 0)
+      item.update!(marked_no_or_lost_receipt_at: marked_at)
+      other.update!(marked_no_or_lost_receipt_at: 1.day.ago)
+
+      item.absorb(other)
+
+      expect(item.reload.marked_no_or_lost_receipt_at).to eq(marked_at)
+    end
+
+    it "drops tags from an organization this item isn't on" do
+      Ledger::Mapping.create!(ledger: create(:event).ledger, ledger_item: item, on_primary_ledger: true)
+      Ledger::Item::Tag.create!(ledger_item: other, tag: create(:tag, event: other.primary_ledger.event))
+
+      item.absorb(other)
+
+      expect(item.reload.tags).to be_empty
+    end
+
     it "refuses to absorb an item with a linked object and leaves it untouched" do
       stub_donation_payment_intent_creation
       other = create(:ledger_item, linked_object: create(:donation))
@@ -676,12 +746,16 @@ RSpec.describe Ledger::Item, type: :model do
 
     it "rolls the whole merge back when something else still references the absorbed item" do
       ct = create(:canonical_transaction, amount_cents: -500, ledger_item_id: other.id)
+      comment = create(:comment, commentable: other)
+      receipt = attach_receipt(other)
       Admin::LedgerAudit::Task.create!(ledger_item: other)
 
       expect { item.absorb(other) }.to raise_error(ActiveRecord::InvalidForeignKey)
 
       expect(Ledger::Item.exists?(other.id)).to be(true)
       expect(ct.reload.ledger_item).to eq(other)
+      expect(comment.reload.commentable).to eq(other)
+      expect(receipt.reload.receiptable).to eq(other)
       expect(Ledger::Mapping.where(ledger_item_id: other.id)).to exist
       expect(item.reload.canonical_transactions).to be_empty
     end
@@ -699,12 +773,20 @@ RSpec.describe Ledger::Item, type: :model do
         canonical_transactions: "moved",
         canonical_pending_transactions: "moved",
 
+        # Moved to the absorbing item with update_all, as the HcbCode to
+        # Ledger::Item backfills did, so they aren't versioned or logged as edits.
+        comments: "moved, soft-deleted ones included",
+        receipts: "moved, along with the no/lost receipt mark if this item has none",
+        ledger_item_tags: "moved unless this item already has the tag; then pruned to this item's event",
+        tags: "through ledger_item_tags",
+
         # Destroyed with the absorbed item.
         ledger_mappings: "destroyed first; they reference the item with a plain foreign key",
         primary_mapping: "subset of ledger_mappings",
         primary_ledger: "through primary_mapping; the ledger itself is untouched",
         all_ledgers: "through ledger_mappings; the ledgers themselves are untouched",
         tasks: "dependent: :destroy (IsTaskable)",
+        suggested_pairings: "the database deletes them (on_delete: :cascade); the receipts stay in the bin, unsuggested",
 
         # Refused up front: a linked object is assigned once and never moves,
         # and the absorbing item may have its own.
@@ -715,15 +797,13 @@ RSpec.describe Ledger::Item, type: :model do
         admin_ledger_audit_tasks: "blocks the merge",
         repayments: "blocks the merge",
         repayment_disbursements: "through repayments",
+        repaying_repayment: "blocks the merge",
         personal_transaction: "blocks the merge (and can only exist on an item linked to a CardCharge, which is refused anyway)",
 
         # Nothing to move.
         author: "cached column, recomputed from the transactions by the absorbing item's refresh!",
         versions: "PaperTrail, polymorphic with no foreign key; the absorbed item's history stays under its old id, ending with a destroy version",
         hcb_code: "not moved; the database nullifies hcb_codes.ledger_item_id when the item is deleted",
-        comments: "through hcb_code; stay on that HcbCode",
-        receipts: "through hcb_code; stay on that HcbCode",
-        tags: "through hcb_code; stay on that HcbCode",
       }
 
       live = Ledger::Item.reflect_on_all_associations.map(&:name)
