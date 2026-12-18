@@ -6,7 +6,7 @@
   <% callout_footer += "— including #{event.name}!" unless event.minimum_wire_amount_cents > 100 %>
   <% callout_footer += " and exempted events" if !event.plan.exempt_from_wire_minimum? && Flipper.enabled?(:exempt_from_wire_minimum, event) %>
 <% end %>
-<% callout_footer += " (admins can bypass this)" if admin_signed_in? %>
+<% callout_footer += " (admins can bypass this)" if allowed_to?(:view_minimum_bypass_note?, Wire) %>
 
 <%= render "application/callout",
     type: "info",

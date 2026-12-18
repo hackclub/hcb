@@ -54,7 +54,7 @@ class DocumentsController < ApplicationController
 
   def show
     # For common documents (event_id: nil), redirect non-admin users to the download URL
-    if @document.common? && !admin_signed_in?
+    if @document.common? && !allowed_to?(:open_common_document_page?, @document)
       authorize! @document, to: :download?
       redirect_to document_download_path(@document)
       return
