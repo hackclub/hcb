@@ -156,7 +156,7 @@ class EventsController < ApplicationController
   def money_flow_chart
     authorize! @event
 
-    if helpers.hq_without_reader_access?(@event)
+    unless allowed_to?(:view_income_and_expenses?, @event)
       return render html: helpers.turbo_frame_tag("money_flow")
     end
 
@@ -322,7 +322,7 @@ class EventsController < ApplicationController
 
       @indirect_access = ancestor_ops.group_by(&:user).filter_map do |user, user_ops|
         # Inheriting from an ancestor is all-or-nothing (see
-        # OrganizerPosition.role_at_least?): managers inherit their full role,
+        # Authz::Membership): managers inherit their full role,
         # everyone else only inherits read access.
         inherited_role = user_ops.any?(&:manager?) ? "manager" : "reader"
 
@@ -1404,8 +1404,8 @@ class EventsController < ApplicationController
 
     @merchant = params[:merchant]
 
-    # Cached rather than grouping the ledger's card charges every time a
-    # filter menu's Merchant tab is opened.
+    # Cached rather than grouping the ledger's card charges on every page
+    # that shows the filter menu, since its Merchant tab loads with the page.
     @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) { @event.merchants(limit: 30) }
     expires_in 5.minutes
   end

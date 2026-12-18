@@ -30,6 +30,10 @@ class InvoicePolicy < ApplicationPolicy
 
   def refund? = staff?(:write)
 
+  # The org's managers are emailed about invoices sent by anyone who isn't
+  # one. Asked as the invoice's creator.
+  alias_rule :send_without_notifying_managers?, to: :admin_or_manager?
+
   # The sponsor's email and address, the card expiry, and the attachment
   # given when the invoice was marked as paid.
   alias_rule :view_sponsor_details?, to: :auditor_or_reader?
