@@ -12,7 +12,7 @@ module Api
         @destination_event = Event.find_by_public_id(params[:to_organization_id]) || Event.friendly.find(params[:to_organization_id])
         @disbursement = Disbursement.new(destination_event: @destination_event, source_event: @source_event)
 
-        authorize @disbursement
+        authorize! @disbursement
 
         @disbursement = DisbursementService::Create.new(
           source_event_id: @source_event.id,

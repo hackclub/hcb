@@ -1,16 +1,8 @@
 # frozen_string_literal: true
 
 class ReceiptBinMailer < ApplicationMailer
-  before_action { @inbound_mail = params[:mail] }
-  before_action { @reply_to = params[:reply_to] }
-  before_action { @to = params[:to] || @inbound_mail&.mail&.from&.first }
+  include RepliesToInboundMail
   before_action { @delivery_reason = "you tried to email a receipt to an HCB user's receipt bin." }
-
-  default to: -> { @to },
-          reply_to: -> { @reply_to },
-          subject: -> { @inbound_mail&.mail&.subject },
-          in_reply_to: -> { @inbound_mail&.message_id },
-          references: -> { [@inbound_mail&.mail&.header&.[]("References")&.value, @inbound_mail&.message_id].compact.join(" ") }
 
   def bounce_missing_user
     mail subject: @inbound_mail&.mail&.subject || "Unknown Receipt Bin inbox"

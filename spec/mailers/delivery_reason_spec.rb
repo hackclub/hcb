@@ -65,7 +65,9 @@ RSpec.describe "mailer delivery reasons", type: :mailer do
   end
 
   it "keeps the opt-out on the staff-only mailers only" do
-    mailers = Dir.glob("app/mailers/**/*.rb", base: Rails.root).map do |path|
+    # app/mailers/concerns is its own autoload root and holds modules, not mailers.
+    paths = Dir.glob("app/mailers/**/*.rb", base: Rails.root).reject { |path| path.start_with?("app/mailers/concerns/") }
+    mailers = paths.map do |path|
       path.delete_prefix("app/mailers/").delete_suffix(".rb").camelize.constantize
     end
     internal = mailers.select(&:internal_mailer).map(&:name)

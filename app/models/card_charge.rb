@@ -51,6 +51,11 @@ class CardCharge < ApplicationRecord
     (raw_stripe_transactions.last || raw_pending_stripe_transaction)&.stripe_transaction&.dig("merchant_data")
   end
 
+  # What Stripe called the merchant, for naming one YellowPages doesn't know.
+  def stripe_merchant_name
+    merchant_data&.dig("name")&.strip.presence&.titleize
+  end
+
   def merchant_currency
     (raw_stripe_transactions.last || raw_pending_stripe_transaction)&.stripe_transaction&.dig("merchant_currency")
   end
@@ -96,6 +101,12 @@ class CardCharge < ApplicationRecord
 
     requests = raw_pending_stripe_transaction&.stripe_transaction&.dig("request_history") || []
     requests.select { |request| request["approved"] }.sum { |request| request["amount"].to_i }.abs
+  end
+
+  # What the cardholder got back: the sum of the charge's refunds. The ledger
+  # item's amount can't say, since it nets the refunds against the capture.
+  def refunded_amount_cents
+    raw_stripe_transactions.select(&:refund?).sum { |transaction| transaction.amount_cents.to_i }.abs
   end
 
   def icon

@@ -1,0 +1,66 @@
+<% title "Google Workspace accounts" %>
+
+<% if params[:page] == nil %>
+  <section class="flex flex-col gap-2">
+    <h3 class="eyebrow m-0">Under review</h3>
+    <% if @under_review.any? %>
+      <div class="table-container">
+        <div class="table-scroll">
+          <table class="table--sticky-actions">
+            <thead>
+              <tr>
+                <th>Workspace email</th>
+                <th>Backup email</th>
+                <th>Workspace</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @under_review.each do |g_suite_account| %>
+                <tr class="shade-yellow">
+                  <td><%= g_suite_account.address %></td>
+                  <td><%= g_suite_account.backup_email %></td>
+                  <td><%= link_to "Workspace", g_suite_account.g_suite %></td>
+                  <td><%= link_to g_suite_account.under_review? ? "Process" : "Edit", edit_g_suite_account_path(g_suite_account), class: "btn btn-small bg-info" %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <%= blankslate "No accounts under review" %>
+    <% end %>
+  </section>
+
+  <h3 class="eyebrow m-0">All accounts</h3>
+<% end %>
+
+<div class="table-container">
+<div class="table-scroll">
+<table class="table--sticky-actions">
+  <thead>
+    <tr>
+      <th>Workspace email</th>
+      <th>Backup email</th>
+      <th>Status</th>
+      <th>Workspace</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @g_suite_accounts.each do |g_suite_account| %>
+      <tr class="<%= "shade-yellow" if g_suite_account.under_review? %>">
+        <td><%= g_suite_account.address %></td>
+        <td><%= g_suite_account.backup_email %></td>
+        <td><%= admin_status_badge(g_suite_account.status) %></td>
+        <td><%= link_to "Workspace", g_suite_account.g_suite %></td>
+        <td><%= link_to g_suite_account.under_review? ? "Process" : "Edit", edit_g_suite_account_path(g_suite_account), class: "btn btn-small bg-info" %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @g_suite_accounts, entry_name: "accounts" %>
+</div>

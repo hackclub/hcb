@@ -3,7 +3,7 @@
 <article class="card w-full mt-2">
   <h2 class="mt0 heading">
     <span class="flex-auto">
-      <%= user_mention stripe_card.user, class: "align-bottom tooltipped--s" %><span class="medium muted">'s</span>
+      <%= user_mention stripe_card.user, class: "tooltipped--s" %><span class="medium muted">'s</span>
       <%= stripe_card.name %> <span class="medium muted">Card</span>
     </span>
   </h2>
@@ -107,7 +107,7 @@
       </div>
     <% end %>
 
-    <% if stripe_card.user == current_user || auditor_signed_in? %>
+    <% if allowed_to?(:view_cardholder_address?, stripe_card) %>
       <div class="fs-mask">
         <strong class="inline-flex items-center" style="gap: 4px">
           Address

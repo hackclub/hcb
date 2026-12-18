@@ -4,7 +4,6 @@ module Payroll
   class PositionMailer < ApplicationMailer
     def onboarding
       @position = params[:position]
-      @party = params[:party]
       @payee = @position.payee
       @event = @position.event
       @delivery_reason = "you were invited to get paid as a contractor for #{@event.name}."

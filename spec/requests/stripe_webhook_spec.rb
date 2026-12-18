@@ -276,6 +276,66 @@ RSpec.describe "Stripe Webhook", type: :request do
       end
     end
 
+    context "with a charge.refunded event" do
+      include DonationSupport
+
+      around { |example| PublicActivity.with_tracking { example.run } }
+
+      before { allow(StripeService::Topup).to receive(:create) }
+
+      def post_charge_refunded(charge)
+        body = { id: "evt_test", object: "event", type: "charge.refunded", data: { object: { amount_refunded: 12_34 }.merge(charge) } }.to_json
+
+        post "/stripe/webhook",
+             params: body,
+             headers: { "Stripe-Signature" => stripe_signature(body), "Content-Type" => "application/json" }
+      end
+
+      context "for a donation" do
+        before { stub_donation_payment_intent_creation }
+
+        let(:donation) { create(:donation, aasm_state: "deposited") }
+
+        def refunds = PublicActivity::Activity.where(trackable: donation, key: "donation.refunded")
+
+        it "logs an ownerless refund when the refund was made outside HCB" do
+          post_charge_refunded(id: "ch_test", payment_intent: donation.stripe_payment_intent_id)
+
+          expect(donation.reload).to be_refunded
+          activity = refunds.sole
+          expect(activity.owner).to be_nil
+          expect(activity.parameters).to eq({})
+        end
+
+        it "doesn't log a second refund when HCB already refunded it" do
+          donation.mark_refunded!(create(:user, :make_admin), 12_34)
+
+          expect { post_charge_refunded(id: "ch_test", payment_intent: donation.stripe_payment_intent_id) }.not_to change { refunds.count }.from(1)
+        end
+      end
+
+      context "for an invoice" do
+        before { allow_any_instance_of(Sponsor).to receive(:create_stripe_customer).and_return(true) }
+
+        let(:invoice) { create(:invoice, aasm_state: "paid_v2", stripe_charge_id: "ch_invoice", due_date: 30.days.from_now) }
+
+        def refunds = PublicActivity::Activity.where(trackable: invoice, key: "invoice.refunded")
+
+        it "logs an ownerless refund when the refund was made outside HCB" do
+          post_charge_refunded(id: invoice.stripe_charge_id, payment_intent: nil)
+
+          expect(invoice.reload).to be_refunded_v2
+          expect(refunds.sole.owner).to be_nil
+        end
+
+        it "doesn't log a second refund when HCB already refunded it" do
+          invoice.mark_refunded!(create(:user, :make_admin), 12_34)
+
+          expect { post_charge_refunded(id: invoice.stripe_charge_id, payment_intent: nil) }.not_to change { refunds.count }.from(1)
+        end
+      end
+    end
+
     context "with no Stripe signature" do
       it "returns 400 and does not process the webhook" do
         expect(StripeController.private_method_defined?(:handle_charge_updated)).to be(true)

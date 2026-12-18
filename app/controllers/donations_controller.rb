@@ -5,11 +5,12 @@ require "csv"
 class DonationsController < ApplicationController
   include SetEvent
   include DonationPageSetup
+  include DonationRedirect
   include Rails::Pagination
   include TurnstileProtection
 
-  skip_after_action :verify_authorized, only: [:finish_donation, :finished, :qr_code]
-  skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code]
+  skip_verify_authorized only: [:finish_donation, :finished, :qr_code, :jwks]
+  skip_before_action :signed_in_user, only: [:start_donation, :make_donation, :finish_donation, :finished, :qr_code, :jwks]
   before_action :set_donation, only: [:show, :update]
   before_action :set_event, only: [:start_donation, :make_donation, :qr_code, :export, :export_donors]
   before_action :check_dark_param
@@ -44,7 +45,7 @@ class DonationsController < ApplicationController
 
   # GET /donations/1
   def show
-    authorize @donation
+    authorize! @donation
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @donation.hcb_code)
     redirect_to hcb_code_path(@hcb_code.hashid)
   end
@@ -93,7 +94,7 @@ class DonationsController < ApplicationController
       end
     end
 
-    authorize @donation
+    authorize! @donation
     @hide_flash = true
 
     render "donations/start_donation"
@@ -107,8 +108,8 @@ class DonationsController < ApplicationController
       d_params[:amount] = (d_params[:amount] / (1 - @event.revenue_fee)).ceil
     end
 
-    if d_params[:name] == "Test User" || d_params[:email].ends_with?("@yopmail.com")
-      skip_authorization
+    if d_params[:name] == "Test User" || d_params[:email].to_s.strip.downcase.ends_with?("@yopmail.com")
+      skip_verify_authorized!
       redirect_to root_path and return
     end
 
@@ -120,9 +121,10 @@ class DonationsController < ApplicationController
     @donation = Donation.new(d_params.except(:goods).merge({ tax_deductible: }))
     @donation.event = @event
 
-    authorize @donation
+    authorize! @donation
 
     if @donation.save
+      remember_donor_for_redirect(@donation)
       redirect_to finish_donation_donations_path(@event, @donation.url_hash, background: @background)
     else
       @top_donors = []
@@ -152,6 +154,15 @@ class DonationsController < ApplicationController
   def finished
     @donation = Donation.find_by!(url_hash: params[:donation])
     @event = @donation.event
+
+    # An organization can send its donors to its own page instead of this one
+    redirect_donor_to_organization(@donation)
+  end
+
+  # The public key that organizations verify their donation redirect tokens with
+  def jwks
+    expires_in 1.hour, public: true
+    render json: Donation::RedirectToken.jwks
   end
 
   def qr_code
@@ -174,10 +185,10 @@ class DonationsController < ApplicationController
   def refund
     @donation = Donation.find(params[:id])
 
-    authorize @donation
+    authorize! @donation
 
     if @donation.canonical_transactions.any?
-      ::DonationService::Refund.new(donation_id: @donation.id, amount: Monetize.parse(params[:amount]).cents).run
+      ::DonationService::Refund.new(donation_id: @donation.id, amount: Monetize.parse(params[:amount]).cents, refunded_by: current_user).run
       redirect_to ledger_item_path(@donation.ledger_item), flash: { success: "The refund process has been queued for this donation." }
     else
       Donation::RefundJob.set(wait: 1.day).perform_later(@donation, Monetize.parse(params[:amount]).cents, current_user)
@@ -186,7 +197,7 @@ class DonationsController < ApplicationController
   end
 
   def export
-    authorize @event.donations.build
+    authorize! @event.donations.build
 
     respond_to do |format|
       format.csv do
@@ -199,7 +210,7 @@ class DonationsController < ApplicationController
   end
 
   def export_donors
-    authorize @event.donations.build
+    authorize! @event.donations.build
 
     respond_to do |format|
       format.csv do
@@ -209,14 +220,14 @@ class DonationsController < ApplicationController
   end
 
   def update
-    authorize @donation
+    authorize! @donation
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @donation.hcb_code)
 
     permitted = [:anonymous, :name]
-    permitted << :email if policy(@donation).update_email?
+    permitted << :email if allowed_to?(:update_email?, @donation)
 
     if @donation.update_donor_details(params.require(:donation).permit(*permitted))
-      if params[:resend_receipt] == "1" && policy(@donation).resend_receipt?
+      if params[:resend_receipt] == "1" && allowed_to?(:resend_receipt?, @donation)
         if @donation.receipt_resendable?
           @donation.send_receipt!
           redirect_to hcb_code_path(@hcb_code.hashid), flash: { success: "Edited the donor's details and resent their receipt to #{@donation.email}." }
@@ -269,23 +280,6 @@ class DonationsController < ApplicationController
 
   def set_donation
     @donation = Donation.find(params[:id])
-  end
-
-  def check_dark_param
-    if params[:dark].present? || cookies[:donation_dark]
-      @dark = true
-      cookies[:donation_dark] = true
-    end
-  end
-
-  def check_background_param
-    # because we're going to be injecting this value into a stylesheet,
-    # we ensure that it's a hex code to prevent: https://css-tricks.com/css-security-vulnerabilities/
-    @background = params[:background] unless (params[:background] =~ /\A[0-9a-fA-F]{6}\z/).nil?
-  end
-
-  def hide_seasonal_decorations
-    @hide_seasonal_decorations = true
   end
 
   def donation_params

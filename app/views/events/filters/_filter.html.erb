@@ -52,7 +52,7 @@
     </div>
   <% end %>
 
-  <% if organizer_signed_in? && @event.tags.any? %>
+  <% if allowed_to?(:filter_by_tag?, @event) && @event.tags.any? %>
     <div
       data-controller="menu"
       data-menu-append-to-value="turbo-frame#ledger"
@@ -68,8 +68,8 @@
       </button>
       <div class="menu__content menu__content--2 menu__content--compact h5" data-menu-target="content">
         <% @event.tags.each do |tag| %>
-          <div class="flex items-center" data-tag="<%= tag.id %>">
-            <button class="menu__action" title="Apply this tag" data-action="click->transactions#addTag menu#close" data-tag-id="<%= tag.id %>">
+          <div class="flex items-center" data-tag="<%= tag.hashid %>">
+            <button class="menu__action" title="Apply this tag" data-action="click->transactions#addTag menu#close" data-tag-id="<%= tag.hashid %>">
               <%= tag.label %>
             </button>
           </div>
@@ -78,7 +78,7 @@
     </div>
   <% end %>
 
-  <% admin_tool(@show_running_balance ? "" : "display-none") do %>
+  <% admin_tool(allowed_to?(:view_running_balances?, @event) && current_user.running_balance_enabled? ? "" : "display-none") do %>
     <div data-controller="menu" data-menu-append-to-value="turbo-frame#ledger" data-menu-placement-value="bottom-end" class="line-height-0">
       <button
         type="button"
