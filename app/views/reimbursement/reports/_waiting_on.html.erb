@@ -1,0 +1,25 @@
+<%# locals: (report:) %>
+
+<%# Shows the three hands a pending report passes through, and whose turn it is. %>
+<% if report.waiting_on %>
+  <% steps = [[:submitter, "Draft"], [:organization, "Organization review"], [:hcb, "HCB processing"]] %>
+  <% current_index = steps.index { |party, _| party == report.waiting_on } %>
+
+  <ol class="card p-0 mt-2 mb-2 list-none flex flex-col sm:flex-row" aria-label="Report progress">
+    <% steps.each_with_index do |(party, title), index| %>
+      <% current = index == current_index %>
+      <% done = index < current_index %>
+      <%= tag.li class: token_list("flex-1 min-w-0 flex items-center gap-3 p-3 border-0 border-solid border-smoke dark:border-darkless", "border-t sm:border-t-0 sm:border-l": index > 0, "opacity-60": !current), aria: { current: ("step" if current) } do %>
+        <span class="<%= token_list("w-7 h-7 flex-shrink-0 rounded-full flex items-center justify-center text-xs font-bold", current ? "bg-#{report.status_color}" : "border-2 border-solid border-smoke dark:border-darkless") %>">
+          <%= done ? inline_icon("checkmark", size: 20) : index + 1 %>
+        </span>
+        <span class="min-w-0">
+          <span class="block text-xs muted"><%= title %></span>
+          <span class="<%= token_list("block truncate", bold: current) %>">
+            <%= current ? report.waiting_on_text(viewer: current_user) : report.waiting_on_name(party, viewer: current_user).upcase_first %>
+          </span>
+        </span>
+      <% end %>
+    <% end %>
+  </ol>
+<% end %>

@@ -83,6 +83,8 @@
   </h2>
 </div>
 
+<%= render "reimbursement/reports/waiting_on", report: @report %>
+
 <% admin_only_user_comments = @report.user.comments.admin_only %>
 <% if admin_only_user_comments.any? %>
   <% admin_tool("mt2 p-3") do %>
