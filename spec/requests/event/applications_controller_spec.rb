@@ -55,6 +55,7 @@ RSpec.describe "Event::ApplicationsController", type: :request do
         expect(response).to have_http_status(:ok)
         page = Nokogiri::HTML(response.body)
         expect(page.css("li[aria-current='step'] > span").map(&:text)).to eq([label])
+        expect(page.css(".apply-draft__tabs li[aria-current='step'] .step-tab.active > span").map(&:text)).to eq([label])
         expect(page.at_css("header a[href='#{applications_path}']").text).to eq("My applications")
       end
     end

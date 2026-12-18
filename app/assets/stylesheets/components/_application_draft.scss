@@ -14,6 +14,10 @@
   }
 }
 
+.apply-draft__tabs {
+  display: none;
+}
+
 .apply-draft__steps {
   margin-block: 2.25rem;
 
@@ -238,25 +242,36 @@
   }
 
   .apply-draft__steps {
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
-    text-align: center;
-    font-size: 0.875rem;
+    display: none;
+  }
 
-    li {
-      border-top: 4px solid var(--primary);
-      padding-top: 0.5rem;
+  .apply-draft__tabs {
+    display: flex;
+    justify-content: safe center;
+    gap: clamp(0.5rem, 4vw, 2rem);
+    padding: 0.75rem 0.5rem;
+    overflow-x: auto;
+    border-block: 1px solid var(--smoke);
+    font-size: clamp(0.75rem, 3.6vw, 1rem);
+
+    [data-dark='true'] & {
+      border-color: var(--slate);
     }
 
-    [aria-current='step'] ~ li {
-      border-color: var(--divider);
+    .step-tab {
+      padding: 0;
+      gap: 0.375rem;
+      pointer-events: none;
     }
 
-    small {
-      display: none;
+    .step-tab__number {
+      width: 1.8em;
+      height: 1.8em;
     }
+  }
+
+  .apply-draft__form :is(input, textarea, select, button) {
+    scroll-margin-top: 10rem;
   }
 
   .apply-draft__help {
