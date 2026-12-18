@@ -28,6 +28,14 @@ class DisbursementPolicy < ApplicationPolicy
   # which is public for transparent organizations (see EventPolicy#ledger?).
   def repay? = record.destination_event&.accepts_public_transfers? || reader?(record.destination_event)
 
+  # Fronted money can be spent before the transfer settles, so a transfer is
+  # only fronted into an org its requester manages (Disbursement.frontable?).
+  def front? = manager?(record.destination_event)
+
+  # The admin review page warns when a transfer's requester isn't on the
+  # receiving org's team. Asked as the requester.
+  def request_as_receiving_team? = reader?(record.destination_event)
+
   # `can_send?` allows a missing source so `new?` can render a blank form,
   # but a transfer can't be created without one.
   def create? = record.source_event.present? && can_send? && can_receive?
