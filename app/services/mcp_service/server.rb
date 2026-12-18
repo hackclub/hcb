@@ -50,6 +50,7 @@ module McpService
         title: "HCB",
         version: "1.0.0",
         website_url: Rails.application.routes.url_helpers.root_url,
+        icons: icons,
         instructions: INSTRUCTIONS,
         tools: TOOLS,
         capabilities:,
@@ -66,6 +67,17 @@ module McpService
       end
 
       server
+    end
+
+    def icons
+      base_url = Rails.application.routes.url_helpers.root_url(protocol: FileUpload.target_protocol).chomp("/")
+
+      [
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-original.svg", mime_type: "image/svg+xml", sizes: ["any"], theme: "light"),
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-original.png", mime_type: "image/png", sizes: ["512x512"], theme: "light"),
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-dark.svg", mime_type: "image/svg+xml", sizes: ["any"], theme: "dark"),
+        MCP::Icon.new(src: "#{base_url}/brand/hcb-icon-icon-dark.png", mime_type: "image/png", sizes: ["512x512"], theme: "dark"),
+      ]
     end
 
     def use_file_tool?(params, server_context)
