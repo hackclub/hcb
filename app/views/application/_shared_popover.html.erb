@@ -8,7 +8,7 @@
       <%= inline_icon "external", size: 28 %>
     </a>
     <% if current_user&.auditor? %>
-      <button type="button" class="pop modal__external modal__external--copy muted tooltipped tooltipped--s" style="display: none;" aria-label="Copy link" data-popover-target="copyLink" data-action="popover#copyLink">
+      <button type="button" class="pop modal__external modal__external--copy admin-tools muted tooltipped tooltipped--s" style="display: none;" aria-label="Copy link" data-popover-target="copyLink" data-action="popover#copyLink">
         <%= inline_icon "link", size: 28 %>
       </button>
     <% end %>
