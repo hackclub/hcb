@@ -52,10 +52,21 @@ RSpec.describe "Comment notification settings" do
       expect(recipients(item, comment)).to match_array(emails(author))
     end
 
-    it "skips people in the thread who turned off their own threads, even with other threads on" do
+    it "still reaches teammates in the thread who turned off their own threads but kept all threads on" do
       earlier_commenter = on_team(create(:user))
       create(:comment, commentable: item, user: earlier_commenter)
       [author, earlier_commenter].each { |user| choose(user, { "comment.my_threads" => "off" }) }
+      teammate
+      comment = create(:comment, commentable: item, user: commenter)
+
+      expect(recipients(item, comment)).to match_array(emails(author, earlier_commenter, teammate))
+    end
+
+    it "skips people in the thread who turned off both, or who turned off their own threads and aren't on the team" do
+      outsider = create(:user)
+      create(:comment, commentable: item, user: outsider)
+      choose(author, { "comment.my_threads" => "off", "comment.all_threads" => "off" })
+      choose(outsider, { "comment.my_threads" => "off" })
       teammate
       comment = create(:comment, commentable: item, user: commenter)
 

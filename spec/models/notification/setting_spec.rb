@@ -90,6 +90,25 @@ RSpec.describe Notification::Setting do
       expect(defaults.config).to eq("donation.received" => "off", "invoice.paid" => "off")
     end
 
+    it "picks up the row a simultaneous first save created, instead of failing on the unique index" do
+      described_class.choose!(user:, frequencies: { "donation.received" => "off" })
+      # What the save that loses the race sees: no row when it looks, one by the time it inserts
+      relation = described_class.lock
+      found = false
+      allow(relation).to receive(:find_by).and_wrap_original do |find_by, *args|
+        next find_by.call(*args) if found
+
+        found = true
+        nil
+      end
+      allow(described_class).to receive(:lock).and_return(relation)
+
+      described_class.choose!(user:, frequencies: { "invoice.paid" => "off" })
+
+      expect(described_class.count).to eq(1)
+      expect(defaults.config).to eq("donation.received" => "off", "invoice.paid" => "off")
+    end
+
     it "ignores types that don't exist" do
       described_class.choose!(user:, frequencies: { "nope.nothing" => "off", "donation.received" => "off" })
 

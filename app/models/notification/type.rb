@@ -54,8 +54,8 @@ module Notification
       new(
         key: "comment.all_threads",
         category: :comments,
-        name: "All other threads",
-        description: "Comments on any other transaction in your organizations.",
+        name: "All threads in your organizations",
+        description: "Comments on every transaction in your organizations, even ones you aren’t part of.",
         legacy: ->(user) { user.all_threads? }
       ),
       new(

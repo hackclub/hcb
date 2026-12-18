@@ -54,7 +54,9 @@ module Notification
     def self.choose!(user:, frequencies:, event: nil)
       transaction do
         # Locked, so two saves at once can't each write back a config that is
-        # missing the other's change.
+        # missing the other's change. When both are the first save, the one
+        # that loses the insert picks up the winner's row, locked
+        # (find_or_create_by! falls back to create_or_find_by!).
         setting = lock.find_or_create_by!(user:, event:)
         setting.choose(frequencies)
         setting.save!
