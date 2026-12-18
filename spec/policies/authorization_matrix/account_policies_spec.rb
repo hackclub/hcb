@@ -144,7 +144,7 @@ RSpec.describe LegalEntityPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
   rules = %i[show? replace? set_legal_entity? switch? show_masked_tin? link_as_tax_legal_entity? create? new?]
   # Asked with the LegalEntity class.
-  class_rules = %i[manage_anyones_payout_methods?]
+  class_rules = %i[manage_anyones_payout_methods? relink_managed_legal_entities?]
   someone_elses = ->(_event, _user) { create(:legal_entity_user).legal_entity }
   their_own = ->(_event, user) { create(:legal_entity_user, user:).legal_entity }
 

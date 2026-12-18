@@ -95,6 +95,14 @@ module Admin
 
     private
 
+    # The admin area is open to auditors (read-only); relinking and moving
+    # payments change data.
+    def require_admin
+      return if allowed_to?(:relink_managed_legal_entities?, LegalEntity)
+
+      redirect_to root_path, flash: { error: "Only admins can do that." }
+    end
+
     def set_legal_entity
       @legal_entity = LegalEntity.find_by_hashid!(params[:id])
     end

@@ -27,6 +27,10 @@ class LegalEntityPolicy < ApplicationPolicy
   # only the viewer's own.
   def manage_anyones_payout_methods? = staff?(:write)
 
+  # Asked with LegalEntity: relinking any managed entity to another of its
+  # recipient's entities, and moving sent payments onto its replacement.
+  def relink_managed_legal_entities? = staff?(:write)
+
   private
 
   def in_entity? = user.present? && record.emails.include?(user.email)
