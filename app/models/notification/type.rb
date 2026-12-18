@@ -8,25 +8,15 @@ module Notification
   # `User#notify?`). Emails people must not miss (security, failed transfers,
   # anything that needs them to act) don't belong here.
   class Type
-    CATEGORIES = {
-      comments: "Comments",
-      donations: "Donations",
-      invoices: "Invoices",
-      team: "Team",
-      summaries: "Monthly summaries",
-    }.freeze
-
-    attr_reader :key, :category, :name, :description
+    attr_reader :key, :name, :description
 
     # `default` is what someone who never changed this setting gets. `legacy`
     # reads their answer from the user columns that held it before
     # Notification::Setting existed, which nothing writes to anymore.
-    def initialize(key:, category:, name:, description:, default: INSTANT, legacy: nil)
-      raise ArgumentError, "unknown category #{category.inspect}" unless CATEGORIES.key?(category)
+    def initialize(key:, name:, description: nil, default: INSTANT, legacy: nil)
       raise ArgumentError, "unknown frequency #{default.inspect}" unless FREQUENCIES.include?(default)
 
       @key = key
-      @category = category
       @name = name
       @description = description
       @default = default
@@ -39,67 +29,36 @@ module Notification
       @legacy.call(user) ? INSTANT : OFF
     end
 
-    def category_name = CATEGORIES.fetch(category)
-
     def to_s = key
 
+    # In the order the settings page lists them. `description` is only for
+    # what the name doesn't already say.
     ALL = [
       new(
         key: "comment.my_threads",
-        category: :comments,
-        name: "Threads you’re part of",
-        description: "Comments on transactions and reports that are yours, that you’ve commented on, or that mention you.",
+        name: "Comments on your threads",
+        description: "Transactions and reports that are yours, that you’ve commented on, or that mention you.",
         legacy: ->(user) { !user.no_threads? }
       ),
       new(
         key: "comment.all_threads",
-        category: :comments,
-        name: "All threads in your organizations",
-        description: "Comments on every transaction in your organizations, even ones you aren’t part of.",
+        name: "Comments on every thread",
+        description: "Every transaction in your organizations, even ones you aren’t part of.",
         legacy: ->(user) { user.all_threads? }
       ),
-      new(
-        key: "donation.received",
-        category: :donations,
-        name: "New donations",
-        description: "Each time someone donates to your organization."
-      ),
-      new(
-        key: "donation.goal_reached",
-        category: :donations,
-        name: "Donation goal reached",
-        description: "When your organization hits its donation goal."
-      ),
-      new(
-        key: "invoice.sent",
-        category: :invoices,
-        name: "Invoice sent",
-        description: "When someone on your team sends an invoice. Only managers get these."
-      ),
-      new(
-        key: "invoice.paid",
-        category: :invoices,
-        name: "Invoice paid",
-        description: "When a sponsor pays an invoice."
-      ),
-      new(
-        key: "organizer_position.joined",
-        category: :team,
-        name: "New team members",
-        description: "When someone accepts an invitation to join your organization."
-      ),
+      new(key: "donation.received", name: "New donations"),
+      new(key: "donation.goal_reached", name: "Donation goal reached"),
       new(
         key: "donation.monthly_summary",
-        category: :summaries,
-        name: "Donation summary",
-        description: "The month’s donations, and progress towards your donation goal if you’ve set one.",
+        name: "Monthly donation summary",
         legacy: ->(user) { user.monthly_donation_summary == true }
       ),
+      new(key: "invoice.sent", name: "Invoice sent", description: "Only managers get these."),
+      new(key: "invoice.paid", name: "Invoice paid"),
+      new(key: "organizer_position.joined", name: "New team members"),
       new(
         key: "event_follow.monthly_summary",
-        category: :summaries,
-        name: "Follower summary",
-        description: "Who started following your organization this month.",
+        name: "Monthly follower summary",
         legacy: ->(user) { user.monthly_follower_summary == true }
       ),
     ].index_by(&:key).freeze

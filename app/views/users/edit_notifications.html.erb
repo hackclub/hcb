@@ -2,94 +2,84 @@
 <% page_md %>
 <% disabled = !allowed_to?(:update?, @user) %>
 <% own_account = @user == current_user %>
-<% defaults_path = own_account ? settings_notifications_path : notifications_user_path(@user) %>
+<% page_path = own_account ? settings_notifications_path : notifications_user_path(@user) %>
 <% setting = @preferences.setting(@user, @event) %>
 
 <%= render "users/nav", selected: :settings_notifications %>
 <turbo-frame id="settings" autoscroll data-autoscroll-behavior="smooth">
   <%= render "users/settings_header", active: "notifications" %>
   <section>
-    <% if @event %>
-      <%= link_to defaults_path, class: "flex items-center gap-1 muted text-decoration-none mb-3 w-fit", data: { turbo_frame: "_top" } do %>
-        <%= inline_icon "view-back", size: 20 %>
-        All notification settings
-      <% end %>
-    <% end %>
+    <%# Organizations with settings of their own get a tab. The rest can be given some from the button. %>
+    <% customized, following = @events.partition { |event| @preferences.setting(@user, event)&.customized? } %>
+    <% tabs = (customized + [@event]).compact.uniq %>
+    <% addable = following - tabs %>
 
-    <%= form_with url: user_notification_settings_path(@user), method: :patch, class: "card", data: { turbo_frame: "_top" } do |form| %>
-      <%= form.hidden_field :event_id, value: @event.slug if @event %>
+    <div class="card">
+      <div class="flex items-center gap-3 mb-1">
+        <h2 class="h2 m-0">Emails</h2>
+        <span id="notification_settings_saved" role="status" class="flex items-center h-6"></span>
+      </div>
+      <p class="muted mt-0 mb-3">
+        Important emails, like security alerts and anything <%= own_account ? "you need" : "they need" %> to act on, are always sent.
+      </p>
+
+      <% if @events.many? || @event %>
+        <ul class="tab-container bg-transparent mt-0 mb-3">
+          <%= settings_tab active: @event.nil? do %>
+            <%= link_to "All organizations", page_path, data: { turbo_frame: "_top" } %>
+          <% end %>
+          <% tabs.each do |event| %>
+            <%= settings_tab active: event == @event do %>
+              <%= link_to event.name, own_account ? settings_notifications_path(event_id: event.slug) : notifications_user_path(@user, event_id: event.slug), data: { turbo_frame: "_top" } %>
+            <% end %>
+          <% end %>
+          <% if addable.any? %>
+            <%= settings_tab do %>
+              <%= link_to "#", class: "flex items-center gap-1", data: { modal: "customize_organization" } do %>
+                <%= inline_icon "plus", size: 20 %>
+                Customize an organization
+              <% end %>
+            <% end %>
+          <% end %>
+        </ul>
+
+        <% if addable.any? %>
+          <%= modal "Customize an organization", id: "customize_organization", class: "max-w-md overflow-visible [&>header]:rounded-t-[inherit]" do %>
+            <p class="muted mt-0">Pick an organization to choose different emails for it. The rest keep following <%= own_account ? "your" : "their" %> settings for all organizations.</p>
+            <%= form_with url: page_path, method: :get, class: "m-0", data: { turbo_frame: "_top" } do |form| %>
+              <%= combobox_tag :event_id,
+                    choices: addable.map { |event| { value: event.slug, label: event.name } },
+                    placeholder: "Choose an organization…",
+                    class: "!max-w-full !w-full",
+                    required: true,
+                    aria: { label: "Organization" } %>
+              <%= form.submit "Continue", class: "btn mt-3", name: nil %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
 
       <% if @event %>
-        <div class="flex items-center gap-3 mb-1">
+        <div class="flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-neutral-800 px-3 py-2 mb-3 h5">
           <% if @event.logo.attached? %>
-            <%= image_tag @event.logo, height: 36, width: 36, class: "rounded flex-shrink-0", alt: "" %>
+            <%= image_tag @event.logo, height: 20, width: 20, class: "rounded flex-shrink-0", alt: "" %>
+          <% else %>
+            <span class="flex flex-shrink-0 muted"><%= inline_icon "info", size: 20 %></span>
           <% end %>
-          <h2 class="h2 m-0"><%= @event.name %></h2>
+          <span>These switches only change emails about <strong><%= @event.name %></strong>.</span>
         </div>
-        <p class="muted mt-0 mb-4">
-          What you change here only applies to emails about <%= @event.name %>.
-          Everything else follows <%= link_to (own_account ? "your defaults" : "their defaults"), defaults_path, data: { turbo_frame: "_top" } %>.
-        </p>
-      <% else %>
-        <h2 class="h2 mt-0 mb-1">Email notifications</h2>
-        <p class="muted mt-0 mb-4">
-          Choose which emails <%= own_account ? "you get" : "#{@user.first_name} gets" %> about <%= own_account ? "your" : "their" %> organizations.
-        </p>
       <% end %>
 
-      <% Notification.types.group_by(&:category_name).each_with_index do |(category_name, types), index| %>
-        <%= tag.hr class: "my-4" unless index.zero? %>
-        <fieldset class="field">
-          <legend class="font-medium mb-2"><%= category_name %></legend>
-          <% types.each do |type| %>
-            <%= render "users/notification_settings/type", type:, disabled:,
-                  enabled: @preferences.notify?(@user, type, event: @event),
-                  customized: @event.present? && setting&.customized?(type) %>
-          <% end %>
-        </fieldset>
+      <% Notification.types.each do |type| %>
+        <%= render "users/notification_settings/type", type:, disabled:, user: @user, event: @event,
+              enabled: @preferences.notify?(@user, type, event: @event),
+              customized: @event.present? && setting&.customized?(type) %>
       <% end %>
 
       <% unless @event %>
-        <hr class="my-4">
-        <fieldset class="field">
-          <legend class="font-medium">Card charges</legend>
-          <p class="h5 muted mt-0 mb-3">
-            Get a notification when there’s a charge on any of <%= own_account ? "your" : "their" %> cards.
-          </p>
-          <div class="field field--options max-w-3xl grid grid--narrow">
-            <% { email_and_sms: ["Email & SMS", "announcement"], email: ["Email", "email"], sms: ["SMS", "message"], nothing: ["None", "forbidden"] }.each do |value, (label, icon)| %>
-              <%= form.radio_button :charge_notifications, value, checked: @user.charge_notifications == value.to_s, disabled: %>
-              <%= form.label :charge_notifications, value: do %>
-                <%= inline_icon icon, size: 28 %>
-                <strong><%= label %></strong>
-              <% end %>
-            <% end %>
-          </div>
-        </fieldset>
+        <hr class="my-3">
+        <%= render "users/notification_settings/card_charges", user: @user, disabled: %>
       <% end %>
-
-      <div class="flex items-center gap-3 flex-wrap mt-4">
-        <%= form.submit "Save settings", disabled: %>
-        <% if @event && setting&.customized? && !disabled %>
-          <%= link_to "Reset to defaults",
-                user_notification_settings_path(@user, event_id: @event.slug),
-                class: "btn bg-muted",
-                data: {
-                  turbo_method: :delete,
-                  turbo_confirm: "Go back to #{own_account ? "your" : "their"} default notification settings for #{@event.name}?",
-                  turbo_frame: "_top"
-                } %>
-        <% end %>
-      </div>
-    <% end %>
-
-    <% if @event.nil? && @events.any? %>
-      <%= render "users/notification_settings/organizations", events: @events, preferences: @preferences, user: @user %>
-    <% end %>
-
-    <p class="muted h5 mt-3 mb-0">
-      Some emails are always sent: security alerts, updates on <%= own_account ? "your" : "their" %> own cards,
-      transfers and reimbursements, and anything that needs <%= own_account ? "you" : "them" %> to act.
-    </p>
+    </div>
   </section>
 </turbo-frame>

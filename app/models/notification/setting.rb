@@ -64,6 +64,15 @@ module Notification
       end
     end
 
+    # Forgets what someone chose for one type, so it follows its fallback again
+    def self.reset!(user:, type:, event: nil)
+      transaction do
+        setting = lock.find_by(user:, event:)
+        setting&.update!(config: setting.config.except(Type[type].key))
+        setting
+      end
+    end
+
     # The frequency stored for `type`, if they changed it here. Anything
     # that isn't a frequency (a hand-edited row, a value from a newer release)
     # counts as not set, so the notification falls back to being sent as usual.

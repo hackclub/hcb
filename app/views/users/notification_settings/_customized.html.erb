@@ -1,0 +1,18 @@
+<%# locals: (type:, customized:, part:, disabled: false) %>
+<%# What marks a setting that was changed for the organization being viewed:
+    a dot by its name (`part: :dot`) and a button by its switch that puts it
+    back (`part: :undo`). A Turbo Stream replaces both when the setting is saved. %>
+
+<%# The undo's slot keeps its size when empty, so the row doesn't move when the button comes and goes %>
+<span id="notification_<%= type.key.parameterize(separator: "_") %>_<%= part %>" class="<%= part == :undo ? "flex items-center justify-center size-8" : "flex items-center" %>">
+  <% if customized && part == :dot %>
+    <span class="block size-2 rounded-full bg-primary" aria-hidden="true"></span>
+    <span class="sr-only">(different from all organizations)</span>
+  <% elsif customized && !disabled %>
+    <%= button_tag name: :reset, value: type.key, type: :submit,
+          class: "pop muted size-8 !p-0 !m-0 flex items-center justify-center tooltipped tooltipped--w",
+          aria: { label: "Reset to default settings" } do %>
+      <%= inline_icon "reply", size: 20 %>
+    <% end %>
+  <% end %>
+</span>
