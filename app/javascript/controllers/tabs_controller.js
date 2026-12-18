@@ -42,9 +42,11 @@ export default class extends Controller {
   }
 
   show(id) {
-    if (!this.tabTargets.some(tab => tab.id === id)) return
+    // Only the first match: some menus render two panels with the same id.
+    const active = this.tabTargets.find(tab => tab.id === id)
+    if (!active) return
 
-    this.tabTargets.forEach(tab => this.toggle(tab, tab.id === id))
+    this.tabTargets.forEach(tab => this.toggle(tab, tab === active))
     this.btnTargets.forEach(btn => {
       const selected = panelOf(btn) === id
       btn.classList.toggle('active', selected)
