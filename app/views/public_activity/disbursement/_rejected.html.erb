@@ -8,7 +8,8 @@
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
     rejected a <%= render_money activity.trackable.amount %> card grant on
     <%= link_to source.name, source %> for
-    <span class="muted"><%= activity.trackable.card_grant.user&.name || activity.trackable.card_grant.email %></span>
+    <% card_grant = activity.trackable.card_grant %>
+    <span class="muted"><%= card_grant.user&.name || (allowed_to?(:view_email?, card_grant) ? card_grant.email : "its recipient") %></span>
   <% end %>
 <% else %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>

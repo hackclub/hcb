@@ -107,7 +107,7 @@
       </div>
     <% end %>
 
-    <% if stripe_card.user == current_user || auditor_signed_in? %>
+    <% if allowed_to?(:view_cardholder_address?, stripe_card) %>
       <div class="fs-mask">
         <strong class="inline-flex items-center" style="gap: 4px">
           Address

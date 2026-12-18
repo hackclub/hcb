@@ -72,5 +72,27 @@ RSpec.describe "Event ledger running balance", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Running balance")
     end
+
+    it "renders tag menu actions only when the row's menu is requested" do
+      item = mapped_item(amount_cents: -3_00, memo: "snacks", datetime: Date.new(2024, 1, 2))
+      tag = create(:tag, event:, label: "Food")
+      item.tags << tag
+
+      get event_ledger_path(event)
+
+      expect(response).to have_http_status(:ok)
+      frame_id = "tag_menu_ledger_item_#{item.id}"
+      frame = Nokogiri::HTML5(response.body).at_css("template[data-menu-target='content'] ##{frame_id}")
+      expect(frame["loading"]).to eq("lazy")
+      expect(frame.css("form")).to be_empty
+
+      get frame["src"], headers: { "Turbo-Frame" => frame_id }
+
+      expect(response).to have_http_status(:ok)
+      content = Nokogiri::HTML5(response.body).at_css("##{frame_id}")
+      expect(content.at_css("form[action='#{ledger_item_toggle_tag_path(item)}']").text).to include("Food", "✓")
+      expect(content.at_css("form[action='#{event_tag_path(event, tag)}']")).to be_present
+      expect(content.text).to include("Create tag")
+    end
   end
 end

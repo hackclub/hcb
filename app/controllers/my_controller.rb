@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
 class MyController < ApplicationController
-  skip_after_action :verify_authorized, only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed] # do not force pundit
+  skip_verify_authorized only: [:activities, :toggle_admin_activities, :cards, :missing_receipts_list, :missing_receipts_icon, :inbox, :reimbursements, :reimbursements_section, :reimbursements_icon, :tasks, :payroll, :pay, :feed]
   skip_before_action :signed_in_user, only: [:cards, :reimbursements]
   before_action :signed_in_or_unverified_user, only: [:cards, :reimbursements]
   before_action :set_reimbursement_reports, only: [:reimbursements, :reimbursements_section, :reimbursements_icon]
 
   def activities
     @before = params[:before] || Time.now
-    if auditor_signed_in? && cookies[:admin_activities] == "everyone"
+    # The admin homepage's "See all" passes `scope=everyone` to show everyone's
+    # activity without changing the saved preference.
+    @activities_scope = "everyone" if allowed_to?(:view_everyones_activity?, :staff) && params[:scope] == "everyone"
+    if viewing_all_activities? || @activities_scope == "everyone"
       @activities = PublicActivity::Activity.all.before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
       @activities = PublicActivity::Activity.for_user(current_user).before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
@@ -38,6 +41,7 @@ class MyController < ApplicationController
 
   def tasks
     @tasks = current_user.tasks
+    @incomplete_tasks = @tasks.incomplete.includes(:taskable)
     respond_to do |format|
       format.html
       format.json { render json: { count: @tasks.count } }
@@ -48,6 +52,11 @@ class MyController < ApplicationController
     @missing = current_user.card_charges_missing_receipt
                            .order(datetime: :desc)
                            .preload(:tags, :hcb_code, linked_object: { stripe_card: { stripe_cardholder: :user } }, primary_ledger: [:event, { card_grant: :event }])
+
+    if params[:preview].present?
+      @missing_count = @missing.count
+      @missing = @missing.limit(10)
+    end
 
     if @missing.any?
       render :missing_receipts_list, layout: !request.xhr?
@@ -127,7 +136,7 @@ class MyController < ApplicationController
     end
 
     @mailbox_address = current_user.active_mailbox_address
-    @receipts = Receipt.in_receipt_bin.with_attached_file.where(user: current_user)
+    @receipts = Receipt.in_receipt_bin.with_attached_file.preload(:user, :suggested_pairings).where(user: current_user)
 
     if flash[:popover]
       @popover = flash[:popover]
@@ -144,9 +153,11 @@ class MyController < ApplicationController
 
   def reimbursements_section
     @section = params[:section].to_sym
+    @date_column = @section == :mine ? :updated_at : :submitted_at
     @reports = reimbursement_sections.fetch(@section)
-                                     .order(created_at: :desc)
-                                     .includes(:user, :event, :payout_holding)
+                                     .order(@date_column => :desc)
+                                     .includes(:event, :payout_holding, user: { profile_picture_attachment: :blob })
+    @amounts = Reimbursement::Report.amount_cents_by_id(Reimbursement::Report.where(id: @reports.map(&:id)))
   end
 
   def reimbursements_icon
@@ -182,7 +193,7 @@ class MyController < ApplicationController
       canceled: all_payments.where(aasm_state: "rejected").sum(:amount_cents)
     }
 
-    @payments = all_payments.includes(:event, :payee, { payroll_invoice: { receipts: :file_attachment } }, attempts: :payout).order(created_at: :desc)
+    @payments = all_payments.includes(:event, :payee, { payroll_invoice: { receipts: { file_attachment: :blob } } }, attempts: { payout: { ledger_item: { primary_ledger: :event } } }).order(created_at: :desc)
     @payments = @payments.search_purpose_and_event(params[:q]) if params[:q].present?
     @payments = @payments.where(aasm_state: %w[pending_legal_entity under_review sent]) if params[:status] == "in_transit"
     @payments = @payments.where(aasm_state: "successful") if params[:status] == "deposited"
@@ -197,7 +208,7 @@ class MyController < ApplicationController
     @contractor_positions = Payroll::Position.joins(payee: { legal_entity: :legal_entity_users })
                                              .where(legal_entity_users: { user_id: current_user.id })
                                              .where(payees: { legal_entity_id: @legal_entity.id })
-                                             .includes(payee: :event)
+                                             .includes(:event, payee: [:event, :legal_entity])
                                              .order(created_at: :desc)
                                              .load
     @tax_form_required = @contractor_positions.any? && !@legal_entity.completed_tax_form?
@@ -211,9 +222,9 @@ class MyController < ApplicationController
   end
 
   def feed
-    @event_follows = current_user.event_follows
-    @all_announcements = Announcement.published.where(event: @event_follows.map(&:event)).order(published_at: :desc, created_at: :desc)
-    @announcements = @all_announcements.page(params[:page]).per(10)
+    @event_follows = current_user.event_follows.includes(event: { logo_attachment: :blob })
+    @all_announcements = Announcement.published.where(event_id: @event_follows.select(:event_id)).order(published_at: :desc, created_at: :desc)
+    @announcements = @all_announcements.includes(:event, author: { profile_picture_attachment: :blob }).page(params[:page]).per(10)
   end
 
   private

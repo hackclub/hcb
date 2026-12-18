@@ -124,8 +124,9 @@ class Payee < ApplicationRecord
     existing
   end
 
+  # Organizers can fix a managed payee's email until the recipient links it.
   def email_frozen?
-    legal_entity.present? && !legal_entity.managed?
+    legal_entity.present? && (!legal_entity.managed? || legal_entity.linked_tax_legal_entity?)
   end
 
   private

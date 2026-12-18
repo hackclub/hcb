@@ -19,7 +19,7 @@
 #  failed_at                      :datetime
 #  form_type                      :string
 #  sent_at                        :datetime
-#  signing_url                    :string
+#  signing_url_ciphertext         :text
 #  source                         :string           default("taxbandits"), not null
 #  taxbandits_status              :string
 #  taxbandits_tin_matching_status :string
@@ -48,7 +48,9 @@ module Tax
 
     set_public_id_prefix :tfm
     acts_as_paranoid
-    has_paper_trail
+    has_paper_trail skip: [:signing_url]
+
+    has_encrypted :signing_url
 
     belongs_to :legal_entity
 
@@ -85,6 +87,7 @@ module Tax
     scope :not_discarded, -> { where.not(aasm_state: :discarded) }
 
     validate :tin_hash_cannot_change, on: :update
+    validate :legal_entity_can_hold_form, if: :will_save_change_to_legal_entity_id?
 
     after_update if: -> {
       taxbandits_status_previously_changed?(to: :completed) ||
@@ -320,6 +323,21 @@ module Tax
       if tin_hash_changed? && tin_hash_was.present?
         errors.add(:tin_hash, "cannot change once set")
       end
+    end
+
+    # Managed entities only hold forms their organization entered, and linked
+    # ones hold none.
+    def legal_entity_can_hold_form
+      return if legal_entity.nil? || !legal_entity.managed?
+
+      if legal_entity.linked_tax_legal_entity?
+        errors.add(:legal_entity, "takes its tax information from another legal entity")
+        return
+      end
+
+      return if manual?
+
+      errors.add(:legal_entity, "is managed, so it can only hold tax forms entered by its organization")
     end
 
     def send_using_taxbandits!

@@ -2,7 +2,7 @@
   "name": "@hackclub/bank",
   "private": true,
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=24.24.0"
   },
   "dependencies": {
     "@appsignal/javascript": "^1.5.0",
@@ -19,7 +19,7 @@
     "@github/text-expander-element": "^2.9.4",
     "@github/webauthn-json": "^2.1.1",
     "@hackclub/icons": "^0.2.1",
-    "@hcb.gg/wrapped": "^2026.0.1",
+    "@hcb.gg/wrapped": "^2026.0.8",
     "@hotwired/stimulus": "^3.2.2",
     "@hotwired/stimulus-webpack-helpers": "^1.0.1",
     "@hotwired/turbo-rails": "^8.0.16",
@@ -44,7 +44,6 @@
     "fuzzysort": "^3.1.0",
     "gsap": "^3.14.2",
     "html-to-image": "^1.11.13",
-    "intl": "^1.2.5",
     "js-confetti": "^0.13.1",
     "kbar": "^0.1.0-beta.48",
     "local-time": "^3.0.3",
