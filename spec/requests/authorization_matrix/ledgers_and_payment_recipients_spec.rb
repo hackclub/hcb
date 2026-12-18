@@ -50,7 +50,7 @@ RSpec.describe "Authorization matrix: ledgers and payment recipients", type: :re
     end
 
     # The org is gone, so nobody can delete its recipients:
-    # role_at_least? answers false for everyone, admins included, without an org.
+    # Role checks answer false for everyone, admins included, without an org.
     it "keeps a deleted org's recipient, even for an admin" do
       event = authz_org
       recipient = create(:payment_recipient, event:)

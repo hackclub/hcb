@@ -14,7 +14,7 @@
         —
       </span>
     </div>
-    <% unless @event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !allowed_to?(:view_full_history?, @event) %>
+    <% if allowed_to?(:view_income_and_expenses?, @event) %>
       <div class="stat stat--small">
         <span class="stat__label">Total revenue</span>
         <span class="stat__value stat__value--no-space">

@@ -180,14 +180,12 @@ RSpec.describe ApplicationPolicy do
         expect(answers(create(:user, :make_admin)).values).to all(be(true))
       end
 
-      # FOR NOW, like OrganizerPosition.role_at_least?; goes away when admins
-      # come out of role checks.
+      # FOR NOW; goes away when admins come out of role checks.
       it "gives nobody a role when there's no org, not even admins" do
         admin = create(:user, :make_admin)
         policy = klass.new(nil, user: admin)
 
         expect(%i[reader_role? member_role? manager_role?].map { policy.apply(it) }).to all(be(false))
-        expect(OrganizerPosition.role_at_least?(admin, nil, :reader)).to be(false)
       end
 
       it "gives auditors staff read only, and no role" do
@@ -241,8 +239,8 @@ RSpec.describe ApplicationPolicy do
         end
       end
 
-      # FOR NOW, like OrganizerPosition.role_at_least?: not even admins. Once
-      # admins come out of role checks, this stays true for everyone.
+      # FOR NOW, not even admins. Once admins come out of role checks, this
+      # stays true for everyone.
       it "gives nobody a role" do
         organizer = create(:organizer_position, role: :manager).user
         answers = ->(user) { %i[reader_role? member_role? manager_role?].map { klass.new(nil, user:).apply(it) } }

@@ -138,7 +138,7 @@
 
   <td class="nowrap transaction__amount">
     <span class="flex items-center justify-end">
-      <% if ct.likely_account_verification_related? && !allowed_to?(:view_verification_deposits?, ct) %>
+      <% if ct.likely_account_verification_related? && !allowed_to?(:view_verification_deposits?, ct.event) %>
         <%= redacted_amount %>
       <% else %>
         <span><%= render_money ct.amount %></span>
