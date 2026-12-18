@@ -24,7 +24,7 @@ class DocumentPolicy < ApplicationPolicy
 
   def ways_to_give?
     Flipper.enabled?(:ways_to_give_2026_12_16, record) &&
-      !(record&.unapproved? || record&.pending?) && !record.demo_mode? && !record.financially_frozen? &&
+      record.approved? && !record.demo_mode? && !record.financially_frozen? &&
       record.plan.donations_enabled? &&
       (reader?(record) || staff?(:read))
   end

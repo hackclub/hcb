@@ -264,6 +264,30 @@ RSpec.describe "Ways to give", type: :request do
       expect(pdf_html).to be_empty
     end
 
+    %w[rejected pending unapproved].each do |state|
+      it "is not available for a #{state} organization" do
+        event.update!(aasm_state: state)
+        manager = create(:user)
+        create(:organizer_position, event:, user: manager, role: :manager)
+        sign_in_with(manager)
+
+        get event_ways_to_give_path(event, format: :pdf)
+
+        expect(response).to have_http_status(:found)
+        expect(pdf_html).to be_empty
+      end
+
+      it "is not available to staff for a #{state} organization" do
+        event.update!(aasm_state: state)
+        sign_in_with(create(:user, :make_admin))
+
+        get event_ways_to_give_path(event, format: :pdf)
+
+        expect(response).to have_http_status(:found)
+        expect(pdf_html).to be_empty
+      end
+    end
+
     describe "who can get it" do
       role_matrix(interface: :web,
                   allowed: %i[reader member manager parent_reader parent_member parent_manager auditor admin],
@@ -308,6 +332,20 @@ RSpec.describe "Ways to give", type: :request do
       expect(response).to have_http_status(:found)
       expect(pdf_html).to be_empty
     end
+
+    %w[rejected pending unapproved].each do |state|
+      it "is not available for a #{state} organization" do
+        event.update!(aasm_state: state)
+        manager = create(:user)
+        create(:organizer_position, event:, user: manager, role: :manager)
+        sign_in_with(manager)
+
+        get event_ways_to_give_path(event, format: :png)
+
+        expect(response).to have_http_status(:found)
+        expect(pdf_html).to be_empty
+      end
+    end
   end
 
   describe "the Documents tab" do
@@ -332,6 +370,20 @@ RSpec.describe "Ways to give", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
+    end
+
+    %w[rejected pending unapproved].each do |state|
+      it "leaves it out for a #{state} organization" do
+        event.update!(aasm_state: state)
+        reader = create(:user)
+        create(:organizer_position, event:, user: reader, role: :reader)
+        sign_in_with(reader)
+
+        get event_documents_path(event)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
+      end
     end
 
     it "leaves it out when the ways_to_give_2026_12_16 flag is off" do
