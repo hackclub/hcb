@@ -191,6 +191,21 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
     end
 
+    it "leaves out bank details when the routing number is missing" do
+      allow_any_instance_of(Event).to receive(:routing_number).and_return(nil)
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_ways_to_give_path(event, format: :pdf)
+
+      expect(response).to have_http_status(:ok)
+      expect(pdf_html.last).to include("for bank details")
+      expect(pdf_html.last).not_to include("111122223333")
+      expect(pdf_html.last).not_to include("Contains bank details")
+      expect(response.headers["Content-Disposition"]).to include('filename="Ways to Give to ')
+    end
+
     %i[make_auditor make_admin].each do |staff|
       it "includes bank details for staff (#{staff.to_s.delete_prefix("make_")})" do
         sign_in_with(create(:user, staff))
