@@ -258,14 +258,15 @@ module PopoverHelper
   end
 
   # An invoice contact, from an event's contacts page. `edit: true` opens it
-  # straight to its form.
+  # straight to its form. The URL stays on the contact either way: saving or
+  # cancelling returns to its details within the frame, which the popover's
+  # URL and title don't follow.
   def sponsor_popover_data(sponsor, edit: false)
     popover_data(
       title: sponsor.name,
-      state_title: edit ? "Edit #{sponsor.name}" : sponsor.name,
       src: edit ? edit_sponsor_path(sponsor, frame: true) : sponsor_path(sponsor, frame: true),
       frame_id: dom_id(sponsor),
-      state_url: edit ? edit_sponsor_path(sponsor) : sponsor_path(sponsor),
+      state_url: sponsor_path(sponsor),
       external_link: sponsor_path(sponsor)
     )
   end

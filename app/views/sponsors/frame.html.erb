@@ -8,6 +8,9 @@
     <%# Saved from the popover's form: bring the row behind it and the popover's title up to date %>
     <%= turbo_stream.replace dom_id(@sponsor, :row), partial: "sponsors/row", locals: { sponsor: @sponsor, invoice_count:, invoiced_total:, last_invoiced_at: } %>
     <%= turbo_stream.update "shared_popover_title", @sponsor.name %>
+  <% else %>
+    <%# Cancelled out of the form: clear a banner left from an earlier save %>
+    <%= turbo_stream.update "shared_popover_flash", "" %>
   <% end %>
 
   <div class="statset">
@@ -40,6 +43,14 @@
     <%= link_to "Open in Stripe dashboard", @sponsor.stripe_dashboard_url, target: "_blank" %>
   <% end %>
 
-  <h3 class="section-title">Invoices</h3>
+  <div class="flex items-center justify-between gap-2 mt-8 mb-4">
+    <h3 class="section-title !my-0">Invoices</h3>
+    <% if Authz.for(current_user).allowed_to?(:create?, @event, with: InvoicePolicy) %>
+      <%= link_to new_event_invoice_path(@event), class: "btn btn-small btn--icon bg-success" do %>
+        <%= inline_icon "send" %>
+        Send an invoice
+      <% end %>
+    <% end %>
+  </div>
   <%= render "sponsors/invoices", invoices: @invoices %>
 <% end %>
