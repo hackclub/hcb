@@ -114,5 +114,23 @@ RSpec.describe "Other ways to give", type: :system do
         expect(page).to have_no_link("Download PDF")
       end
     end
+
+    it "keeps all five tabs within reach on a narrow phone" do
+      event.update!(is_public: true)
+      page.driver.resize(320, 800)
+      visit event_donation_overview_path(event)
+      find("button[data-modal=share_donation_page]").click
+
+      within "#share_donation_page" do
+        expect(page).to have_css("button[data-tabs-target=btn]", count: 5)
+        # The last tab is on screen, once the row is scrolled to its end if a font is too wide for them all to fit
+        right = evaluate_script("(pdf => { pdf.parentElement.scrollLeft = pdf.parentElement.scrollWidth; return pdf.getBoundingClientRect().right })(document.querySelector('#share_donation_page button#pdf'))")
+        expect(right).to be <= 320
+
+        click_on "PDF"
+        expect(page).to have_css("button.active", text: "PDF", count: 1)
+        expect(page).to have_link("Download PDF")
+      end
+    end
   end
 end

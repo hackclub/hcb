@@ -12,7 +12,8 @@
     <header class="pb-8">
       <%= modal_close %>
       <h2 class="mt-0 mb-4">Share</h2>
-      <div class="flex -mx-[35px] px-[23px] sm:-mb-3">
+      <%# On phones the tabs are closer together so all five fit in a row, and the row scrolls if they still don't %>
+      <div class="flex overflow-x-auto -mx-[35px] px-[23px] sm:-mb-3 [&>button]:!px-1.5 sm:[&>button]:!px-[0.7rem]">
         <button id="link" class="bordered h-10 !rounded-t-lg" data-tabs-target="btn" data-action="click->tabs#select">Link</button>
         <button id="qr" class="bordered h-10 !rounded-t-lg" data-tabs-target="btn" data-action="click->tabs#select">QR code</button>
         <% if @event.is_public? %>
