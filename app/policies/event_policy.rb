@@ -104,9 +104,19 @@ class EventPolicy < ApplicationPolicy
   def async_balance? = show?
   def async_sub_organization_balance? = sub_organizations?
   def async_sub_organization_balances? = sub_organizations?
-  # Hack Club HQ shows its total revenue and expenses, money flow chart and
-  # yearly insights only to these viewers.
+  # Hack Club HQ shows yearly insights only to these viewers.
   alias_rule :view_full_history?, to: :auditor_or_reader?
+
+  # Organizations on plans that hide income and expenses (Hack Club HQ and
+  # Hack Club Affiliates) omit Total revenue, Total expenses, and Money Flow
+  # for everyone except users with the Flipper flag enabled.
+  def view_income_and_expenses?
+    return false unless show?
+    return true unless record.plan&.hides_income_and_expenses?
+
+    user.present? && Flipper.enabled?(:view_hq_income_and_expenses, user)
+  end
+
   def create_transfer? = admin_or_manager? && !record.demo_mode?
   def new_transfer? = auditor_or_reader? && !record.demo_mode?
   def g_suite_overview? = auditor_or_reader? && is_not_demo_mode? && record.plan.google_workspace_enabled?
