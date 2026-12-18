@@ -110,6 +110,7 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
         expect(response.body).to include("Acme Inc. (Corporation, no tax form)")
+        expect(response.body).to include("Create business and link")
         expect(response.body).not_to include(relink_admin_legal_entity_path(managed.hashid))
       end
     end
@@ -148,6 +149,32 @@ RSpec.describe "Admin::LegalEntities", type: :request do
 
         expect(flash[:error]).to include("isn't linked yet")
         expect(managed.reload.tax_legal_entity).to eq(personal)
+      end
+
+      it "creates a business for the recipient and links to it" do
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: " Hopper  Consulting LLC ", entity_type: "business" }
+
+        business = recipient.legal_entities.find_by!(name: "Hopper Consulting LLC")
+        expect(business).to have_attributes(entity_type: "business", managing_event: nil)
+        expect(imported.reload).to have_attributes(tax_legal_entity: business, entity_type: "business")
+      end
+
+      it "doesn't create a business without a name or type, or when the link is refused" do
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "", entity_type: "business" }
+        expect(flash[:error]).to include("legal name")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "person" }
+        expect(flash[:error]).to include("business type")
+
+        allow_any_instance_of(LegalEntity).to receive(:link_tax_legal_entity!) do |le|
+          le.errors.add(:base, "nope")
+          raise ActiveRecord::RecordInvalid, le
+        end
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
+        expect(flash[:error]).to eq("nope")
+
+        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
+        expect(imported.reload.tax_legal_entity).to be_nil
       end
 
       context "as an auditor" do
