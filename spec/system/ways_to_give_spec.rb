@@ -67,6 +67,19 @@ RSpec.describe "Other ways to give", type: :system do
       expect(page).to have_button("Bank transfer")
       expect(page).to have_no_css("dialog#ways_to_give[open]")
     end
+
+    it "wraps a long organization name with no spaces rather than running off a phone screen" do
+      event.update!(name: "Supercalifragilisticexpialidocious_Robotics_Team_International")
+      page.driver.resize(360, 900)
+
+      visit start_donation_donations_path(event, ways_to_give: true)
+
+      expect(page).to have_css("dialog#ways_to_give[open]")
+      # The panel, and the Copy label at the end of each of its details
+      rights = evaluate_script("[...document.querySelectorAll('#ways_to_give_panel_check, #ways_to_give_panel_check [data-clipboard-target=label]')].map(el => el.getBoundingClientRect().right)")
+      expect(rights.size).to be > 1
+      expect(rights).to all(be <= 360)
+    end
   end
 
   describe "the Share modal" do
