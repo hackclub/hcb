@@ -95,7 +95,7 @@ class Contract < ApplicationRecord
           reissue_messages.each do |role, message|
             party(role)&.notify_reissued(message:) if message.present?
           end
-          notifiable_parties.each(&:schedule_reminders)
+          notifiable_parties.each(&:schedule_reminders) if contractable.contract_remind_when_reissued
         elsif contractable.contract_notify_when_sent
           notifiable_parties.each(&:notify)
           notifiable_parties.each(&:schedule_reminders)
@@ -138,26 +138,21 @@ class Contract < ApplicationRecord
     docuseal_client.get("submissions/#{external_id}").body
   end
 
-  def pending_signee_information
-    # This method should be overwritten in subclasses of Contract
-    raise NotImplementedError, "The #{self.class.name} model hasn't implemented it's own pending signee information."
-  end
-
   def payload
     # This method should be overwritten in subclasses of Contract
-    raise NotImplementedError, "The #{self.class.name} model hasn't implemented it's own contract payload data."
+    raise NotImplementedError, "The #{self.class.name} model hasn't implemented its own contract payload data."
   end
 
   def required_roles
     # This method should be overwritten in subclasses of Contract
-    raise NotImplementedError, "The #{self.class.name} model hasn't implemented it's own required roles"
+    raise NotImplementedError, "The #{self.class.name} model hasn't implemented its own required roles"
   end
 
   def permitted_roles
     # This method should be overwritten in subclasses of Contract.
     # It is the superset of roles this contract type can have; required_roles
     # must be a subset of it.
-    raise NotImplementedError, "The #{self.class.name} model hasn't implemented it's own permitted roles"
+    raise NotImplementedError, "The #{self.class.name} model hasn't implemented its own permitted roles"
   end
 
   def send!(reissue_messages: {})
@@ -183,6 +178,11 @@ class Contract < ApplicationRecord
   def agreement_name
     # Overridden in subclasses
     "agreement"
+  end
+
+  def standard_fiscal_sponsorship?
+    # Overridden in Contract::FiscalSponsorship
+    false
   end
 
   def redirect_path
@@ -245,6 +245,20 @@ class Contract < ApplicationRecord
     reissue_of_id.present?
   end
 
+  def latest_reissued_contract
+    current = reissued_contract
+    seen = Set[id]
+
+    while current && seen.add?(current.id)
+      next_contract = current.reissued_contract
+      return current if next_contract.nil?
+
+      current = next_contract
+    end
+
+    nil
+  end
+
   def inline_documents?
     prefills&.dig("documents").present?
   end
@@ -300,7 +314,7 @@ class Contract < ApplicationRecord
     end
   end
 
-  # Overrideen in inherited classes
+  # Overridden in inherited classes
   def document_name
     "Contract with #{party(:signee).user.full_name}"
   end

@@ -32,7 +32,7 @@ Scopes are stored on the access token. They are checked **per controller action*
 
 Every v4 API request passes through **two independent checks**. Both must pass.
 
-1. **Pundit policy authorization** (`authorize @record`) — answers *"is this user allowed to touch this record?"* Based on the authenticated user's role/relationship to the resource. This always runs (`after_action :verify_authorized`).
+1. **Policy authorization** (`authorize! @record`, with policies in `app/policies`) — answers *"is this user allowed to touch this record?"* Based on the authenticated user's role/relationship to the resource. This always runs (`after_action :verify_authorized`).
 2. **OAuth scope enforcement** (`require_oauth2_scope`) — answers *"is this token permitted to perform this kind of action?"* Based on the scopes granted to the token, independent of who the user is.
 
 A token can fail the scope check even when the user would otherwise be authorized, and vice versa. **Scopes restrict tokens; policies restrict users.**
@@ -45,7 +45,7 @@ Per-action scope enforcement is **opt-in per token**, gated behind a special sco
 
 | Token state | Behavior |
 |-------------|----------|
-| Token **does not** include `restricted` | All per-action scope checks are **skipped**. The token can reach any action (legacy behavior). Only Pundit policies apply. |
+| Token **does not** include `restricted` | All per-action scope checks are **skipped**. The token can reach any action (legacy behavior). Only policies apply. |
 | Token **includes** `restricted` | Per-action scope checks are **enforced**. The token can *only* reach actions that have an explicit `require_oauth2_scope` declaration, **and** only if it holds every required scope for that action. |
 
 Key consequences for a `restricted` token:
@@ -61,7 +61,7 @@ Key consequences for a `restricted` token:
 
 Scopes are granted to a token through the standard OAuth flow (see [Authentication in standards.md](./standards.md#authentication)); they aren't attached automatically. Two things must line up:
 
-1. **The OAuth application must be registered with the scopes.** Set the application's `scopes` to include every scope it will request (e.g. `restricted receipts:write ledgers:read receipts:read`). The server does not restrict applications to a fixed list: `enforce_configured_scopes` is off and `optional_scopes` lists only `read` / `write` / `admin:read` / `admin:write`, so the granular scopes above can be registered freely even though they aren't in that list.
+1. **The OAuth application must be registered with the scopes.** Set the application's `scopes` to include every scope it will request (e.g. `restricted receipts:write ledgers:read receipts:read`). The server does not restrict applications to a fixed list: `enforce_configured_scopes` is off and `optional_scopes` lists only the `read` / `write` and admin scopes, so the granular scopes above can be registered freely even though they aren't in that list.
 2. **The token request must ask for them.** Pass the same space-separated strings in the `scope=` parameter of the `authorize` request (URL-encoded, so spaces become `%20`).
 
 To get per-action enforcement (everything in this document), the requested scopes **must include `restricted`** alongside the granular ones. A token without `restricted` ignores every `require_oauth2_scope` declaration and falls back to legacy full access.
@@ -83,7 +83,7 @@ end
 
 - If the token isn't `restricted`, the check is a no-op.
 - Otherwise the action must be declared **and** all its required scopes must be present.
-- A failure raises `Pundit::NotAuthorizedError`, which the `ErrorHandling` concern renders as a `403 forbidden` (see [Error Responses in standards.md](./standards.md#error-responses)).
+- A failure raises `Authz::Forbidden`, which the `ErrorHandling` concern renders as a `403 forbidden` (see [Error Responses in standards.md](./standards.md#error-responses)).
 
 ---
 
@@ -123,10 +123,11 @@ Multiple `require_oauth2_scope` calls for the same action **accumulate** — the
 
 | Pattern | When to use | Examples |
 |---------|-------------|----------|
-| `<resource>:read` | Read-only access to a resource | `ledgers:read`, `organizations:read` |
+| `<resource>:read` | Read-only access to a resource | `ledgers:read`, `organizations:read` | `card_grants:read`
 | `<resource>:write` | Mutating a resource (create/update/destroy) | `receipts:write`, `card_grants:write` |
 | `<capability>` | A narrow, single-purpose capability that doesn't map cleanly to read/write of one resource | `user_lookup`, `event_followers` |
 | `admin:read` / `admin:write` | Admin-level data or actions (see [Admin Scopes](#admin-scopes)) | `admin:read`, `admin:write` |
+| `admin:<resource>:read` / `admin:<resource>:write` | The same admin level, but limited to one resource's endpoints - only comments exist for now | `admin:comments:read`, `admin:comments:write` |
 
 Guidelines:
 
@@ -148,7 +149,7 @@ To gate an action behind a new scope:
    require_oauth2_scope "ach_transfers:write", :create
    ```
 2. **Pick a name** following the [naming conventions](#scope-naming-conventions) — usually `<resource>:read` or `<resource>:write`.
-5. **Test with a `restricted` token** — remember the scope only takes effect for tokens carrying `restricted`. A non-restricted token will bypass the check entirely.
+3. **Test with a `restricted` token** — remember the scope only takes effect for tokens carrying `restricted`. A non-restricted token will bypass the check entirely.
 
 ---
 

@@ -1,6 +1,6 @@
 <% content_for(:header) do %>
   <div class="flex items-center gap-3 mb-2 pt-4">
-    <%= render partial: "logo" %>
+    <%= render partial: "application/logo" %>
     <h3 class="my-0">HCB</h3>
   </div>
 <% end %>
@@ -24,6 +24,26 @@
   <% end %>
 
   <nav class="dock font-medium mt1">
+    <%# The way into the admin area, now that its tools are off the home page. %>
+    <% if Admin::SidebarLayout.enabled_for?(current_user) %>
+      <%# The admin pages pinned on the admin homepage. No counts, so they cost no queries here. %>
+      <% admin_pins = users_nav_admin_pins %>
+      <div class="mb-2">
+        <% if admin_pins.any? %>
+          <%# One admin box around the link and its pins, rather than the link's own. %>
+          <div class="admin-tools flex flex-col">
+            <%= dock_item "Admin", home_admin_index_path, icon: "admin" %>
+            <% admin_pins.each do |card| %>
+              <%= link_to card[:path], class: "dock__item font-normal ml-9 !w-[calc(100%-36px)]", data: { admin_pin: card[:id] } do %>
+                <span class="dock__item-label truncate"><%= card[:name] %></span>
+              <% end %>
+            <% end %>
+          </div>
+        <% else %>
+          <%= dock_item "Admin", home_admin_index_path, icon: "admin", admin: true %>
+        <% end %>
+      </div>
+    <% end %>
     <% users_nav(selected: local_assigns[:selected]).each do |item| %>
       <%= dock_item item[:name],
         item[:path],
@@ -47,21 +67,12 @@
     <% end %>
   </nav>
 
-  <% if signed_in? && (current_user.events.not_demo_mode.funded.exists? || current_user.card_grants.any? || current_user.reimbursement_reports.any?) && Flipper.enabled?(:bank_wrapped, current_user) %>
-    <div id="bank-wrapped-dialog" style="display: none;">
-      <article role="alertdialog" class="flash flex items-center mt2 mb1 mx-auto shrink-none cursor-pointer" onclick="document.getElementById('bank-wrapped-link').click()" style="background-color: #ec3750; background-image: url('https://cdn.hackclub.com/rescue?url=https://hc-cdn.hel1.your-objectstorage.com/s/v3/bbb7dea5a991c5fa_frame_1__16_.svg'); background-size: 300px; background-position: 0px -10px; background-repeat: repeat; color: white;">
-        <span class="flex-auto flex justify-between items-center">
-          <span>Check out your <a href="/wrapped" target="_blank" class="primary nowrap" style="color: white;" id="bank-wrapped-link"><strong>HCB Wrapped</strong></a> for <%= Metric.year %>!</span>
-        </span>
-        <svg onclick="(localStorage.setItem('hide_hcb_wrapped_2025', 'true'), document.getElementById('bank-wrapped-dialog').remove())" xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" fill-rule="evenodd" stroke-linejoin="round" stroke-miterlimit="1.414" aria-label="view-close" clip-rule="evenodd" preserveAspectRatio="xMidYMid meet" viewBox="0 0 32 32" class="pointer" style=""><g><path d="M11.121,9.707c-0.39,-0.391 -1.024,-0.391 -1.414,0c-0.391,0.39 -0.391,1.024 0,1.414l4.95,4.95l-4.95,4.95c-0.391,0.39 -0.391,1.023 0,1.414c0.39,0.39 1.024,0.39 1.414,0l4.95,-4.95l4.95,4.95c0.39,0.39 1.023,0.39 1.414,0c0.39,-0.391 0.39,-1.024 0,-1.414l-4.95,-4.95l4.95,-4.95c0.39,-0.39 0.39,-1.024 0,-1.414c-0.391,-0.391 -1.024,-0.391 -1.414,0l-4.95,4.95l-4.95,-4.95Z"></path></g></svg>
-      </article>
-    </div>
-
-    <script>
-      if (localStorage.getItem('hide_hcb_wrapped_2025') !== 'true') {
-        document.getElementById('bank-wrapped-dialog').style.display = 'block';
-      }
-    </script>
+  <% if show_wrapped_nudge? %>
+    <% wrapped_style = "background-color: #ec3750; background-image: url('https://cdn.hackclub.com/01a23f03-0c67-7371-8b28-084ec4f021cb/super-top-secret.svg'); background-size: 300px; background-position: 0px -10px; background-repeat: repeat; color: white;" %>
+    <%= render layout: "application/dismissible_callout",
+               locals: { key: "hide_hcb_wrapped_#{Metric.year}", id: "bank-wrapped-dialog", article_style: wrapped_style } do %>
+      Check out your <%= link_to "/wrapped", target: "_blank", class: "primary nowrap", style: "color: white;", id: "bank-wrapped-link", data: { dismissible_target: "link" } do %><strong>HCB Wrapped</strong><% end %> for <%= Metric.year %>!
+    <% end %>
   <% end %>
 
   <% if (current_user&.is_teenager? && current_user&.only_card_grant_user?) %>
@@ -75,7 +86,7 @@
       <h4 class="p-3 pb-2 w-100 mb0 text-left mt-0 activity">
         <span class="flex items-center w-100 justify-center">
             <span>Recent activity</span>
-            <% if auditor_signed_in? %>
+            <% if allowed_to?(:view_everyones_activity?, :staff) %>
               <%= link_to toggle_admin_activities_path, data: { turbo_frame: "activities-1", turbo: true, turbo_method: :post } do %>
                 <% admin_tool("ml-2 h6 badge bg-muted", style: "padding: 0.25rem 0.625rem; border-radius: 9999px;") do %>
                   👤 <%= User.currently_online.count %>

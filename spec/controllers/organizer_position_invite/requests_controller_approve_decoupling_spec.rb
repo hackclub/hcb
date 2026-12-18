@@ -26,13 +26,7 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
     end
 
     context "when the requester is verified" do
-      let(:requester) do
-        r = create(:user, verified: true, email: "verified-#{SecureRandom.hex(2)}@example.invalid")
-        r.affiliations.create!(name: "first", league: "frc", team_number: "1234")
-        r
-      end
-
-      before { event.affiliations.create!(name: "first", league: "frc", team_number: "1234") }
+      let(:requester) { create(:user, verified: true, email: "verified-#{SecureRandom.hex(2)}@example.invalid") }
 
       it "approves the request and auto-accepts the OPI (existing behavior)" do
         request_record = build_request_for(requester:)
@@ -45,25 +39,10 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
         expect(invite&.accepted_at).to be_present, "Verified requesters should auto-accept; OPI was left pending."
         expect(OrganizerPosition.where(user: requester, event:)).to be_present
       end
-
-      it "creates the printer raffle entry" do
-        request_record = build_request_for(requester:)
-        create_session(manager, verified: true)
-
-        expect {
-          post :approve, params: { id: request_record.hashid, role: :member }
-        }.to change { Raffle.where(user: requester, program: "first-worlds-2026-printer").count }.by(1)
-      end
     end
 
     context "when the requester is unverified" do
-      let(:requester) do
-        r = create(:user, verified: false, email: "unverified-#{SecureRandom.hex(2)}@example.invalid")
-        r.affiliations.create!(name: "first", league: "frc", team_number: "1234")
-        r
-      end
-
-      before { event.affiliations.create!(name: "first", league: "frc", team_number: "1234") }
+      let(:requester) { create(:user, verified: false, email: "unverified-#{SecureRandom.hex(2)}@example.invalid") }
 
       it "approves the request, creates an OPI, but does NOT auto-accept it" do
         request_record = build_request_for(requester:)
@@ -78,15 +57,6 @@ RSpec.describe OrganizerPositionInvite::RequestsController, type: :controller do
                                       "OPI must stay pending so the unverified requester can verify + accept on their own. " \
                                       "Auto-accepting here would short-circuit the verification gate."
         expect(OrganizerPosition.where(user: requester, event:)).to be_empty
-      end
-
-      it "still creates the printer raffle entry on approval" do
-        request_record = build_request_for(requester:)
-        create_session(manager, verified: true)
-
-        expect {
-          post :approve, params: { id: request_record.hashid, role: :member }
-        }.to change { Raffle.where(user: requester, program: "first-worlds-2026-printer").count }.by(1)
       end
     end
   end

@@ -1,5 +1,6 @@
-<section class="modal modal--scroll bg-snow" data-behavior="modal" role="dialog" id="new_invoice">
-  <%= modal_header "Send an invoice" %>
+<%# locals: () %>
+
+<%= modal "Send an invoice", id: "new_invoice" do %>
   <% if @event.invoices.none? && !@event.demo_mode %>
     <%= render "application/callout",
           type: "info",
@@ -15,4 +16,4 @@
     <% end %>
     <%= render "invoices/form", invoice: @invoice || Invoice.new(sponsor: @sponsor, event: @event), sponsor: @sponsor || Sponsor.new(event: @event) %>
   <% end %>
-</section>
+<% end %>

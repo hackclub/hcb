@@ -1,32 +1,15 @@
 # frozen_string_literal: true
 
 class GSuitePolicy < ApplicationPolicy
-  def index?
-    user.auditor?
-  end
-
-  def create?
-    user.admin?
-  end
-
-  def show?
-    user.auditor? || (OrganizerPosition.role_at_least?(user, record.event, :reader) && !record.revocation.present?)
-  end
-
-  def edit?
-    user.admin?
-  end
-
-  def update?
-    user.admin?
-  end
-
-  def destroy?
-    user.admin?
-  end
-
-  def status?
-    user.auditor? || (OrganizerPosition.role_at_least?(user, record.event, :reader) && !record.revocation.present?)
-  end
+  def index? = staff?(:read)
+  def create? = staff?(:write)
+  def show? = staff?(:read) || (reader? && !record.revocation.present?)
+  # The list of accounts on the org's Google Workspace page, and the domain
+  # verification key in its DNS records.
+  alias_rule :view_accounts?, :view_verification_key?, to: :auditor_or_reader?
+  def edit? = staff?(:write)
+  def update? = staff?(:write)
+  def destroy? = staff?(:write)
+  def bulk_upload_accounts? = staff?(:write) && record.verified? && !record.revocation&.revoked?
 
 end

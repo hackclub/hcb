@@ -8,9 +8,9 @@ module CardLocking
   # pattern. Bounds the sliding deadline for a continuous spender.
   RECEIPT_MAX_AGE = 14.days
 
-  # When a deadline recomputes earlier (e.g. trust was lost), it may not drop
-  # below this much time from now. Prevents a pile going overdue in one instant.
-  DEADLINE_SHORTENING_FLOOR = 72.hours
+  # A charge's first deadline may not land closer than this to now, so a charge
+  # materialized long after it settled can't lock a card with no warning.
+  FIRST_DEADLINE_FLOOR = 72.hours
 
   # A cardholder is trusted at or above this on-time rate (with the recency clause).
   TRUST_ON_TIME_RATE = 0.80
@@ -30,7 +30,7 @@ module CardLocking
   #
   # It is a floor across *all* stages, so it must never be advanced to a later
   # stage's date. Doing so drops every earlier-stage charge out of
-  # HcbCode.card_locking_candidates, which the lock decision, the sweep and the
+  # Ledger::Item.card_locking_candidates, which the lock decision, the sweep and the
   # outstanding pile all read through: the next sweep unlocks cardholders who are
   # already being enforced and mails them that their cards work again.
   ENFORCEMENT_START_DATE = Date.new(2026, 7, 17)
@@ -86,5 +86,31 @@ module CardLocking
   # The Receipt Bin URL cardholders are sent to upload outstanding receipts.
   def self.inbox_url
     Rails.application.routes.url_helpers.my_inbox_url
+  end
+
+  # A deadline countdown for cardholder-facing copy: "45 minutes", "11 hours",
+  # "3 days". Always rounds DOWN, so a cardholder is never told they have more
+  # runway than they really do. Returns nil when there is no deadline or it has
+  # already passed; callers say something other than a countdown in that case.
+  #
+  # Switches from hours to days at 48h (WARNING_LEAD_TIME) so the pre-lock
+  # warning, which only fires inside that window, always counts down in hours.
+  def self.time_remaining_in_words(due_at, now: Time.current)
+    return nil if due_at.blank?
+
+    seconds = (due_at - now).to_i
+    return nil if seconds <= 0
+
+    if seconds < 1.hour.to_i
+      # Never round down to "0 minutes"; a deadline this close is still ahead.
+      minutes = [seconds / 1.minute.to_i, 1].max
+      "#{minutes} #{'minute'.pluralize(minutes)}"
+    elsif seconds < WARNING_LEAD_TIME.to_i
+      hours = seconds / 1.hour.to_i
+      "#{hours} #{'hour'.pluralize(hours)}"
+    else
+      days = seconds / 1.day.to_i
+      "#{days} #{'day'.pluralize(days)}"
+    end
   end
 end

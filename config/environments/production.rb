@@ -93,16 +93,16 @@ Rails.application.configure do
   end
 
   # Change to "debug" to log everything (including potentially personally-identifiable information!)
-  config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "debug")
+  config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
   # Prevent health checks from clogging up the logs.
   config.silence_healthcheck_path = "/up"
 
-  # Don't log any deprecations.
-  config.active_support.report_deprecations = false
+  # Temporarily report deprecations to AppSignal while adopting Rails 8.1 defaults.
+  config.active_support.report_deprecations = true
 
   # Replace the default in-process memory cache store with a durable alternative.
-  config.cache_store = :redis_cache_store, { url: ENV["REDIS_CACHE_URL"], ssl_params: { verify_mode: OpenSSL::SSL::VERIFY_NONE } }
+  config.cache_store = :redis_cache_store, { url: ENV["REDIS_CACHE_URL"] }
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
   # Use Sidekiq
@@ -138,7 +138,7 @@ Rails.application.configure do
 
   # Use lograge to tame log output to AppSignal.
   config.lograge.enabled = true
-  config.lograge.ignore_actions = ["Rails::HealthController#show"]
+  config.lograge.ignore_actions = ["Rails::HealthController#show", "CspViolationReportsController#create"]
   config.log_tags = [:request_id]
   config.lograge.custom_payload { |controller| { request_id: controller.request.uuid } }
   config.lograge.keep_original_rails_log = true

@@ -1,0 +1,9 @@
+<%# A modal whose body is a turbo frame fetched only when the modal opens, so
+    a page with a trigger per row doesn't fire a request per row. The page at
+    `src` must wrap its content in a turbo frame with id `frame_id`. %>
+<%# locals: (id:, frame_id:, src:, title: nil, external_link: nil, modal_options: {}) %>
+<%= modal title, id:, external_link:, **modal_options do %>
+  <%= turbo_frame_tag(frame_id, src:, loading: :lazy) do %>
+    <%= render "application/loading_container", klass: "py-8" %>
+  <% end %>
+<% end %>

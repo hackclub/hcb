@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -39,11 +40,11 @@ class Event
         true
       end
 
-      def requires_reimbursement_expense_categorization?
+      def omit_stats
         true
       end
 
-      def omit_stats
+      def hides_income_and_expenses?
         true
       end
 

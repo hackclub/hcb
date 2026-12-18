@@ -7,13 +7,13 @@ class OrganizerPositionInvite
     before_action :set_link, except: [:index, :new, :create]
 
     def index
-      authorize @event.organizer_position_invite_links.build
+      authorize! @event.organizer_position_invite_links.build
 
       @invite_links = @event.organizer_position_invite_links.active
     end
 
     def show
-      authorize @link
+      authorize! @link
 
       unless @link.active?
         flash[:error] = "This invite link has expired."
@@ -40,14 +40,14 @@ class OrganizerPositionInvite
     end
 
     def new
-      authorize @event.organizer_position_invite_links.build
+      authorize! @event.organizer_position_invite_links.build
     end
 
     def create
       expires_in = Time.zone.parse(params[:expires_on])&.then { |t| (t - Time.current).to_i } if params[:expires_on].present?
       @link = @event.organizer_position_invite_links.build({ creator: current_user, expires_in: }.compact)
 
-      authorize @link
+      authorize! @link
 
       if @link.save
         @invite_links = @event.organizer_position_invite_links.active
@@ -64,7 +64,7 @@ class OrganizerPositionInvite
     end
 
     def deactivate
-      authorize @link
+      authorize! @link
 
       @event = @link.event
       @invite_links = @event.organizer_position_invite_links.active
@@ -91,7 +91,7 @@ class OrganizerPositionInvite
     private
 
     def set_link
-      @link = OrganizerPositionInvite::Link.find_by_hashid(params[:id])
+      @link = OrganizerPositionInvite::Link.find_by_hashid!(params[:id])
     end
 
   end

@@ -15,7 +15,7 @@ RSpec.describe Payment, type: :model do
   end
 
   def stub_legal_entity(payment, payable:, payout_method:)
-    legal_entity = double("LegalEntity", payable?: payable, default_payout_method: payout_method).as_null_object
+    legal_entity = double("LegalEntity", payable?: payable, default_payout_method: payout_method, default_payout_method_ready?: payout_method&.ready_for_payout? || false).as_null_object
     # Stub directly on payment so the stub survives with_lock's reload (which
     # resets association caches). has_one :through issues SQL, not a Ruby
     # delegation, so stubbing payee.legal_entity won't intercept it.
@@ -82,6 +82,18 @@ RSpec.describe Payment, type: :model do
       end
     end
 
+    context "when the legal entity is payable but its default payout method is incomplete" do
+      let(:payout_method) { create(:legal_entity_payout_method) }
+
+      before { allow(payout_method).to receive(:incomplete?).and_return(true) }
+
+      it "holds the payment without creating an attempt" do
+        payment = create_payment_with_legal_entity(payable: true, payout_method:)
+        expect(payment.attempts).to be_empty
+        expect(payment).to be_pending_legal_entity
+      end
+    end
+
     context "when the legal entity is payable but has no default payout method" do
       it "does not create any attempt" do
         payment = create_payment_with_legal_entity(payable: true, payout_method: nil)
@@ -108,6 +120,52 @@ RSpec.describe Payment, type: :model do
         create_payment_with_legal_entity(payable: false, payout_method: nil)
         expect(mail).to have_received(:deliver_later)
       end
+    end
+
+    context "when the legal entity lacks a completed tax form but the payment doesn't require one" do
+      let(:payout_method) { create(:legal_entity_payout_method) }
+
+      # Mirrors LegalEntity#payable?: payable only once the tax form requirement
+      # is dropped, so these examples fail if Payment stops passing
+      # requires_tax_form through to legal_entity.payable?.
+      def stub_conditionally_payable_legal_entity(payment, payout_method:)
+        legal_entity = double("LegalEntity", default_payout_method: payout_method).as_null_object
+        allow(legal_entity).to receive(:payable?) { |requires_tax_form: true| !requires_tax_form }
+        allow(payment).to receive(:legal_entity).and_return(legal_entity)
+      end
+
+      before do
+        allow_any_instance_of(Payment::Attempt).to receive(:create_transfer!)
+        allow_any_instance_of(Payment::Attempt).to receive(:legal_entity_payable)
+      end
+
+      it "creates an attempt when the payment is not tax reportable" do
+        payment = build(:payment, payee:, classification: :goods)
+        stub_conditionally_payable_legal_entity(payment, payout_method:)
+        payment.save!
+
+        expect(payment.attempts.count).to eq 1
+      end
+
+      it "does not create an attempt when the payment requires a tax form" do
+        payment = build(:payment, payee:, amount_cents: 100_000, classification: :general_services)
+        stub_conditionally_payable_legal_entity(payment, payout_method:)
+        payment.save!
+
+        expect(payment.attempts).to be_empty
+      end
+    end
+  end
+
+  describe "#requires_tax_form" do
+    it "is true for a tax reportable payment, regardless of amount" do
+      payment = build(:payment, amount_cents: 1_00, classification: :general_services)
+      expect(payment.requires_tax_form).to be true
+    end
+
+    it "is false for a payment that isn't tax reportable, regardless of amount" do
+      payment = build(:payment, amount_cents: 100_000, classification: :goods)
+      expect(payment.requires_tax_form).to be false
     end
   end
 
@@ -165,7 +223,9 @@ RSpec.describe Payment, type: :model do
     # globally; individual tests override when asserting specific mailer calls.
     before { allow(PaymentMailer).to receive(:with).and_return(double.as_null_object) }
 
-    let!(:payment) { create(:payment, payee:) }
+    # $1,000 and tax reportable (the factory default) so this payment actually
+    # requires a completed tax form — see "Payment#requires_tax_form" below.
+    let!(:payment) { create(:payment, payee:, amount_cents: 100_000) }
 
     context "when the tax form is completed and the entity becomes payable" do
       context "with a default payout method" do
@@ -252,7 +312,7 @@ RSpec.describe Payment, type: :model do
       before { create(:payment_attempt, payment:, aasm_state: "pending") }
 
       it "raises ArgumentError" do
-        expect { payment.retry! }.to raise_error(ArgumentError, /all attempts must have failed/)
+        expect { payment.retry! }.to raise_error(ArgumentError, /all attempts must be failed, rejected, or canceled/)
       end
     end
 
@@ -263,7 +323,7 @@ RSpec.describe Payment, type: :model do
       end
 
       it "raises ArgumentError" do
-        expect { payment.retry! }.to raise_error(ArgumentError, /no default payout method/)
+        expect { payment.retry! }.to raise_error(ArgumentError, /default payout method is missing/)
       end
     end
   end

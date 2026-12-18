@@ -35,7 +35,6 @@ class LegalEntity
       # class with the value being a hash with status_badge(string)
       # and reason(string)
     }.freeze
-    SUPPORTED_METHODS = ALL_METHODS - UNSUPPORTED_METHODS.keys
 
     # Lock payout method when in these states
     LOCKING_REPORT_STATES = %w[submitted reimbursement_requested reimbursement_approved].freeze
@@ -55,14 +54,10 @@ class LegalEntity
 
     validate :details_must_be_supported
 
-    after_create do
-      if default? && other_methods.none?
-        legal_entity.refresh_pending_contractors_payments!
-      end
-    end
+    after_save :refresh_pending_payments, if: -> { default? && saved_change_to_default? }
 
     # type-specific presentation lives on the detail record
-    delegate :kind, :icon, :human_kind, :title_kind, :currency, :short_label, :detail_summary, to: :details
+    delegate :kind, :icon, :human_kind, :title_kind, :currency, :short_label, :detail_summary, :fee_reason, to: :details
 
     def display_name
       name.presence || title_kind
@@ -94,6 +89,7 @@ class LegalEntity
     #   recipient_email: String
     #   user:            User    — the user initiating the transfer
     #   memo:            String  — required by Check and Wire; ignored by ACH and Wise
+    #   purpose:         Symbol  - :payment or :reimbursement; required by Wire
     #
     # Optional (MAY be passed):
     #   send_email_notification:   Boolean — default false
@@ -108,12 +104,54 @@ class LegalEntity
       UNSUPPORTED_METHODS[details_class]
     end
 
+    # A method is unsupported either because the whole method is deprecated, or
+    # because it pays out over a rail (e.g. Interac) or currency (e.g. CNY) our processor has suspended.
     def unsupported?
-      self.class.unsupported?(details.class)
+      self.class.unsupported?(details.class) || details.try(:unsupported_recipient?) || false
     end
 
     def unsupported_details
-      self.class.unsupported_details(details.class)
+      self.class.unsupported_details(details.class) ||
+        (details.try(:unsupported_recipient?) ? { status_badge: "Unavailable", reason: details.unsupported_recipient_reason } : nil)
+    end
+
+    # Missing details the processor now requires (e.g. a Wise recipient's date of birth).
+    def missing_required_fields
+      details.try(:missing_required_fields) || []
+    end
+
+    def incomplete?
+      missing_required_fields.any?
+    end
+
+    def missing_required_field_labels
+      return [] unless incomplete?
+
+      details.required_field_definitions(missing_required_fields).map { |field| field[:label].downcase_first }
+    end
+
+    def incomplete_details
+      return nil unless incomplete?
+
+      { status_badge: "Incomplete", reason: "Your payout method is missing the #{missing_required_field_labels.to_sentence}, which is now required to send payouts." }
+    end
+
+    def ready_for_payout?
+      !unsupported? && !incomplete?
+    end
+
+    def complete_details!(attrs)
+      completing = missing_required_fields
+      details.assign_attributes(attrs.slice(*completing))
+
+      # Only the fields being completed can fail it. The form shows nothing else, and the method is often locked
+      # by a report, so an older record breaking some other rule couldn't be fixed from there.
+      details.validate(:complete_details)
+      details.errors.attribute_names.reject { |attribute| attribute.to_s.in?(completing) }.each { |attribute| details.errors.delete(attribute) }
+      raise ActiveRecord::RecordInvalid, details if details.errors.any?
+
+      details.save!(validate: false)
+      refresh_pending_payments if default?
     end
 
     def error_messages
@@ -130,10 +168,16 @@ class LegalEntity
 
     private
 
+    # Unsupported rails are rejected by the detail record's own validation, which
+    # keeps the message attached to the field the user picked.
     def details_must_be_supported
-      if unsupported?
-        errors.add(:base, "#{unsupported_details[:reason]} Please choose another method.")
+      if self.class.unsupported?(details.class)
+        errors.add(:base, "#{self.class.unsupported_details(details.class)[:reason]} Please choose another method.")
       end
+    end
+
+    def refresh_pending_payments
+      legal_entity.refresh_pending_contractors_payments!
     end
 
     def other_methods
