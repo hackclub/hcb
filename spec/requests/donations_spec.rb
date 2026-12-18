@@ -87,6 +87,32 @@ RSpec.describe "Donations", type: :request do
       expect(response.body).to include("Thanks for donating!")
     end
 
+    describe "the tax-deductibility line in the footer" do
+      let(:line) { "Donations are tax-deductible to the extent allowed by law." }
+
+      it "is on the payment and thank-you pages for a tax-deductible donation" do
+        make_donation(email: "jane@example.com")
+        follow_redirect!
+        expect(response.body).to include(line)
+
+        finish
+        expect(response.body).to include(line)
+      end
+
+      it "is left off them when the donor is receiving goods" do
+        make_donation(email: "jane@example.com", goods: "1")
+        expect(Donation.last).not_to be_tax_deductible
+        follow_redirect!
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("is fiscally sponsored by")
+        expect(response.body).not_to include(line)
+
+        finish
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include(line)
+      end
+    end
+
     context "when the organization redirects its donors" do
       before { event.config.update!(donation_redirect_url: "https://example.com/thanks") }
 
