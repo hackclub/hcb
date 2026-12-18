@@ -153,6 +153,10 @@ module Admin
       name = params[:name].to_s.squish
 
       raise LinkRefused, "The recipient doesn't have an HCB account." if recipient.nil?
+
+      # A new business has no TIN to carry the ban until a form is filed on it.
+      recipient_les = @legal_entity.managed_recipient_legal_entities.to_a
+      raise LinkRefused, "The recipient is banned." if recipient_les.any? && recipient_les.all?(&:tin_banned?)
       raise LinkRefused, "Enter the business's legal name." if name.blank?
       raise LinkRefused, "Choose a business type." unless params[:entity_type].in?(NEW_BUSINESS_TYPES)
 

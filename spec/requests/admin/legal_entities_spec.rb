@@ -159,6 +159,18 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(imported.reload).to have_attributes(tax_legal_entity: business, entity_type: "business")
       end
 
+      it "doesn't create a business for a recipient whose legal entities are all banned" do
+        [personal, corporation].each { |le| le.update!(banned_reason: "fraud") }
+
+        get admin_legal_entities_path(needs_tax_link: "1")
+        expect(response.body).not_to include("Create business and link")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
+
+        expect(flash[:error]).to eq("The recipient is banned.")
+        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
+      end
+
       it "doesn't create a business without a name or type, or when the link is refused" do
         post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "", entity_type: "business" }
         expect(flash[:error]).to include("legal name")

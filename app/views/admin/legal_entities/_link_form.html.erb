@@ -1,7 +1,8 @@
 <%# locals: (legal_entity:) %>
 <%# Links an unlinked managed legal entity to one of its recipient's own, or to a new business for them. %>
 <% email = legal_entity.managed_recipient_email %>
-<% candidates = legal_entity.managed_recipient_legal_entities.includes(:own_latest_tax_form).reject(&:tin_banned?) %>
+<% recipient_les = legal_entity.managed_recipient_legal_entities.includes(:own_latest_tax_form).to_a %>
+<% candidates = recipient_les.reject(&:tin_banned?) %>
 <% link_url = link_tax_legal_entity_admin_legal_entity_path(legal_entity.hashid) %>
 
 <% if candidates.empty? %>
@@ -23,7 +24,8 @@
   <% end %>
 <% end %>
 
-<% if legal_entity.managed_recipient.present? %>
+<%# A new business would have no TIN to carry a ban, so it's not offered to a recipient who's banned. %>
+<% if legal_entity.managed_recipient.present? && (candidates.any? || recipient_les.empty?) %>
   <%= form_with url: link_url, method: :post, class: "flex items-center gap-2 mt-1" do |form| %>
     <%= form.hidden_field :new_tax_legal_entity, value: "1" %>
     <%= form.text_field :name, value: legal_entity.name, required: true, placeholder: "Legal business name", aria: { label: "Legal name of the new business for #{email}" } %>
