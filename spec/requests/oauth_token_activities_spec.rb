@@ -35,7 +35,7 @@ RSpec.describe "OAuth token activities", type: :request do
       code:,
       redirect_uri: application.redirect_uri,
       client_id: application.uid,
-      client_secret: application.secret,
+      client_secret: application.plaintext_secret,
     }
     expect(response).to have_http_status(:ok)
     response.parsed_body
@@ -46,14 +46,14 @@ RSpec.describe "OAuth token activities", type: :request do
       grant_type: "refresh_token",
       refresh_token:,
       client_id: application.uid,
-      client_secret: application.secret,
+      client_secret: application.plaintext_secret,
     }
     expect(response).to have_http_status(:ok)
     response.parsed_body
   end
 
   def revoke(token)
-    post "/api/v4/oauth/revoke", params: { token:, client_id: application.uid, client_secret: application.secret }
+    post "/api/v4/oauth/revoke", params: { token:, client_id: application.uid, client_secret: application.plaintext_secret }
     expect(response).to have_http_status(:ok)
   end
 
@@ -84,7 +84,7 @@ RSpec.describe "OAuth token activities", type: :request do
           grant_type: "urn:ietf:params:oauth:grant-type:device_code",
           device_code: device_grant.plaintext_device_code,
           client_id: application.uid,
-          client_secret: application.secret,
+          client_secret: application.plaintext_secret,
         }
       }.to change(token_activities.where(key: "api_token.authorized"), :count).by(1)
 
@@ -139,7 +139,7 @@ RSpec.describe "OAuth token activities", type: :request do
     expect {
       # These tokens have no user. HCB can't store them (`user_id` is NOT
       # NULL), so the request fails before a token exists to log.
-      post "/api/v4/oauth/token", params: { grant_type: "client_credentials", scope: "read", client_id: application.uid, client_secret: application.secret }
+      post "/api/v4/oauth/token", params: { grant_type: "client_credentials", scope: "read", client_id: application.uid, client_secret: application.plaintext_secret }
     }.not_to change(token_activities, :count)
   end
 
@@ -147,7 +147,7 @@ RSpec.describe "OAuth token activities", type: :request do
     let!(:token) { create(:api_token, user:, application:, scopes: "read", use_refresh_token: true) }
 
     it "logs one activity when the app revokes its token" do
-      expect { revoke(token.token) }.to change(token_activities, :count).by(1)
+      expect { revoke(token.plaintext_token) }.to change(token_activities, :count).by(1)
 
       expect(token_activities.sole).to have_attributes(
         key: "api_token.signed_out",
@@ -159,13 +159,13 @@ RSpec.describe "OAuth token activities", type: :request do
     end
 
     it "doesn't log a token that was already revoked" do
-      revoke(token.token)
+      revoke(token.plaintext_token)
 
-      expect { revoke(token.refresh_token) }.not_to change(PublicActivity::Activity, :count)
+      expect { revoke(token.plaintext_refresh_token) }.not_to change(PublicActivity::Activity, :count)
     end
 
     it "logs one activity when the app revokes its refresh token" do
-      expect { revoke(token.refresh_token) }.to change(token_activities, :count).by(1)
+      expect { revoke(token.plaintext_refresh_token) }.to change(token_activities, :count).by(1)
 
       expect(token_activities.sole).to have_attributes(key: "api_token.signed_out", trackable_id: token.id)
       expect(token.reload).to be_revoked

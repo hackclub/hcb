@@ -165,6 +165,12 @@ Doorkeeper.configure do
   #
   # hash_application_secrets using: '::Doorkeeper::SecretStoring::BCrypt', fallback: :plain
 
+  # Store SHA256 digests of tokens, grants, device codes, and application
+  # secrets. `fallback: :plain` keeps pre-existing plaintext values working;
+  # tokens/grants are upgraded to hashes the first time they're looked up.
+  hash_token_secrets fallback: :plain
+  hash_application_secrets fallback: :plain
+
   # Issue access tokens with refresh token (disabled by default), you may also
   # pass a block which accepts `context` to customize when to give a refresh
   # token or not. Similar to +custom_access_token_expires_in+, `context` has
