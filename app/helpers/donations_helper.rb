@@ -122,6 +122,8 @@ module DonationsHelper
           "SWIFT / BIC"    => event.bic_code.presence,
           "Reference"      => reference,
         }.compact
+        # Set in monospace in the PDF, so their characters are easy to tell apart.
+        bank_transfer[:codes] = ["Routing number", "Account number", "SWIFT / BIC"]
       end
 
       ways << bank_transfer

@@ -179,6 +179,8 @@ RSpec.describe "Ways to give", type: :request do
       # The account holder is as the account number page gives it; checks are made out to The Hack Foundation alone.
       expect(pdf_html.last).to include("#{ERB::Util.html_escape(event.name)} C/O Hack Club")
       expect(Nokogiri::HTML5(pdf_html.last).css(".field").map { |field| field.text.squish }).to include("Pay to the order of The Hack Foundation")
+      # All three bank codes are in the same monospace, letters or not.
+      expect(Nokogiri::HTML5(pdf_html.last).css(".field strong.mono").map(&:text)).to eq(%w[121145349 111122223333 CLNOUS66])
       expect(response.headers["Content-Disposition"]).to include('filename="CONFIDENTIAL Ways to Give to ')
     end
 

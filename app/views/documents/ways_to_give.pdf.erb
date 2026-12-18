@@ -40,7 +40,6 @@
       .warning strong { color: #b45309; }
       .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4pt; margin-top: 5pt; }
       .fields.three { grid-template-columns: repeat(3, auto); }
-      .fields.four { grid-template-columns: repeat(4, auto); }
       <%# A long last field, like the mailing address, gets the whole row rather than wrapping in half of it. %>
       .fields:not(.three) .field:last-child:nth-child(odd) { grid-column: 1 / -1; }
       .field { padding: 4pt 8pt; border-radius: 8px; background: #f9fafc; }
@@ -128,11 +127,11 @@
                     <% if way[:url] %><%= link_to way[:url], way[:url] %><% end %>
                   </p>
                   <% if way[:details] %>
-                    <div class="fields <%= way[:details].size > 4 ? "three" : ("four" if way[:details].size == 4) %>">
+                    <div class="fields <%= "three" if way[:details].size > 4 %>">
                       <% way[:details].each do |label, value| %>
                         <div class="field">
                           <span><%= label %></span>
-                          <strong class="<%= "mono" if value.to_s.match?(/\A[\d\s-]+\z/) %>"><%= value %></strong>
+                          <strong class="<%= "mono" if way[:codes]&.include?(label) %>"><%= value %></strong>
                         </div>
                       <% end %>
                     </div>
