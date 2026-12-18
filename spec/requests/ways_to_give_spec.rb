@@ -395,6 +395,47 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.body).to include(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
     end
 
+    def ways_to_give_card = Nokogiri::HTML5(response.body).at_css("a#ways-to-give")
+
+    it "warns a manager, whose PDF has the bank details in it, before it opens" do
+      stub_account_number
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_documents_path(event)
+
+      expect(ways_to_give_card["data-controller"]).to eq("confirm")
+      expect(ways_to_give_card["data-action"]).to eq("confirm#follow")
+      expect(ways_to_give_card["data-confirm-title-value"]).to eq("This PDF includes bank details")
+      expect(ways_to_give_card["data-confirm-message-value"]).to include("account and routing numbers, so only send it to people you trust.")
+      expect(ways_to_give_card["data-confirm-message-value"]).not_to include("deposit-only")
+    end
+
+    it "also warns about an account number that can send money" do
+      stub_account_number
+      allow_any_instance_of(Event).to receive(:column_account_number).and_return(instance_double(Column::AccountNumber, deposit_only?: false))
+      manager = create(:user)
+      create(:organizer_position, event:, user: manager, role: :manager)
+      sign_in_with(manager)
+
+      get event_documents_path(event)
+
+      expect(ways_to_give_card["data-confirm-message-value"]).to include("isn't deposit-only, so anyone with it could try to debit your account. Contact HCB Operations at hcb@hackclub.com")
+    end
+
+    it "doesn't warn a reader, whose PDF leaves the bank details out" do
+      stub_account_number
+      reader = create(:user)
+      create(:organizer_position, event:, user: reader, role: :reader)
+      sign_in_with(reader)
+
+      get event_documents_path(event)
+
+      expect(ways_to_give_card["href"]).to eq(event_ways_to_give_path(event_id: event.slug, format: "pdf"))
+      expect(ways_to_give_card["data-controller"]).to be_nil
+    end
+
     it "leaves it out for a financially frozen organization" do
       event.update!(financially_frozen: true)
       reader = create(:user)

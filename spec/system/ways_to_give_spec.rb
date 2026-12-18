@@ -82,6 +82,38 @@ RSpec.describe "Other ways to give", type: :system do
     end
   end
 
+  describe "the card on the Documents tab" do
+    let(:manager) { create(:user) }
+
+    before do
+      allow_any_instance_of(Event).to receive_messages(account_number: "111122223333", routing_number: "121145349", bic_code: "CLNOUS66")
+      allow_any_instance_of(DocumentPreviewService).to receive(:run).and_return("PNG") # the thumbnails
+      create(:organizer_position, event:, user: manager, role: :manager, first_time: false)
+      sign_in(manager)
+      visit event_documents_path(event)
+    end
+
+    it "asks a manager before opening the PDF with bank details in it" do
+      find("a#ways-to-give").click
+
+      within ".swal-overlay--show-modal" do
+        expect(page).to have_text("This PDF includes bank details")
+        expect(page).to have_text("account and routing numbers, so only send it to people you trust.")
+        click_on "Cancel"
+      end
+
+      expect(page).to have_no_css(".swal-overlay--show-modal")
+      expect(page).to have_current_path(event_documents_path(event))
+
+      # Headless Chrome can't show a PDF, so the link is pointed at a page to see that it's followed
+      execute_script("document.querySelector('a#ways-to-give').href = #{event_documents_path(event, followed: true).to_json}")
+      find("a#ways-to-give").click
+      within(".swal-overlay--show-modal") { click_on "Open PDF" }
+
+      expect(page).to have_current_path(event_documents_path(event, followed: true))
+    end
+  end
+
   describe "the Share modal" do
     let(:manager) { create(:user) }
 
