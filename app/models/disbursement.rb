@@ -205,7 +205,14 @@ class Disbursement < ApplicationRecord
   # front transfers into an organization the requester manages, so an
   # unsolicited transfer can't raise its balance before an admin reviews it.
   def self.frontable?(source_event:, destination_event:, requested_by:)
-    source_event.plan.front_disbursements_enabled? && OrganizerPosition.role_at_least?(requested_by, destination_event, :manager)
+    source_event.plan.front_disbursements_enabled? &&
+      Authz.for(requested_by).allowed_to?(:front?, new(source_event:, destination_event:))
+  end
+
+  # Requested by someone who isn't on the receiving org's team, which the
+  # admin review page warns about.
+  def requested_by_outsider?
+    requested_by.present? && !Authz.for(requested_by).allowed_to?(:request_as_receiving_team?, self)
   end
 
   def approve_by_admin(user)

@@ -22,6 +22,11 @@ class LegalEntityPolicy < ApplicationPolicy
 
   def create? = in_entity?
 
+  # A person's own information, so its own rule.
+  # Asked with LegalEntity: managing any legal entity's payout methods, not
+  # only the viewer's own.
+  def manage_anyones_payout_methods? = staff?(:write)
+
   private
 
   def in_entity? = user.present? && record.emails.include?(user.email)

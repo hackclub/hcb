@@ -1,5 +1,5 @@
 <% title "Grant to #{@card_grant.user.name}" %>
-<% if organizer_signed_in? %>
+<% if allowed_to?(:view_as_team?, @card_grant) %>
   <%= render "events/nav", selected: :card_grants %>
 <% else %>
   <%= render "users/nav", selected: :cards %>
@@ -19,7 +19,7 @@
 <% notices = capture do %>
   <%= render partial: "card_grants/status_callout", locals: { card_grant: @card_grant } %>
 
-  <%= render partial: "card_grant/pre_authorizations/organizer_info", locals: { pre_authorization: @card_grant.pre_authorization, link_to_pre_authorization: true } if @card_grant.pre_authorization.present? && organizer_signed_in? %>
+  <%= render partial: "card_grant/pre_authorizations/organizer_info", locals: { pre_authorization: @card_grant.pre_authorization, link_to_pre_authorization: true } if @card_grant.pre_authorization.present? && allowed_to?(:view_pre_authorization_details?, @card_grant) %>
 
   <% if @card_grant.instructions.present? %>
     <%= render "application/callout", title: "Instructions from #{@card_grant.event.name}", type: "info" do %>
@@ -40,7 +40,7 @@
       spending rules and card details don't apply: just the money trail. %>
   <%= render "card_grants/section_heading", title: "Transactions" %>
   <%= render partial: "card_grants/transactions", locals: { ledger: @ledger, items: @items, heading: false } %>
-<% elsif organizer_signed_in? || own %>
+<% elsif allowed_to?(:show?, @card_grant) %>
   <% unless own && ended %>
     <%= render "card_grants/section_heading", icon: steps ? "1" : "", title: own ? "What you can spend it on" : "Spending controls", own: own %>
     <%= render partial: "card_grants/grant_details", locals: { card_grant: @card_grant, own: own } %>
@@ -55,7 +55,7 @@
   <%= render partial: "card_grants/transactions", locals: { ledger: @ledger, items: @items, heading: false } %>
 <% end %>
 
-<%= render "card_grants/support_modal", card_grant: @card_grant if own || organizer_signed_in?(as: :member) %>
+<%= render "card_grants/support_modal", card_grant: @card_grant if allowed_to?(:contact_support?, @card_grant) %>
 
 <% if allowed_to?(:create?, @card_grant.comments.build) %>
   <% comments = authorized_scope(@card_grant.comments) %>

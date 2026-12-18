@@ -87,6 +87,15 @@ module Admin
 
     private
 
+    def require_admin
+      return if allowed_to?(:import_from_tax1099?, Tax::Form)
+
+      respond_to do |format|
+        format.html { redirect_to root_path, flash: { error: "Only admins can import tax forms." } }
+        format.any { render json: { status: "forbidden", message: "Only admins can import tax forms." }, status: :forbidden }
+      end
+    end
+
     def import_params
       params.permit(*Tax1099ImportService::FIELDS.map { _1[:key] })
     end
