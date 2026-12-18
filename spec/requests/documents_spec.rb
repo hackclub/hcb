@@ -38,6 +38,34 @@ RSpec.describe "Documents", type: :request do
     end
   end
 
+  describe "POST /documents without a file" do
+    let(:admin) { create(:user, :make_admin) }
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    before do
+      session = create(:user_session, user: admin, verified: true, expiration_at: 1.hour.from_now)
+      allow_any_instance_of(SessionsHelper).to receive(:find_current_session).and_return(session)
+    end
+
+    it "shows an organization's form again, under its nav" do
+      event = create(:event)
+
+      post documents_path, params: { document: { event_id: event.id, name: "Bylaws" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("form[action='#{documents_path}']")).to be_present
+      expect(response.body).to include(event.name)
+    end
+
+    it "shows a shared document's form again in the admin shell" do
+      post documents_path, params: { document: { name: "Bylaws" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css("main.admin-app")).to be_present
+      expect(page.at_css("form[action='#{documents_path}']")).to be_present
+    end
+  end
+
   describe "letter previews" do
     let(:admin) { create(:user, :make_admin) }
     let(:event) { create(:event) }

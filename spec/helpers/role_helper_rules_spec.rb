@@ -46,7 +46,6 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "SponsorPolicy#choose_organization?"                               => [->(_event) { auditor_signed_in? }, ->(_event, user) { SponsorPolicy.new(Sponsor, user:).apply(:choose_organization?) }],
     "StaffPolicy#view_admin_sidebar?"                                  => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_sidebar?) }],
     "StaffPolicy#view_admin_pins?"                                     => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_admin_pins?) }],
-    "StaffPolicy#view_home_admin_tools?"                               => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_home_admin_tools?) }],
     "StaffPolicy#use_admin_commands?"                                  => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:use_admin_commands?) }],
     "StaffPolicy#view_everyones_activity?"                             => [->(_event) { auditor_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_everyones_activity?) }],
     "StaffPolicy#view_record_ids?"                                     => [->(_event) { admin_signed_in? }, ->(_event, user) { StaffPolicy.new(:staff, user:).apply(:view_record_ids?) }],

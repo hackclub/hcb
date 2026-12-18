@@ -45,6 +45,7 @@ class DocumentsController < ApplicationController
       if @document.common?
         render :admin_new, layout: "admin", status: :unprocessable_content
       else
+        @event = @document.event
         render :new, status: :unprocessable_content
       end
     end

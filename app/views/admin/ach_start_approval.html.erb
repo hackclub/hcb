@@ -5,10 +5,10 @@
 <%= render layout: "admin/review_screen", locals: { record: transfer, back: ["ACHs", ach_admin_index_path] } do %>
   <%= render layout: "admin/review_header", locals: { amount: render_money(transfer.amount), state_badge: admin_process_state_badge(transfer), event: transfer.event } do %>
     <% if transfer.column_id.present? %>
-      <a href="https://dashboard.column.com/app/transfers/edit/ach/<%= transfer.column_id %>" class="btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0" target="_blank">
+      <%= link_to("https://dashboard.column.com/app/transfers/edit/ach/#{transfer.column_id}", class: "btn btn-small bg-none !bg-[#4575CD] hover:saturate-[125%] transition-all !text-white flex-shrink-0", target: "_blank") do %>
         <%= inline_icon "column" %>
         Column <span class="font-mono opacity-75"><%= transfer.column_id %></span>
-      </a>
+      <% end %>
     <% end %>
     <% transaction_popover = admin_popover_data_for(transfer) %>
     <%= link_to ledger_item_path(transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
