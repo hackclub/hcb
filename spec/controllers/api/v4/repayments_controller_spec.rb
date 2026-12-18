@@ -101,6 +101,21 @@ RSpec.describe Api::V4::RepaymentsController do
       expect(Repayment.count).to eq(0)
     end
 
+    it "answers the same for a made-up id and one from another organization" do
+      elsewhere = create(:canonical_transaction, event: create(:event), amount_cents: 100_00)
+
+      post :create, params: params_for(expense, other_transaction_id: elsewhere.local_hcb_code.public_id), as: :json
+      foreign = [response.status, response.parsed_body]
+
+      post :create, params: params_for(expense, other_transaction_id: "txn_doesnotexist"), as: :json
+      made_up = [response.status, response.parsed_body]
+
+      expect(foreign).to eq(made_up)
+      expect(response).to have_http_status(:bad_request)
+      expect(response.parsed_body["messages"]).to eq(["That transaction can't be matched with this one."])
+      expect(Repayment.count).to eq(0)
+    end
+
     it "404s for a transaction that isn't in the organization" do
       elsewhere = create(:canonical_transaction, event: create(:event), amount_cents: -100_00)
 

@@ -33,7 +33,6 @@ class SponsorPolicy < ApplicationPolicy
 
   private
 
-  def admin_or_member? = staff?(:write) || member?
   def membership_event = record&.event
 
 end

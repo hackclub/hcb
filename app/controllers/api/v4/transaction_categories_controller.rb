@@ -13,8 +13,8 @@ module Api
         @payment_selectable = TransactionCategory::Definition.payment_selectable
       end
 
-      # Clients need it to choose a payment's category.
-      require_oauth2_scope "transfers:write", :index
+      # Clients need it to show transactions' categories and to choose a payment's.
+      require_oauth2_scope "ledgers:read", :index
 
     end
   end

@@ -26,15 +26,15 @@ RSpec.describe Api::V4::TransactionCategoriesController do
       expect(categories["hcb-revenue"]["payment_selectable"]).to be(false)
     end
 
-    it "lets a restricted token with the transfers scope list them" do
-      authenticate(scopes: "restricted transfers:write")
+    it "lets a restricted read-only token list them" do
+      authenticate(scopes: "restricted ledgers:read")
 
       get :index, as: :json
 
       expect(response).to have_http_status(:ok)
     end
 
-    it "is forbidden to a restricted token without the transfers scope" do
+    it "is forbidden to a restricted token without the ledgers:read scope" do
       authenticate(scopes: "restricted transactions:write")
 
       get :index, as: :json
