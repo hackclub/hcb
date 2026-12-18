@@ -16,6 +16,7 @@ import { KBarInput } from './input'
 import { RenderResults } from './results'
 import { generateResultActions } from './search/results'
 import Icon from '@hackclub/icons'
+import { preload } from '../icons/SvgIcon'
 
 export default function CommandBar({
   admin = false,
@@ -135,6 +136,16 @@ function OrganizationActions() {
   useEffect(() => {
     if (!showing || requested.current) return
     requested.current = true
+
+    preload(
+      '/icons/hashtag.svg',
+      '/icons/cheque.svg',
+      '/icons/perks.svg',
+      '/icons/receipt.svg',
+      '/icons/reimbursement.svg',
+      '/icons/wise.svg',
+      '/icons/column.svg'
+    )
 
     fetch('/events.json')
       .then(response => {

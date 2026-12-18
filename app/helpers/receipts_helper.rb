@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 module ReceiptsHelper
-  # Receipt cards and the add-a-receipt card end in a zigzag edge, like paper
-  # torn off a till. Checked once per card; Flipper memoizes it per request.
+  # Receipt cards end in a zigzag edge, like paper torn off a till. Checked once per card; Flipper memoizes it per request.
   def receipt_zigzag_edge?
     Flipper.enabled?(:receipt_zigzag_edge_2026_12_11, current_user)
   end

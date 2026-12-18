@@ -366,7 +366,7 @@ module EventsHelper
     children << tag.span("BETA", class: "badge bg-info text-xs ml-3") if beta
     children = safe_join(children)
 
-    if admin && !auditor_signed_in?
+    if admin && !allowed_to?(:view_admin_dock_items?, :staff)
       return ""
     end
 
@@ -433,7 +433,7 @@ module EventsHelper
   end
 
   def hq_without_reader_access?(event)
-    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !OrganizerPosition.role_at_least?(current_user, event, :reader)
+    event.id == EventMappingEngine::EventIds::HACK_CLUB_HQ && !allowed_to?(:view_full_history?, event)
   end
 
   def auto_discover_feed(event)

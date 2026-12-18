@@ -21,7 +21,7 @@
       <% end %>
       <%= link_to announcement.title, announcement_path(announcement), class: "font-bold no-underline text-black dark:text-smoke hover:underline" %>
     </h2>
-    <% if organizer_signed_in?(as: :member) && !show_event %>
+    <% if !show_event && allowed_to?(:view_actions?, announcement) %>
       <div class="flex gap-2">
         <% if announcement.draft? %>
           <%= pop_icon_to "send", publish_announcement_path(announcement), data: { turbo_confirm: "Are you sure you would like to publish this announcement and notify #{announcement.event.followers.size} #{"follower".pluralize(announcement.event.followers.size)}?", turbo_method: :post }, class: "tooltipped success", "aria-label": "Publish draft", disabled: !allowed_to?(:publish?, announcement) %>
