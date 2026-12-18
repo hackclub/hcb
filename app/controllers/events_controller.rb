@@ -156,7 +156,7 @@ class EventsController < ApplicationController
   def money_flow_chart
     authorize! @event
 
-    if helpers.hq_without_reader_access?(@event)
+    unless allowed_to?(:view_income_and_expenses?, @event)
       return render html: helpers.turbo_frame_tag("money_flow")
     end
 
