@@ -179,6 +179,20 @@ module DonationsHelper
     nil
   end
 
+  # The organization's logo as a small PNG, inlined so the PDF renderer doesn't have to fetch anything.
+  # The original can be several megabytes, and older logos are in formats Chrome can't show (like HEIC).
+  # A logo that can't be resized is left out rather than failing the whole PDF.
+  def ways_to_give_logo_data_uri(event)
+    return unless event.logo.attached? && event.logo.variable?
+
+    # Three times the 56pt it's printed at, cropped square the way the page crops it.
+    logo = event.logo.variant(resize_to_fill: [224, 224], format: :png).processed
+    "data:image/png;base64,#{Base64.strict_encode64(logo.download)}"
+  rescue ActiveStorage::Error, MiniMagick::Error, ImageProcessing::Error => e
+    Rails.error.report(e, handled: true, context: { event_id: event.id })
+    nil
+  end
+
   # Inline SVG, so the PDF renderer doesn't have to fetch anything.
   def ways_to_give_qr_svg(event, size: 96)
     RQRCode::QRCode.new(start_donation_donations_url(event))

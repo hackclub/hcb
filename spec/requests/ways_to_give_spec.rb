@@ -263,6 +263,37 @@ RSpec.describe "Ways to give", type: :request do
       expect(pdf_html.last).not_to include("fiscally sponsored")
     end
 
+    describe "the organization's logo" do
+      def logo_src = Nokogiri::HTML5(pdf_html.last).at_css("img.org-logo")&.[]("src")
+
+      before do
+        event.logo.attach(io: file_fixture("receipt.png").open, filename: "logo.png", content_type: "image/png")
+        reader = create(:user)
+        create(:organizer_position, event:, user: reader, role: :reader)
+        sign_in_with(reader)
+      end
+
+      it "is inlined as a small PNG rather than the original upload" do
+        get event_ways_to_give_path(event, format: :pdf)
+
+        expect(response).to have_http_status(:ok)
+        expect(logo_src).to start_with("data:image/png;base64,")
+        logo = MiniMagick::Image.read(Base64.strict_decode64(logo_src.delete_prefix("data:image/png;base64,")))
+        expect(logo.dimensions).to eq([224, 224])
+      end
+
+      it "is left out, without failing the PDF, when it can't be resized" do
+        allow_any_instance_of(ActiveStorage::Blob).to receive(:variant).and_raise(MiniMagick::Error)
+        expect(Rails.error).to receive(:report).with(an_instance_of(MiniMagick::Error), hash_including(handled: true))
+
+        get event_ways_to_give_path(event, format: :pdf)
+
+        expect(response).to have_http_status(:ok)
+        expect(logo_src).to be_nil
+        expect(pdf_html.last).to include("Ways to give to")
+      end
+    end
+
     it "is not available when the ways_to_give_2026_12_16 flag is off" do
       Flipper.disable(:ways_to_give_2026_12_16)
       manager = create(:user)
