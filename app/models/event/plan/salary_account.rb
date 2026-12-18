@@ -44,6 +44,10 @@ class Event
         false
       end
 
+      def liability?
+        true
+      end
+
     end
 
   end

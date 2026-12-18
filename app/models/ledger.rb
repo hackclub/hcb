@@ -149,6 +149,10 @@ class Ledger < ApplicationRecord
     end
   end
 
+  def liability?
+    card_grant.present? || event&.plan&.liability?
+  end
+
   private
 
   # Every total goes through Ledger::Query so they all count the same set of

@@ -75,6 +75,10 @@ class Event
       %w[cards invoices donations account_number check_deposits transfers contractors promotions google_workspace documentation reimbursements card_grants unrestricted_disbursements front_disbursements]
     end
 
+    def liability?
+      false
+    end
+
     self.available_features.each do |feature|
       define_method("#{feature}_enabled?") do
         feature.in?(features)
