@@ -49,6 +49,26 @@ RSpec.describe "Ways to give", type: :request do
       expect(response.body).not_to include("Other ways to give")
     end
 
+    it "leaves them out for a Playground Mode organization" do
+      event.update!(demo_mode: true)
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Other ways to give")
+    end
+
+    %w[rejected pending unapproved].each do |state|
+      it "leaves them out for a #{state} organization" do
+        event.update!(aasm_state: state)
+
+        get start_donation_donations_path(event)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("Other ways to give")
+      end
+    end
+
     it "links the organization's website as the contact" do
       event.update!(website: "https://example.com/")
 
