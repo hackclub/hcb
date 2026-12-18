@@ -278,6 +278,12 @@
         opacity: 1;
       }
     }
+
+    // The open menu sits outside the card, so pointing at it un-hovers the card
+    .receipt__actions:has([aria-expanded='true']) {
+      transform: scale(1);
+      opacity: 1;
+    }
   }
 }
 
