@@ -78,10 +78,10 @@ RSpec.describe "MCP server", type: :request do
     icons = body.dig("result", "serverInfo", "icons")
 
     expect(icons).to contain_exactly(
-      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-original\.svg\z}, "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "light"),
-      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-original\.png\z}, "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "light"),
-      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-dark\.svg\z}, "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "dark"),
-      hash_including("src" => %r{\Ahttps://.*/brand/hcb-icon-icon-dark\.png\z}, "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "dark")
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-original.svg")), "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "light"),
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-original.png")), "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "light"),
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-dark.svg")), "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "dark"),
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-dark.png")), "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "dark")
     )
     expect(mcp("server/discover").dig("result", "_meta", "io.modelcontextprotocol/serverInfo", "icons")).to eq(icons)
   end
