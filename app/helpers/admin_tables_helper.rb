@@ -17,6 +17,23 @@ module AdminTablesHelper
     end
   end
 
+  # A card grant as admin pages name it: by the address it was sent to, for
+  # viewers CardGrantPolicy#view_email? lets see it.
+  def admin_card_grant_name(card_grant)
+    allowed_to?(:view_email?, card_grant) ? "#{card_grant.email}'s card grant" : "card grant ##{card_grant.id}"
+  end
+
+  # A ledger as admin pages name it: by whose it is rather than by its own id.
+  def admin_ledger_description(ledger)
+    if ledger.event
+      "#{ledger.event.name} (event #{ledger.event.id})"
+    elsif ledger.card_grant
+      "#{admin_card_grant_name(ledger.card_grant)} (#{ledger.card_grant.id})"
+    else
+      "ledger ##{ledger.id}"
+    end
+  end
+
   # Words that pick a badge colour when a caller doesn't pass one, matched as
   # substrings of the snake_cased state. Groups are tried top to bottom and the
   # first group with any match wins, so error words beat pending words:

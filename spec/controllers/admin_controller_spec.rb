@@ -455,6 +455,35 @@ RSpec.describe AdminController do
     end
   end
 
+  describe "#ledger_items" do
+    render_views
+
+    [false, true].each do |sidebar|
+      it "names each item's ledger and links to its process page#{" in the admin redesign" if sidebar}" do
+        admin = create(:user, :make_admin)
+        create(:governance_admin_transfer_limit, user: admin)
+        Flipper.enable(:admin_sidebar_layout_2026_12_09, admin) if sidebar
+        event = create(:event, name: "Ledger items spec event")
+        card_grant = create(:card_grant, sent_by: admin)
+        event_item = create(:ledger_item)
+        card_grant_item = create(:ledger_item)
+        unmapped_item = create(:ledger_item)
+        Ledger::Mapping.map_primary!(ledger: event.ledger, ledger_item: event_item, mapped_by: admin)
+        Ledger::Mapping.map_primary!(ledger: card_grant.ledger, ledger_item: card_grant_item, mapped_by: admin)
+
+        create_session(admin, verified: true)
+
+        get :ledger_items, params: { unmapped: "0" }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Ledger items spec event", "#{card_grant.email}&#39;s card grant")
+        [event_item, card_grant_item, unmapped_item].each do |item|
+          expect(response.body).to include(ledger_item_process_admin_path(item))
+        end
+      end
+    end
+  end
+
   describe "#ledger_item_process" do
     render_views
 
@@ -663,7 +692,8 @@ RSpec.describe AdminController do
       expect(response).to have_http_status(:ok)
       expect(JSON.parse(response.body)).to contain_exactly(
         "value" => card_grant.id.to_s,
-        "label" => "#{card_grant.email} — #{card_grant.event.name} (ID: #{card_grant.id})"
+        "label" => "#{card_grant.email} — #{card_grant.event.name}",
+        "badge" => "ID: #{card_grant.id}"
       )
     end
   end

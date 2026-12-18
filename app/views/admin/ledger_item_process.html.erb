@@ -88,7 +88,9 @@
         <% if @primary_ledger&.event %>
           <%= link_to @primary_ledger.event.admin_formatted_name, @primary_ledger.event %>
         <% elsif @primary_ledger&.card_grant %>
-          <%= link_to "#{@primary_ledger.card_grant.email}'s card grant", card_grant_path(@primary_ledger.card_grant) %>
+          <%= link_to admin_card_grant_name(@primary_ledger.card_grant), card_grant_path(@primary_ledger.card_grant) %>
+        <% elsif @primary_ledger %>
+          <%= admin_ledger_description(@primary_ledger) %>
         <% else %>
           <span class="muted">Unmapped</span>
         <% end %>
@@ -114,7 +116,7 @@
         <th>Other ledgers</th>
         <td>
           <% @non_primary_mappings.each do |mapping| %>
-            <%= mapping.ledger.admin_description %><br>
+            <%= admin_ledger_description(mapping.ledger) %><br>
           <% end %>
         </td>
       </tr>
@@ -128,7 +130,7 @@
   <% if @suggested_owner.is_a?(Event) %>
     <p>This item looks like it belongs to <%= link_to @suggested_owner.admin_formatted_name, @suggested_owner %>.</p>
   <% elsif @suggested_owner.is_a?(CardGrant) %>
-    <p>This item looks like it belongs to <%= link_to "#{@suggested_owner.email}'s card grant", card_grant_path(@suggested_owner) %>.</p>
+    <p>This item looks like it belongs to <%= link_to admin_card_grant_name(@suggested_owner), card_grant_path(@suggested_owner) %>.</p>
   <% else %>
     <p class="muted mb-0">
       The mapper can't work out a ledger for this item, so it will stay unmapped until you map it by hand.
@@ -168,7 +170,9 @@
       <td>
         <%= form_with url: ledger_item_set_ledger_admin_path(@ledger_item), method: :post do |form| %>
           <%= form.hidden_field :target, value: "card_grant" %>
-          <%= combobox_tag :card_grant_id, card_grant_search_admin_index_path, placeholder: "Select card grant", class: "!max-w-full !min-w-72", selected: @primary_ledger&.card_grant %>
+          <% card_grant = @primary_ledger&.card_grant %>
+          <%# The combobox labels a card grant by its email, like card_grant_search does. %>
+          <%= combobox_tag :card_grant_id, card_grant_search_admin_index_path, placeholder: "Select card grant", class: "!max-w-full !min-w-72", selected: (card_grant if card_grant && allowed_to?(:view_email?, card_grant)) %>
           <%= form.submit "Set", data: { "turbo-confirm": @mapping_confirm_msg } %>
         <% end %>
       </td>
@@ -176,7 +180,7 @@
         <% if @primary_mapping %>
           <%= form_with url: ledger_item_set_ledger_admin_path(@ledger_item), method: :post do |form| %>
             <%= form.hidden_field :target, value: "unmap" %>
-            <%= form.submit "Unmap", data: { "turbo-confirm": "This removes the item from #{@primary_ledger.admin_description}, taking #{@ledger_item.amount.format} off that ledger. Are you sure?" } %>
+            <%= form.submit "Unmap", data: { "turbo-confirm": "This removes the item from #{admin_ledger_description(@primary_ledger)}, taking #{@ledger_item.amount.format} off that ledger. Are you sure?" } %>
           <% end %>
         <% else %>
           <span class="muted">Already unmapped.</span>
@@ -265,26 +269,23 @@
 
 <br><hr>
 
-<% if @hcb_code %>
-  <h4>Receipts</h4>
+<h4>Receipts</h4>
 
-  <div style="margin-left: -2rem;" class="mt2">
-    <%= render "receipts/list_v2", hcb_code: @hcb_code %>
-  </div>
+<%# One grid, as on the transaction page: the receipt cards, then the upload form as a tile %>
+<div class="receipts-gallery" style="max-width: 60rem;">
+  <%= render "receipts/list_v2", receipts: @ledger_item.receipts %>
 
-  <div style="width: 250px;">
-    <%= render partial: "receipts/form_v3", locals: {
-          receiptable: @hcb_code,
-          upload_method: "attach_receipt_page",
-          turbo: false,
-          redirect_url: ledger_item_process_admin_path(@ledger_item)
-        } %>
-  </div>
-<% end %>
+  <%= render partial: "receipts/form_v3", locals: {
+        receiptable: @ledger_item,
+        upload_method: "attach_receipt_page",
+        turbo: false,
+        redirect_url: ledger_item_process_admin_path(@ledger_item)
+      } %>
+</div>
 
 <h4 class="mb2">Comments</h4>
 
-<% @ledger_item.comments.each do |comment| %>
+<% @ledger_item.all_comments.each do |comment| %>
   <p class="mb1">
     <b>
       <%= comment.user.name %> <%= comment.action_text %> <%= time_ago_in_words comment.created_at %> ago

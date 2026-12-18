@@ -571,7 +571,7 @@ class AdminController < Admin::BaseController
     # A nil ledger destroys the existing primary mapping; see Ledger::Mapping.map_primary!.
     Ledger::Mapping.map_primary!(ledger:, ledger_item: @ledger_item, mapped_by: current_user)
 
-    flash[:success] = ledger ? "Mapped to #{ledger.admin_description}." : "Unmapped."
+    flash[:success] = ledger ? "Mapped to #{helpers.admin_ledger_description(ledger)}." : "Unmapped."
 
     redirect_to ledger_item_process_admin_path(@ledger_item)
   rescue => e
@@ -586,7 +586,7 @@ class AdminController < Admin::BaseController
     Ledger::Mapper.new(ledger_item: @ledger_item).run(force: true)
 
     if (ledger = @ledger_item.reload.primary_ledger)
-      flash[:success] = "The mapper mapped this item to #{ledger.admin_description}."
+      flash[:success] = "The mapper mapped this item to #{helpers.admin_ledger_description(ledger)}."
     else
       flash[:error] = "The mapper couldn't work out a ledger for this item."
     end
@@ -622,7 +622,7 @@ class AdminController < Admin::BaseController
     card_grants = combobox_page(card_grants.includes(:event).order(created_at: :desc, id: :desc))
 
     render json: card_grants.map { |card_grant|
-      { value: card_grant.id.to_s, label: helpers.combobox_display(card_grant) }
+      { value: card_grant.id.to_s, label: helpers.combobox_display(card_grant), badge: helpers.combobox_badge(card_grant) }
     }
   end
 
@@ -1927,7 +1927,7 @@ class AdminController < Admin::BaseController
     end
 
     if @primary_ledger
-      messages << "This item is already mapped to #{@primary_ledger.admin_description}. Remapping it takes #{@ledger_item.amount.format} off that ledger."
+      messages << "This item is already mapped to #{helpers.admin_ledger_description(@primary_ledger)}. Remapping it takes #{@ledger_item.amount.format} off that ledger."
     end
 
     messages.join("\n\n").presence

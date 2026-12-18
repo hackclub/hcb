@@ -28,8 +28,8 @@
       <th class="w-40">Type</th>
       <th class="w-24">Amount</th>
       <th class="w-16">CTs</th>
-      <th class="w-16 text-right">CPTs</th>
-      <th class="w-40">Ledger</th>
+      <th class="w-16">CPTs</th>
+      <th class="w-40 text-right">Ledger</th>
       <th class="w-24">Actions</th>
     </tr>
   </thead>
@@ -43,12 +43,14 @@
         <td><%= ledger_item.humanized_type %></td>
         <td class="nowrap"><%= ledger_item.amount.format %></td>
         <td><%= ledger_item.ct_count %></td>
-        <td class="text-right"><%= ledger_item.cpt_count %></td>
-        <td>
+        <td><%= ledger_item.cpt_count %></td>
+        <td class="text-right">
           <% if ledger&.event %>
             <%= link_to ledger.event.name, ledger.event %>
           <% elsif ledger&.card_grant %>
-            <%= link_to "#{ledger.card_grant.email}'s card grant", card_grant_path(ledger.card_grant) %>
+            <%= link_to admin_card_grant_name(ledger.card_grant), card_grant_path(ledger.card_grant) %>
+          <% elsif ledger %>
+            <%= admin_ledger_description(ledger) %>
           <% end %>
         </td>
         <td>
