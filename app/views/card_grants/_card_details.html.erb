@@ -103,6 +103,13 @@
           <div class="grant-panel__group">
             <h3 class="grant-subheading">Billing address</h3>
 
+            <% if cardholder.stripe_name.present? %>
+              <div class="grant-row fs-mask">
+                <span class="grant-row__label">Name</span>
+                <span class="grant-row__value"><%= copy_to_clipboard(cardholder.stripe_name, tooltip_direction: "w") %></span>
+              </div>
+            <% end %>
+
             <div class="grant-row fs-mask">
               <span class="grant-row__label">
                 Street

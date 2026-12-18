@@ -12,12 +12,14 @@ RSpec.describe CardGrantsController do
     it "renders the card, rules and transactions for the grantee" do
       card_grant = create(:card_grant, event:, merchant_lock: ["abc123"])
       card_grant.update_columns(user_id: card_grant.stripe_card.user.id)
+      card_grant.stripe_card.stripe_cardholder.update_columns(stripe_name: "Stripe Cardholder Name")
       create_session(card_grant.user.reload, verified: true)
 
       get(:show, params: { id: card_grant.hashid })
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Billing address")
+      expect(response.body).to include("Stripe Cardholder Name")
       expect(response.body).to include("Show details")
       expect(response.body).to include("What you can spend it on")
       expect(response.body).to include("Upload a receipt for every purchase")
