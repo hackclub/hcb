@@ -2,7 +2,7 @@
 <%# herb:slots client %>
 
 <div id="flash-container">
-  <% flash.to_h.except("imported_transactions", "file").each do |key, value| %>
+  <% flash.to_h.except("imported_transactions", "file", "success_link").each do |key, value| %>
     <%# herb:key key %>
     <%# herb:state (dismissed: false) %>
     <article

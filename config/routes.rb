@@ -12,6 +12,8 @@ Rails.application.routes.draw do
   # Model Context Protocol server: see McpService::Server and McpOauthController.
   # These sit above the events routes, which would otherwise take /mcp as a slug.
   match "mcp", to: "mcp#handle", via: [:get, :post, :delete]
+  post "mcp/receipts", to: "mcp_receipts#create", as: :mcp_receipts, format: false
+  put "mcp/receipts/staged", to: "mcp_receipts#stage", as: :mcp_staged_receipt, format: false
   post "mcp/oauth/register", to: "mcp_oauth#register", as: :mcp_oauth_register
   get ".well-known/oauth-protected-resource/mcp", to: "mcp_oauth#protected_resource", as: :mcp_protected_resource_metadata
   get ".well-known/oauth-protected-resource", to: "mcp_oauth#protected_resource"
@@ -72,6 +74,7 @@ Rails.application.routes.draw do
 
     member do
       post "reverse"
+      get "reimbursement_form"
     end
   end
 
@@ -86,6 +89,7 @@ Rails.application.routes.draw do
       member do
         patch :set_default
         patch :archive
+        patch :complete_details
       end
     end
     get "settings/previews", to: "users#edit_featurepreviews"
@@ -321,6 +325,7 @@ Rails.application.routes.draw do
       post "google_workspaces_verify_all", to: "admin#google_workspaces_verify_all"
       get "balances", to: "admin#balances"
       get "hq_receipts", to: "admin#hq_receipts"
+      get "receipts", to: "admin#receipts"
       get "account_numbers", to: "admin#account_numbers"
       get "employees", to: "admin#employees"
       get "employee_payments", to: "admin#employee_payments"
@@ -632,6 +637,7 @@ Rails.application.routes.draw do
       post "draft"
       get "wise_transfer_quote"
       get "wise_transfer_breakdown"
+      get "payout_methods"
       collection do
         post "quick_expense"
         get "/:event_name/finished", to: "reports#finished", as: "finished"
@@ -715,6 +721,7 @@ Rails.application.routes.draw do
   get "for/funders/faq", to: "marketing#funders_faq", as: :funders_faq
   post "for/funders/inquiry", to: "marketing#funder_inquiry", as: :funder_inquiry
   get "for/ai-safety", to: "marketing#ai_safety", as: :ai_safety
+  get "for/ai-safety/grantmakers", to: "marketing#ai_safety_grantmakers", as: :ai_safety_grantmakers
   post "for/ai-safety/inquiry", to: "marketing#ai_safety_inquiry", as: :ai_safety_inquiry
 
   resources :emburse_card_requests, path: "emburse_card_requests", only: [:index, :show] do
@@ -745,7 +752,7 @@ Rails.application.routes.draw do
 
   use_doorkeeper scope: "api/v4/oauth" do
     skip_controllers :authorized_applications
-    controllers applications: "oauth_applications"
+    controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
 
@@ -1055,6 +1062,7 @@ Rails.application.routes.draw do
     get "ledger"
     get "stats"
     get "merchants_filter"
+    get "users_filter"
     put "toggle_hidden"
     post "claim_point_of_contact"
     post "create_sub_organization"

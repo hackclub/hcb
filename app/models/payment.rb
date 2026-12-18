@@ -110,7 +110,7 @@ class Payment < ApplicationRecord
   after_create_commit do
     payable = legal_entity&.payable?(requires_tax_form:)
 
-    if payable && legal_entity.default_payout_method.present?
+    if payable && legal_entity.default_payout_method_ready?
       create_payment_attempt!
     else
       send_initial_email
@@ -156,7 +156,7 @@ class Payment < ApplicationRecord
   end
 
   def all_comments
-    Comment.where(commentable: [self, *attempts.filter_map { |attempt| attempt.payout&.local_hcb_code }]).order(:created_at)
+    Comment.where(commentable: [self, *attempts.filter_map { |attempt| attempt.payout&.ledger_item || attempt.payout&.local_hcb_code }]).order(:created_at)
   end
 
   def popover_path
@@ -170,7 +170,7 @@ class Payment < ApplicationRecord
   def refresh_legal_entity_state!
     return unless pending_legal_entity?
     return unless legal_entity&.payable?(requires_tax_form:)
-    return if legal_entity.default_payout_method.nil?
+    return unless legal_entity.default_payout_method_ready?
     return if attempts.any?(&:active?)
 
     create_payment_attempt!
@@ -208,7 +208,7 @@ class Payment < ApplicationRecord
     return false unless pending_legal_entity?
     return false if legal_entity&.managed?
 
-    !legal_entity&.payable? || legal_entity.default_payout_method.blank?
+    !legal_entity&.payable? || !legal_entity.default_payout_method_ready?
   end
 
   def update_requires_tax_form
@@ -240,7 +240,7 @@ class Payment < ApplicationRecord
       raise ArgumentError, "this payment was rejected" if rejected?
       raise ArgumentError, "this payment was canceled" if canceled?
       raise ArgumentError, "all attempts must be failed, rejected, or canceled" if attempts.any?(&:active?)
-      raise ArgumentError, "there is no default payout method" if legal_entity.default_payout_method.nil?
+      raise ArgumentError, "the default payout method is missing, unsupported, or incomplete" unless legal_entity.default_payout_method_ready?
 
       attempts.create!(payout_method: legal_entity.default_payout_method)
     end
