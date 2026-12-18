@@ -78,6 +78,12 @@ class LegalEntity < ApplicationRecord
 
   scope :managed, -> { where.not(managing_event_id: nil) }
   scope :not_archived, -> { where(archived_at: nil) }
+  # Imported managed entities the import couldn't link with certainty, for an
+  # admin to link. See Maintenance::ImportPaymentRecipientPayeesTask.
+  scope :needs_tax_link, -> {
+    managed.not_archived.where(tax_legal_entity_id: nil)
+           .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
+  }
 
   validate :managing_event_cannot_change, on: :update
   validate :tin_hash_cannot_change, on: :update
@@ -127,6 +133,13 @@ class LegalEntity < ApplicationRecord
     end
 
     refresh_pending_contractors_payments!
+  end
+
+  # Whether two names are the same, ignoring case, spacing and punctuation.
+  # Blank names never match.
+  def self.names_match?(a, b)
+    a, b = [a, b].map { |name| name.to_s.downcase.gsub(/[^[:alnum:][:space:]]/, "").squish }
+    a.present? && a == b
   end
 
   def self.active_owned_by(user)

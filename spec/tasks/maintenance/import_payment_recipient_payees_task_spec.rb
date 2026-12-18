@@ -336,4 +336,109 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
 
     expect(event.payees.sole.legal_entity).to be_nil
   end
+
+  describe "linking to the recipient's own legal entity" do
+    let!(:user) { create(:user, email: "orpheus@hackclub.com", full_name: "Orpheus Dinosaur") }
+
+    it "links to the recipient's only legal entity when the names match, even before a tax form" do
+      paid_ach(name: "orpheus  dinosaur.")
+
+      run_task
+
+      expect(legal_entity.tax_legal_entity).to eq(user.personal_legal_entity)
+      expect(legal_entity.entity_type).to eq("person")
+      expect(LegalEntity.needs_tax_link).to be_empty
+    end
+
+    it "takes on a backfilled business's type and TIN" do
+      user.personal_legal_entity.archive!
+      business = create(:legal_entity, :business, name: "Acme LLC", users: [user], tin_hash: "acme-tin")
+      paid_ach(name: "Acme LLC")
+
+      run_task
+
+      expect(legal_entity).to have_attributes(tax_legal_entity: business, entity_type: "business", tin_hash: "acme-tin")
+    end
+
+    it "leaves a business paid under a name that isn't the person's for an admin" do
+      paid_ach(name: "Acme LLC")
+
+      run_task
+
+      expect(legal_entity.tax_legal_entity).to be_nil
+      expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+    end
+
+    it "leaves a recipient with more than one legal entity for an admin, even when one name matches" do
+      create(:legal_entity, :business, name: "Acme LLC", users: [user])
+      paid_ach(name: "Orpheus Dinosaur")
+
+      run_task
+
+      expect(legal_entity.tax_legal_entity).to be_nil
+      expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+    end
+
+    it "doesn't count a banned legal entity as a candidate" do
+      create(:legal_entity, :business, name: "Acme LLC", users: [user], banned_reason: "fraud")
+      paid_ach(name: "Orpheus Dinosaur")
+
+      run_task
+
+      expect(legal_entity.tax_legal_entity).to eq(user.personal_legal_entity)
+    end
+
+    it "leaves a recipient whose only legal entity is banned for an admin" do
+      user.personal_legal_entity.update!(banned_reason: "fraud")
+      paid_ach(name: "Orpheus Dinosaur")
+
+      run_task
+
+      expect(legal_entity.tax_legal_entity).to be_nil
+    end
+
+    it "keeps the payee and its payout methods when the link is refused" do
+      allow_any_instance_of(LegalEntity).to receive(:link_tax_legal_entity!) do |le|
+        le.errors.add(:base, "nope")
+        raise ActiveRecord::RecordInvalid, le
+      end
+      paid_ach(name: "Orpheus Dinosaur")
+
+      run_task
+
+      expect(legal_entity.payout_methods.count).to eq(1)
+      expect(legal_entity.tax_legal_entity).to be_nil
+      expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+    end
+
+    it "doesn't create a user for a payee left without a legal entity" do
+      user.destroy!
+      ach_to(ach_recipient, aasm_state: "failed")
+
+      expect { run_task }.not_to change(User, :count)
+    end
+  end
+
+  describe "a recipient with no HCB account" do
+    it "creates their account and leaves the managed entity for an admin, since there's no name to confirm" do
+      paid_ach
+
+      expect { run_task }.to change(User, :count).by(1)
+
+      user = User.find_by!(email: "orpheus@hackclub.com")
+      expect(user.personal_legal_entity).to be_present
+      expect(legal_entity.tax_legal_entity).to be_nil
+      expect(LegalEntity.needs_tax_link).to contain_exactly(legal_entity)
+    end
+
+    it "keeps the payee when the account can't be created" do
+      allow(User).to receive(:find_or_create_by!).and_raise(ActiveRecord::RecordInvalid.new(User.new))
+      paid_ach
+
+      run_task
+
+      expect(legal_entity.payout_methods.count).to eq(1)
+      expect(legal_entity.tax_legal_entity).to be_nil
+    end
+  end
 end

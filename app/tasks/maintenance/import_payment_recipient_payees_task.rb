@@ -4,7 +4,9 @@ module Maintenance
   # Imports the old transfer system's recipients as payees: one managed legal
   # entity per email per event, with one payout method per distinct set of
   # details that money successfully went out on. A payee none of whose details
-  # import is left without a legal entity.
+  # import is left without a legal entity. Each managed entity is linked to the
+  # recipient's own legal entity when that's unambiguous; see
+  # #link_to_recipient_legal_entity.
   class ImportPaymentRecipientPayeesTask < MaintenanceTasks::Task
     # Every transfer on these events is a payout HCB sends itself, so none of
     # their recipients were ever in an org's address book.
@@ -119,7 +121,43 @@ module Maintenance
         end
 
         event.payees.create!(display_name: name, email:, legal_entity:, imported_at: Time.current)
+
+        link_to_recipient_legal_entity(legal_entity, email, latest_name(recipients)) if legal_entity
       end
+    end
+
+    # Links the managed entity to the recipient's own legal entity, so that it
+    # shares the tax form the Tax1099 backfill put there (or one they fill in
+    # later). Only when the recipient's name confirms the one candidate: a link
+    # can't be changed, so anything less certain (several candidates, a
+    # business paid under a person's name, a user with no name yet) is left
+    # for an admin to link from the "Needs tax link" queue on
+    # /admin/legal_entities.
+    def link_to_recipient_legal_entity(legal_entity, email, recipient_name)
+      # A savepoint, so neither a user that can't be created nor a refused link
+      # loses the payee and payout methods.
+      ActiveRecord::Base.transaction(requires_new: true) do
+        user = User.find_or_create_by!(email:)
+        candidates = LegalEntity.active_owned_by(user).reject(&:tin_banned?)
+
+        reason = if candidates.size != 1
+                   "#{candidates.size} candidate legal entities"
+                 elsif !LegalEntity.names_match?(recipient_name, candidates.sole.name)
+                   "recipient name doesn't match #{candidates.sole.public_id}"
+                 end
+
+        if reason
+          left_unlinked(legal_entity, reason)
+        else
+          legal_entity.link_tax_legal_entity!(candidates.sole)
+        end
+      end
+    rescue ActiveRecord::RecordInvalid => e
+      left_unlinked(legal_entity, e.message)
+    end
+
+    def left_unlinked(legal_entity, reason)
+      Rails.logger.info("[ImportPaymentRecipientPayees] #{legal_entity.public_id} left for an admin to link: #{reason}")
     end
 
     # Every transfer overwrites its recipient's name, so the most recently
