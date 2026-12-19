@@ -1879,8 +1879,10 @@ class EventsController < ApplicationController
       member:,
       features: {
         subevents: event.subevents_enabled?,
-        card_grants: event.plan.card_grants_enabled?
-      }
+        card_grants: event.plan.card_grants_enabled?,
+        payments: allowed_to?(:payments?, event),
+        contractors: allowed_to?(:contractors?, event)
+      }.select { |_, enabled| enabled }
     }
   end
 
