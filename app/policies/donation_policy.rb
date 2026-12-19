@@ -11,7 +11,7 @@ class DonationPolicy < ApplicationPolicy
   alias_rule :view_edit_donor_button?, to: :admin_or_member?
 
   # Admins pass create? and update? even when the donation's org is gone.
-  def create? = reader? || staff?(:write)
+  def create? = member? || staff?(:write)
   alias_rule :payment_intent?, to: :create?
 
   def start_donation? = record.event.donation_page_available?
