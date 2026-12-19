@@ -52,8 +52,13 @@ If nothing changes for a person, stop with a one-line explanation.
 2. **Try each changed control.** Trace its accessible name, focus and keyboard
    behavior, enclosing form, target, and feedback. Check whether looking
    disabled also prevents activation. Verify native element behavior against
-   the actual markup and event handlers. For each removed action, trace the
-   replacement from every entry point that used to reach it.
+   the actual markup and event handlers. For forms, inspect which visible
+   inputs carry `required`, `disabled`, names and errors. A required hidden
+   input does not validate the visible fields. Treat `required: true` on
+   `hidden_field` as a red flag until a visible input or server-side validation
+   enforces it. Submit with a blank, invalid and alternate-state value in your
+   head. For each removed action, trace the replacement from every entry point
+   that used to reach it.
 3. **Compare the screen with one real sibling.** Apply the Screen checklist.
    Check hierarchy and density, grouping, empty and failure states, and how
    new elements repeat across rows. Distinguish an observable markup change
@@ -79,8 +84,16 @@ What would make them hesitate, make a costly mistake, or write to support?
   away. Preserve evidence needed for a financial decision or recovery.
 - **Does it deliver on the promise?** Check who pays, what the amount includes,
   when it becomes final, which alternatives are actually available, and what
-  happens on failure. On public pages, judge whether the visitor can understand
-  the concrete benefit and choose a next step.
+  happens on failure. On public or marketing pages, a claim such as funding,
+  support, or access must state the concrete outcome, limit or eligibility when
+  the product knows it. A vague benefit is a product problem when it changes
+  what a person expects.
+- **Does failure preserve context?** A validation error should keep the person
+  in the form or modal, preserve their entries, show the error beside the
+  action, and let them try again. For Turbo or modal forms, follow the failed
+  response and the frame's close/open controller, not just the successful
+  submit. A changed success path must be checked against failed and in-progress
+  paths too.
 
 ## Edit the review before publishing
 
@@ -122,7 +135,11 @@ Use only sections that have content, in this order.
   confirmations and questions already answered by a finding.
 - **Could not verify** for a specific missing observation or source. For a
   layout change, name the relevant view and state on phone and desktop in
-  light and dark mode. Never report a visual defect from uncertainty alone.
+  light and dark mode. A deterministic CSS fact in the diff, such as a
+  repeating gradient whose final stop differs from its first stop, is evidence
+  and belongs in a finding. Check repeated gradients for a seam at the tile
+  boundary and check a new high-contrast row's icon and text colors against its
+  sibling rules. Do not hide it behind a screenshot request.
 - **What I checked** in a collapsed `<details>` block. Group clean items by
   surface with counts, affected roles, states and the sibling compared.
   Keep recommendations in the sections above. Skip this block on clean PRs.
