@@ -90,6 +90,78 @@ RSpec.describe CardGrant, type: :model do
     end
   end
 
+  describe "activities" do
+    let(:manager) { create(:user) }
+    let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
+    let(:card_grant) { create(:card_grant) }
+
+    before do
+      allow(User).to receive(:system_user).and_return(system_user)
+      allow(StripeService::Issuing::Card).to receive(:update)
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      allow_any_instance_of(CardGrant).to receive(:send_email)
+      allow_any_instance_of(CardGrant).to receive(:zero!)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |card|
+        card.stripe_status = "canceled"
+        card
+      end
+    end
+
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    # Creating users and reports logs their own activities
+    def grant_and_card_activities
+      PublicActivity::Activity.where(trackable_type: %w[CardGrant StripeCard])
+    end
+
+    it "logs a cancellation once, crediting whoever cancelled the grant" do
+      card_grant
+
+      expect { card_grant.cancel!(manager) }.to change { grant_and_card_activities.count }.by(1)
+
+      expect(grant_and_card_activities.sole).to have_attributes(
+        key: "card_grant.cancelled", trackable: card_grant, owner: manager, recipient: card_grant.user, event_id: card_grant.event_id
+      )
+    end
+
+    it "logs an expiry with no owner" do
+      card_grant
+
+      expect { card_grant.expire! }.to change { grant_and_card_activities.count }.by(1)
+
+      expect(grant_and_card_activities.sole).to have_attributes(key: "card_grant.expired", owner: nil, recipient: card_grant.user)
+    end
+
+    it "logs a conversion, crediting the converter, instead of a cancellation" do
+      allow_any_instance_of(CardGrant).to receive(:balance).and_return(Money.new(1_000))
+      card_grant
+
+      card_grant.convert_to_reimbursement_report!(converted_by: card_grant.user)
+
+      expect(card_grant.reload).to be_canceled
+      expect(grant_and_card_activities.sole).to have_attributes(key: "card_grant.converted_to_reimbursement", owner: card_grant.user)
+    end
+
+    it "logs nothing when cancelling fails" do
+      card_grant.update!(status: :canceled)
+
+      expect {
+        expect { card_grant.cancel!(manager) }.to raise_error(ArgumentError)
+      }.not_to(change { grant_and_card_activities.count })
+    end
+
+    it "logs a cancellation by whoever rejected the grant's pre-authorization" do
+      card_grant = create(:card_grant, pre_authorization_required: true)
+      card_grant.pre_authorization.update!(aasm_state: "fraudulent", product_url: "https://example.com")
+
+      card_grant.pre_authorization.mark_rejected!(manager)
+
+      expect(grant_and_card_activities.sole).to have_attributes(key: "card_grant.cancelled", owner: manager)
+    end
+  end
+
   describe "#balance" do
     let(:event) { create(:event, :card_grant_event, :with_positive_balance) }
     let(:sender) { create(:user) }
