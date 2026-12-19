@@ -82,6 +82,14 @@ RSpec.describe Api::V4::RepaymentsController do
       expect(response.parsed_body["repayment"]["repaid_by"].sole["id"]).to eq(income.local_hcb_code.public_id)
     end
 
+    it "takes ledger item ids for both transactions" do
+      post :create, params: { event_id: event.public_id, transaction_id: income.ledger_item.reload.public_id, other_transaction_id: expense.ledger_item.reload.public_id }, as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body["id"]).to eq(income.local_hcb_code.public_id)
+      expect(Repayment.sole.repaid_ledger_item).to eq(expense.ledger_item)
+    end
+
     it "explains why a match was refused" do
       larger = create(:canonical_transaction, event:, amount_cents: 150_00)
 

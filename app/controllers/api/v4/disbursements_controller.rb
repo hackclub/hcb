@@ -26,8 +26,7 @@ module Api
           # made up, already repaid or from another organization, so it
           # doesn't reveal what exists elsewhere. Same as the web.
           if params[:repaid_transaction_id].present?
-            repaid_hcb_code = HcbCode.find_by_public_id(params[:repaid_transaction_id])
-            repaid_ledger_item = Repayment.unrepaid_ledger_items(@destination_event).find_by(id: repaid_hcb_code.ledger_item_id) if repaid_hcb_code&.ledger_item_id
+            repaid_ledger_item = Repayment.unrepaid_ledger_items(@destination_event).find_by(id: ledger_items_for_transaction_ids(params[:repaid_transaction_id]).select(:id))
             raise DisbursementService::Create::UserError, "That transaction can no longer be repaid." if repaid_ledger_item.nil?
           end
         end
