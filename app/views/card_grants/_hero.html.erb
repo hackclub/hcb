@@ -23,7 +23,7 @@
         <span class="grant-hero__soft">&nbsp;&nbsp;• <%= card_grant.purpose %></span>
       <% end %>
     </p>
-    <% if show_actions && organizer_signed_in?(as: :member) %>
+    <% if show_actions && allowed_to?(:view_settings_button?, card_grant) %>
       <div class="flex items-center flex-wrap gap-2">
         <%= render "card_grants/actions/edit", card_grant: %>
       </div>
@@ -75,7 +75,7 @@
           <span class="grant-hero__soft grant-meta__label">Granted to</span>
           <%= user_mention card_grant.user, class: "grant-meta__value" %>
         </div>
-        <% if policy(card_grant).view_email? %>
+        <% if allowed_to?(:view_email?, card_grant) %>
           <div>
             <span class="grant-hero__soft grant-meta__label">Email</span>
             <%= copy_to_clipboard card_grant.email, class: "grant-meta__value", tooltip_direction: "w" %>

@@ -70,4 +70,74 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
       get api_v4_event_transaction_receipts_path(event, @hcb_code.public_id), headers:
     end
   end
+
+  # v4 ignores transparency: a token gets what its user's roles give, so a
+  # transparent org answers exactly like a private one.
+  describe "on a transparent org" do
+    transparent = -> { authz_org(:with_positive_balance, transparent: true) }
+
+    {
+      "GET /organizations/:id"              => [:show_in_v4?, ->(event, headers) { get api_v4_event_path(event), headers: }],
+      "GET /organizations/:id/transactions" => [:show_in_v4?, ->(event, headers) { get transactions_api_v4_event_path(event), headers: }],
+      "GET /organizations/:id/card_grants"  => [:transfers_in_v4?, ->(event, headers) { get api_v4_event_card_grants_path(event), headers: }],
+      "GET /organizations/:id/cards"        => [:card_overview_in_v4?, ->(event, headers) { get api_v4_event_stripe_cards_path(event), headers: }],
+    }.each do |name, (rule, request)|
+      describe name do
+        role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(event) { [rule, event] }) do |user, event|
+          instance_exec(event, authz_v4_headers(user), &request)
+        end
+      end
+    end
+
+    describe "GET /organizations/:id/sub_organizations" do
+      role_matrix(interface: :v4, allowed: org_members,
+                  org: -> { authz_org(transparent: true).tap { create(:event, parent: it, is_public: true) } },
+                  authorizes: ->(event) { [:sub_organizations_in_v4?, event] }) do |user, event|
+        get sub_organizations_api_v4_event_path(event), headers: authz_v4_headers(user)
+      end
+    end
+
+    describe "GET /card_grants/:id" do
+      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:show?, @card_grant] }) do |user, event|
+        @card_grant = create(:card_grant, event:)
+        get api_v4_card_grant_path(@card_grant.public_id), headers: authz_v4_headers(user)
+      end
+    end
+
+    describe "GET /organizations/:id/transactions/:id/comments" do
+      role_matrix(interface: :v4, allowed: org_members, org: transparent, authorizes: ->(_event) { [:show?, @hcb_code] }) do |user, event|
+        @hcb_code = hcb_code_in(event)
+        get api_v4_event_transaction_comments_path(event, @hcb_code.public_id), headers: authz_v4_headers(user)
+      end
+    end
+  end
+
+  # Staff powers come from the token, and a scope for one resource
+  # (admin:comments:read) works on that resource only. The admin:read and
+  # admin:comments:read rows that let staff in are in the endpoint matrices.
+  describe "staff tokens" do
+    describe "GET /organizations/:id/transactions/:id/receipts with an admin:comments:read token" do
+      role_matrix(interface: :v4, personas: staff + %i[outsider], allowed: []) do |user, event|
+        get api_v4_event_transaction_receipts_path(event, hcb_code_in(event).public_id), headers: authz_v4_headers(user, scopes: "read admin:comments:read")
+      end
+    end
+
+    describe "GET /organizations/:id with an admin:comments:read token" do
+      role_matrix(interface: :v4, personas: staff + %i[outsider], allowed: []) do |user, event|
+        get api_v4_event_path(event), headers: authz_v4_headers(user, scopes: "read admin:comments:read")
+      end
+    end
+  end
+
+  describe "GET /organizations/:id with a revoked token" do
+    it "refuses a manager" do
+      event = authz_org
+      token = create(:api_token, user: authz_user(:manager, event), scopes: "read write")
+      token.revoke
+
+      get api_v4_event_path(event), headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
 end

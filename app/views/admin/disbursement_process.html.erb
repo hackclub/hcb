@@ -46,7 +46,7 @@
         <td class="text-right">Requested by:</td>
         <td>
           <%= user_mention @disbursement.requested_by %>
-          <%= "(⚠️ NOT A MEMBER OF #{@disbursement.destination_event.name.upcase})" if @disbursement.requested_by && !OrganizerPosition.role_at_least?(@disbursement.requested_by, @disbursement.destination_event, :reader) %>
+          <%= "(⚠️ NOT A MEMBER OF #{@disbursement.destination_event.name.upcase})" if @disbursement.requested_by_outsider? %>
         </td>
       </tr>
       <tr>
@@ -138,12 +138,10 @@
 
 <h3>Instructions</h3>
 
-<%= render "governance/admin/transfer/approval_attempts/history", transfer: @disbursement %>
-
 <% if @disbursement.rejected? %>
   <p>Nothing more to do here. ✨</p>
 <% elsif @disbursement.pending? %>
-  <% if policy(@disbursement).reject? %>
+  <% if allowed_to?(:reject?, @disbursement) %>
     <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
       <div class="field">
         <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
@@ -164,13 +162,13 @@
     <small>When approved, this disbursement will automatically send on <%= @disbursement.scheduled_on.strftime("%Y-%m-%d") %>.</small>
   <% end %>
 
-  <% if policy(@disbursement).approve? %>
+  <% if allowed_to?(:approve?, @disbursement) %>
     <%= form_with(model: false, local: true, url: disbursement_approve_admin_path(@disbursement), method: :post) do |form| %>
       <%= form.submit "Approve disbursement" %>
     <% end %>
   <% end %>
 
-  <% if policy(@disbursement).reject? %>
+  <% if allowed_to?(:reject?, @disbursement) %>
     <%= form_with(model: false, local: true, url: disbursement_reject_admin_path(@disbursement), method: :post) do |form| %>
       <div class="field">
         <%= form.label "Reject with a comment", class: "bold mb1" %> <br>
@@ -182,7 +180,9 @@
     <% end %>
   <% end %>
 
-  <% if !policy(@disbursement).approve? || !policy(@disbursement).reject? %>
+  <% if !allowed_to?(:approve?, @disbursement) || !allowed_to?(:reject?, @disbursement) %>
     <p class="muted">You don't have permission to approve or reject this disbursement.</p>
   <% end %>
 <% end %>
+
+<%= render "governance/admin/transfer/approval_attempts/history", transfer: @disbursement %>
