@@ -12,7 +12,7 @@ RSpec.describe Api::V4::StripeTerminalController do
     end
 
     def authenticate_with(token)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
     end
 
     it "issues a connection token to a trusted OAuth app" do

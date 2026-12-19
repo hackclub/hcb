@@ -9,7 +9,7 @@
     <%= inline_icon "email" %>
     Emails
   <% end %>
-  <% if admin_signed_in? && !current_session&.impersonated? %>
+  <% if allowed_to?(:impersonate?, @user) && !current_session&.impersonated? %>
     <%= link_to impersonate_user_path(@user.id), class: "btn bg-primary", data: { turbo_confirm: "You'll be signed in as #{@user.name} and see HCB exactly as they do, until you stop impersonating.", turbo_method: :post } do %>
       <%= inline_icon "person" %>
       Impersonate
@@ -51,8 +51,8 @@
           <%# Each setting is a row: what it does on the left, its switch on the right. %>
           <% toggles = [] %>
           <% toggles << [:pretend_is_not_admin, "Pretend not to be an admin", "Hide admin tools from yourself across HCB.", {}] if @user == current_user %>
-          <% if admin_signed_in? %>
-            <% toggles << [:locked, "Lock account", "Blocks signing in to HCB and freezes all of their active cards.", { checked: @user.locked?, disabled: !admin_signed_in? }] %>
+          <% if allowed_to?(:change_admin_settings?, @user) %>
+            <% toggles << [:locked, "Lock account", "Blocks signing in to HCB and freezes all of their active cards.", { checked: @user.locked?, disabled: !allowed_to?(:change_admin_settings?, @user) }] %>
             <% toggles << [:running_balance_enabled, "Running balance", "Show a running balance on their transaction lists.", { checked: @user.running_balance_enabled? }] %>
             <% toggles << [:phone_number_verification_bypassed, "Bypass phone verification", "For Stripe cards and card grants.", { checked: @user.phone_number_verification_bypassed? }] %>
           <% end %>
@@ -74,7 +74,7 @@
             <% end %>
           </div>
 
-          <% if superadmin_signed_in? %>
+          <% if allowed_to?(:change_access_level?, @user) %>
             <div class="field mb-4">
               <%= form.label :access_level, "Access level" %>
               <%= form.select :access_level,
@@ -119,7 +119,7 @@
         <% if @user.card_locking_suppressed? %>
           <p class="m0 text-sm muted">Card locking is suppressed until <%= format_datetime @user.card_locking_suppressed_until %>.</p>
         <% end %>
-        <% if admin_signed_in? && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
+        <% if allowed_to?(:suppress_card_locking?, @user) && (@user != current_user || Flipper.enabled?(:card_locking_self_suppression, current_user)) %>
           <%= form_with url: suppress_card_locking_user_path(@user), method: :post, class: "m0" do |form| %>
             <div class="field">
               <%= form.label :hours, "Suppress card locking for (hours)" %>
@@ -139,7 +139,7 @@
         <h3 class="eyebrow m-0">Admin transfer limit</h3>
 
         <p class="m0">Currently <strong><%= @limit ? render_money(@limit.amount_cents) : "None" %></strong></p>
-        <% if superadmin_signed_in? %>
+        <% if allowed_to?(:update?, @limit || Governance::Admin::Transfer::Limit.new(user: @user)) %>
           <%= form_with url: update_admin_transfer_limit_user_path(@user), method: :post, class: "m0" do |form| %>
             <div class="field">
               <%= form.label :limit_amount, "Set admin transfer limit (dollars)" %>

@@ -52,8 +52,7 @@ RSpec.describe LedgerPolicy, type: :policy do
   end
 
   # Ledgers of every owner kind, on the web and with each kind of v4 token.
-  # These pin the answers the converted policy gave before Pundit was removed
-  # (they were checked against Pundit then), so a change here is deliberate.
+  # These pin today's answers, so a change here is deliberate.
   describe "show? across ledgers and tokens" do
     on_the_org = %i[reader member manager parent_reader parent_member parent_manager]
     readers = %i[auditor admin admin_pretending]

@@ -14,7 +14,8 @@ Rails.application.config.filter_parameters += [
   /\Aai_safety_inquiry\z/,
   # Receipts given to the MCP server, which can show card numbers: links
   # given to upload_receipt_from_url (which often work without signing in),
+  # inline files and continuation state for `io.modelcontextprotocol/files`,
   # and the base64 files clients sent before upload_receipt switched to
   # upload URLs (McpService::ReceiptUpload), in case one still does.
-  /\Afile_url\z/, /\Afile_base64\z/
+  /\Afile_url\z/, /\Afile_base64\z/, /\Adownload_url\z/, /\ArequestState\z/, "file.data"
 ]

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class Employee::PaymentPolicy < ApplicationPolicy
-  # staff?(:write) as well as manager?, as in Pundit: manager? is false for
-  # everyone, admins included, once the org is deleted.
+  # staff?(:write) as well as manager?, which is false for everyone, admins
+  # included, once the org is deleted.
   def create? = employee? || staff?(:write) || manager?
   def review? = staff?(:write) || manager?
   def stub? = employee? || staff?(:write) || manager? || staff?(:read)
