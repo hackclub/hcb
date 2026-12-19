@@ -44,6 +44,33 @@ RSpec.describe HcbCodeMailbox, type: :mailbox do
     expect(Receipt.sole).to have_attributes(user:, receiptable: hcb.reload.ledger_item, upload_method: "email_hcb_code")
   end
 
+  describe "when an attachment is not really an image or PDF" do
+    # The extension makes the email declare a PDF, but the bytes are HTML.
+    let(:fake_pdf) { { filename: "receipt.pdf", content: "<html><body>Not a PDF</body></html>" } }
+
+    it "skips it and keeps the other attachments" do
+      mail = Mail.new do |m|
+        m.from user.email
+        m.to "receipts+hcb-#{hcb.hashid}@example.com"
+        m.add_file Rails.root.join(receipt_filepath).to_s
+        m.add_file fake_pdf
+      end
+
+      expect(process(mail)).to have_been_delivered
+      expect(Receipt.sole.file.filename.to_s).to eq("receipt.png")
+    end
+
+    it "bounces the email when it was the only attachment" do
+      mail = Mail.new do |m|
+        m.from user.email
+        m.to "receipts+hcb-#{hcb.hashid}@example.com"
+        m.add_file fake_pdf
+      end
+
+      expect { expect(process(mail)).to have_bounced }.not_to change(Receipt, :count)
+    end
+  end
+
   it "marks email as bounced if sent by non-user" do
     mail = Mail.new do |m|
       m.from "non-user@example.com"

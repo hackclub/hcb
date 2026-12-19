@@ -65,6 +65,21 @@ RSpec.describe ReceiptBinMailbox do
       expect(confirmation_email.text_part.body.to_s).to include("We got your receipt")
     end
 
+    it "skips an attachment that is not really an image or PDF" do
+      user = create(:user, email: "test@example.com")
+
+      sent_emails = capture_emails do
+        receive_inbound_email_from_mail(to: "receipts@hackclub.com", from: user.email, subject: "Receipt") do |mail|
+          mail.add_file Rails.root.join("public/logo.png").to_s
+          # The extension makes the email declare a PDF, but the bytes are HTML.
+          mail.add_file filename: "receipt.pdf", content: "<html><body>Not a PDF</body></html>"
+        end
+      end
+
+      expect(user.receipts.sole.file.filename.to_s).to eq("logo.png")
+      expect(sent_emails.sole.text_part.body.to_s).to include("We got your receipt")
+    end
+
     [RedisClient::CannotConnectError, ConnectionPool::TimeoutError].each do |error|
       it "sends the confirmation when optional shadow enqueue raises #{error}" do
         user = create(:user, email: "test@example.com")
