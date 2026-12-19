@@ -38,7 +38,7 @@ RSpec.describe "event/applications/agreement" do
     contract = contract_with(template: Event::Plan::HackClubAffiliate.new.contract_docuseal_template_id)
     info_pane = render_info_pane(contract)
 
-    expect(info_pane).to include("Sign the HCB agreement")
+    expect(Nokogiri::HTML.fragment(info_pane).at_css("h1").text.strip).to eq("Sign the HCB agreement.")
     expect(info_pane).not_to include(faq_title)
     expect(info_pane).not_to include("h-[40vh]")
   end

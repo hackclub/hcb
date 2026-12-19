@@ -30,11 +30,10 @@
   }
 }
 
-// Behind the :receipt_zigzag_edge_2026_12_11 flag: a receipt card ends in a
-// zigzag edge, like paper torn off a till, with the same paper, hairline edge
-// and soft shadow as the flat card. The edge is drawn with drop-shadows so it
-// follows the teeth; a focus or drop ring (--surface-ring) does the same.
-// Leave var(--tooth) of space below.
+// A receipt card ends in a zigzag edge, like paper torn off a till, with the
+// same paper, hairline edge and soft shadow as the flat card. The edge is drawn
+// with drop-shadows so it follows the teeth; a focus or drop ring
+// (--surface-ring) does the same. Leave var(--tooth) of space below.
 @mixin zigzag-edge {
   --tooth: 8px;
   // Reads as the same weight as `--shadow-border` once blurred

@@ -245,6 +245,10 @@
       </p>
     <% end %>
 
+    <% if (invoice_approver = admin_invoice_approver(@ach_transfer)) %>
+      <p>Invoice approved by <%= user_mention invoice_approver %></p>
+    <% end %>
+
     <%= render "governance/admin/transfer/approval_attempts/history", transfer: @ach_transfer %>
   </div>
 </div>
