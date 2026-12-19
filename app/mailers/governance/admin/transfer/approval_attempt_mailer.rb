@@ -5,14 +5,14 @@ module Governance
     module Transfer
       class ApprovalAttemptMailer < ApplicationMailer
         REPORT_RECIPIENTS = [
-          "usr_8YEt6d", # Gary
-          "usr_wVtRav", # Mel
-          "usr_MVtap3", # Lucy
+          HackClub::UserIds::GARY,
+          HackClub::UserIds::MELANIE,
+          HackClub::UserIds::LUCY,
         ].freeze
 
         LARGE_APPROVAL_RECIPIENTS = [
-          "usr_8YEt6d", # Gary
-          "usr_wVtRav", # Mel
+          HackClub::UserIds::GARY,
+          HackClub::UserIds::MELANIE,
         ].freeze
 
         before_action :set_approval_attempt
