@@ -1,0 +1,3 @@
+<%# locals: (personal_transaction:) %>
+<%# The charge a repayment invoice was raised for, linked to its ledger item. %>
+<i><%= link_to personal_transaction.ledger_item.memo, ledger_item_path(personal_transaction.ledger_item) %></i>
