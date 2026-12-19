@@ -7,10 +7,11 @@
       </h4>
 
       <div class="grid-container mb2">
+        <% days = @heatmap.to_a %>
         <% 7.times do |x| %>
           <% 53.times do |y| %>
-            <% entry = @heatmap.to_a[y * 7 + x][1] %>
-            <% label = DateTime.parse(@heatmap.to_a[y * 7 + x][0]).strftime("%B %d, %Y") %>
+            <% date, entry = days[y * 7 + x] %>
+            <% label = Date.iso8601(date).strftime("%B %d, %Y") %>
 
             <% if entry > 0 %>
               <div class="grid-item tooltipped tooltipped--s border-transparent"

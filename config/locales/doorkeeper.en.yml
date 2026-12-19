@@ -56,7 +56,8 @@ en:
         title: 'Application: %{name}'
         application_id: 'UID'
         secret: 'Secret'
-        secret_hashed: 'Secret hashed'
+        secret_hashed: "Hidden. For security, the secret was only shown once, right after the application was created."
+        secret_shown_once: "Copy this secret now. It won't be shown again."
         scopes: 'Scopes'
         confidential: 'Confidential'
         callback_urls: 'Callback urls'

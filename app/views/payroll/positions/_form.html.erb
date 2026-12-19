@@ -2,11 +2,11 @@
 <%# herb:slots client %>
 <%# herb:state (selected_file: initial_file, selected_rate_type: initial_rate_type) %>
 
-<% if payee && params[:edit_payee].present? && policy(payee).update? %>
+<% if payee && params[:edit_payee].present? && allowed_to?(:update?, payee) %>
   <%= render "payees/edit_section", event:, payee:, destination: "contractors", selected: params[:selected] %>
 <% else %>
   <% editing = position&.persisted? %>
-  <% disabled = !policy(event).create_transfer? %>
+  <% disabled = !allowed_to?(:create_transfer?, event) %>
   <% @can_transfer = !disabled %>
 
   <% if disabled %>
@@ -32,6 +32,7 @@
             <div>
               <p class="font-bold text-lg m-0"><%= payee.display_name %></p>
               <p class="muted text-sm m-0"><%= payee.email %></p>
+              <%= render "payees/paid_as", payee: %>
             </div>
           </div>
         </div>

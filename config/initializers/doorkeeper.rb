@@ -165,6 +165,12 @@ Doorkeeper.configure do
   #
   # hash_application_secrets using: '::Doorkeeper::SecretStoring::BCrypt', fallback: :plain
 
+  # Store SHA256 digests of tokens, grants, device codes, and application
+  # secrets. `fallback: :plain` keeps pre-existing plaintext values working;
+  # tokens/grants are upgraded to hashes the first time they're looked up.
+  hash_token_secrets fallback: :plain
+  hash_application_secrets fallback: :plain
+
   # Issue access tokens with refresh token (disabled by default), you may also
   # pass a block which accepts `context` to customize when to give a refresh
   # token or not. Similar to +custom_access_token_expires_in+, `context` has
@@ -387,8 +393,19 @@ Doorkeeper.configure do
   #   puts "AFTER HOOK FIRED! #{request}, #{response}"
   # end
 
-  after_successful_strategy_response do |_request, response|
+  after_successful_strategy_response do |request, response|
     response.token&.update_column(:ip_address, Current.request_ip)
+
+    # This hook runs for every grant on the token endpoint. Only log a new
+    # authorization. A `refresh_token` grant happens every two hours and
+    # isn't one, and a `client_credentials` token has no user.
+    #
+    # The token is already issued by now, so a failure to log is reported
+    # rather than raised; otherwise the app would get a 500 instead of it.
+    case request
+    when Doorkeeper::OAuth::AuthorizationCodeRequest, Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceCodeRequest
+      Rails.error.handle { response.token&.create_authorized_activity }
+    end
   end
 
   # Hook into Authorization flow in order to implement Single Sign Out
