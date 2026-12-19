@@ -26,11 +26,13 @@
       <th class="w-24 text-right">Amount</th>
       <th class="w-16 text-right">CTs</th>
       <th class="w-16 text-right">CPTs</th>
+      <th class="w-40 text-right">Ledger</th>
       <th class="w-24">Actions</th>
     </tr>
   </thead>
   <tbody>
     <% @ledger_items.each do |ledger_item| %>
+      <% ledger = ledger_item.primary_ledger %>
       <tr>
         <td class="muted"><%= ledger_item.id %></td>
         <td><%= ledger_item.datetime.to_date %></td>
@@ -39,8 +41,20 @@
         <td class="text-right"><%= ledger_item.amount.format %></td>
         <td class="text-right"><%= ledger_item.ct_count %></td>
         <td class="text-right"><%= ledger_item.cpt_count %></td>
+        <td class="wrap text-right">
+          <% if ledger&.event %>
+            <%= link_to ledger.event.name, ledger.event %>
+          <% elsif ledger&.card_grant %>
+            <%= link_to admin_card_grant_name(ledger.card_grant), card_grant_path(ledger.card_grant) %>
+          <% elsif ledger %>
+            <%= admin_ledger_description(ledger) %>
+          <% else %>
+            <span class="badge admin-status bg-pending ml-0">Unmapped</span>
+          <% end %>
+        </td>
         <td>
           <div class="flex items-center gap-2">
+            <%= link_to "Process", ledger_item_process_admin_path(ledger_item), class: "btn btn-small" %>
             <%= admin_view_icon ledger_item_path(ledger_item) %>
             <% if ledger_item.hcb_code.present? %>
               <%= link_to "HCB Code", hcb_code_path(ledger_item.hcb_code), data: admin_popover_data_for(ledger_item.hcb_code, title: ledger_item.pretty_title) %>
