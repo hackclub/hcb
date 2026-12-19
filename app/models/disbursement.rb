@@ -13,7 +13,6 @@
 #  name                                :string
 #  pending_at                          :datetime
 #  rejected_at                         :datetime
-#  repayment_split_id                  :bigint
 #  scheduled_on                        :date
 #  should_charge_fee                   :boolean          default(FALSE)
 #  transfer_type                       :string           not null
@@ -24,6 +23,7 @@
 #  destination_transaction_category_id :bigint
 #  event_id                            :bigint
 #  fulfilled_by_id                     :bigint
+#  repayment_split_id                  :bigint
 #  requested_by_id                     :bigint
 #  source_event_id                     :bigint
 #  source_ledger_id                    :bigint           not null
