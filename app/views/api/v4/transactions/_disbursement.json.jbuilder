@@ -18,9 +18,11 @@ object_shape(json, disbursement) do
   json.transfer_type disbursement.transfer_type
 
   # The repaid expense is in the destination, which the viewer may not see.
-  json.repays Array(disbursement.repaid_ledger_item) do |item|
+  json.repays Array(disbursement.repayment) do |repayment|
+    item = repayment.repaid_ledger_item
     visible = item.hcb_code.present? && allowed_to?(:show?, item)
     json.id(visible ? item.hcb_code.public_id : nil)
+    json.amount_cents repayment.amount_cents
   end
 
   json.from do

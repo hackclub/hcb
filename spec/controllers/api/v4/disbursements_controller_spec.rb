@@ -38,12 +38,20 @@ RSpec.describe Api::V4::DisbursementsController do
 
         expect(response).to have_http_status(:created)
         expect(response.parsed_body["transfer_type"]).to eq("repayment")
-        expect(response.parsed_body["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id }])
+        expect(response.parsed_body["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "amount_cents" => 100_00 }])
 
         disbursement = Disbursement.last
         expect(disbursement.repaid_ledger_item).to eq(expense.ledger_item)
         expect(disbursement.source_transaction_category.slug).to eq("food-fun")
         expect(expense.reload.category.slug).to eq("food-fun")
+      end
+
+      it "repays part of a transaction" do
+        repay(repaid_transaction_id: expense.local_hcb_code.public_id, amount_cents: 40_00)
+
+        expect(response).to have_http_status(:created)
+        expect(response.parsed_body["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "amount_cents" => 40_00 }])
+        expect(Repayment.unrepaid_cents_by_item([expense.ledger_item.reload])).to eq(expense.ledger_item.id => 60_00)
       end
 
       it "requires the transaction being repaid" do
@@ -102,7 +110,7 @@ RSpec.describe Api::V4::DisbursementsController do
 
         expect(response).to have_http_status(:created)
         expect(Disbursement.last.repaid_ledger_item).to eq(public_expense.ledger_item)
-        expect(response.parsed_body["repays"]).to eq([{ "id" => nil }])
+        expect(response.parsed_body["repays"]).to eq([{ "id" => nil, "amount_cents" => 100_00 }])
       end
 
       it "is forbidden without access to the recipient's transactions" do
