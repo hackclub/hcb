@@ -16,25 +16,42 @@ Write issues the way you'd write a quick prompt to an AI or a casual message to 
 - **If Linear isn't connected, ask the user to connect Linear** — do not fall back to GitHub.
 - Only file on GitHub if the user explicitly asks for GitHub. Use the same writing style either way.
 
+## Before you write
+
+- **Check other places it could occur.** Quickly inspect the codebase for other pages, flows, or roles where the same issue might show up, and note them in plain user-facing terms when useful.
+- **Check for duplicates** on Linear with `list_issues` in team `HCB`.
+- **For technical changes**, ask the user if they want to propose a technical fix. If yes, come up with a few short options and offer to include their pick in the issue.
+
 ## How to write it
 
-- **Keep it short.** A clear title plus 2–4 plain sentences. Add a few short plain bullets only when there are multiple distinct behaviors or an important edge case to call out.
+- **Keep it short.** A clear title plus 2–4 plain sentences. Add a few short plain bullets only when there are distinct behaviors, affected places, or an edge case that matters.
 - **Super casual, plain English.** Write like a human prompting an AI — no PM-speak, no section templates (`## Problem`, `## Desired experience`, `## Acceptance criteria`, `## Edge cases`), and no `**Bold label:** ...` bullets.
-- **Product perspective, no technical jargon.** For user-facing issues, explain what the user sees, does, and expects — not controllers, models, routes, file paths, columns, or how to build it. Leave implementation to whoever picks it up.
-- **Skip `>>> Agent notes` and implementation plans** unless technical notes were explicitly requested.
-- **Screenshots beat paragraphs.** For visual or UI bugs, attach a screenshot instead of writing a paragraph describing the screen.
-- **Internal/non-user issues:** when there genuinely is no end user (e.g. a dev/ops or API task), still keep it to 2–4 casual sentences on what's wrong and what needs to change — no file tour or spec doc.
+- **Include desired behavior when it's not obvious.** If the fix isn't self-evident from the bug, state what should happen instead (ask one quick question if you're not sure).
+- **Screenshots are recommended for UI bugs.** Upload with `prepare_file_upload` on Linear and embed the image instead of describing the UI in words.
+- **Product perspective in the main body.** Describe what the user sees, clicks, and expects — not controllers, models, routes, file paths, or columns.
+- **Always tuck technical jargon inside a collapsed accordion and keep it minimal.** If technical details or a user-approved technical fix belong in the issue, put them in a short collapsed section at the bottom — never in the main text. Skip it completely for normal user-facing issues.
+
+```markdown
+>>> Technical notes
+
+Keep this brief — only the few pointers or the chosen fix option.
+
+>>>
+```
+*(Use `<details><summary>Technical notes</summary>...</details>` if filing on GitHub.)*
 
 ### Examples
 
-Good (bug):
+Good (UI bug with other places checked):
 > **Title:** Hide "Select from Receipt Bin" when the Receipt Bin is empty
 >
 > Right now "Select from Receipt Bin" shows up whenever you're adding a receipt, even when your Receipt Bin is empty, so clicking it just opens a dead-end empty state.
 >
-> Hide that button anywhere it appears if the user has nothing in their Receipt Bin, and show it again once they have at least one receipt waiting.
+> *(screenshot)*
+>
+> Hide that button anywhere it appears (transaction pages and popovers, ledger rows, reimbursement expenses, disbursements, and payments) when the user has nothing in their Receipt Bin, and show it again once they have at least one receipt waiting.
 
-Good (behavior fix with a few edge cases):
+Good (behavior fix where desired behavior isn't obvious):
 > **Title:** Old agreement signing links show a misleading voided page after a reissue
 >
 > When a fiscal sponsorship agreement gets voided and reissued, clicking the link from the earlier email lands on a page saying you no longer need to sign it, even when the new agreement is still waiting on your signature.
@@ -46,11 +63,9 @@ Good (behavior fix with a few edge cases):
 Bad (don't do this):
 - Multi-section specs (`## Summary`, `## User Impact`, `## Proposed Solution`, `## Acceptance Criteria`)
 - `**Current behavior:** ...` / `**Expected behavior:** ...` bold-label bullets
-- Mentioning `app/controllers/...`, Pundit policies, migrations, or adding a `>>> Agent notes` implementation plan
+- Putting controllers, file paths, policies, or implementation plans in the main description (or dumping a wall of text inside the accordion)
 
 ## Filing on Linear
 
-1. **Check for duplicates first** with `list_issues` in team `HCB`.
-2. **Keep metadata light.** Check `list_issue_labels` or `list_projects` only when a label (like `Bug`, `Feature`, `Improvement`) or project obviously fits. Don't invent priorities, estimates, or assignees unless asked.
-3. **Screenshots:** upload with `prepare_file_upload` and embed the markdown it returns.
-4. **Draft vs. file:** if the desired behavior isn't clear, ask one quick question first. If asked to draft, show the draft and wait; if asked to file and the problem is clear, create it with `save_issue` and return the issue ID and link.
+1. **Keep metadata light.** Check `list_issue_labels` or `list_projects` only when a label (like `Bug`, `Feature`, `Improvement`) or project obviously fits. Don't invent priorities, estimates, or assignees unless asked.
+2. **Draft vs. file:** if desired behavior isn't clear (or it's a technical change where they might want to pick a proposed fix), ask first. If asked to draft, show the draft and wait; if asked to file and everything's clear, create it with `save_issue` and return the issue ID and link.
