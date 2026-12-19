@@ -21,6 +21,31 @@ RSpec.describe "Donations", type: :request do
     }
   end
 
+  describe "GET start_donation" do
+    before { event.update!(donation_page_enabled: true) }
+
+    it "shows the form first, then the other ways to give" do
+      Flipper.enable(:ways_to_give_2026_12_16)
+      allow(TurnstileService).to receive(:enabled?).and_return(false)
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:ok)
+      body = response.body
+      expect(body).to include("Continue →")
+      expect(body).to include("Other ways to give")
+      expect(body.index("Continue →")).to be < body.index("Other ways to give")
+    end
+
+    it "is not found when the donation page is disabled" do
+      event.update!(donation_page_enabled: false)
+
+      get start_donation_donations_path(event)
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "POST make_donation" do
     it "rejects an email Stripe would refuse before reaching Stripe" do
       expect(StripeService::Customer).not_to receive(:create)
@@ -60,6 +85,32 @@ RSpec.describe "Donations", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Thanks for donating!")
+    end
+
+    describe "the tax-deductibility line in the footer" do
+      let(:line) { "Donations are tax-deductible to the extent allowed by law." }
+
+      it "is on the payment and thank-you pages for a tax-deductible donation" do
+        make_donation(email: "jane@example.com")
+        follow_redirect!
+        expect(response.body).to include(line)
+
+        finish
+        expect(response.body).to include(line)
+      end
+
+      it "is left off them when the donor is receiving goods" do
+        make_donation(email: "jane@example.com", goods: "1")
+        expect(Donation.last).not_to be_tax_deductible
+        follow_redirect!
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("is fiscally sponsored by")
+        expect(response.body).not_to include(line)
+
+        finish
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include(line)
+      end
     end
 
     context "when the organization redirects its donors" do

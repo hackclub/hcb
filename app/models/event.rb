@@ -985,6 +985,12 @@ class Event < ApplicationRecord
     donation_page_enabled && plan.donations_enabled? && !financially_frozen?
   end
 
+  def ways_to_give_available?
+    Flipper.enabled?(:ways_to_give_2026_12_16, self) &&
+      approved? && !demo_mode? && !financially_frozen? &&
+      plan.donations_enabled?
+  end
+
   def public_reimbursement_page_available?
     public_reimbursement_page_enabled && plan.reimbursements_enabled? && !financially_frozen?
   end

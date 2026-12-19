@@ -1,0 +1,161 @@
+<%# Sent by the organization to its donors, so it may include the organization's bank details. %>
+<%# Invoices are left out: the organization sends those itself, and the page has to stay one page. %>
+<% ways = ways_to_give(@event, bank_details: @show_bank_details).reject { |way| way[:key] == :invoice } %>
+<% contact = ways_to_give_contact(@event) %>
+<% online = ways.find { |way| way[:key] == :online } %>
+<% logo = ways_to_give_logo_data_uri(@event) %>
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Ways to give to <%= @event.name %></title>
+    <style>
+      body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #1f2d3d; margin: 0; padding: 10pt 12pt 0; -webkit-font-smoothing: antialiased; }
+      strong { font-weight: 600; }
+      a { color: #338eda; }
+
+      .hero { display: flex; align-items: center; gap: 18pt; }
+      <%# A long name or link wraps inside its column rather than pushing out of the card or squeezing the logo and QR code. %>
+      .hero-text, .way-body, .footer-notes { min-width: 0; overflow-wrap: anywhere; }
+      .hero-text { flex: 1; }
+      .org-logo { flex-shrink: 0; width: 56pt; height: 56pt; border-radius: 8px; object-fit: cover; }
+      .lead-in { font-size: 12.5pt; font-weight: 500; line-height: 1.25; color: #5f6d82; }
+      h1 { font-size: 23pt; font-weight: 700; letter-spacing: -0.02em; line-height: 1.125; margin: 0 0 4pt; }
+      .lede { margin: 0; color: #3c4858; }
+      .qr { flex-shrink: 0; text-align: center; font-size: 9.5pt; color: #5f6d82; }
+      .qr svg { display: block; margin: 0 auto 4pt; }
+
+      .mono { font-family: ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, Consolas, monospace; }
+
+      .ways { display: flex; flex-direction: column; gap: 7pt; margin-top: 16pt; }
+      .way { display: flex; gap: 10pt; padding: 7pt 12pt 8pt; border: 0.5px solid rgba(0, 0, 0, 0.2); border-radius: 8px; page-break-inside: avoid; }
+      .way-icon { flex-shrink: 0; width: 28pt; height: 28pt; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+      .way-body { flex: 1; }
+      .way h3 { font-size: 12.5pt; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; margin: 0 0 1pt; }
+      .way p { margin: 0; color: #3c4858; }
+      .way-head { display: flex; justify-content: space-between; align-items: center; gap: 10pt; }
+      <%# A darker orange than the app's (#ff8c37), which is too light to read in small print. %>
+      .warning { display: flex; align-items: center; gap: 4pt; flex-shrink: 0; padding: 1pt 8pt 1pt 5pt; border: 1px solid #b45309; border-radius: 999px; font-size: 9pt; white-space: nowrap; }
+      .warning svg { flex-shrink: 0; color: #b45309; }
+      .warning strong { color: #b45309; }
+      .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4pt; margin-top: 5pt; }
+      .fields.three { grid-template-columns: repeat(3, auto); }
+      <%# A long last field, like the mailing address, gets the whole row rather than wrapping in half of it. %>
+      .fields:not(.three) .field:last-child:nth-child(odd) { grid-column: 1 / -1; }
+      .field { padding: 4pt 8pt; border-radius: 8px; background: #f9fafc; }
+      .field span { display: block; font-size: 8.5pt; color: #5f6d82; }
+      .field strong { font-size: 10.5pt; }
+      .chips { display: flex; flex-wrap: wrap; gap: 4pt; margin-top: 5pt; }
+      .chip { padding: 2pt 7pt; border-radius: 999px; background: #f9fafc; font-size: 9.5pt; }
+
+      <%# The footer is printed twice: fixed to the bottom of the page, and hidden in the table's footer, which Chrome repeats at the bottom of every page. %>
+      <%# The hidden one holds as much room as the fixed one needs, however many lines it wraps to, so a page that's too full spills onto a second one and is shrunk to fit. %>
+      .page { width: 100%; table-layout: fixed; border-collapse: collapse; }
+      .page td { padding: 0; }
+      .page tfoot { break-inside: avoid; }
+      .footer { padding-top: 8pt; border-top: 0.5px solid rgba(0, 0, 0, 0.2); font-size: 9.5pt; line-height: 1.4; color: #5f6d82; display: flex; justify-content: space-between; align-items: center; gap: 18pt; }
+      .footer.fixed { position: fixed; bottom: 0; left: 12pt; right: 12pt; }
+      .footer.spacer { visibility: hidden; margin-top: 9pt; }
+      .hcb { display: flex; align-items: center; gap: 7pt; white-space: nowrap; }
+      .hcb img { width: 24pt; height: 24pt; }
+      .hcb strong { display: block; font-size: 10.5pt; color: #1f2d3d; }
+      .footer-notes { text-align: right; }
+    </style>
+  </head>
+  <body>
+    <% footer = capture do %>
+      <div class="hcb">
+        <%= image_tag pdf_asset_base64("logo-production.png"), alt: "HCB" %>
+        <div>
+          <strong>Powered by HCB</strong>
+          hcb.hackclub.com
+        </div>
+      </div>
+      <div class="footer-notes">
+        <% if contact %>
+          Questions? Contact <%= @event.name %> at <%= contact %>.
+        <% else %>
+          Questions? Contact <%= @event.name %> directly.
+        <% end %>
+        <br>
+        Prepared <%= Time.current.strftime("%B %-d, %Y") %>
+      </div>
+    <% end %>
+
+    <table class="page" role="presentation">
+      <tbody>
+        <tr>
+          <td>
+            <div class="hero">
+              <% if logo %>
+                <%= image_tag logo, class: "org-logo", alt: "" %>
+              <% end %>
+              <div class="hero-text">
+                <div class="lead-in">Ways to give to</div>
+                <h1><%= @event.name %></h1>
+                <p class="lede">
+                  <%= ways_to_give_sponsorship_line(@event) %>
+                  Donations are tax-deductible to the extent allowed by law.
+                </p>
+              </div>
+              <% if online %>
+                <div class="qr">
+                  <%= ways_to_give_qr_svg(@event, size: 112) %>
+                  Scan to donate
+                </div>
+              <% end %>
+            </div>
+
+            <div class="ways">
+            <% ways.each do |way| %>
+              <div class="way">
+                <div class="way-icon" style="color: <%= way[:hex] %>; background: <%= way[:hex] %>1a;">
+                  <%= inline_icon way[:icon], size: 22 %>
+                </div>
+                <div class="way-body">
+                  <div class="way-head">
+                    <h3><%= way[:title] %></h3>
+                    <% if @show_bank_details && way[:key] == :bank_transfer %>
+                      <span class="warning">
+                        <%= inline_icon "info", size: 14 %>
+                        <span><strong>Contains bank details.</strong> Please don't share publicly.</span>
+                      </span>
+                    <% end %>
+                  </div>
+                  <p>
+                    <%= way[:body] %>
+                    <% if way[:url] %><%= link_to way[:url], way[:url] %><% end %>
+                  </p>
+                  <% if way[:details] %>
+                    <div class="fields <%= "three" if way[:details].size > 4 %>">
+                      <% way[:details].each do |label, value| %>
+                        <div class="field">
+                          <span><%= label %></span>
+                          <strong class="<%= "mono" if way[:codes]&.include?(label) %>"><%= value %></strong>
+                        </div>
+                      <% end %>
+                    </div>
+                  <% end %>
+                  <% if way[:items] %>
+                    <div class="chips">
+                      <%# No lead-in here, unlike the donation page: it wraps the chips onto a second row, and the page has to stay one page. %>
+                      <% way[:items].each do |item| %><span class="chip"><%= item %></span><% end %>
+                    </div>
+                  <% end %>
+                </div>
+              </div>
+            <% end %>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+      <tfoot aria-hidden="true">
+        <tr>
+          <td><div class="footer spacer"><%= footer %></div></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="footer fixed"><%= footer %></div>
+  </body>
+</html>

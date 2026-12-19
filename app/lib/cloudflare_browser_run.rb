@@ -3,7 +3,7 @@
 # HTML -> PDF via Cloudflare Browser Run (headless Chrome).
 # https://developers.cloudflare.com/browser-rendering/rest-api/pdf-endpoint/
 module CloudflareBrowserRun
-  FIT_SCALES = [1, 0.9, 0.8, 0.7].freeze
+  FIT_SCALES = [1, 0.95, 0.9, 0.8, 0.7].freeze
 
   # fit_to_one_page shrinks a one-page letter until it fits, like wkhtmltopdf's shrink-to-fit did.
   # The letters end with spacer <br>s above their fixed footer, so content that would run into it spills onto a second page instead.

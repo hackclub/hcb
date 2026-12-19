@@ -3,8 +3,8 @@
 class DocumentsController < ApplicationController
   include SetEvent
 
-  before_action :set_event, only: [:index, :new, :fiscal_sponsorship_letter, :verification_letter], if: -> { params[:id] || params[:event_id] }
-  before_action :set_document, except: [:common_index, :index, :new, :create, :fiscal_sponsorship_letter, :verification_letter]
+  before_action :set_event, only: [:index, :new, :fiscal_sponsorship_letter, :verification_letter, :ways_to_give], if: -> { params[:id] || params[:event_id] }
+  before_action :set_document, except: [:common_index, :index, :new, :create, :fiscal_sponsorship_letter, :verification_letter, :ways_to_give]
   skip_verify_authorized only: [:index]
 
   def common_index
@@ -155,6 +155,27 @@ class DocumentsController < ApplicationController
       format.png do
         expires_in 1.hour
         send_data ::DocumentPreviewService.new(type: :verification_letter, event: @event, contract_signers: @contract_signers).run, filename: "verification_letter.png"
+      end
+    end
+  end
+
+  def ways_to_give
+    authorize! @event, with: DocumentPolicy
+
+    @show_bank_details = allowed_to?(:ways_to_give_bank_details?, @event, with: DocumentPolicy)
+
+    response.headers["Cache-Control"] = "no-store"
+
+    respond_to do |format|
+      format.pdf do
+        filename = "Ways to Give to #{ActiveStorage::Filename.new(@event.name).sanitized}"
+        filename = "CONFIDENTIAL #{filename}" if @show_bank_details
+        render_pdf filename, template: "documents/ways_to_give", fit_to_one_page: true
+      end
+
+      # The thumbnail on the Documents tab never shows bank details.
+      format.png do
+        send_data ::DocumentPreviewService.new(type: :ways_to_give, event: @event, show_bank_details: false).run, filename: "ways_to_give.png"
       end
     end
   end

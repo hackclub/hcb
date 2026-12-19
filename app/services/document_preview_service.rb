@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 class DocumentPreviewService
-  def initialize(type:, event:, contract_signers: nil, ach_transfer: nil, disbursement: nil)
+  def initialize(type:, event:, contract_signers: nil, ach_transfer: nil, disbursement: nil, show_bank_details: nil)
     @type = type
+    @show_bank_details = show_bank_details
     @event = event
     @contract_signers = contract_signers
     @ach_transfer = ach_transfer
@@ -23,7 +24,7 @@ class DocumentPreviewService
     # ApplicationController's renderer brings in the app helpers (e.g. pdf_asset_base64)
     ApplicationController.render(
       template: template_path, formats: :pdf, layout: false,
-      assigns: { event: @event, contract_signers: @contract_signers, ach_transfer: @ach_transfer, disbursement: @disbursement }.compact
+      assigns: { event: @event, contract_signers: @contract_signers, ach_transfer: @ach_transfer, disbursement: @disbursement, show_bank_details: @show_bank_details }.compact
     )
   end
 
@@ -31,6 +32,7 @@ class DocumentPreviewService
     case @type
     when :verification_letter then "documents/verification_letter"
     when :fiscal_sponsorship_letter then "documents/fiscal_sponsorship_letter"
+    when :ways_to_give then "documents/ways_to_give"
     when :ach_transfer_confirmation then "ach_transfers/transfer_confirmation_letter"
     when :disbursement_confirmation then "disbursements/transfer_confirmation_letter"
     else raise "Unknown document type"

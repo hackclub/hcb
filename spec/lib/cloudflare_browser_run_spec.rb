@@ -29,7 +29,7 @@ RSpec.describe CloudflareBrowserRun do
     end
 
     it "shrinks until the PDF fits on one page" do
-      stub_scale(1, 2)
+      [1, 0.95].each { |scale| stub_scale(scale, 2) }
       fit = stub_scale(0.9, 1)
       smaller = stub_scale(0.8, 1)
 
@@ -39,7 +39,7 @@ RSpec.describe CloudflareBrowserRun do
     end
 
     it "returns the smallest scale's PDF when nothing fits" do
-      [1, 0.9, 0.8].each { |scale| stub_scale(scale, 2) }
+      [1, 0.95, 0.9, 0.8].each { |scale| stub_scale(scale, 2) }
       smallest = stub_scale(0.7, 2)
 
       expect(described_class.pdf("<p>hi</p>", fit_to_one_page: true)).to eq("2 pages at 0.7")
