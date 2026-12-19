@@ -7,13 +7,11 @@ export default class extends Controller {
   static values = { key: String }
 
   connect() {
-    if (localStorage.getItem(this.keyValue) !== 'true') {
-      this.element.style.display = 'block'
-    }
+    this.element.hidden = localStorage.getItem(this.keyValue) === 'true'
   }
 
-  follow() {
-    this.linkTarget.click()
+  follow(event) {
+    if (!this.linkTarget.contains(event.target)) this.linkTarget.click()
   }
 
   dismiss() {
