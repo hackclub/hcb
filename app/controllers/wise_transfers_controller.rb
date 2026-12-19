@@ -123,19 +123,27 @@ class WiseTransfersController < ApplicationController
   def reject
     authorize! @wise_transfer
 
-    @wise_transfer.mark_rejected!
+    @wise_transfer.mark_rejected!(current_user)
 
     @wise_transfer.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
-    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wire has been canceled." }
+    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Wise transfer has been canceled." }
   end
 
   def mark_failed
     authorize! @wise_transfer
 
-    @wise_transfer.mark_failed!(params[:reason])
+    # Locked so a double submit can't fail the transfer, and email about it, twice.
+    @wise_transfer.with_lock do
+      raise ArgumentError, "This Wise transfer has already been marked as failed." if @wise_transfer.failed?
+      raise ArgumentError, "This Wise transfer is #{@wise_transfer.aasm_state}, so it can't be marked as failed.#{" Reject it instead." if @wise_transfer.may_mark_rejected?}" unless @wise_transfer.may_mark_failed?
+
+      @wise_transfer.mark_failed!(params[:reason], not_debited: params[:not_debited] == "1")
+    end
 
     redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { success: "Marked as failed." }
+  rescue ArgumentError => e
+    redirect_back_or_to wise_transfer_process_admin_path(@wise_transfer), flash: { error: e.message }
   end
 
   def generate_quote

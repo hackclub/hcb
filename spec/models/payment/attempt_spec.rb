@@ -194,6 +194,39 @@ RSpec.describe Payment::Attempt, type: :model do
       it "accepts an optional reason" do
         expect { attempt.mark_failed!(reason: "Receipt is insufficient for this payment") }.not_to raise_error
       end
+
+      it "fails a successful attempt that was returned, moving the payment back to sent for a retry" do
+        attempt.update_columns(aasm_state: "successful")
+        attempt.payment.update_columns(aasm_state: "successful")
+
+        attempt.mark_failed!(reason: "Account closed")
+
+        expect(attempt).to be_failed
+        expect(attempt.payment.reload).to be_sent
+      end
+
+      context "inside a caller's transaction" do
+        before { allow(Payment::AttemptMailer).to receive(:with).and_call_original }
+
+        it "emails nobody when the transaction rolls back" do
+          expect {
+            ActiveRecord::Base.transaction do
+              attempt.mark_failed!(reason: "Account closed")
+              raise ActiveRecord::Rollback
+            end
+          }.not_to have_enqueued_mail(Payment::AttemptMailer)
+
+          expect(attempt.reload).to be_sent
+        end
+
+        it "emails the creator and the payee once the transaction commits" do
+          expect {
+            ActiveRecord::Base.transaction do
+              expect { attempt.mark_failed!(reason: "Account closed") }.not_to have_enqueued_mail(Payment::AttemptMailer)
+            end
+          }.to have_enqueued_mail(Payment::AttemptMailer, :failed_creator).and have_enqueued_mail(Payment::AttemptMailer, :failed_payee)
+        end
+      end
     end
   end
 

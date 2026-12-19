@@ -99,6 +99,27 @@ class WiseTransfer < ApplicationRecord
 
   validates(:wise_recipient_id, presence: true, if: :processed?)
 
+  ACH_COMPANY_ID = "453233521"
+  # A refund's memo has the transfer's full Wise ID, or its last 4 digits,
+  # e.g. "THE HACK FOUNDAT 2456663805" or "WISE INC 1679REFUND".
+  REFUND_MEMO_WISE_ID_REGEX = /\d{4,}/
+
+  def self.wise_ach?(canonical_transaction)
+    source = canonical_transaction.transaction_source
+    source.is_a?(RawColumnTransaction) && source.ach_company_id == ACH_COMPANY_ID
+  end
+
+  def self.refunded_wise_id_suffix(canonical_transaction)
+    return unless wise_ach?(canonical_transaction)
+
+    canonical_transaction.memo[REFUND_MEMO_WISE_ID_REGEX]
+  end
+
+  # How far a refund's amount can be from a transfer's and still look like its return.
+  def self.return_amount_range(amount_cents)
+    (amount_cents * 0.85).floor..(amount_cents * 1.15).ceil
+  end
+
   after_create do
     generate_quote!
 
@@ -136,10 +157,10 @@ class WiseTransfer < ApplicationRecord
     end
 
     event :mark_rejected do
-      after do
+      after do |rejected_by = nil|
         canonical_pending_transaction.decline!
         payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
-        create_activity(key: "wise_transfer.rejected")
+        create_activity(key: "wise_transfer.rejected", owner: rejected_by)
       end
       transitions from: [:pending, :approved], to: :rejected
     end
@@ -160,20 +181,34 @@ class WiseTransfer < ApplicationRecord
     end
 
     event :mark_failed do
-      transitions from: [:pending, :approved, :sent, :approved], to: :failed
-      after do |reason = nil|
+      transitions from: [:sent, :deposited], to: :failed
+      # Sent: Wise hasn't debited us, so the money is back straight away and a
+      # reimbursement is cancelled on the spot. Ops confirm with `not_debited: true`.
+      # Deposited: the money only comes back once Wise's refund is mapped. Pass
+      # `refunded: true` when that's happening now, so only one email is sent.
+      # (AASM passes these options as a positional hash, not keywords.)
+      before do |_reason = nil, options = {}|
+        if sent? && !options[:not_debited]
+          raise ArgumentError, "Wise transfer ##{id} has been sent. Confirm that Wise hasn't debited us and won't, or map its outgoing transaction first and wait for the refund."
+        end
+      end
+      after do |reason = nil, options = {}|
+        cancelling_reimbursement = !debit_mapped? && reimbursement_payout_holding.present?
+
         if reimbursement_payout_holding.present?
-          ReimbursementMailer.with(reimbursement_payout_holding:, reason:).wise_transfer_failed.deliver_later
-          reimbursement_payout_holding.mark_failed!
+          reimbursement_payout_holding.mark_failed! if reimbursement_payout_holding.may_mark_failed?
+          deliver_after_commit(ReimbursementMailer.with(reimbursement_payout_holding:, reason:, cancelled: false).wise_transfer_failed) unless options[:refunded] || cancelling_reimbursement
         elsif payment_attempt.present?
           payment_attempt.mark_failed!(reason:)
         else
-          WiseTransferMailer.with(wise_transfer: self, reason:).notify_failed.deliver_later
+          deliver_after_commit(WiseTransferMailer.with(wise_transfer: self, reason:, returned: options[:refunded].present?).notify_failed)
         end
         create_activity(key: "wise_transfer.failed", owner: nil)
 
         update(return_reason: reason)
-        canonical_pending_transaction.decline!
+        canonical_pending_transaction.decline! unless canonical_pending_transaction.settled?
+
+        cancel_reimbursement(reason, returned: false) if cancelling_reimbursement
       end
     end
   end
@@ -192,6 +227,15 @@ class WiseTransfer < ApplicationRecord
 
   def admin_dropdown_description
     "#{usd_amount.format} (#{Money.from_cents(amount_cents, currency).format} #{currency}) to #{recipient_name} (#{recipient_email}) from #{event.name}"
+  end
+
+  def to_combobox_display
+    "#{recipient_name} · #{Money.from_cents(usd_amount_cents_or_quoted).format}"
+  end
+
+  def combobox_sublabel
+    sent = sent_at && "sent #{sent_at.strftime(sent_at.year == Time.current.year ? "%b %-d" : "%b %-d, %Y")}"
+    ["Wise ID #{wise_id}", event.name, state_text, sent].compact.join(" · ")
   end
 
   def status_color
@@ -288,6 +332,46 @@ class WiseTransfer < ApplicationRecord
     "https://wise.com/transactions/activities/by-resource/TRANSFER/#{CGI.escape(wise_id)}"
   end
 
+  def mapped_refunds
+    local_hcb_code.canonical_transactions.where("canonical_transactions.amount_cents > 0")
+  end
+
+  def refund_received?
+    mapped_refunds.exists?
+  end
+
+  def duplicate_refund_warning
+    refunds = mapped_refunds.to_a
+    return nil if refunds.empty?
+
+    "⚠️ Wise transfer ##{id} already has a refund mapped: #{refunds.map { |ct| "#{Money.from_cents(ct.amount_cents).format} (transaction ##{ct.id})" }.join(", ")}. Mapping this one too will count the return twice."
+  end
+
+  # Signs that a transaction isn't this transfer's refund. They're shown in the
+  # mapping confirmation rather than enforced: refunds don't always look the
+  # way we expect, and the admin mapping one is the one who has checked.
+  def return_mapping_warnings(canonical_transaction)
+    # Already mapped as a Wise return, which the mapping itself refuses.
+    return [] if canonical_transaction.transaction_source_type == self.class.name
+
+    hcb_code = canonical_transaction.local_hcb_code
+    mapped_event = canonical_transaction.event
+    amount_matches = usd_amount_cents.nil? || self.class.return_amount_range(canonical_transaction.amount_cents).cover?(usd_amount_cents)
+    warnings = []
+
+    warnings << "This transaction didn't come from Wise's ACH account." unless self.class.wise_ach?(canonical_transaction)
+    warnings << "This transaction already has an HCB code (#{hcb_code.hcb_code}), which this will replace." if hcb_code && !hcb_code.unknown?
+    warnings << "This transaction is mapped to #{mapped_event.name}, and this will move it to #{event.name}." if mapped_event && mapped_event != event
+    warnings << "This transaction has already settled a pending transaction." if canonical_transaction.canonical_pending_settled_mapping.present?
+    warnings << "#{canonical_transaction.amount.format} isn't within 15% of the #{usd_amount.format} this transfer sent." unless amount_matches
+
+    warnings.map { |warning| "⚠️ #{warning}" } + [duplicate_refund_warning].compact
+  end
+
+  def settled_ledger_item
+    canonical_pending_transaction&.ledger_item || local_hcb_code&.ledger_item
+  end
+
   def can_cancel?
     pending?
   end
@@ -296,7 +380,44 @@ class WiseTransfer < ApplicationRecord
     mark_rejected!
   end
 
+  def debit_mapped?
+    canonical_pending_transaction&.settled? || false
+  end
+
+  # `already_notified`: the report's user has been emailed about this failure
+  # before, so they're only emailed again if the report is now cancelled.
+  def cancel_reimbursement(reason, returned:, already_notified: false)
+    payout_holding = reimbursement_payout_holding
+    return if payout_holding.nil?
+
+    ActiveRecord.after_all_transactions_commit do
+      next if payout_holding.reload.reversed?
+
+      cancelled = payout_holding.cancel_failed_payout
+
+      if cancelled
+        report = payout_holding.report
+        Rails.error.handle do
+          report.comments.create!(
+            user: User.system_user,
+            content: "This reimbursement report via a Wise transfer was cancelled because the transfer #{returned ? "was returned" : "failed to send"}: #{reason}\n\n" \
+                     "The funds will be returned to #{report.event.name} within 1 business day. To reimburse these expenses again please create a new reimbursement report."
+          )
+        end
+      end
+
+      next if already_notified && !cancelled
+
+      ReimbursementMailer.with(reimbursement_payout_holding: payout_holding, reason:, cancelled:, returned:).wise_transfer_failed.deliver_later
+    end
+  end
+
   private
+
+  # Waits for the outermost transaction, so a failure that's rolled back emails nobody.
+  def deliver_after_commit(mail)
+    ActiveRecord.after_all_transactions_commit { mail.deliver_later }
+  end
 
   def assign_ledger
     self.ledger = event&.ledger

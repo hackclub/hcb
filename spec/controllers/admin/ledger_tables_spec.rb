@@ -33,12 +33,21 @@ RSpec.describe AdminController, type: :controller do
 
   describe "pages without a filter form" do
     it "#transaction" do
-      transaction = create(:canonical_transaction, transaction_source: create(:raw_csv_transaction))
+      transaction = create(:canonical_transaction, amount_cents: -100_00, transaction_source: create(:raw_csv_transaction))
 
       get :transaction, params: { id: transaction.id }
 
       expect(response).to have_http_status(:ok)
       expect(form_fields("post", set_wise_transfer_path(transaction))).to eq(%w[wise_transfer_id])
+    end
+
+    it "#transaction maps an incoming transaction as a Wise transfer's return instead" do
+      transaction = create(:canonical_transaction, amount_cents: 100_00, transaction_source: create(:raw_csv_transaction))
+
+      get :transaction, params: { id: transaction.id }
+
+      expect(response).to have_http_status(:ok)
+      expect(form_fields("post", set_wise_transfer_return_path(transaction))).to eq(%w[reason wise_transfer_id])
     end
 
     it "#transaction shows a mapped transaction's receipts" do

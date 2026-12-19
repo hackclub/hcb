@@ -102,17 +102,42 @@ RSpec.describe AdminController, type: :controller do
       expect(form_fields("get", edit_wire_path(wire))).to eq([])
     end
 
-    it "wise transfer (pending): approve, reject, mark failed" do
+    def wise_form_actions
+      form_contracts.map { |_, action, _| action }
+    end
+
+    it "wise transfer (pending): approve, reject" do
       transfer = build_wise_transfer
 
       get :wise_transfer_process, params: { id: transfer.id }
 
       expect(form_fields("post", approve_wise_transfer_path(transfer))).to eq([])
       expect(form_fields("post", reject_wise_transfer_path(transfer))).to eq(["comment"])
-      expect(form_fields("post", mark_failed_wise_transfer_path(transfer))).to eq(["reason"])
+      expect(wise_form_actions).not_to include(mark_failed_wise_transfer_path(transfer))
     end
 
-    it "wise transfer (approved): recipient ID, USD amount, mark sent, reject, mark failed" do
+    it "wise transfer (sent): mark failed, confirming Wise hasn't debited us" do
+      transfer = build_wise_transfer(aasm_state: "sent", usd_amount_cents: 5_500, wise_id: "1234567890", wise_recipient_id: "3e219880-5f3e-4230-8a5a-9c8c25af26bb")
+
+      get :wise_transfer_process, params: { id: transfer.id }
+
+      expect(form_fields("post", mark_failed_wise_transfer_path(transfer))).to eq(%w[not_debited reason])
+      expect(page.at_css("input[name=not_debited]")["value"]).to eq("1")
+      expect(response.body).to include("refunded immediately")
+      expect(wise_form_actions).not_to include(reject_wise_transfer_path(transfer))
+    end
+
+    it "wise transfer (deposited): mark failed, waiting for Wise's refund" do
+      transfer = build_wise_transfer(aasm_state: "deposited", usd_amount_cents: 5_500, wise_id: "1234567890", wise_recipient_id: "3e219880-5f3e-4230-8a5a-9c8c25af26bb")
+
+      get :wise_transfer_process, params: { id: transfer.id }
+
+      expect(form_fields("post", mark_failed_wise_transfer_path(transfer))).to eq(["reason"])
+      expect(response.body).not_to include("refunded immediately")
+      expect(wise_form_actions).not_to include(reject_wise_transfer_path(transfer))
+    end
+
+    it "wise transfer (approved): recipient ID, USD amount, mark sent, reject" do
       transfer = build_wise_transfer(aasm_state: "approved")
 
       get :wise_transfer_process, params: { id: transfer.id }
@@ -121,7 +146,7 @@ RSpec.describe AdminController, type: :controller do
         .to eq(%w[wise_transfer[usd_amount] wise_transfer[wise_recipient_id]])
       expect(form_fields("post", mark_sent_wise_transfer_path(transfer))).to eq(["wise_transfer[wise_id]"])
       expect(form_fields("post", reject_wise_transfer_path(transfer))).to eq(["comment"])
-      expect(form_fields("post", mark_failed_wise_transfer_path(transfer))).to eq(["reason"])
+      expect(wise_form_actions).not_to include(mark_failed_wise_transfer_path(transfer))
 
       # Marking as sent stays locked until the final USD amount is entered.
       expect(page.at_css("input[name='wise_transfer[wise_id]']")["disabled"]).to be_present
@@ -187,12 +212,29 @@ RSpec.describe AdminController, type: :controller do
       expect(confirm_for(submit_in(reject_wire_path(wire)))).to include("The organizer will see your reason.")
     end
 
-    it "on wise reject and mark failed" do
+    it "on wise reject" do
       transfer = build_wise_transfer
 
       get :wise_transfer_process, params: { id: transfer.id }
 
       expect(confirm_for(submit_in(reject_wise_transfer_path(transfer)))).to include("The organizer will see your reason.")
+    end
+
+    it "on wise mark failed, warning that a sent transfer is refunded right away" do
+      transfer = build_wise_transfer(aasm_state: "sent", usd_amount_cents: 5_500, wise_id: "1234567890", wise_recipient_id: "3e219880-5f3e-4230-8a5a-9c8c25af26bb")
+
+      get :wise_transfer_process, params: { id: transfer.id }
+
+      confirm = confirm_for(submit_in(mark_failed_wise_transfer_path(transfer)))
+      expect(confirm).to include("Mark as failed (with immediate refund)?")
+      expect(confirm).to include("returns the funds to the organization right away")
+    end
+
+    it "on wise mark failed once deposited" do
+      transfer = build_wise_transfer(aasm_state: "deposited", usd_amount_cents: 5_500, wise_id: "1234567890", wise_recipient_id: "3e219880-5f3e-4230-8a5a-9c8c25af26bb")
+
+      get :wise_transfer_process, params: { id: transfer.id }
+
       expect(confirm_for(submit_in(mark_failed_wise_transfer_path(transfer)))).to include("Mark as failed?")
     end
 
