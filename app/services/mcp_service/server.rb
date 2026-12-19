@@ -30,7 +30,7 @@ module McpService
       and upload receipts for them. Start with list_organizations to find an organization's ID.
       To filter transactions by person, tag, category or merchant, get the values from list_filter_values.
       Amounts are in cents; negative amounts are money leaving the organization.
-      Transaction IDs look like txn_... and organization IDs like org_...
+      Transaction IDs look like lit_... and organization IDs like org_... Older txn_... transaction IDs still work but are deprecated; use lit_... IDs.
       To upload a receipt, use upload_receipt (following its input schema and description). If you only
       have a link that downloads the receipt without signing in, give the link to upload_receipt_from_url
       instead; HCB downloads it.

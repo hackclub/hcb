@@ -5,10 +5,10 @@ module McpService
     class GetTransaction < Base
       tool_name "get_transaction"
       title "Get transaction"
-      description "Gets one transaction by its ID (txn_...): whether it has a receipt (has_receipt, missing_receipt) and the receipts attached to it."
+      description "Gets one transaction by its ID (lit_...): whether it has a receipt (has_receipt, missing_receipt) and the receipts attached to it."
       input_schema(
         properties: {
-          transaction_id: { type: "string", description: "The transaction's ID (txn_...)." }
+          transaction_id: { type: "string", description: "The transaction's ID (lit_...). txn_... IDs still work but are deprecated." }
         },
         required: ["transaction_id"]
       )
