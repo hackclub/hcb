@@ -20,14 +20,15 @@ export default class extends Controller {
 
   connect() {
     for (const field of this.fieldTargets) {
-      if (field.nodeName == 'SELECT') {
-        field.disabled = !this.enabledValue
-      } else {
-        field.readOnly = !this.enabledValue
+      if (field.nodeName != 'SELECT')
         field.addEventListener('dblclick', () => this.edit())
-        this.#addTooltip(field, 'Double-click to edit...')
-      }
     }
+    this.#fields()
+
+    // A live refresh of the report morphs in the server's HTML, which drops
+    // the tooltips and can change whether this expense is locked
+    this.morphed = () => this.#fields()
+    document.addEventListener('turbo:morph', this.morphed)
 
     // we don't render the button if the report is reimbursed
     if (this.hasButtonTarget) {
@@ -52,6 +53,7 @@ export default class extends Controller {
 
   disconnect() {
     removeLayer(this)
+    document.removeEventListener('turbo:morph', this.morphed)
   }
 
   // Escape cancels the edit, once nothing opened over it is left
@@ -75,14 +77,7 @@ export default class extends Controller {
     this.#move()
     this.#lightbox()
 
-    for (const field of this.fieldTargets) {
-      if (field.nodeName == 'SELECT') {
-        field.disabled = true
-      } else {
-        field.readOnly = true
-        this.#addTooltip(field, 'Double-click to edit...')
-      }
-    }
+    this.#fields()
 
     if (e) {
       e.target?.focus()
@@ -100,14 +95,7 @@ export default class extends Controller {
     this.#move()
     this.#lightbox()
 
-    for (const field of this.fieldTargets) {
-      if (field.nodeName == 'SELECT') {
-        field.disabled = false
-      } else {
-        field.readOnly = false
-        this.#removeTooltip(field)
-      }
-    }
+    this.#fields()
 
     if (e) {
       e.target?.focus()
@@ -171,12 +159,33 @@ export default class extends Controller {
     }
   }
 
+  // The server renders the fields read-only too, so a morph can't leave them
+  // editable
+  #fields() {
+    const editable = this.enabledValue && !this.lockedValue
+    for (const field of this.fieldTargets) {
+      if (field.nodeName == 'SELECT') {
+        field.disabled = !editable
+      } else {
+        field.readOnly = !editable
+        if (editable) this.#removeTooltip(field)
+        else this.#addTooltip(field, 'Double-click to edit...')
+      }
+    }
+  }
+
+  #hasTooltip(field) {
+    return field.parentNode.dataset.expenseFormTooltip !== undefined
+  }
+
   #addTooltip(field, label) {
     if (!label || this.lockedValue || this.enabledValue) return
+    if (this.#hasTooltip(field)) return
 
     const fieldWrapper = document.createElement('div')
     field.parentNode.insertBefore(fieldWrapper, field)
     fieldWrapper.appendChild(field)
+    fieldWrapper.dataset.expenseFormTooltip = ''
     fieldWrapper.classList.add('tooltipped', 'tooltipped--n')
     fieldWrapper.setAttribute('aria-label', label)
 
@@ -184,6 +193,7 @@ export default class extends Controller {
   }
 
   #removeTooltip(field) {
+    if (!this.#hasTooltip(field)) return
     const fieldWrapper = field.parentNode
     fieldWrapper.parentNode.insertBefore(field, fieldWrapper)
     fieldWrapper.remove()

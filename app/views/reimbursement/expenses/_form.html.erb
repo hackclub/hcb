@@ -4,7 +4,7 @@
   <div class="flex flex-row items-center">
     <div style="flex-grow: 1;">
       <%= form.label :memo, "Memo", class: "bold" %>
-      <%= form.text_field :memo, placeholder: "Lunch during layover at SFO", required: true, data: { "expense-form-target": "field memoField", "action": "dblclick->expense-form#edit", "behavior": "ctrl_enter_submit" }, id: "reimbursement_expense_memo_#{expense.id}" %>
+      <%= form.text_field :memo, placeholder: "Lunch during layover at SFO", required: true, readonly: !new, data: { "expense-form-target": "field memoField", "action": "dblclick->expense-form#edit", "behavior": "ctrl_enter_submit" }, id: "reimbursement_expense_memo_#{expense.id}" %>
     </div>
 
     <div class="ml1">
@@ -14,9 +14,9 @@
           <span class="bold muted shrink-0 select-none"><%= expense.amount.currency.symbol %></span>
         <% end %>
         <% if expense.rate == 100 %>
-          <%= form.number_field :value, placeholder: "500.00", step: 0.01, min: 0.01, value: number_with_precision(expense.value, precision: 2), data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
+          <%= form.number_field :value, placeholder: "500.00", step: 0.01, min: 0.01, value: number_with_precision(expense.value, precision: 2), readonly: !new, data: { controller: "truncate-decimal", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
         <% else %>
-          <%= form.number_field :value, placeholder: "500", step: 1, min: 1, value: number_with_precision(expense.value, precision: 0), data: { controller: "truncate-decimal", "truncate-decimal-places-value": "0", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
+          <%= form.number_field :value, placeholder: "500", step: 1, min: 1, value: number_with_precision(expense.value, precision: 0), readonly: !new, data: { controller: "truncate-decimal", "truncate-decimal-places-value": "0", action: "truncate-decimal#truncate blur->truncate-decimal#pad paste->truncate-decimal#paste", "expense-form-target": "field", "behavior": "ctrl_enter_submit select_if_empty" } %>
         <% end %>
       <% end %>
     </div>
@@ -24,7 +24,7 @@
   <% unless expense.is_fee? %>
     <div class="field mt1 mb1 flex flex-col w-100">
       <%= form.label :transaction_category_slug, "Category", class: "bold" %>
-      <%= form.select :transaction_category_slug, TransactionCategory::Definition.payment_selectable.values.map { |definition| [definition.label, definition.slug] }, { prompt: "Select a category" }, { style: "max-width: 100vw;", data: { "expense-form-target": "field" } } %>
+      <%= form.select :transaction_category_slug, TransactionCategory::Definition.payment_selectable.values.map { |definition| [definition.label, definition.slug] }, { prompt: "Select a category" }, { style: "max-width: 100vw;", disabled: !new, data: { "expense-form-target": "field" } } %>
     </div>
   <% end %>
   <% unless expense.is_fee? %>
@@ -35,7 +35,7 @@
           <%= inline_icon "markdown", size: 32 %> Additional context for this expense
         </span>
       </div>
-      <%= form.text_area :description, placeholder: "This was for...", class: "w-100 fit flex-grow min-h-[96px]", data: { "expense-form-target": "field", behavior: "ctrl_enter_submit" } %>
+      <%= form.text_area :description, placeholder: "This was for...", class: "w-100 fit flex-grow min-h-[96px]", readonly: !new, data: { "expense-form-target": "field", behavior: "ctrl_enter_submit" } %>
     </div>
   <% end %>
   <% if allowed_to?(:approve?, expense) %>
