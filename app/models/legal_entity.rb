@@ -78,6 +78,48 @@ class LegalEntity < ApplicationRecord
 
   scope :managed, -> { where.not(managing_event_id: nil) }
   scope :not_archived, -> { where(archived_at: nil) }
+  # Whether an unlinked entity's TIN is banned, in SQL: #tin_banned? for a
+  # query. Must stay in step with Tax::IdentificationNumber#legal_entities.
+  TIN_BANNED_SQL = <<~SQL.squish
+    EXISTS (
+      SELECT 1 FROM legal_entities banned
+      WHERE banned.banned_reason <> '' AND (
+        (legal_entities.tin_hash IS NOT NULL AND banned.tin_hash = legal_entities.tin_hash)
+        OR (legal_entities.tin_hash IS NULL AND (
+          banned.id = legal_entities.id
+          OR banned.tax_legal_entity_id = legal_entities.id
+          OR (banned.managing_event_id IS NOT NULL AND banned.tax_legal_entity_id IS NULL
+              AND banned.replaced_by_id IN (SELECT linked.id FROM legal_entities linked WHERE linked.tax_legal_entity_id = legal_entities.id))
+        ))
+      )
+    )
+  SQL
+  private_constant :TIN_BANNED_SQL
+
+  # Only for entities that aren't linked: a linked one is banned by its tax entity's TIN.
+  scope :tin_banned, -> { where(Arel.sql(TIN_BANNED_SQL)) }
+  scope :not_tin_banned, -> { where.not(Arel.sql(TIN_BANNED_SQL)) }
+
+  # Imported managed entities the import couldn't link with certainty, for an
+  # admin to link. See Maintenance::ImportPaymentRecipientPayeesTask. Leaves
+  # out those whose recipient's legal entities are all banned, since there's
+  # nothing an admin can link them to.
+  scope :needs_tax_link, -> {
+    managed.not_archived.where(tax_legal_entity_id: nil)
+           .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
+           .where.not(id: with_banned_recipient_payees.select(:legal_entity_id))
+  }
+
+  # Payees whose recipient has active legal entities of their own, every one banned.
+  def self.with_banned_recipient_payees
+    recipient_les = not_archived.where(managing_event_id: nil)
+                                .where(id: LegalEntityUser.where("legal_entity_users.user_id = users.id").select(:legal_entity_id))
+
+    Payee.joins("JOIN users ON users.email = payees.email")
+         .where.not(legal_entity_id: nil)
+         .where(recipient_les.arel.exists)
+         .where.not(recipient_les.not_tin_banned.arel.exists)
+  end
 
   validate :managing_event_cannot_change, on: :update
   validate :tin_hash_cannot_change, on: :update
@@ -127,6 +169,13 @@ class LegalEntity < ApplicationRecord
     end
 
     refresh_pending_contractors_payments!
+  end
+
+  # Whether two names are the same, ignoring case, spacing and punctuation.
+  # Blank names never match.
+  def self.names_match?(a, b)
+    a, b = [a, b].map { |name| name.to_s.downcase.gsub(/[^[:alnum:][:space:]]/, "").squish }
+    a.present? && a == b
   end
 
   def self.active_owned_by(user)

@@ -97,6 +97,128 @@ RSpec.describe "Admin::LegalEntities", type: :request do
     end
   end
 
+  describe "linking an imported managed entity" do
+    let(:imported) { create(:legal_entity, managing_event: event, name: "Acme LLC") }
+    let!(:imported_payee) { create(:payee, event:, legal_entity: imported, email: recipient.email, display_name: "Acme LLC", imported_at: Time.current) }
+
+    before { corporation }
+
+    describe "GET /admin/legal_entities?needs_tax_link=1" do
+      it "keeps a recipient with one unbanned legal entity, and one with none at all" do
+        personal.update!(banned_reason: "fraud")
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+
+        imported_payee.update!(email: "nobody-yet@example.com")
+        expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
+      end
+
+      it "lists imported managed entities that aren't linked, with the recipient's entities to choose from" do
+        get admin_legal_entities_path(needs_tax_link: "1")
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+        expect(response.body).to include("Acme Inc. (Corporation, no tax form)")
+        expect(response.body).to include("Create business and link")
+        expect(response.body).not_to include(relink_admin_legal_entity_path(managed.hashid))
+      end
+    end
+
+    describe "POST /admin/legal_entities/:id/link_tax_legal_entity" do
+      it "links it and goes back to the queue" do
+        queue = admin_legal_entities_path(needs_tax_link: "1")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }, headers: { "HTTP_REFERER" => queue }
+
+        expect(response).to redirect_to(queue)
+        expect(imported.reload).to have_attributes(tax_legal_entity: corporation, entity_type: "corporation")
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
+      it "refuses an entity that isn't the recipient's" do
+        stranger = create(:user).personal_legal_entity
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: stranger.hashid }
+
+        expect(flash[:error]).to include("recipient's active legal entities")
+        expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      it "refuses a banned entity" do
+        corporation.update!(banned_reason: "fraud")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+        expect(flash[:error]).to include("banned")
+        expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      it "refuses an entity that's already linked" do
+        post link_tax_legal_entity_admin_legal_entity_path(managed.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+        expect(flash[:error]).to include("isn't linked yet")
+        expect(managed.reload.tax_legal_entity).to eq(personal)
+      end
+
+      it "creates a business for the recipient and links to it" do
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: " Hopper  Consulting LLC ", entity_type: "business" }
+
+        business = recipient.legal_entities.find_by!(name: "Hopper Consulting LLC")
+        expect(business).to have_attributes(entity_type: "business", managing_event: nil)
+        expect(imported.reload).to have_attributes(tax_legal_entity: business, entity_type: "business")
+      end
+
+      it "doesn't create a business for a recipient whose legal entities are all banned" do
+        [personal, corporation].each { |le| le.update!(banned_reason: "fraud") }
+
+        expect(LegalEntity.needs_tax_link).to be_empty
+
+        get legal_entity_path(imported.hashid)
+        expect(response.body).not_to include("Create business and link")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
+
+        expect(flash[:error]).to eq("The recipient is banned.")
+        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
+      end
+
+      it "doesn't create a business without a name or type, or when the link is refused" do
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "", entity_type: "business" }
+        expect(flash[:error]).to include("legal name")
+
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "person" }
+        expect(flash[:error]).to include("business type")
+
+        allow_any_instance_of(LegalEntity).to receive(:link_tax_legal_entity!) do |le|
+          le.errors.add(:base, "nope")
+          raise ActiveRecord::RecordInvalid, le
+        end
+        post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { new_tax_legal_entity: "1", name: "Hopper Consulting LLC", entity_type: "business" }
+        expect(flash[:error]).to eq("nope")
+
+        expect(LegalEntity.where(name: "Hopper Consulting LLC")).to be_empty
+        expect(imported.reload.tax_legal_entity).to be_nil
+      end
+
+      context "as an auditor" do
+        let(:signed_in_user) { create(:user, :make_auditor) }
+
+        it "isn't allowed" do
+          post link_tax_legal_entity_admin_legal_entity_path(imported.hashid), params: { tax_legal_entity_id: corporation.hashid }
+
+          expect(response).to redirect_to(root_path)
+          expect(imported.reload.tax_legal_entity).to be_nil
+        end
+      end
+    end
+
+    it "offers to link it from the legal entity page" do
+      get legal_entity_path(imported.hashid)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(link_tax_legal_entity_admin_legal_entity_path(imported.hashid))
+    end
+  end
+
   describe "POST /admin/legal_entities/:id/move_payment" do
     let(:sent) { sent_payment }
 
