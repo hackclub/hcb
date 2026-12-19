@@ -14,7 +14,7 @@ RSpec.describe Api::V4::CommentsController do
 
     def get_index(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       get(:index, params: { transaction_id: hcb_code.public_id }, as: :json)
     end
 
@@ -79,7 +79,7 @@ RSpec.describe Api::V4::CommentsController do
 
     def post_admin_comment(viewer:, scopes:)
       token = create(:api_token, user: viewer, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       post(:create, params: { transaction_id: hcb_code.public_id, content: "hi", admin_only: true }, as: :json)
     end
 
@@ -124,7 +124,7 @@ RSpec.describe Api::V4::CommentsController do
 
     def delete_comment(viewer:, scopes: "")
       token = create(:api_token, user: viewer, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
       delete(:destroy, params: { id: comment.public_id }, as: :json)
     end
 
@@ -169,7 +169,7 @@ RSpec.describe Api::V4::CommentsController do
 
     def authenticate_as(user, scopes: nil)
       token = create(:api_token, user:, scopes:)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
     end
 
     def update_comment(params)
