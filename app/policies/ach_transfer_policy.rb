@@ -17,6 +17,7 @@ class AchTransferPolicy < ApplicationPolicy
   def approve? = staff?(:write)
   def reject? = staff?(:write)
   def toggle_speed? = staff?(:write)
+  def update? = staff?(:write) && record.pending?
   def reverse? = staff?(:write)
 
   # Attributes the transfer form may set. Asked about the AchTransfer class.
