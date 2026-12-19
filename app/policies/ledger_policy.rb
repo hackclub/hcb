@@ -1,3 +1,12 @@
 # frozen_string_literal: true
 
-LedgerPolicy = Authz::PunditFacade.for(Authz::LedgerPolicy)
+class LedgerPolicy < ApplicationPolicy
+  def show? = staff?(:read) || reader?
+  # Filtering the ledger with a raw JSON query.
+  alias_rule :run_raw_query?, to: :auditor?
+
+  private
+
+  def membership_event = record.event || record.card_grant&.event
+
+end

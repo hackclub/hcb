@@ -26,7 +26,7 @@
 
         <%= render "admin/review_fact", label: "Memo", value: disbursement.name %>
         <% requester = user_mention(disbursement.requested_by) %>
-        <% if disbursement.requested_by && !OrganizerPosition.role_at_least?(disbursement.requested_by, disbursement.destination_event, :reader) %>
+        <% if disbursement.requested_by_outsider? %>
           <% requester = safe_join([requester, tag.span(" ⚠️ not a member of #{disbursement.destination_event.name}", class: "warning bold")]) %>
         <% end %>
         <%= render "admin/review_fact", label: "Requested by", value: requester %>
@@ -67,8 +67,8 @@
   </div>
 
   <div class="flex flex-col gap-4 min-w-0">
-    <% can_approve = policy(disbursement).approve? %>
-    <% can_reject = policy(disbursement).reject? %>
+    <% can_approve = allowed_to?(:approve?, disbursement) %>
+    <% can_reject = allowed_to?(:reject?, disbursement) %>
 
     <% if disbursement.rejected? %>
       <%= render layout: "admin/review_card" do %>

@@ -43,12 +43,8 @@ module AccountPolicyMatrix
   end
 
   module Helpers
-    # Every rule the policy under test answers, as a Pundit class or an Authz one.
-    def account_policy_rules
-      return Authz::PunditFacade.rules(described_class) if described_class < ActionPolicy::Base
-
-      described_class.public_instance_methods.select { it.end_with?("?") } - Object.public_instance_methods
-    end
+    # Every rule the policy under test answers.
+    def account_policy_rules = AuthorizationMatrix.rules(described_class)
 
     # The rules a signed-out visitor passes about `record`.
     def rules_passing_signed_out(rules, record)
@@ -74,31 +70,41 @@ RSpec.describe UserPolicy, :account_matrix, type: :policy do
                reset_billing_address? start_sms_auth_verification? complete_sms_auth_verification? receipt_report?
                enable_feature? disable_feature? logout_session? logout_all?]
   owner_only = %i[generate_backup_codes? activate_backup_codes?]
-  admin_only = %i[impersonate? suppress_card_locking? clear_card_locking_suppression?]
+  admin_only = %i[impersonate? suppress_card_locking? clear_card_locking_suppression? change_admin_settings? skip_phone_change_limit?]
+  # Superadmins on a session that isn't impersonating them. No persona is a
+  # superadmin, and these examples pass no session.
+  superadmin_only = %i[change_access_level? lock_admin_accounts?]
+  own_pretend = %i[change_pretend_is_not_admin?]
+  # With no session, staff only. spec/helpers/role_helper_rules_spec.rb asks
+  # it on an impersonated session too.
+  impersonated_sessions = %i[view_impersonated_sessions?]
+  # A person's own information shown to staff: the admin menu on a mention,
+  # and someone else's Wrapped (asked with User).
+  own_information = %i[view_admin_menu? view_anyones_wrapped?]
 
-  rules = pages + admin_page + details + changes + owner_only + admin_only
+  rules = pages + admin_page + details + changes + owner_only + admin_only + superadmin_only + own_pretend + impersonated_sessions + own_information
 
   someone_else = ->(_event, _user) { create(:user) }
   themselves = ->(_event, user) { user }
 
   allowed_rules "someone else's account", record: someone_else, rules:,
-                                          table: { pages + admin_page + details => m::AUDITORS, changes + admin_only => m::ADMINS }
+                                          table: { pages + admin_page + details + impersonated_sessions + own_information => m::AUDITORS, changes + admin_only => m::ADMINS }
   allowed_rules "someone else's account", record: someone_else, rules:, surface: :v4, table: {}
   allowed_rules "someone else's account, admin:read token", record: someone_else, rules:, surface: :v4, personas: m::WITH_ADMIN_TOKEN,
-                                                            v4_scopes: "read write admin:read", table: { pages + admin_page + details => m::V4_AUDITORS }
+                                                            v4_scopes: "read write admin:read", table: { pages + admin_page + details + impersonated_sessions + own_information => m::V4_AUDITORS }
   allowed_rules "someone else's account, admin:write token", record: someone_else, rules:, surface: :v4, personas: m::WITH_ADMIN_TOKEN,
                                                              v4_scopes: "read write admin:write", table: { changes + admin_only => m::V4_ADMINS }
 
   # An admin who is pretending not to be one still gets their own admin
   # settings, to switch it back off.
   own_admin_page = %i[auditor admin admin_pretending]
-  own_on_the_web = { pages + changes + owner_only => m::SIGNED_IN, admin_page => own_admin_page, details => m::AUDITORS, admin_only => m::ADMINS }
+  own_on_the_web = { pages + changes + owner_only => m::SIGNED_IN, admin_page + own_pretend => own_admin_page, details + impersonated_sessions + own_information => m::AUDITORS, admin_only => m::ADMINS }
   allowed_rules "their own account", record: themselves, rules:, personas: m::SIGNED_IN, table: own_on_the_web
   allowed_rules "their own account", record: themselves, rules:, personas: m::SIGNED_IN, surface: :v4,
                                      table: { pages + changes + owner_only => m::SIGNED_IN }
   allowed_rules "their own account, admin:read token", record: themselves, rules:, personas: m::WITH_ADMIN_TOKEN, surface: :v4,
                                                        v4_scopes: "read write admin:read",
-                                                       table: { pages + changes + owner_only => m::WITH_ADMIN_TOKEN, admin_page + details => m::V4_AUDITORS }
+                                                       table: { pages + changes + owner_only => m::WITH_ADMIN_TOKEN, admin_page + own_pretend + details + impersonated_sessions + own_information => m::V4_AUDITORS }
   allowed_rules "their own account, admin:write token", record: themselves, rules:, personas: m::WITH_ADMIN_TOKEN, surface: :v4,
                                                         v4_scopes: "read write admin:write",
                                                         table: { pages + changes + owner_only => m::WITH_ADMIN_TOKEN, admin_only => m::V4_ADMINS }
@@ -136,20 +142,28 @@ end
 
 RSpec.describe LegalEntityPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
-  rules = %i[show? replace? set_legal_entity? switch? show_masked_tin? create? new?]
+  rules = %i[show? replace? set_legal_entity? switch? show_masked_tin? link_as_tax_legal_entity? create? new?]
+  # Asked with the LegalEntity class.
+  class_rules = %i[manage_anyones_payout_methods? relink_managed_legal_entities?]
   someone_elses = ->(_event, _user) { create(:legal_entity_user).legal_entity }
   their_own = ->(_event, user) { create(:legal_entity_user, user:).legal_entity }
 
-  # Nobody but the taxpayer sees their TIN, moves their pending payments or
-  # creates their entity, on any surface.
-  allowed_rules "someone else's entity", record: someone_elses, rules:, table: { %i[show?] => m::AUDITORS, %i[replace? set_legal_entity?] => m::ADMINS }
-  allowed_rules "someone else's entity", record: someone_elses, rules:, surface: :v4, table: {}
-  allowed_rules "someone else's entity, admin token", record: someone_elses, rules:, surface: :v4, personas: m::WITH_ADMIN_TOKEN, v4_scopes: m::V4_ADMIN,
-                                                      table: { %i[show?] => m::V4_AUDITORS, %i[replace? set_legal_entity?] => m::V4_ADMINS }
+  # Nobody but the taxpayer sees their TIN, moves their pending payments,
+  # links a managed entity to theirs or creates their entity, on any surface.
+  allowed_rules "someone else's entity", record: someone_elses, rules:, except: class_rules,
+                                         table: { %i[show?] => m::AUDITORS, %i[replace? set_legal_entity?] => m::ADMINS }
+  allowed_rules "someone else's entity", record: someone_elses, rules:, except: class_rules, surface: :v4, table: {}
+  allowed_rules "someone else's entity, admin token", record: someone_elses, rules:, except: class_rules, surface: :v4, personas: m::WITH_ADMIN_TOKEN,
+                                                      v4_scopes: m::V4_ADMIN, table: { %i[show?] => m::V4_AUDITORS, %i[replace? set_legal_entity?] => m::V4_ADMINS }
 
   %i[web v4].each do |surface|
-    allowed_rules "their own entity", record: their_own, rules:, surface:, personas: m::SIGNED_IN, table: { rules => m::SIGNED_IN }
+    allowed_rules "their own entity", record: their_own, rules:, except: class_rules, surface:, personas: m::SIGNED_IN, table: { rules => m::SIGNED_IN }
   end
+
+  allowed_rules "any entity", record: ->(_event, _user) { LegalEntity }, rules: class_rules, except: rules, table: { class_rules => m::ADMINS }
+  allowed_rules "any entity", record: ->(_event, _user) { LegalEntity }, rules: class_rules, except: rules, surface: :v4, table: {}
+  allowed_rules "any entity, admin token", record: ->(_event, _user) { LegalEntity }, rules: class_rules, except: rules, surface: :v4,
+                                           personas: m::WITH_ADMIN_TOKEN, v4_scopes: m::V4_ADMIN, table: { class_rules => m::V4_ADMINS }
 end
 
 RSpec.describe Tax::FormPolicy, :account_matrix, type: :policy do
@@ -158,33 +172,40 @@ RSpec.describe Tax::FormPolicy, :account_matrix, type: :policy do
   form_rules = %i[show? electronic_consent? completed?] + taxpayer_only
   # tax/forms#create asks create? about the legal entity; the rest are asked about a form.
   entity_rules = %i[create? new?]
+  # The Tax1099 import asks this with the Tax::Form class.
+  class_rules = %i[import_from_tax1099?]
   someone_elses = ->(_event, _user) { create(:legal_entity_user).legal_entity }
   their_own = ->(_event, user) { create(:legal_entity_user, user:).legal_entity }
   form_of = ->(entity) { ->(event, user) { Tax::Form.new(legal_entity: instance_exec(event, user, &entity)) } }
 
   # Nobody but the taxpayer downloads or changes a form, on any surface.
-  allowed_rules "someone else's form", record: form_of.call(someone_elses), rules: form_rules, except: entity_rules,
+  allowed_rules "someone else's form", record: form_of.call(someone_elses), rules: form_rules, except: entity_rules + class_rules,
                                        table: { %i[show? electronic_consent?] => m::AUDITORS, %i[completed?] => m::ADMINS }
-  allowed_rules "someone else's form", record: form_of.call(someone_elses), rules: form_rules, except: entity_rules, surface: :v4, table: {}
-  allowed_rules "someone else's form, admin token", record: form_of.call(someone_elses), rules: form_rules, except: entity_rules,
+  allowed_rules "someone else's form", record: form_of.call(someone_elses), rules: form_rules, except: entity_rules + class_rules, surface: :v4, table: {}
+  allowed_rules "someone else's form, admin token", record: form_of.call(someone_elses), rules: form_rules, except: entity_rules + class_rules,
                                                     surface: :v4, personas: m::WITH_ADMIN_TOKEN, v4_scopes: m::V4_ADMIN,
                                                     table: { %i[show? electronic_consent?] => m::V4_AUDITORS, %i[completed?] => m::V4_ADMINS }
 
-  allowed_rules "starting a form for someone else's entity", record: someone_elses, rules: entity_rules, except: form_rules,
+  allowed_rules "starting a form for someone else's entity", record: someone_elses, rules: entity_rules, except: form_rules + class_rules,
                                                              table: { entity_rules => m::ADMINS }
-  allowed_rules "starting a form for someone else's entity", record: someone_elses, rules: entity_rules, except: form_rules, surface: :v4, table: {}
+  allowed_rules "starting a form for someone else's entity", record: someone_elses, rules: entity_rules, except: form_rules + class_rules, surface: :v4, table: {}
 
   %i[web v4].each do |surface|
-    allowed_rules "their own form", record: form_of.call(their_own), rules: form_rules, except: entity_rules,
+    allowed_rules "their own form", record: form_of.call(their_own), rules: form_rules, except: entity_rules + class_rules,
                                     surface:, personas: m::SIGNED_IN, table: { form_rules => m::SIGNED_IN }
-    allowed_rules "starting a form for their own entity", record: their_own, rules: entity_rules, except: form_rules,
+    allowed_rules "starting a form for their own entity", record: their_own, rules: entity_rules, except: form_rules + class_rules,
                                                           surface:, personas: m::SIGNED_IN, table: { entity_rules => m::SIGNED_IN }
   end
+
+  allowed_rules "importing forms", record: ->(_event, _user) { Tax::Form }, rules: class_rules, except: form_rules + entity_rules, table: { class_rules => m::ADMINS }
+  allowed_rules "importing forms", record: ->(_event, _user) { Tax::Form }, rules: class_rules, except: form_rules + entity_rules, surface: :v4, table: {}
+  allowed_rules "importing forms, admin token", record: ->(_event, _user) { Tax::Form }, rules: class_rules, except: form_rules + entity_rules, surface: :v4,
+                                                personas: m::WITH_ADMIN_TOKEN, v4_scopes: m::V4_ADMIN, table: { class_rules => m::V4_ADMINS }
 end
 
 RSpec.describe LegalEntity::PayoutMethodPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
-  rules = %i[create? new? update? edit? set_default? archive?]
+  rules = %i[create? new? update? edit? set_default? archive? complete_details?]
   method_on = ->(entity) { LegalEntity::PayoutMethod.new(legal_entity: entity) }
   someone_elses = ->(_event, _user) { method_on.call(create(:legal_entity_user).legal_entity) }
   their_own = ->(_event, user) { method_on.call(create(:legal_entity_user, user:).legal_entity) }

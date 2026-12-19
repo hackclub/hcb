@@ -1,7 +1,7 @@
 <% title "Cards for #{@event.name}" %>
 <% page_md %>
 <%= render "events/nav", selected: :cards %>
-<% if @event.stripe_cards.any? || !organizer_signed_in? || @has_filter %>
+<% if @event.stripe_cards.any? || !allowed_to?(:view_card_ordering?, @event) || @has_filter %>
   <% if current_user.try(:full_name).try(:blank?) %>
     <h1 class="heading">
       <span class="flex items-center">
@@ -19,7 +19,7 @@
 
       <div class="flex items-center gap-2">
         <%= pop_icon_to(@view == "list" ? "grid" : "list", upsert_query_params(view: @view == "list" ? "grid" : "list", page: nil)) %>
-        <% if organizer_signed_in?(as: :member) %>
+        <% if allowed_to?(:view_order_card_button?, @event) %>
           <%= link_to event_cards_new_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "order_card" } do %>
             <%= inline_icon "card-add" %>
             Order a card
@@ -101,9 +101,9 @@
       <%= paginate @paginated_stripe_cards %>
     <% end %>
 
-    <% if organizer_signed_in? || @event.used_emburse? %>
+    <% if allowed_to?(:view_your_cards_link?, @event) || @event.used_emburse? %>
       <section class="grid mt3">
-        <% if organizer_signed_in? %>
+        <% if allowed_to?(:view_your_cards_link?, @event) %>
           <div class="text-center">
             <%= link_to my_cards_path, class: "btn bg-accent" do %>
               All your cards →
@@ -146,7 +146,7 @@
     <% content_for :caption do %>
       <span class="text-sm text-muted">See <a href="https://hcb.hackclub.com/hq/cards" target="_blank" class="underline">how we utilize cards on HQ!</a></span>
     <% end %>
-    <% if organizer_signed_in?(as: :member) %>
+    <% if allowed_to?(:view_order_card_button?, @event) %>
       <%= link_to event_cards_new_path(event_id: @event.slug), class: "btn bg-success", data: { modal: "order_card" } do %>
         <%= inline_icon "card-add" %>
         Order a card
@@ -156,7 +156,7 @@
   <% end %>
 <% end %>
 
-<% if organizer_signed_in? %>
+<% if allowed_to?(:view_card_ordering?, @event) %>
   <%= modal "Order a card", id: "order_card" do %>
     <%= render "stripe_cards/form", stripe_card: StripeCard.new %>
   <% end %>

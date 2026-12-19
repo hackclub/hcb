@@ -1,3 +1,7 @@
 # frozen_string_literal: true
 
-PaymentRecipientPolicy = Authz::PunditFacade.for(Authz::PaymentRecipientPolicy)
+class PaymentRecipientPolicy < ApplicationPolicy
+  def show? = member?
+  def destroy? = member?
+
+end

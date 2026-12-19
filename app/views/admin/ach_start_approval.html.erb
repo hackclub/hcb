@@ -6,7 +6,7 @@
 
   <%= link_to ledger_item_path(@ach_transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@ach_transfer.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@ach_transfer.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -105,7 +105,7 @@
             <td style="text-align: right;">Bank Name:</td>
             <td><%= @ach_transfer.bank_name %></td>
           </tr>
-          <% if policy(@ach_transfer).view_account_routing_numbers? %>
+          <% if allowed_to?(:view_account_routing_numbers?, @ach_transfer) %>
             <tr class="fs-exclude">
               <td style="text-align: right;">Account Number:</td>
               <td><%= @ach_transfer.account_number %></td>
@@ -177,8 +177,6 @@
   <div>
     <h3>Process</h3>
 
-    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @ach_transfer %>
-
     <% if @ach_transfer.pending? %>
       <fieldset class="px-6 py-3">
         <% verb = @ach_transfer.scheduled_on.present? ? "Approve" : "Send" %>
@@ -247,5 +245,6 @@
       </p>
     <% end %>
 
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @ach_transfer %>
   </div>
 </div>

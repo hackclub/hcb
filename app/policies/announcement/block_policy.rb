@@ -1,3 +1,13 @@
 # frozen_string_literal: true
 
-Announcement::BlockPolicy = Authz::PunditFacade.for(Authz::Announcement::BlockPolicy)
+class Announcement::BlockPolicy < ApplicationPolicy
+  def create? = admin_or_manager?
+  def show? = admin_or_manager?
+
+  # Only the announcement's author may edit its blocks. We don't keep a
+  # history of edits, so if another manager changed the content it would
+  # still appear under the original author's name and misattribute their words.
+  def edit? = (manager? && record.announcement.author == user) || staff?(:write)
+  def update? = edit?
+
+end

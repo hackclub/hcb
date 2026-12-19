@@ -54,10 +54,10 @@
       <strong>Direction</strong>
       <% if @hcb_code.outgoing_disbursement? %>
         <% incoming_hcb_code = disbursement.disbursement.incoming_disbursement.local_hcb_code %>
-        <%= link_to_if HcbCodePolicy.new(current_user, incoming_hcb_code).show?, "Outgoing →", hcb_code_path(incoming_hcb_code), class: "tooltipped tooltipped--n text-nowrap", "aria-label": "View incoming transfer on #{@destination.name}" %>
+        <%= link_to_if Authz.for(current_user).allowed_to?(:show?, incoming_hcb_code, with: HcbCodePolicy), "Outgoing →", hcb_code_path(incoming_hcb_code), class: "tooltipped tooltipped--n text-nowrap", "aria-label": "View incoming transfer on #{@destination.name}" %>
       <% else %>
         <% outgoing_hcb_code = disbursement.disbursement.outgoing_disbursement.local_hcb_code %>
-        <%= link_to_if HcbCodePolicy.new(current_user, outgoing_hcb_code).show?, "⇢ Incoming", hcb_code_path(outgoing_hcb_code), class: "tooltipped tooltipped--n text-nowrap", "aria-label": "View outgoing transfer on #{@source.name}" %>
+        <%= link_to_if Authz.for(current_user).allowed_to?(:show?, outgoing_hcb_code, with: HcbCodePolicy), "⇢ Incoming", hcb_code_path(outgoing_hcb_code), class: "tooltipped tooltipped--n text-nowrap", "aria-label": "View outgoing transfer on #{@source.name}" %>
       <% end %>
     </div>
 
@@ -98,12 +98,12 @@
     <% else %>
       <p>
         <strong>From</strong>
-        <%= link_to_if EventPolicy.new(current_user, @source).show?, @source.name, @source, target: "_top" %>
+        <%= link_to_if Authz.for(current_user).allowed_to?(:show?, @source, with: EventPolicy), @source.name, @source, target: "_top" %>
       </p>
 
       <p>
         <strong>To</strong>
-        <%= link_to_if EventPolicy.new(current_user, @destination).show?, @destination.name, @destination, target: "_top" %>
+        <%= link_to_if Authz.for(current_user).allowed_to?(:show?, @destination, with: EventPolicy), @destination.name, @destination, target: "_top" %>
       </p>
 
     <% end %>
