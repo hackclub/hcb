@@ -2,7 +2,7 @@
   "name": "@hackclub/bank",
   "private": true,
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=24.24.0"
   },
   "dependencies": {
     "@appsignal/javascript": "^1.5.0",
@@ -44,7 +44,6 @@
     "fuzzysort": "^3.1.0",
     "gsap": "^3.14.2",
     "html-to-image": "^1.11.13",
-    "intl": "^1.2.5",
     "js-confetti": "^0.13.1",
     "kbar": "^0.1.0-beta.48",
     "local-time": "^3.0.3",

@@ -1,17 +1,26 @@
 # frozen_string_literal: true
 
 class StripeCardPolicy < ApplicationPolicy
-  def index?
-    user&.auditor?
-  end
+  def index? = staff?(:read)
+  def show? = staff?(:read) || reader? || grantee?
+  def shipping? = staff?(:read) || reader?
+  def transactions? = staff?(:read) || reader? || cardholder?
 
-  def shipping?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
+  # On a card charge: the merchant, the charge method and the decline reason
+  # for the team and the cardholder, and the card network's verification data
+  # for the team.
+  def view_charge_details? = auditor_or_reader? || cardholder?
+  alias_rule :view_verification_data?, to: :auditor_or_reader?
 
-  def freeze?
-    admin_or_manager? || member_and_cardholder? || grantee?
-  end
+  # The cardholder's shipping and billing address.
+  # A person's own information, so its own rule.
+  def view_cardholder_address? = staff?(:read) || cardholder?
+
+  # Whether a grant card opens on its own page. Everyone else goes to the
+  # grant: StripeCardsController#show and PopoverHelper#stripe_card_popover_data.
+  alias_rule :open_grant_card_page?, to: :auditor?
+
+  def freeze? = admin_or_manager? || member_and_cardholder? || grantee?
 
   def defrost?
     return false if record.event&.financially_frozen?
@@ -21,29 +30,10 @@ class StripeCardPolicy < ApplicationPolicy
     freeze?
   end
 
-  def cancel?
-    admin_or_manager? || member_and_cardholder?
-  end
+  def update? = admin_or_manager? || member_and_cardholder?
+  alias_rule :cancel?, to: :update?
 
-  def activate?
-    (user&.admin? || member_and_cardholder?) && !record.canceled? && !record.event&.financially_frozen?
-  end
-
-  def show?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader) || grantee?
-  end
-
-  def edit?
-    admin_or_manager? || member_and_cardholder?
-  end
-
-  def update?
-    admin_or_manager? || member_and_cardholder?
-  end
-
-  def transactions?
-    user&.auditor? || OrganizerPosition.role_at_least?(user, record.event, :reader) || cardholder?
-  end
+  def activate? = (staff?(:write) || member_and_cardholder?) && !record.canceled? && !record.event&.financially_frozen?
 
   def ephemeral_keys?
     return false if record.card_grant&.pre_authorization&.unauthorized?
@@ -51,30 +41,17 @@ class StripeCardPolicy < ApplicationPolicy
     cardholder?
   end
 
-  def enable_cash_withdrawal?
-    user&.admin?
-  end
+  def enable_cash_withdrawal? = staff?(:write)
+
+  # For the card's team: the last four digits of a card that isn't the
+  # viewer's, and the merchant's details on a ledger item's card charge (the
+  # view adds the charge's author).
+  alias_rule :view_card_number?, :view_merchant_details?, to: :auditor_or_reader?
 
   private
 
-  def member_and_cardholder?
-    member? && cardholder?
-  end
-
-  def member?
-    OrganizerPosition.role_at_least?(user, record.event, :member)
-  end
-
-  def cardholder?
-    record.user == user
-  end
-
-  def admin_or_manager?
-    user&.admin? || OrganizerPosition.role_at_least?(user, record.event, :manager)
-  end
-
-  def grantee?
-    cardholder? && record.card_grant
-  end
+  def member_and_cardholder? = member? && cardholder?
+  def cardholder? = record.user == user
+  def grantee? = cardholder? && record.card_grant.present?
 
 end
