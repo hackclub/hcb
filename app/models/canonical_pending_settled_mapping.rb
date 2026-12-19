@@ -38,11 +38,44 @@ class CanonicalPendingSettledMapping < ApplicationRecord
       Rails.error.unexpected "CPT ##{canonical_pending_transaction.id} had both a decline and a settle mapping. The decline mapping was destroyed."
     end
 
-    canonical_transaction.update(ledger_item: canonical_pending_transaction.ledger_item)
+    move_canonical_transaction_to_pending_ledger_item
   end
 
   after_commit if: -> { canonical_pending_transaction.ledger_item.present? } do
     canonical_pending_transaction.ledger_item.map!
+  end
+
+  private
+
+  # A transaction that arrived before it was matched to its pending transaction
+  # got a ledger item of its own (CanonicalTransaction#assign_ledger_item), which
+  # people may have tagged, commented on or attached receipts to. When that item
+  # holds nothing but this transaction, merge it into the pending transaction's
+  # item instead of leaving it behind empty.
+  def move_canonical_transaction_to_pending_ledger_item
+    pending_item = canonical_pending_transaction.ledger_item
+    own_item = canonical_transaction.ledger_item
+
+    if pending_item.present? && own_item.present? && own_item != pending_item &&
+       own_item.linked_object_type.nil? &&
+       own_item.canonical_pending_transactions.none? &&
+       own_item.canonical_transactions.where.not(id: canonical_transaction.id).none?
+      begin
+        pending_item.absorb(own_item)
+        # absorb moved the transaction through its own copy of it. This one
+        # may still have commit callbacks to run (Settle saves it in the same
+        # transaction), and they would map! the item that was just destroyed.
+        canonical_transaction.reload
+        return
+      rescue ActiveRecord::InvalidForeignKey => e
+        # Something else still points at the transaction's own item (a ledger
+        # audit task, a repayment), so it can't be destroyed. absorb rolled
+        # back; move just the transaction, as before absorb existed.
+        Rails.error.report(e, context: { canonical_pending_settled_mapping_id: id, ledger_item_id: own_item.id })
+      end
+    end
+
+    canonical_transaction.update(ledger_item: pending_item)
   end
 
 end
