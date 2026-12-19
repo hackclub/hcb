@@ -30,29 +30,10 @@
 
       <tbody>
         <% @sponsors.each do |sponsor| %>
-          <tr class="clickable">
-            <td>
-              <strong><%= sponsor.name %></strong>
-              <span class="block text-sm muted"><%= sponsor.contact_email %></span>
-            </td>
-            <td><%= @invoice_counts.fetch(sponsor.id, 0) %></td>
-            <td>
-              <% if (last_invoiced_at = @last_invoiced_at[sponsor.id]) %>
-                <%= format_date last_invoiced_at %>
-              <% else %>
-                <span class="muted">Never</span>
-              <% end %>
-            </td>
-            <td style="text-align: right;">
-              <%= render_money @invoiced_totals.fetch(sponsor.id, 0) %>
-              <%= link_to "", sponsor_path(sponsor), class: "stretched-link", "aria-label": "View #{sponsor.name}" %>
-            </td>
-            <td style="text-align: right;">
-              <% if allowed_to?(:edit?, sponsor) %>
-                <%= link_to "Edit", edit_sponsor_path(sponsor), class: "btn btn-small bg-info pointer-events-auto" %>
-              <% end %>
-            </td>
-          </tr>
+          <%= render "sponsors/row", sponsor:,
+                                     invoice_count: @invoice_counts.fetch(sponsor.id, 0),
+                                     invoiced_total: @invoiced_totals.fetch(sponsor.id, 0),
+                                     last_invoiced_at: @last_invoiced_at[sponsor.id] %>
         <% end %>
       </tbody>
     </table>

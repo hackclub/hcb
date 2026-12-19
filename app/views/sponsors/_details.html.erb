@@ -1,0 +1,20 @@
+<%# locals: (sponsor:) %>
+
+<section class="details">
+  <p>
+    <strong>Contact email</strong>
+    <%= mail_to sponsor.contact_email %>
+  </p>
+
+  <p>
+    <strong>Address</strong>
+    <span>
+      <%= sponsor.address_line1 %><br>
+      <% if sponsor.address_line2.present? %>
+        <%= sponsor.address_line2 %><br>
+      <% end %>
+      <%= sponsor.address_city %>, <%= sponsor.address_state %> <%= sponsor.address_postal_code %><br>
+      <%= ISO3166::Country[sponsor.address_country]&.common_name || sponsor.address_country %>
+    </span>
+  </p>
+</section>
