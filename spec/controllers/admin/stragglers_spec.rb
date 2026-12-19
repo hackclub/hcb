@@ -5,10 +5,10 @@ require "rails_helper"
 # Smaller admin screens: each titles the page once, through the layout, and
 # keeps posting to the same endpoints.
 #
-# See spec/support/admin_ui_parity_helpers.rb.
+# See spec/support/admin_form_contract_helpers.rb.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   let(:admin) { create(:user, :make_admin) }
@@ -99,7 +99,7 @@ end
 
 RSpec.describe Admin::EventGroupsController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   let(:admin) { create(:user, :make_admin) }
@@ -129,7 +129,7 @@ end
 
 RSpec.describe DocumentsController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
   render_views
 
   let(:admin) { create(:user, :make_admin) }

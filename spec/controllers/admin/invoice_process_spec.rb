@@ -43,7 +43,7 @@ RSpec.describe AdminController, type: :controller do
       expect(response.body).not_to include("HCB Admin")
     end
 
-    it "links the invoice page and shows the sender's email, like the old screen" do
+    it "links the invoice page and shows the sender's email" do
       invoice = stub_invoice
 
       get :invoice_process, params: { id: 7 }

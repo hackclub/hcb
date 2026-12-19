@@ -142,7 +142,7 @@ $admin-hazard-amber-dark: #f5b942;
 
 // Admin table styles live in components/_admin_tables.scss.
 
-// Inline code (IDs, keys, HCB codes) reads as a chip, as it did under admin.scss.
+// Inline code (IDs, keys, HCB codes) reads as a chip.
 .admin-app :not(pre) > code {
   background: $snow-dark;
   border: 1px solid map-get($palette, smoke);

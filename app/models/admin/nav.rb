@@ -177,12 +177,6 @@ module Admin
 
     memo_wise(:pinnable_items)
 
-    def active_section
-      sections.find(&:active?)
-    end
-
-    memo_wise(:active_section)
-
     private
 
     attr_reader(:page_title, :current_path)

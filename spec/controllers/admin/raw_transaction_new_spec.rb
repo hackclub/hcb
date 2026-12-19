@@ -7,7 +7,7 @@ require "rails_helper"
 # RawCsvTransactionService::Create.
 RSpec.describe AdminController, type: :controller do
   include SessionSupport
-  include AdminUiParityHelpers
+  include AdminFormContractHelpers
 
   before { create_session(create(:user, :make_admin), verified: true) }
 

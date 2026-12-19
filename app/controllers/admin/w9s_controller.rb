@@ -1,12 +1,7 @@
 # frozen_string_literal: true
 
 module Admin
-  class W9sController < ApplicationController
-    skip_verify_authorized
-    before_action :signed_in_admin
-
-    layout "admin"
-
+  class W9sController < Admin::BaseController
     def index
       @page = params[:page] || 1
       @per = safe_per(20)
