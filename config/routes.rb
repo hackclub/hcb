@@ -760,6 +760,7 @@ Rails.application.routes.draw do
     controllers applications: "oauth_applications", tokens: "oauth_tokens"
   end
   use_doorkeeper_device_authorization_grant scope: "api/v4/oauth"
+  post "api/v4/oauth/applications/:id/revoke_tokens", to: "oauth_applications#revoke_tokens", as: :revoke_tokens_oauth_application
 
   namespace :api do
     namespace :v4 do

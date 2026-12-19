@@ -66,6 +66,12 @@
 
     <p><%= link_to t("doorkeeper.applications.buttons.edit"), edit_oauth_application_path(@application), class: "btn btn-primary" %></p>
 
+    <p>
+      <%= button_to "Revoke all tokens", revoke_tokens_oauth_application_path(@application),
+                    onclick: "return confirm('Revoke every access token, refresh token, and pending authorization for this application? Everyone using it will need to authorize it again.')",
+                    class: "btn btn-warning" %>
+    </p>
+
     <p><%= render "doorkeeper/applications/delete_form", application: @application, submit_btn_css: "btn btn-danger" %></p>
   </div>
 </div>
