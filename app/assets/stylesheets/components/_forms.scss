@@ -78,6 +78,9 @@ textarea {
     border: 0;
     padding-left: 0.25rem;
     max-width: none;
+    // The wrapper's `.input` sets the height (border included), so the field
+    // inside mustn't add its own 36px on top of it
+    min-height: 0;
     &:focus,
     &:focus-visible {
       box-shadow: none;
@@ -87,6 +90,12 @@ textarea {
 
   & svg {
     @extend .muted;
+  }
+
+  // The expense form wraps a read-only field in a tooltip <div>
+  & > .tooltipped {
+    flex: 1;
+    min-width: 0;
   }
 }
 

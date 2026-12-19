@@ -19,6 +19,7 @@ RSpec.describe WiseTransfersController, type: :controller do
       recipient_name: "Fiona Hackworth",
       recipient_email: "fiona@example.com",
       payment_for: "Venue deposit",
+      recipient_birthday: "01/15/1990",
       # Set so the after_create hook skips generate_quote!, which would
       # otherwise reach for a live exchange rate.
       quoted_usd_amount_cents: 130_00,

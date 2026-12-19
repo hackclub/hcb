@@ -106,6 +106,7 @@ RSpec.describe AdminController do
         expect(canonical_transaction.reload.event).to eq(event)
         expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
         expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
+        expect(flash[:success_link]).to eq(hcb_code_path(canonical_transaction.local_hcb_code))
       end
 
       it "keeps a checked filter's repeated params when closing the popover" do
@@ -125,11 +126,10 @@ RSpec.describe AdminController do
         expect(canonical_transaction.reload.event).to be_nil
         expect(response).to redirect_to(ledger_with_popover)
         expect(flash[:error]).to eq("Mapping failed")
+        expect(flash[:success_link]).to be_nil
       end
 
       it "says the transaction was unmapped when no organization is picked" do
-        # As in production, where `safely` swallows the blank ledger lookup.
-        allow(Safely).to receive(:raise_envs).and_return([])
         request.headers["Referer"] = ledger_with_popover
 
         post :set_event, params: { id: canonical_transaction.id, event_id: "" }
@@ -152,6 +152,17 @@ RSpec.describe AdminController do
 
         expect(response).to redirect_to(transaction_admin_path(canonical_transaction))
       end
+    end
+
+    it "removes the ledger mapping when no organization is picked" do
+      post :set_event, params: { id: canonical_transaction.id, event_id: event.id }
+      ledger_item = canonical_transaction.reload.ledger_item
+      expect(ledger_item.reload.primary_ledger.event).to eq(event)
+
+      post :set_event, params: { id: canonical_transaction.id, event_id: "" }
+
+      expect(canonical_transaction.reload.event).to be_nil
+      expect(ledger_item.reload.primary_mapping).to be_nil
     end
 
     it "goes to the process page without the admin redesign" do
@@ -455,6 +466,7 @@ RSpec.describe AdminController do
       recipient_name: "Fiona Hackworth",
       recipient_email: "fiona@example.com",
       payment_for: "Speaker fee",
+      recipient_birthday: "01/15/1990",
       # Both are required once the transfer has been sent.
       wise_id:,
       wise_recipient_id: "0199a1f0-7c3a-4a0b-9b2e-6d1f8a3c5e47",

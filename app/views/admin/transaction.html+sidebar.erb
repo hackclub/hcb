@@ -134,11 +134,11 @@
     <section class="card flex flex-col gap-3.5 overflow-visible">
       <h3 class="eyebrow m-0">Comments</h3>
 
-      <% if @hcb_code.comments.none? %>
+      <% if @hcb_code.all_comments.none? %>
         <p class="m0 muted">No comments.</p>
       <% end %>
 
-      <% @hcb_code.comments.each do |comment| %>
+      <% @hcb_code.all_comments.each do |comment| %>
         <div>
           <p class="m0 text-sm">
             <strong><%= comment.user.name %></strong>
