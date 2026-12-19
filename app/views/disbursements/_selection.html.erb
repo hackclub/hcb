@@ -14,8 +14,13 @@
     <div class="flex-1 min-w-0">
       <strong class="block break-words" data-memo></strong>
       <span class="muted text-sm" data-date></span>
+      <span class="muted text-sm" data-left></span>
     </div>
-    <span class="shrink-0" data-amount></span>
+    <%# Defaults to everything left to repay, and can't go over it. %>
+    <div class="flex items-center input py-0 max-w-[130px] shrink-0">
+      <span class="bold muted">$</span>
+      <input type="number" step="0.01" min="0.01" required class="!border-0 !shadow-none !max-w-full !min-w-full" data-amount data-controller="truncate-decimal" data-action="truncate-decimal#truncate paste->truncate-decimal#paste input->transaction-selection#setAmount blur->transaction-selection#settleAmount">
+    </div>
     <button type="button" class="btn btn-small shrink-0" data-action="transaction-selection#remove">Remove</button>
   </li>
 </template>

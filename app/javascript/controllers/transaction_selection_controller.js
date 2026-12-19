@@ -33,11 +33,12 @@ export default class extends Controller {
       transactionSelectionMemoParam: memo,
       transactionSelectionDateParam: date,
       transactionSelectionAmountParam: amount,
+      transactionSelectionMaxParam: max,
     } = target.dataset
     const transactions = this.transactionsValue.filter(
       transaction => transaction.id !== id
     )
-    if (target.checked) transactions.push({ id, memo, date, amount })
+    if (target.checked) transactions.push({ id, memo, date, amount, max })
     this.transactionsValue = transactions
     this.refresh()
   }
@@ -57,6 +58,31 @@ export default class extends Controller {
     ).focus()
   }
 
+  setAmount({ target }) {
+    const max = target.max
+    if (max && this.cents(target.value) > this.cents(max)) target.value = max
+    this.updateAmount(target, target.value)
+  }
+
+  settleAmount({ target }) {
+    const cents = this.cents(target.value)
+    target.value = cents > 0 ? (cents / 100).toFixed(2) : target.max
+    this.updateAmount(target, target.value)
+  }
+
+  updateAmount(input, amount) {
+    const id = input.closest('li').dataset.transactionId
+    this.transactionsValue = this.transactionsValue.map(transaction =>
+      transaction.id === id ? { ...transaction, amount } : transaction
+    )
+    this.announce()
+  }
+
+  cents(value) {
+    const cents = Math.round(Number(value) * 100)
+    return Number.isFinite(cents) ? cents : 0
+  }
+
   clear() {
     this.transactionsValue = []
     this.refresh()
@@ -67,19 +93,21 @@ export default class extends Controller {
       this.checkboxTargetConnected(checkbox)
     )
     const transactions = this.transactionsValue
-    const cents = transactions.reduce(
-      (sum, transaction) => sum + Math.round(Number(transaction.amount) * 100),
-      0
-    )
-    this.summaryTarget.textContent = `${transactions.length} selected · ${USDollar.format(cents / 100)}`
     this.reviewTarget.hidden = transactions.length === 0
     this.listTarget.replaceChildren(
       ...transactions.map(transaction => {
         const row = this.templateTarget.content.cloneNode(true)
+        row.querySelector('li').dataset.transactionId = transaction.id
         row.querySelector('[data-memo]').textContent = transaction.memo
         row.querySelector('[data-date]').textContent = transaction.date
-        row.querySelector('[data-amount]').textContent = USDollar.format(
-          transaction.amount
+        row.querySelector('[data-left]').textContent =
+          `· up to ${USDollar.format(transaction.max)}`
+        const amount = row.querySelector('[data-amount]')
+        amount.value = transaction.amount
+        amount.max = transaction.max
+        amount.setAttribute(
+          'aria-label',
+          `Amount to repay on ${transaction.memo}, up to ${USDollar.format(transaction.max)}`
         )
         const remove = row.querySelector('button')
         remove.dataset.transactionSelectionIdParam = transaction.id
@@ -87,6 +115,16 @@ export default class extends Controller {
         return row
       })
     )
+    this.announce()
+  }
+
+  announce() {
+    const transactions = this.transactionsValue
+    const cents = transactions.reduce(
+      (sum, transaction) => sum + this.cents(transaction.amount),
+      0
+    )
+    this.summaryTarget.textContent = `${transactions.length} selected · ${USDollar.format(cents / 100)}`
     this.dispatch('change', { detail: transactions })
   }
 }

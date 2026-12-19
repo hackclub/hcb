@@ -74,13 +74,16 @@ export default class extends Controller {
   setRepaid(transactions) {
     this.transactionsValue = transactions
     this.repaidInputsTarget.replaceChildren(
-      ...transactions.map(transaction => {
-        const input = document.createElement('input')
-        input.type = 'hidden'
-        input.name = 'disbursement[repaid_ledger_item_ids][]'
-        input.value = transaction.id
-        return input
-      })
+      ...transactions.flatMap(transaction => [
+        this.hiddenInput(
+          'disbursement[repaid_ledger_item_ids][]',
+          transaction.id
+        ),
+        this.hiddenInput(
+          `disbursement[repaid_amounts][${transaction.id}]`,
+          transaction.amount
+        ),
+      ])
     )
     const selected = transactions.length > 0
     const cents = transactions.reduce(
@@ -99,6 +102,14 @@ export default class extends Controller {
     if (selected) this.repaidErrorTarget.hidden = true
 
     this.fillName(transactions)
+  }
+
+  hiddenInput(name, value) {
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = name
+    input.value = value
+    return input
   }
 
   // Names the transfer after what it repays, unless a name was passed in.

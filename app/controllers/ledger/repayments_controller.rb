@@ -18,6 +18,7 @@ class Ledger
                              .order(datetime: :desc)
                              .preload(:linked_object, :tags, :hcb_code, primary_ledger: [:event, { card_grant: :event }])
                              .page(params[:page]).per(CANDIDATES_PER_PAGE)
+      @unrepaid_cents = @item.amount_cents.negative? ? {} : Repayment.unrepaid_cents_by_item(@candidates.to_a)
 
       render layout: false
     end
