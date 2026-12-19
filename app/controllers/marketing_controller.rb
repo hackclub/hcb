@@ -11,7 +11,10 @@ class MarketingController < ApplicationController
   skip_before_action :redirect_to_onboarding
   skip_verify_authorized
 
-  invisible_captcha only: [:funder_inquiry, :ai_safety_inquiry], honeypot: :subtitle
+  # Opted out of the timestamp check: this form has not been checked for
+  # multi-step flows that would consume the session token. See
+  # config/initializers/invisible_captcha.rb.
+  invisible_captcha only: [:funder_inquiry, :ai_safety_inquiry], honeypot: :subtitle, timestamp_enabled: false
 
   # The app default is null_session, which still runs the action on a bad token.
   # These forms send email, so refuse cross-site posts outright.
