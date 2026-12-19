@@ -1,13 +1,10 @@
 # frozen_string_literal: true
 
 class WebauthnCredentialsController < ApplicationController
-  skip_before_action :signed_in_user, only: [:auth_options]
-  skip_verify_authorized only: [:auth_options]
-
   def register_options
     user = User.friendly.find(params[:user_id])
 
-    authorize! user, to: :edit?
+    authorize! user, to: :update?
 
     if !user.webauthn_id
       user.update!(webauthn_id: WebAuthn.generate_user_id)
@@ -26,7 +23,7 @@ class WebauthnCredentialsController < ApplicationController
   def create
     user = User.friendly.find(params[:user_id])
 
-    authorize! user, to: :edit?
+    authorize! user, to: :update?
 
     webauthn_credential = WebAuthn::Credential.from_create(JSON.parse(params[:credential]))
 
