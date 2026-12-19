@@ -544,7 +544,7 @@ class Event < ApplicationRecord
   # one from before its type was restricted (HEIC, WebP, ...), and checking it
   # on every save would reject all of their other changes.
   has_one_attached :donation_header_image
-  validates :donation_header_image, content_type: [:png, :jpeg], if: -> { attachment_changes["donation_header_image"].present? }
+  validates :donation_header_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["donation_header_image"].present? }
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
 
   DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X = 50.0
@@ -569,7 +569,7 @@ class Event < ApplicationRecord
   end
 
   has_one_attached :background_image
-  validates :background_image, content_type: [:png, :jpeg, :gif], if: -> { attachment_changes["background_image"].present? }
+  validates :background_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["background_image"].present? }
   validates :background_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["background_image"].present? }
 
   has_one_attached :logo
