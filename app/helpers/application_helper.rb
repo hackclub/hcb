@@ -148,6 +148,20 @@ module ApplicationHelper
     @no_transparency_header = true
   end
 
+  # Data attributes for a form that saves itself as its fields change, through
+  # the autosave Stimulus controller. The controller PATCHes the form's action
+  # with `autosave=true` and expects a 204, or a 422 with `{ errors: [...] }`.
+  # Pair it with `render "application/autosave_status", record:` next to the
+  # submit button, and mark fields that must wait for that button with
+  # `data: { autosave_manual: true }`.
+  def autosave_form_data(record)
+    {
+      controller: "autosave",
+      action: "input->autosave#queue change->autosave#queue submit->autosave#submitted turbo:submit-end->autosave#submitEnded",
+      autosave_unsaved_value: record.errors.any?
+    }
+  end
+
   def form_errors(model, name = nil, prefix = "We couldn't save this")
     return if model.errors.none?
 
