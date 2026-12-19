@@ -1,0 +1,37 @@
+<%# locals: () %>
+<%# Screenshots from HiveMind Robotics’ public HCB account, not live balances. %>
+<% views = [
+     ["overview", "Balance", "Check your balance in real time before you order parts. See sponsor payments and purchases as they come in.", "HiveMind’s balance chart and recent purchases"],
+     ["ledger", "Transactions", "Find last season’s registration payment, see who bought a part, or open a purchase to check its receipt.", "HiveMind’s searchable transaction history with a receipt attached to a Lowe’s purchase"],
+     ["merchants", "Spending", "Compare travel and electronics spending. See which suppliers you buy from most before you ask for a sponsorship.", "HiveMind’s spending charts showing its top suppliers"]
+   ] %>
+<section class="first-dashboard">
+  <div class="mk-container">
+    <h2 id="first-dashboard-title">Your team’s finances in one place</h2>
+    <div class="first-dashboard__views" role="radiogroup" aria-labelledby="first-dashboard-title">
+      <% views.each_with_index do |(key, title, description), index| %>
+        <label>
+          <%= radio_button_tag "first-dashboard", key, index.zero?, class: "mk-vh", aria: { describedby: "dashboard-#{key}" } %>
+          <%= title %>
+        </label>
+        <p id="dashboard-<%= key %>"><%= description %></p>
+      <% end %>
+      <div class="first-dashboard__laptop">
+        <div class="first-dashboard__screen">
+          <div class="first-dashboard__track">
+            <% views.each do |key, _, _, alt| %>
+              <picture>
+                <source media="(max-width: 600px)" srcset="<%= image_path("marketing/first/#{key}-mobile.jpg") %>">
+                <%= image_tag "marketing/first/#{key}.jpg", alt:, fetchpriority: "low" %>
+              </picture>
+            <% end %>
+          </div>
+          <% views.each do |key, title| %>
+            <%= link_to "Enlarge #{title.downcase} screenshot", image_path("marketing/first/#{key}.jpg"), class: "first-dashboard__zoom", data: { turbo: false } %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+    <a href="https://hcb.hackclub.com/hivemind-robotics">Open HiveMind’s dashboard&nbsp;&rarr;</a>
+  </div>
+</section>

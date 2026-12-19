@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 600" fill="none" stroke="black">
+  <defs>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 4 4 0" stroke-width=".8"/>
+    </pattern>
+    <path id="tooth" d="M-26.04-197.44L-18-198.5Q-15-199-15-202Q-13-214-8-222H8Q13-214 15-202Q15-199 18-198.5L26.04-197.44"/>
+    <g id="sector">
+      <use xlink:href="#tooth"/>
+      <use xlink:href="#tooth" transform="rotate(15)"/>
+      <use xlink:href="#tooth" transform="rotate(30)"/>
+      <use xlink:href="#tooth" transform="rotate(45)"/>
+      <path d="M15-92V-153Q15-166 28-164A166 166 0 0 1 128-106Q135-97 125-91L73-60Q64-55 56-63A84 84 0 0 0 25-80Q15-83 15-92Z"/>
+      <circle cy="-59" r="10"/>
+      <path d="M-16-59H16M0-75V-43" stroke-width=".6"/>
+    </g>
+    <g id="gear">
+      <use xlink:href="#sector"/>
+      <use xlink:href="#sector" transform="rotate(60)"/>
+      <use xlink:href="#sector" transform="rotate(120)"/>
+      <use xlink:href="#sector" transform="rotate(180)"/>
+      <use xlink:href="#sector" transform="rotate(240)"/>
+      <use xlink:href="#sector" transform="rotate(300)"/>
+      <circle r="182"/>
+      <circle r="185" stroke="url(#hatch)" stroke-width="6" opacity=".7"/>
+      <circle r="39"/>
+      <circle r="34" stroke-width=".7"/>
+      <path d="M-14-24H14L28 0L14 24H-14L-28 0Z"/>
+      <g stroke-width=".65">
+        <circle r="188"/>
+        <circle r="59" stroke-dasharray="8 4"/>
+        <circle r="211" stroke-dasharray="20 4 2 4"/>
+        <path d="M-267 0H267M0-267V267" stroke-dasharray="24 4 2 4"/>
+        <path d="M-228-188H0M-228 188H0M-218-205V205M-223-183L-213-193M-223 193L-213 183"/>
+      </g>
+    </g>
+    <g id="pinion-sector">
+      <path d="M-21.2-79.2 -16-80Q-13-80-12-85L-6-100H6L12-85Q13-80 16-80L21.2-79.2"/>
+      <circle cy="-55" r="9"/>
+      <path d="M-13-55H13M0-68V-42" stroke-width=".6"/>
+    </g>
+    <g id="pinion">
+      <use xlink:href="#pinion-sector"/>
+      <use xlink:href="#pinion-sector" transform="rotate(30)"/>
+      <use xlink:href="#pinion-sector" transform="rotate(60)"/>
+      <use xlink:href="#pinion-sector" transform="rotate(90)"/>
+      <use xlink:href="#pinion-sector" transform="rotate(120)"/>
+      <use xlink:href="#pinion-sector" transform="rotate(150)"/>
+    </g>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M0 32V0H32"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#grid)" stroke="none" opacity=".26"/>
+  <use xlink:href="#gear" transform="translate(668 254) rotate(16) scale(1.13)"/>
+  <use xlink:href="#gear" transform="translate(179 406) rotate(-21) scale(.8)"/>
+  <g transform="translate(151 147)">
+    <g transform="rotate(9)">
+      <use xlink:href="#pinion"/>
+      <use xlink:href="#pinion" transform="rotate(180)"/>
+      <circle r="74"/>
+      <circle r="55" stroke-width=".65" stroke-dasharray="8 4"/>
+      <circle r="36"/>
+      <circle r="32" stroke="url(#hatch)" stroke-width="7"/>
+      <circle r="28"/>
+      <path d="M-10-17H10L20 0L10 17H-10L-20 0Z"/>
+    </g>
+    <path d="M-125 0H125M0-135V135" stroke-width=".7" stroke-dasharray="20 4 2 4"/>
+  </g>
+  <g stroke-width=".8">
+    <path d="M80 147H46M84 406H46M58 151V402M54 158L58 147L62 158M54 395L58 406L62 395"/>
+    <path d="M151 147L179 406L668 254" stroke-dasharray="12 4 2 4"/>
+    <path d="M682 254H772M760 254A92 92 0 0 1 693 342M756 262L760 254L764 262M700 336L693 342L702 344"/>
+  </g>
+</svg>

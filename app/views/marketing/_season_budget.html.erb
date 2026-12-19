@@ -1,0 +1,27 @@
+<%# locals: (title: "Season budget", expenses: nil) %>
+<% expenses ||= [["settings", "Robot parts", 4_500], ["flag", "Registration", 3_000], ["car", "Travel", 1_800]] %>
+<% subtotal = expenses.sum(&:last) %>
+<% fee_percent = 7 %>
+<% goal = (subtotal * 100.0 / (100 - fee_percent)).round(2) %>
+<div class="first-budget" data-controller="season-budget" data-season-budget-fee-value="<%= fee_percent %>">
+  <h2><%= title %></h2>
+  <p>Example costs in US dollars</p>
+  <div class="first-budget__expenses">
+    <% expenses.each do |icon, name, amount| %>
+      <label>
+        <%= inline_icon icon, size: 24 %>
+        <%= name %>
+        <span>
+          <input size="7" inputmode="decimal" value="<%= number_to_currency(amount, precision: 0) %>" readonly
+                 data-season-budget-target="expense" aria-describedby="budget-error"
+                 data-action="input->season-budget#calculate blur->season-budget#format">
+          <%= inline_icon "pen", size: 14 %>
+        </span>
+      </label>
+    <% end %>
+    <p id="budget-error" role="alert" data-season-budget-target="error" hidden>Enter a positive amount or zero, like $1,250.</p>
+  </div>
+  <div class="first-budget__row">Team expenses <span data-season-budget-target="subtotal"><%= number_to_currency(subtotal, precision: 0) %></span></div>
+  <div class="first-budget__row first-budget__fee"><a href="#fees" data-turbo="false">HCB fee (<%= fee_percent %>%)</a> <span data-season-budget-target="fee"><%= number_to_currency(goal - subtotal, precision: 0) %></span></div>
+  <div class="first-budget__row first-budget__goal">Fundraising goal <output aria-label="Fundraising goal" data-season-budget-target="goal"><%= number_to_currency(goal, precision: 0) %></output></div>
+</div>
