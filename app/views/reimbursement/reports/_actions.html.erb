@@ -8,8 +8,8 @@
   <% button_hint = "This report has been approved by #{@event.name}, but it's still pending approval from the HCB team." if report.reimbursement_requested? %>
 
   <% unless (report.closed? && !report.payout_holding&.failed?) || member_viewing %>
-    <div class="flex flex-col sm:flex-row !gap-2" id="actions">
-      <div class="flex *:w-full justify-start">
+    <div class="flex flex-col sm:flex-row !gap-2 sm:items-center" id="actions">
+      <div class="flex *:w-full justify-start sm:items-center">
         <% if !report.locked? %>
           <%= form_with(method: :post, url: reimbursement_expenses_path(report_id: report.id), data: { controller: "form file-drop", turbo: "true" }, class: "tooltipped tooltipped--n", html: { "aria-label": "Drag a file into this button to create a new expense with a receipt attached." }) do |form| %>
             <div class="add-expense-dropzone">
@@ -84,7 +84,8 @@
         </div>
       <% end %>
 
-      <div style="flex-grow: 1;" class="flex flex-col items-end sm:justify-end gap-2" id="action-right">
+      <div style="flex-grow: 1;" class="flex sm:justify-end gap-2" id="action-right">
+        <div class="flex flex-col items-end gap-1">
         <% if !report.payout_method.present? || user.onboarding? || report.payout_holding&.failed? || report.unsupported_payout_method? || report.payout_method_incomplete? || report.mismatched_currency? %>
           <% if user == current_user %>
             <%= link_to settings_payouts_path, class: "btn bg-warning h-9 min-h-9", data: { modal: "edit_payout" } do %>
@@ -442,8 +443,9 @@
           <% end %>
         <% end %>
         <% if show_payout_method && payout_method && user != current_user %>
-          <p class="muted text-sm m-0 mt-1 text-right">Will be paid by <strong><%= payout_method.title_kind %></strong></p>
+          <p class="muted text-sm m-0 text-right">Will be paid by <strong><%= payout_method.title_kind %></strong></p>
         <% end %>
+        </div>
       </div>
     </div>
   <% end %>
