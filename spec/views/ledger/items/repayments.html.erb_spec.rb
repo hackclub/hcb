@@ -26,11 +26,47 @@ RSpec.describe "ledger/items/_repayments" do
       expect(rendered).to include(ledger_item_path(income.ledger_item))
     end
 
+    it "shows how much of the expense has been repaid" do
+      render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
+
+      expect(rendered).to include("$100.00 on")
+      expect(rendered).to match(/Repaid.*\$100\.00 of \$100\.00/m)
+    end
+
+    it "flags an expense that settled for less than was repaid" do
+      expense.ledger_item.update_columns(amount_cents: -80_00)
+      render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
+
+      expect(rendered).to include("$100.00 of $80.00")
+      expect(rendered).to include("$20.00 less than was repaid")
+    end
+
     it "links the income to the expense it repays" do
       render partial: "ledger/items/repayments", locals: { ledger_item: income.ledger_item.reload }
 
       expect(rendered).to include("Repays")
       expect(rendered).to include(ledger_item_path(expense.ledger_item))
+    end
+  end
+
+  context "when the expense has been partly repaid" do
+    let(:income) { create(:canonical_transaction, event:, amount_cents: 40_00) }
+
+    before do
+      RepaymentService::Mark.new(ledger_item: income.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: create(:organizer_position, event:, role: :member).user).run
+    end
+
+    it "shows what's left to repay on the expense" do
+      render partial: "ledger/items/repayments", locals: { ledger_item: expense.ledger_item.reload }
+
+      expect(rendered).to include("$40.00 of $100.00")
+      expect(rendered).to include("$60.00 left to repay")
+    end
+
+    it "shows how much of the expense the income repays" do
+      render partial: "ledger/items/repayments", locals: { ledger_item: income.ledger_item.reload }
+
+      expect(rendered).to include("$40.00 of $100.00 on")
     end
   end
 end

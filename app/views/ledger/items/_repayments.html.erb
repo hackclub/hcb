@@ -2,25 +2,47 @@
 
 <%# Rows for a transaction's details list, linking a repayment and what it repays. %>
 <% disbursement = ledger_item.linked_object.disbursement if ledger_item.linked_object_type.in?(["Disbursement::Outgoing", "Disbursement::Incoming"]) %>
+<% repayments_of = ledger_item.repayments.not_failed.order(:created_at).to_a %>
 <%# A scheduled transfer has no incoming side until it's sent, so fall back to the outgoing one. %>
-<% repaid_by = ledger_item.repayments.not_failed.filter_map { |r| r.repaying_ledger_item || r.disbursement.incoming_disbursement.ledger_item || r.disbursement.outgoing_disbursement.ledger_item } %>
+<% repaid_by = repayments_of.filter_map { |r| (item = r.repaying_ledger_item || r.disbursement.incoming_disbursement.ledger_item || r.disbursement.outgoing_disbursement.ledger_item) && [r, item] } %>
 <%# A transfer marked as a repayment after the fact shows what it repays on both of its sides. %>
 <% repaying_item = disbursement ? disbursement.incoming_disbursement.ledger_item : ledger_item %>
-<% repays = [disbursement&.repaid_ledger_item, repaying_item&.repaying_repayment&.repaid_ledger_item].compact %>
+<% repays = [disbursement&.repayment, repaying_item&.repaying_repayment].compact.filter_map { |r| [r, r.repaid_ledger_item] if r.repaid_ledger_item } %>
 
 <% { "Repaid by" => repaid_by, "Repays" => repays }.each do |label, linked| %>
   <% next if linked.empty? %>
   <p>
     <strong><%= label %></strong>
     <span>
-      <%= safe_join(linked.map { |item|
-            name = if allowed_to?(:show?, item)
+      <%= safe_join(linked.map { |repayment, item|
+            visible = allowed_to?(:show?, item)
+            name = if visible
                      link_to item.memo, ledger_item_path(item), target: "_top"
                    else
                      "A transaction in #{item.primary_ledger&.event&.name || "another organization"}"
                    end
-            safe_join([name, tag.span("on #{item.datetime.strftime("%b %-d, %Y")}", class: "muted")], " ")
-          }, ", ") %>
+            # What this repays of an expense the viewer can see, out of the expense's cost.
+            amount = render_money(repayment.amount_cents)
+            amount += " of #{item.amount.abs.format}" if label == "Repays" && visible && repayment.amount_cents != -item.amount_cents
+            safe_join([name, tag.span("#{amount} on #{item.datetime.strftime("%b %-d, %Y")}", class: "muted")], " ")
+          }, tag.br) %>
+    </span>
+  </p>
+<% end %>
+
+<%# How much of this expense has been paid back so far. An expense can settle for less than was already repaid. %>
+<% if repaid_by.any? %>
+  <% repaid_cents = repayments_of.sum(&:amount_cents) %>
+  <% cost_cents = -ledger_item.amount_cents %>
+  <p>
+    <strong>Repaid</strong>
+    <span>
+      <%= render_money(repaid_cents) %> of <%= render_money(cost_cents) %>
+      <% if repaid_cents > cost_cents %>
+        <span class="muted">· <%= ledger_item.settled? ? "it settled for" : "it's now" %> <%= render_money(repaid_cents - cost_cents) %> less than was repaid</span>
+      <% elsif repaid_cents < cost_cents %>
+        <span class="muted">· <%= render_money(cost_cents - repaid_cents) %> left to repay</span>
+      <% end %>
     </span>
   </p>
 <% end %>
