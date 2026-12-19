@@ -328,6 +328,8 @@ summary {
 @import 'components/layouts';
 @import 'components/lists';
 @import 'components/marketing';
+@import 'components/ai_safety';
+@import 'components/funders';
 @import 'components/menus';
 @import 'components/payout_methods';
 @import 'components/modals';
@@ -371,7 +373,10 @@ summary {
 @import 'components/wire_tracking';
 @import 'components/admin_tables';
 @import 'components/admin_filters';
+@import 'components/admin_user_details';
 @import 'components/ledger_audit_task';
+@import 'components/application_begin';
+@import 'components/application_draft';
 
 .turbo-progress-bar {
   height: 0.25rem;

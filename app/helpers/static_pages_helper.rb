@@ -11,7 +11,7 @@ module StaticPagesHelper
   def admin_extra_tool_sections
     [
       {
-        title: "Airtable and external tools", sidebar: true, icon: "external", cards: [
+        title: "Airtable and external tools", pinned_label: "Airtable", sidebar: true, icon: "external", cards: [
           { name: "Applications (Airtable)", path: link_to_airtable_task(:bank_applications), async_badge: :pending_bank_applications_airtable },
           { name: "Disputes", path: link_to_airtable_task(:disputed_transactions), async_badge: :pending_disputed_transactions_airtable },
           { name: "Feedback", path: link_to_airtable_task(:feedback), async_badge: :pending_feedback_airtable },
@@ -50,8 +50,9 @@ module StaticPagesHelper
   # Everything that can be pinned to the admin homepage, by pin id: the
   # sidebar's links, then the tools that aren't in the sidebar.
   def admin_pinnable_cards(nav = Admin::SidebarNav.new(page_title: nil))
-    # Section links have no icon of their own, so pinned tiles show their section's.
-    section_icons = nav.sections.flat_map { |section| section.items.map { |item| [item, section.icon] } }.to_h
+    # Pinned tiles name the sidebar section a link sits in, so links from
+    # different places stay distinguishable.
+    section_names = nav.sections.flat_map { |section| section.items.map { |item| [item, section.name] } }.to_h
 
     sidebar = nav.pinnable_items.map do |item|
       badge = if item.task_count?
@@ -62,10 +63,14 @@ module StaticPagesHelper
                 {}
               end
 
-      { id: item.pin_id, name: item.name, path: item.path, icon: item.icon || section_icons[item], **badge }
+      { id: item.pin_id, name: item.name, path: item.path, section: section_names.fetch(item, "Resources"), **badge }
     end
 
-    (sidebar + admin_extra_tool_sections.flat_map { |section| section[:cards] }).index_by { |card| card[:id] }
+    tools = admin_extra_tool_sections.flat_map do |section|
+      section[:cards].map { |card| card.merge(section: section[:pinned_label] || section[:title]) }
+    end
+
+    (sidebar + tools).index_by { |card| card[:id] }
   end
 
   # The pinned ids, which the admin-pins controller mirrors from localStorage
@@ -82,6 +87,15 @@ module StaticPagesHelper
 
     cards = admin_pinnable_cards
     ids.filter_map { |id| cards[id] }
+  end
+
+  # The pinned cards to list under "Admin" in the signed-in user's sidebar
+  # (users/_nav). The pins cookie outlives admin access and the flag, so both
+  # are checked here.
+  def users_nav_admin_pins
+    return [] unless Admin::SidebarLayout.enabled_for?(current_user) && allowed_to?(:view_admin_pins?, :staff)
+
+    admin_pinned_cards
   end
 
   # The badge on a pinned tile (admin/index/_pinned_tile): the card's count,

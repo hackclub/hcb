@@ -2,7 +2,7 @@
 
 <div class="flex items-center justify-between gap-2">
   <h2 class="mt0 mb0">Your accounts</h2>
-  <% if policy(@g_suite).bulk_upload_accounts? %>
+  <% if allowed_to?(:bulk_upload_accounts?, @g_suite) %>
     <% admin_tool("inline-flex shrink-0", "span") do %>
       <%= link_to event_g_suite_accounts_bulk_upload_path(@event), class: "btn btn-small whitespace-nowrap" do %>
         <%= inline_icon "share" %>
@@ -13,9 +13,9 @@
 </div>
 
 <% if @g_suite.accounts.any? %>
-  <% if organizer_signed_in? %>
+  <% if allowed_to?(:view_accounts?, @g_suite) %>
     <ul class="list list--row list--unlinked mt0 mb2" data-behavior="accounts_list">
-      <% @g_suite.accounts.order(:address).each do |account| %>
+      <% @g_suite.accounts.includes(:event, g_suite_aliases: { g_suite: :event }).order(:address).each do |account| %>
         <div class="flex flex-col justify-between my-3 account-container">
           <div class="flex flex-row justify-between">
             <div class="flex flex-row">
@@ -37,7 +37,7 @@
                     <%= status_badge :pending %>
                     <span><%= account.status %>.</span>
                   <% end %>
-                  <% if auditor_signed_in? || account.backup_email == current_user&.email %>
+                  <% if allowed_to?(:view_backup_email?, account) %>
                     <span>Backup email: <%= content_tag :code, account.backup_email %></span>
                   <% end %>
                 </p>
@@ -46,22 +46,22 @@
             <action type="button" class="pop menu__toggle" data-behavior="menu_toggle" aria-expanded="false" tabindex="0">
               <%= inline_icon "more" %>
               <div class="menu__content" data-behavior="menu_content">
-                <% if account.accepted? && organizer_signed_in? %>
+                <% if account.accepted? && allowed_to?(:view_reset_and_suspend_links?, account) %>
                   <%= link_to "Reset password",
                       g_suite_account_reset_password_path(account.id),
                       data: { turbo_method: :put, turbo_confirm: "Reset the account password for #{account.address}? We’ll email a new password to the backup email." },
-                      class: ("disabled" unless policy(account).reset_password?) %>
+                      class: ("disabled" unless allowed_to?(:reset_password?, account)) %>
                   <%= link_to (account.suspended? ? "Re-activate" : "Suspend"),
                       g_suite_account_toggle_suspension_path(account.id),
                       data: { turbo_method: :put, turbo_confirm: "Do you really want to #{account.suspended? ? 're-activate' : 'suspend'} #{account.address}?" },
-                      class: ("disabled" unless policy(account).toggle_suspension?) %>
+                      class: ("disabled" unless allowed_to?(:toggle_suspension?, account)) %>
                 <% end %>
                 <%= link_to "Delete",
                   account,
-                  data: { turbo_method: :delete, turbo_confirm: "Deleting #{account.address} is *permanent, irreversible, and does not back up any data*. Are you sure you want to continue?", turbo_confirm_danger: true } if policy(account).destroy? %>
+                  data: { turbo_method: :delete, turbo_confirm: "Deleting #{account.address} is *permanent, irreversible, and does not back up any data*. Are you sure you want to continue?", turbo_confirm_danger: true } if allowed_to?(:destroy?, account) %>
                 <%= link_to "Unmanage",
                   g_suite_account_unmanage_path(account.id, confirm: account.address),
-                  data: { turbo_method: :put, turbo_confirm: "Unmanaging #{account.address} removes it and its aliases from HCB, but leaves the Google Workspace account and its aliases intact. This can’t be undone. Are you sure you want to continue?", turbo_confirm_danger: true } if policy(account).unmanage? %>
+                  data: { turbo_method: :put, turbo_confirm: "Unmanaging #{account.address} removes it and its aliases from HCB, but leaves the Google Workspace account and its aliases intact. This can’t be undone. Are you sure you want to continue?", turbo_confirm_danger: true } if allowed_to?(:unmanage?, account) %>
               </div>
             </action>
           </div>
@@ -75,7 +75,7 @@
                         <span><%= al.username %></span><span class="muted"><%= al.at_domain %></span>
                       </p>
                     </div>
-                    <%= pop_icon_to "view-close", g_suite_alias_path(id: al.id), data: { turbo_confirm: "Are you sure you would like to delete this alias?", turbo_method: :delete, turbo_confirm_danger: true }, class: "pop error pointer alias-delete m-2 ml-0", size: home_action_size, disabled: !policy(al).destroy? %>
+                    <%= pop_icon_to "view-close", g_suite_alias_path(id: al.id), data: { turbo_confirm: "Are you sure you would like to delete this alias?", turbo_method: :delete, turbo_confirm_danger: true }, class: "pop error pointer alias-delete m-2 ml-0", size: home_action_size, disabled: !allowed_to?(:destroy?, al) %>
                   </li>
                 <% end %>
               </ul>
@@ -86,7 +86,7 @@
             <% end %>
             <div class="flex flex-col justify-between">
               <div class="flex alias-creation">
-                <% if account.g_suite_aliases.size < 30 && policy(account).create? %>
+                <% if account.g_suite_aliases.size < 30 && allowed_to?(:create?, account) %>
                   <div
                     class="pop success pointer tooltipped tooltipped--e line-height-0 m-2 alias-new"
                     aria-label="Create Alias">
@@ -108,7 +108,7 @@
                   <div class="flex flex-row m-auto">
                     <div class="field m-2">
                       <div class="flex items-center">
-                        <%= form.text_field :address, class: "input--narrow text-right", required: true, disabled: !policy(account).create? %>
+                        <%= form.text_field :address, class: "input--narrow text-right", required: true, disabled: !allowed_to?(:create?, account) %>
                         <span class="mx-2 muted">@<%= account.g_suite.domain %></span>
                       </div>
                     </div>
