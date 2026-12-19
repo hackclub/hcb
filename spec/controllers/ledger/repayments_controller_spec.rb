@@ -18,23 +18,44 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
     describe "GET #candidates" do
       render_views
 
-      it "lists unused income of the same amount for an expense" do
+      it "lists unused income of up to the expense's amount for an expense" do
         income
         smaller = create(:canonical_transaction, event:, amount_cents: 50_00)
+        larger = create(:canonical_transaction, event:, amount_cents: 150_00)
 
         get :candidates, params: { item_id: expense.ledger_item.hashid }
 
         expect(response).to be_successful
         expect(response.body).to include(%(value="#{income.ledger_item.hashid}"))
-        expect(response.body).not_to include(%(value="#{smaller.ledger_item.hashid}"))
+        expect(response.body).to include(%(value="#{smaller.ledger_item.hashid}"))
+        expect(response.body).not_to include(%(value="#{larger.ledger_item.hashid}"))
       end
 
-      it "lists unrepaid expenses of the same amount for income" do
+      it "lists unrepaid expenses with at least that much left to repay for income" do
         expense
 
         get :candidates, params: { item_id: income.ledger_item.hashid }
 
         expect(response.body).to include(%(value="#{expense.ledger_item.hashid}"))
+      end
+
+      it "renders each candidate as a ledger row with a Choose button" do
+        income
+
+        get :candidates, params: { item_id: expense.ledger_item.hashid }
+
+        # The memo links to the candidate's popover like a ledger row, and the row ends in the Choose button.
+        expect(response.body).to include(ledger_item_path(income.ledger_item))
+        expect(response.body).to include(%(id="#{ActionView::RecordIdentifier.dom_id(income.ledger_item, :badges)}"))
+        expect(response.body).to include(%(aria-label="Choose #{income.ledger_item.memo}, $100.00 on #{income.ledger_item.datetime.strftime("%b %-d, %Y")}"))
+      end
+
+      it "doesn't make candidates drop targets for receipts" do
+        income
+
+        get :candidates, params: { item_id: expense.ledger_item.hashid }
+
+        expect(response.body).not_to include("file-drop")
       end
 
       it "shows an empty state when nothing matches" do
@@ -50,7 +71,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
 
         expect(flash[:success]).to eq("Marked as a repayment.")
         expect(response).to redirect_to(hcb_code_path(income.ledger_item.hcb_code))
-        expect(income.ledger_item.reload.repaying_repayment.repaid_ledger_items).to contain_exactly(expense.ledger_item)
+        expect(income.ledger_item.reload.repaying_repayment.repaid_ledger_item).to eq(expense.ledger_item)
       end
 
       it "marks an expense as repaid by the chosen income" do

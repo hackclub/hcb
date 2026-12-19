@@ -20,6 +20,7 @@
 # Indexes
 #
 #  index_stripe_authorizations_on_stripe_card_id  (stripe_card_id)
+#  index_stripe_authorizations_on_updated_at      (updated_at)
 #
 # Foreign Keys
 #
@@ -56,15 +57,6 @@ class StripeAuthorization < ApplicationRecord
   validates_uniqueness_of :stripe_id
 
   validates_presence_of :stripe_id, :stripe_status, :authorization_method, :amount, :name
-
-  def filter_data
-    {
-      exists: true,
-      fee_applies: false,
-      fee_payment: false,
-      card: true
-    }
-  end
 
   def status_text
     return "Declined" unless approved?
@@ -125,10 +117,6 @@ class StripeAuthorization < ApplicationRecord
         name: "XXX"
       }
     }
-  end
-
-  def remote_stripe_transaction_amount_cents
-    @remote_stripe_transaction_amount_cents ||= remote_stripe_transactions.sum(&:amount)
   end
 
   def date

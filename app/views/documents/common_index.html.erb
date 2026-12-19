@@ -18,7 +18,7 @@
     <%= link_to "Upload a common document",
     new_document_path,
     class: "btn bg-success my0",
-    disabled: !admin_signed_in? %>
+    disabled: !allowed_to?(:create?, Document) %>
   <% end %>
 </div>
 

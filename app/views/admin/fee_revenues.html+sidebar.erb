@@ -1,0 +1,70 @@
+<% title "Fee Revenues" %>
+
+<% content_for(:admin_actions) do %>
+  <span class="badge bg-muted ml-0 text-base">Uncharged fee balance: <%= render_money @total_pending_fees %></span>
+<% end %>
+
+<details class="card group">
+  <summary class="flex items-center gap-3 list-none [&::-webkit-details-marker]:hidden">
+    <div class="flex-1 min-w-0">
+      <div class="font-semibold">Uncharged fees by organization</div>
+      <div class="text-sm muted leading-snug"><%= pluralize(@uncharged_fees_events.count, "organization") %> with fees not yet charged.</div>
+    </div>
+    <%= inline_icon "down-caret", size: 24, class: "muted shrink-0 transition-transform group-open:rotate-180" %>
+  </summary>
+
+  <div class="table-container mt-4">
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Organization</th>
+          <th class="text-right">Fee Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @uncharged_fees_events.each do |item| %>
+          <tr>
+            <td><%= link_to item[:event].name, event_path(item[:event]) %></td>
+            <td class="text-right"><%= render_money item[:balance] %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  </div>
+</details>
+
+<div class="table-container">
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Created</th>
+      <th>Status</th>
+      <th>Start Date</th>
+      <th>End Date</th>
+      <th class="text-right">Amount</th>
+      <th>Ledger item</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @fee_revenues.each do |fee_revenue| %>
+      <tr>
+        <td class="muted"><%= fee_revenue.id %></td>
+        <td><%= fee_revenue.created_at.strftime("%Y-%m-%d") %></td>
+        <td><%= admin_status_badge(fee_revenue.aasm_state) %></td>
+        <td><%= fee_revenue.start&.strftime("%Y-%m-%d") %></td>
+        <td><%= fee_revenue.end&.strftime("%Y-%m-%d") %></td>
+        <td class="text-right"><%= render_money_amount(fee_revenue.amount_cents) %></td>
+        <td><%= link_to fee_revenue.ledger_item.hashid, ledger_item_path(fee_revenue.ledger_item) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>
+
+<%= render "admin/table_footer", collection: @fee_revenues, entry_name: "fee revenues" %>
+
+</div>
