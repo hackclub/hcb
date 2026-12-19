@@ -2,7 +2,7 @@
   "name": "@hackclub/bank",
   "private": true,
   "engines": {
-    "node": ">=24.22.1"
+    "node": ">=24.24.0"
   },
   "dependencies": {
     "@appsignal/javascript": "^1.5.0",

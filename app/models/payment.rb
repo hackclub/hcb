@@ -206,7 +206,11 @@ class Payment < ApplicationRecord
 
   def awaiting_recipient_onboarding?
     return false unless pending_legal_entity?
-    return false if legal_entity&.managed?
+
+    if legal_entity&.managed?
+      return legal_entity.needs_tax_legal_entity? ||
+             (legal_entity.linked_tax_legal_entity? && !legal_entity.payable?(requires_tax_form:))
+    end
 
     !legal_entity&.payable? || !legal_entity.default_payout_method_ready?
   end

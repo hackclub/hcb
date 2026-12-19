@@ -85,6 +85,13 @@
     <% unless defined?(selectable) %>
       <%# Pinned to the card's top-right corner %>
       <div class="receipt__actions">
+        <%= pop_icon_to "external",
+            file_path,
+            target: "_blank",
+            rel: "noopener",
+            icon_size: 20,
+            class: "tooltipped tooltipped--w",
+            'aria-label': "Open in new tab" %>
         <% if defined?(show_reimbursements_button) && receipt.receiptable_id == nil && current_user&.events&.any? %>
           <%= pop_icon_to "attachment",
               "#",
