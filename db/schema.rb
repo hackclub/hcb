@@ -2476,6 +2476,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.boolean "tax_deductible", default: true, null: false
     t.datetime "updated_at", null: false
     t.text "url_hash"
+    t.index ["email"], name: "index_recurring_donations_on_email"
     t.index ["event_id"], name: "index_recurring_donations_on_event_id"
     t.index ["stripe_subscription_id"], name: "index_recurring_donations_on_stripe_subscription_id", unique: true
     t.index ["url_hash"], name: "index_recurring_donations_on_url_hash", unique: true
