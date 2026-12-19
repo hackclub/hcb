@@ -589,7 +589,7 @@ RSpec.describe DisbursementsController do
       get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
 
       listed = Nokogiri::HTML(response.body).css("[data-transaction-selection-transaction]").map { |row| JSON.parse(row["data-transaction-selection-transaction"]) }
-      expect(listed.map { |transaction| transaction.values_at("amount", "max") }).to eq([["40.00", "40.00"]])
+      expect(listed.map { |transaction| transaction.values_at("amount", "max", "total") }).to eq([["40.00", "40.00", "100.00"]])
       expect(response.body).to include("$40.00 left to repay")
 
       snacks = create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks")

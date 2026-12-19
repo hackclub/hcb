@@ -95,8 +95,15 @@ export default class extends Controller {
           'aria-label',
           `Amount to repay on ${transaction.memo}, up to ${USDollar.format(transaction.max)}`
         )
-        row.querySelector('[data-max]').textContent =
-          `of ${USDollar.format(transaction.max)}`
+        // Picks from before `total` existed have only what's left.
+        const total = transaction.total ?? transaction.max
+        const repaidCents = this.cents(total) - this.cents(transaction.max)
+        row.querySelector('[data-total]').textContent = USDollar.format(-total)
+        const repaid = row.querySelector('[data-repaid]')
+        const left = row.querySelector('[data-max]')
+        repaid.hidden = left.hidden = repaidCents <= 0
+        repaid.textContent = `${USDollar.format(repaidCents / 100)} repaid`
+        left.textContent = `of ${USDollar.format(transaction.max)} left`
         const remove = row.querySelector('button')
         remove.dataset.id = transaction.id
         remove.setAttribute('aria-label', `Remove ${transaction.memo}`)

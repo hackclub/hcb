@@ -124,7 +124,8 @@
                 <tr>
                   <th><%# icon %></th>
                   <th>Expense</th>
-                  <th>Amount</th>
+                  <th class="text-right">Amount</th>
+                  <th>To repay</th>
                   <th><span class="sr-only">Remove</span></th>
                 </tr>
               </thead>
@@ -151,7 +152,16 @@
               <span class="contents" data-status></span>
             </div>
           </td>
-          <%# One field: what's being repaid, out of everything left. Defaults to everything, and can't go over it. %>
+          <%#
+            All three numbers: the expense, as the ledger shows it, with what's
+            already been repaid on it under; then what this transfer repays, out
+            of what's left. The last two only show once some of it has been repaid.
+          %>
+          <td class="nowrap text-right">
+            <span class="block" data-total></span>
+            <span class="block muted text-xs" data-repaid hidden></span>
+          </td>
+          <%# Defaults to everything left to repay, and can't go over it. %>
           <td class="nowrap w-0">
             <%# The row is dimmed when pending; the amount being sent stays full strength. %>
             <div class="inline-flex items-center gap-2">
@@ -163,7 +173,7 @@
                      data-controller="truncate-decimal"
                      data-action="truncate-decimal#truncate paste->truncate-decimal#paste input->transfer-type#setRepaidAmount blur->transfer-type#settleRepaidAmount">
             </label>
-            <span class="muted text-sm whitespace-nowrap" data-max></span>
+            <span class="muted text-sm whitespace-nowrap" data-max hidden></span>
             </div>
           </td>
           <td class="w-0 !pl-4">
