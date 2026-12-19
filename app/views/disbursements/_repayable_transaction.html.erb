@@ -1,20 +1,22 @@
-<%# locals: (item:) %>
+<%# locals: (item:, unrepaid_cents_by_item:) %>
 
 <% date = item.datetime.strftime("%b %e, %Y") %>
 <% amount = item.amount.abs.format %>
+<% unrepaid_cents = unrepaid_cents_by_item.fetch(item.id) %>
+<% partially_repaid = unrepaid_cents < -item.amount_cents %>
 
 <li class="py-px">
   <%# The whole row is the checkbox's label, so it toggles from anywhere on it. %>
   <label class="group flex items-center gap-3 px-3 py-2.5 m-0 rounded-lg cursor-pointer select-none transition-colors hover:bg-black/[.03] dark:hover:bg-white/5 has-[:checked]:bg-blue/[.08] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-blue">
     <input type="checkbox"
            class="sr-only"
-           aria-label="Repay <%= item.memo %>, <%= amount %> on <%= date %>"
+           aria-label="Repay <%= item.memo %>, <%= render_money(unrepaid_cents) %> on <%= date %>"
            data-transaction-selection-target="checkbox"
            data-action="change->transaction-selection#toggle"
            data-transaction-selection-id-param="<%= item.hashid %>"
            data-transaction-selection-memo-param="<%= item.memo %>"
            data-transaction-selection-date-param="<%= date %>"
-           data-transaction-selection-amount-param="<%= format("%.2f", -item.amount_cents / 100.0) %>">
+           data-transaction-selection-amount-param="<%= format("%.2f", unrepaid_cents / 100.0) %>">
     <span class="flex items-center justify-center shrink-0 w-5 h-5 rounded-md border-2 border-solid border-muted/40 dark:border-white/20 text-transparent transition-colors group-hover:border-muted group-has-[:checked]:bg-blue group-has-[:checked]:border-blue group-has-[:checked]:text-white" aria-hidden="true">
       <%= inline_icon "check", size: 18, class: "m-0" %>
     </span>
@@ -22,6 +24,11 @@
       <span class="block font-medium truncate" title="<%= item.memo %>"><%= item.memo %></span>
       <span class="block muted text-sm truncate"><%= date %> · <%= item.humanized_type %><% if item.pending? %> · Pending<% end %></span>
     </span>
-    <span class="shrink-0 font-medium tabular-nums"><%= amount %></span>
+    <span class="shrink-0 text-right">
+      <span class="block font-medium tabular-nums"><%= partially_repaid ? render_money(unrepaid_cents) : amount %></span>
+      <% if partially_repaid %>
+        <span class="block muted text-sm tabular-nums">left of <%= amount %></span>
+      <% end %>
+    </span>
   </label>
 </li>

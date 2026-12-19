@@ -136,7 +136,7 @@ RSpec.describe Contract::Party, type: :model do
         party = described_class.for(event:, user:)
 
         expect(party).to be_present
-        expect(Contract::PartyPolicy.new(user, party).show?).to be true
+        expect(Contract::PartyPolicy.new(party, user: user).apply(:show?)).to be true
       end
     end
 

@@ -106,17 +106,22 @@ $(document).keydown(function (e) {
 // open.
 {
   let mutationObserver = null
+  let activeTrigger = null
   const tooltip = () => document.getElementById('tooltip-container')
 
   const removeTooltips = () => {
     const container = tooltip()
     if (!container || !container.className) return
     container.className = ''
+    activeTrigger = null
     // Stop observing when tooltip is closed
     mutationObserver?.disconnect()
     mutationObserver = null
   }
 
+  // The container is `position: fixed`, so these are viewport coordinates:
+  // a tooltip on the sticky nav stays put while the page scrolls under it,
+  // and one on anything else is re-placed from the scroll listener below.
   const updateTooltipPosition = trigger => {
     const container = tooltip()
     const triggerRect = trigger.getBoundingClientRect()
@@ -126,44 +131,55 @@ $(document).keydown(function (e) {
         ?.split('--')[1] || 'n'
     const offset = 5
     const centerX =
-      triggerRect.left +
-      window.scrollX +
-      (triggerRect.width - container.offsetWidth) / 2
+      triggerRect.left + (triggerRect.width - container.offsetWidth) / 2
     const centerY =
-      triggerRect.top +
-      window.scrollY +
-      (triggerRect.height - container.offsetHeight) / 2
+      triggerRect.top + (triggerRect.height - container.offsetHeight) / 2
 
     const positions = {
-      s: () => [centerX, triggerRect.bottom + window.scrollY + offset],
-      n: () => [
-        centerX,
-        triggerRect.top + window.scrollY - container.offsetHeight - offset,
-      ],
-      e: () => [triggerRect.right + window.scrollX + offset, centerY],
-      w: () => [
-        triggerRect.left + window.scrollX - container.offsetWidth - offset,
-        centerY,
-      ],
+      s: () => [centerX, triggerRect.bottom + offset],
+      n: () => [centerX, triggerRect.top - container.offsetHeight - offset],
+      e: () => [triggerRect.right + offset, centerY],
+      w: () => [triggerRect.left - container.offsetWidth - offset, centerY],
     }
 
     const [left, top] = (positions[placement] || positions.n)()
     Object.assign(container.style, { left: `${left}px`, top: `${top}px` })
   }
 
+  // The label, plus a keycap for the trigger's `aria-keyshortcuts`, if any.
+  const fillTooltip = (container, trigger, label) => {
+    container.textContent = label
+    const shortcut = trigger.getAttribute('aria-keyshortcuts')?.trim()
+    if (!shortcut) return
+    const key = document.createElement('kbd')
+    key.className = 'tooltip__key'
+    key.textContent = shortcut
+    container.append(key)
+  }
+
   const showTooltip = trigger => {
     const container = tooltip()
     if (!container) return
+    // local-time puts the full date on a <time>'s `title`; show it in our
+    // tooltip instead of the browser's
+    if (!trigger.hasAttribute('aria-label') && trigger.title) {
+      trigger.setAttribute('aria-label', trigger.title)
+      trigger.removeAttribute('title')
+    }
     const label = trigger.getAttribute('aria-label')?.trim()
     if (!label) return
 
     container.className = 'active'
-    container.textContent = label
+    activeTrigger = trigger
+    fillTooltip(container, trigger, label)
 
     // Sync size classes
     ;['tooltipped--lg', 'tooltipped--xl'].forEach(cls => {
       if (trigger.classList.contains(cls)) container.classList.add(cls)
     })
+
+    if (trigger.classList.contains('tooltipped--multiline'))
+      container.classList.add('whitespace-pre-wrap')
 
     updateTooltipPosition(trigger)
 
@@ -172,7 +188,7 @@ $(document).keydown(function (e) {
     mutationObserver = new MutationObserver(() => {
       const updatedLabel = trigger.getAttribute('aria-label')?.trim()
       if (updatedLabel) {
-        container.textContent = updatedLabel
+        fillTooltip(container, trigger, updatedLabel)
         updateTooltipPosition(trigger)
       }
     })
@@ -189,12 +205,22 @@ $(document).keydown(function (e) {
     return trigger && !trigger.contains(relatedTarget) ? trigger : null
   }
 
+  document.addEventListener('focusin', ({ target }) => {
+    if (target.matches('.tooltipped--tappable')) showTooltip(target)
+  })
+  document.addEventListener('focusout', ({ target }) => {
+    if (target === activeTrigger) removeTooltips()
+  })
+  document.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape' && activeTrigger) removeTooltips()
+  })
   document.addEventListener('mouseover', event => {
     if (window.innerWidth < 768) return
     const trigger = crossed(event)
     if (trigger) showTooltip(trigger)
   })
   document.addEventListener('mouseout', event => {
+    if (window.innerWidth < 768) return
     if (crossed(event)) removeTooltips()
   })
   document.addEventListener(
@@ -211,6 +237,15 @@ $(document).keydown(function (e) {
     if (!target.closest?.('.tooltipped--tappable, #tooltip-container'))
       removeTooltips()
   })
+  // Captured so scrolls inside a nested container (a sidebar, a modal)
+  // count too; they don't bubble.
+  document.addEventListener(
+    'scroll',
+    () => {
+      if (activeTrigger) updateTooltipPosition(activeTrigger)
+    },
+    { capture: true, passive: true }
+  )
   document.addEventListener('turbo:before-visit', removeTooltips)
   window.addEventListener('beforeunload', removeTooltips)
   document.addEventListener('turbo:frame-load', removeTooltips)
@@ -548,7 +583,10 @@ $(document).on('wheel', 'input[type=number]', e => {
   e.target.blur()
 })
 
-if (navigator.setAppBadge) {
+if (
+  navigator.setAppBadge &&
+  window.matchMedia('(display-mode: standalone)').matches
+) {
   window.addEventListener('load', async () => {
     const response = await fetch('/my/tasks.json')
     if (!response.redirected) {

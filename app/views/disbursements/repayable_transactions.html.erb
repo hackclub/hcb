@@ -1,7 +1,7 @@
 <%= turbo_frame_tag "repayable_transactions" do %>
   <% if @items.any? %>
     <ul class="list-none p-0 -mx-3 my-0" aria-label="Expenses you can repay">
-      <%= render partial: "disbursements/repayable_transaction", collection: @items, as: :item %>
+      <%= render partial: "disbursements/repayable_transaction", collection: @items, as: :item, locals: { unrepaid_cents_by_item: @unrepaid_cents } %>
     </ul>
 
     <%= paginate @items, per_page_menu: false %>

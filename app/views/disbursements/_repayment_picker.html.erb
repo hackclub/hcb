@@ -27,7 +27,7 @@
       <label class="m-0 flex flex-col gap-1 col-span-2 sm:col-span-1">
         <span class="muted text-xs font-medium">Category</span>
         <%= form.select :category,
-                        TransactionCategory.order(slug: :asc).map { |category| [category.definition.label, category.slug] },
+                        TransactionCategory.filterable.map { |category| [category.definition.label, category.slug] },
                         { include_blank: "All categories" },
                         class: "!max-w-full w-full",
                         data: { action: "change->form#submit" } %>

@@ -1,55 +1,20 @@
 # frozen_string_literal: true
 
 class OrganizerPositionDeletionRequestPolicy < ApplicationPolicy
-  def index?
-    user.auditor?
-  end
-
-  def new?
-    create?
-  end
+  def index? = staff?(:read)
 
   def create?
-    return false unless user_in_event?
+    return false unless reader?
 
     target_is_in_event = record.event.organizer_positions.include?(record.organizer_position)
     target_has_no_pending_request = record.organizer_position.organizer_position_deletion_requests.under_review.none?
-
-    user.admin? || (target_is_in_event && target_has_no_pending_request && current_user_is_manager? || current_user_is_the_user?)
+    staff?(:write) || (target_is_in_event && target_has_no_pending_request && manager?) || record.organizer_position.user == user
   end
 
-  def show?
-    user.auditor?
-  end
-
-  def close?
-    user.admin?
-  end
-
-  def open?
-    user.admin?
-  end
-
-  def assign?
-    user.admin?
-  end
-
-  def unassign?
-    user.admin?
-  end
-
-  private
-
-  def user_in_event?
-    OrganizerPosition.role_at_least?(user, record.event, :reader)
-  end
-
-  def current_user_is_manager?
-    OrganizerPosition.role_at_least?(user, record.event, :manager)
-  end
-
-  def current_user_is_the_user?
-    record.organizer_position.user == user
-  end
+  def show? = staff?(:read)
+  def close? = staff?(:write)
+  def open? = staff?(:write)
+  def assign? = staff?(:write)
+  def unassign? = staff?(:write)
 
 end

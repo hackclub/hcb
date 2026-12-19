@@ -13,7 +13,7 @@ module Reimbursement
 
       # One expense per uploaded file, or a single blank expense when there are none.
       @expenses = Array.new([files.size, 1].max) do
-        @report.expenses.build(amount_cents: 0, type:, transaction_category_slug: ("travel" if mileage)).tap { |expense| authorize expense }
+        @report.expenses.build(amount_cents: 0, type:, transaction_category_slug: ("travel" if mileage)).tap { |expense| authorize! expense }
       end
 
       @expenses.zip(files).each do |expense, file|
@@ -30,17 +30,17 @@ module Reimbursement
     end
 
     def edit
-      authorize @expense
+      authorize! @expense
     end
 
     def update
-      authorize @expense
+      authorize! @expense
 
       original_report = @expense.report
       attributes = expense_params
 
       if params.dig(:reimbursement_expense, :report_reference).present?
-        authorize @expense, :admin_move?
+        authorize! @expense, to: :admin_move?
 
         report = find_report_by_reference(params[:reimbursement_expense][:report_reference])
         return redirect_to @expense.report, flash: { error: "We couldn't find that reimbursement report." } if report.nil?
@@ -54,18 +54,18 @@ module Reimbursement
       end
       @expense.assign_attributes(attributes.except(:event_id))
 
-      authorize @expense # we authorize twice in case the reimbursement_report_id changes
+      authorize! @expense # we authorize twice in case the reimbursement_report_id changes
 
       # Managers can act on every report in their event, but an expense should
       # stay with the person who incurred it. Only admins may reassign it.
-      if @expense.report.user_id != original_report.user_id && !admin_signed_in?
+      if @expense.report.user_id != original_report.user_id && !allowed_to?(:admin_move?, @expense)
         return redirect_to original_report, flash: { error: "Expenses can only be moved to another report belonging to the same person." }
       end
 
       if attributes[:event_id].presence
         event = Event.find(attributes[:event_id])
         report = event.reimbursement_reports.build({ user: @expense.report.user })
-        authorize report, :change_event?
+        authorize! report, to: :change_event?
         ActiveRecord::Base.transaction do
           report.save!
           @expense.update!(reimbursement_report_id: report.id, expense_number: nil, aasm_state: :pending, approved_by_id: nil)
@@ -83,7 +83,7 @@ module Reimbursement
     end
 
     def approve
-      authorize @expense
+      authorize! @expense
 
       @expense.mark_approved!(current_user) if @expense.may_mark_approved?
 
@@ -94,7 +94,7 @@ module Reimbursement
     end
 
     def unapprove
-      authorize @expense
+      authorize! @expense
 
       @expense.mark_pending!(current_user) if @expense.may_mark_pending?
 
@@ -105,7 +105,7 @@ module Reimbursement
     end
 
     def destroy
-      authorize @expense
+      authorize! @expense
 
       if @expense.delete
         respond_to do |format|
@@ -179,7 +179,7 @@ module Reimbursement
       return [] unless report.submitted?
       return [] unless report.expenses.pending.none?
       return [] unless report.may_mark_reimbursement_requested?
-      return [] unless policy(report).request_reimbursement?
+      return [] unless allowed_to?(:request_reimbursement?, report)
       return [] if report.currency != "USD" && report.wise_transfer_may_exceed_balance?
 
       [turbo_stream.open_modal("all_expenses_approved_modal")]

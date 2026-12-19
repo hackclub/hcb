@@ -1,0 +1,25 @@
+name: Suggest lint changes
+on:
+  pull_request:
+# Every other CI check runs on RWX (.rwx/ci.yml). This job stays on GitHub
+# Actions because posting review suggestions needs write access to the pull
+# request, which the RWX GitHub App token does not have.
+permissions:
+  contents: read
+jobs:
+  suggest_lint_changes:
+    name: 'Suggest lint changes'
+    runs-on: ubuntu-24.04
+    # parkerbxyz/suggest-changes posts review comments with suggested
+    # edits, which requires write access to the PR.
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-ruby
+      - uses: ./.github/actions/setup-node
+      - name: Run Lint
+        run: bin/lint -c
+      - name: Comment suggested changes
+        uses: parkerbxyz/suggest-changes@v3.1.2
