@@ -7,7 +7,7 @@
 <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: true, icon: "payment-docs", color: "info" } do %>
   <% if personal_transaction %>
     <%= invoice.sponsor.name %> repaid <%= render_money invoice.ledger_item.amount %> for the personal charge
-    <i><%= link_to personal_transaction.ledger_item.memo, ledger_item_path(personal_transaction.ledger_item) %></i>
+    <%= render "public_activity/invoice/personal_charge", personal_transaction: %>
     on <%= link_to invoice.event.name, invoice.event %>
   <% else %>
     <%= invoice.sponsor.name %> paid a <%= render_money invoice.ledger_item.amount %>
