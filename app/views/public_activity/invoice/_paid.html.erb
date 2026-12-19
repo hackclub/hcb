@@ -1,8 +1,16 @@
 <%# locals: (activity:, p:, current_user: nil, **) %>
 
 <% current_user ||= p[:current_user] %>
+<% invoice = activity.trackable %>
+<% personal_transaction = invoice.personal_transaction %>
 
 <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: true, icon: "payment-docs", color: "info" } do %>
-  <%= activity.trackable.sponsor.name %> paid a <%= render_money activity.trackable.ledger_item.amount %>
-  invoice on <%= link_to activity.trackable.event.name, activity.trackable.event %>
+  <% if personal_transaction %>
+    <%= invoice.sponsor.name %> repaid <%= render_money invoice.ledger_item.amount %> for the personal charge
+    <i><%= link_to personal_transaction.ledger_item.memo, ledger_item_path(personal_transaction.ledger_item) %></i>
+    on <%= link_to invoice.event.name, invoice.event %>
+  <% else %>
+    <%= invoice.sponsor.name %> paid a <%= render_money invoice.ledger_item.amount %>
+    invoice on <%= link_to invoice.event.name, invoice.event %>
+  <% end %>
 <% end %>
