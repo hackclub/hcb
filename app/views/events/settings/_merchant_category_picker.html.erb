@@ -2,11 +2,11 @@
 
 <% selected = form.object.public_send(attribute) %>
 
-<div id="<%= attribute %>_picker" data-controller="menu text-filter multi-select" data-menu-update-on-resize-value="true" data-menu-content-id-value="<%= attribute %>_menu" data-menu-append-to-value="#<%= attribute %>_picker">
+<div id="<%= attribute %>_picker" data-controller="multi-select" data-multi-select-combobox-outlet="#<%= attribute %>_picker .combobox">
   <%# Submitted even when nothing is picked, so removing every category clears them %>
   <%= hidden_field_tag form.field_name(attribute, multiple: true), "", id: nil %>
 
-  <div class="flex gap-1 flex-wrap" data-multi-select-target="picked">
+  <div class="flex gap-1 flex-wrap mb-2" data-multi-select-target="picked">
     <% selected.each do |key| %>
       <%= render "events/settings/merchant_category_badge", form:, attribute:, disabled:, key:, name: YellowPages::Category.lookup(key:).name || key %>
     <% end %>
@@ -15,37 +15,10 @@
     <%= render "events/settings/merchant_category_badge", form:, attribute:, disabled: %>
   </template>
 
-  <%= text_field_tag nil, nil,
-                     id: form.field_id(attribute),
-                     class: "mt-2 w-100 fit",
-                     role: "combobox",
-                     placeholder: "Search merchant categories...",
-                     autocomplete: "off",
-                     disabled:,
-                     "aria-controls": "##{attribute}_menu > [role=listbox]",
-                     data: {
-                       action: "
-                              keydown.enter->text-filter#selectFirst
-
-                              click->menu#open
-                              focus->menu#open
-
-                              input->text-filter#query
-                            ",
-                       menu_target: "toggle",
-                     } %>
-
-  <div class="menu__content menu__content--2" data-menu-target="content" style="width: 24rem; max-width: calc(100vw - 2rem)">
-    <div role="listbox" aria-multiselectable="true" class="max-h-72 overflow-y-auto">
-      <% YellowPages::Category.categories_by_key.each_value do |category| %>
-        <% picked = selected.include?(category[:key]) %>
-        <%= tag.button category[:name],
-                       type: "button",
-                       role: "option",
-                       class: ["menu__action !pr-7", { "menu__action--active": picked }],
-                       aria: { selected: picked },
-                       data: { name: category[:name], value: category[:key], multi_select_target: "option", action: "multi-select#toggle" } %>
-      <% end %>
-    </div>
-  </div>
+  <%= combobox_tag nil,
+                   choices: YellowPages::Category.categories_by_key.values.map { |category| { value: category[:key], label: category[:name], keywords: [category[:key]] } },
+                   id: form.field_id(attribute),
+                   placeholder: "Add a merchant category…",
+                   disabled:,
+                   data: { action: "combobox:change->multi-select#pick" } %>
 </div>

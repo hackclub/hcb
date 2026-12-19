@@ -13,17 +13,23 @@ RSpec.describe "Card grant merchant category picker", type: :system do
     visit edit_event_path(event, tab: "card_grants")
   end
 
-  it "picks and unpicks categories from the menu, keeping ones it doesn't list" do
+  it "adds categories with the combobox and removes them, keeping ones it doesn't list" do
     visit_settings_as(:manager)
 
     fill_in "Approved merchant categories", with: "fast food"
+    find("#category_lock_picker [role=option]", text: "Fast Food Restaurants").click
+    expect(page).to have_field("Approved merchant categories", with: "")
+
+    fill_in "Approved merchant categories", with: "book_stores"
     find_field("Approved merchant categories").send_keys(:enter)
-    expect(page).to have_css("#category_lock_menu [role=option][aria-selected=true]", text: "Fast Food Restaurants")
-    fill_in "Approved merchant categories", with: "bake"
-    within("#category_lock_menu") { click_on "Bakeries" }
-    fill_in "Approved merchant categories", with: "book st"
-    within("#category_lock_menu") { click_on "Book Stores" }
-    find("#category_lock_picker .badge", text: "Book Stores").find("button[aria-label=Remove]").click
+    fill_in "Approved merchant categories", with: "bakeries"
+    find_field("Approved merchant categories").send_keys(:enter)
+
+    within("#category_lock_picker") do
+      expect(page).to have_css(".badge", text: "Bakeries", count: 1)
+      find(".badge", text: "Bakeries").find("button[aria-label=Remove]").click
+      find(".badge", text: "Book Stores").find("button[aria-label=Remove]").click
+    end
 
     click_on "Update", match: :first
 

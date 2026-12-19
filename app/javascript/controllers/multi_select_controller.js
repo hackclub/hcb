@@ -1,45 +1,25 @@
 import { Controller } from '@hotwired/stimulus'
 
-// Picks several values from a menu. Each picked value is a badge holding a
-// hidden input, and its option in the menu is checked.
-//
-// The menu controller shows a clone of the menu, so options are reached
-// through targets, which include the clone.
+// Picks several values with a combobox. Each picked value is a badge holding
+// a hidden input, and the combobox clears for the next pick.
 export default class extends Controller {
-  static targets = ['picked', 'badge', 'option']
+  static targets = ['picked', 'badge']
+  static outlets = ['combobox']
 
-  // Clicked an option in the menu.
-  toggle({ currentTarget: { dataset } }) {
-    if (this.badgeFor(dataset.value)) this.unpick(dataset.value)
-    else this.pick(dataset.value, dataset.name)
+  pick({ detail: { option } }) {
+    if (!option) return
+    if (!this.badgeFor(option.value)) {
+      const badge = this.badgeTarget.content.firstElementChild.cloneNode(true)
+      badge.dataset.value = option.value
+      badge.querySelector('input').value = option.value
+      badge.querySelector('[data-label]').textContent = option.label
+      this.pickedTarget.append(badge)
+    }
+    this.comboboxOutlet.clear()
   }
 
-  // Clicked a picked value's remove button.
   remove({ currentTarget }) {
-    this.unpick(currentTarget.closest('[data-value]').dataset.value)
-  }
-
-  pick(value, name) {
-    const badge = this.badgeTarget.content.firstElementChild.cloneNode(true)
-    badge.dataset.value = value
-    badge.querySelector('input').value = value
-    badge.querySelector('[data-label]').textContent = name
-    this.pickedTarget.append(badge)
-    this.check(value, true)
-  }
-
-  unpick(value) {
-    this.badgeFor(value)?.remove()
-    this.check(value, false)
-  }
-
-  check(value, picked) {
-    this.optionTargets
-      .filter(option => option.dataset.value === value)
-      .forEach(option => {
-        option.classList.toggle('menu__action--active', picked)
-        option.setAttribute('aria-selected', picked)
-      })
+    currentTarget.closest('[data-value]').remove()
   }
 
   badgeFor(value) {
