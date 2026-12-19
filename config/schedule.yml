@@ -287,3 +287,7 @@ hide_onboarding_messages:
 ledger_assert_requirements_job:
   cron: "0 2 * * *" # run every 1 day
   class: "Ledger::AssertAllRequirementsJob"
+
+charge_dispute_deadline_reminder_job:
+  cron: "0 15 * * *" # run at 15:00 UTC every day
+  class: "ChargeDispute::DeadlineReminderJob"

@@ -1,0 +1,31 @@
+<p>
+  Hi there,
+</p>
+
+<p>
+  <% case @charge_dispute.status.to_sym %>
+  <% when :under_review %>
+    We've countered <%= @charge_dispute.payer_name %>'s dispute of their payment to <%= link_to @event.name, @event %> by submitting evidence to their bank. Their bank can take a couple of months to decide, and we'll let you know when it does.
+  <% when :won %>
+    Good news! <%= @charge_dispute.payer_name %>'s bank ruled in <%= @event.name %>'s favor, so the disputed <%= render_money @charge_dispute.amount_cents %> will be returned to <%= link_to @event.name, @event %>'s balance.
+  <% when :lost %>
+    Unfortunately, <%= @charge_dispute.payer_name %>'s bank ruled in their favor, so the dispute of their payment to <%= link_to @event.name, @event %> was lost. The disputed <%= render_money @charge_dispute.amount_cents %> stays with them, and Stripe's dispute fee is deducted from <%= @event.name %>'s balance.
+  <% when :accepted %>
+    <%= @charge_dispute.payer_name %>'s dispute of their payment to <%= link_to @event.name, @event %> was accepted, so they'll keep the disputed <%= render_money @charge_dispute.amount_cents %>, and Stripe's dispute fee is deducted from <%= @event.name %>'s balance.
+  <% when :expired %>
+    The deadline to respond to <%= @charge_dispute.payer_name %>'s dispute of their payment to <%= link_to @event.name, @event %> passed without a response, so the dispute was lost. The disputed <%= render_money @charge_dispute.amount_cents %> stays with them, and Stripe's dispute fee is deducted from <%= @event.name %>'s balance.
+  <% when :closed %>
+    <%= @charge_dispute.payer_name %>'s bank closed their <%= @charge_dispute.inquiry? ? "inquiry" : "dispute" %> about their payment to <%= link_to @event.name, @event %> without a chargeback, so there's nothing more you need to do.
+  <% end %>
+</p>
+
+<%= render "details", charge_dispute: @charge_dispute %>
+
+<p>
+  If you have any questions, just reply to this email.
+</p>
+
+<p>
+  Yours truly,<br>
+  The HCB Team
+</p>
