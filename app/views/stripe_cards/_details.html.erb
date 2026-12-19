@@ -108,6 +108,13 @@
     <% end %>
 
     <% if allowed_to?(:view_cardholder_address?, stripe_card) %>
+      <% if stripe_card.cardholder.stripe_name.present? %>
+        <div class="fs-mask">
+          <strong>Name</strong>
+          <%= copy_to_clipboard(stripe_card.cardholder.stripe_name, class: "w-fit", tooltip_direction: "e") %>
+        </div>
+      <% end %>
+
       <div class="fs-mask">
         <strong class="inline-flex items-center" style="gap: 4px">
           Address
