@@ -69,7 +69,7 @@ class StripeCard < ApplicationRecord
   # Activities are logged by hand from `freeze!`, `defrost!`, `cancel!` and
   # StripeCardService::Create. Cards are saved on every Stripe sync, so
   # `tracked` callbacks would flood the feed.
-  include PublicActivity::Model
+  include RecordsActivity
 
   validate :within_card_limit, on: :create
   validates :subledger, uniqueness: true, allow_nil: true
@@ -434,15 +434,9 @@ class StripeCard < ApplicationRecord
   end
 
   # `owner` defaults to HCB. It's looked up only when tracking is on, so
-  # callers that never log don't need the system user to exist. This runs
-  # after the card has changed on Stripe and here, so a failure is reported
-  # rather than raised; otherwise the caller would say the change failed.
+  # callers that never log don't need the system user to exist.
   def record_activity(action, owner:)
-    return unless public_activity_enabled?
-
-    Rails.error.handle do
-      create_activity(key: "stripe_card.#{action}", owner: owner || User.system_user, recipient: user, event_id:)
-    end
+    super(action, owner: owner || (User.system_user if public_activity_enabled?))
   end
 
   private
