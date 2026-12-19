@@ -18,7 +18,7 @@ RSpec.describe Api::V4::EventsController do
       create(:organizer_position, user: other_user, event:)
 
       token = create(:api_token, user: current_user)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
 
       get :show, params: { id: event.friendly_id, expand: "users" }, as: :json
 
@@ -33,7 +33,7 @@ RSpec.describe Api::V4::EventsController do
       create(:organizer_position, user: current_user, event:)
 
       token = create(:api_token, user: current_user)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
 
       get :show, params: { id: event.friendly_id, expand: "users" }, as: :json
 
@@ -52,7 +52,7 @@ RSpec.describe Api::V4::EventsController do
       create(:organizer_position, user: other_user, event: sub_event)
 
       token = create(:api_token, user: current_user)
-      request.headers["Authorization"] = "Bearer #{token.token}"
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
 
       get :show, params: { id: sub_event.friendly_id, expand: "users" }, as: :json
 

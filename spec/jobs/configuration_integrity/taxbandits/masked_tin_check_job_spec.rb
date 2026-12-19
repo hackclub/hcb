@@ -52,13 +52,19 @@ RSpec.describe ConfigurationIntegrity::Taxbandits::MaskedTinCheckJob do
     ActionMailer::Base.deliveries
   end
 
+  # What an email says, part by part. Its encoded body also holds the MIME
+  # boundaries, which are random hex and so sometimes contain "6789".
+  def email_text(email)
+    (email.all_parts.reject(&:multipart?).presence || [email]).map { |part| part.body.decoded }.join
+  end
+
   def expect_leak_email
     described_class.perform_now
 
     expect(sent_emails.map(&:subject)).to eq(["[URGENT] TaxBandits leaking full TINs"])
     expect(sent_emails.first.to).to eq(["hcb-engr@hackclub.com"])
-    expect(sent_emails.first.body.encoded).to include("tfm_dummy")
-    expect(sent_emails.first.body.encoded).not_to include("6789")
+    expect(email_text(sent_emails.first)).to include("tfm_dummy")
+    expect(email_text(sent_emails.first)).not_to include("6789")
   end
 
   def expect_all_clear

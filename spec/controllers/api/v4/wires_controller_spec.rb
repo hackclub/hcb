@@ -11,7 +11,7 @@ RSpec.describe Api::V4::WiresController do
   before do
     create(:organizer_position, user:, event:)
     token = create(:api_token, user:)
-    request.headers["Authorization"] = "Bearer #{token.token}"
+    request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
     stub_request(:get, "https://api.column.com/institutions/NOSCCATT")
       .to_return_json(status: 200, body: { country_code: "CA" })
   end

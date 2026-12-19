@@ -6,7 +6,15 @@ import { closeModal, openModal } from '../modal'
 // (PopoverHelper builds the links), with its URL in ?popover= so it survives a
 // reload and closes with Back.
 export default class extends Controller {
-  static targets = ['title', 'externalLink', 'flash', 'body', 'loading']
+  static targets = [
+    'title',
+    'subtitle',
+    'externalLink',
+    'copyLink',
+    'flash',
+    'body',
+    'loading',
+  ]
   // Turbo's id for this page's history entries, so app/javascript/popover_history.js
   // can tell the popover's own entries from other pages'
   static values = { page: String }
@@ -31,6 +39,8 @@ export default class extends Controller {
   populate({ detail: { trigger } }) {
     const {
       popoverTitle: title = '',
+      popoverSubtitle: subtitle = '',
+      popoverSubtitleUrl: subtitleUrl,
       popoverSrc: src,
       popoverFrameId: frameId,
       popoverStateUrl: stateUrl,
@@ -41,9 +51,17 @@ export default class extends Controller {
 
     this.stateUrl = stateUrl
     this.titleTarget.textContent = title
+    this.subtitleTarget.replaceChildren(
+      subtitle && subtitleUrl
+        ? this.subtitleLink(subtitle, subtitleUrl)
+        : subtitle
+    )
     this.externalLinkTarget.href = externalLink ?? '#'
     this.externalLinkTarget.style.display = externalLink ? '' : 'none'
     this.element.classList.toggle('modal--popover--sm', size === 'sm')
+    this.element.classList.toggle('modal--popover--lg', size === 'lg')
+    if (this.hasCopyLinkTarget)
+      this.copyLinkTarget.style.display = stateUrl ? '' : 'none'
     this.flashTarget.replaceChildren()
     this.bodyTarget.replaceChildren()
 
@@ -67,6 +85,22 @@ export default class extends Controller {
     }
   }
 
+  // Admin-only: the page's URL already carries ?popover=, so it reopens this panel
+  copyLink({ currentTarget: button }) {
+    navigator.clipboard.writeText(location.href)
+    button.setAttribute('aria-label', 'Copied!')
+    setTimeout(() => button.setAttribute('aria-label', 'Copy link'), 1000)
+  }
+
+  subtitleLink(text, href) {
+    const link = document.createElement('a')
+    link.href = href
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    link.textContent = text
+    return link
+  }
+
   closed() {
     // Reopened, after a morph refresh, before this ran
     if (this.element.open) return
@@ -82,7 +116,7 @@ export default class extends Controller {
     this.stateUrl = this.pageTitle = null
     this.bodyTarget.replaceChildren()
     this.flashTarget.replaceChildren()
-    this.element.classList.remove('modal--popover--sm')
+    this.element.classList.remove('modal--popover--sm', 'modal--popover--lg')
   }
 
   popstate({ detail: { popover } }) {

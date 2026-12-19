@@ -6,7 +6,7 @@
 
   <%= link_to ledger_item_path(@wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@wire.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@wire.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -138,7 +138,9 @@
       </tbody>
     </table>
 
-    <%= render partial: "receipts/receipt", collection: @wire.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    <div class="grid receipts_list text-left mt2 mb2">
+      <%= render partial: "receipts/receipt", collection: @wire.local_hcb_code.receipts.order(created_at: :asc), as: :receipt, locals: { link_to_file: true } %>
+    </div>
   </div>
 
   <div>
@@ -187,5 +189,7 @@
         <%= button_to "Reject as failed", reject_wire_path(@wire) %>
       <% end %>
     <% end %>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wire %>
   </div>
 </div>
