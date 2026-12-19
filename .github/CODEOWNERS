@@ -15,6 +15,21 @@
 /config/brakeman.ignore @garyhtou
 /config/database.yml @garyhtou
 /config/environment.rb @garyhtou
-/config/environments @garyhtou
-/config/initializers @garyhtou
+/config/environments/production.rb @garyhtou
+/config/initializers/blind_index.rb @garyhtou
+/config/initializers/content_security_policy.rb @garyhtou
+/config/initializers/cookie_rotator.rb @garyhtou
+/config/initializers/cookies_serializer.rb @garyhtou
+/config/initializers/cors.rb @garyhtou
+/config/initializers/doorkeeper.rb @garyhtou
+/config/initializers/doorkeeper_device_authorization_grant.rb @garyhtou
+/config/initializers/filter_parameter_logging.rb @garyhtou
+/config/initializers/lockbox.rb @garyhtou
+/config/initializers/paper_trail.rb @garyhtou
+/config/initializers/secure_headers.rb @garyhtou
+/config/initializers/stripe.rb @garyhtou
+/config/initializers/webauthn.rb @garyhtou
 /config/storage.yml @garyhtou
+
+# Ownership rules - Changes to this file require review from Gary
+/.github/CODEOWNERS @garyhtou
