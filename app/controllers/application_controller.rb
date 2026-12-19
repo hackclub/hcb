@@ -137,7 +137,8 @@ class ApplicationController < ActionController::Base
       end
       per
     else
-      (cookies[per_page_cookie_key] || default).to_i.clamp(1, max)
+      saved = cookies[per_page_cookie_key].to_i
+      (saved.positive? ? saved : default).clamp(1, max)
     end
   end
   helper_method :safe_per

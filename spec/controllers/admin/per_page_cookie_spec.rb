@@ -45,4 +45,13 @@ RSpec.describe AdminController, type: :controller do
 
     expect(controller.instance_variable_get(:@per)).to eq(200)
   end
+
+  it "falls back to the default for a non-numeric or non-positive cookie" do
+    ["abc", "0", "-5"].each do |value|
+      cookies[:per_page_admin_disbursements] = value
+      get :disbursements
+
+      expect(controller.instance_variable_get(:@per)).to eq(20)
+    end
+  end
 end
