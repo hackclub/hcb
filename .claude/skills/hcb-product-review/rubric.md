@@ -101,6 +101,9 @@ Run this on every string the PR adds or changes.
 - **True in every case that renders it.** Read each sentence as each role, org type and record state that can reach it. If a clause is only sometimes true, make it conditional or cut it. Never render a sentence around a blank value, and do not blame the reader for something another party did.
 - **Same fact, same words, everywhere.** A threshold, fee, deadline or limit matches the code and every other screen and email that states it. Money goes through `render_money`.
 - **Say the thing that would change their decision:** a fee they could avoid, a limit they will hit, that an action is permanent or notifies someone. Confirmations state the real consequence.
+- **Input instructions are complete.** Helper text and estimates name every value the person must provide or interpret, including currency, units, date range, fee treatment, and the next step.
+- **Dynamic instructions match their condition.** If the interface waits for an amount and a currency, the helper text names both. If a message changes by status, role, or mode, its words match every branch that can render it.
+- **Fee and policy wording names the actor and consequence.** Make clear who charges or pays, what is guaranteed, and what the person can do next. Do not imply a fee-free alternative unless the current flow actually offers it.
 - **Emails stand on their own.** The subject says what happened and to which organization. The body says who did it, how much, why the reader is getting it and the next step, in a tone that suits the reader. Do not promise an outcome HCB may not deliver.
 - **Plain words.** No internal shorthand, vendor names, model names, raw states or form numbers without a gloss.
 - **Short, and said once.** Cut a sentence that repeats the heading or the line above.
@@ -119,6 +122,7 @@ Run this on every screen, control and email the PR adds or changes.
 - **Nothing twice.** No second banner, row or heading repeating what is already on the page.
 - **Where the eye is.** The action that resolves an empty or error state sits inside it; related controls sit together.
 - **Phone, dark, long.** Button rows wrap, the feature is reachable from the mobile nav, colours come from theme variables with a dark counterpart, and long names, large amounts and hundreds of rows do not break or bury the page.
+- **Repeated emphasis keeps hierarchy.** If every card, row, or status uses the same gradient, badge, size, or danger treatment, check whether the intended priority disappears. Compare the repeated treatment with the nearest sibling.
 
 **Right for each person**
 
@@ -167,6 +171,9 @@ Run this on every screen, control and email the PR adds or changes.
 - **Seasonal or deliberately temporary changes:** holiday gags (e.g., St. Patrick's Day homepage `#5604` → `#5619`), birthday tooltips (`tooltipped_logo?`), dev-mode flavor text, and playful `admin_tool` labels (`ledger/items/show.html.erb:93-103`) unless they leak to non-admins.
 - **Explicitly scoped stop-gaps** where the PR notes the planned follow-up.
 - **Code review territory even when visible:** an exception, an undefined method, a wrong query or total, an API response, a missing authorization check.
+- **Unproven runtime or visual speculation:** do not infer rate limits, failed requests, browser defaults, contrast, wrapping, or layout from implementation shape alone. Ask for screenshots or place the concern under "Could not verify" when the diff cannot settle it.
+- **Marketing strategy disagreement:** a truthful claim is not a product finding merely because it is broad or not the wording you would choose. Raise it when the PR makes a factual promise that the surrounding product cannot support, or ask a focused question when the strategy is genuinely open.
+- **Unchanged behavior:** do not raise a concern about a neighboring string, screen, or code path unless this PR changes how it is reached, rendered, or understood.
 - **Decisions the author explains** in the PR description, and anything behind a feature flag or beta badge. If the reason looks wrong, ask a question.
 - **What a money figure is meant to show.** Ask once as a question if it is unstated; do not raise it as a finding.
 - **Missing data HCB does not have.** Before asking for a prefilled field or a named actor, check the data exists.
@@ -191,4 +198,4 @@ Run this on every screen, control and email the PR adds or changes.
 - **When only the diff is available:**
   1. Scan for known HCB CSS traps: blocklisted `border`/`container`/`bg-black`, hardcoded colors without `[data-dark="true"]` / `dark:`, multi-line rules in `mailer.scss`, and edits to shared stylesheets (`_variables.scss`, `_buttons.scss`, `_cards.scss`, `application.scss`).
   2. Open callers and sibling partials to check whether new wrappers (`turbo-frame`, `div`) break table/flex/truncation CSS (`#3466`), whether `required`/`disabled` affects hidden form modes (`#10796`, `#13031`), and whether `admin_tool` gates admin-only blocks.
-  3. Never invent visual bugs you cannot verify from the diff. If spacing, wrapping, or dark-mode legibility is genuinely uncertain, ask the author for desktop/mobile and light/dark screenshots as a non-blocking check.
+  3. Never invent visual bugs you cannot verify from the diff. Spacing, padding, alignment, wrapping, and dark-mode legibility require rendered proof unless the changed CSS makes the regression unambiguous. When a PR changes one of those, include a **Could not verify** request for desktop/mobile and light/dark screenshots before declaring the screen fine.
