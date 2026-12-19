@@ -802,6 +802,7 @@ Rails.application.routes.draw do
           end
 
           resources :disbursements, path: "transfers", only: [:create]
+          post "transfers/repayments", to: "disbursements#create_repayments"
           resources :repayable_transactions, only: [:index]
           # TODO: shallow route these (breaking change)
           resources :donations, path: "donations", only: [:create] do
