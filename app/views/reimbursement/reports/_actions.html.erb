@@ -84,7 +84,7 @@
         </div>
       <% end %>
 
-      <div style="flex-grow: 1;" class="flex sm:justify-end gap-2" id="action-right">
+      <div style="flex-grow: 1;" class="flex flex-col items-end sm:justify-end gap-2" id="action-right">
         <% if !report.payout_method.present? || user.onboarding? || report.payout_holding&.failed? || report.unsupported_payout_method? || report.payout_method_incomplete? || report.mismatched_currency? %>
           <% if user == current_user %>
             <%= link_to settings_payouts_path, class: "btn bg-warning h-9 min-h-9", data: { modal: "edit_payout" } do %>
@@ -286,6 +286,7 @@
             <% end %>
           </button>
         <% elsif report.submitted? && report.currency != "USD" && report.wise_transfer_may_exceed_balance? && allowed_to?(:request_reimbursement?, report) %>
+          <% show_payout_method = true %>
           <% button_hint = capture do %>
             <span class="bold warning">Warning</span>: this report is quoted to cost <%= render_money report.cached_wise_transfer_quote_amount %> USD, which is beyond your balance.
           <% end %>
@@ -296,11 +297,13 @@
             <% end %>
           </div>
         <% elsif report.may_mark_reimbursement_requested? && allowed_to?(:request_reimbursement?, report) %>
+          <% show_payout_method = true %>
           <%= link_to reimbursement_report_request_reimbursement_path(report), class: "btn bg-info whitespace-nowrap", data: { turbo_confirm: report.reimbursement_confirmation_message, turbo_method: :post } do %>
             <%= inline_icon "payment-transfer" %>
             Reimburse <%= report.amount_to_reimburse.format %>
           <% end %>
         <% elsif report.submitted? && (report.currency == "USD" && !::Shared::AmpleBalance.ample_balance?(report.amount_to_reimburse_cents, report.event) || report.event.financially_frozen?) && allowed_to?(:request_reimbursement?, report) %>
+          <% show_payout_method = true %>
           <div class="tooltipped tooltipped--n" aria-label="This event cannot fulfill this request.">
             <div class="btn bg-info disabled">
               <%= inline_icon "payment-transfer" %>
@@ -308,6 +311,7 @@
             </div>
           </div>
         <% elsif report.submitted? && allowed_to?(:approve?, report) && report.expenses.approved.none? %>
+          <% show_payout_method = true %>
           <%= link_to reimbursement_report_approve_path(report), class: "btn bg-success", data: { turbo_confirm: "This will approve all expenses and submit the report to the HCB team for review.", turbo_method: :post } do %>
             <%= inline_icon "thumbsup" %>
             Approve and reimburse
@@ -436,6 +440,9 @@
               <% end %>
             <% end %>
           <% end %>
+        <% end %>
+        <% if show_payout_method && payout_method && user != current_user %>
+          <p class="muted text-sm m-0 mt-1 text-right">Will be paid by <strong><%= payout_method.title_kind %></strong></p>
         <% end %>
       </div>
     </div>
