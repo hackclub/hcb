@@ -588,7 +588,8 @@ RSpec.describe DisbursementsController do
 
       get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
 
-      expect(Nokogiri::HTML(response.body).css("[data-transaction-selection-transaction]").map { |row| JSON.parse(row["data-transaction-selection-transaction"])["amount"] }).to eq(["40.00"])
+      listed = Nokogiri::HTML(response.body).css("[data-transaction-selection-transaction]").map { |row| JSON.parse(row["data-transaction-selection-transaction"]) }
+      expect(listed.map { |transaction| transaction.values_at("amount", "max") }).to eq([["40.00", "40.00"]])
       expect(response.body).to include("$40.00 left to repay")
 
       snacks = create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks")
@@ -605,6 +606,58 @@ RSpec.describe DisbursementsController do
 
       expect(Disbursement.last(2).map { |d| [d.repaid_ledger_item, d.amount] }).to contain_exactly([expense.ledger_item, 40_00], [snacks.ledger_item, 10_00])
       expect(expense.ledger_item.unrepaid_cents).to eq(0)
+    end
+
+    describe "of part of what's left" do
+      def repay(amounts, amount:)
+        post(:create, params: {
+               disbursement: {
+                 name: "Repaying 2 transactions",
+                 source_event_id: source_event.public_id,
+                 event_id: destination_event.public_id,
+                 amount:,
+                 transfer_type: "repayment",
+                 repaid_ledger_item_ids: amounts.keys.map { |t| t.ledger_item.hashid },
+                 repaid_amounts: amounts.to_h { |t, value| [t.ledger_item.hashid, value] }
+               }
+             })
+      end
+
+      let!(:snacks) { create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks") }
+
+      it "repays each transaction for the amount chosen for it" do
+        expect { repay({ expense => "40.00", snacks => "10.00" }, amount: "50.00") }.to change(Disbursement, :count).by(2)
+
+        expect(Disbursement.last(2).map { |d| [d.repaid_ledger_item, d.amount] }).to contain_exactly([expense.ledger_item, 40_00], [snacks.ledger_item, 10_00])
+        expect(expense.ledger_item.unrepaid_cents).to eq(60_00)
+      end
+
+      it "repays a single transaction for the amount chosen for it" do
+        repay({ expense => "25.00" }, amount: "25.00")
+
+        expect(Disbursement.last.repayment.amount_cents).to eq(25_00)
+      end
+
+      it "rejects more than what's left to repay, keeping the chosen amounts" do
+        expect { repay({ expense => "100.01", snacks => "10.00" }, amount: "110.01") }.not_to change(Disbursement, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:error]).to eq("Repay between $0.01 and the $100.00 left to repay on PIZZA.")
+        expect(Nokogiri::HTML(response.body).at_css("input[name='disbursement[repaid_amounts][#{expense.ledger_item.hashid}]']")["value"]).to eq("100.01")
+      end
+
+      it "rejects nothing to repay" do
+        expect { repay({ expense => "0", snacks => "10.00" }, amount: "10.00") }.not_to change(Disbursement, :count)
+
+        expect(flash[:error]).to include("Repay between $0.01")
+      end
+
+      it "rejects a non-numeric amount" do
+        expect { repay({ expense => "abc", snacks => "10.00" }, amount: "10.00") }.not_to change(Disbursement, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:error]).to include("Repay between $0.01")
+      end
     end
 
     describe "of several transactions" do
@@ -814,7 +867,7 @@ RSpec.describe DisbursementsController do
         expect(page.at_css("#disbursement_transfer_type_repayment")["checked"]).to eq("checked")
         expect(page.at_css("input[name='disbursement[repaid_ledger_item_ids][]']")["value"]).to eq(expense.ledger_item.hashid)
         expect(page.at_css("#disbursement_repayment_amount")["value"]).to eq("100.00")
-        expect(page.at_css("#disbursement_repayment_name")["value"]).to eq("Repaying 1 transaction")
+        expect(page.at_css("#disbursement_repayment_name")["value"]).to eq("Repaying PIZZA")
         expect(page.at_css("[data-transfer-type-target='repaidAmount']").text).to eq("$100.00")
       end
 

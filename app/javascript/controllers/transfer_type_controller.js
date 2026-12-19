@@ -72,29 +72,7 @@ export default class extends Controller {
 
   setRepaid(transactions) {
     this.transactionsValue = transactions
-    this.repaidInputsTarget.replaceChildren(
-      ...transactions.map(transaction => {
-        const input = document.createElement('input')
-        input.type = 'hidden'
-        input.name = 'disbursement[repaid_ledger_item_ids][]'
-        input.value = transaction.id
-        return input
-      })
-    )
-    const selected = transactions.length > 0
-    const cents = transactions.reduce(
-      (sum, transaction) => sum + Math.round(Number(transaction.amount) * 100),
-      0
-    )
-    this.repaymentAmountTarget.value = selected ? (cents / 100).toFixed(2) : ''
-
-    this.pickButtonTarget.hidden = selected
-    this.repaidFilledTarget.hidden = !selected
-    this.repaidAmountTarget.textContent = USDollar.format(cents / 100)
-    // Each expense is repaid by its own transfer, so it takes that category.
-    const count = transactions.length
-    this.repaidSplitTarget.textContent =
-      count > 1 ? `${count} expenses, sent as ${count} transfers` : '1 expense'
+    this.updateRepaidTotals()
     this.repaidListTarget.replaceChildren(
       ...transactions.map(transaction => {
         const row = this.repaidTemplateTarget.content.cloneNode(true)
@@ -109,18 +87,110 @@ export default class extends Controller {
         memo.textContent = transaction.memo
         memo.title = transaction.memo
         row.querySelector('[data-date]').textContent = transaction.date
-        row.querySelector('[data-amount]').textContent = USDollar.format(
-          -transaction.amount
+        const amount = row.querySelector('[data-amount]')
+        amount.value = transaction.amount
+        amount.max = transaction.max
+        amount.dataset.id = transaction.id
+        amount.setAttribute(
+          'aria-label',
+          `Amount to repay on ${transaction.memo}, up to ${USDollar.format(transaction.max)}`
         )
+        row.querySelector('[data-max]').textContent =
+          `of ${USDollar.format(transaction.max)}`
         const remove = row.querySelector('button')
         remove.dataset.id = transaction.id
         remove.setAttribute('aria-label', `Remove ${transaction.memo}`)
         return row
       })
     )
-    if (selected) this.repaidErrorTarget.hidden = true
+    // Every field is as wide as the largest amount left, so the fields and
+    // the "of" after them line up, and none has to grow while typing (an
+    // amount can't go over what's left).
+    const width = Math.max(
+      0,
+      ...transactions.map(transaction => this.amountWidth(transaction.max))
+    )
+    this.repaidListTarget
+      .querySelectorAll('[data-amount]')
+      .forEach(input =>
+        input.style.setProperty('width', `${width}ch`, 'important')
+      )
+    if (transactions.length) this.repaidErrorTarget.hidden = true
 
     this.fillName(transactions)
+  }
+
+  // Everything that follows the amounts: the submitted fields and the total.
+  // Separate from setRepaid, so typing an amount doesn't redraw its own field.
+  updateRepaidTotals() {
+    const transactions = this.transactionsValue
+    this.repaidInputsTarget.replaceChildren(
+      ...transactions.flatMap(transaction => [
+        this.hiddenInput(
+          'disbursement[repaid_ledger_item_ids][]',
+          transaction.id
+        ),
+        this.hiddenInput(
+          `disbursement[repaid_amounts][${transaction.id}]`,
+          transaction.amount
+        ),
+      ])
+    )
+    const selected = transactions.length > 0
+    const cents = transactions.reduce(
+      (sum, transaction) => sum + this.cents(transaction.amount),
+      0
+    )
+    this.repaymentAmountTarget.value = selected ? (cents / 100).toFixed(2) : ''
+
+    this.pickButtonTarget.hidden = selected
+    this.repaidFilledTarget.hidden = !selected
+    this.repaidAmountTarget.textContent = USDollar.format(cents / 100)
+    // Each expense is repaid by its own transfer, so it takes that category.
+    const count = transactions.length
+    this.repaidSplitTarget.textContent =
+      count > 1 ? `${count} expenses, sent as ${count} transfers` : '1 expense'
+  }
+
+  // While typing: kept between nothing and everything left to repay.
+  setRepaidAmount({ target }) {
+    if (this.cents(target.value) < 0) target.value = ''
+    else if (target.max && this.cents(target.value) > this.cents(target.max))
+      target.value = target.max
+    this.updateRepaidAmount(target)
+  }
+
+  // Once done: a blank or zero amount goes back to everything left.
+  settleRepaidAmount({ target }) {
+    const cents = this.cents(target.value)
+    target.value = cents > 0 ? (cents / 100).toFixed(2) : target.max
+    this.updateRepaidAmount(target)
+  }
+
+  updateRepaidAmount(input) {
+    const { id } = input.dataset
+    this.transactionsValue = this.transactionsValue.map(transaction =>
+      transaction.id === id
+        ? { ...transaction, amount: input.value }
+        : transaction
+    )
+    this.updateRepaidTotals()
+    this.fillName(this.transactionsValue)
+    if (this.hasRepaymentPickerOutlet)
+      this.repaymentPickerOutlet.setSelection(this.transactionsValue)
+  }
+
+  // How wide a field showing `value` is: a digit is 1ch (tabular figures) and
+  // the point about a third of that. Set inline as important, since the
+  // form's input styles fix their width.
+  amountWidth(value) {
+    const [whole] = Number(value).toFixed(2).split('.')
+    return Math.min(Math.max(whole.length, 1), 7) + 2.4
+  }
+
+  cents(value) {
+    const cents = Math.round(Number(value) * 100)
+    return Number.isFinite(cents) ? cents : 0
   }
 
   removeRepaid({ currentTarget }) {
@@ -138,6 +208,14 @@ export default class extends Controller {
     ).focus()
   }
 
+  hiddenInput(name, value) {
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = name
+    input.value = value
+    return input
+  }
+
   // Names the transfer after what it repays, unless a name was passed in.
   fillName(transactions) {
     const name = this.repaymentNameTarget.value
@@ -149,9 +227,13 @@ export default class extends Controller {
     this.repaymentNameTarget.value = this.autofilledName
   }
 
-  // Matches the server's count-based default.
+  // Matches the server's default name.
   repaymentName(transactions) {
-    return `Repaying ${transactions.length} transaction${transactions.length === 1 ? '' : 's'}`
+    if (transactions.length === 1) {
+      const name = `Repaying ${transactions[0].memo}`
+      return name.length > 60 ? `${name.slice(0, 57)}...` : name
+    }
+    return `Repaying ${transactions.length} transactions`
   }
 
   comboboxChanged({ target, detail: { option } }) {

@@ -1,9 +1,11 @@
-<%# locals: (disbursement:, event: nil, source_event: nil, repaid_ledger_items: []) %>
+<%# locals: (disbursement:, event: nil, source_event: nil, repaid_ledger_items: [], repaid_cents_by_item: {}) %>
 
 <% disabled = source_event.present? && !allowed_to?(:create_transfer?, source_event) %>
 <% repayable = disbursement.destination_event.nil? || allowed_to?(:repay?, disbursement) %>
 <% unrepaid_cents = Repayment.unrepaid_cents_by_item(repaid_ledger_items) %>
-<% selected_transactions = repaid_ledger_items.map { |item| repaid_transaction_data(item, unrepaid_cents.fetch(item.id)) } %>
+<%# What's being repaid on each: what was chosen for it, or by default everything left to repay. %>
+<% repaid_cents = repaid_ledger_items.to_h { |item| [item.id, repaid_cents_by_item.fetch(item.id, unrepaid_cents[item.id])] } %>
+<% selected_transactions = repaid_ledger_items.map { |item| repaid_transaction_data(item, unrepaid_cents.fetch(item.id), repaid_cents: repaid_cents[item.id]) } %>
 
 <%# `data-turbo="true"` keeps jquery-ujs off this form: its blank-required-field check
     only skips inputs that are themselves disabled, so it would silently abort the
@@ -80,11 +82,12 @@
       <div data-transfer-type-target="repaidInputs">
         <% repaid_ledger_items.each do |item| %>
           <%= hidden_field_tag "disbursement[repaid_ledger_item_ids][]", item.hashid, id: nil %>
+          <%= hidden_field_tag "disbursement[repaid_amounts][#{item.hashid}]", format("%.2f", repaid_cents[item.id] / 100.0), id: nil %>
         <% end %>
       </div>
-      <%# Set from the picked transactions: a repayment covers what's left to repay on each. %>
+      <%# Set from the picked transactions and the amount chosen for each. %>
       <%= form.hidden_field :name, id: "disbursement_repayment_name", value: (disbursement.name if disbursement.transfer_type_repayment?), data: { transfer_type_target: "repaymentName" } %>
-      <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", unrepaid_cents.values.sum / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
+      <%= form.hidden_field :amount, id: "disbursement_repayment_amount", value: (format("%.2f", repaid_cents.values.sum / 100.0) if repaid_ledger_items.any?), data: { transfer_type_target: "repaymentAmount" } %>
 
       <div data-transfer-type-target="repaidCard">
         <%# Nothing picked: the whole card is the way in. %>
@@ -109,7 +112,7 @@
           <div class="flex items-start gap-3 mb-4">
             <div class="flex-1 min-w-0">
               <p class="muted text-sm font-medium m-0">Total</p>
-              <strong class="block text-3xl leading-tight tabular-nums" data-transfer-type-target="repaidAmount"><%= render_money(unrepaid_cents.values.sum) %></strong>
+              <strong class="block text-3xl leading-tight tabular-nums" data-transfer-type-target="repaidAmount"><%= render_money(repaid_cents.values.sum) %></strong>
               <p class="muted text-sm m-0" data-transfer-type-target="repaidSplit"></p>
             </div>
             <button type="button" class="btn btn-small shrink-0" data-modal="repayment_picker">Edit expenses</button>
@@ -120,9 +123,8 @@
               <thead>
                 <tr>
                   <th><%# icon %></th>
-                  <th class="hidden sm:table-cell">Date</th>
-                  <th>Memo</th>
-                  <th class="text-right">Amount</th>
+                  <th>Expense</th>
+                  <th>Amount</th>
                   <th><span class="sr-only">Remove</span></th>
                 </tr>
               </thead>
@@ -139,16 +141,33 @@
           <td class="transaction__icon">
             <div class="tooltipped tooltipped--e" data-icon></div>
           </td>
-          <td class="hidden sm:table-cell nowrap" data-date></td>
+          <%# The date sits under the memo, so the memo gets the room a Date column would take. %>
           <td class="transaction__memo transaction__memo--fluid">
             <div class="flex items-center gap-[1ch] w-full min-w-0">
+              <div class="min-w-0 break-words" data-memo></div>
+            </div>
+            <div class="flex items-center gap-[1ch] mt-0.5 text-sm muted">
+              <span data-date></span>
               <span class="contents" data-status></span>
-              <div class="min-w-0 overflow-hidden text-ellipsis" data-memo></div>
             </div>
           </td>
-          <td class="nowrap text-right" data-amount></td>
-          <td class="w-0 !pl-0">
-            <button type="button" class="pop tooltipped tooltipped--w" data-action="transfer-type#removeRepaid">
+          <%# One field: what's being repaid, out of everything left. Defaults to everything, and can't go over it. %>
+          <td class="nowrap w-0">
+            <%# The row is dimmed when pending; the amount being sent stays full strength. %>
+            <div class="inline-flex items-center gap-2">
+            <label class="input inline-flex items-center gap-0.5 !w-auto !max-w-none !min-h-0 h-9 py-0 px-2 m-0 !bg-white/60 dark:!bg-white/5 !border !border-solid !border-red/20 !shadow-none focus-within:!border-red/50 tabular-nums !text-black dark:!text-white">
+              <span class="font-bold">$</span>
+              <input type="number" step="0.01" min="0.01" required
+                     class="!border-0 !shadow-none !p-0 !min-h-0 !max-w-none !min-w-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-left !font-bold tabular-nums bg-transparent !text-black dark:!text-white"
+                     data-amount
+                     data-controller="truncate-decimal"
+                     data-action="truncate-decimal#truncate paste->truncate-decimal#paste input->transfer-type#setRepaidAmount blur->transfer-type#settleRepaidAmount">
+            </label>
+            <span class="muted text-sm whitespace-nowrap" data-max></span>
+            </div>
+          </td>
+          <td class="w-0 !pl-4">
+            <button type="button" class="pop !bg-transparent text-muted hover:!bg-red/10 hover:!text-red tooltipped tooltipped--w" data-action="transfer-type#removeRepaid">
               <%= inline_icon "delete", size: 20 %>
             </button>
           </td>
