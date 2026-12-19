@@ -1,30 +1,22 @@
 # frozen_string_literal: true
 
 class CanonicalPendingTransactionPolicy < ApplicationPolicy
-  def show?
-    auditor_or_teammember
-  end
+  def show? = staff?(:read) || teammember?
+  def update? = staff?(:write) || teammember?
+  def set_category? = staff?(:write)
 
-  def edit?
-    admin_or_teammember
-  end
+  # Members rename a card charge's memo in place; others get a link to it.
+  alias_rule :rename_memo?, to: :admin_or_member?
 
-  def update?
-    admin_or_teammember
-  end
-
-  def set_category?
-    user&.admin?
+  # Attributes an update may set: whether it's fronted and whether its fee is
+  # waived, for admins. Asked about the pending transaction.
+  def permitted_attributes
+    staff?(:write) ? [:fronted, :fee_waived] : []
   end
 
   private
 
-  def admin_or_teammember
-    user&.admin? || record&.event&.users&.include?(user)
-  end
-
-  def auditor_or_teammember
-    user&.auditor? || record&.event&.users&.include?(user)
-  end
+  # Direct positions only, not roles: an ancestor org's team isn't counted.
+  def teammember? = record&.event&.users&.include?(user)
 
 end

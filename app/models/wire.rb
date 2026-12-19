@@ -26,10 +26,12 @@
 #  recipient_name            :string           not null
 #  return_reason             :text
 #  send_email_notification   :boolean          default(FALSE)
+#  uetr                      :string
 #  created_at                :datetime         not null
 #  updated_at                :datetime         not null
 #  column_id                 :text
 #  event_id                  :bigint           not null
+#  ledger_id                 :bigint           not null
 #  payment_recipient_id      :bigint
 #  user_id                   :bigint           not null
 #
@@ -37,26 +39,35 @@
 #
 #  index_wires_on_column_id             (column_id) UNIQUE
 #  index_wires_on_event_id              (event_id)
+#  index_wires_on_ledger_id             (ledger_id)
 #  index_wires_on_payment_recipient_id  (payment_recipient_id)
 #  index_wires_on_user_id               (user_id)
 #
 # Foreign Keys
 #
 #  fk_rails_...  (event_id => events.id)
+#  fk_rails_...  (ledger_id => ledgers.id)
 #  fk_rails_...  (user_id => users.id)
 #
 class Wire < ApplicationRecord
+  SMALL_WIRE_FEE_AMOUNT_CENTS = 25_00
+
   has_paper_trail
   include HasPaperTrailHelpers
-  include HasLedgerItem
 
   include PgSearch::Model
   pg_search_scope :search_recipient, against: [:recipient_name, :recipient_email]
+  # For viewers who can't see the recipient's email (see
+  # `EventsController#transfers`).
+  pg_search_scope :public_search_recipient, against: [:recipient_name]
   has_encrypted :account_number, :bic_code
   blind_index :account_number, :bic_code
 
+  has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
+  has_many :approval_attempts, as: :transfer, class_name: "Governance::Admin::Transfer::ApprovalAttempt", inverse_of: :transfer
   has_one :reimbursement_payout_holding, class_name: "Reimbursement::PayoutHolding", inverse_of: :wire, required: false
   has_one :payment_attempt, as: :payout, class_name: "Payment::Attempt"
+  has_one :payment, through: :payment_attempt
 
   validates_length_of :payment_for, maximum: 140
 
@@ -77,6 +88,10 @@ class Wire < ApplicationRecord
   end
 
   belongs_to :event
+  # The ledger the money leaves. That's always the event's ledger for now, but
+  # it won't be once transfers can come from other ledgers.
+  belongs_to :ledger
+  before_validation :assign_ledger, if: -> { new_record? || will_save_change_to_event_id? }
   belongs_to :user
 
   has_one :canonical_pending_transaction
@@ -85,7 +100,7 @@ class Wire < ApplicationRecord
 
 
   include PublicActivity::Model
-  tracked owner: proc{ |controller, record| controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
+  tracked owner: proc { |controller, record| record.user || controller&.current_user }, event_id: proc { |controller, record| record.event.id }, only: [:create]
 
   after_create do
     create_canonical_pending_transaction!(
@@ -114,7 +129,7 @@ class Wire < ApplicationRecord
     state :failed
 
     event :mark_approved do
-      after_commit do
+      after do
         WireMailer.with(wire: self).notify_recipient.deliver_later if self.send_email_notification
         payment_attempt.mark_sent! if payment_attempt.present?
       end
@@ -124,7 +139,7 @@ class Wire < ApplicationRecord
     event :mark_rejected do
       after do
         canonical_pending_transaction.decline!
-        payment_attempt&.mark_rejected!
+        payment_attempt.mark_rejected! if payment_attempt&.may_mark_rejected?
         create_activity(key: "wire.rejected")
       end
       transitions from: [:pending, :approved], to: :rejected
@@ -187,10 +202,30 @@ class Wire < ApplicationRecord
     "#{Money.from_cents(amount_cents, currency).format} to #{recipient_name} (#{recipient_email}) from #{event.name}"
   end
 
+  # Keep in sync with Wire.usd_amount_cents_by_id, which computes this for many wires at once.
   def usd_amount_cents
     return -1 * local_hcb_code.amount_cents unless local_hcb_code.nil? || local_hcb_code.no_transactions?
 
     MoneyService.convert_to_usd(amount_cents, currency)
+  end
+
+  # Batch version of #usd_amount_cents (keep in sync). Returns { wire_id => cents }.
+  def self.usd_amount_cents_by_id(wires)
+    codes = wires.map(&:hcb_code)
+    ct_sums = CanonicalTransaction.where(hcb_code: codes).group(:hcb_code).sum(:amount_cents)
+    pt_sums = CanonicalPendingTransaction.where(hcb_code: codes).group(:hcb_code).sum(:amount_cents)
+
+    wires.to_h do |wire|
+      cents = if ct_sums.key?(wire.hcb_code)
+                -ct_sums[wire.hcb_code]
+              elsif pt_sums.key?(wire.hcb_code)
+                -pt_sums[wire.hcb_code]
+              else
+                MoneyService.convert_to_usd(wire.amount_cents, wire.currency)
+              end
+
+      [wire.id, cents]
+    end
   end
 
   def send_wire!
@@ -203,9 +238,11 @@ class Wire < ApplicationRecord
       routing_number_type: "bic",
       routing_number: bic_code,
       account_number:,
+      account_type: recipient_information["account_type"],
       wire: {
         beneficiary_name: recipient_name,
         beneficiary_email: recipient_email,
+        beneficiary_phone:,
         beneficiary_address: {
           line_1: address_line1,
           line_2: address_line2,
@@ -217,8 +254,7 @@ class Wire < ApplicationRecord
         beneficiary_legal_id: recipient_information["legal_id"],
         beneficiary_type: recipient_information["legal_type"],
         local_bank_code: recipient_information["local_bank_code"],
-        local_account_number: recipient_information["local_account_number"],
-        account_type: recipient_information["account_type"]
+        local_account_number: recipient_information["local_account_number"]
       }.compact_blank
     }.compact_blank)
 
@@ -237,14 +273,49 @@ class Wire < ApplicationRecord
     }.compact_blank)
 
     self.column_id = column_wire_transfer["id"]
+    self.uetr = column_wire_transfer["uetr"]
     mark_approved
     save!
+  end
+
+  # Long enough for a slow wire or a return to settle; organizers can copy a fresh link after that.
+  TRACKING_LINK_EXPIRY = 90.days
+
+  # Lets the recipient follow the wire without an HCB account.
+  def tracking_url
+    Rails.application.routes.url_helpers.track_wire_url(self, s: signed_id(purpose: :tracking, expires_in: TRACKING_LINK_EXPIRY))
+  end
+
+  def can_cancel?
+    pending?
+  end
+
+  def cancel!(_canceled_by = nil)
+    mark_rejected!
   end
 
   def column_wire_details
     return nil unless column_id.present?
 
     @column_wire_details ||= ColumnService.international_wire(column_id)
+  end
+
+  private
+
+  def assign_ledger
+    self.ledger = event&.ledger
+  end
+
+  # Column wants a leading `+` with dashes after the country code, e.g.
+  # `+55-21-99999-9999`
+  def beneficiary_phone
+    phone = recipient_information["phone"]
+    return nil if phone.blank?
+
+    parsed = Phonelib.parse(phone, recipient_country)
+    return phone unless parsed.valid?
+
+    parsed.international.tr(" ", "-")
   end
 
 end

@@ -5,25 +5,18 @@ class CanonicalPendingTransactionsController < ApplicationController
 
   def show
     @canonical_pending_transaction = CanonicalPendingTransaction.find(params[:id])
-    authorize @canonical_pending_transaction
+    authorize! @canonical_pending_transaction
+
+    @event = @canonical_pending_transaction.event
 
     # Comments
     @hcb_code = HcbCode.find_or_create_by(hcb_code: @canonical_pending_transaction.hcb_code)
   end
 
-  def edit
-    @canonical_pending_transaction = CanonicalPendingTransaction.find(params[:id])
-
-    authorize @canonical_pending_transaction
-
-    @event = @canonical_pending_transaction.event
-    @suggested_memos = ::HcbCodeService::SuggestedMemos.new(hcb_code: @canonical_pending_transaction.local_hcb_code, event: @event).run.first(4)
-  end
-
   def update
     @canonical_pending_transaction = CanonicalPendingTransaction.find(params[:id])
 
-    authorize @canonical_pending_transaction
+    authorize! @canonical_pending_transaction
 
     @canonical_pending_transaction.update!(canonical_pending_transaction_params)
 
@@ -37,13 +30,11 @@ class CanonicalPendingTransactionsController < ApplicationController
   def set_category
     @canonical_pending_transaction = CanonicalPendingTransaction.find(params[:id])
 
-    authorize @canonical_pending_transaction
+    authorize! @canonical_pending_transaction
 
     slug = params.dig(:canonical_pending_transaction, :category_slug)
 
-    TransactionCategoryService
-      .new(model: @canonical_pending_transaction)
-      .set!(slug:, assignment_strategy: "manual")
+    Repayment::Chain.set_category!(@canonical_pending_transaction, slug:)
 
     message = "Transaction category was successfully updated."
 
@@ -64,11 +55,7 @@ class CanonicalPendingTransactionsController < ApplicationController
   private
 
   def canonical_pending_transaction_params
-    if admin_signed_in?
-      params.require(:canonical_pending_transaction).permit(:custom_memo, :fronted, :fee_waived)
-    else
-      params.require(:canonical_pending_transaction).permit(:custom_memo)
-    end
+    params.fetch(:canonical_pending_transaction, {}).permit(policy_for(record: @canonical_pending_transaction).permitted_attributes)
   end
 
 end

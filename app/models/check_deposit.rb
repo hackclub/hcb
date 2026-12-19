@@ -34,7 +34,6 @@ class CheckDeposit < ApplicationRecord
   include Hashid::Rails
   hashid_config salt: ""
 
-  include HasLedgerItem
   include PublicIdentifiable
   set_public_id_prefix :cdp
 
@@ -49,6 +48,7 @@ class CheckDeposit < ApplicationRecord
 
   monetize :amount_cents
 
+  has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
   belongs_to :created_by, class_name: "User"
   has_one :canonical_pending_transaction
@@ -124,7 +124,7 @@ class CheckDeposit < ApplicationRecord
   def state
     return :error if rejected? || returned?
     return :muted if column_id.nil? && increase_id.nil?
-    return :success if local_hcb_code.ct.present?
+    return :success if ledger_item ? ledger_item.ct_count.to_i > 0 : local_hcb_code.ct.present?
 
     if pending? || manual_submission_required?
       :info
@@ -142,7 +142,7 @@ class CheckDeposit < ApplicationRecord
       "Rejected"
     elsif returned?
       "Returned"
-    elsif deposited? || local_hcb_code.ct.present?
+    elsif deposited? || (ledger_item ? ledger_item.ct_count.to_i > 0 : local_hcb_code.ct.present?)
       "Deposited"
     elsif submitted?
       "Submitted"

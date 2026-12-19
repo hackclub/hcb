@@ -12,6 +12,7 @@
 # Indexes
 #
 #  index_hcb_codes_tags_on_hcb_code_id_and_tag_id  (hcb_code_id,tag_id) UNIQUE
+#  index_hcb_codes_tags_on_updated_at              (updated_at)
 #
 class HcbCodeTag < ApplicationRecord
   self.table_name = "hcb_codes_tags"
@@ -23,10 +24,5 @@ class HcbCodeTag < ApplicationRecord
   belongs_to :hcb_code
   belongs_to :tag
   has_one :event, through: :tag
-
-  after_create_commit {
-    HcbCode::Tag::Suggestion.suggested.find_by(hcb_code_id:, tag_id:)&.mark_accepted!
-    HcbCode::Tag::Suggestion.where(hcb_code_id:).suggested.each(&:mark_rejected!)
-  }
 
 end

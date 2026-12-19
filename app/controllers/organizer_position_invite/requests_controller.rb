@@ -6,7 +6,7 @@ class OrganizerPositionInvite
 
     def create
       link = OrganizerPositionInvite::Link.find_by_hashid!(params[:link_id])
-      authorize @request = OrganizerPositionInvite::Request.build(requester: current_user, link:)
+      authorize! @request = OrganizerPositionInvite::Request.build(requester: current_user, link:)
 
       @request.save!
 
@@ -15,7 +15,7 @@ class OrganizerPositionInvite
     end
 
     def approve
-      authorize @request
+      authorize! @request
 
       link = @request.link
       role = params[:role] || :reader
@@ -42,7 +42,7 @@ class OrganizerPositionInvite
     end
 
     def deny
-      authorize @request
+      authorize! @request
 
       @request.deny!
       redirect_back_or_to event_team_path(@request.link.event)
@@ -51,7 +51,7 @@ class OrganizerPositionInvite
     private
 
     def set_request
-      @request = OrganizerPositionInvite::Request.find_by_hashid(params[:id])
+      @request = OrganizerPositionInvite::Request.find_by_hashid!(params[:id])
     end
 
   end

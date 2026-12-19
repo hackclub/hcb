@@ -48,7 +48,7 @@ There are two ways to register an app. The examples below use the local dev host
 
 1. Go to [localhost:3000/api/v4/oauth/applications](http://localhost:3000/api/v4/oauth/applications) and press "New Application".
 2. Set the name to anything, the redirect URI to `http://localhost:3000/`, and scopes to `read write`. Leave "Confidential" checked (see [oauth.net/2/client-types](https://oauth.net/2/client-types) for context).
-3. Press "Submit", save the `client_id` and `client_secret` shown, then press "Authorize".
+3. Press "Submit", save the `client_id` and `client_secret` shown, then press "Authorize". The secret is only shown this once.
 
 **Option B — Rails console**
 
@@ -57,11 +57,21 @@ app = Doorkeeper::Application.create(
   name: "tester",
   redirect_uri: "http://localhost:3000/",
   scopes: ["read", "write"],
-  confidential: false
+  confidential: false,
+  owner: User.find_by(email: "you@example.com") # point of contact, required
 )
 ```
 
-Save the `uid` and `secret` from the output.
+Save `app.uid` and `app.plaintext_secret`. Don't use `app.secret`: it holds the SHA256 digest, which `/oauth/token` rejects. `plaintext_secret` is only set on the object you just created; it's `nil` once the app is reloaded.
+
+> Application secrets, access tokens, refresh tokens and authorization codes are all stored as SHA256 digests, so none of them can be read back from the database. If a secret is lost, generate a new one (the old one stops working immediately):
+>
+> ```ruby
+> app = Doorkeeper::Application.find_by(uid: "<UID>")
+> app.renew_secret
+> app.save!
+> app.plaintext_secret
+> ```
 
 ### Getting an Access Token (Authorization Code flow)
 
@@ -356,6 +366,7 @@ Check each endpoint's documentation for its supported expansions. Common ones in
 | `organization`      | transactions, cards, card grants         |
 | `user`              | cards, card grants                       |
 | `balance_cents`     | organizations                            |
+| `plan`              | organizations                            |
 | `account_number`    | organizations (requires permission)      |
 | `users`             | organizations                            |
 | `total_spent_cents` | cards                                    |
@@ -466,6 +477,17 @@ To gain admin permissions via the API, the token must explicitly carry an admin 
 
 `admin:write` does **not** imply `admin:read` — both scopes must be granted independently if both are needed. 
 
+### Limited Admin Scopes
+
+An app that only needs admin powers over a single resource can request a limited scope instead of the blanket one:
+
+| Scope                  | Description                                                                                 |
+|------------------------|---------------------------------------------------------------------------------------------|
+| `admin:comments:read`  | Auditor-level access within the comment endpoints (e.g. reading admin-only comments), and nothing else. |
+| `admin:comments:write` | Admin-level access within the comment endpoints (e.g. posting admin-only comments), and nothing else. |
+
+These behave exactly like `admin:read` / `admin:write`, but only within the comment endpoints — they grant nothing elsewhere in the API. As with the blanket scopes, `admin:comments:write` does not imply `admin:comments:read`, so posting an admin-only comment needs both. They are checked independently of the `restricted` scope, so a restricted token still needs `comments:read` / `comments:write` for the endpoint itself. The blanket `admin:read` / `admin:write` scopes continue to work on those endpoints too.
+
 ### Implementation Notes
 
 - Always check for the admin scope explicitly. Do not fall back to checking if the authenticated user is an admin.
@@ -536,5 +558,5 @@ Before opening a PR that adds or modifies a V4 API endpoint, verify:
 - [ ] Every partial declares strict locals (`# locals: (<resource>:)`)
 - [ ] Error responses use the standard shape
 - [ ] Money is in `_cents` as integers
-- [ ] Endpoint is authorized via Pundit policy
+- [ ] Endpoint is authorized via a policy (`authorize!`)
 - [ ] Admin-only behavior requires an explicit `admin:read` or `admin:write` scope (never inferred from user role)

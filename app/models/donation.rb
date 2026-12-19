@@ -11,7 +11,6 @@
 #  anonymous                            :boolean          default(FALSE), not null
 #  email                                :text
 #  fee_covered                          :boolean          default(FALSE), not null
-#  hcb_code                             :text
 #  in_person                            :boolean          default(FALSE)
 #  in_transit_at                        :datetime
 #  ip_address                           :inet
@@ -45,10 +44,13 @@
 #
 # Indexes
 #
-#  index_donations_on_event_id               (event_id)
-#  index_donations_on_fee_reimbursement_id   (fee_reimbursement_id)
-#  index_donations_on_payout_id              (payout_id)
-#  index_donations_on_recurring_donation_id  (recurring_donation_id)
+#  index_donations_on_event_id                  (event_id)
+#  index_donations_on_fee_reimbursement_id      (fee_reimbursement_id)
+#  index_donations_on_payout_id                 (payout_id)
+#  index_donations_on_recurring_donation_id     (recurring_donation_id)
+#  index_donations_on_stripe_payment_intent_id  (stripe_payment_intent_id)
+#  index_donations_on_updated_at                (updated_at)
+#  index_donations_on_url_hash                  (url_hash)
 #
 # Foreign Keys
 #
@@ -66,9 +68,11 @@ class Donation < ApplicationRecord
   set_public_id_prefix :don
 
   include AASM
+  include VisibleStatable
+  set_visible_state_mapping(in_transit: :deposited)
+
   include Freezable
   include UsersHelper
-  include HasLedgerItem
 
   include HasStripeDashboardUrl
   has_stripe_dashboard_url "payments", :stripe_payment_intent_id
@@ -78,7 +82,10 @@ class Donation < ApplicationRecord
 
   include PgSearch::Model
   pg_search_scope :search_name, against: [:name, :email], using: { tsearch: { prefix: true, dictionary: "english" } }, ranked_by: "donations.created_at"
+  # For viewers who can't see the donor's email (see `EventsController#donation_overview`).
+  pg_search_scope :public_search_name, against: [:name], using: { tsearch: { prefix: true, dictionary: "english" } }, ranked_by: "donations.created_at"
 
+  has_one :ledger_item, class_name: "Ledger::Item", as: :linked_object
   belongs_to :event
   belongs_to :fee_reimbursement, optional: true
   belongs_to :payout, class_name: "DonationPayout", optional: true
@@ -92,8 +99,11 @@ class Donation < ApplicationRecord
 
   after_commit :send_notification
 
+  after_update_commit :refresh_ledger_item, if: -> { saved_change_to_name? || saved_change_to_anonymous? }
+
   validates :name, :email, presence: true, unless: -> { recurring? || in_person? } # recurring donations have a name/email in their `RecurringDonation` object
-  validates_email_format_of :email, on: :create, unless: -> { recurring? || in_person? } # recurring donations have an email in their `RecurringDonation` object
+  validates :email, stripe_email: true, on: :create, unless: -> { recurring? || in_person? } # recurring donations have an email in their `RecurringDonation` object
+  validates :email, stripe_email: true, on: :update, if: :will_save_change_to_email? # e.g. an admin correcting a donor's typo
   validates :email, nondisposable: true, on: :create, unless: :subsequent_recurring_donation? # We have some historical recurring donations with disposable emails.
   validates_presence_of :amount
   validates :amount, numericality: { greater_than_or_equal_to: 100, less_than_or_equal_to: 999_999_99 }
@@ -104,8 +114,8 @@ class Donation < ApplicationRecord
   scope :missing_payout, -> { where(payout_id: nil) }
   scope :missing_fee_reimbursement, -> { where(fee_reimbursement_id: nil) }
   scope :not_pending, -> { where.not(aasm_state: "pending") }
-  scope :incoming_deposits, -> { where("aasm_state in (?)", ["in_transit"]) }
   scope :succeeded_and_not_refunded, -> { where(aasm_state: ["in_transit", "deposited"] ) }
+  scope :tax_deductible, -> { where(tax_deductible: true) }
 
   aasm timestamps: true do
     state :pending, initial: true
@@ -127,15 +137,17 @@ class Donation < ApplicationRecord
 
     event :mark_refunded do
       transitions from: [:in_transit, :deposited], to: :refunded
+      # `refunded_by` and `amount_cents` are nil when the refund came from
+      # Stripe's `charge.refunded` webhook (e.g. a refund made in the Stripe
+      # dashboard) rather than DonationService::Refund.
+      after do |refunded_by = nil, amount_cents = nil|
+        create_activity(key: "donation.refunded", owner: refunded_by, parameters: { amount_cents: }.compact)
+      end
     end
 
     event :mark_failed do
       transitions from: [:pending, :in_transit], to: :failed
     end
-  end
-
-  def pending_expired?
-    local_hcb_code.has_pending_expired?
   end
 
   def set_fields_from_stripe_payment_intent(payment_intent)
@@ -166,9 +178,7 @@ class Donation < ApplicationRecord
   end
 
   def state
-    return :success if deposited?
-    return :success if in_transit? && event.can_front_balance?
-    return :info if in_transit?
+    return :success if deposited? || in_transit?
     return :warning if refunded?
     return :error if failed?
 
@@ -176,9 +186,7 @@ class Donation < ApplicationRecord
   end
 
   def state_text
-    return "Deposited" if deposited?
-    return "Deposited" if in_transit? && event.can_front_balance?
-    return "In Transit" if in_transit?
+    return "Deposited" if deposited? || in_transit?
     return "Refunded" if refunded?
     return "Failed" if failed?
 
@@ -186,25 +194,11 @@ class Donation < ApplicationRecord
   end
 
   def state_icon
-    return "checkmark" if deposited? || (in_transit? && event.can_front_balance?)
-
-    "clock" if in_transit?
-  end
-
-  def unpaid?
-    pending?
+    return "checkmark" if deposited? || in_transit?
   end
 
   def includes_message?
     self.message.present?
-  end
-
-  def filter_data
-    {
-      in_transit: in_transit?,
-      deposited: deposited?,
-      exists: true
-    }
   end
 
   def send_receipt!
@@ -286,13 +280,10 @@ class Donation < ApplicationRecord
     canonical_pending_transactions.first
   end
 
-  def canonical_transactions
-    @canonical_transactions ||= CanonicalTransaction.where(hcb_code:)
-  end
-
   def canonical_pending_transactions
     @canonical_pending_transactions ||= begin
-      return [] unless raw_pending_donation_transaction.present?
+      # A relation (not `[]`) so callers can `find_each` over it, e.g. when refunding.
+      return ::CanonicalPendingTransaction.none unless raw_pending_donation_transaction.present?
 
       ::CanonicalPendingTransaction.where(raw_pending_donation_transaction_id: raw_pending_donation_transaction.id)
     end
@@ -302,20 +293,8 @@ class Donation < ApplicationRecord
     @remote_donation ||= ::StripeService::PaymentIntent.retrieve(id: stripe_payment_intent_id, expand: ["charges.data.balance_transaction", "latest_charge.balance_transaction"])
   end
 
-  def remote_refunded?
-    remote_donation[:charges][:data][0][:refunded]
-  end
-
-  def amount_settled
-    canonical_transactions.sum(:amount_cents)
-  end
-
-  def fee_reimbursed?
-    fee_reimbursement.canonical_transaction.present?
-  end
-
   def recurring?
-    recurring_donation.present?
+    recurring_donation_id.present?
   end
 
   def initial_recurring_donation?
@@ -332,6 +311,34 @@ class Donation < ApplicationRecord
 
   def email
     recurring_donation&.email || super
+  end
+
+  def update_donor_details(attrs)
+    attrs = attrs.to_h.symbolize_keys.slice(:name, :anonymous, :email)
+    attrs.delete(:email) if attrs[:email].blank? && email.blank?
+
+    saved = transaction do
+      if recurring_donation
+        unless recurring_donation.update(attrs)
+          errors.merge!(recurring_donation.errors)
+          raise ActiveRecord::Rollback
+        end
+
+        attrs = attrs.except(:email)
+      end
+
+      update(attrs) || raise(ActiveRecord::Rollback)
+    end
+
+    return false unless saved
+
+    recurring_donation&.sync_stripe_customer!
+
+    true
+  end
+
+  def receipt_resendable?
+    email.present? && (in_transit? || deposited?)
   end
 
   def referrer_domain
@@ -356,6 +363,14 @@ class Donation < ApplicationRecord
 
   def raw_pending_donation_transactions
     @raw_pending_donation_transactions ||= ::RawPendingDonationTransaction.where(donation_transaction_id: id)
+  end
+
+  def refresh_ledger_item
+    return if ledger_item.nil?
+
+    # The item may hold a stale copy of this donation; make refresh! reread it.
+    ledger_item.association(:linked_object).reset
+    ledger_item.refresh!
   end
 
   def send_notification

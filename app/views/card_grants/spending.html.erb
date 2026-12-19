@@ -8,9 +8,9 @@
     </div>
   </div>
 
-  <%= render partial: "card_grants/details", locals: { card_grant: @card_grant } if organizer_signed_in? %>
+  <%= render partial: "card_grants/details", locals: { card_grant: @card_grant } if allowed_to?(:view_grant_details?, @card_grant) %>
 
   <hr>
 
-  <%= render partial: "card_grants/transactions", locals: { hcb_codes: @hcb_codes, is_public: true } %>
+  <%= render partial: "card_grants/transactions", locals: { is_public: true, ledger: @ledger, items: @items } %>
 <% end %>

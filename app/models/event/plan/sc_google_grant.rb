@@ -14,7 +14,8 @@
 #
 # Indexes
 #
-#  index_event_plans_on_event_id  (event_id)
+#  index_event_plans_on_event_id    (event_id)
+#  index_event_plans_on_updated_at  (updated_at)
 #
 # Foreign Keys
 #
@@ -22,7 +23,7 @@
 #
 class Event
   class Plan
-    class ScGoogleGrant < Standard
+    class ScGoogleGrant < SpendOnly
       def label
         "South Carolina Google Grant"
       end

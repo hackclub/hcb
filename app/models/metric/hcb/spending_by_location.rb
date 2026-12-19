@@ -11,12 +11,12 @@
 #  failed_at     :datetime
 #  metric        :jsonb
 #  processing_at :datetime
-#  subject_type  :string
 #  type          :string           not null
 #  year          :integer
 #  created_at    :datetime         not null
 #  updated_at    :datetime         not null
 #  subject_id    :bigint
+#  subject_type  :string
 #
 # Indexes
 #
@@ -27,6 +27,10 @@ class Metric
   module Hcb
     class SpendingByLocation < Metric
       include AppWide
+
+      # Every location is geocoded one Mapbox request at a time, and a year has
+      # thousands of them. Wrapped only needs the top few, so stop there.
+      LIMIT = 10
 
       def calculate
         RawStripeTransaction.select(
@@ -70,7 +74,8 @@ class Metric
           END"
                             )
                             .order(Arel.sql("SUM(amount_cents) * -1 DESC"))
-                            .each_with_object({}) { |item, hash| hash[self.geocode(item[:location])] = item[:amount_spent] }
+                            .limit(LIMIT)
+                            .then { |rows| sum_by_geocoded_location(rows) }
 
       end
 

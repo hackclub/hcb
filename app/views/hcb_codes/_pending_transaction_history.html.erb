@@ -1,14 +1,16 @@
-<% if @hcb_code.canonical_pending_transactions.exists? %>
-  <h2>Pending transaction history</h2>
+<%# locals: () %>
 
+<h2 class="mt-0">Pending transaction history</h2>
+
+<% if @hcb_code.canonical_pending_transactions.exists? %>
   <article class="table-container">
     <table>
       <thead>
         <tr>
           <th>DATE</th>
           <th>MEMO</th>
-          <th style="text-align: right;">AMOUNT</th>
-          <th></th>
+          <th class="text-right">AMOUNT</th>
+          <th><%# view button %></th>
         </tr>
       </thead>
       <tbody>
@@ -16,15 +18,17 @@
           <tr>
             <td><%= format_date ct.date %></td>
             <td><%= ct.smart_memo %></td>
-            <td style="text-align: right;"><%= number_to_currency(ct.amount) %></td>
-            <td class="right tooltipped tooltipped--w" aria-label="<%= organizer_signed_in? ? "Rename pending transaction" : "Sign in to rename transaction" %>">
-              <%= pop_icon_to "edit",
-                  edit_canonical_pending_transaction_path(ct),
-                  disabled: !organizer_signed_in? %>
+            <td class="text-right"><%= number_to_currency(ct.amount) %></td>
+            <td>
+              <%= pop_icon_to "view",
+                  canonical_pending_transaction_path(ct),
+                  class: "right tooltipped tooltipped--w", "aria-label": "View pending transaction" %>
             </td>
           </tr>
         <% end %>
       </tbody>
     </table>
   </article>
+<% else %>
+  <%= blankslate "No pending transactions yet" %>
 <% end %>
