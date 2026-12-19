@@ -286,6 +286,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "EmployeePolicy#return_to_admin_list?"                   => [->(_event) { admin_signed_in? }, ->(event, user) { EmployeePolicy.new(Employee.new(event:), user:).apply(:return_to_admin_list?) }],
     "LegalEntityPolicy#manage_anyones_payout_methods?"       => [->(_event) { current_user&.admin? || false }, ->(_event, user) { LegalEntityPolicy.new(LegalEntity, user:).apply(:manage_anyones_payout_methods?) }],
     "Event::ApplicationPolicy#open_steps_in_any_state?"      => [->(_event) { current_user&.auditor? || false }, ->(_event, user) { Event::ApplicationPolicy.new(Event::Application.new, user:).apply(:open_steps_in_any_state?) }],
+    "LegalEntityPolicy#relink_managed_legal_entities?"       => [->(_event) { admin_signed_in? }, ->(_event, user) { LegalEntityPolicy.new(LegalEntity, user:).apply(:relink_managed_legal_entities?) }],
     "Tax::FormPolicy#import_from_tax1099?"                   => [->(_event) { admin_signed_in? }, ->(_event, user) { Tax::FormPolicy.new(Tax::Form, user:).apply(:import_from_tax1099?) }],
     "CanonicalPendingTransactionPolicy#permitted_attributes" => [
       # CanonicalPendingTransactionsController#canonical_pending_transaction_params before it asked the policy.

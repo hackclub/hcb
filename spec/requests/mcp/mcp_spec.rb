@@ -11,7 +11,7 @@ RSpec.describe "MCP server", type: :request do
 
   def mcp(method, params = {}, token: self.token)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
-    headers["Authorization"] = "Bearer #{token.token}" if token
+    headers["Authorization"] = "Bearer #{token.plaintext_token}" if token
     post("/mcp", params: { jsonrpc: "2.0", id: 1, method:, params: }.to_json, headers:)
     response.parsed_body
   end
@@ -87,7 +87,7 @@ RSpec.describe "MCP server", type: :request do
   end
 
   it "isn't usable on the v4 API" do
-    get "/api/v4/user", headers: { "Authorization" => "Bearer #{token.token}" }
+    get "/api/v4/user", headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
 
     expect(response).to have_http_status(:unauthorized)
   end

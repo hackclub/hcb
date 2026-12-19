@@ -1799,7 +1799,8 @@ class AdminController < Admin::BaseController
     list.query = Rack::Utils.build_query(Rack::Utils.parse_query(list.query).except("popover")).presence
     event = canonical_transaction.event
     flash[:success] = event ? "Mapped transaction ##{canonical_transaction.id} to #{event.name}." : "Unmapped transaction ##{canonical_transaction.id}."
-    flash[:success_link] = process_path
+    # Once mapped, lead to the transaction on the organization's dashboard.
+    flash[:success_link] = event ? hcb_code_path(canonical_transaction.local_hcb_code) : process_path
     redirect_to list.to_s
   end
 
