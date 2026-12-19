@@ -588,7 +588,7 @@ RSpec.describe DisbursementsController do
 
       get(:repayable_transactions, params: { destination_event_id: destination_event.public_id })
 
-      expect(response.body).to include(%(data-transaction-selection-amount-param="40.00"))
+      expect(Nokogiri::HTML(response.body).css("[data-transaction-selection-transaction]").map { |row| JSON.parse(row["data-transaction-selection-transaction"])["amount"] }).to eq(["40.00"])
       expect(response.body).to include("$40.00 left to repay")
 
       snacks = create(:canonical_transaction, event: destination_event, amount_cents: -10_00, memo: "Snacks")
@@ -691,6 +691,10 @@ RSpec.describe DisbursementsController do
       Nokogiri::HTML(response.body).css("[data-transaction-selection-id-param]").map { |row| row["data-transaction-selection-id-param"] }
     end
 
+    def listed_amounts
+      Nokogiri::HTML(response.body).css("[data-transaction-selection-transaction]").map { |row| JSON.parse(row["data-transaction-selection-transaction"])["amount"] }
+    end
+
     it "lists the destination's unrepaid expenses" do
       create(:canonical_transaction, event: destination_event, amount_cents: 50_00) # income
       create(:canonical_transaction, event: create(:event), amount_cents: -50_00) # another org
@@ -700,7 +704,7 @@ RSpec.describe DisbursementsController do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(%(<turbo-frame id="repayable_transactions">))
       expect(listed_hashids).to eq([expense.ledger_item.hashid])
-      expect(response.body).to include(%(data-transaction-selection-amount-param="100.00"))
+      expect(listed_amounts).to eq(["100.00"])
     end
 
     it "leaves out transactions that have already been repaid" do

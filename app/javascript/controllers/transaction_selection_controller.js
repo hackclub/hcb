@@ -21,20 +21,27 @@ export default class extends Controller {
   }
 
   // Reads the dataset rather than Stimulus params, which JSON-parse values and
-  // would mangle a hashid like "12e345" or a memo like "1.50".
+  // would mangle a hashid like "12e345". The row's whole pick (see
+  // DisbursementsHelper#repaid_transaction_data) is JSON in its own attribute.
   toggle({ target }) {
-    const {
-      transactionSelectionIdParam: id,
-      transactionSelectionMemoParam: memo,
-      transactionSelectionDateParam: date,
-      transactionSelectionAmountParam: amount,
-    } = target.dataset
-    const transactions = this.transactionsValue.filter(
-      transaction => transaction.id !== id
+    const transaction = JSON.parse(
+      target.dataset.transactionSelectionTransaction
     )
-    if (target.checked) transactions.push({ id, memo, date, amount })
+    const transactions = this.transactionsValue.filter(
+      ({ id }) => id !== transaction.id
+    )
+    if (target.checked) transactions.push(transaction)
     this.transactionsValue = transactions
     this.refresh()
+  }
+
+  // A click anywhere on a row toggles its checkbox, like the ledger's rows
+  // open their transaction. The checkbox's own label handles itself.
+  toggleRow(event) {
+    if (event.target.closest('label, a, button, input')) return
+    event.currentTarget
+      .querySelector('[data-transaction-selection-target="checkbox"]')
+      ?.click()
   }
 
   // From the transfer form, when a transaction is removed there.

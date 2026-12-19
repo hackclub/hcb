@@ -92,21 +92,29 @@ export default class extends Controller {
     this.repaidFilledTarget.hidden = !selected
     this.repaidAmountTarget.textContent = USDollar.format(cents / 100)
     // Each expense is repaid by its own transfer, so it takes that category.
+    const count = transactions.length
     this.repaidSplitTarget.textContent =
-      transactions.length > 1 ? `Sent as ${transactions.length} transfers` : ''
+      count > 1 ? `${count} expenses, sent as ${count} transfers` : '1 expense'
     this.repaidListTarget.replaceChildren(
       ...transactions.map(transaction => {
         const row = this.repaidTemplateTarget.content.cloneNode(true)
-        row.querySelector('[data-memo]').textContent = transaction.memo
-        row.querySelector('[data-memo]').title = transaction.memo
+        const tr = row.querySelector('tr')
+        tr.classList.toggle('muted', Boolean(transaction.pending))
+        // Rendered by the server (DisbursementsHelper#repaid_transaction_data)
+        const icon = row.querySelector('[data-icon]')
+        icon.innerHTML = transaction.icon || ''
+        icon.setAttribute('aria-label', transaction.type || '')
+        row.querySelector('[data-status]').innerHTML = transaction.status || ''
+        const memo = row.querySelector('[data-memo]')
+        memo.textContent = transaction.memo
+        memo.title = transaction.memo
         row.querySelector('[data-date]').textContent = transaction.date
         row.querySelector('[data-amount]').textContent = USDollar.format(
-          transaction.amount
+          -transaction.amount
         )
         const remove = row.querySelector('button')
         remove.dataset.id = transaction.id
         remove.setAttribute('aria-label', `Remove ${transaction.memo}`)
-        remove.title = 'Remove'
         return row
       })
     )

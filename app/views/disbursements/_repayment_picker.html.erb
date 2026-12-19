@@ -5,33 +5,30 @@
   <%= form_with url: repayable_transactions_disbursements_path, method: :get, class: "mb-3", data: { turbo_frame: "repayable_transactions", controller: "form", repayment_picker_target: "form" } do |form| %>
     <%= form.hidden_field :destination_event_id, value: destination_event&.public_id, data: { repayment_picker_target: "destination" } %>
 
-    <div class="flex items-center gap-2">
-      <div class="input input-group max-w-none h-[40px] flex-1">
+    <%# Search, dates, and category on one line; on a phone, the search takes its own line. %>
+    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+      <div class="input input-group max-w-none h-[40px] basis-full sm:basis-auto flex-1 min-w-0">
         <%= inline_icon "search" %>
         <%= form.search_field :q, placeholder: "Search by memo or amount", autocomplete: "off", class: "bg-transparent", aria: { label: "Search expenses" }, data: { action: "input->form#submitDebounced" } %>
       </div>
-      <button type="button" class="pop shrink-0 w-10 h-10 aria-expanded:bg-blue/10 aria-expanded:text-blue" title="Filter by date or category" aria-label="Filter by date or category" aria-expanded="false" aria-controls="repayment_picker_filters" data-repayment-picker-target="filterToggle" data-action="repayment-picker#toggleFilters">
-        <%= inline_icon "filter", size: 24 %>
-      </button>
-    </div>
-
-    <div id="repayment_picker_filters" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2" data-repayment-picker-target="filters" hidden>
-      <label class="m-0 flex flex-col gap-1">
-        <span class="muted text-xs font-medium">From</span>
-        <%= form.date_field :start, class: "!max-w-full w-full", data: { action: "change->form#submit" } %>
-      </label>
-      <label class="m-0 flex flex-col gap-1">
-        <span class="muted text-xs font-medium">To</span>
-        <%= form.date_field :end, class: "!max-w-full w-full", data: { action: "change->form#submit" } %>
-      </label>
-      <label class="m-0 flex flex-col gap-1 col-span-2 sm:col-span-1">
-        <span class="muted text-xs font-medium">Category</span>
-        <%= form.select :category,
-                        TransactionCategory.filterable.map { |category| [category.definition.label, category.slug] },
-                        { include_blank: "All categories" },
-                        class: "!max-w-full w-full",
-                        data: { action: "change->form#submit" } %>
-      </label>
+      <%# The calendar closing announces the range, so the list refilters once per range rather than per click. %>
+      <div
+        class="shrink-0 [&_.input-group]:h-[40px]"
+        data-controller="date-range-picker"
+        data-date-range-picker-mode-value="popover"
+        data-date-range-picker-filter-button-value="false"
+        data-date-range-picker-name-start-value="start"
+        data-date-range-picker-name-end-value="end"
+        data-date-range-picker-placeholder-start-value="Start date"
+        data-date-range-picker-placeholder-end-value="End date"
+        data-date-range-picker-max-value="<%= Date.current.iso8601 %>"
+        data-action="date-range-picker:change->form#submit"></div>
+      <%= form.select :category,
+                      TransactionCategory.filterable.map { |category| [category.definition.label, category.slug] },
+                      { include_blank: "All categories" },
+                      class: "shrink-0 !w-auto !max-w-[11rem] !h-[40px] !m-0",
+                      aria: { label: "Category" },
+                      data: { action: "change->form#submit" } %>
     </div>
   <% end %>
 
@@ -39,12 +36,12 @@
     <%= render "application/loading_container", klass: "py-8" %>
   <% end %>
 
-  <footer class="flex items-center gap-3">
+  <footer class="flex items-center gap-2">
     <p class="flex-1 m-0 min-w-0" aria-live="polite">
       <strong class="tabular-nums" data-transaction-selection-target="total"></strong>
       <span class="muted text-sm block sm:inline sm:ml-1" data-transaction-selection-target="summary"></span>
     </p>
-    <button type="button" class="btn btn-small bg-transparent !text-muted !shadow-none hover:!text-black dark:hover:!text-white" data-action="transaction-selection#clear" data-transaction-selection-target="clear">Clear</button>
+    <button type="button" class="btn btn-small" data-action="transaction-selection#clear" data-transaction-selection-target="clear">Clear</button>
     <button type="button" class="btn btn-small bg-blue" data-action="repayment-picker#done">Done</button>
   </footer>
 <% end %>

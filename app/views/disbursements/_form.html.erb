@@ -3,7 +3,7 @@
 <% disabled = source_event.present? && !allowed_to?(:create_transfer?, source_event) %>
 <% repayable = disbursement.destination_event.nil? || allowed_to?(:repay?, disbursement) %>
 <% unrepaid_cents = Repayment.unrepaid_cents_by_item(repaid_ledger_items) %>
-<% selected_transactions = repaid_ledger_items.map { |item| { id: item.hashid, memo: item.memo, date: item.datetime.strftime("%b %e, %Y"), amount: format("%.2f", unrepaid_cents[item.id] / 100.0) } } %>
+<% selected_transactions = repaid_ledger_items.map { |item| repaid_transaction_data(item, unrepaid_cents.fetch(item.id)) } %>
 
 <%# `data-turbo="true"` keeps jquery-ujs off this form: its blank-required-field check
     only skips inputs that are themselves disabled, so it would silently abort the
@@ -104,34 +104,55 @@
           <%= inline_icon "view-forward", size: 24, class: "m-0 shrink-0 text-muted group-disabled:opacity-0" %>
         </button>
 
-        <div data-transfer-type-target="repaidFilled" <% if repaid_ledger_items.empty? %> hidden<% end %>>
-          <ul class="list-none m-0 px-4 sm:px-5 py-1 divide-y divide-solid divide-x-0 divide-smoke/70 dark:divide-white/10" aria-label="Expenses you're repaying" data-transfer-type-target="repaidList"></ul>
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 sm:px-5 py-3 bg-snow dark:bg-darkless border-0 border-t border-solid border-smoke/70 dark:border-white/10">
-            <button type="button" class="btn btn-small" data-modal="repayment_picker">
-              <%= inline_icon "plus", size: 20 %>
-              Add or change
-            </button>
-            <span class="flex-1"></span>
-            <span class="text-right">
-              <span class="muted text-sm" data-transfer-type-target="repaidSplit"></span>
-              <strong class="text-lg tabular-nums ml-2" data-transfer-type-target="repaidAmount"><%= render_money(unrepaid_cents.values.sum) %></strong>
-            </span>
+        <%# What's being sent leads; the expenses it covers are itemized under it, like a receipt. %>
+        <div class="p-4 sm:p-5" data-transfer-type-target="repaidFilled" <% if repaid_ledger_items.empty? %> hidden<% end %>>
+          <div class="flex items-start gap-3 mb-4">
+            <div class="flex-1 min-w-0">
+              <p class="muted text-sm font-medium m-0">Total</p>
+              <strong class="block text-3xl leading-tight tabular-nums" data-transfer-type-target="repaidAmount"><%= render_money(unrepaid_cents.values.sum) %></strong>
+              <p class="muted text-sm m-0" data-transfer-type-target="repaidSplit"></p>
+            </div>
+            <button type="button" class="btn btn-small shrink-0" data-modal="repayment_picker">Edit expenses</button>
+          </div>
+          <%# The same table as the ledger's, so the picks look like the rows they were picked from. %>
+          <div class="table-container">
+            <table aria-label="Expenses you're repaying">
+              <thead>
+                <tr>
+                  <th><%# icon %></th>
+                  <th class="hidden sm:table-cell">Date</th>
+                  <th>Memo</th>
+                  <th class="text-right">Amount</th>
+                  <th><span class="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody data-transfer-type-target="repaidList"></tbody>
+            </table>
           </div>
         </div>
       </div>
       <p class="text-sm text-red m-0 px-4 sm:px-5 pb-4" role="alert" data-transfer-type-target="repaidError" hidden>Choose at least one expense to repay.</p>
 
+      <%# A ledger/_item row, filled in from a picked expense. %>
       <template data-transfer-type-target="repaidTemplate">
-        <li class="flex items-center gap-3 py-3">
-          <span class="flex-1 min-w-0">
-            <span class="block font-medium truncate" data-memo></span>
-            <span class="block muted text-sm" data-date></span>
-          </span>
-          <span class="shrink-0 font-medium tabular-nums" data-amount></span>
-          <button type="button" class="inline-flex items-center justify-center shrink-0 w-8 h-8 -mr-1.5 p-0 rounded-full bg-transparent border-0 text-muted cursor-pointer transition-colors hover:bg-red/10 hover:text-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue" data-action="transfer-type#removeRepaid">
-            <%= inline_icon "view-close-small", size: 24, class: "m-0" %>
-          </button>
-        </li>
+        <tr class="transaction transaction--negative">
+          <td class="transaction__icon">
+            <div class="tooltipped tooltipped--e" data-icon></div>
+          </td>
+          <td class="hidden sm:table-cell nowrap" data-date></td>
+          <td class="transaction__memo transaction__memo--fluid">
+            <div class="flex items-center gap-[1ch] w-full min-w-0">
+              <span class="contents" data-status></span>
+              <div class="min-w-0 overflow-hidden text-ellipsis" data-memo></div>
+            </div>
+          </td>
+          <td class="nowrap text-right" data-amount></td>
+          <td class="w-0 !pl-0">
+            <button type="button" class="pop tooltipped tooltipped--w" data-action="transfer-type#removeRepaid">
+              <%= inline_icon "delete", size: 20 %>
+            </button>
+          </td>
+        </tr>
       </template>
     </fieldset>
 
