@@ -77,11 +77,26 @@
     <% end %>
 
     <% if signed_in? && !%i[settings_integrations receipts].include?(local_assigns[:selected]) %>
-      <%= render layout: "application/dismissible_callout",
-                 locals: { key: "hide_hcb_mcp", id: "hcb-mcp-dialog", article_class: "!bg-primary !border-transparent text-white text-sm" } do %>
-        Upload receipts from Claude or ChatGPT, or ask about your spending.
-        <%= link_to "Set up HCB MCP", settings_integrations_path(anchor: "mcp"), class: "block mt-1 bold !text-white", data: { dismissible_target: "link" } %>
-      <% end %>
+      <div id="hcb-mcp-dialog" hidden data-controller="dismissible" data-dismissible-key-value="hide_hcb_mcp">
+        <article class="mcp-callout" data-action="click->dismissible#follow">
+          <div class="mcp-callout__head">
+            <span class="mcp-callout__icon"><%= inline_icon "wand-stars", size: 26 %></span>
+            <strong id="hcb-mcp-dialog-title" class="mcp-callout__title">Use HCB with AI</strong>
+            <button
+              type="button"
+              class="mcp-callout__close"
+              aria-label="Dismiss"
+              aria-describedby="hcb-mcp-dialog-title"
+              data-action="click->dismissible#dismiss:stop">
+              <%= inline_icon "view-close-small", size: 22 %>
+            </button>
+          </div>
+          <p class="mcp-callout__body">Upload receipts and ask about your spending from Claude or ChatGPT.</p>
+          <%= link_to settings_integrations_path(anchor: "mcp"), class: "mcp-callout__link", data: { dismissible_target: "link" } do %>
+            Set up HCB MCP <%= inline_icon "view-forward", size: 18 %>
+          <% end %>
+        </article>
+      </div>
     <% end %>
   </div>
 

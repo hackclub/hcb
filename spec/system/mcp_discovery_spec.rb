@@ -62,7 +62,7 @@ RSpec.describe "Discovering HCB MCP", type: :system do
   it "links straight to setup in the sidebar when Wrapped isn't being promoted" do
     visit my_cards_path
     within("#sidebar") do
-      expect(page).to have_text("Upload receipts from Claude or ChatGPT, or ask about your spending.")
+      expect(page).to have_text("Upload receipts and ask about your spending from Claude or ChatGPT.")
       click_link "Set up HCB MCP"
     end
 
