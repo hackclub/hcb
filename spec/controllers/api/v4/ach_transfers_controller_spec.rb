@@ -11,7 +11,7 @@ RSpec.describe Api::V4::AchTransfersController do
   before do
     create(:organizer_position, user:, event:)
     token = create(:api_token, user:)
-    request.headers["Authorization"] = "Bearer #{token.token}"
+    request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
     allow(ColumnService).to receive(:get).and_return({ "full_name" => "The Bank of Nova Scotia" })
   end
 

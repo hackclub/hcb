@@ -3,6 +3,43 @@
 require "rails_helper"
 
 RSpec.describe Reimbursement::Expense do
+  describe "receipts for display" do
+    def add_receipt(expense, created_at:)
+      receipt = ::ReceiptService::Create.new(receiptable: expense, uploader: expense.report.user, attachments: [file_fixture("receipt.png")], upload_method: :receipts_page).run!.first
+      receipt.update_columns(created_at:)
+      receipt
+    end
+
+    it "lists an expense's receipts oldest first, tied back to the expense" do
+      expense = create(:reimbursement_expense)
+      newer = add_receipt(expense, created_at: 1.hour.ago)
+      older = add_receipt(expense, created_at: 2.hours.ago)
+
+      receipts = expense.receipts_for_display
+
+      expect(receipts).to eq([older, newer])
+      expect(receipts.first.association(:receiptable).target).to equal(expense)
+    end
+
+    it "loads the receipts of several expenses at once, including mileage expenses and ones without receipts" do
+      report = create(:reimbursement_report)
+      standard = create(:reimbursement_expense, report:)
+      mileage = create(:reimbursement_expense, report:, type: "Reimbursement::Expense::Mileage")
+      empty = create(:reimbursement_expense, report:)
+      standard_receipt = add_receipt(standard, created_at: 1.hour.ago)
+      mileage_receipt = add_receipt(mileage, created_at: 1.hour.ago)
+
+      expenses = described_class.preload_receipts_for_display(report.expenses.order(:id).to_a)
+
+      queries = 0
+      ActiveSupport::Notifications.subscribed(->(*) { queries += 1 }, "sql.active_record") do
+        expect(expenses.map(&:receipts_for_display)).to eq([[standard_receipt], [mileage_receipt], []])
+      end
+      expect(queries).to eq(0)
+      expect(expenses.second.receipts_for_display.first.receiptable).to equal(expenses.second)
+    end
+  end
+
   describe "transaction_category_slug" do
     it "accepts a category the form offers" do
       expect(build(:reimbursement_expense, transaction_category_slug: "server-hosting")).to be_valid

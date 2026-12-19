@@ -47,6 +47,12 @@ Rails.application.configure do
   }
   Rails.application.routes.default_url_options[:host] = Credentials.fetch(:TEST_URL_HOST, fallback: "localhost:3000")
 
+  # Formatting and writing every query and render slows the suite down.
+  config.log_level = :fatal
+
+  # Skip Sprockets' precompile-list check on the first asset lookup of each process.
+  config.assets.check_precompiled_asset = false
+
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr
 

@@ -8,7 +8,7 @@ RSpec.describe Api::V4::ReceiptsController do
   let(:receipt) { create_bin_receipt(user:) }
 
   before do
-    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).token}"
+    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).plaintext_token}"
     create_match_run(receipt:, llm: create(:ledger_item))
   end
 

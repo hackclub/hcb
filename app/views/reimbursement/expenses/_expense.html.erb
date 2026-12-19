@@ -1,5 +1,5 @@
 <%# locals: (expense:, new: false) -%>
-<% read_only = !OrganizerPosition.role_at_least?(current_user, expense.report.event, :manager) && current_user != expense.report.user && !admin_signed_in? %>
+<% read_only = !allowed_to?(:review_expense?, expense) && current_user != expense.report.user %>
 <%= turbo_frame_tag expense do %>
   <div
     data-controller="expense-form"
@@ -61,7 +61,7 @@
       <% end %>
     </button>
   <% end %>
-  <% if policy(expense).update? %>
+  <% if allowed_to?(:update?, expense) %>
     <div data-controller="menu" data-menu-placement-value="bottom-end">
       <%= pop_icon_to "more",
                   "#",
