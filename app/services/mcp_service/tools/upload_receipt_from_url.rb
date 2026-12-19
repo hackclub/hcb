@@ -35,7 +35,7 @@ module McpService
             required: ["download_url", "file_id"],
             additionalProperties: false
           },
-          transaction_id: { type: "string", description: "The transaction (txn_...) to attach the receipt to. Leave out to send it to your Receipt Bin." }
+          transaction_id: { type: "string", description: "The transaction (lit_...) to attach the receipt to. txn_... IDs still work but are deprecated. Leave out to send it to your Receipt Bin." }
         }
       )
       meta("openai/fileParams" => ["file"])
@@ -73,7 +73,7 @@ module McpService
 
           {
             receipt: Serializer.receipt(receipt),
-            attached_to: hcb_code ? { transaction_id: hcb_code.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
+            attached_to: hcb_code ? { transaction_id: item.public_id, url: Serializer.url_helpers.hcb_code_url(hcb_code) } : "receipt_bin"
           }
         end
 
