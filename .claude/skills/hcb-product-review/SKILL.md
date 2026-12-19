@@ -42,7 +42,7 @@ tooltips, confirmations, exported text, search terms, and text assembled from
 variables. Follow a changed helper, condition, or stylesheet to its callers.
 If nothing changes for a person, stop with a one-line explanation.
 
-1. **Read each changed string separately.** Apply the rubric's Copy checklist. Count only words a person reads in the UI, an email, a notification, a public export, or a user-facing error. Ignore whitespace inside markup, HTML attributes that never reach a person, internal identifiers, and developer-only logs. A moved block, conditional branch, or changed caller is a changed experience even when its sentence is unchanged. Check copy that disappeared for a useful next step or reassurance it carried.
+1. **Read each changed string separately.** Apply the rubric's Copy checklist. Count only words a person reads in the UI, an email, a notification, a public export, or a user-facing error. Ignore whitespace inside markup, HTML attributes that never reach a person, internal identifiers, and developer-only logs. A moved block, conditional branch, or changed caller is a changed experience even when its sentence is unchanged. Check copy that disappeared for a useful next step or reassurance it carried. If the removed sentence told someone how to return, wait, or try again later, put that loss in Should fix instead of leaving it only in What I checked.
    Substitute actual values and read the result in context. Compare the words
    with the condition that shows them, the inputs required to continue, the
    action taken, and the status *after* the action. A nearby heading cannot
