@@ -89,6 +89,20 @@ module Admin
 
     end
 
+    # Cached briefly: the nav loads on every admin page, and these scan large
+    # tables. Also used by `Admin::Nav` and the old admin tools page.
+    def self.unmapped_canonical_transactions_count
+      Rails.cache.fetch("admin/nav/unmapped_canonical_transactions_count", expires_in: 5.minutes) do
+        CanonicalTransaction.not_stripe_top_up.unmapped.count
+      end
+    end
+
+    def self.unmapped_ledger_items_count
+      Rails.cache.fetch("admin/nav/unmapped_ledger_items_count", expires_in: 5.minutes) do
+        Ledger::Item.unmapped.count
+      end
+    end
+
     # `current_path` marks Home as the current page, since the homepage has no
     # title to match.
     def initialize(page_title:, current_path: nil)
@@ -146,8 +160,8 @@ module Admin
     # nav frame since they have no counts.
     def resources
       [
-        make_item(name: "Feature Flags", path: flipper_path, icon: "flag"),
-        make_item(name: "Receipts", path: my_inbox_path, icon: "receipt")
+        make_item(name: "Flipper", path: flipper_path, icon: "flag"),
+        make_item(name: "Blazer", path: blazer_path, icon: "analytics")
       ]
     end
 
@@ -191,7 +205,7 @@ module Admin
 
     def spending
       Section.new(
-        name: "Spending",
+        name: "Expenses",
         icon: "door-leave",
         items: [
           make_item(
@@ -250,7 +264,7 @@ module Admin
           make_item(
             name: "Ledger",
             path: ledger_admin_index_path,
-            count: ->{ CanonicalTransaction.not_stripe_top_up.unmapped.count }
+            count: ->{ self.class.unmapped_canonical_transactions_count }
           ),
           make_item(
             name: "Pending Ledger",
@@ -260,7 +274,7 @@ module Admin
           make_item(
             name: "Ledger Items",
             path: ledger_items_admin_index_path,
-            count: ->{ Ledger::Item.unmapped.count }
+            count: ->{ self.class.unmapped_ledger_items_count }
           ),
           make_item(
             name: "Raw Transactions",
@@ -290,7 +304,7 @@ module Admin
 
     def incoming_money
       Section.new(
-        name: "Incoming",
+        name: "Revenue",
         icon: "door-enter",
         items: [
           make_item(
@@ -419,6 +433,10 @@ module Admin
             name: "Contracts",
             path: contracts_admin_index_path,
             total: ->{ Contract.count }
+          ),
+          make_item(
+            name: "Receipts",
+            path: receipts_admin_index_path
           )
         ]
       )

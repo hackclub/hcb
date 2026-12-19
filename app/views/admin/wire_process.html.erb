@@ -6,7 +6,7 @@
 
   <%= link_to ledger_item_path(@wire.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: "_blank" do %>
     <%= inline_icon "payment-transfer" %>
-    View transaction (<%= pluralize(@wire.local_hcb_code.comments.count, "comment") %>)
+    View transaction (<%= pluralize(@wire.local_hcb_code.all_comments.count, "comment") %>)
   <% end %>
 
   <div class="flex-grow"></div>
@@ -146,8 +146,6 @@
   <div>
     <h3>Process</h3>
 
-    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wire %>
-
     <% if @wire.pending? %>
       <fieldset class="p-4">
         <legend class="py-0 px-2">Send</legend>
@@ -191,5 +189,7 @@
         <%= button_to "Reject as failed", reject_wire_path(@wire) %>
       <% end %>
     <% end %>
+
+    <%= render "governance/admin/transfer/approval_attempts/history", transfer: @wire %>
   </div>
 </div>

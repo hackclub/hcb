@@ -230,6 +230,39 @@ RSpec.describe Reimbursement::Report, type: :model do
     end
   end
 
+  describe "with an incomplete payout method" do
+    let(:user) { create(:user) }
+    let(:payout_method) do
+      user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details)).tap do |pm|
+        pm.details.update!(recipient_birthday: nil)
+        pm.details.reload
+      end
+    end
+
+    it "is not allowed for submission" do
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method)
+      expect(report.payout_method_incomplete?).to be(true)
+      expect(report.send(:payout_method_allowed?)).to be(false)
+    end
+
+    it "holds HCB approval of an in-flight report" do
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, aasm_state: :reimbursement_requested, currency: "GBP")
+      allow(report).to receive(:expenses).and_return(double(approved: double(exists?: true, sum: 100_00)))
+      allow(report).to receive(:amount_to_reimburse).and_return(Money.from_cents(100_00, "GBP"))
+
+      expect(report.may_mark_reimbursement_approved?).to be(false)
+
+      payout_method.complete_details!({ "recipient_birthday" => "01/15/1990" })
+      report.payout_method.details.reload
+      expect(report.may_mark_reimbursement_approved?).to be(true)
+    end
+
+    it "refuses to convert to a Wise transfer" do
+      report = create(:reimbursement_report, user:, legal_entity_payout_method: payout_method, aasm_state: :reimbursement_requested)
+      expect { report.convert_to_wise_transfer!(as: user) }.to raise_error(RuntimeError, /date of birth/)
+    end
+  end
+
   describe "the invitation email" do
     it "is sent when somebody else invited the user" do
       inviter = create(:user)
@@ -308,7 +341,8 @@ RSpec.describe Reimbursement::Report, type: :model do
         default: true,
         details: LegalEntity::PayoutMethod::WiseTransfer.new(
           address_line1: "1 Main St", address_city: "London", address_state: "England",
-          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP"
+          address_postal_code: "SW1A 1AA", recipient_country: 1, currency: "GBP",
+          recipient_birthday: "01/15/1990"
         )
       )
       create(:reimbursement_report, user:, event:, currency: "GBP", aasm_state: :reimbursement_requested)
@@ -520,6 +554,40 @@ RSpec.describe Reimbursement::Report, type: :model do
       report = create(:reimbursement_report, user: manager, event:)
 
       expect(report.team_review_required?).to be(false)
+    end
+  end
+
+  describe ".amount_cents_by_id" do
+    def add_expense(report, cents, state, type: "Reimbursement::Expense")
+      create(:reimbursement_expense, report:).update_columns(amount_cents: cents, aasm_state: state, type:)
+    end
+
+    it "matches #amount_cents for every report" do
+      event = create(:event)
+
+      %w[draft submitted reimbursement_requested reimbursement_approved reimbursed rejected reversed].each do |state|
+        [nil, 1_000, 100_000].each do |maximum_amount_cents|
+          report = create(:reimbursement_report, event:)
+          report.update_columns(aasm_state: state, maximum_amount_cents:)
+          add_expense(report, 3_000, "approved")
+          add_expense(report, 2_000, "approved")
+          add_expense(report, 700, "pending")
+          add_expense(report, 500, "approved", type: Reimbursement::Expense::Fee.name)
+          add_expense(report, 900, "approved", type: nil)
+        end
+
+        create(:reimbursement_report, event:).update_columns(aasm_state: state)
+
+        non_usd = create(:reimbursement_report, event:)
+        non_usd.update_columns(aasm_state: state, currency: "EUR", maximum_amount_cents: 1_000)
+        add_expense(non_usd, 4_000, "approved")
+        add_expense(non_usd, 600, "pending")
+      end
+
+      reports = Reimbursement::Report.where(event:)
+
+      expect(reports.count).to eq(7 * 5)
+      expect(described_class.amount_cents_by_id(reports)).to eq(reports.to_h { [_1.id, _1.amount_cents] })
     end
   end
 end

@@ -4,7 +4,7 @@
 <% hcb_code = transfer.local_hcb_code %>
 <% approver = transfer.last_user_change_to(aasm_state: :approved) %>
 
-<%= render layout: "admin/review_screen", locals: { record: transfer } do %>
+<%= render layout: "admin/review_screen", locals: { record: transfer, back: ["Wise transfers", wise_transfers_admin_index_path] } do %>
   <%= render layout: "admin/review_header", locals: { amount: Money.from_cents(transfer.amount_cents, transfer.currency).format, event: transfer.event, show_frozen: true } do %>
     <%= link_to(transfer.wise_url || "https://wise.com/send", class: "btn btn-small bg-none !bg-[#9fe870] hover:brightness-90 transition-all text-[#163300] flex-shrink-0", target: "_blank") do %>
       <%= inline_icon "wise" %>
@@ -13,7 +13,7 @@
     <% transaction_popover = admin_popover_data_for(transfer) %>
     <%= link_to ledger_item_path(transfer.ledger_item), class: "btn btn-small bg-muted flex-shrink-0", target: ("_blank" if transaction_popover.empty?), data: transaction_popover do %>
       <%= inline_icon "payment-transfer" %>
-      Transaction (<%= pluralize(hcb_code.comments.count, "comment") %>)
+      Transaction (<%= pluralize(hcb_code.all_comments.count, "comment") %>)
     <% end %>
   <% end %>
 

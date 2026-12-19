@@ -135,12 +135,12 @@ export default class extends Controller {
       this.container.className = 'w-full select-none'
       this.container.innerHTML = `
         <div class="range-slider--inputs">
-          <div class="flex items-center gap-1">
-            <span>$</span>
+          <div class="input input-group range-slider--field">
+            <span class="bold muted shrink-0 select-none">$</span>
             <input placeholder="Min" type="number" class="range-slider--input" name="${this.keyBaseValue}_greater_than" />
           </div>
-          <div class="flex items-center gap-1">
-            <span>$</span>
+          <div class="input input-group range-slider--field">
+            <span class="bold muted shrink-0 select-none">$</span>
             <input placeholder="Max" type="number" class="range-slider--input" name="${this.keyBaseValue}_less_than" />
           </div>
         </div>

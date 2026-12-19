@@ -93,7 +93,9 @@ module Reimbursement
     attribute :name, :string, default: -> { "Expenses from #{Time.now.strftime("%B %e, %Y")}" }
 
     scope :search, ->(q) { joins("LEFT JOIN users AS u2 on u2.id = reimbursement_reports.user_id").where("u2.full_name ILIKE :query OR u2.email ILIKE :query OR reimbursement_reports.name ILIKE :query", query: "%#{User.sanitize_sql_like(q)}%") }
-    scope :pending, -> { where(aasm_state: ["draft", "submitted", "reimbursement_requested"]) }
+    PENDING_STATES = %w[draft submitted reimbursement_requested].freeze
+
+    scope :pending, -> { where(aasm_state: PENDING_STATES) }
     scope :to_calculate_total, -> { where.not(aasm_state: ["rejected"]) }
     scope :visible, -> { joins(:user).where.not(user: { full_name: nil }, invited_by_id: nil) }
     # view https://github.com/hackclub/hcb/issues/8486 for context behind this scope
@@ -167,7 +169,8 @@ module Reimbursement
       event :mark_reimbursement_approved do
         transitions from: :reimbursement_requested, to: :reimbursement_approved do
           guard do
-            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && event && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen?
+            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && event && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen? &&
+              !payout_method_incomplete?
           end
         end
         after do |options = {}|
@@ -275,6 +278,15 @@ module Reimbursement
       return "transfer"
     end
 
+    # In-flight reports are held only for incomplete methods: unlike unsupported ones, the user can fix them while locked.
+    def payout_method_incomplete?
+      payout_method.present? && payout_method.incomplete?
+    end
+
+    def incomplete_payout_method_message
+      "#{user.name} needs to add the #{payout_method.missing_required_field_labels.to_sentence} to their payout method before this report can be paid."
+    end
+
     def locked?
       !draft?
     end
@@ -287,10 +299,30 @@ module Reimbursement
       reimbursement_approved? || reimbursed? || rejected? || reversed?
     end
 
+    # Keep in sync with Report.amount_cents_by_id, which computes this for many reports at once.
     def amount_cents
       return amount_to_reimburse_cents if reimbursement_requested? || reimbursement_approved? || reimbursed?
 
       expenses.to_sum.sum(:amount_cents)
+    end
+
+    # Batch version of #amount_cents (keep in sync). Returns { report_id => cents }.
+    def self.amount_cents_by_id(reports)
+      sums = Reimbursement::Expense.to_sum.where(reimbursement_report_id: reports.select(:id)).group(:reimbursement_report_id, :aasm_state).sum(:amount_cents)
+      totals = Hash.new(0)
+      sums.each { |(id, _), cents| totals[id] += cents }
+
+      reports.pluck(:id, :aasm_state, :maximum_amount_cents, :currency).to_h do |id, aasm_state, maximum_amount_cents, currency|
+        approved = sums.fetch([id, "approved"], 0)
+
+        amount = if aasm_state.in?(%w[reimbursement_requested reimbursement_approved reimbursed])
+                   maximum_amount_cents && currency == "USD" ? [approved, maximum_amount_cents].min : approved
+                 else
+                   totals[id]
+                 end
+
+        [id, amount]
+      end
     end
 
     def amount_to_reimburse_cents
@@ -320,9 +352,9 @@ module Reimbursement
 
     def comment_mentionable(current_user: nil)
       users = []
-      users += self.comments.includes(:user).map(&:user)
+      users += self.comments.includes(user: { profile_picture_attachment: :blob }).map(&:user)
       users += self.comments.flat_map(&:mentioned_users)
-      users += self.event.users if self.event
+      users += self.event.users.includes(profile_picture_attachment: :blob) if self.event
       users << self.user
 
       users.uniq
@@ -330,6 +362,13 @@ module Reimbursement
 
     def comment_mailer_subject
       return "New comment on #{self.name}."
+    end
+
+    # The expenses as the report's page lists them, with what each card renders already loaded.
+    def expenses_for_display
+      @expenses_for_display ||= Reimbursement::Expense.preload_receipts_for_display(
+        expenses.order(created_at: :asc).includes(:approved_by, :event).to_a
+      )
     end
 
     def initial_draft?
@@ -341,7 +380,7 @@ module Reimbursement
     def team_review_required?
       return false if event.nil?
 
-      user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
+      user.admin? || !Authz.for(user).allowed_to?(:review_report?, self) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
     end
 
     def reviewer_selectable?
@@ -428,9 +467,11 @@ module Reimbursement
     end
 
     def cached_wise_transfer_quote_amount
-      Rails.cache.fetch("cached_wise_transfer_quote_amount_#{id}", expires_in: 3.days) do
-        wise_transfer_quote_amount
-      end
+      Rails.cache.fetch("cached_wise_transfer_quote_amount_#{id}", expires_in: 12.hours, skip_nil: true) do
+        WiseTransfer.generate_quote(amount)
+      rescue
+        nil
+      end || Money.from_cents(0)
     end
 
     def wise_transfer_quote_without_fees_amount
@@ -442,11 +483,12 @@ module Reimbursement
     def wise_transfer_may_exceed_balance?
       return false if event.nil?
 
-      !::Shared::AmpleBalance.ample_balance?(wise_transfer_quote_amount.cents, event)
+      !::Shared::AmpleBalance.ample_balance?(cached_wise_transfer_quote_amount.cents, event)
     end
 
     def convert_to_wise_transfer!(as: User.system_user)
       raise "Can only convert reports in 'Reimbursement Requested' state" unless reimbursement_requested?
+      raise incomplete_payout_method_message if payout_method_incomplete?
 
       payout_method = self.payout_method&.details
 
@@ -475,18 +517,17 @@ module Reimbursement
           allow_unsupported_recipient: true, # already approved, so let it through
         )
 
-        transfer.local_hcb_code.comments.create!(content: "Created from reimbursement report #{Rails.application.routes.url_helpers.reimbursement_report_url(hashid)}", user: User.system_user)
-
         mark_rejected!(skip_mailer: true, track_activity: false)
 
         transfer
       end
 
       # The transfer's ledger item only exists once its pending transaction
-      # commits, so the comment linking to it and the receipts that belong on it
-      # both wait until after the transaction above.
+      # commits, so the comment linking to it, the comment left on it and the
+      # receipts that belong on it all wait until after the transaction above.
       ledger_item = wise_transfer.reload_ledger_item # the association was cached as nil while the transfer's pending transaction was being created
       comments.create!(content: "Converted to Wise transfer by @#{as.email} for processing: #{Rails.application.routes.url_helpers.ledger_item_url(ledger_item)}", user: User.system_user)
+      ledger_item.comments.create!(content: "Created from reimbursement report #{Rails.application.routes.url_helpers.reimbursement_report_url(hashid)}", user: User.system_user)
 
       expenses.each do |expense|
         expense.receipts.each do |receipt|
@@ -560,7 +601,7 @@ module Reimbursement
     end
 
     def payout_method_allowed?
-      payout_method.present? && !unsupported_payout_method?
+      payout_method.present? && !unsupported_payout_method? && !payout_method_incomplete?
     end
 
     def invalidate_cached_data

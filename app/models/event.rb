@@ -293,6 +293,9 @@ class Event < ApplicationRecord
 
   MAX_PARENT_DEPTH = 50
   validate(:parent_id_is_acyclical)
+  # Roles come down the tree, so moving an organization changes them
+  after_save -> { Current.role_at_least_cache = nil }, if: :saved_change_to_parent_id?
+  after_rollback -> { Current.role_at_least_cache = nil }
 
   scope :event_ids_with_pending_fees, -> do
     query = <<~SQL
@@ -541,7 +544,7 @@ class Event < ApplicationRecord
   # one from before its type was restricted (HEIC, WebP, ...), and checking it
   # on every save would reject all of their other changes.
   has_one_attached :donation_header_image
-  validates :donation_header_image, content_type: [:png, :jpeg], if: -> { attachment_changes["donation_header_image"].present? }
+  validates :donation_header_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["donation_header_image"].present? }
   validates :donation_header_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["donation_header_image"].present? }
 
   DONATION_HEADER_IMAGE_DEFAULT_FOCAL_X = 50.0
@@ -566,7 +569,7 @@ class Event < ApplicationRecord
   end
 
   has_one_attached :background_image
-  validates :background_image, content_type: [:png, :jpeg, :gif], if: -> { attachment_changes["background_image"].present? }
+  validates :background_image, content_type: [:png, :jpeg, :webp, :gif], if: -> { attachment_changes["background_image"].present? }
   validates :background_image, size: { less_than_or_equal_to: 10.megabytes }, if: -> { attachment_changes["background_image"].present? }
 
   has_one_attached :logo
@@ -698,9 +701,15 @@ class Event < ApplicationRecord
     # desc
   end
 
-  # displayed on /negative_events
+  # displayed on /negative_events. Sums the same items as Ledger#balance_cents.
   def self.negatives
-    select { |event| event.balance_v2_cents < 0 }
+    negative_ledgers = Ledger.where(primary: true, event_id: all.select(:id))
+                             .joins(mappings: :ledger_item)
+                             .where.not(ledger_items: { ct_count: 0, cpt_count: 0 })
+                             .group(:event_id)
+                             .having("SUM(ledger_items.amount_cents) < 0")
+
+    where(id: negative_ledgers.select(:event_id)).preload(:ledger)
   end
 
   def emburse_department_path
@@ -892,8 +901,13 @@ class Event < ApplicationRecord
     event_tags.where(name: EventTag::Tags::HACKATHON).exists?
   end
 
+  def tag_item_counts
+    @tag_item_counts ||= Ledger::Item::Tag.where(tag_id: tags.select(:id)).group(:tag_id).count
+  end
+
   def reload(**args)
     @total_fee_payments_v2_cents = nil
+    @tag_item_counts = nil
     @assigned_donation_header_image_crop_attrs = nil
     super(**args)
   end
@@ -1076,24 +1090,59 @@ class Event < ApplicationRecord
     emails
   end
 
-  def merchants
-    settled_merchants = canonical_transactions.map do |ct|
-      rst = ct.raw_stripe_transaction
-      stripe_transaction_merchant(rst) if rst.present?
-    end.select(&:present?)
+  # The users a ledger's user filter offers, by name: the organization's
+  # members, and anyone who authored an item on `ledgers`, so that someone who
+  # has since left the team can still be filtered by.
+  def ledger_users(ledgers: [ledger])
+    author_ids = Ledger::Item
+                 .where(id: Ledger::Mapping.where(ledger: ledgers).select(:ledger_item_id))
+                 .where.not(author_id: nil)
+                 .distinct
+                 .select(:author_id)
 
-    pending_merchants = canonical_pending_transactions.map do |cpt|
-      rpst = cpt.raw_pending_stripe_transaction
-      stripe_transaction_merchant(rpst) if rpst.present?
-    end.select(&:present?)
+    User.where("users.id IN (#{author_ids.to_sql} UNION #{users.select(:id).to_sql})")
+        .order(Arel.sql("CONCAT(preferred_name, full_name) ASC"))
+  end
 
-    settled_merchants.concat(pending_merchants)
+  # The merchants the organization's cards have been charged at, most charged
+  # first: one row per network id with its name and its number of ledger
+  # items. Grouped in Postgres over the ledger's card charge items (the
+  # organization's and its card grants'), every status included, so the list
+  # matches what the ledger's merchant filter can match. Names come from
+  # YellowPages, falling back to what Stripe called the merchant on one of its
+  # charges. limit applies in SQL, so only the merchants returned get named.
+  def merchants(limit: nil)
+    rows = BreakdownEngine.card_charge_items(self, statuses: nil)
+                          .group("card_charges.merchant_network_id")
+                          .order(Arel.sql("COUNT(*) DESC"), "card_charges.merchant_network_id")
+                          .limit(limit)
+                          .pluck("card_charges.merchant_network_id", Arel.sql("COUNT(*)"), Arel.sql("MAX(card_charges.id)"))
+
+    names = rows.to_h { |network_id, _, _| [network_id, YellowPages::Merchant.lookup(network_id:).name] }
+    unknown_charge_ids = rows.filter_map { |network_id, _, charge_id| charge_id if names[network_id].blank? }
+    charges = CardCharge.includes(:raw_stripe_transactions, :raw_pending_stripe_transaction).where(id: unknown_charge_ids).index_by(&:id)
+
+    rows.map do |network_id, count, charge_id|
+      { id: network_id, name: names[network_id].presence || charges[charge_id]&.stripe_merchant_name || network_id, count: }
+    end
+  end
+
+  # The name `merchants` would give one network id, or nil when YellowPages
+  # doesn't know it and no charge at it is on the ledger.
+  def merchant_name(network_id)
+    name = YellowPages::Merchant.lookup(network_id:).name
+    return name if name.present?
+
+    charge_id = BreakdownEngine.card_charge_items(self, statuses: nil).where(card_charges: { merchant_network_id: network_id }).pick("card_charges.id")
+    CardCharge.find(charge_id).stripe_merchant_name if charge_id
   end
 
   def point_of_contact_history
-    @point_of_contact_history ||= versions
-                                  .filter_map { |v| v.changeset["point_of_contact_id"].presence }
-                                  .filter_map { |(old_id, _new_id)| User.find_by(id: old_id) }
+    @point_of_contact_history ||= begin
+      old_ids = versions.where_attribute_changes(:point_of_contact_id).filter_map { |v| v.object_changes["point_of_contact_id"]&.first }
+      users_by_id = User.where(id: old_ids).index_by(&:id)
+      users_by_id.values_at(*old_ids).compact
+    end
   end
 
   def has_discord_guild?
@@ -1208,12 +1257,6 @@ class Event < ApplicationRecord
     return if plan&.default_values.blank?
 
     update!(plan.default_values)
-  end
-
-  def stripe_transaction_merchant(transaction)
-    merchant_data = transaction.stripe_transaction["merchant_data"]
-    yp_merchant = YellowPages::Merchant.lookup(network_id: merchant_data["network_id"])
-    { id: merchant_data["network_id"], name: yp_merchant.name || merchant_data["name"].titleize }
   end
 
   def parent_id_is_acyclical
