@@ -1,0 +1,592 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T06:17:41.600463+00:00",
+  "title": "Design System: HCB",
+  "extensions": {
+    "colorMeta": {
+      "hack-club-red": {
+        "role": "primary",
+        "displayName": "Hack Club Red",
+        "canonical": "#ec3750",
+        "tonalRamp": [
+          "#471118",
+          "#761c28",
+          "#a52638",
+          "#d03046",
+          "#f27384",
+          "#f6a5b0",
+          "#fbd3d8",
+          "#fdeff1"
+        ]
+      },
+      "signal-blue": {
+        "role": "secondary",
+        "displayName": "Signal Blue",
+        "canonical": "#338eda",
+        "tonalRamp": [
+          "#0f2b41",
+          "#1a476d",
+          "#246399",
+          "#2d7dc0",
+          "#70b0e5",
+          "#a3ccee",
+          "#d2e6f7",
+          "#eff6fc"
+        ]
+      },
+      "mint-green": {
+        "role": "secondary",
+        "displayName": "Mint Green",
+        "canonical": "#33d6a6",
+        "tonalRamp": [
+          "#0f4032",
+          "#1a6b53",
+          "#249674",
+          "#2dbc92",
+          "#70e2c1",
+          "#a3edd7",
+          "#d2f6eb",
+          "#effcf8"
+        ]
+      },
+      "mint-green-deep": {
+        "role": "secondary",
+        "displayName": "Mint Green Deep",
+        "canonical": "#1f8164",
+        "tonalRamp": [
+          "#09271e",
+          "#104032",
+          "#165a46",
+          "#1b7258",
+          "#62a792",
+          "#9ac6b9",
+          "#cee3dd",
+          "#edf5f3"
+        ]
+      },
+      "sky-cyan": {
+        "role": "tertiary",
+        "displayName": "Sky Cyan",
+        "canonical": "#5bc0de",
+        "tonalRamp": [
+          "#1b3a43",
+          "#2e606f",
+          "#40869b",
+          "#50a9c3",
+          "#8cd3e8",
+          "#b5e3f0",
+          "#dbf1f8",
+          "#f2fafc"
+        ]
+      },
+      "ember-orange": {
+        "role": "tertiary",
+        "displayName": "Ember Orange",
+        "canonical": "#ff8c37",
+        "tonalRamp": [
+          "#4d2a11",
+          "#80461c",
+          "#b26226",
+          "#e07b30",
+          "#ffae73",
+          "#ffcba5",
+          "#ffe6d3",
+          "#fff6ef"
+        ]
+      },
+      "pending-yellow": {
+        "role": "tertiary",
+        "displayName": "Pending Yellow",
+        "canonical": "#f1c40f",
+        "tonalRamp": [
+          "#483b05",
+          "#786208",
+          "#a9890a",
+          "#d4ac0d",
+          "#f5d657",
+          "#f9e493",
+          "#fcf2ca",
+          "#fefaec"
+        ]
+      },
+      "ai-purple": {
+        "role": "tertiary",
+        "displayName": "AI Purple",
+        "canonical": "#a633d6",
+        "tonalRamp": [
+          "#320f40",
+          "#531a6b",
+          "#742496",
+          "#922dbc",
+          "#c170e2",
+          "#d7a3ed",
+          "#ebd2f6",
+          "#f8effc"
+        ]
+      },
+      "error-oxblood": {
+        "role": "tertiary",
+        "displayName": "Error Oxblood",
+        "canonical": "#891a2a",
+        "tonalRamp": [
+          "#29080d",
+          "#440d15",
+          "#60121d",
+          "#791725",
+          "#ac5f6a",
+          "#ca989f",
+          "#e5cdd0",
+          "#f6edee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1f2d3d",
+        "tonalRamp": [
+          "#090e12",
+          "#10161e",
+          "#161f2b",
+          "#1b2836",
+          "#626c77",
+          "#9aa0a8",
+          "#ced1d4",
+          "#edeeef"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#3c4858",
+        "tonalRamp": [
+          "#12161a",
+          "#1e242c",
+          "#2a323e",
+          "#353f4d",
+          "#767f8a",
+          "#a7adb4",
+          "#d4d7da",
+          "#eff0f2"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#8492a6",
+        "tonalRamp": [
+          "#282c32",
+          "#424953",
+          "#5c6674",
+          "#748092",
+          "#a9b3c1",
+          "#c8ced7",
+          "#e4e7eb",
+          "#f5f6f8"
+        ]
+      },
+      "muted-text": {
+        "role": "neutral",
+        "displayName": "Muted Text",
+        "canonical": "#5f6d82",
+        "tonalRamp": [
+          "#1d2127",
+          "#303641",
+          "#424c5b",
+          "#546072",
+          "#8f99a8",
+          "#b7bdc7",
+          "#dcdfe4",
+          "#f2f3f5"
+        ]
+      },
+      "smoke-dark": {
+        "role": "neutral",
+        "displayName": "Smoke Dark",
+        "canonical": "#c0ccda",
+        "tonalRamp": [
+          "#3a3d41",
+          "#60666d",
+          "#868f99",
+          "#a9b4c0",
+          "#d3dbe5",
+          "#e3e8ee",
+          "#f1f4f7",
+          "#fafbfc"
+        ]
+      },
+      "smoke": {
+        "role": "neutral",
+        "displayName": "Smoke",
+        "canonical": "#e0e6ed",
+        "tonalRamp": [
+          "#434547",
+          "#707376",
+          "#9da1a6",
+          "#c5cad1",
+          "#e9eef2",
+          "#f1f4f7",
+          "#f8fafb",
+          "#fdfdfe"
+        ]
+      },
+      "snow-dark": {
+        "role": "neutral",
+        "displayName": "Snow Dark",
+        "canonical": "#eff2f7",
+        "tonalRamp": [
+          "#48494a",
+          "#78797c",
+          "#a7a9ad",
+          "#d2d5d9",
+          "#f4f6f9",
+          "#f8f9fb",
+          "#fbfcfd",
+          "#fefefe"
+        ]
+      },
+      "snow": {
+        "role": "neutral",
+        "displayName": "Snow",
+        "canonical": "#f9fafc",
+        "tonalRamp": [
+          "#4b4b4c",
+          "#7c7d7e",
+          "#aeafb0",
+          "#dbdcde",
+          "#fbfcfd",
+          "#fcfdfe",
+          "#fefefe",
+          "#ffffff"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#4d4d4d",
+          "#808080",
+          "#b2b2b2",
+          "#e0e0e0",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#17171d",
+        "tonalRamp": [
+          "#070709",
+          "#0c0c0e",
+          "#101014",
+          "#14141a",
+          "#5d5d61",
+          "#979799",
+          "#cccccd",
+          "#ececed"
+        ]
+      },
+      "night-deep": {
+        "role": "neutral",
+        "displayName": "Night Deep",
+        "canonical": "#121217",
+        "tonalRamp": [
+          "#050507",
+          "#09090c",
+          "#0d0d10",
+          "#101014",
+          "#59595d",
+          "#949497",
+          "#cbcbcc",
+          "#ececec"
+        ]
+      },
+      "night-raised": {
+        "role": "neutral",
+        "displayName": "Night Raised",
+        "canonical": "#252429",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#121214",
+          "#1a191d",
+          "#212024",
+          "#666669",
+          "#9d9c9f",
+          "#cfcfd0",
+          "#eeedee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline-xl": {
+        "displayName": "Page Title (h1)",
+        "purpose": "Page titles over a 0.5px hairline underline."
+      },
+      "headline": {
+        "displayName": "Section (h2)",
+        "purpose": "Section and card titles."
+      },
+      "title": {
+        "displayName": "Subsection (h3)",
+        "purpose": "Subsections."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All running text and controls."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers, small buttons, badges, filter tabs."
+      },
+      "eyebrow": {
+        "displayName": "Eyebrow",
+        "purpose": "Uppercase labels above values."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code, account numbers, card art numbers."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-border",
+        "value": "inset 0 0 0 0.5px rgba(0,0,0,0.125)",
+        "purpose": "Hairline edge on buttons and cards; rgba(255,255,255,0.25) in dark."
+      },
+      {
+        "name": "shadow-sm",
+        "value": "0 2px 2px rgba(0,0,0,0.04)",
+        "purpose": "Resting cards (with border), hovered rows."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 2px 2px rgba(0,0,0,0.04), 0 8px 8px -8px rgba(0,0,0,0.04)",
+        "purpose": "Hovered default buttons; Tailwind default shadow."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 2px 2px rgba(0,0,0,0.04), 0 8px 16px -4px rgba(0,0,0,0.04)",
+        "purpose": "Sidebar."
+      },
+      {
+        "name": "shadow-menu",
+        "value": "inset 0 0 0 0.5px rgba(0,0,0,0.125), 0 1px 1px rgba(0,0,0,0.02), 0 4px 8px -4px rgba(0,0,0,0.04), 0 16px 24px -8px rgba(0,0,0,0.06)",
+        "purpose": "Dropdowns and popovers."
+      },
+      {
+        "name": "shadow-modal",
+        "value": "inset 0 0 0 0.5px rgba(0,0,0,0.125), 0 1px 1px rgba(0,0,0,0.02), 0 8px 16px -4px rgba(0,0,0,0.04), 0 24px 32px -8px rgba(0,0,0,0.06)",
+        "purpose": "Dialogs."
+      },
+      {
+        "name": "focus-ring",
+        "value": "inset 0 0 0 0.5px #338eda, 0 0 0 3px rgba(51,142,218,0.25)",
+        "purpose": "Shared focus-visible treatment for buttons and inputs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "hover-snap",
+        "value": "0s",
+        "purpose": "Hover/focus states apply instantly."
+      },
+      {
+        "name": "release",
+        "value": "0.125s ease-in-out",
+        "purpose": "Default return transition for color, background, shadow."
+      },
+      {
+        "name": "modal-enter",
+        "value": "0.2s (scale 0.9 to 1, fade)",
+        "purpose": "Dialogs and backdrops opening."
+      },
+      {
+        "name": "modal-exit",
+        "value": "0.15s",
+        "purpose": "Closing is faster than opening."
+      },
+      {
+        "name": "drawer",
+        "value": "0.3s",
+        "purpose": "Mobile sidebar slide and overlay fade."
+      },
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Occasional entrance easing (marketing, card grants)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "32em"
+      },
+      {
+        "name": "tablet",
+        "value": "48em"
+      },
+      {
+        "name": "md",
+        "value": "56em"
+      },
+      {
+        "name": "sidebar-pinned",
+        "value": "1024px"
+      },
+      {
+        "name": "wide",
+        "value": "72em"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Neutral white action with a hairline inset border; the everyday button.",
+      "html": "<button class=\"ds-btn ds-btn-default\">Export</button>",
+      "css": ".ds-btn{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border:0;border-radius:6px;font-size:16px;font-weight:600;cursor:pointer;transition:box-shadow .125s ease-in-out,background-color .125s ease-in-out,color .125s ease-in-out}.ds-btn:hover{transition-duration:0s}.ds-btn:focus-visible{outline:none;box-shadow:inset 0 0 0 .5px #338eda,0 0 0 3px rgba(51,142,218,.25)}.ds-btn-default{background:#fff;color:#1f2d3d;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.125)}.ds-btn-default:hover{background:#f2f2f2;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.15),0 2px 2px rgba(0,0,0,.04),0 8px 8px -8px rgba(0,0,0,.04)}"
+    },
+    {
+      "name": "Info Button",
+      "kind": "button",
+      "refersTo": "button-info",
+      "description": "Tinted blue fill with deep navy text; the usual primary form action (also input[type=submit]).",
+      "html": "<button class=\"ds-btn ds-btn-info\">Donate</button>",
+      "css": ".ds-btn{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border:0;border-radius:6px;font-size:16px;font-weight:600;cursor:pointer;transition:box-shadow .125s ease-in-out,background-color .125s ease-in-out,color .125s ease-in-out}.ds-btn:hover{transition-duration:0s}.ds-btn:focus-visible{outline:none;box-shadow:inset 0 0 0 .5px #338eda,0 0 0 3px rgba(51,142,218,.25)}.ds-btn-info{background:#74b2e6;color:#164b78}.ds-btn-info:hover{background:#5ea6e2;color:#0a2337}.ds-btn-info:active{background:#2174b9}"
+    },
+    {
+      "name": "Success Button",
+      "kind": "button",
+      "refersTo": "button-success",
+      "description": "Mint fill with deep green text for positive, money-in actions.",
+      "html": "<button class=\"ds-btn ds-btn-success\">Subscribe</button>",
+      "css": ".ds-btn{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border:0;border-radius:6px;font-size:16px;font-weight:600;cursor:pointer;transition:box-shadow .125s ease-in-out,background-color .125s ease-in-out,color .125s ease-in-out}.ds-btn:hover{transition-duration:0s}.ds-btn:focus-visible{outline:none;box-shadow:inset 0 0 0 .5px #338eda,0 0 0 3px rgba(51,142,218,.25)}.ds-btn-success{background:#33d6a6;color:#0a3327}.ds-btn-success:hover{background:#28c798}"
+    },
+    {
+      "name": "Destroy Button",
+      "kind": "button",
+      "refersTo": "button-destroy",
+      "description": "White button with oxblood text; washes red on hover. Never a solid red fill.",
+      "html": "<button class=\"ds-btn ds-btn-destroy\">Cancel card</button>",
+      "css": ".ds-btn{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border:0;border-radius:6px;font-size:16px;font-weight:600;cursor:pointer;transition:box-shadow .125s ease-in-out,background-color .125s ease-in-out,color .125s ease-in-out}.ds-btn:hover{transition-duration:0s}.ds-btn:focus-visible{outline:none;box-shadow:inset 0 0 0 .5px #338eda,0 0 0 3px rgba(51,142,218,.25)}.ds-btn-destroy{background:#fff;color:#891a2a;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.125)}.ds-btn-destroy:hover{background:rgba(236,55,80,.125)}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Transparent field with hairline border; blue border and ring on focus.",
+      "html": "<label class=\"ds-label\">Your email<input class=\"ds-input\" type=\"email\" placeholder=\"jsmith@gmail.com\"></label>",
+      "css": ".ds-label{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;display:block;color:#1f2d3d;font-size:16px;max-width:24rem}.ds-input{display:block;width:100%;margin-top:4px;min-height:36px;padding:4px 8px;font:inherit;color:inherit;background:transparent;border:1px solid #e5e7eb;border-radius:6px;outline:0;box-sizing:border-box}.ds-input::placeholder{color:#c0ccda}.ds-input:focus{border-color:#338eda;box-shadow:0 0 0 3px rgba(51,142,218,.25)}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "White surface, 8px radius, hairline shadow border, 16px padding; holds a stat label and tabular money value.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-stat-label\">TOTAL REVENUE</div><div class=\"ds-stat-value\">$1,240.00</div></div>",
+      "css": ".ds-card{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;background:#fff;color:#1f2d3d;padding:16px;border-radius:8px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.125),0 2px 2px rgba(0,0,0,.04);max-width:20rem}.ds-stat-label{font-size:14px;font-weight:600;opacity:.75;text-transform:uppercase}.ds-stat-value{font-size:2rem;font-weight:600;line-height:1;margin-top:6px;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Status Pills",
+      "kind": "chip",
+      "refersTo": "badge-status-success",
+      "description": "12.5% tinted washes with colored text; red count badge is the one solid pill.",
+      "html": "<span class=\"ds-pill ds-pill-success\">Settled</span> <span class=\"ds-pill ds-pill-pending\">Pending</span> <span class=\"ds-pill ds-pill-error\">Declined</span> <span class=\"ds-pill ds-pill-count\">3</span>",
+      "css": ".ds-pill{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;display:inline-flex;align-items:center;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:500;line-height:1.125;letter-spacing:.01em;font-variant-numeric:tabular-nums}.ds-pill-success{background:rgba(51,214,166,.125);color:#1f8164}.ds-pill-pending{background:rgba(241,196,15,.125);color:#b8950b}.ds-pill-error{background:rgba(137,26,42,.125);color:#891a2a}.ds-pill-count{background:#ec3750;color:#fff}"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "refersTo": "nav-item-current",
+      "description": "Dock items with muted icons; current page is red text and icon on a 10% red wash.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-nav-section\">Spend</div><a class=\"ds-nav-item ds-current\" href=\"#\"><svg viewBox=\"0 0 32 32\" width=\"24\" height=\"24\"><path d=\"M16 4 4 13v15h8v-9h8v9h8V13z\"/></svg>Home</a><a class=\"ds-nav-item\" href=\"#\"><svg viewBox=\"0 0 32 32\" width=\"24\" height=\"24\"><rect x=\"4\" y=\"8\" width=\"24\" height=\"16\" rx=\"3\"/></svg>Cards</a></nav>",
+      "css": ".ds-nav{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;width:14rem;display:flex;flex-direction:column;gap:2px}.ds-nav-section{font-size:12px;font-weight:700;text-transform:uppercase;color:#8492a6;margin:8px 0 4px}.ds-nav-item{display:flex;align-items:center;gap:8px;padding:4px;border-radius:8px;font-size:14px;color:#1f2d3d;text-decoration:none;transition:all .125s ease-in-out}.ds-nav-item svg{fill:#8492a6}.ds-nav-item:hover{background:rgba(0,0,0,.05);transition-duration:0s}.ds-nav-item.ds-current{color:#ec3750;background:rgba(236,55,80,.1)}.ds-nav-item.ds-current svg{fill:#ec3750}"
+    },
+    {
+      "name": "Callout",
+      "kind": "custom",
+      "refersTo": "callout",
+      "description": "Tinted bordered notice with optional emoji; info/warning/error/success.",
+      "html": "<div class=\"ds-callout\"><span class=\"ds-callout-emoji\">💡</span><div><strong>Upload your receipt</strong><br>Card charges need a receipt within a week.</div></div>",
+      "css": ".ds-callout{font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;display:flex;align-items:center;gap:16px;padding:16px;border-radius:8px;border:1px solid #377fe9;background:#eef4ff;color:#377fe9;max-width:28rem}.ds-callout strong{font-weight:600}.ds-callout-emoji{font-size:1.5rem}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Friendly Ledger",
+    "overview": "HCB is a money tool first. A teenager opens it to see a balance, check a transaction, upload a receipt, or send a payment, and every screen has to read as trustworthy and exact. The system gets there through restraint: system fonts, near-white pages, white cards with hairline borders, tabular numbers, and a neutral slate-ink text scale. Nothing is decorative for its own sake, and the interface stays out of the way of the numbers.\n\nThe friendliness comes from Hack Club, not from ornament. Hack Club red marks where you are, not what to click. Colored buttons use soft pastel fills with dark text, which reads approachable rather than alarming. Copy is warm and plain. Emoji show up in callouts, and the product keeps a few deliberate easter eggs (seasonal flying ghosts, gold \"fancy\" and \"icy\" transaction rows for special transfers). These are rare, earned moments. They never touch a money figure or a form a user is trying to finish.\n\nInteraction is tactile and snappy. Hover states land instantly (`transition-duration: 0s`) and ease back out over 125ms. Borders are half-pixel hairlines. Surfaces sit just barely above the page. Light and dark themes are both first-class: dark is a near-black violet-gray (not pure black, not navy), set via `html[data-dark]` from a cookie or the system preference.",
+    "keyCharacteristics": [
+      "System-font UI with tight, slightly negative-tracked semibold headings and tabular figures everywhere money appears.",
+      "Near-white page (`snow`), white cards, half-pixel inset borders, whisper-soft shadows.",
+      "Hack Club red is the \"you are here\" signal (current nav item, active tab, count badges, progress bar), not a generic CTA fill.",
+      "Pastel-tinted buttons with deep same-hue text; status shown as 12.5%-alpha tinted pills.",
+      "Instant-on hover, 125ms ease-out; modals scale in from 0.9 and leave faster than they arrive.",
+      "Full parity dark theme on `#17171d` with raised surfaces at `#252429`.",
+      "Playfulness is rare and deliberate."
+    ],
+    "rules": [
+      {
+        "name": "The You-Are-Here Rule",
+        "body": "Hack Club Red marks location and attention (current page, active tab, unread count), not general actions. A screen's primary action uses a tinted button (info, success, or default), not a red slab.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tinted Status Rule",
+        "body": "Status is a 12.5%-alpha wash of the status color with the color (or its deep variant) as text, in a full pill. Never a saturated fill with white text, except the red count badge.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Reds Rule",
+        "body": "Brand red and error red are different colors with different jobs. Errors use Error Oxblood (or the callout's `#d73a49`), never `hack-club-red`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every table cell and every amount uses tabular numerals so columns of money align. Never set money in a proportional or display face.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "The app uses the system stack only. Phantom Sans belongs to marketing; Space Mono and Damion appear only inside the check-deposit artwork.",
+        "section": "typography"
+      },
+      {
+        "name": "The Barely-There Rule",
+        "body": "Resting surfaces lift by at most `--shadow-border-sm`. If you can clearly see a card's shadow at rest, it's too heavy.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Float-Only Rule",
+        "body": "Menu and modal shadows are for things that float above the page. Never put them on inline cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** build with the existing classes and helpers (`.btn` plus a `bg-*` intent, `.card`, `.pop`, `.badge`, `.heading`, `.callout`, `inline_icon`, `render_money`) before writing new CSS. Tailwind utilities are available (preflight off, dark variant on `[data-dark=\"true\"]`).",
+      "**Do** design every surface in both themes. Light uses snow (`#f9fafc`), white cards, and ink text; dark uses night (`#17171d`), night-raised cards, and smoke text. Use `[data-dark='true']` overrides or Tailwind `dark:`.",
+      "**Do** use 0.5px hairlines and `--shadow-border-sm` for card edges, and keep resting shadows barely visible.",
+      "**Do** render every amount with `render_money` and tabular numerals, right-aligned in tables.",
+      "**Do** use Hack Club Red for location (current nav, active tab, counts) and the tinted info or success button for a screen's main action.",
+      "**Do** show status as a 12.5% tinted pill with colored text.",
+      "**Do** make hover snap instantly (`transition-duration: 0s`) and release over 125ms ease-in-out. Modals enter at 0.2s and leave at 0.15s. Wrap larger motion in `prefers-reduced-motion`.",
+      "**Do** use the shared focus treatment: Signal Blue hairline plus a 3px 25% blue ring.",
+      "**Do** keep playful touches (emoji in callouts, seasonal effects, celebratory rows) rare and deliberate, limited to celebratory moments and empty states.",
+      "**Do** use `muted-text` (`#5f6d82`), not `muted`, for readable secondary copy on light backgrounds."
+    ],
+    "donts": [
+      "**Don't** make the UI childish or kiddie: no cartoonish illustration, bubbly oversized rounding, rainbow fills, or copy that talks down to teens. They are operating real money.",
+      "**Don't** reach for generic SaaS template patterns: purple-gradient heroes, icon-grid feature cards, glassy gradient stat tiles, or big number-plus-label \"metric\" boilerplate.",
+      "**Don't** fill primary buttons with solid `#ec3750` and white text, and don't use brand red for errors. Errors use oxblood (`#891a2a`) or the error callout.",
+      "**Don't** add decoration, color, or motion to money figures, balances, or any form someone is in the middle of completing.",
+      "**Don't** introduce new fonts in the app. No Phantom Sans (marketing only), and no web display faces.",
+      "**Don't** use weights above 600 except for the `h1` page title.",
+      "**Don't** use heavy or colored drop shadows on inline cards. Menu and modal shadows are for floating layers only.",
+      "**Don't** copy admin-tool styling (dotted orange `admin-tools` outline, admin layout) into user-facing UI.",
+      "**Don't** use pure black (`#000`) backgrounds in dark mode or pure black text in light mode. Use night (`#17171d`) and ink (`#1f2d3d`)."
+    ]
+  }
+}
