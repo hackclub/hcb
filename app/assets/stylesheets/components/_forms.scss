@@ -318,6 +318,10 @@ input[type='search']::-webkit-search-decoration {
   margin-bottom: 1rem;
 }
 
+.field--edit {
+  @apply flex items-center justify-between gap-4 mb-2;
+}
+
 // Stacked label-above-control fields, sized to their container. Put this on a
 // form (or any wrapper) whose fields sit inside sectioned cards — the global
 // 24rem cap on inputs would otherwise leave a ragged right edge.
