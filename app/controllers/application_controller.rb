@@ -76,6 +76,18 @@ class ApplicationController < ActionController::Base
 
   rescue_from Authz::NotAuthorized, with: :user_not_authorized
 
+  # Refusals in a controller that calls `refuse_with_not_found` answer like a
+  # missing record, for signed-in users this flag is on for.
+  REFUSAL_NOT_FOUND_FLAG = :authz_refusal_not_found_2026_12_16
+
+  class_attribute :refusal_not_found_actions, instance_accessor: false, default: nil
+
+  # `refuse_with_not_found`, or with `only:`/`except:` for some actions.
+  # Subclasses inherit it.
+  def self.refuse_with_not_found(only: nil, except: nil)
+    self.refusal_not_found_actions = { only: only && Array(only).map(&:to_s), except: Array(except).map(&:to_s) }
+  end
+
   rescue_from ActionView::MissingTemplate, with: :not_found
 
   rescue_from Rack::Timeout::RequestTimeoutException do |exception|
@@ -144,12 +156,34 @@ class ApplicationController < ActionController::Base
   end
 
   def user_not_authorized
+    return refuse_as_not_found if refuse_with_not_found?
+
     flash[:error] = "You are not authorized to perform this action."
     if current_user || !request.get?
       redirect_back_or_to root_path
     else
       redirect_to auth_users_path(return_to: request.url, require_reload: true)
     end
+  end
+
+  # Signed-out visitors still go to log in.
+  def refuse_with_not_found?
+    actions = self.class.refusal_not_found_actions
+    return false if actions.nil? || current_user.nil?
+    return false if actions[:only]&.exclude?(action_name) || actions[:except].include?(action_name)
+
+    Flipper.enabled?(REFUSAL_NOT_FOUND_FLAG, current_user)
+  end
+
+  # Answers exactly as a missing record would here. AppSignal ignores
+  # RecordNotFound, so these are counted separately.
+  def refuse_as_not_found
+    if defined?(Appsignal) && Appsignal.active?
+      Appsignal.increment_counter("authz_refusal_not_found", 1, controller: controller_path, action: action_name)
+    end
+
+    not_found = ActiveRecord::RecordNotFound.new("Not Found")
+    rescue_with_handler(not_found) || raise(not_found)
   end
 
   def info_for_paper_trail
