@@ -2,11 +2,11 @@
 
 <%# Each section of My reimbursements is its own table. A fixed layout keeps their columns lined up: Report takes the leftover width, everything else is pinned. %>
 <article class="table-container">
-  <table class="table-fixed min-w-[52rem]">
+  <table class="table-fixed min-w-[55rem]">
     <thead>
     <tr>
       <th class="w-12"><%# user avatar %></th>
-      <th class="w-40">Status</th>
+      <th class="w-52">Status</th>
       <th>Report</th>
       <th class="w-52">Organization</th>
       <th class="w-32">Amount</th>
@@ -20,12 +20,9 @@
             <%= avatar_for report.user, size: 24 %>
           </td>
           <td>
-            <% if report.status_description %>
-              <span class="ml0 badge bg-<%= report.status_color %> tooltipped tooltipped--e tooltipped--xl" aria-label="<%= report.status_description %>">
-                <%= report.status_text %>
-              </span>
-            <% else %>
-              <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+            <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+            <% if report.waiting_on %>
+              <div class="muted text-xs mt-1 truncate" title="<%= report.waiting_on_text(viewer: current_user) %>"><%= report.waiting_on_text(viewer: current_user) %></div>
             <% end %>
           </td>
           <td class="truncate">

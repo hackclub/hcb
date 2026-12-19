@@ -96,7 +96,7 @@
             <strong><%= report.name %></strong>
             <% if report.event %><span class="muted block h5 mt0"><%= report.event.name %></span><% end %>
           </span>
-          <span class="badge bg-<%= report.status_color %> flex-shrink-0 tooltipped tooltipped--w" aria-label="<%= report.status_description %>"><%= report.status_text %></span>
+          <span class="badge bg-<%= report.status_color %> flex-shrink-0 tooltipped tooltipped--w" aria-label="<%= report.waiting_on_text(viewer: current_user) %>"><%= report.status_text %></span>
         <% end %>
       <% end %>
     <% end %>

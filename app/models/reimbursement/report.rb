@@ -246,11 +246,26 @@ module Reimbursement
       return "primary"
     end
 
-    def status_description
-      return "Review requested from #{event&.name || "the organization"}" if submitted?
-      return "HCB is reviewing this report" if reimbursement_requested?
+    # Who has to act next for a pending report to move forward: the person who
+    # filed it (draft), the organization (submitted), or HCB (reimbursement requested).
+    def waiting_on
+      return :submitter if draft?
+      return :organization if submitted?
+      return :hcb if reimbursement_requested?
 
       nil
+    end
+
+    def waiting_on_name(party = waiting_on, viewer: nil)
+      case party
+      when :submitter then viewer.present? && viewer == user ? "you" : user.first_name.presence || "the submitter"
+      when :organization then event&.name || "the organization"
+      when :hcb then "HCB operations"
+      end
+    end
+
+    def waiting_on_text(viewer: nil)
+      "Waiting on #{waiting_on_name(viewer:)}" if waiting_on
     end
 
     def initiated_transfer_text

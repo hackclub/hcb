@@ -59,12 +59,9 @@
           <% @reports.each do |report| %>
             <tr class="clickable">
               <td>
-                <% if report.status_description %>
-                  <span class="ml0 badge bg-<%= report.status_color %> tooltipped tooltipped--e tooltipped--xl" aria-label="<%= report.status_description %>">
-                    <%= report.status_text %>
-                  </span>
-                <% else %>
-                  <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+                <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+                <% if report.waiting_on %>
+                  <div class="muted text-xs mt-1 truncate" title="<%= report.waiting_on_text(viewer: current_user) %>"><%= report.waiting_on_text(viewer: current_user) %></div>
                 <% end %>
               </td>
               <td style="max-width: 500px; overflow: hidden; text-overflow: ellipsis;">
