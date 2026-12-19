@@ -10,7 +10,7 @@ class CheckDepositsController < ApplicationController
 
     authorize! @check_deposit
 
-    @check_deposits = CheckDeposit.where(event: @event).includes(:ledger_item).order(created_at: :desc)
+    @check_deposits = @event.check_deposits.with_attached_front.includes(ledger_item: { primary_ledger: :event }).order(created_at: :desc)
   end
 
   def create

@@ -135,7 +135,7 @@ RSpec.describe "Authorization matrix: v4 API", type: :request do
       token = create(:api_token, user: authz_user(:manager, event), scopes: "read write")
       token.revoke
 
-      get api_v4_event_path(event), headers: { "Authorization" => "Bearer #{token.token}" }
+      get api_v4_event_path(event), headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
 
       expect(response).to have_http_status(:unauthorized)
     end

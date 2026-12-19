@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Who gets through the pages whose policies were converted from Pundit.
-RSpec.describe "Authorization matrix: converted policies", type: :request do
+# Who gets through the ledger and payment recipient pages.
+RSpec.describe "Authorization matrix: ledgers and payment recipients", type: :request do
   org_members = %i[reader member manager parent_reader parent_member parent_manager auditor admin]
 
   describe "GET /ledgers/:id" do
@@ -50,7 +50,7 @@ RSpec.describe "Authorization matrix: converted policies", type: :request do
     end
 
     # The org is gone, so nobody can delete its recipients:
-    # role_at_least? answers false for everyone, admins included, without an org.
+    # Role checks answer false for everyone, admins included, without an org.
     it "keeps a deleted org's recipient, even for an admin" do
       event = authz_org
       recipient = create(:payment_recipient, event:)
