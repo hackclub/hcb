@@ -112,7 +112,7 @@ RSpec.describe AdminController, type: :controller do
       account_numbers ach applications bank_fees checks contracts disbursements
       donations emails employee_payments employees events google_workspaces
       hcb_codes increase_checks invoices ledger ledger_items paypal_transfers
-      pending_ledger raw_transactions recurring_donations reimbursements sponsors
+      pending_ledger raw_transactions receipts recurring_donations reimbursements sponsors
       stripe_card_personalization_designs stripe_cards users wires wise_transfers
     ].each do |action|
       it "##{action} paginates in the table footer, not the filter bar" do

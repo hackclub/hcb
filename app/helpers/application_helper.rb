@@ -9,6 +9,7 @@ module ApplicationHelper
   include AdminTablesHelper
   include AuditLogHelper
   include ComboboxHelper
+  include CommentsHelper
   include DateFormatHelper
   include DisputesHelper
   include DonationsHelper
@@ -38,7 +39,7 @@ module ApplicationHelper
 
   # Flash keys that aren't messages, and so are never rendered as one.
   def renderable_flash
-    flash.to_h.except("confetti", "confetti_emojis", "popover")
+    flash.to_h.except("confetti", "confetti_emojis", "popover", "success_link")
   end
 
   # Inline image for PDF templates; the renderer can't reach our asset host from dev.
@@ -54,7 +55,7 @@ module ApplicationHelper
   def sorted_relation(relation, columns, sort:, default_direction: :desc)
     default_column = columns.find { |c| c[:default] } || columns.first
 
-    sort_key, sort_direction = organizer_signed_in? && sort&.first ? sort : [default_column[:key], default_direction]
+    sort_key, sort_direction = allowed_to?(:sort_tables?, @event) && sort&.first ? sort : [default_column[:key], default_direction]
 
     sort_direction = sort_direction.to_s.in?(%w[asc desc]) ? sort_direction : default_direction.to_s
     column_def = columns.find { |c| c[:key] == sort_key.to_s } || default_column
@@ -296,14 +297,22 @@ module ApplicationHelper
     end
 
     if stripe_obj.nil?
-      record
+      admin_inspectable_fields(record)
     else
       result = {}
-      result[record.class] = record
+      result[record.class] = admin_inspectable_fields(record)
       result["stripe_obj"] = stripe_obj
 
       result
     end
+  end
+
+  # A record's fields for the staff inspector, without the ones Lockbox
+  # decrypts (its JSON already left them out). The pages made for those
+  # fields check who may see them.
+  def admin_inspectable_fields(record)
+    encrypted = record.class.try(:lockbox_attributes)&.keys&.map(&:to_s) || []
+    (record.attribute_names - encrypted).index_with { |name| record.read_attribute(name) }
   end
 
   def development_mode_flavor
