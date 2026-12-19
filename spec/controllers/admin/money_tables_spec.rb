@@ -8,11 +8,7 @@ RSpec.describe AdminController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "index filter forms submit the params the controller reads" do
     {
@@ -72,7 +68,7 @@ RSpec.describe AdminController, type: :controller do
   describe "row popovers" do
     # Each row's popover needs its HcbCode. The action loads the page's in one
     # query, so the popover helper shouldn't query per row. (The table's other
-    # per-row lookups, like `pending_expired?`, predate the redesign.)
+    # per-row lookups, like `pending_expired?`, aren't covered here.)
     it "#disbursements doesn't look up an HCB code per row" do
       create_list(:disbursement, 3).each { |disbursement| HcbCode.find_or_create_by!(hcb_code: disbursement.outgoing_hcb_code) }
       helper_queries = 0
@@ -145,7 +141,6 @@ RSpec.describe Admin::CheckDepositsController, type: :controller do
 
   before do
     admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
     create_session(admin, verified: true)
   end
 

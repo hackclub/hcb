@@ -8,11 +8,7 @@ RSpec.describe AdminController, type: :controller do
   include AdminUiParityHelpers
   render_views
 
-  before do
-    admin = create(:user, :make_admin)
-    Flipper.enable(Admin::SidebarLayout::FLAG, admin)
-    create_session(admin, verified: true)
-  end
+  before { create_session(create(:user, :make_admin), verified: true) }
 
   describe "index filter forms submit the params the controller reads" do
     {
@@ -70,9 +66,8 @@ end
     include SessionSupport
     render_views
 
-    it "renders #index with the sidebar flag" do
+    it "renders #index" do
       admin = create(:user, :make_admin)
-      Flipper.enable(Admin::SidebarLayout::FLAG, admin)
       create_session(admin, verified: true)
 
       get :index

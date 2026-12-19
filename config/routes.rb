@@ -717,7 +717,7 @@ Rails.application.routes.draw do
   get "privacy", to: redirect("https://hackclub.com/privacy-and-terms/")
   get "faq", to: redirect("https://help.hcb.hackclub.com")
   get "roles", to: "static_pages#roles"
-  get "admin_tools", to: "static_pages#admin_tools" # Redirects to the admin homepage with the admin redesign on.
+  get "admin_tools", to: redirect("/admin/home") # The old admin tools page, now the admin homepage.
   get "audit", to: "admin#audit"
 
   # Marketing landing pages. Public, server-rendered, largely static. Built so future

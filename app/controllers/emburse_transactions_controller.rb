@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 class EmburseTransactionsController < ApplicationController
-  include Admin::SidebarShell
+  include Admin::Shell
 
-  admin_sidebar_shell only: :index
+  admin_shell only: :index
   before_action :set_emburse_transaction, only: [:edit, :update]
   skip_before_action :signed_in_user
 

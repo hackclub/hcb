@@ -23,7 +23,6 @@ export default function CommandBar({
   admin_override_pretend = false,
   adminUrls = {},
   has_followed_events = false,
-  admin_redesign = false,
 }) {
   return (
     <div style={{ position: 'relative', zIndex: '100000000' }}>
@@ -33,9 +32,7 @@ export default function CommandBar({
             a => a.id !== 'my-feed' || has_followed_events
           ),
           ...(admin || admin_override_pretend
-            ? adminActions(adminUrls, !admin && admin_override_pretend).filter(
-                a => a.id !== 'admin-home' || admin_redesign
-              )
+            ? adminActions(adminUrls, !admin && admin_override_pretend)
             : []),
         ]}
         options={{

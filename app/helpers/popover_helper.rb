@@ -121,7 +121,7 @@ module PopoverHelper
   # Google Workspaces): what to call it, and the route helper for its "Process"
   # screen. Add a type here to give its table rows a Process popover. Each
   # screen renders itself as a bare turbo frame inside the popover (see
-  # `Admin::ReviewRedirect#render_process_screen`) and still works as a full
+  # `Admin::BaseController#render_popover_screen`) and still works as a full
   # page, which is what the pop-out link goes to.
   ADMIN_PROCESS_SCREENS = {
     "AchTransfer"          => { label: "ACH transfer", path: :ach_start_approval_admin_path },
@@ -188,9 +188,9 @@ module PopoverHelper
   end
 
   # A user's admin settings, from admin tables. Its two columns get the wide
-  # popover. Only the redesign's `+sidebar` settings page renders the frame.
+  # popover.
   def user_admin_popover_data(user)
-    return {} unless user && admin_popovers_enabled? && Admin::SidebarLayout.enabled_for?(current_user)
+    return {} unless user && admin_popovers_enabled?
 
     path = admin_user_path(user)
     popover_data(

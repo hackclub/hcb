@@ -9,7 +9,6 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
   let(:pinned_grid) { "turbo-frame#admin_pinned_cards .admin-pinned-grid" }
 
   before do
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
     sign_in(user)
     # The async badges would otherwise call Airtable and other external services
     allow_any_instance_of(AdminController).to receive(:pending_task).and_return(0)
@@ -162,15 +161,6 @@ RSpec.describe "Pinning admin pages to the admin homepage", type: :system do
     it "keeps the box on the Admin link alone without pins" do
       visit root_path
       expect(page).to have_css("nav.dock a.admin-tools")
-      expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
-    end
-
-    it "hides them with the flag off" do
-      pin_on_admin_homepage
-      Flipper.disable(Admin::SidebarLayout::FLAG, user)
-
-      visit root_path
-      expect(page).to have_css("nav.dock")
       expect(page).to have_no_css("a[data-admin-pin]", visible: :all)
     end
 

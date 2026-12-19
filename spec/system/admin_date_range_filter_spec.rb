@@ -6,7 +6,6 @@ RSpec.describe "Admin filter bar date range", type: :system do
   let(:user) { create(:user, :make_admin) }
 
   before do
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
     sign_in(user)
   end
 

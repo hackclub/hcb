@@ -46,23 +46,6 @@ module AdminUiParityHelpers
     matches.flat_map(&:last).uniq.sort
   end
 
-  # Runs the request in the block for `user` without the sidebar flag, then
-  # with it, and returns what `contract` collects from each page as
-  # `[without, with]`. Both must render, the second inside the admin shell.
-  def contracts_in_both_layouts(user, contract: -> { form_contracts })
-    Flipper.disable(Admin::SidebarLayout::FLAG)
-    yield
-    expect(response).to have_http_status(:ok)
-    before = contract.call
-
-    Flipper.enable(Admin::SidebarLayout::FLAG, user)
-    yield
-    expect(response).to have_http_status(:ok)
-    expect(page.at_css("main.admin-app")).to be_present
-
-    [before, contract.call]
-  end
-
   # The layout titles the page with an h2; a screen must not add its own h1.
   def expect_one_page_heading(text)
     headings = page.css("#main h1, #main h2").map { |h| h.text.squish }

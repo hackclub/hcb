@@ -18,39 +18,26 @@ RSpec.describe OrganizerPositionDeletionRequestsController, type: :controller do
 
   before { create_session(admin, verified: true) }
 
-  it "keeps the list and a request in the app layout without the admin redesign" do
+  it "opens requests from the list in a popover" do
     get :index
-    expect(page.at_css("main.admin-app")).to be_nil
 
-    get :show, params: { id: opdr.id }
-    expect(page.at_css("main.admin-app")).to be_nil
-    expect(page.at_css("turbo-frame#organizer_position_deletion_request_#{opdr.id}")).to be_nil
+    expect(page.at_css("main.admin-app")).to be_present
+    expect(page.at_css("a[data-popover-frame-id='organizer_position_deletion_request_#{opdr.id}']")).to be_present
   end
 
-  context "with the admin redesign" do
-    before { Flipper.enable(Admin::SidebarLayout::FLAG, admin) }
+  it "renders a request in the admin shell" do
+    get :show, params: { id: opdr.id }
 
-    it "opens requests from the list in a popover" do
-      get :index
+    expect(page.at_css("main.admin-app")).to be_present
+    expect(page.at_css("turbo-frame#organizer_position_deletion_request_#{opdr.id}")).to be_present
+  end
 
-      expect(page.at_css("main.admin-app")).to be_present
-      expect(page.at_css("a[data-popover-frame-id='organizer_position_deletion_request_#{opdr.id}']")).to be_present
-    end
+  it "renders only the frame for the popover" do
+    request.headers["Turbo-Frame"] = "organizer_position_deletion_request_#{opdr.id}"
 
-    it "renders a request in the admin shell" do
-      get :show, params: { id: opdr.id }
+    get :show, params: { id: opdr.id }
 
-      expect(page.at_css("main.admin-app")).to be_present
-      expect(page.at_css("turbo-frame#organizer_position_deletion_request_#{opdr.id}")).to be_present
-    end
-
-    it "renders only the frame for the popover" do
-      request.headers["Turbo-Frame"] = "organizer_position_deletion_request_#{opdr.id}"
-
-      get :show, params: { id: opdr.id }
-
-      expect(page.at_css("main.admin-app")).to be_nil
-      expect(page.at_css("turbo-frame#organizer_position_deletion_request_#{opdr.id}")).to be_present
-    end
+    expect(page.at_css("#tooltip-container")).to be_nil # not a whole page
+    expect(page.at_css("turbo-frame#organizer_position_deletion_request_#{opdr.id}")).to be_present
   end
 end

@@ -5,7 +5,7 @@ module Admin
     skip_verify_authorized
     before_action :signed_in_admin
 
-    include Admin::SidebarLayout
+    layout "admin"
 
     def index
       @page = params[:page] || 1

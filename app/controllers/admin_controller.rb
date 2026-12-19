@@ -14,9 +14,6 @@ class AdminController < Admin::BaseController
   TASK_SIZE_UNAVAILABLE = 9999
 
   def index
-    # /admin used to redirect here; keep that for admins without the redesign.
-    return redirect_to events_admin_index_path unless admin_sidebar_layout?
-
     totals = CanonicalTransactionService::Stats::DailyTotals.new(days: 30).run
     @raised_series = totals[:raised]
     @spent_series = totals[:spent]
@@ -63,16 +60,13 @@ class AdminController < Admin::BaseController
   # they were pinned. Pins live in the browser's localStorage, so the page asks
   # for them by id.
   def pinned_cards
-    return head(:not_found) unless admin_sidebar_layout?
-
     @cards = helpers.admin_pinned_cards(Array(params[:ids]))
 
     render :pinned_cards, layout: false
   end
 
   def nav
-    nav_class = admin_sidebar_layout? ? Admin::SidebarNav : Admin::Nav
-    @nav = nav_class.new(page_title: params[:title])
+    @nav = Admin::Nav.new(page_title: params[:title])
 
     render :nav, layout: false
   end
@@ -86,8 +80,8 @@ class AdminController < Admin::BaseController
     respond_to do |format|
       format.json { render json: { elapsed:, size: } }
       format.html do
-        badge = if admin_sidebar_layout? && size == TASK_SIZE_UNAVAILABLE
-                  # The redesign says so rather than showing the sentinel count.
+        badge = if size == TASK_SIZE_UNAVAILABLE
+                  # Says so rather than showing the sentinel count.
                   helpers.tag.span "?", class: "badge bg-muted h-fit tooltipped tooltipped--w", "aria-label": "Couldn't load this count"
                 else
                   helpers.badge_for size, class: "bg-#{size == 0 ? "muted" : "accent"}"
@@ -130,7 +124,7 @@ class AdminController < Admin::BaseController
                              "Are you really really sure you want to map this transaction? 🤔 it seems like a big one :)"
                            end
 
-    render_process_screen
+    render_popover_screen
   end
 
   def events
@@ -153,7 +147,7 @@ class AdminController < Admin::BaseController
   def event_process
     @event = Event.friendly.find(params[:id])
 
-    render_process_screen
+    render_popover_screen
   end
 
   def event_new
@@ -341,7 +335,7 @@ class AdminController < Admin::BaseController
     @page = params[:page] || 1
     @per = safe_per(100)
     @unique_bank_identifier = params[:unique_bank_identifier].presence
-    @bank_identifiers = known_bank_identifiers if admin_sidebar_layout?
+    @bank_identifiers = known_bank_identifiers
 
     relation = RawCsvTransaction
     relation = relation.where(unique_bank_identifier: @unique_bank_identifier) if @unique_bank_identifier
@@ -352,7 +346,7 @@ class AdminController < Admin::BaseController
   end
 
   def raw_transaction_new
-    @bank_identifiers = known_bank_identifiers if admin_sidebar_layout?
+    @bank_identifiers = known_bank_identifiers
   end
 
   def raw_transaction_create
@@ -365,9 +359,8 @@ class AdminController < Admin::BaseController
 
     redirect_to raw_transactions_admin_index_path, flash: { success: "Success" }
   rescue => e
-    # The redesign's form refills itself from these; the old one doesn't read them.
-    retry_params = admin_sidebar_layout? ? params.permit(:unique_bank_identifier, :date, :memo, :amount) : {}
-    redirect_to raw_transaction_new_admin_index_path(retry_params), flash: { error: e.message }
+    redirect_to raw_transaction_new_admin_index_path(params.permit(:unique_bank_identifier, :date, :memo, :amount)),
+                flash: { error: e.message }
   end
 
   def raw_intrafi_transactions
@@ -734,7 +727,7 @@ class AdminController < Admin::BaseController
   def ach_start_approval
     @ach_transfer = AchTransfer.find(params[:id])
 
-    render_process_screen
+    render_popover_screen
   end
 
   def ach_approve
@@ -778,7 +771,7 @@ class AdminController < Admin::BaseController
   def disbursement_process
     @disbursement = Disbursement.find(params[:id])
 
-    render_process_screen
+    render_popover_screen
   end
 
   def disbursement_approve
@@ -884,7 +877,7 @@ class AdminController < Admin::BaseController
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
 
-    render_process_screen
+    render_popover_screen
   end
 
   def paypal_transfers
@@ -909,7 +902,7 @@ class AdminController < Admin::BaseController
   def paypal_transfer_process
     @paypal_transfer = PaypalTransfer.find(params[:id])
 
-    render_process_screen
+    render_popover_screen
   end
 
   def wires
@@ -975,7 +968,7 @@ class AdminController < Admin::BaseController
       @approver = User.find_by(id: approval_attempt.whodunnit) if approval_attempt
     end
 
-    render_process_screen
+    render_popover_screen
   end
 
   def wire_lookup
@@ -1004,7 +997,7 @@ class AdminController < Admin::BaseController
   def wise_transfer_process
     @wise_transfer = WiseTransfer.find(params[:id])
 
-    render_process_screen
+    render_popover_screen
   end
 
   def applications
@@ -1236,7 +1229,7 @@ class AdminController < Admin::BaseController
   def invoice_process
     @invoice = Invoice.find(params[:id])
 
-    render_process_screen
+    render_popover_screen
   end
 
   def invoice_mark_paid
@@ -1320,7 +1313,7 @@ class AdminController < Admin::BaseController
   def google_workspace_process
     @g_suite = GSuite.find(params[:id])
 
-    render_process_screen
+    render_popover_screen
   end
 
   def google_workspace_approve
@@ -1655,8 +1648,7 @@ class AdminController < Admin::BaseController
     @count = relation.count
     @account_numbers = relation.page(@page).per(@per).order("events.id desc")
     # Including deleted organizations, which `includes(:event)` leaves out.
-    @events_by_id = Event.with_deleted.where(id: @account_numbers.map(&:event_id)).index_by(&:id) if admin_sidebar_layout?
-
+    @events_by_id = Event.with_deleted.where(id: @account_numbers.map(&:event_id)).index_by(&:id)
   end
 
   def email
@@ -1718,8 +1710,8 @@ class AdminController < Admin::BaseController
 
   def merchant_memo_check
     merchants = YellowPages::Merchant.merchants
-    # The redesign pages the list, so it only looks up one page's memos.
-    merchants = @merchants = Kaminari.paginate_array(merchants.to_a).page(params[:page]).per(safe_per(50)) if admin_sidebar_layout?
+    # Paged, so it only looks up one page's memos.
+    merchants = @merchants = Kaminari.paginate_array(merchants.to_a).page(params[:page]).per(safe_per(50))
 
     @data = merchants.map do |network_id, merchant|
       {
@@ -1762,14 +1754,11 @@ class AdminController < Admin::BaseController
   end
 
   def active_teenagers_leaderboard
-    return unless admin_sidebar_layout?
-
     @leaderboard = User.admin.map { |user| [user, user.managed_active_teenagers_count] }.sort_by { |_, count| -count }
   end
 
   def new_teenagers_leaderboard
     @link_creators = User.where(id: Referral::Link.select(:creator_id).map(&:creator_id).uniq).includes(:referral_links)
-    return unless admin_sidebar_layout?
 
     @leaderboard = @link_creators.map { |user| [user, user.new_teenagers_from_referrals_count] }.sort_by { |_, count| -count }
   end
@@ -1793,12 +1782,11 @@ class AdminController < Admin::BaseController
 
   private
 
-  # In the redesign a transaction is mapped from a popover over the ledger (or
-  # whichever list opened it), so go back to that list, ready for the next
-  # one, instead of leaving it for the full process page. The toast links to
-  # that page, since the list (unmapped by default) drops the row. Without the
-  # redesign, or when mapping from the process page itself, stay on the process
-  # page.
+  # A transaction is mapped from a popover over the ledger (or whichever list
+  # opened it), so go back to that list, ready for the next one, instead of
+  # leaving it for the full process page. The toast links to that page, since
+  # the list (unmapped by default) drops the row. When mapping from the process
+  # page itself, stay on it.
   def redirect_after_mapping(canonical_transaction, error: nil)
     flash[:error] = error if error
 
@@ -1816,10 +1804,8 @@ class AdminController < Admin::BaseController
     redirect_to list.to_s
   end
 
-  # The page on this site the request was made from, for admins in the redesign.
+  # The page on this site the request was made from.
   def mapping_popover_origin
-    return unless admin_sidebar_layout?
-
     referrer = url_from(request.referrer)
     URI.parse(referrer) if referrer
   rescue URI::InvalidURIError
@@ -1836,10 +1822,8 @@ class AdminController < Admin::BaseController
   end
 
   # The page's HcbCodes in one query, for `admin_popover_data_for(record,
-  # hcb_codes: @hcb_codes)`. Only the sidebar tables show popovers.
+  # hcb_codes: @hcb_codes)`.
   def admin_popover_hcb_codes(records, &code)
-    return {} unless admin_sidebar_layout?
-
     HcbCode.where(hcb_code: records.map(&code)).index_by(&:hcb_code)
   end
 
