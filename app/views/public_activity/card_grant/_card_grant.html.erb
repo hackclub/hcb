@@ -1,10 +1,9 @@
 <%# locals: (activity:, article: "a") %>
 <%# "a $50 card grant on Org for Jane". The grantee is left out when they did it themselves. %>
 <%# The amount is what was granted; the balance is zero once a grant is cancelled. %>
-<%# Grantees may be sent a grant by email alone, so the email is shown only to those allowed to see it. %>
 
 <% card_grant = activity.trackable %>
 <%= article %> <%= render_money card_grant.amount %> card grant on <%= link_to card_grant.event.name, card_grant.event %>
 <% unless activity.owner_id.present? && activity.owner_id == card_grant.user_id %>
-  for <span class="muted"><%= card_grant.user&.name || (allowed_to?(:view_email?, card_grant) ? card_grant.email : "its recipient") %></span>
+  for <%= render "public_activity/card_grant/grantee", card_grant: %>
 <% end %>
