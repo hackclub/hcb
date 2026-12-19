@@ -73,3 +73,4 @@ yarn-debug.log*
 !.claude/skills/loops-email-sending-best-practices/
 !.claude/skills/tiptap/
 !.claude/skills/hcb-review/
+!.claude/skills/hcb-product-review/
