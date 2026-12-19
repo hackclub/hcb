@@ -21,6 +21,13 @@ export default {
           outlineOffset: '-2px',
           boxShadow: 'none',
         },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #17171d',
+        },
         '.Tab': {
           border: '2px solid transparent',
         },
@@ -50,6 +57,13 @@ export default {
           outline: focusRing,
           outlineOffset: '-2px',
           boxShadow: 'none',
+        },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #e0e6ed',
         },
         '.Tab': {
           border: '2px solid transparent',
@@ -83,6 +97,13 @@ export default {
           outlineOffset: '-2px',
           boxShadow: 'none',
         },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #17171d',
+        },
         '.Tab': {
           border: '2px solid transparent',
         },
@@ -112,6 +133,13 @@ export default {
           outline: focusRing,
           outlineOffset: '-2px',
           boxShadow: 'none',
+        },
+        // Panels like Link's "save my information" are filled with
+        // colorBackground by default, the same as the inputs inside them.
+        '.Block': {
+          backgroundColor: 'transparent',
+          boxShadow: 'none',
+          border: '1px solid #e0e6ed',
         },
         '.Tab': {
           border: '2px solid transparent',

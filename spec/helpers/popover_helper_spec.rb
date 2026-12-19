@@ -190,8 +190,16 @@ RSpec.describe PopoverHelper, type: :helper do
 
   describe "#stripe_card_popover_data" do
     let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
+    let(:viewer) { create(:user) }
 
-    before { allow(helper).to receive(:auditor_signed_in?).and_return(false) }
+    before do
+      # Helper specs don't run through a controller, so wire up
+      # `allowed_to?` the way ApplicationController does.
+      user = viewer
+      helper.singleton_class.define_method(:allowed_to?) do |rule, record|
+        ActionPolicy.lookup(record).new(record, user:).apply(rule)
+      end
+    end
 
     it "opens a regular card in the popover" do
       data = helper.stripe_card_popover_data(stripe_card)
@@ -215,7 +223,7 @@ RSpec.describe PopoverHelper, type: :helper do
       end
 
       it "keeps the popover for auditors, who stay on the card page" do
-        allow(helper).to receive(:auditor_signed_in?).and_return(true)
+        viewer.update!(access_level: :auditor)
 
         data = helper.stripe_card_popover_data(stripe_card)
 
@@ -233,11 +241,12 @@ RSpec.describe PopoverHelper, type: :helper do
     before do
       create(:ledger_mapping, :on_primary, ledger: event.ledger, ledger_item: item)
 
-      # Helper specs don't run through a controller, so wire up Pundit's
-      # `policy` the way ApplicationController does.
+      # Helper specs don't run through a controller, so wire up
+      # `allowed_to?` the way ApplicationController does.
       current_user = user
-      helper.extend(Pundit::Authorization)
-      helper.singleton_class.define_method(:current_user) { current_user }
+      helper.singleton_class.define_method(:allowed_to?) do |rule, record|
+        ActionPolicy.lookup(record).new(record, user: current_user).apply(rule)
+      end
     end
 
     # Ledger::ItemsController#show serves the page to anyone the policy

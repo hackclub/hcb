@@ -47,10 +47,12 @@
       <strong>Expires on</strong>
       <span><%= format_date card_grant.expiration_at %></span>
     </p>
-    <p>
-      <strong>Email</strong>
-      <span><%= mail_to card_grant.email %></span>
-    </p>
+    <% if allowed_to?(:view_email?, card_grant) %>
+      <p>
+        <strong>Email</strong>
+        <span><%= mail_to card_grant.email %></span>
+      </p>
+    <% end %>
     <p>
       <strong>Allowed merchants</strong>
       <% if card_grant.allowed_merchants.any? %>

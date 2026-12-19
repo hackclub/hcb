@@ -6,20 +6,12 @@ RSpec.describe "ledger/items/linked_objects/_card_charge" do
   let(:stripe_card) { create(:stripe_card, :with_stripe_id) }
   let(:ledger_item) { create(:ledger_item, linked_object: card_charge) }
 
-  # View specs have no signed-in user for Pundit's `policy` helper, so every
-  # policy check answers false.
-  let(:denying_policy) do
-    Class.new do
-      def method_missing(*) = false
-
-      def respond_to_missing?(*) = true
-    end.new
-  end
-
+  # View specs have no controller behind `allowed_to?`, so every check
+  # answers false.
   # Session helpers come from the controller, so a view spec has none.
   before do
     without_partial_double_verification do
-      allow(view).to receive_messages(policy: denying_policy, current_user: nil, organizer_signed_in?: false)
+      allow(view).to receive_messages(allowed_to?: false, current_user: nil)
     end
   end
 

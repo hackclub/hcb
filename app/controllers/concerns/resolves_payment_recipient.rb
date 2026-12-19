@@ -13,7 +13,7 @@ module ResolvesPaymentRecipient
 
     hashid = permitted[:payment_recipient_id].presence
     recipient = hashid && @event.payment_recipients.find_by_hashid(hashid)
-    authorize recipient, :show? if recipient
+    authorize! recipient, to: :show? if recipient
     permitted[:payment_recipient_id] = recipient&.id
     permitted
   end

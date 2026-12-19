@@ -1,9 +1,9 @@
 <%# locals: (event:, payment:, payee: nil) %>
 
-<% if payee && params[:edit_payee].present? && policy(payee).update? %>
+<% if payee && params[:edit_payee].present? && allowed_to?(:update?, payee) %>
   <%= render "payees/edit_section", event:, payee:, destination: "payments", selected: params[:selected] %>
 <% else %>
-  <% disabled = !policy(event).create_payment? %>
+  <% disabled = !allowed_to?(:create_payment?, event) %>
   <% @can_transfer = !disabled %>
   <% editing = payment&.persisted? %>
   <% manual = payee&.managed? %>
@@ -24,6 +24,7 @@
             <div>
               <p class="font-bold text-lg m-0"><%= payee.display_name %></p>
               <p class="muted text-sm m-0"><%= payee.email %></p>
+              <%= render "payees/paid_as", payee: %>
             </div>
           </div>
         </div>

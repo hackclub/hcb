@@ -85,9 +85,14 @@
       max-width: 500px;
     }
 
-    // Admin process screens put details and actions side by side.
+    // Admin process screens put details and actions side by side, so they
+    // get most of the window rather than the default two-thirds.
     &.modal--popover--lg {
-      max-width: 1100px;
+      max-width: 1280px;
+
+      @media (min-width: 48em) {
+        width: 85vw;
+      }
     }
 
     @media (min-width: 48em) {
@@ -293,6 +298,18 @@
 
     header:has(&) h2 {
       padding-right: 112px;
+    }
+  }
+}
+
+.modal__external.modal__external--copy {
+  transform: translateX(-71px);
+
+  @media screen and (max-width: 32em) {
+    transform: translateX(-36px);
+
+    header:has(&) h2 {
+      padding-right: 152px;
     }
   }
 }
