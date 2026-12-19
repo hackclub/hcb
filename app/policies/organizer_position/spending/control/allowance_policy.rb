@@ -1,3 +1,6 @@
 # frozen_string_literal: true
 
-OrganizerPosition::Spending::Control::AllowancePolicy = Authz::PunditFacade.for(Authz::OrganizerPosition::Spending::Control::AllowancePolicy)
+class OrganizerPosition::Spending::Control::AllowancePolicy < ApplicationPolicy
+  def create? = staff?(:write) || manager?
+
+end

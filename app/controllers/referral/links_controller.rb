@@ -8,7 +8,7 @@ module Referral
       @link = Referral::Link.find_by(slug: params[:id]).presence
 
       if @link
-        authorize @link
+        authorize! @link
 
         # An anonymous visitor needs a session for the attribution to hang off
         # of, so it can be bound to a user once they sign up. This is the only
@@ -26,7 +26,7 @@ module Referral
         # This is only configurable by admins
         redirect_to @link.program.redirect_to.presence || root_path, allow_other_host: true
       else
-        skip_authorization
+        skip_verify_authorized!
 
         redirect_to params[:return_to] || root_path
       end
@@ -36,7 +36,7 @@ module Referral
       program = Referral::Program.find(params[:program_id])
       @link = program.links.new(name: params[:name], slug: params[:slug].presence, creator: current_user)
 
-      authorize(@link)
+      authorize!(@link)
 
       if @link.save
         flash[:success] = "Referral link created successfully."

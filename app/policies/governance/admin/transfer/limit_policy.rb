@@ -1,3 +1,9 @@
 # frozen_string_literal: true
 
-Governance::Admin::Transfer::LimitPolicy = Authz::PunditFacade.for(Authz::Governance::Admin::Transfer::LimitPolicy)
+class Governance::Admin::Transfer::LimitPolicy < ApplicationPolicy
+  # A method, not an alias, so edit? follows it. An admin impersonating a
+  # superadmin can't change transfer limits.
+  def update? = superadmin?
+  def history? = staff?(:write)
+
+end
