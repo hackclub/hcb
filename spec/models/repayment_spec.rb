@@ -187,6 +187,93 @@ RSpec.describe Repayment, type: :model do
     end
   end
 
+  describe ".repaying_ledger_items, for transfers from other organizations" do
+    let(:event) { create(:event, is_public: false) }
+    let(:sender) { create(:event) }
+    let(:other_sender) { create(:event) }
+    let!(:from_sender) { transfer_into(event, from: sender) }
+    let!(:from_other_sender) { transfer_into(event, from: other_sender) }
+    let(:user) { create(:user) }
+
+    def transfer_into(event, from:)
+      disbursement = create(:disbursement, :deposited, source_event: from, event:, amount: 100_00)
+      create(:canonical_transaction, event:, amount_cents: 100_00).ledger_item.tap do |item|
+        item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: disbursement.id)
+      end
+    end
+
+    def role(event, role) = create(:organizer_position, user:, event:, role:)
+
+    def offered = described_class.repaying_ledger_items(event, user)
+    def may_mark?(item) = Ledger::ItemPolicy.new(item, user:).apply(:mark_repayment?)
+
+    it "offers a member of the receiver every transfer into it" do
+      role(event, :member)
+
+      expect(offered).to contain_exactly(from_sender, from_other_sender)
+      expect(may_mark?(from_other_sender)).to be(true)
+    end
+
+    it "offers a member of the sender who can read the receiver only that sender's transfers" do
+      role(sender, :member)
+      role(event, :reader)
+
+      expect(offered).to contain_exactly(from_sender)
+      expect(may_mark?(from_sender)).to be(true)
+    end
+
+    context "when the receiver is transparent" do
+      let(:event) { create(:event, is_public: true) }
+
+      it "offers a member of the sender its transfers, without a role on the receiver" do
+        role(sender, :member)
+
+        expect(offered).to contain_exactly(from_sender)
+        expect(may_mark?(from_sender)).to be(true)
+      end
+
+      it "offers nothing to a member of an unrelated organization" do
+        role(create(:event), :member)
+
+        expect(offered).to be_empty
+      end
+    end
+
+    it "offers nothing to a reader of the receiver who isn't a member of either side" do
+      role(event, :reader)
+      role(sender, :reader)
+
+      expect(offered).to be_empty
+      expect(may_mark?(from_sender)).to be(false)
+    end
+
+    it "offers nothing to a member of the sender who can't read a private receiver" do
+      role(sender, :member)
+
+      expect(offered).to be_empty
+      expect(may_mark?(from_sender)).to be(false)
+    end
+
+    it "leaves out a transfer being split, until the split is canceled" do
+      role(event, :member)
+      split = Repayment::Split.create!(original_disbursement: from_sender.linked_object.disbursement)
+
+      expect(offered).to contain_exactly(from_other_sender)
+
+      split.update!(canceled_at: Time.current)
+
+      expect(offered).to contain_exactly(from_sender, from_other_sender)
+    end
+
+    it "leaves out the transfers a split sends" do
+      role(event, :member)
+      split = Repayment::Split.create!(original_disbursement: from_sender.linked_object.disbursement)
+      from_other_sender.linked_object.disbursement.update_columns(repayment_split_id: split.id)
+
+      expect(offered).to be_empty
+    end
+  end
+
   describe ".not_failed" do
     it "includes repayments by a ledger item and excludes failed transfers" do
       by_income = repayment_by(income).tap(&:save!)

@@ -13,7 +13,6 @@
 #
 # Indexes
 #
-#  index_repayment_splits_on_original_disbursement_id         (original_disbursement_id)
 #  index_repayment_splits_on_original_disbursement_id_active  (original_disbursement_id) UNIQUE WHERE (canceled_at IS NULL)
 #  index_repayment_splits_on_requested_by_id                  (requested_by_id)
 #

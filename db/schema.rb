@@ -2614,7 +2614,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120200) do
     t.bigint "original_disbursement_id", null: false
     t.bigint "requested_by_id"
     t.datetime "updated_at", null: false
-    t.index ["original_disbursement_id"], name: "index_repayment_splits_on_original_disbursement_id"
     t.index ["original_disbursement_id"], name: "index_repayment_splits_on_original_disbursement_id_active", unique: true, where: "(canceled_at IS NULL)"
     t.index ["requested_by_id"], name: "index_repayment_splits_on_requested_by_id"
   end

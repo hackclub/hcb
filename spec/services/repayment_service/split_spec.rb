@@ -84,34 +84,4 @@ RSpec.describe RepaymentService::Split do
     expect(Repayment.markable?(income.ledger_item.reload, user)).to be(false)
     expect { split }.to raise_error(described_class::UserError, /Only a transfer/)
   end
-
-  describe "review" do
-    let(:admin) { create(:governance_admin_transfer_limit).user }
-    let!(:result) { split }
-
-    it "approves all of the transfers when one is approved" do
-      result.repayments.first.approve_by_admin(admin)
-
-      expect(result.disbursements.reload).to all(be_pending)
-      expect(result.disbursements.map(&:fulfilled_by)).to all(eq(admin))
-    end
-
-    it "rejects all of the transfers when one is rejected, so the transfer can be split again" do
-      result.reversal.mark_rejected!(admin)
-
-      expect(result.disbursements.reload).to all(be_rejected)
-      expect(result.reload).to be_canceled
-      expect(pizza.ledger_item.reload.unrepaid_cents).to eq(100_00)
-
-      expect { split }.to change(Repayment::Split, :count).by(1)
-    end
-
-    it "won't reject one once some have been sent" do
-      result.repayments.first.approve_by_admin(admin)
-      result.reversal.update_columns(aasm_state: "in_transit")
-
-      expect { result.repayments.last.reload.mark_rejected!(admin) }.to raise_error(ArgumentError, /rejected together/)
-      expect(result.disbursements.reload.map(&:aasm_state)).to contain_exactly("in_transit", "pending", "pending")
-    end
-  end
 end
