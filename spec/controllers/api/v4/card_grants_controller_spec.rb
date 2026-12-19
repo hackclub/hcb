@@ -172,4 +172,32 @@ RSpec.describe Api::V4::CardGrantsController do
       )
     end
   end
+
+  describe "#cancel" do
+    it "logs one cancellation, credited to the API user" do
+      allow(StripeService::Issuing::Card).to receive(:update)
+      allow_any_instance_of(CardGrant).to receive(:transfer_money)
+      allow_any_instance_of(CardGrant).to receive(:send_email)
+      allow_any_instance_of(CardGrant).to receive(:zero!)
+      allow_any_instance_of(StripeCard).to receive(:sync_from_stripe!) do |card|
+        card.stripe_status = "canceled"
+        card
+      end
+      allow_any_instance_of(UsersHelper).to receive(:gravatar_url).and_return("https://gravatar.com/avatar/stubbed")
+
+      user = create(:user)
+      event = create(:event, plan_type: Event::Plan::HackClubAffiliate)
+      create(:organizer_position, user:, event:, role: :manager)
+      card_grant = create(:card_grant, event:)
+      token = create(:api_token, user:)
+      request.headers["Authorization"] = "Bearer #{token.plaintext_token}"
+
+      PublicActivity.with_tracking do
+        post(:cancel, params: { id: card_grant.public_id }, as: :json)
+      end
+
+      expect(response).to have_http_status(:ok)
+      expect(PublicActivity::Activity.where(trackable_type: %w[CardGrant StripeCard]).sole).to have_attributes(key: "card_grant.cancelled", trackable: card_grant, owner: user)
+    end
+  end
 end
