@@ -94,7 +94,7 @@ Rails.application.routes.draw do
     end
     get "settings/previews", to: "users#edit_featurepreviews"
     get "settings/security", to: "users#edit_security"
-    get "settings/notifications", to: "users#edit_notifications"
+    get "settings/notifications(/:event_id)", to: "users#edit_notifications", as: :settings_notifications
     get "settings/integrations", to: "users#edit_integrations"
     get "settings/admin", to: "users#edit_admin"
     get "payroll", to: "my#payroll", as: :my_payroll
@@ -175,7 +175,7 @@ Rails.application.routes.draw do
       get "tax", to: "users#edit_tax"
       get "previews", to: "users#edit_featurepreviews"
       get "security", to: "users#edit_security"
-      get "notifications", to: "users#edit_notifications"
+      get "notifications(/:event_id)", to: "users#edit_notifications", as: :notifications
       get "integrations", to: "users#edit_integrations"
       get "admin", to: "users#edit_admin"
       get "audit_log", to: "users#audit_log"
@@ -219,6 +219,8 @@ Rails.application.routes.draw do
         get "register_options"
       end
     end
+
+    resource :notification_settings, only: [:update, :destroy], module: :users
   end
   scope module: :users do
     resources "wrapped", only: :index do

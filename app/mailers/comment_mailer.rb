@@ -20,6 +20,8 @@ class CommentMailer < ApplicationMailer
 
     return unless @comment.content || @comment.file
 
+    manageable_notification("comment.my_threads", Comment.activity_event_for(@commentable))
+
     mail_settings = {
       bcc: @commentable.comment_recipients_for(@comment),
       reply_to: "comments+#{@comment.public_id}@hcb.hackclub.com",

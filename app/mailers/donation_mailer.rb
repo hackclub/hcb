@@ -33,7 +33,7 @@ class DonationMailer < ApplicationMailer
   end
 
   def set_emails
-    @emails = @donation.event.organizer_contact_emails
+    @emails = team_notification_emails("donation.received", @donation.event)
   end
 
 end

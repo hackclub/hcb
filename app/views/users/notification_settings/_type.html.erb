@@ -1,0 +1,33 @@
+<%# locals: (type:, enabled:, disabled:, user:, event: nil, customized: false) %>
+<%# One notification type's switch. It is a form of its own that saves when
+    flipped, so a save only ever carries the one setting that changed. A Turbo
+    Stream replaces the whole row when the setting is undone for an organization. %>
+<% id = "notification_#{type.key.parameterize(separator: "_")}" %>
+<% field = "notification_settings[#{type.key}]" %>
+
+<%= form_with url: user_notification_settings_path(user), method: :patch, id: "#{id}_row", class: "field field--checkbox m-0 py-2", data: { controller: "form", turbo_frame: "_top" } do |form| %>
+  <%= form.hidden_field :event_id, value: event.slug, id: nil if event %>
+  <div class="flex flex-col">
+    <span class="flex items-center gap-2 flex-wrap">
+      <strong id="<%= id %>_name"><%= type.name %></strong>
+      <%= render "users/notification_settings/customized", type:, customized:, part: :dot %>
+    </span>
+    <% if type.description %>
+      <p class="h5 muted m-0" id="<%= id %>_description"><%= type.description %></p>
+    <% end %>
+  </div>
+  <div class="ml-auto mr-2 flex-shrink-0">
+    <%= render "users/notification_settings/customized", type:, customized:, disabled:, part: :undo %>
+  </div>
+  <div class="field--checkbox--switch" style="flex-shrink:0">
+    <%# So that switching off submits "off" rather than nothing %>
+    <%= hidden_field_tag field, Notification::OFF, id: nil, disabled: %>
+    <%= label_tag id do %>
+      <%= check_box_tag field, Notification::INSTANT, enabled,
+            id:, disabled:,
+            aria: { labelledby: "#{id}_name", describedby: ("#{id}_description" if type.description) },
+            data: { action: "change->form#submit" } %>
+      <span class="slider"></span>
+    <% end %>
+  </div>
+<% end %>

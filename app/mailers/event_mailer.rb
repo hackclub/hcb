@@ -2,14 +2,14 @@
 
 class EventMailer < ApplicationMailer
   before_action { @event = params[:event] }
-  before_action :set_emails, except: [:monthly_donation_summary, :monthly_follower_summary, :subevent_created]
+  before_action :set_emails, except: [:monthly_donation_summary, :monthly_follower_summary, :donation_goal_reached, :subevent_created]
   before_action :set_whodunnit, only: [:transparency_mode_enabled, :transparency_mode_disabled, :monthly_announcements_enabled, :monthly_announcements_disabled]
 
   def monthly_donation_summary
     @donations = @event.donations.succeeded_and_not_refunded.where(created_at: Time.now.last_month.beginning_of_month..).order(:created_at)
     return if @donations.none?
 
-    @emails = @event.organizer_contact_emails { |users| users.where(monthly_donation_summary: true) }
+    @emails = team_notification_emails("donation.monthly_summary", @event)
     return if @emails.none?
 
     @total = @donations.sum(:amount)
@@ -24,7 +24,7 @@ class EventMailer < ApplicationMailer
     @follows = @event.event_follows.where(created_at: Time.now.last_month.beginning_of_month..).order(:created_at)
     return if @follows.none?
 
-    @emails = @event.organizer_contact_emails { |users| users.where(monthly_follower_summary: true) }
+    @emails = team_notification_emails("event_follow.monthly_summary", @event)
     return if @emails.none?
 
     @total = @follows.length
@@ -40,6 +40,8 @@ class EventMailer < ApplicationMailer
       event: @event,
       author: User.system_user
     ).create
+
+    @emails = team_notification_emails("donation.goal_reached", @event)
 
     mail to: @emails, subject: "#{@event.name} has reached its donation goal!"
   end

@@ -145,13 +145,11 @@ module Payroll
     # anyone already in the thread hear about new comments; admin-only comments
     # stay between the auditors among them.
     def comment_recipients_for(comment)
-      users = [payroll_position.manager, reviewed_by]
-      users += comments.map(&:user)
-      users += comments.flat_map(&:mentioned_users)
+      involved = [payroll_position.manager, reviewed_by]
+      involved += comments.map(&:user)
+      involved += comments.flat_map(&:mentioned_users)
 
-      users = users.compact.uniq
-      users = users.select(&:auditor?) if comment.admin_only?
-      users.excluding(comment.user).reject(&:no_threads?).map(&:email_address_with_name)
+      comment_recipients(comment, involved:, events: [event])
     end
 
     def comment_mentionable(current_user: nil)

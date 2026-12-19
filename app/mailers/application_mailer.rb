@@ -66,6 +66,22 @@ class ApplicationMailer < ActionMailer::Base
 
   protected
 
+  # For an email the team can turn off (see Notification::Type): the addresses
+  # of those who haven't, plus the organization's contact email. Takes the same
+  # options as Event#organizer_contact_emails.
+  def team_notification_emails(type, event, **options, &block)
+    manageable_notification(type, event)
+
+    event.organizer_contact_emails(notification: type, **options, &block)
+  end
+
+  # Adds a link to their notification settings to the email's footer. Call it
+  # from any mailer action whose recipients are picked by a Notification::Type.
+  def manageable_notification(type, event = nil)
+    @notification_type = Notification::Type[type]
+    @notification_event = event
+  end
+
   def hcb_email_with_name_of(object)
     name = object.try(:name)
     if name.present?

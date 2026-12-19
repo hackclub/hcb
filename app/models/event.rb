@@ -418,6 +418,7 @@ class Event < ApplicationRecord
   has_many :organizer_position_invite_links, class_name: "OrganizerPositionInvite::Link"
   has_many :organizer_position_invite_requests, through: :organizer_position_invite_links, source: :requests
   has_many :organizer_positions, dependent: :destroy
+  has_many :notification_settings, class_name: "Notification::Setting", inverse_of: :event, dependent: :destroy
 
   def ancestor_organizer_positions
     OrganizerPosition.where(event_id: ancestor_ids)
@@ -1080,9 +1081,13 @@ class Event < ApplicationRecord
     config.subevent_plan.present?
   end
 
-  def organizer_contact_emails(only_managers: false, include_contact_email: true, &block)
+  # `notification` is a Notification::Type key: pass it for emails the team can
+  # turn off, to leave out those who did. The organization's contact email
+  # isn't anyone's inbox to configure, so it always gets them.
+  def organizer_contact_emails(only_managers: false, include_contact_email: true, notification: nil, &block)
     included_users = only_managers ? managers : users
     included_users = block.call(included_users) if block
+    included_users = Notification.recipients(notification, included_users, event: self) if notification
 
     emails = included_users.map(&:email_address_with_name)
     emails << config.contact_email if include_contact_email && config.contact_email.present?
