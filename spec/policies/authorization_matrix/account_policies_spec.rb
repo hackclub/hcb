@@ -142,14 +142,14 @@ end
 
 RSpec.describe LegalEntityPolicy, :account_matrix, type: :policy do
   m = AccountPolicyMatrix
-  rules = %i[show? replace? set_legal_entity? switch? show_masked_tin? create? new?]
+  rules = %i[show? replace? set_legal_entity? switch? show_masked_tin? link_as_tax_legal_entity? create? new?]
   # Asked with the LegalEntity class.
-  class_rules = %i[manage_anyones_payout_methods?]
+  class_rules = %i[manage_anyones_payout_methods? relink_managed_legal_entities?]
   someone_elses = ->(_event, _user) { create(:legal_entity_user).legal_entity }
   their_own = ->(_event, user) { create(:legal_entity_user, user:).legal_entity }
 
-  # Nobody but the taxpayer sees their TIN, moves their pending payments or
-  # creates their entity, on any surface.
+  # Nobody but the taxpayer sees their TIN, moves their pending payments,
+  # links a managed entity to theirs or creates their entity, on any surface.
   allowed_rules "someone else's entity", record: someone_elses, rules:, except: class_rules,
                                          table: { %i[show?] => m::AUDITORS, %i[replace? set_legal_entity?] => m::ADMINS }
   allowed_rules "someone else's entity", record: someone_elses, rules:, except: class_rules, surface: :v4, table: {}

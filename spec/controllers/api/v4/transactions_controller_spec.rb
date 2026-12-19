@@ -10,7 +10,7 @@ RSpec.describe Api::V4::TransactionsController do
 
   before do
     create(:organizer_position, user:, event:)
-    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).token}"
+    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).plaintext_token}"
   end
 
   def create_transaction(amount_cents: -1234, memo: "Test transaction")

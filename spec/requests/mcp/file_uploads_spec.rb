@@ -23,7 +23,7 @@ RSpec.describe "MCP file uploads (io.modelcontextprotocol/files)", type: :reques
   def mcp(method, params = {}, token: self.token, meta: modern_meta)
     full_params = meta ? params.merge(_meta: meta) : params
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
-    headers["Authorization"] = "Bearer #{token.token}" if token
+    headers["Authorization"] = "Bearer #{token.plaintext_token}" if token
     if meta
       headers["MCP-Protocol-Version"] = meta["io.modelcontextprotocol/protocolVersion"]
       headers["Mcp-Method"] = method
