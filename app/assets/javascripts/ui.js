@@ -1,11 +1,5 @@
 /* global BK, $ */
 
-// eslint-disable-next-line no-unused-vars
-const whenViewed = (element, callback) =>
-  new IntersectionObserver(([entry]) => entry.isIntersecting && callback(), {
-    threshold: 1,
-  }).observe(element)
-
 document.addEventListener('turbo:before-fetch-response', async event => {
   // Turbo submits data-turbo-method links from a form appended to <body>
   const { target } = event
