@@ -14,7 +14,7 @@
 <% repayable = event.present? && allowed_to?(:repay?, Disbursement.new(destination_event: event)) && Repayment.unrepaid_ledger_items(event).exists?(id: ledger_item.id) %>
 <%# Only offered when there's something whose amount fits to match it with. A transfer's sender links it through the incoming side. %>
 <% repayment_item = Repayment.markable_item(ledger_item) %>
-<% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.match_candidates(repayment_item, current_user).exists? %>
+<% markable_repayment = repayment_item.present? && allowed_to?(:mark_repayment?, repayment_item) && Repayment.markable?(repayment_item, current_user) %>
 
 <% card_grant = card_charge&.stripe_card&.card_grant %>
 <% merchant = card_charge&.stripe_merchant_data %>
@@ -102,7 +102,8 @@
 <% end %>
 
 <% if markable_repayment %>
-  <%= render "ledger/repayments/picker", ledger_item: repayment_item %>
+  <%# A transfer can repay several expenses, so it gets a picker of its own. %>
+  <%= render Repayment.splittable_transfer?(repayment_item) ? "ledger/repayments/transfer_picker" : "ledger/repayments/picker", ledger_item: repayment_item %>
 <% end %>
 
 <% if open_invoice %>

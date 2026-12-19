@@ -27,7 +27,8 @@ module DisbursementService
       payment_category_slug: nil,
       category_assignment_strategy: "manual",
       transfer_type: nil,
-      repaid_ledger_item_id: nil
+      repaid_ledger_item_id: nil,
+      repayment_split: nil
     )
       @source_event_id = source_event_id
       @source_event = Event.find(@source_event_id)
@@ -49,6 +50,7 @@ module DisbursementService
       @category_assignment_strategy = category_assignment_strategy
       @transfer_type = transfer_type
       @repaid_ledger_item = Ledger::Item.find(repaid_ledger_item_id) if repaid_ledger_item_id
+      @repayment_split = repayment_split
     end
 
     def run
@@ -58,11 +60,7 @@ module DisbursementService
       validate_transfer_type!
 
       @source_event.with_lock do
-        if @source_subledger_id.present?
-          raise UserError, "You don't have enough money to make this disbursement." unless Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents || requested_by_admin?
-        else
-          raise UserError, "You don't have enough money to make this disbursement." unless ample_balance?(amount_cents, @source_event) || requested_by_admin?
-        end
+        ensure_ample_balance!
 
         ActiveRecord::Base.transaction do
           # Two transfers repaying the same transaction at once would both
@@ -112,6 +110,18 @@ module DisbursementService
 
     private
 
+    def ensure_ample_balance!
+      # A split's transfers together move no money (see Repayment::Split).
+      return if @repayment_split
+
+      ample = if @source_subledger_id.present?
+                Subledger.find(@source_subledger_id).card_grant.balance_cents >= amount_cents
+              else
+                ample_balance?(amount_cents, @source_event)
+              end
+      raise UserError, "You don't have enough money to make this disbursement." unless ample || requested_by_admin?
+    end
+
     def attrs
       {
         source_event_id: source_event.id,
@@ -124,6 +134,7 @@ module DisbursementService
         requested_by:,
         should_charge_fee: @should_charge_fee,
         transfer_type: @transfer_type,
+        repayment_split: @repayment_split,
         source_transaction_category:,
         destination_transaction_category:
       }

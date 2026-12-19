@@ -1,0 +1,31 @@
+<%# locals: (ledger_item:) %>
+
+<%# "Mark as a repayment" on a transfer from another organization: one expense links the transfer to it, several redo the transfer as a repayment of each (RepaymentService::Split). %>
+<% transfer = ledger_item.linked_object.disbursement %>
+<% event = ledger_item.primary_ledger.event %>
+<% sender = transfer.source_event %>
+<% total = format("%.2f", transfer.amount / 100.0) %>
+<% amount = Money.from_cents(transfer.amount).format %>
+<%= modal "Which expenses did this transfer repay?", id: "mark_repayment_#{ledger_item.hashid}", size: :wide, class: "h-[85vh]",
+          data: {
+            controller: "transaction-selection repayment-split",
+            transaction_selection_total_value: total,
+            repayment_split_total_value: total,
+            repayment_split_sender_value: sender.name,
+            action: "transaction-selection:change->repayment-split#selectionChanged"
+          } do %>
+  <p class="muted mt-0">
+    Pick the <%= event.name %> expenses that <%= sender.name %>'s <%= amount %> transfer paid back, and how much of each, adding up to <%= amount %>.
+    One expense is linked to the transfer. For several, the transfer is undone and sent again as a repayment of each, which HCB reviews before it goes through.
+  </p>
+
+  <%= render "disbursements/repayable_transactions_browser", destination_event: event %>
+
+  <%= render "disbursements/selection" %>
+
+  <%= form_with url: ledger_item_repayment_path(ledger_item), method: :post, class: "flex flex-wrap items-center justify-end gap-3 mt-4", data: { turbo_frame: "_top", turbo_confirm_danger: true, repayment_split_target: "form" } do %>
+    <div class="hidden" data-repayment-split-target="inputs"></div>
+    <p class="muted text-sm m-0 flex-1" aria-live="polite" data-repayment-split-target="status">Pick expenses adding up to <%= amount %>.</p>
+    <button type="submit" class="btn btn-small bg-blue" disabled data-repayment-split-target="submit">Mark as a repayment</button>
+  <% end %>
+<% end %>

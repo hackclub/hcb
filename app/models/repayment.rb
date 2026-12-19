@@ -132,23 +132,26 @@ class Repayment < ApplicationRecord
   # Given a user, only what they may link is returned:
   # - Money in that isn't a transfer, for members of the organization.
   # - A plain transfer or payment from another organization that should have
-  #   been sent as a repayment, for managers of the sender who can browse this ledger,
-  #   which is what sending it as a repayment would have taken. Linking it
-  #   moves the expense onto the sender's books, so nobody else can: the
-  #   income would leave revenue here without the sender taking the expense.
+  #   been sent as a repayment, for members of either organization who can
+  #   browse this ledger, which is what sending it as a repayment would have
+  #   taken.
   # Without a user, nothing is.
+  #
+  # Transfers that undo or redo one as repayments (see Repayment::Split)
+  # aren't offered, nor is a transfer that's being split.
   #
   # A ledger item reads as settled once its money is fronted or its transfer
   # is approved, and either can still fall through with nothing to undo the
   # link. So the money must have actually arrived: a settled transaction,
   # and for a transfer, one that has been deposited.
   def self.repaying_ledger_items(event, user = nil)
-    transfers = Disbursement.where(transfer_type: ["transfer", "payment"], source_subledger_id: nil, destination_subledger_id: nil, aasm_state: "deposited")
+    transfers = Disbursement.where(transfer_type: ["transfer", "payment"], source_subledger_id: nil, destination_subledger_id: nil, aasm_state: "deposited", repayment_split_id: nil)
                             .where.not(source_event_id: event.id)
+                            .where.not(id: Split.active.select(:original_disbursement_id))
     if user.nil? || !Authz.for(user).allowed_to?(:repay?, Disbursement.new(destination_event: event))
       transfers = transfers.none
-    elsif !user.admin?
-      transfers = transfers.where(source_event_id: user.manageable_events.select(:id))
+    elsif !user.admin? && !user.member_events.exists?(event.id)
+      transfers = transfers.where(source_event_id: user.member_events.select(:id))
     end
     own_money_in = Authz.for(user).allowed_to?(:link_money_in_as_repayment?, event)
 
@@ -207,6 +210,24 @@ class Repayment < ApplicationRecord
       return Ledger::Item.none unless unused_repaying_ledger_items(event, user).exists?(ledger_item.id)
 
       expenses.where(unrepaid_cents_expression.gteq(ledger_item.amount_cents))
+    end
+  end
+
+  # A transfer from another organization's money in, which can repay several
+  # expenses by being split (see RepaymentService::Split) rather than only one.
+  def self.splittable_transfer?(ledger_item)
+    ledger_item.linked_object_type == "Disbursement::Incoming" && ledger_item.amount_cents.positive?
+  end
+
+  # Whether "Mark as repaid" / "Mark as a repayment" has anything to offer: a
+  # transfer that can be used just needs some expense left to repay, since it
+  # can be split across several; anything else needs one it fits in whole.
+  def self.markable?(ledger_item, user)
+    event = ledger_item.primary_ledger&.event
+    if splittable_transfer?(ledger_item) && event
+      unused_repaying_ledger_items(event, user).exists?(ledger_item.id) && unrepaid_ledger_items(event).exists?
+    else
+      match_candidates(ledger_item, user).exists?
     end
   end
 

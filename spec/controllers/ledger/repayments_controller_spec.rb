@@ -111,6 +111,56 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
     end
   end
 
+  context "on a transfer from another organization, as a member of the sender" do
+    let(:sender) { create(:event) }
+    let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
+    let(:income) { create(:canonical_transaction, event:, amount_cents: 150_00) }
+    let!(:snacks) { create(:canonical_transaction, event:, amount_cents: -50_00, memo: "Snacks") }
+
+    before do
+      create(:organizer_position, event: sender, user:, role: :member)
+      create(:organizer_position, event:, user:, role: :reader)
+      income.ledger_item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
+      expense
+    end
+
+    def mark_transfer(amounts)
+      post :create, params: { item_id: income.ledger_item.reload.hashid, repaid_amounts: amounts.to_h { |t, amount| [t.ledger_item.reload.hashid, amount] } }
+    end
+
+    it "splits it into a repayment of each expense picked" do
+      mark_transfer(expense => "100.00", snacks => "50.00")
+
+      split = Repayment::Split.sole
+      expect(flash[:success]).to include("2 repayments")
+      expect(split.repayments.map(&:repaid_ledger_item)).to contain_exactly(expense.ledger_item, snacks.ledger_item)
+    end
+
+    it "links it to the one expense picked, for the whole transfer" do
+      big = create(:canonical_transaction, event:, amount_cents: -200_00)
+
+      mark_transfer(big => "150.00")
+
+      expect(flash[:success]).to eq("Marked as a repayment.")
+      expect(income.ledger_item.reload.repaying_repayment.repaid_ledger_item).to eq(big.ledger_item)
+      expect(Repayment::Split.count).to eq(0)
+    end
+
+    it "won't link one expense for less than the transfer" do
+      mark_transfer(expense => "100.00")
+
+      expect(flash[:error]).to eq("The amount needs to match the transfer's $150.00.")
+      expect(Repayment.count).to eq(0)
+    end
+
+    it "shows why a split was refused" do
+      mark_transfer(expense => "100.00", snacks => "10.00")
+
+      expect(flash[:error]).to include("add up to $110.00")
+      expect(Repayment::Split.count).to eq(0)
+    end
+  end
+
   context "as a manager of another organization viewing a transparent one" do
     render_views
 

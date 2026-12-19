@@ -36,6 +36,8 @@
       </div>
     <% end %>
 
+    <%= render "admin/repayment_split", disbursement: if disbursement.repayment_split %>
+
     <div class="card overflow-visible">
       <%= render "governance/admin/transfer/approval_attempts/history", transfer: disbursement %>
     </div>

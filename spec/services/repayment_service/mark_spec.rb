@@ -112,9 +112,30 @@ RSpec.describe RepaymentService::Mark do
       expect(outgoing.reload.category.slug).to eq("food-fun")
     end
 
-    it "isn't offered to a manager of the recipient who doesn't manage the sender" do
-      create(:organizer_position, user:, event:, role: :manager)
+    it "can be linked by a member of the recipient who isn't on the sender's team" do
+      create(:organizer_position, user:, event:, role: :member)
+
+      expect(Repayment.match_candidates(expense.ledger_item.reload, user)).to contain_exactly(income.ledger_item)
+
+      mark(income, expense)
+
+      expect(outgoing.reload.category.slug).to eq("food-fun")
+    end
+
+    it "can be linked by a member of the sender who can only read the recipient" do
       create(:organizer_position, user:, event: sender, role: :member)
+      create(:organizer_position, user:, event:, role: :reader)
+
+      expect(Ledger::ItemPolicy.new(income.ledger_item, user: user).apply(:mark_repayment?)).to be(true)
+
+      mark(income, expense)
+
+      expect(outgoing.reload.category.slug).to eq("food-fun")
+    end
+
+    it "isn't offered to someone who's only a reader of each organization" do
+      create(:organizer_position, user:, event:, role: :reader)
+      create(:organizer_position, user:, event: sender, role: :reader)
 
       expect(Repayment.match_candidates(expense.ledger_item.reload, user)).to be_empty
       expect(Repayment.match_candidates(income.ledger_item.reload, user)).to be_empty

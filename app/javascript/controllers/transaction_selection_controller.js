@@ -7,7 +7,9 @@ import { USDollar } from '../common/money'
 // checkbox is checked from here as it connects.
 export default class extends Controller {
   static targets = ['checkbox', 'summary', 'total', 'clear']
-  static values = { transactions: Array }
+  // total: when set, what the amounts are filling up to, so a new pick starts
+  // at what's still needed (up to what's left to repay on it).
+  static values = { transactions: Array, total: String }
 
   connect() {
     this.refresh()
@@ -30,9 +32,30 @@ export default class extends Controller {
     const transactions = this.transactionsValue.filter(
       ({ id }) => id !== transaction.id
     )
-    if (target.checked) transactions.push(transaction)
+    if (target.checked)
+      transactions.push({
+        ...transaction,
+        amount: this.defaultAmount(
+          transactions,
+          transaction.amount,
+          transaction.max
+        ),
+      })
     this.transactionsValue = transactions
     this.refresh()
+  }
+
+  defaultAmount(others, amount, max) {
+    if (!this.totalValue) return amount
+
+    const needed =
+      this.cents(this.totalValue) -
+      others.reduce(
+        (sum, transaction) => sum + this.cents(transaction.amount),
+        0
+      )
+    if (needed <= 0) return amount
+    return (Math.min(needed, this.cents(max)) / 100).toFixed(2)
   }
 
   // A click anywhere on a row toggles its checkbox, like the ledger's rows
@@ -44,7 +67,7 @@ export default class extends Controller {
       ?.click()
   }
 
-  // From the transfer form, when a transaction is removed there.
+  // From the transfer form or split editor, when a transaction is edited or removed there.
   set({ detail }) {
     this.transactionsValue = detail
     this.refresh({ announce: false })
@@ -61,15 +84,21 @@ export default class extends Controller {
     )
     const transactions = this.transactionsValue
     const cents = transactions.reduce(
-      (sum, transaction) => sum + Math.round(Number(transaction.amount) * 100),
+      (sum, transaction) => sum + this.cents(transaction.amount),
       0
     )
     const count = transactions.length
-    this.totalTarget.textContent = count ? USDollar.format(cents / 100) : ''
-    this.summaryTarget.textContent = count
-      ? `${count} expense${count === 1 ? '' : 's'}`
-      : 'Nothing picked yet'
-    this.clearTarget.hidden = count === 0
+    if (this.hasTotalTarget)
+      this.totalTarget.textContent = count ? USDollar.format(cents / 100) : ''
+    if (this.hasSummaryTarget)
+      this.summaryTarget.textContent = count
+        ? `${count} expense${count === 1 ? '' : 's'}`
+        : 'Nothing picked yet'
+    if (this.hasClearTarget) this.clearTarget.hidden = count === 0
     if (announce) this.dispatch('change', { detail: transactions })
+  }
+
+  cents(value) {
+    return Math.round(Number(value) * 100) || 0
   }
 }

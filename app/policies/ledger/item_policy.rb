@@ -21,11 +21,11 @@ class Ledger::ItemPolicy < ApplicationPolicy
   # org too.
   def remove_tag? = staff?(:write) || toggle_tag?
 
-  # Members link money in on their own ledger. A manager of another
+  # Members link money in on their own ledger. A member of another
   # organization can link a transfer it sent, from here or from their own
   # side. Repayment.match_candidates decides which transactions each sees.
   def mark_repayment?
-    member? || (user.present? && user.manageable_events.exists? &&
+    member? || (user.present? && user.member_events.exists? &&
       allowed_to?(:repay?, ::Disbursement.new(destination_event: record.primary_ledger&.event)))
   end
 
