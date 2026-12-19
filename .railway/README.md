@@ -62,7 +62,13 @@ Keep that token off all PRs. The startup script removes it from the process envi
 starting helpers. The dashboard caches its table for 15 seconds. Sleep requests require the gate
 identity and a same-origin form. They resolve deployment IDs from the current project.
 
-## Cold starts
+## Cold starts and idle sleep
+
+Railway's Serverless sleep timeout is fixed at ~5–10 minutes of no outbound traffic. To keep active
+previews warm for about an hour instead, [`keepalive.rb`](keepalive.rb) runs a background thread
+inside Puma that pings Postgres, Redis and the private gate/OAuth path every 4 minutes for
+`PREVIEW_KEEPALIVE_MINUTES` (default `50`) after the last real request, then goes silent so Railway
+puts all services to sleep ~10 minutes later. Set `PREVIEW_KEEPALIVE_MINUTES=0` to disable it.
 
 On a sleeping preview, allow roughly 30 seconds plus GitHub sign-in. Some wakes take longer.
 If OAuth or Puma is unreachable, Caddy briefly retries and serves a temporary loading page for GETs.

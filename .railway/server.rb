@@ -4,6 +4,7 @@ started = ENV.fetch("PREVIEW_BOOT_AT").to_f
 ruby_started = Time.now.to_f
 host = ENV.fetch("PREVIEW_GATE_HOST")
 dashboard_token = ENV.delete("RAILWAY_API_TOKEN")
+keepalive = nil
 
 # Overlap database preparation and file reads with gem loading. Reap the
 # short-lived prefetch jobs without blocking the server on an optional cache.
@@ -36,6 +37,19 @@ ActiveSupport.on_load(:before_initialize) do |app|
     app.middleware.insert_after ActionDispatch::HostAuthorization, PreviewDashboard, dashboard_token, host
   end
 
+  require_relative "keepalive"
+  keepalive_minutes = ENV.fetch("PREVIEW_KEEPALIVE_MINUTES", PreviewKeepalive::DEFAULT_MINUTES.to_s).to_f
+  if keepalive_minutes.positive?
+    keepalive = PreviewKeepalive.new(
+      window: keepalive_minutes * 60,
+      gate_host: host,
+      gate_internal_host: ENV.fetch("PREVIEW_GATE_INTERNAL_HOST", "gate.railway.internal"),
+      oauth_host: ENV["PREVIEW_OAUTH_HOST"]
+    )
+    app.middleware.insert_after ActionDispatch::HostAuthorization, PreviewKeepalive::Middleware, keepalive
+    at_exit { keepalive.stop }
+  end
+
   # Initializers may read the database, so a failed migration must stop startup.
   loaded = Time.now.to_f
   cpu = Process.times
@@ -51,6 +65,7 @@ ActiveSupport.on_load(:after_initialize) do |app|
   app.routes.default_url_options.merge!(host: host, protocol: "https")
   app.config.action_mailer.default_url_options.merge!(host: host, protocol: "https")
   WebAuthn.configure { |config| config.allowed_origins = ["https://#{host}"] }
+  keepalive&.start
   puts format("[railway] initialized Rails after %.3fs (GC %.3fs)", Time.now.to_f - started, GC.stat(:time) / 1000.0)
   $stdout.flush
 end

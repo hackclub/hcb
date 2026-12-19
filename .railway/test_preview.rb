@@ -5,6 +5,7 @@ require "active_support"
 require "active_support/core_ext"
 require "puma"
 require_relative "dashboard"
+require_relative "keepalive"
 
 class DashboardTest < Minitest::Test
   USER = { "HTTP_X_AUTH_REQUEST_USER" => "member" }.freeze
@@ -75,6 +76,98 @@ class DashboardTest < Minitest::Test
     assert_nil @dashboard.slept
     assert_equal 303, post.call("env=our-env").status
     assert_equal "deploy-app", @dashboard.slept
+  end
+
+end
+
+class KeepaliveTest < Minitest::Test
+  def wait_until(timeout: 1.0)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+    loop do
+      return true if yield
+      return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+
+      sleep 0.005
+    end
+  end
+
+  def test_pings_during_window_stops_when_idle_and_resumes_on_request
+    pings = Queue.new
+    keepalive = PreviewKeepalive.new(window: 0.09, interval: 0.03, pinger: -> { pings << true })
+    middleware = PreviewKeepalive::Middleware.new(->(_) { [200, {}, ["ok"]] }, keepalive)
+    request = Rack::MockRequest.new(middleware)
+    keepalive.start
+
+    assert wait_until { pings.size >= 2 }, "expected pings during active window"
+
+    # Let the window expire and confirm keepalive goes silent.
+    sleep 0.14
+    pings.clear
+    sleep 0.08
+    assert_equal 0, pings.size
+
+    # A new real request should wake the parked keepalive and resume pinging.
+    assert_equal "ok", request.get("/").body
+    assert wait_until { pings.size >= 1 }, "expected keepalive to resume after request"
+  ensure
+    keepalive&.stop
+  end
+
+  def test_disabled_when_window_is_zero
+    pings = 0
+    keepalive = PreviewKeepalive.new(window: 0, interval: 0.01, pinger: -> { pings += 1 })
+    keepalive.start
+    sleep 0.04
+    assert_equal 0, pings
+  ensure
+    keepalive&.stop
+  end
+
+  def test_requests_during_active_window_do_not_trigger_extra_pings
+    pings = Queue.new
+    keepalive = PreviewKeepalive.new(window: 0.5, interval: 0.2, pinger: -> { pings << true })
+    keepalive.start
+    10.times { keepalive.touch! }
+    sleep 0.08
+    assert_equal 0, pings.size
+  ensure
+    keepalive&.stop
+  end
+
+  def test_ping_services_prefers_gate_and_falls_back_to_oauth
+    seen = []
+    keepalive = PreviewKeepalive.new(
+      window: 60,
+      gate_host: "preview.test",
+      gate_internal_host: "gate.internal",
+      oauth_host: "oauth.internal",
+      redis_url: nil
+    )
+    keepalive.define_singleton_method(:ping_postgres) { seen << :postgres }
+    keepalive.define_singleton_method(:ping_redis) { seen << :redis }
+    keepalive.define_singleton_method(:ping_http) do |host, port, path, headers = {}|
+      seen << [host, port, path, headers]
+      host == "gate.internal"
+    end
+
+    keepalive.send(:ping_services)
+    assert_equal [:postgres, :redis, ["gate.internal", 4180, "/oauth2/auth", { "Host" => "preview.test" }]], seen
+
+    seen.clear
+    keepalive.define_singleton_method(:ping_http) do |host, port, path, headers = {}|
+      seen << [host, port, path, headers]
+      false
+    end
+    keepalive.send(:ping_services)
+    assert_equal(
+      [
+        :postgres,
+        :redis,
+        ["gate.internal", 4180, "/oauth2/auth", { "Host" => "preview.test" }],
+        ["oauth.internal", 4180, "/ping", {}]
+      ],
+      seen
+    )
   end
 
 end
