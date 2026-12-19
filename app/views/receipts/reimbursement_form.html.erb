@@ -1,0 +1,3 @@
+<%= turbo_frame_tag "create_report_#{@receipt.id}" do %>
+  <%= render "reimbursement/reports/create_form", receipt: @receipt, in_frame: true %>
+<% end %>

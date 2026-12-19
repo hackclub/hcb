@@ -40,5 +40,5 @@ Owning guides: `dev-docs/code_style.md`, `dev-docs/guides/herb_views.md`, `dev-d
 - **PDFs (`render_pdf`):** Rendered synchronously via an external headless Chrome. Unescaped output in `.pdf.erb` enables HTML injection and document forgery on signed letters, pay stubs, and statements.
 
 ## View Role Parity & Fragment Caches
-- **View gates must be `>=` action policy:** `admin_tool` renders for read-only auditors (`User#auditor?`), `admin_tool_if(cond)` shows content to **everyone** when `cond` is false, and `organizer_signed_in?(as:)` passes auditors as `:reader` and admins as `:member` (not `:manager`). Gate mutating controls on `policy(...)` or `admin_signed_in?`.
+- **View gates must be `>=` action policy:** `admin_tool` renders for read-only auditors (`User#auditor?`), `admin_tool_if(cond)` shows content to **everyone** when `cond` is false, and `organizer_signed_in?(as:)` passes auditors as `:reader` and admins as `:member` (not `:manager`). Gate mutating controls on `allowed_to?(...)` or `admin_signed_in?`.
 - **Fragment caches (`cache ...`):** Must be role-invariant or include viewer role/permissions and org visibility in the cache key.
