@@ -178,6 +178,9 @@ $(document).keydown(function (e) {
       if (trigger.classList.contains(cls)) container.classList.add(cls)
     })
 
+    if (trigger.classList.contains('tooltipped--multiline'))
+      container.classList.add('whitespace-pre-wrap')
+
     updateTooltipPosition(trigger)
 
     // Observe trigger for aria-label changes
@@ -202,12 +205,22 @@ $(document).keydown(function (e) {
     return trigger && !trigger.contains(relatedTarget) ? trigger : null
   }
 
+  document.addEventListener('focusin', ({ target }) => {
+    if (target.matches('.tooltipped--tappable')) showTooltip(target)
+  })
+  document.addEventListener('focusout', ({ target }) => {
+    if (target === activeTrigger) removeTooltips()
+  })
+  document.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape' && activeTrigger) removeTooltips()
+  })
   document.addEventListener('mouseover', event => {
     if (window.innerWidth < 768) return
     const trigger = crossed(event)
     if (trigger) showTooltip(trigger)
   })
   document.addEventListener('mouseout', event => {
+    if (window.innerWidth < 768) return
     if (crossed(event)) removeTooltips()
   })
   document.addEventListener(
