@@ -260,11 +260,10 @@ class StripeCard < ApplicationRecord
     @stripe_obj = nil # sync the status we just set, not a copy fetched earlier
     sync_from_stripe!
     save!
-    # Cancelling the grant cancels this card again, which logs nothing
-    # because it's already cancelled. Log only once the grant is cancelled,
-    # so a failed grant cancel leaves no "cancelled" activity behind.
-    card_grant.cancel!(canceled_by || User.system_user) if card_grant&.active?
-    record_activity("cancelled", owner: canceled_by) if log_activity && !was_canceled && canceled?
+    # A grant card's cancellation is logged by the grant as
+    # `card_grant.cancelled` instead, so one cancel shows once in the feed.
+    card_grant.cancel!(canceled_by || User.system_user, log_activity:) if card_grant&.active?
+    record_activity("cancelled", owner: canceled_by) if log_activity && card_grant.nil? && !was_canceled && canceled?
   end
 
   def frozen?

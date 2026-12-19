@@ -322,7 +322,7 @@ class CardGrantsController < ApplicationController
   def convert_to_reimbursement_report
     authorize! @card_grant
 
-    report = @card_grant.convert_to_reimbursement_report!
+    report = @card_grant.convert_to_reimbursement_report!(converted_by: current_user)
 
     redirect_to report, flash: { success: "Grant converted into a reimbursement report." }
   end
