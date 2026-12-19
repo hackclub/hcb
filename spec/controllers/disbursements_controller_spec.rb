@@ -651,6 +651,13 @@ RSpec.describe DisbursementsController do
 
         expect(flash[:error]).to include("Repay between $0.01")
       end
+
+      it "rejects a non-numeric amount" do
+        expect { repay({ expense => "abc", snacks => "10.00" }, amount: "10.00") }.not_to change(Disbursement, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:error]).to include("Repay between $0.01")
+      end
     end
 
     describe "of several transactions" do

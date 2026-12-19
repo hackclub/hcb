@@ -219,7 +219,7 @@ class DisbursementsController < ApplicationController
     # chosen for it.
     repaid_items = @repaid_ledger_items.presence || [nil] # nil: not a repayment
     separated = repaid_items.size > 1
-    if @repaid_ledger_items.present? && Monetize.parse(disbursement_params[:amount]).cents != @repaid_cents.values.sum
+    if @repaid_ledger_items.present? && Monetize.parse(disbursement_params[:amount])&.cents != @repaid_cents.values.sum
       raise DisbursementService::Create::UserError, "Amount must match the selected transaction total. Review your selection and try again."
     end
 
@@ -398,7 +398,7 @@ class DisbursementsController < ApplicationController
     @repaid_ledger_items.to_h do |item|
       amount = amounts[item.hashid]
       amount = disbursement_params[:amount] if amount.nil? && @repaid_ledger_items.one?
-      [item.id, amount.nil? ? unrepaid_cents[item.id] : Monetize.parse(amount).cents]
+      [item.id, amount.nil? ? unrepaid_cents[item.id] : Monetize.parse(amount)&.cents.to_i]
     end
   end
 
