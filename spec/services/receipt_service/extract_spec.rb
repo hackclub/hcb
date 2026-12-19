@@ -19,7 +19,8 @@ RSpec.describe ReceiptService::Extract do
     {
       transaction_memo: "☕ Coffee from Cafe",
       total_amount_cents: 500,
-      currency: "usd"
+      currency: "usd",
+      invoice_number: "INV-0042"
     }
   end
 
@@ -51,6 +52,7 @@ RSpec.describe ReceiptService::Extract do
     receipt.reload
     expect(receipt.data_extracted?).to be(true)
     expect(receipt.suggested_memo).to eq("☕ Coffee from Cafe")
+    expect(receipt.extracted_invoice_number).to eq("INV-0042")
   end
 
   it "does not send blank OCR text to the extraction model" do
@@ -76,6 +78,7 @@ RSpec.describe ReceiptService::Extract do
         merchant_url // URL for merchant's primary website including https, if available
         merchant_name // short recognizable concise common name without identifiers or order numbers
         merchant_zip_code // if available
+        invoice_number // the invoice number as printed on the receipt, if available
         transaction_memo // a good memo includes quantity (if it's more than one), the item(s) purchased, and the merchant. pretend someone will use the memos in the sentence, "In this transaction, I purchased (a) <memo>" where <memo> is what you generate. some good examples are "🏷️ 5,000 Event stickers from StickerMule", "💧 Office water supply from Culligan", "🔌 USB-C cable for MacBook", "💾 10 Airtable team seats for December", and "🚕 Uber to SFO Airport". avoid generic quantifiers like "multiple", "many", or "assorted", using improper capitalization, unnecessarily verbose descriptions, addresses, and transaction/merchant/order IDs. Ensure memos are less than 60 characters.
 
         If you can't extract a feature, or if you can't find any features, return null for the respective keys.

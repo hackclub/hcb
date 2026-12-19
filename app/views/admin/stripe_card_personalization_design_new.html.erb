@@ -10,7 +10,7 @@
     <p>
       <%= form.label :name, "Name" %>
       <br>
-      <%= form.text_field :name, placeholder: "HCB Sapphire Platinum X Preferred 0% Cashback Rewards Card", style: "width: 500px; max-width: 80vw;", required: true %>
+      <%= form.text_field :name, value: params[:name], placeholder: "HCB Sapphire Platinum X Preferred 0% Cashback Rewards Card", style: "width: 500px; max-width: 80vw;", required: true %>
     </p>
 
     <p>
@@ -19,7 +19,7 @@
       <%= form.select :color, {
             "⚪ US Visa Credit White" => :white,
             "⚫ US Visa Credit Black" => :black
-          } %>
+          }, selected: params[:color] %>
     </p>
 
     <div class="field">

@@ -36,7 +36,7 @@
         <p class="font-medium my-0">No attachment</p>
         <p class="muted text-sm my-0 max-w-[32ch]">
           This invoice was submitted without a file.
-          <% if policy(@invoice).approve? && @invoice.submitted? %>Check the details before approving.<% end %>
+          <% if allowed_to?(:approve?, @invoice) && @invoice.submitted? %>Check the details before approving.<% end %>
         </p>
       </div>
     <% end %>
@@ -117,7 +117,7 @@
         <p class="mb-0 whitespace-pre-line"><%= @invoice.description %></p>
       <% end %>
 
-      <% if policy(@invoice).approve? && @invoice.submitted? %>
+      <% if allowed_to?(:approve?, @invoice) && @invoice.submitted? %>
         <div class="flex gap-2 mt-4">
           <%= button_to "Approve", approve_payroll_invoice_path(@invoice), class: "btn bg-success w-full", form_class: "flex-1", data: { turbo_confirm: "Approve and pay #{render_money @invoice.amount_cents} to #{@position.payee.display_name}?" } %>
           <%= button_to "Reject", reject_payroll_invoice_path(@invoice), class: "btn bg-muted w-full", form_class: "flex-1", data: { turbo_confirm: "Reject this invoice?" } %>

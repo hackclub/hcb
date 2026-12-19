@@ -3,7 +3,7 @@
 module EmburseCardsHelper
   def emburse_card_mention(emburse_card)
     icon = inline_icon "card", size: 24, class: "purple pr1"
-    if organizer_signed_in?
+    if allowed_to?(:view_card_number?, emburse_card)
       text = content_tag :span, emburse_card.last_four
       return link_to(emburse_card, class: "mention") { icon + text }
     else
