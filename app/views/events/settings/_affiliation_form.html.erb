@@ -6,11 +6,16 @@
 
 <%# Saved affiliations each render this form in an edit modal on the same page as the new one, so their ids are namespaced to keep labels pointing at their own fields. %>
 <%= form_with(url:, method:, local: true, namespace: ("affiliation_#{affiliation.id}" if affiliation.persisted?), html:) do |form| %>
-  <%= tag.fieldset class: "field", disabled: do %>
-    <legend class="font-medium">Type</legend>
-    <p class="h5 muted mt-0 mb-3">
-      Which organization are you affiliated with, if any? Leave blank if none of these apply.
-    </p>
+  <%= tag.fieldset class: "field affiliation-picker", disabled: do %>
+    <% if affiliation.new_record? && affiliation.affiliable.is_a?(Event::Application) %>
+      <legend class="text-lg font-bold">Affiliations <span class="text-sm font-normal muted">(optional)</span></legend>
+      <p class="text-sm muted mt-1 mb-4">Choose an organization if your team is part of one. You can add more than one.</p>
+    <% else %>
+      <legend class="font-medium">Type</legend>
+      <p class="h5 muted mt-0 mb-3">
+        Which organization are you affiliated with, if any? Leave blank if none of these apply.
+      </p>
+    <% end %>
     <div class="field field--options field--green auto-rows-fr mb-0">
       <input type="radio" name="<%= form.field_name(:type) %>" id="<%= form.field_id(:type, :first) %>" value="first" checked="<%= selected_type == "first" %>" data-herb-set="selected_type=$value">
       <%= form.label :type, value: :first do %>
