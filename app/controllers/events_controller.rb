@@ -40,7 +40,7 @@ class EventsController < ApplicationController
           .strict_loading
           .map { |event| serialize_event(event, member: true) }
 
-        if auditor_signed_in?
+        if allowed_to?(:list_every_organization?, Event)
           events.concat(
             Event
               .excluding(@current_user.events)
@@ -156,7 +156,7 @@ class EventsController < ApplicationController
   def money_flow_chart
     authorize! @event
 
-    if helpers.hq_without_reader_access?(@event)
+    unless allowed_to?(:view_income_and_expenses?, @event)
       return render html: helpers.turbo_frame_tag("money_flow")
     end
 
@@ -202,7 +202,7 @@ class EventsController < ApplicationController
 
     set_cacheable
 
-    @order_by = auditor_signed_in? && params[:order_by] || "date"
+    @order_by = allowed_to?(:order_transactions?, @event) && params[:order_by] || "date"
 
     @pending_transactions = _show_pending_transactions
     @all_transactions = TransactionGroupingEngine::Transaction::All.new(
@@ -223,7 +223,7 @@ class EventsController < ApplicationController
       subledger: @subledger
     ).run
 
-    if (@minimum_amount || @maximum_amount) && !organizer_signed_in?
+    if (@minimum_amount || @maximum_amount) && !allowed_to?(:view_verification_deposits?, @event)
       @all_transactions.reject!(&:likely_account_verification_related?)
     end
 
@@ -242,7 +242,7 @@ class EventsController < ApplicationController
     @transactions = Kaminari.paginate_array(@all_transactions).page(page).per(per_page)
     TransactionGroupingEngine::Transaction::AssociationPreloader.new(transactions: @transactions, event: @event).run!
 
-    render layout: !turbo_frame_request? && auditor_signed_in?
+    render layout: !turbo_frame_request? && allowed_to?(:view_transactions_list_as_page?, @event)
   end
 
   def balance_by_date
@@ -284,7 +284,7 @@ class EventsController < ApplicationController
     when "readers"
       @filter = "reader"
     when "active_teenagers"
-      @filter = "active_teenagers" if auditor_signed_in?
+      @filter = "active_teenagers" if allowed_to?(:filter_active_teenagers?, @event)
     end
 
     @q = params[:q] || ""
@@ -294,7 +294,7 @@ class EventsController < ApplicationController
 
     @all_positions = @event.organizer_positions
                            .joins(:user)
-    @all_positions = @all_positions.where(organizer_signed_in? ? "users.full_name ILIKE :query OR users.preferred_name ILIKE :query OR users.email ILIKE :query" : "users.preferred_name ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%")
+    @all_positions = @all_positions.where(allowed_to?(:search_by_email?, @event) ? "users.full_name ILIKE :query OR users.preferred_name ILIKE :query OR users.email ILIKE :query" : "users.preferred_name ILIKE :query", query: "%#{User.sanitize_sql_like(@q)}%")
                                    .order(created_at: :desc)
     if @filter == "active_teenagers"
       @all_positions = @all_positions.where(user: User.active_teenager)
@@ -306,7 +306,7 @@ class EventsController < ApplicationController
     user_ids = @positions.map(&:user_id)
     @active_card_counts = StripeCard.active.where(event: @event).joins(:stripe_cardholder).where(stripe_cardholders: { user_id: user_ids }).group("stripe_cardholders.user_id").count
     @pending_removal_position_ids = OrganizerPositionDeletionRequest.under_review.where(organizer_position_id: @positions.map(&:id)).pluck(:organizer_position_id)
-    if auditor_signed_in?
+    if @positions.any? { |position| allowed_to?(:view_last_active?, position) }
       session_last_seen_at = User::Session.not_impersonated.where(user_id: user_ids).group(:user_id).maximum(:last_seen_at)
       token_last_used_at = ApiToken.from_trusted_application.where(user_id: user_ids).group(:user_id).maximum(:last_used_at)
       @last_seen_at_by_user_id = user_ids.index_with { |id| [session_last_seen_at[id], token_last_used_at[id]].compact.max }
@@ -322,7 +322,7 @@ class EventsController < ApplicationController
 
       @indirect_access = ancestor_ops.group_by(&:user).filter_map do |user, user_ops|
         # Inheriting from an ancestor is all-or-nothing (see
-        # OrganizerPosition.role_at_least?): managers inherit their full role,
+        # Authz::Membership): managers inherit their full role,
         # everyone else only inherits read access.
         inherited_role = user_ops.any?(&:manager?) ? "manager" : "reader"
 
@@ -377,7 +377,7 @@ class EventsController < ApplicationController
     process_hidden_param!(fixed_event_params)
     process_hidden_param!(fixed_user_event_params)
 
-    plan_param = admin_signed_in? ? fixed_event_params[:plan] : nil
+    plan_param = allowed_to?(:change_admin_settings?, @event) ? fixed_event_params[:plan] : nil
     fixed_event_params.delete(:plan)
 
     begin
@@ -388,7 +388,7 @@ class EventsController < ApplicationController
           raise ActiveRecord::Rollback
         end
 
-        @event.update(admin_signed_in? ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
+        @event.update(allowed_to?(:change_admin_settings?, @event) ? fixed_event_params : fixed_user_event_params) || raise(ActiveRecord::Rollback)
       end
 
       if updated
@@ -470,7 +470,7 @@ class EventsController < ApplicationController
     @announcement = Announcement.new
     @announcement.event = @event
 
-    if organizer_signed_in?
+    if allowed_to?(:view_announcement_drafts?, @event)
       @all_announcements = Announcement.saved.where(event: @event).order(published_at: :desc, created_at: :desc)
     else
       @all_announcements = Announcement.published.where(event: @event).order(published_at: :desc, created_at: :desc)
@@ -519,7 +519,7 @@ class EventsController < ApplicationController
 
     if @q
       # Last four digits are hidden from non-organizers, so they must not be searchable either
-      searchable = organizer_signed_in? ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
+      searchable = allowed_to?(:view_card_number?, @event) ? "stripe_cards.name ILIKE :q OR stripe_cards.last4 ILIKE :q" : "stripe_cards.name ILIKE :q"
       all_stripe_cards = all_stripe_cards.where(searchable, q: "%#{StripeCard.sanitize_sql_like(@q)}%")
     end
 
@@ -733,8 +733,8 @@ class EventsController < ApplicationController
       # donor's name and email are still stored, so a search that matched
       # either would reveal them to anyone who can see this page. Only viewers
       # who can already see those details (the view gates them on
-      # `organizer_signed_in?` too) get those matches.
-      relation = if organizer_signed_in?
+      # `view_donor_details?` too) get those matches.
+      relation = if allowed_to?(:view_donor_details?, @event)
                    relation.search_name(params[:q])
                  else
                    relation.public_search_name(params[:q]).where(anonymous: false)
@@ -951,8 +951,8 @@ class EventsController < ApplicationController
 
     @active_teenagers_count = @event.users.active_teenager.count
 
-    @perks_available = OrganizerPosition.role_at_least?(current_user, @event, :manager) && !@event.demo_mode? && @event.plan.promotions_enabled?
-    @member_perks_available = OrganizerPosition.role_at_least?(current_user, @event, :member) && !@event.demo_mode? && @event.plan.promotions_enabled?
+    @perks_available = allowed_to?(:claim_manager_perks?, @event)
+    @member_perks_available = allowed_to?(:claim_member_perks?, @event)
 
     # I'm so sorry, this is awful & temporary
     @is_argosy = @event.plan.is_a?(Event::Plan::Argosy2025) || @event.plan.is_a?(Event::Plan::Argosy2026)
@@ -1404,8 +1404,8 @@ class EventsController < ApplicationController
 
     @merchant = params[:merchant]
 
-    # Cached rather than grouping the ledger's card charges every time a
-    # filter menu's Merchant tab is opened.
+    # Cached rather than grouping the ledger's card charges on every page
+    # that shows the filter menu, since its Merchant tab loads with the page.
     @merchants = Rails.cache.fetch("merchants_filter_#{@event.id}", expires_in: 5.minutes) { @event.merchants(limit: 30) }
     expires_in 5.minutes
   end
@@ -1447,7 +1447,7 @@ class EventsController < ApplicationController
 
     # Unlike the old transactions page, every filter is safe here: the running
     # balance is computed over the whole ledger, not the filtered page.
-    @show_running_balance = auditor_signed_in? && current_user.running_balance_enabled?
+    @show_running_balance = allowed_to?(:view_running_balances?, @event) && current_user.running_balance_enabled?
     @running_balances = Ledger::Query.running_balance_cents(items: @items, ledgers: @ledgers) if @show_running_balance
   rescue Authz::NotAuthorized
     return head :not_found
@@ -1465,7 +1465,7 @@ class EventsController < ApplicationController
     when "donations" then @event.approved? && @event.plan.donations_enabled?
     when "reimbursements" then @event.approved? && @event.plan.reimbursements_enabled?
     when "card_grants" then @event.approved? && @event.plan.card_grants_enabled?
-    when "admin" then auditor_signed_in?
+    when "admin" then allowed_to?(:view_admin_settings?, @event)
     else SETTINGS_TABS.include?(tab)
     end
   end
@@ -1790,7 +1790,7 @@ class EventsController < ApplicationController
         !@missing_receipts
     )
 
-    @cacheable = !(organizer_signed_in? || has_filters)
+    @cacheable = !(allowed_to?(:view_team_ledger?, @event) || has_filters)
   end
 
   def set_timeframe
@@ -1816,7 +1816,7 @@ class EventsController < ApplicationController
   # Status and total paid are computed in Ruby, so contractors are sorted in
   # memory. Without a sort param they stay newest first.
   def sorted_contractors(contractors, columns)
-    column = columns.find { |c| c[:key] == params[:sort] } if organizer_signed_in?
+    column = columns.find { |c| c[:key] == params[:sort] } if allowed_to?(:contractor_details?, @event)
     return contractors unless column
 
     sorted = contractors.sort_by { |c| [column[:sort_by].call(c), c.created_at] }
@@ -1828,7 +1828,7 @@ class EventsController < ApplicationController
   # to anyone who can view a public organization, that a given address was
   # paid. Everyone else only searches the recipient's name.
   def search_recipients(relation)
-    if organizer_signed_in?
+    if allowed_to?(:search_recipient_emails?, @event)
       relation.search_recipient(params[:q])
     else
       relation.public_search_recipient(params[:q])

@@ -31,7 +31,7 @@ module Api
         # `transaction_id` is this transaction, from the path. The other one is
         # only looked up among this one's candidates (in Mark), so a made-up id
         # and one from another organization get the same "can't be matched" error.
-        other_hashid = HcbCode.find_by_public_id(params.require(:other_transaction_id))&.ledger_item&.hashid
+        other_hashid = ledger_items_for_transaction_ids(params.require(:other_transaction_id)).first&.hashid
 
         RepaymentService::Mark.new(ledger_item: @ledger_item, other_ledger_item_hashid: other_hashid, created_by: current_user).run
 
@@ -44,13 +44,13 @@ module Api
       private
 
       def set_transaction
-        @hcb_code = HcbCode.find_by_public_id!(params[:transaction_id])
-        raise ActiveRecord::RecordNotFound unless @hcb_code.events.include?(@event)
-        raise ActiveRecord::RecordNotFound if @hcb_code.ledger_item.nil?
+        ledger_item = ledger_items_for_transaction_ids(params[:transaction_id]).first
+        @hcb_code = ledger_item&.hcb_code
+        raise ActiveRecord::RecordNotFound if @hcb_code.nil? || !@hcb_code.events.include?(@event)
 
         # A transfer's sender links it through the recipient's incoming side,
         # as on the web.
-        @ledger_item = Repayment.markable_item(@hcb_code.ledger_item)
+        @ledger_item = Repayment.markable_item(ledger_item)
         raise ArgumentError, "This transfer hasn't been sent yet." if @ledger_item.nil?
       end
 

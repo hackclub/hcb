@@ -3,7 +3,7 @@
 module RepaymentService
   # Loads what the v4 API's repayment fields read for a page of transactions in
   # a few queries, rather than a few per transaction. Those are the
-  # `repayment` object (`repaid_by_ledger_items` and `repaid_ledger_items` in
+  # `repayment` object (`repaid_by_with_repayments` and `repays_with_repayments` in
   # Api::V4::ApplicationHelper) and a transfer's `repays`.
   class ApiPreloader
     TRANSFER_TYPES = ["Disbursement::Outgoing", "Disbursement::Incoming"].freeze
@@ -29,14 +29,14 @@ module RepaymentService
       disbursements = transfer_items.filter_map { |item| item.linked_object&.disbursement } +
                       items.flat_map { |item| item.repayments.filter_map(&:disbursement) } +
                       transfer_hcb_code_disbursements(hcb_codes)
-      preload(disbursements, [:repayment, :repaid_ledger_item])
+      preload(disbursements, { repayment: :repaid_ledger_item })
       preload(disbursements.flat_map { |d| [d.incoming_disbursement, d.outgoing_disbursement] }, :ledger_item)
       preload(disbursements.filter_map { |d| d.incoming_disbursement.ledger_item }, { repaying_repayment: :repaid_ledger_item })
 
       # The transactions on the other side of each repayment, and what deciding
       # whether the viewer can see them reads
-      shown = items.flat_map { |item| helper.repaid_by_ledger_items(item) + helper.repaid_ledger_items(item) } +
-              disbursements.filter_map(&:repaid_ledger_item)
+      shown = items.flat_map { |item| (helper.repaid_by_with_repayments(item) + helper.repays_with_repayments(item)).map(&:first) } +
+              disbursements.filter_map { |d| d.repayment&.repaid_ledger_item }
       preload(shown, [:hcb_code, { primary_ledger: [:event, { card_grant: :event }] }])
     end
 

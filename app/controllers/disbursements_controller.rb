@@ -70,7 +70,7 @@ class DisbursementsController < ApplicationController
     # Unlisted ones would otherwise only be reachable by typing the exact slug.
     own_destination_events = own_events.or(current_user.readable_events.accepting_public_transfers)
 
-    base = if admin_signed_in?
+    base = if allowed_to?(:choose_any_organization?, Disbursement)
              Event.select(:name, :id, :demo_mode, :slug, :is_public, :hidden_at, :financially_frozen).reorder(Event::CUSTOM_SORT).includes(:plan)
            elsif sending
              own_events
@@ -93,7 +93,7 @@ class DisbursementsController < ApplicationController
     # Apply fuzzy search if query present
     if q.present?
       sql = "name ILIKE :name OR slug ILIKE :slug"
-      sql += " OR CAST(id AS TEXT) ILIKE :id" if admin_signed_in?
+      sql += " OR CAST(id AS TEXT) ILIKE :id" if allowed_to?(:search_organizations_by_id?, Disbursement)
       base = base.where(sql, name: "%#{q}%", slug: "%#{q}%", id: "%#{q}%")
     end
 
@@ -126,10 +126,10 @@ class DisbursementsController < ApplicationController
 
     options = events.map do |e|
       disabled_message = nil
-      disabled_message = "Insufficient balance" if sending && !admin_signed_in? && e.balance_available <= 0
+      disabled_message = "Insufficient balance" if sending && !allowed_to?(:skip_balance_check?, Disbursement) && e.balance_available <= 0
       disabled_message = "HCB transfers disabled" if sending && !allowed_to?(:create_transfer?, e)
       # Balances are expensive to compute, so only show the user's own.
-      balance = helpers.render_money_short(e.balance_available) if admin_signed_in? || own_event_ids.include?(e.id)
+      balance = helpers.render_money_short(e.balance_available) if allowed_to?(:view_all_balances?, Disbursement) || own_event_ids.include?(e.id)
 
       option = {
         value: e.public_id,
@@ -182,7 +182,7 @@ class DisbursementsController < ApplicationController
 
     authorize! @disbursement
 
-    if admin_signed_in? && disbursement_params["scheduled_on(1i)"].present?
+    if allowed_to?(:set_scheduled_date?, @disbursement) && disbursement_params["scheduled_on(1i)"].present?
       scheduled_on = Date.new(disbursement_params["scheduled_on(1i)"].to_i,
                               disbursement_params["scheduled_on(2i)"].to_i,
                               disbursement_params["scheduled_on(3i)"].to_i)
@@ -193,8 +193,7 @@ class DisbursementsController < ApplicationController
     if transfer_type == "repayment"
       authorize! @disbursement, to: :repay?
       hashids = Array(disbursement_params[:repaid_ledger_item_ids]).reject(&:blank?).uniq
-      # Sorted so transfers repaying overlapping transactions lock them in the same order.
-      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).order(:id).to_a
+      @repaid_ledger_items = Repayment.unrepaid_ledger_items(@destination_event).where_hashid(hashids).to_a
       if @repaid_ledger_items.size != hashids.size
         raise DisbursementService::Create::UserError, "One or more selected transactions can no longer be repaid."
       end
@@ -206,45 +205,31 @@ class DisbursementsController < ApplicationController
     # admin overrode, is manual.
     category_assignment_strategy = transfer_type == "transfer" && source_transaction_category_slug.nil? && destination_transaction_category_slug.nil? ? "automatic" : "manual"
 
-    # Each repayment repays one transaction, so each is repaid by a transfer
-    # of its own, which takes that transaction's category. With several, each
-    # transfer repays what's left of its transaction.
-    repaid_items = @repaid_ledger_items.presence || [nil] # nil: not a repayment
-    separated = repaid_items.size > 1
-    unrepaid_cents = Repayment.unrepaid_cents_by_item(@repaid_ledger_items.to_a)
-    if separated
-      total_cents = unrepaid_cents.values.sum
-      if Monetize.parse(disbursement_params[:amount]).cents != total_cents
-        raise DisbursementService::Create::UserError, "Amount must match the selected transaction total. Review your selection and try again."
-      end
-      # Each transfer checks the balance for itself, but the balance doesn't
-      # go down until they're all committed, so the total is checked here.
-      unless Shared::AmpleBalance.ample_balance?(total_cents, @source_event) || admin_signed_in?
-        raise DisbursementService::Create::UserError, "You don't have enough money to make this disbursement."
-      end
-    end
+    create_args = {
+      name: disbursement_params[:name],
+      destination_event_id: @destination_event.id,
+      source_event_id: @source_event.id,
+      amount: disbursement_params[:amount],
+      scheduled_on:,
+      requested_by_id: current_user.id,
+      should_charge_fee: disbursement_params[:should_charge_fee] == "1",
+      fronted: Disbursement.frontable?(source_event: @source_event, destination_event: @destination_event, requested_by: current_user),
+      source_transaction_category_slug:,
+      destination_transaction_category_slug:,
+      payment_category_slug: disbursement_params[:payment_category_slug].presence,
+      category_assignment_strategy:
+    }
 
-    # All or nothing: one of them failing (e.g. not enough money) undoes the rest.
-    disbursements = ActiveRecord::Base.transaction do
-      repaid_items.map do |item|
-        DisbursementService::Create.new(
-          name: separated ? "Repaying #{item.memo}".truncate(60) : disbursement_params[:name], # the name field's limit
-          destination_event_id: @destination_event.id,
-          source_event_id: @source_event.id,
-          amount: separated ? format("%.2f", unrepaid_cents[item.id] / 100.0) : disbursement_params[:amount],
-          scheduled_on:,
-          requested_by_id: current_user.id,
-          should_charge_fee: disbursement_params[:should_charge_fee] == "1",
-          fronted: Disbursement.frontable?(source_event: @source_event, destination_event: @destination_event, requested_by: current_user),
-          source_transaction_category_slug:,
-          destination_transaction_category_slug:,
-          payment_category_slug: disbursement_params[:payment_category_slug].presence,
-          category_assignment_strategy:,
-          transfer_type:,
-          repaid_ledger_item_id: item&.id
-        ).run
-      end
-    end
+    disbursements = if transfer_type == "repayment"
+                      DisbursementService::CreateRepayments.new(
+                        repaid_ledger_items: @repaid_ledger_items,
+                        skip_balance_check: allowed_to?(:skip_balance_check?, @disbursement),
+                        **create_args
+                      ).run
+                    else
+                      [DisbursementService::Create.new(**create_args, transfer_type:).run]
+                    end
+    separated = disbursements.size > 1
 
     if disbursement_params[:file]
       ledger_items = disbursements.flat_map do |disbursement|
@@ -263,7 +248,7 @@ class DisbursementsController < ApplicationController
 
     flash[:success] = separated ? "#{disbursements.size} transfers requested, one for each transaction." : "Transfer successfully requested."
 
-    if admin_signed_in?
+    if allowed_to?(:return_to_admin_list?, @disbursement)
       redirect_to disbursements_admin_index_path
     else
       redirect_to event_transfers_path(@source_event)
@@ -413,27 +398,7 @@ class DisbursementsController < ApplicationController
 
   # Only allow a trusted parameter "white list" through.
   def disbursement_params
-    attributes = [
-      :source_event_id,
-      :event_id,
-      :amount,
-      :name,
-      :scheduled_on,
-      :transfer_type,
-      :payment_category_slug, # only used by payments
-      { repaid_ledger_item_ids: [] },
-      { file: [] }
-    ]
-
-    if admin_signed_in?
-      attributes.push(
-        :should_charge_fee,
-        :source_transaction_category_slug,
-        :destination_transaction_category_slug
-      )
-    end
-
-    params.require(:disbursement).permit(attributes)
+    params.require(:disbursement).permit(policy_for(record: Disbursement).permitted_attributes)
   end
 
   # Use callbacks to share common setup or constraints between actions.

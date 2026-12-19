@@ -169,7 +169,8 @@ module Reimbursement
       event :mark_reimbursement_approved do
         transitions from: :reimbursement_requested, to: :reimbursement_approved do
           guard do
-            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && event && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen?
+            expenses.approved.exists? && amount_to_reimburse > 0 && (!maximum_amount_cents || currency != "USD" || expenses.approved.sum(:amount_cents) <= maximum_amount_cents) && event && (currency != "USD" || Shared::AmpleBalance.ample_balance?(expenses.approved.sum(:amount_cents), event)) && !event.financially_frozen? &&
+              !payout_method_incomplete?
           end
         end
         after do |options = {}|
@@ -277,6 +278,15 @@ module Reimbursement
       return "transfer"
     end
 
+    # In-flight reports are held only for incomplete methods: unlike unsupported ones, the user can fix them while locked.
+    def payout_method_incomplete?
+      payout_method.present? && payout_method.incomplete?
+    end
+
+    def incomplete_payout_method_message
+      "#{user.name} needs to add the #{payout_method.missing_required_field_labels.to_sentence} to their payout method before this report can be paid."
+    end
+
     def locked?
       !draft?
     end
@@ -370,7 +380,7 @@ module Reimbursement
     def team_review_required?
       return false if event.nil?
 
-      user.admin? || !OrganizerPosition.role_at_least?(user, event, :manager) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
+      user.admin? || !Authz.for(user).allowed_to?(:review_report?, self) || (event.reimbursements_require_organizer_peer_review && event.eligible_reimbursement_reviewers.where.not(id: user_id).exists?)
     end
 
     def reviewer_selectable?
@@ -476,6 +486,7 @@ module Reimbursement
 
     def convert_to_wise_transfer!(as: User.system_user)
       raise "Can only convert reports in 'Reimbursement Requested' state" unless reimbursement_requested?
+      raise incomplete_payout_method_message if payout_method_incomplete?
 
       payout_method = self.payout_method&.details
 
@@ -588,7 +599,7 @@ module Reimbursement
     end
 
     def payout_method_allowed?
-      payout_method.present? && !unsupported_payout_method?
+      payout_method.present? && !unsupported_payout_method? && !payout_method_incomplete?
     end
 
     def invalidate_cached_data

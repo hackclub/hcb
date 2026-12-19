@@ -11,7 +11,7 @@ RSpec.describe "MCP server", type: :request do
 
   def mcp(method, params = {}, token: self.token)
     headers = { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
-    headers["Authorization"] = "Bearer #{token.token}" if token
+    headers["Authorization"] = "Bearer #{token.plaintext_token}" if token
     post("/mcp", params: { jsonrpc: "2.0", id: 1, method:, params: }.to_json, headers:)
     response.parsed_body
   end
@@ -41,6 +41,35 @@ RSpec.describe "MCP server", type: :request do
 
     expect(response).to have_http_status(:unauthorized)
     expect(response.headers["WWW-Authenticate"]).to include('resource_metadata="http://www.example.com/.well-known/oauth-protected-resource/mcp"', 'scope="mcp"')
+    expect(response.parsed_body["error_description"]).to include(McpController::SETUP_GUIDE_URL)
+  end
+
+  it "sends someone opening /mcp in a browser to the setup guide, without a cache serving that to MCP clients" do
+    get "/mcp", headers: { "Accept" => "text/html,application/xhtml+xml,*/*;q=0.8" }
+
+    expect(response).to have_http_status(:found)
+    expect(response).to redirect_to(McpController::SETUP_GUIDE_URL)
+    expect(response.headers["Vary"]).to include("Accept", "Authorization")
+    expect(response.headers["Cache-Control"]).to eq("no-store")
+
+    head "/mcp", headers: { "Accept" => "TEXT/HTML" }
+    expect(response).to redirect_to(McpController::SETUP_GUIDE_URL)
+  end
+
+  it "still answers MCP clients with a 401, whatever they accept" do
+    [
+      [:get, { "Accept" => "text/event-stream" }],
+      [:get, { "Accept" => "text/event-stream, text/html;q=0.1" }],
+      [:get, { "Accept" => "*/*" }],
+      [:get, {}],
+      [:get, { "Accept" => "text/html", "Authorization" => "Bearer nope" }],
+      [:post, { "Accept" => "text/html" }],
+    ].each do |verb, headers|
+      public_send(verb, "/mcp", headers:)
+
+      expect(response).to have_http_status(:unauthorized), "#{verb} #{headers}"
+      expect(response.headers["WWW-Authenticate"]).to include('scope="mcp"')
+    end
   end
 
   it "refuses tokens without the mcp scope, like the v4 API's" do
@@ -58,7 +87,7 @@ RSpec.describe "MCP server", type: :request do
   end
 
   it "isn't usable on the v4 API" do
-    get "/api/v4/user", headers: { "Authorization" => "Bearer #{token.token}" }
+    get "/api/v4/user", headers: { "Authorization" => "Bearer #{token.plaintext_token}" }
 
     expect(response).to have_http_status(:unauthorized)
   end
@@ -68,6 +97,22 @@ RSpec.describe "MCP server", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(body.dig("result", "serverInfo", "name")).to eq("hcb")
+    expect(body.dig("result", "serverInfo")).not_to have_key("icons")
+  end
+
+  it "advertises light and dark HCB icons in serverInfo" do
+    allow(Rails.application.config).to receive(:force_ssl).and_return(true)
+
+    body = mcp("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "rspec", version: "1.0" } })
+    icons = body.dig("result", "serverInfo", "icons")
+
+    expect(icons).to contain_exactly(
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-original.svg")), "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "light"),
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-original.png")), "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "light"),
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-dark.svg")), "mimeType" => "image/svg+xml", "sizes" => ["any"], "theme" => "dark"),
+      hash_including("src" => a_string_starting_with("https://").and(ending_with("/brand/hcb-icon-icon-dark.png")), "mimeType" => "image/png", "sizes" => ["512x512"], "theme" => "dark")
+    )
+    expect(mcp("server/discover").dig("result", "_meta", "io.modelcontextprotocol/serverInfo", "icons")).to eq(icons)
   end
 
   it "lists the tools" do

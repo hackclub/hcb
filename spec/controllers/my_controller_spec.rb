@@ -36,6 +36,12 @@ RSpec.describe MyController do
     user
   end
 
+  def create_incomplete_payout_method(legal_entity)
+    legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details)).tap do |payout_method|
+      payout_method.details.update!(recipient_birthday: nil)
+    end
+  end
+
   describe "GET #cards" do
     it "renders for an unverified user" do
       sign_in_unverified
@@ -263,6 +269,59 @@ RSpec.describe MyController do
       get :reimbursements
 
       expect(controller.instance_variable_get(:@sections)[:unassigned]).to contain_exactly(visible, opted_in)
+    end
+
+    it "flags a payout method that's missing required details" do
+      user = sign_in_verified
+      create_incomplete_payout_method(user.personal_legal_entity)
+
+      get :reimbursements
+
+      expect(response.body).to include("Your payout method needs attention", "recipient&#39;s date of birth")
+    end
+  end
+
+  describe "GET #payroll" do
+    it "flags a payout method that's missing required details" do
+      user = sign_in_verified
+      create_incomplete_payout_method(user.personal_legal_entity)
+
+      get :payroll
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Your payout method needs attention", "recipient&#39;s date of birth")
+    end
+  end
+
+  describe "GET #reimbursements_section" do
+    def table_header_and_names
+      table = response.parsed_body.at_css("table")
+      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(3)").map { |td| td.text.strip }]
+    end
+
+    it "lists reports awaiting review by when they were submitted, not created" do
+      user = sign_in_verified
+      event = create(:event)
+      create(:organizer_position, user:, event:, role: :manager)
+
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Old draft, just submitted", created_at: 90.days.ago, submitted_at: 1.day.ago)
+      create(:reimbursement_report, event:, reviewer: user, aasm_state: :submitted, name: "Recent, waiting longer", created_at: 10.days.ago, submitted_at: 5.days.ago)
+
+      get :reimbursements_section, params: { section: "assigned" }
+
+      expect(table_header_and_names).to eq(["Submitted", ["Old draft, just submitted", "Recent, waiting longer"]])
+    end
+
+    it "lists the user's own reports by when they were last updated" do
+      user = sign_in_verified
+      event = create(:event)
+
+      create(:reimbursement_report, user:, event:, name: "Old, recently edited", created_at: 60.days.ago).update_columns(updated_at: 1.day.ago)
+      create(:reimbursement_report, user:, event:, name: "New, untouched", created_at: 3.days.ago).update_columns(updated_at: 3.days.ago)
+
+      get :reimbursements_section, params: { section: "mine" }
+
+      expect(table_header_and_names).to eq(["Updated", ["Old, recently edited", "New, untouched"]])
     end
   end
 
@@ -635,6 +694,26 @@ RSpec.describe MyController do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(settings_payouts_path(legal_entity_id: legal_entity.id))
+    end
+
+    it "flags a payout method that's missing required details" do
+      user = sign_in_verified
+      create_incomplete_payout_method(user.personal_legal_entity)
+
+      get :pay
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Your payout method needs attention", "recipient&#39;s date of birth")
+    end
+
+    it "doesn't flag a complete payout method" do
+      user = sign_in_verified
+      user.personal_legal_entity.payout_methods.create!(default: true, details: create(:wise_transfer_payout_method_details))
+
+      get :pay
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Your payout method needs attention")
     end
   end
 end

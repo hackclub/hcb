@@ -49,7 +49,7 @@ module Api
       end
 
       def authenticate!
-        @current_token = authenticate_with_http_token { |t, _options| ApiToken.find_by(token: t) }
+        @current_token = authenticate_with_http_token { |t, _options| ApiToken.by_token(t) }
         # MCP tokens only work on the MCP server (McpController)
         if @current_token.nil? || !@current_token.accessible? || @current_token.mcp?
           return render json: { error: "invalid_auth" }, status: :unauthorized
@@ -111,6 +111,15 @@ module Api
 
         ActiveRecord::Associations::Preloader.new(records: hcb_codes, associations: :ledger_item).call
         hcb_codes.map { |hcb_code| hcb_code.ledger_item || hcb_code }
+      end
+
+      # Ledger items for v4 transaction ids. Those are HCB code ids (`txn_`),
+      # but ledger item ids (`lit_`) work too, ahead of v4 moving onto ledger
+      # items. Unknown ids are left out.
+      def ledger_items_for_transaction_ids(ids)
+        ids = Array(ids).compact_blank
+        Ledger::Item.where(id: Ledger::Item.where_public_id(ids).select(:id))
+                    .or(Ledger::Item.where(id: HcbCode.where_public_id(ids).select(:ledger_item_id)))
       end
 
       attr_reader :current_token

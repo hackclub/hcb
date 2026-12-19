@@ -4,6 +4,8 @@ class ApplicationPolicy < Authz::Base
   authorize :user, allow_nil: true
   # Authz::ApiAccess in v4, nil on the web.
   authorize :api, optional: true
+  # The signed-in User::Session on the web; nil in v4 and in Authz.for unless passed.
+  authorize :user_session, optional: true
 
   # Who may see each field of the record that needs a rule:
   #
@@ -55,6 +57,9 @@ class ApplicationPolicy < Authz::Base
   # Staff only: auditors (admins count), or admins.
   def auditor? = staff?(:read)
   def admin? = staff?(:write)
+  # Superadmins on a session that isn't impersonating them, whether or not
+  # they're pretending not to be admin. No one without a session (v4, Authz.for).
+  def superadmin? = user.present? && user.superadmin? && user_session.present? && !user_session.impersonated?
 
   # `allowed_to?` inside a rule looks up top-level policies, even from an
   # Api::V3 policy.
@@ -83,8 +88,8 @@ class ApplicationPolicy < Authz::Base
     has_role && (api.nil? || api.admin_scope?(access))
   end
 
-  # Admins hold every role, as in OrganizerPosition.role_at_least?, which
-  # also answers false when there's no org, even for admins.
+  # Admins hold every role, but nobody holds one on a record with no org,
+  # not even admins.
   #
   # FOR NOW, while policies convert 1:1 from Pundit. When each policy is
   # reworked, admins come out of role checks (rules ask staff? themselves)

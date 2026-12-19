@@ -10,7 +10,7 @@ class MyController < ApplicationController
     @before = params[:before] || Time.now
     # The admin homepage's "See all" passes `scope=everyone` to show everyone's
     # activity without changing the saved preference.
-    @activities_scope = "everyone" if auditor_signed_in? && params[:scope] == "everyone"
+    @activities_scope = "everyone" if allowed_to?(:view_everyones_activity?, :staff) && params[:scope] == "everyone"
     if viewing_all_activities? || @activities_scope == "everyone"
       @activities = PublicActivity::Activity.all.before(@before).order(created_at: :desc).preloaded_for_feed.page(params[:page]).per(25)
     else
@@ -153,8 +153,9 @@ class MyController < ApplicationController
 
   def reimbursements_section
     @section = params[:section].to_sym
+    @date_column = @section == :mine ? :updated_at : :submitted_at
     @reports = reimbursement_sections.fetch(@section)
-                                     .order(created_at: :desc)
+                                     .order(@date_column => :desc)
                                      .includes(:event, :payout_holding, user: { profile_picture_attachment: :blob })
     @amounts = Reimbursement::Report.amount_cents_by_id(Reimbursement::Report.where(id: @reports.map(&:id)))
   end

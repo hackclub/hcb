@@ -53,6 +53,7 @@ RSpec.describe EventsController do
       recipient_name:,
       recipient_email:,
       payment_for: "Speaker fee",
+      recipient_birthday: "01/15/1990",
       # Set so the after_create hook skips generate_quote!, which would
       # otherwise reach for a live exchange rate.
       quoted_usd_amount_cents: 130_00,
@@ -282,8 +283,8 @@ RSpec.describe EventsController do
       end
 
       # The maximum_amount filter used to compile to a malformed `$and` query
-      # that raised Ledger::Query::Error inside the action (only Pundit was
-      # rescued), 500ing the page. Amount-range filtering itself is covered in
+      # that raised Ledger::Query::Error inside the action (only authorization
+      # errors were rescued), 500ing the page. Amount-range filtering itself is covered in
       # the query spec.
       it "accepts the maximum_amount filter without raising" do
         item = create(:ledger_item, amount_cents: 100, datetime: Time.current)
@@ -300,7 +301,7 @@ RSpec.describe EventsController do
         Ledger::Mapping.create!(ledger: event.ledger, ledger_item: item, on_primary_ledger: true)
         item.update_columns(author_id: create(:user, full_name: "Abe Former").id)
 
-        # The user tab loads from #users_filter when it opens
+        # The user tab loads from #users_filter
         get(:users_filter, params: { event_id: event.slug })
 
         users = Nokogiri::HTML5(response.body).css("turbo-frame#users_filter a").map { |link| link.text.squish }
@@ -2127,26 +2128,33 @@ RSpec.describe EventsController do
       expect(response).to redirect_to(auth_users_path(return_to: request.url, require_reload: true))
     end
 
-    it "returns an empty frame for Hack Club HQ without running the queries when the viewer isn't a reader" do
-      stub_const("EventMappingEngine::EventIds::HACK_CLUB_HQ", event.id)
-      expect(BreakdownEngine::MoneyFlow).not_to receive(:new)
+    [Event::Plan::HackClubHQ, Event::Plan::HackClubAffiliate].each do |plan|
+      it "returns an empty frame for #{plan.name.demodulize} orgs without running the queries when the flipper isn't enabled" do
+        hq_event = create(:event, is_public: true, plan_type: plan)
+        user = create(:user)
+        create(:organizer_position, user:, event: hq_event, role: :manager)
+        create_session(user, verified: true)
+        expect(BreakdownEngine::MoneyFlow).not_to receive(:new)
 
-      get(:money_flow_chart, params: { event_id: event.slug })
+        get(:money_flow_chart, params: { event_id: hq_event.slug })
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to eq('<turbo-frame id="money_flow"></turbo-frame>')
-    end
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to eq('<turbo-frame id="money_flow"></turbo-frame>')
+      end
 
-    it "shows Hack Club HQ's money flow to its readers" do
-      stub_const("EventMappingEngine::EventIds::HACK_CLUB_HQ", event.id)
-      user = create(:user)
-      create(:organizer_position, user:, event:, role: :reader)
-      create_session(user, verified: true)
-      add_item(15_30, linked_object_type: "Invoice")
+      it "shows #{plan.name.demodulize} money flow to users with view_hq_income_and_expenses enabled" do
+        hq_event = create(:event, is_public: true, plan_type: plan)
+        user = create(:user)
+        create_session(user, verified: true)
+        Flipper.enable_actor(:view_hq_income_and_expenses, user)
+        item = create(:ledger_item)
+        Ledger::Mapping.create!(ledger: hq_event.ledger, ledger_item: item, on_primary_ledger: true)
+        item.update_columns(amount_cents: 15_30, linked_object_type: "Invoice", datetime: Time.current, ct_count: 1)
 
-      get(:money_flow_chart, params: { event_id: event.slug })
+        get(:money_flow_chart, params: { event_id: hq_event.slug })
 
-      expect(figures).to include("$15.30")
+        expect(figures).to include("$15.30")
+      end
     end
 
     it "shows the empty state when no money has moved" do

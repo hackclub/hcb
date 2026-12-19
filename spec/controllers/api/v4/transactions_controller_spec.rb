@@ -10,7 +10,7 @@ RSpec.describe Api::V4::TransactionsController do
 
   before do
     create(:organizer_position, user:, event:)
-    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).token}"
+    request.headers["Authorization"] = "Bearer #{create(:api_token, user:).plaintext_token}"
   end
 
   def create_transaction(amount_cents: -1234, memo: "Test transaction")
@@ -180,8 +180,9 @@ RSpec.describe Api::V4::TransactionsController do
       get :show, params: { id: expense.local_hcb_code.public_id }, as: :json
 
       expect(response.parsed_body["repayment"]).to eq(
-        "repaid_by" => [{ "id" => income.local_hcb_code.public_id, "transfer" => false }],
-        "repays"    => []
+        "repaid_by"             => [{ "id" => income.local_hcb_code.public_id, "ledger_item_id" => income.ledger_item.public_id, "transfer" => false, "amount_cents" => 100_00 }],
+        "repays"                => [],
+        "unrepaid_amount_cents" => 0
       )
     end
 
@@ -190,7 +191,7 @@ RSpec.describe Api::V4::TransactionsController do
 
       get :show, params: { id: income.local_hcb_code.public_id }, as: :json
 
-      expect(response.parsed_body["repayment"]["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+      expect(response.parsed_body["repayment"]["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "ledger_item_id" => expense.ledger_item.public_id, "transfer" => false, "amount_cents" => 100_00 }])
     end
 
     it "is left out for transactions that aren't part of a repayment" do
@@ -207,7 +208,7 @@ RSpec.describe Api::V4::TransactionsController do
 
       get :show, params: { id: expense.local_hcb_code.public_id }, as: :json
 
-      expect(response.parsed_body["repayment"]["repaid_by"]).to eq([{ "id" => nil, "transfer" => false }])
+      expect(response.parsed_body["repayment"]["repaid_by"]).to eq([{ "id" => nil, "ledger_item_id" => nil, "transfer" => false, "amount_cents" => 100_00 }])
     end
 
     [false, true].each do |ledger_engine|
@@ -256,16 +257,30 @@ RSpec.describe Api::V4::TransactionsController do
         incoming = transfer_side(transfer.incoming_disbursement, event:, amount_cents: 100_00)
         outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
 
-        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "transfer" => true }])
-        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
-        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "ledger_item_id" => incoming.ledger_item.public_id, "transfer" => true, "amount_cents" => 100_00 }])
+        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "ledger_item_id" => expense.ledger_item.public_id, "transfer" => false, "amount_cents" => 100_00 }])
+        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "ledger_item_id" => expense.ledger_item.public_id, "transfer" => false, "amount_cents" => 100_00 }])
       end
 
       it "shows the sender's side of a scheduled transfer, which has no incoming side yet" do
         transfer = repayment_transfer(:scheduled)
         outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
 
-        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => outgoing.local_hcb_code.public_id, "transfer" => true }])
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => outgoing.local_hcb_code.public_id, "ledger_item_id" => outgoing.ledger_item.public_id, "transfer" => true, "amount_cents" => 100_00 }])
+      end
+
+      it "shows how much a partial repayment repaid and what's left" do
+        transfer = build(:disbursement, :deposited, source_event: sender, event:, amount: 40_00, transfer_type: "repayment")
+        transfer.build_repayment(repaid_ledger_item: expense.ledger_item.reload, amount_cents: 40_00)
+        transfer.save!
+        incoming = transfer_side(transfer.incoming_disbursement, event:, amount_cents: 40_00)
+
+        expect(repayment_of(expense)).to eq(
+          "repaid_by"             => [{ "id" => incoming.local_hcb_code.public_id, "ledger_item_id" => incoming.ledger_item.public_id, "transfer" => true, "amount_cents" => 40_00 }],
+          "repays"                => [],
+          "unrepaid_amount_cents" => 60_00
+        )
+        expect(repayment_of(incoming)["unrepaid_amount_cents"]).to be_nil
       end
 
       [:rejected, :errored].each do |state|
@@ -283,9 +298,9 @@ RSpec.describe Api::V4::TransactionsController do
         outgoing = transfer_side(transfer.outgoing_disbursement, event: sender, amount_cents: -100_00)
         RepaymentService::Mark.new(ledger_item: incoming.ledger_item.reload, other_ledger_item_hashid: expense.ledger_item.reload.hashid, created_by: user).run
 
-        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "transfer" => true }])
-        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
-        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "transfer" => false }])
+        expect(repayment_of(expense)["repaid_by"]).to eq([{ "id" => incoming.local_hcb_code.public_id, "ledger_item_id" => incoming.ledger_item.public_id, "transfer" => true, "amount_cents" => 100_00 }])
+        expect(repayment_of(incoming)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "ledger_item_id" => expense.ledger_item.public_id, "transfer" => false, "amount_cents" => 100_00 }])
+        expect(repayment_of(outgoing)["repays"]).to eq([{ "id" => expense.local_hcb_code.public_id, "ledger_item_id" => expense.ledger_item.public_id, "transfer" => false, "amount_cents" => 100_00 }])
       end
     end
 
