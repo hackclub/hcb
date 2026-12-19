@@ -13,7 +13,7 @@ class WiresController < ApplicationController
   before_action :set_wire, only: %i[show track reject send_wire edit update]
 
   def show
-    authorize @wire
+    authorize! @wire
 
     redirect_to @wire.local_hcb_code
   end
@@ -21,7 +21,7 @@ class WiresController < ApplicationController
   # Shared with the recipient, who usually has no HCB account, through a signed link.
   def track
     begin
-      authorize @wire
+      authorize! @wire
     rescue Authz::NotAuthorized
       raise unless Wire.find_signed(params[:s], purpose: :tracking) == @wire
     end
@@ -36,7 +36,7 @@ class WiresController < ApplicationController
   def new
     @wire = @event.wires.build
 
-    authorize @wire
+    authorize! @wire
 
     render layout: "transfer"
   end
@@ -44,7 +44,7 @@ class WiresController < ApplicationController
   def create
     @wire = @event.wires.build(wire_params.except(:file).merge(user: current_user))
 
-    authorize @wire
+    authorize! @wire
 
     if @wire.amount_cents > SudoModeHandler::THRESHOLD_CENTS
       return unless enforce_sudo_mode # rubocop:disable Style/SoleNestedConditional
@@ -66,12 +66,12 @@ class WiresController < ApplicationController
   end
 
   def edit
-    authorize @wire
+    authorize! @wire
     @event = @wire.event
   end
 
   def update
-    authorize @wire
+    authorize! @wire
     @event = @wire.event
     if @wire.update(wire_params)
       redirect_to wire_process_admin_path(@wire), flash: { success: "Edited the wire." }
@@ -82,7 +82,7 @@ class WiresController < ApplicationController
 
 
   def send_wire
-    authorize @wire
+    authorize! @wire
 
     ensure_admin_may_approve!(@wire, amount_cents: @wire.usd_amount_cents)
     ensure_legal_entity_payable!(@wire, classification: params[:classification])
@@ -112,11 +112,11 @@ class WiresController < ApplicationController
   end
 
   def reject
-    authorize @wire
+    authorize! @wire
 
     @wire.mark_rejected!
 
-    @wire.local_hcb_code.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
+    @wire.ledger_item.comments.create(content: params[:comment], user: current_user, action: :rejected_transfer) if params[:comment]
 
     redirect_back_or_to wire_process_admin_path(@wire), flash: { success: "Wire has been canceled." }
   end

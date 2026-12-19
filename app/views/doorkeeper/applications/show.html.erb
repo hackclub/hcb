@@ -17,16 +17,15 @@
     <p><code class="bg-light" id="application_id"><%= @application.uid %></code></p>
 
     <h4><%= t(".secret") %>:</h4>
-    <p>
-      <code class="bg-light" id="secret">
-        <% secret = flash[:application_secret].presence || @application.plaintext_secret %>
-        <% if secret.blank? && Doorkeeper.config.application_secret_hashed? %>
-          <span class="bg-light font-italic text-uppercase text-muted"><%= t(".secret_hashed") %></span>
-        <% else %>
-          <%= secret %>
-        <% end %>
-      </code>
-    </p>
+    <% if flash[:application_secret].present? && Doorkeeper.config.application_secret_hashed? %>
+      <div class="alert alert-warning" role="alert"><%= t(".secret_shown_once") %></div>
+    <% end %>
+    <% secret = flash[:application_secret].presence || @application.plaintext_secret %>
+    <% if secret.blank? && Doorkeeper.config.application_secret_hashed? %>
+      <p class="font-italic text-muted" id="secret"><%= t(".secret_hashed") %></p>
+    <% else %>
+      <p><code class="bg-light" id="secret"><%= secret %></code></p>
+    <% end %>
 
     <h4><%= t(".scopes") %>:</h4>
     <p>

@@ -19,7 +19,7 @@
       <% end %>
       <%= "from #{@event.name}" if @event && @use_user_nav %> for
     </span>
-    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && policy(wire).track? %>
+    <% if (wire = @report.payout_holding&.wire)&.column_id.present? && allowed_to?(:track?, wire) %>
       <%= link_to "Track wire", track_wire_path(wire), class: "btn btn-small bg-info" %>
     <% end %>
     <% if @report.reviewer.present? && @report.submitted? %>
@@ -40,7 +40,7 @@
       <% end %>
     <% end %>
 
-    <% if @report.draft? && (organizer_signed_in?(as: :member) || @report.user == current_user) %>
+    <% if @report.draft? && (allowed_to?(:view_destroy_button?, @report) || @report.user == current_user) %>
       <%= pop_icon_to "delete",
                       reimbursement_report_path(@report),
                       data: { turbo_confirm: "Are you sure?", turbo_method: :delete, turbo_confirm_danger: true },
@@ -48,7 +48,7 @@
                       class: "tooltipped tooltipped--w",
                       style: "height: 32px; width: 32px; background: #ec375020; color: #ec3750",
                       'aria-label': "Delete this report.",
-                      disabled: !policy(@report).destroy? %>
+                      disabled: !allowed_to?(:destroy?, @report) %>
     <% end %>
     <% if @report.card_grant.present? %>
       <%= pop_icon_to "card",
@@ -67,7 +67,7 @@
                       class: "tooltipped tooltipped--w",
                       style: "height: 32px; width: 32px;",
                       'aria-label': "View this report's properties." %>
-    <% elsif organizer_signed_in?(as: :member) || policy(@report).change_event? || (@report.reviewer_assignable_by_creator? && policy(@report).edit?) %>
+    <% elsif allowed_to?(:view_settings_button?, @report) || allowed_to?(:change_event?, @report) || (@report.reviewer_assignable_by_creator? && allowed_to?(:edit?, @report)) %>
       <%= pop_icon_to "settings",
                       "#",
                       data: { modal: "edit" },
@@ -75,7 +75,7 @@
                       class: "tooltipped tooltipped--w",
                       style: "height: 32px; width: 32px;",
                       'aria-label': "Edit this report's properties.",
-                      disabled: !policy(@report).edit? %>
+                      disabled: !allowed_to?(:edit?, @report) %>
     <% end %>
   </h3>
   <h2 class="heading mt0 mb1 flex justify-start flex-row" style="gap: 0px">
@@ -121,7 +121,7 @@
     <%= form.hidden_field :commentable_type, value: @commentable.class %>
     <%= form.hidden_field :commentable_id, value: @report.id %>
     <%= form.text_area :content, class: "card mb2 overflow-visible", placeholder: "(Optional) Describe your changes…", "data-behavior": "ctrl_enter_submit", style: "min-height: 100px" %>
-    <% if @report.event.present? && @report.reviewer_selectable? && !OrganizerPosition.role_at_least?(current_user, @report.event, :manager) && !@report.reviewer.present? %>
+    <% if @report.event.present? && @report.reviewer_selectable? && !allowed_to?(:skip_choosing_reviewer?, @report) && !@report.reviewer.present? %>
       <% if @report.assigned_reviewer_required? %>
         <p><%= @report.event.name %> would like you to select a reviewer for your reimbursement report.</p>
       <% end %>
@@ -149,7 +149,7 @@
   <% end %>
 <% end %>
 
-<% if @report.event&.public_reimbursement_page_message&.present? && policy(@event).reimbursements? %>
+<% if @report.event&.public_reimbursement_page_message&.present? && allowed_to?(:reimbursements?, @event) %>
   <article class="card mt2 pt0">
     <%= MarkdownService.instance.render(@report.event.public_reimbursement_page_message) %>
     <section class="card__banner card__banner--bottom card__darker pt2 pb2">
@@ -206,12 +206,6 @@
   <h2 class="hidden md:flex items-center">
     <span style="flex-grow: 1">Expenses</span>
   </h2>
-<% elsif @report.submitted? && !organizer_signed_in? %>
-  <% admin_tool("card mt2 p2", "div") do %>
-    <p class="mt0 mb0">
-      This report is currently being reviewed by <%= @event.name %>'s team. As an admin you may approve expenses, however, keep in mind that <span class="bold">all actions you take at this point will be on behalf of <%= @event.name %>.</span>
-    </p>
-  <% end %>
 <% end %>
 
 <% if @report.payout_method&.details.is_a?(LegalEntity::PayoutMethod::WiseTransfer) && @report.payout_holding && @report.payout_holding.wise_transfer.nil? %>
@@ -281,18 +275,19 @@
           <label class="bold" for="reimbursement_expense_memo">Memo</label>
           <input required="required" type="text" value="Estimated Wise fee" name="reimbursement_expense[memo]" readonly="">
         </div>
-
-        <span class="bold muted flex self-end items-center justify-center ml1" style="width: 1rem; height: 48px;">$</span>
         <div class="ml1">
           <label class="bold" for="reimbursement_expense_value">Amount (USD)</label>
-          <input value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
+          <div class="input input-group">
+            <span class="bold muted shrink-0 select-none">$</span>
+            <input value="Loading..." type="text" name="reimbursement_expense[value]" readonly="">
+          </div>
         </div>
       </div>
     <% end %>
   <% end %>
 <% end %>
 
-<% if policy(@report).update_payout_method? %>
+<% if allowed_to?(:update_payout_method?, @report) %>
   <%= render partial: "reimbursement/reports/payout_method_selector", locals: { report: @report } %>
 <% end %>
 
@@ -310,7 +305,7 @@
 
 <%= render partial: "reimbursement/reports/conversation" %>
 
-<% if policy(@report).payout_methods? %>
+<% if allowed_to?(:payout_methods?, @report) %>
   <%= modal "Add payout information", id: "edit_payout" do %>
     <%# Loaded when the modal opens: each payout method's edit form is too heavy to send with every report %>
     <%= turbo_frame_tag :report_payout_methods, src: reimbursement_report_payout_methods_path(@report), loading: :lazy, target: "_top" do %>

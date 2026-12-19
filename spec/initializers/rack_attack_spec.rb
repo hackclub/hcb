@@ -302,4 +302,20 @@ RSpec.describe Rack::Attack, type: :request do
       end
     end
   end
+
+  describe "mcp/receipts/ip" do
+    it "throttles uploads to receipt upload URLs by IP, however the path is spelled" do
+      ["/mcp/receipts", "//mcp/receipts", "/mcp/receipts/", "/mcp//receipts"].each do |path|
+        # Set directly: env_for would read a leading // as a host.
+        request = request_for("/mcp/receipts?token=abc", method: "POST")
+        request.env["PATH_INFO"] = path
+
+        expect(Rack::Attack.throttles.fetch("mcp/receipts/ip").block.call(request)).to eq("203.0.113.7"), path
+      end
+    end
+
+    it "ignores the MCP server itself" do
+      expect(discriminator("mcp/receipts/ip", "/mcp", method: "POST")).to be_nil
+    end
+  end
 end

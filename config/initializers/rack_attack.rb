@@ -344,6 +344,13 @@ class Rack::Attack
     end
   end
 
+  # Receipt files sent to upload_receipt's URLs (McpReceiptsController). They
+  # usually come from the user's own computer (curl in the assistant's shell)
+  # rather than an assistant's shared servers, so a per-IP limit fits.
+  throttle("mcp/receipts/ip", limit: 60, period: 10.minutes) do |req|
+    req.ip if req.post? && McpReceiptUploadSizeLimit.upload_path?(req.path)
+  end
+
   # Lockout IP addresses that are hammering your donation page.
   # After 5 requests in 30 seconds, block all requests from that IP for 3 hours.
   blocklist("allow2ban donation scrapers") do |req|
