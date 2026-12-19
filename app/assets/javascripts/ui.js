@@ -583,7 +583,10 @@ $(document).on('wheel', 'input[type=number]', e => {
   e.target.blur()
 })
 
-if (navigator.setAppBadge) {
+if (
+  navigator.setAppBadge &&
+  window.matchMedia('(display-mode: standalone)').matches
+) {
   window.addEventListener('load', async () => {
     const response = await fetch('/my/tasks.json')
     if (!response.redirected) {
