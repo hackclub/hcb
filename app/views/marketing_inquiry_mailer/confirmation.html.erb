@@ -9,3 +9,6 @@
 <p>If you have a grant letter, draft agreement, or due-diligence checklist to share, reply to this email with it attached.</p>
 
 <p>HCB is operated by The Hack Foundation (Hack Club), a 501(c)(3) public charity, EIN 81-2908499.</p>
+
+<%# mailer/no_footer drops the shared footer, which is where every other email says this. %>
+<p>You are receiving this email because <%= @delivery_reason %></p>

@@ -2,6 +2,7 @@
 
 class ReceiptBinMailer < ApplicationMailer
   include RepliesToInboundMail
+  before_action { @delivery_reason = "you tried to email a receipt to an HCB user's receipt bin." }
 
   def bounce_missing_user
     mail subject: @inbound_mail&.mail&.subject || "Unknown Receipt Bin inbox"

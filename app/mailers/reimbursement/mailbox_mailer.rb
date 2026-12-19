@@ -3,6 +3,7 @@
 module Reimbursement
   class MailboxMailer < ApplicationMailer
     include RepliesToInboundMail
+    before_action { @delivery_reason = "you tried to create a reimbursement report via email." }
 
     def bounce_missing_user
       mail subject: @inbound_mail&.mail&.subject || "Unknown Receipt Bin inbox"
