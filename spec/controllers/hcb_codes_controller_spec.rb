@@ -19,6 +19,19 @@ RSpec.describe HcbCodesController, type: :controller do
       link = Nokogiri::HTML.fragment(response.body).at_css('a[href*="lost_receipt"]')
       expect(link["href"]).to include("s=#{secret}")
     end
+
+    it "lets a signed-in user the policy refuses upload with the secret" do
+      cpt = create(:canonical_pending_transaction, amount_cents: -1234, raw_pending_stripe_transaction: create(:raw_pending_stripe_transaction))
+      create(:canonical_pending_event_mapping, canonical_pending_transaction: cpt, event: create(:event))
+      hcb_code = cpt.local_hcb_code
+      create_session(create(:user), verified: true)
+
+      get :attach_receipt, params: { id: hcb_code.hashid, s: hcb_code.signed_id(purpose: :receipt_upload, expires_in: 1.day) }
+
+      expect(response).to be_successful
+      input = Nokogiri::HTML.fragment(response.body).at_css("input[type=file]")
+      expect(input["disabled"]).to be_nil
+    end
   end
 
   describe "GET #show" do
@@ -72,6 +85,18 @@ RSpec.describe HcbCodesController, type: :controller do
       expect(response.body).to include(%(href="#{canonical_pending_transaction_path(cpt)}">CPT #{cpt.id}</a>))
     end
 
+    it "posts comments to the code's ledger item" do
+      item_hcb_code = create(:canonical_pending_transaction, event:, amount_cents: -1000).local_hcb_code
+      ledger_item = item_hcb_code.ledger_item
+
+      get :show, params: { id: item_hcb_code.hashid }
+
+      form = Nokogiri::HTML5(response.body).at_css("form[action='#{ledger_item_comments_path(ledger_item)}']")
+      expect(form).to be_present
+      expect(form.at_css("input[name='comment[commentable_type]']")["value"]).to eq("Ledger::Item")
+      expect(form.at_css("input[name='comment[commentable_id]']")["value"]).to eq(ledger_item.id.to_s)
+    end
+
     # Posting a comment in the popover reloads it, which is when the ledger row
     # behind it picks up the new comment count.
     it "updates the counts on the item's ledger row when shown in a popover" do
@@ -96,6 +121,7 @@ RSpec.describe HcbCodesController, type: :controller do
           recipient_name: "Fiona Hackworth",
           recipient_email: "fiona@example.com",
           payment_for: "Speaker fee",
+          recipient_birthday: "01/15/1990",
           # Set so the after_create hook skips generate_quote!, which would
           # otherwise reach for a live exchange rate.
           quoted_usd_amount_cents: 130_00
@@ -153,9 +179,7 @@ RSpec.describe HcbCodesController, type: :controller do
 
       it "is hidden once the expense has been repaid" do
         disbursement = create(:disbursement, event:)
-        repayment = disbursement.build_repayment
-        repayment.allocations.build(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00)
-        repayment.save!(validate: false)
+        disbursement.build_repayment(repaid_ledger_item: expense.ledger_item, amount_cents: 100_00).save!(validate: false)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 
@@ -203,8 +227,8 @@ RSpec.describe HcbCodesController, type: :controller do
         expect(response.body).to include("Mark as repaid")
       end
 
-      it "is hidden when nothing has the same amount" do
-        create(:canonical_transaction, event:, amount_cents: 50_00)
+      it "is hidden when nothing has an amount that fits" do
+        create(:canonical_transaction, event:, amount_cents: 150_00)
 
         get :show, params: { id: expense.local_hcb_code.hashid }
 

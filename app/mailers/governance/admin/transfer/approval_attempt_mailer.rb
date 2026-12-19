@@ -10,6 +10,11 @@ module Governance
           "usr_MVtap3", # Lucy
         ].freeze
 
+        LARGE_APPROVAL_RECIPIENTS = [
+          "usr_8YEt6d", # Gary
+          "usr_wVtRav", # Mel
+        ].freeze
+
         before_action :set_approval_attempt
 
         def report_denial
@@ -17,15 +22,20 @@ module Governance
                                     "#{@approval_attempt.impersonator.name} impersonating "
                                   end
 
-          mail to: report_recipients,
+          mail to: recipients(REPORT_RECIPIENTS),
                cc: @approval_attempt.user.email_address_with_name,
                subject: "[HCB] Admin Transfer Denied: #{impersonation_snippet}#{@approval_attempt.user.name} for #{@approval_attempt.attempted_amount.format}"
         end
 
+        def report_large_approval
+          mail to: recipients(LARGE_APPROVAL_RECIPIENTS),
+               subject: "[HCB] Large Admin Transfer Approved: #{@approval_attempt.user.name} approved #{@approval_attempt.attempted_amount.format}"
+        end
+
         private
 
-        def report_recipients
-          REPORT_RECIPIENTS.filter_map do |public_id|
+        def recipients(public_ids)
+          public_ids.filter_map do |public_id|
             User.find_by_public_id(public_id)&.email_address_with_name
           end
         end

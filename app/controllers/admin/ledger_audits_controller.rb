@@ -13,6 +13,9 @@ module Admin
       @ledger_audit = Admin::LedgerAudit.find(params[:id])
       next_task = @ledger_audit.tasks.pending.first
       redirect_to admin_ledger_audits_task_path(next_task) and return if next_task.present?
+
+      # With the admin redesign, the audit opens in a popover, which only needs its frame.
+      render_process_screen
     end
 
   end

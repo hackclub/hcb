@@ -4,7 +4,16 @@ require "rails_helper"
 
 RSpec.describe ComboboxHelper, type: :helper do
   describe "#combobox_tag" do
-    before { allow(helper).to receive(:admin_signed_in?).and_return(false) }
+    let(:viewer) { create(:user) }
+
+    before do
+      # Helper specs don't run through a controller, so wire up
+      # `allowed_to?` the way ApplicationController does.
+      user = viewer
+      helper.singleton_class.define_method(:allowed_to?) do |rule, record|
+        ActionPolicy.lookup(record).new(record, user:).apply(rule)
+      end
+    end
 
     it "wires the Stimulus controller, its targets and the options endpoint" do
       html = helper.combobox_tag(:event_id, "/search")
@@ -67,7 +76,7 @@ RSpec.describe ComboboxHelper, type: :helper do
 
         expect(wrapper.call["data-combobox-badge-value"]).to be_nil
 
-        allow(helper).to receive(:admin_signed_in?).and_return(true)
+        viewer.update!(access_level: :admin)
         expect(wrapper.call["data-combobox-label-value"]).to eq("Hack Club HQ")
         expect(wrapper.call["data-combobox-badge-value"]).to eq("ID: #{event.id}")
       end
