@@ -1,0 +1,12 @@
+<% title "Organizations" %>
+<% page_md %>
+<%= render "users/nav", selected: :organizations %>
+
+<h1 class="heading flex items-center border-0 mb-0">
+  Organizations
+  <%= badge_for @events.size, class: "bg-muted" %>
+</h1>
+
+<div class="flex flex-col items-center text-center pb-8">
+  <%= render "static_pages/index/organizations", title: nil %>
+</div>
