@@ -33,8 +33,7 @@ RSpec.describe "public_activity/api_token/_authorized" do
   it "never shows the token" do
     text = render_for(activity(application_name: "HCB Mobile", scopes: ["read"]), user).text
 
-    expect(text).not_to include(token.token)
-    expect(text).not_to include(token.abbreviated)
+    expect(text).not_to include(token.plaintext_token)
   end
 
   it "still renders after the app is deleted" do

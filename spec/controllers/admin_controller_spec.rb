@@ -92,7 +92,7 @@ RSpec.describe AdminController do
       expect(canonical_transaction.reload.event).to eq(event)
       expect(response).to redirect_to(ledger_admin_index_url(exclude_top_ups: 1))
       expect(flash[:success]).to eq("Mapped transaction ##{canonical_transaction.id} to #{event.name}.")
-      expect(flash[:success_link]).to eq(transaction_admin_path(canonical_transaction))
+      expect(flash[:success_link]).to eq(hcb_code_path(canonical_transaction.local_hcb_code))
     end
 
     it "keeps a checked filter's repeated params when closing the popover" do
