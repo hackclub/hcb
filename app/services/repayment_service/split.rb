@@ -32,9 +32,10 @@ module RepaymentService
       amounts = amount_cents_by_expense(expenses)
 
       ActiveRecord::Base.transaction do
-        # Two people splitting the same transfer at once would both get past
-        # the checks above without this.
-        Disbursement.lock.find(transfer.id)
+        # Splitting or marking the same transfer at once would both get past
+        # the checks above without this. Marking locks the same rows, and both
+        # lock in id order, so they wait on each other instead of deadlocking.
+        Ledger::Item.where(id: [@ledger_item.id, *expenses.map(&:id)]).order(:id).lock.load
         raise UserError, "This transfer has already been marked as a repayment." if Repayment.where(repaying_ledger_item_id: @ledger_item.id).exists?
         raise UserError, "This transfer is already being split into repayments." if Repayment::Split.active.exists?(original_disbursement_id: transfer.id)
 
