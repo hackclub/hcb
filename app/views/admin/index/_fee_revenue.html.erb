@@ -17,7 +17,7 @@
 
   <div class="flex flex-col px-4">
     <span class="stat__value tracking-tight tabular-nums" style="font-size: clamp(1.5rem, 11cqw, 2.25rem)"><%= render_money amount_cents %></span>
-    <span class="muted text-sm truncate mt-1">Collects <%= charge_on.strftime("%A, %b %-d") %></span>
+    <span class="muted text-sm truncate mt-1">Uncharged · next charge <%= charge_on.strftime("%a, %b %-d") %></span>
   </div>
 
   <%# Three equal columns, so the figures line up however long they are. %>

@@ -24,7 +24,7 @@
           series: @spent_series,
           trend: "down" %>
 
-    <%= render "admin/index/fee_revenue", amount_cents: @upcoming_fees[:amount_cents], events_count: @upcoming_fees[:events_count], charge_on: @next_fee_charge_on, history: @fee_revenue_history %>
+    <%= render "admin/index/fee_revenue", amount_cents: @uncharged_fees[:amount_cents], events_count: @uncharged_fees[:events_count], charge_on: @next_fee_charge_on, history: @fee_revenue_history %>
 
     <%= render "admin/index/recent_transactions", title: "Recent revenue", transactions: @recent_revenue, see_all_path: ledger_admin_index_path %>
     <%= render "admin/index/recent_transactions", title: "Recent expenses", transactions: @recent_expenses, see_all_path: ledger_admin_index_path %>
