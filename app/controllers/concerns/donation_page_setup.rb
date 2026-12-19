@@ -3,6 +3,23 @@
 module DonationPageSetup
   extend ActiveSupport::Concern
 
+  included do
+    helper_method :donation_appearance
+  end
+
+  class_methods do
+    def embeddable_donation_page(only:)
+      before_action(:allow_iframe_embedding, :check_dark_param, :check_background_param, :hide_seasonal_decorations, only:)
+
+      # Turbo loads the payment form into the initial document, so the tier
+      # picker and start page need to allow Stripe's payment frame too.
+      permissions_policy(only:) do |policy|
+        policy.payment :self, "https://js.stripe.com"
+        policy.fullscreen :self
+      end
+    end
+  end
+
   def build_donation_page!(event:, params:, request:)
     unless event.donation_page_available?
       return not_found
@@ -13,7 +30,7 @@ module DonationPageSetup
       @tier = event.donation_tiers.where(published: true).find_by_hashid!(params[:tier_id]) unless params[:tier_id] == "custom"
 
       if @tier.nil? && params[:tier_id] != "custom"
-        redirect_to start_donation_donations_path(event), flash: { error: "Donation tier could not be found." }
+        redirect_to start_donation_donations_path(event, **donation_appearance), flash: { error: "Donation tier could not be found." }
         return false
       end
     end
@@ -66,6 +83,15 @@ module DonationPageSetup
 
   private
 
+  def allow_iframe_embedding
+    override_x_frame_options(SecureHeaders::OPT_OUT)
+    override_content_security_policy_directives(frame_ancestors: %w[*])
+  end
+
+  def donation_appearance
+    { dark: @dark, background: @background }.compact
+  end
+
   # Whether a link prefilled every required field on the first page with a
   # value the form would accept. The confirm screen keeps the real inputs in the
   # page but hidden, and a browser silently refuses to submit a form whose
@@ -85,7 +111,11 @@ module DonationPageSetup
   def check_dark_param
     if params[:dark].present? || cookies[:donation_dark]
       @dark = true
-      cookies[:donation_dark] = true
+      if action_name == "finished"
+        cookies.delete(:donation_dark)
+      else
+        cookies[:donation_dark] = true
+      end
 
       # The theme was already chosen before this ran (see ThemeDetection), so
       # choose it again now that the page has asked for dark mode.
