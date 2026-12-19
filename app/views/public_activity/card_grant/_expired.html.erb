@@ -1,0 +1,10 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<% if activity.trackable.present? %>
+  <% url = card_grant_path(activity.trackable) if allowed_to?(:show?, activity.trackable) %>
+  <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: true, icon: "clock", color: "muted", url: } do %>
+    <%= render "public_activity/card_grant/card_grant", activity:, article: "A" %> expired
+  <% end %>
+<% end %>
