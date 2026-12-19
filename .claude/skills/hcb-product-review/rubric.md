@@ -88,6 +88,55 @@ HCB is Hack Club's fiscal sponsorship and banking platform. Its voice is direct,
 - **Card grant recipients:** Often first-time users outside any org. Never say `"Stripe card"` (`#13687`) or `"ledger"` (`#15921`); explain blocks/freezes with the sponsoring org's name and direct support requests to that org (`#14696`).
 - **Hack Club operations staff (admins & auditors):** Prioritize density, copyable IDs/fields (`#15049`), consistent admin layout (`#16053`), and back-links (`#16497`). Remember `admin_tool` renders for auditors too (`users_helper.rb:291`)—hide or disable admin-only write actions for auditors (`#15519`).
 
+## Copy checklist
+
+Run this on every string the PR adds or changes.
+
+- **Proofread.** Typos, a repeated word, a stray or missing period, a sentence left ungrammatical by an edit.
+- **Counts agree.** Any number in a sentence goes through `pluralize` and the verb agrees. Lists of names use `to_sentence`.
+- **One name per thing, and the right one.** Use the terminology table, the feature's own name everywhere it appears in the PR, and the reader's word for their own role.
+- **Sentence case, serial comma, calm.** Headings, buttons, tabs, labels and email subjects are sentence case with acronyms kept. No trailing ellipsis on a button, no exclamation mark on a warning.
+- **Labels say what the thing is or does.** No "here" or "click here". A label must not promise more or less than what is behind it, and two different things must not share a name.
+- **If the text tells someone to go somewhere, link it** to the exact page, with an absolute URL in emails. An email's button goes to the page where the next step is.
+- **True in every case that renders it.** Read each sentence as each role, org type and record state that can reach it. If a clause is only sometimes true, make it conditional or cut it. Never render a sentence around a blank value, and do not blame the reader for something another party did.
+- **Same fact, same words, everywhere.** A threshold, fee, deadline or limit matches the code and every other screen and email that states it. Money goes through `render_money`.
+- **Say the thing that would change their decision:** a fee they could avoid, a limit they will hit, that an action is permanent or notifies someone. Confirmations state the real consequence.
+- **Emails stand on their own.** The subject says what happened and to which organization. The body says who did it, how much, why the reader is getting it and the next step, in a tone that suits the reader. Do not promise an outcome HCB may not deliver.
+- **Plain words.** No internal shorthand, vendor names, model names, raw states or form numbers without a gloss.
+- **Short, and said once.** Cut a sentence that repeats the heading or the line above.
+- **Do not lose good copy.** An edit should not drop a hint or reassurance that was there, or reword strings the PR had no reason to touch.
+
+## Screen checklist
+
+Run this on every screen, control and email the PR adds or changes.
+
+**Like its siblings**
+
+- **Built from HCB's parts.** Find the nearest existing modal, notice, empty state, menu, table or upload field and compare markup and classes.
+- **Behaves like the sibling.** Same click targets, same label styling, same spacing as the equivalent element on the neighbouring page.
+- **Icons exist and mean one thing.** The icon is in `@hackclub/icons` or the repo, it is the one HCB already uses for that concept, and an icon-only control has a tooltip or `aria-label`.
+- **Colour means something.** Danger styling only on destructive actions and errors. Do not restyle a shared component to get a one-off look.
+- **Nothing twice.** No second banner, row or heading repeating what is already on the page.
+- **Where the eye is.** The action that resolves an empty or error state sits inside it; related controls sit together.
+- **Phone, dark, long.** Button rows wrap, the feature is reachable from the mobile nav, colours come from theme variables with a dark counterpart, and long names, large amounts and hundreds of rows do not break or bury the page.
+
+**Right for each person**
+
+- **Nobody is shown a control they cannot use.** Check each button, link and menu item against the policy for readers, members, Transparency Mode visitors and auditors. Hide it, or disable it and say why. A link must not lead to a page the viewer cannot open.
+- **Nobody loses what they could see.** Gate the buttons, not the whole section, and check that a tightened condition does not drop a case that qualifies.
+- **Admin-only stays admin-only, and looks it.** Internal tools sit in `admin_tool`, nothing in it tells an auditor they can do what only an admin can, and sensitive personal data is not shown to staff who do not need it.
+- **Only to those it applies to.** A promotion, nav item, setting or warning shows only for the org type, plan, country and state where it is true and usable.
+
+**Every state**
+
+- **Empty, one, many.** An empty list gets an empty state written for that page and viewer; a long list is paged.
+- **Missing and legacy values.** Old records lack the new field: render a fallback, never a blank or dangling label.
+- **Partly allowed.** If someone can do one of two actions, the page still explains the one they cannot. A disabled control says why.
+- **Updates without a reload,** in a popover as well as on the full page.
+- **Edits keep what was saved.** An edit form is prefilled with the saved value.
+- **Defaults and required choices.** A value the user must choose has a sensible default or none, never an arbitrary one.
+- **Emails and notifications in bulk.** One action should not send one email per item; nothing is sent when there is nothing to report.
+
 ## Terminology and Style Table
 
 | Use | Avoid (in user-facing UI) | Notes / Source |
@@ -117,6 +166,10 @@ HCB is Hack Club's fiscal sponsorship and banking platform. Its voice is direct,
 - **Pre-existing issues outside the diff:** do not ask authors to clean up untouched neighboring UI; if directly adjacent and jarring, at most add one clearly non-blocking note.
 - **Seasonal or deliberately temporary changes:** holiday gags (e.g., St. Patrick's Day homepage `#5604` → `#5619`), birthday tooltips (`tooltipped_logo?`), dev-mode flavor text, and playful `admin_tool` labels (`ledger/items/show.html.erb:93-103`) unless they leak to non-admins.
 - **Explicitly scoped stop-gaps** where the PR notes the planned follow-up.
+- **Code review territory even when visible:** an exception, an undefined method, a wrong query or total, an API response, a missing authorization check.
+- **Decisions the author explains** in the PR description, and anything behind a feature flag or beta badge. If the reason looks wrong, ask a question.
+- **What a money figure is meant to show.** Ask once as a question if it is unstated; do not raise it as a finding.
+- **Missing data HCB does not have.** Before asking for a prefilled field or a named actor, check the data exists.
 
 ## Severity
 
@@ -126,6 +179,7 @@ HCB is Hack Club's fiscal sponsorship and banking platform. Its voice is direct,
   - Visual regressions that break a shared component app-wide, permanently expose/hide UI, hide form inputs (`#16490`), or break desktop/mobile layout or dark-mode contrast (`#453`, `#3391`, `#3466`, `#14189`).
   - Leaking admin/internal controls, raw accounting rows, or wrong-audience copy to organizers, donors, or Transparency Mode (`#16544`, `#13687`, `#16101`).
   - Unapproved global styling sweeps (`#16160`) or off-brand skeuomorphic components (`#16164` → `#16419`).
+  Everything else is non-blocking, including every typo, casing, spacing and consistency point. If you are unsure whether something blocks, it does not.
 - **SUGGESTION (non-blocking):**
   - Copy tightening, Oxford commas, minor label improvements (`#16088`, `#14117`).
   - Non-breaking layout or hierarchy tweaks (reordering admin panels `#16053`, preferring a tooltip `#14965`).
