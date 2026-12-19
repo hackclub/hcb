@@ -60,7 +60,9 @@ export default class extends Controller {
 
   setAmount({ target }) {
     const max = target.max
-    if (max && this.cents(target.value) > this.cents(max)) target.value = max
+    if (this.cents(target.value) < 0) target.value = ''
+    else if (max && this.cents(target.value) > this.cents(max))
+      target.value = max
     this.updateAmount(target, target.value)
   }
 

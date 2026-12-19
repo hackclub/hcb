@@ -123,9 +123,13 @@ export default class extends Controller {
     this.repaymentNameTarget.value = this.autofilledName
   }
 
-  // Matches the server's count-based default.
+  // Matches the server's default name.
   repaymentName(transactions) {
-    return `Repaying ${transactions.length} transaction${transactions.length === 1 ? '' : 's'}`
+    if (transactions.length === 1) {
+      const name = `Repaying ${transactions[0].memo}`
+      return name.length > 60 ? `${name.slice(0, 57)}...` : name
+    }
+    return `Repaying ${transactions.length} transactions`
   }
 
   comboboxChanged({ target, detail: { option } }) {

@@ -20,7 +20,7 @@
   <td class="text-right">
     <% unrepaid_cents = unrepaid_cents_by_item[candidate.id] %>
     <% if unrepaid_cents && unrepaid_cents < -candidate.amount_cents %>
-      <span class="block muted text-sm nowrap mb-1"><%= render_money(unrepaid_cents) %> left of <%= candidate.amount.abs.format %></span>
+      <span class="block muted text-sm nowrap mb-1"><%= render_money(unrepaid_cents) %> left</span>
     <% end %>
     <%= button_to "Choose",
                   ledger_item_repayment_path(ledger_item),

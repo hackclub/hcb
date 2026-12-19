@@ -390,7 +390,7 @@ class DisbursementsController < ApplicationController
     @repaid_ledger_items = [item]
     @disbursement.transfer_type = :repayment
     @disbursement.amount = item.unrepaid_cents
-    @disbursement.name = "Repaying 1 transaction" if @disbursement.name.blank?
+    @disbursement.name = "Repaying #{item.memo}".truncate(60) if @disbursement.name.blank?
   end
 
   def repaid_cents_by_item(unrepaid_cents)

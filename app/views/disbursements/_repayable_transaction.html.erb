@@ -35,11 +35,9 @@
     </div>
   </td>
   <td class="nowrap text-right">
-    <% if partly_repaid %>
-      <%= render_money(unrepaid_cents) %> left
-      <span class="block muted text-sm">of <%= item.amount.abs.format %></span>
-    <% else %>
-      <%= item.amount.format %>
-    <% end %>
+    <%= item.amount.format %>
+  </td>
+  <td class="<%= class_names("nowrap text-right", muted: !partly_repaid) %>">
+    <%= render_money(unrepaid_cents) %>
   </td>
 </tr>
