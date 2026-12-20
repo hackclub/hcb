@@ -56,9 +56,10 @@ class Ledger < ApplicationRecord
   # These money methods sum ledger items, so they can't hold an invalid value.
   # money-rails would otherwise validate each one on every save, running every
   # sum query just to check the totals are numbers.
-  monetize def balance_cents(start_date: nil, end_date: nil)
+  def balance_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:).sum(:amount_cents)
-  end, disable_validation: true
+  end
+  monetize :balance_cents, disable_validation: true
 
   # The balance at the end of each day that had activity, keyed by date, from
   # the same items balance_cents sums: the last entry is the current balance.
@@ -76,9 +77,10 @@ class Ledger < ApplicationRecord
 
   # Repayments pay an expense back, so they come off expenses rather than
   # counting as revenue, the same way Event::StatementOfActivity does it.
-  monetize def revenue_cents(start_date: nil, end_date: nil)
+  def revenue_cents(start_date: nil, end_date: nil)
     query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
-  end, disable_validation: true
+  end
+  monetize :revenue_cents, disable_validation: true
 
   # Money in that paid an expense back (see Repayment.received_ledger_items).
   # Memoized per date range, since both revenue_cents and expenses_cents take

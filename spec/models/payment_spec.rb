@@ -245,7 +245,7 @@ RSpec.describe Payment, type: :model do
     # :person avoids the LegalEntity after_create :send_tax_form! hook (which
     # hits an external API for business entities).
     let_it_be(:legal_entity) { create(:legal_entity, :person) }
-    let(:payee)        { create(:payee, legal_entity:) }
+    let(:payee) { create(:payee, legal_entity:) }
 
     # Form is in :sent state with TIN matching already verified — payable? will
     # pass once the form transitions to :completed.
