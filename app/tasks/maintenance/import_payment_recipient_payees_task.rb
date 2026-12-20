@@ -43,6 +43,10 @@ module Maintenance
     # as a validation error, via HasWireRecipient#bank_country) gets noticed.
     class PayoutMethodLeftBehind < StandardError; end
 
+    # What one bad record can raise: details that can't be decrypted, or a
+    # database error. Anything else is a bug, and stops the run.
+    RECORD_ERRORS = [Lockbox::Error, ActiveRecord::ActiveRecordError].freeze
+
     # Saved on the original wire for that one payment; create_transfer sets its own.
     PER_WIRE_INFORMATION = %w[purpose_code remittance_info].freeze
 
@@ -206,7 +210,7 @@ module Maintenance
     # holder's name isn't part of what makes details distinct: the same account
     # under two spellings is one method, carrying the newest spelling.
     def payout_details_for(transfers)
-      transfers.map { |transfer| [transfer, detail_attributes(transfer)] }
+      transfers.filter_map { |transfer| (details = read_details(transfer)) && [transfer, details] }
                .uniq { |_transfer, (details_class, attributes)| [details_class, attributes.except(:recipient_name)] }
     end
 
@@ -223,8 +227,23 @@ module Maintenance
       return true if ActiveRecord::Base.transaction(requires_new: true) { service.run }
 
       payout_method_left_behind(transfer, PayoutMethodLeftBehind.new(service.error_messages.to_sentence))
-    rescue => e
+    rescue *RECORD_ERRORS => e
       payout_method_left_behind(transfer, e)
+    end
+
+    # The transfer's details, or nil (logged and reported) when they can't be
+    # read, so one bad transfer is left behind instead of stopping the run on
+    # its event at every resume.
+    def read_details(transfer)
+      if transfer.is_a?(Wire) && !transfer.recipient_information.nil? && !transfer.recipient_information.is_a?(Hash)
+        payout_method_left_behind(transfer, PayoutMethodLeftBehind.new("recipient_information is a #{transfer.recipient_information.class.name}, not a Hash"))
+        return
+      end
+
+      detail_attributes(transfer)
+    rescue *RECORD_ERRORS => e
+      payout_method_left_behind(transfer, e)
+      nil
     end
 
     def payout_method_left_behind(transfer, error)

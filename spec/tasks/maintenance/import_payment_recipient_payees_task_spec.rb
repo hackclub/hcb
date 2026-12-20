@@ -364,6 +364,37 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect(legal_entity.payout_methods.count).to eq(2)
   end
 
+  it "leaves behind a transfer whose details can't be decrypted, and imports the rest" do
+    recipient = ach_recipient(account_number: "111111111")
+    unreadable = ach_to(recipient)
+    unreadable.update_columns(account_number_ciphertext: "not a ciphertext")
+    travel_to(1.day.ago) { ach_to(recipient, account_number: "222222222") }
+
+    expect(Rails.error).to receive(:report).with(an_instance_of(Lockbox::DecryptionError), hash_including(context: hash_including(transfer_id: unreadable.id)))
+
+    run_task
+
+    expect(legal_entity.payout_methods.sole.details.account_number).to eq("222222222")
+  end
+
+  it "leaves behind a wire whose recipient_information isn't a hash" do
+    stub_column_institution(country_code: "GB")
+    wire = paid_wire
+    wire.update_columns(recipient_information: "oops")
+
+    expect(Rails.error).to receive(:report).with(an_instance_of(described_class::PayoutMethodLeftBehind), anything)
+
+    expect { run_task }.not_to change(LegalEntity, :count)
+    expect(event.payees.sole.legal_entity).to be_nil
+  end
+
+  it "stops on a bug rather than reporting it as a record left behind" do
+    paid_ach
+    allow_any_instance_of(LegalEntity::PayoutMethodService::Update).to receive(:run).and_raise(NoMethodError)
+
+    expect { run_task }.to raise_error(NoMethodError)
+  end
+
   it "keeps the payee when a payout method hits a database error" do
     paid_ach
     allow_any_instance_of(LegalEntity::PayoutMethodService::Update).to receive(:run) do
