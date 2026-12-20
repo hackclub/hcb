@@ -31,6 +31,7 @@ class Payment < ApplicationRecord
   include PgSearch::Model
   include Receiptable
   include Commentable
+  include Freezable
   has_paper_trail
 
   belongs_to :payee

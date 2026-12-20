@@ -142,8 +142,10 @@ class EventPolicy < ApplicationPolicy
   # Contractor PII, pay rates, payment totals, and invoices — org members only.
   def contractor_details? = contractors? && auditor_or_reader?
 
-  def new_payment? = payments? && new_transfer?
-  def create_payment? = payments? && create_transfer?
+  # A frozen org can't start payments, but can still cancel the ones it has.
+  def new_payment? = payments? && new_transfer? && !record.financially_frozen?
+  def create_payment? = manage_payments? && !record.financially_frozen?
+  def manage_payments? = payments? && create_transfer?
   def transfers_in_v4? = show_in_v4? && transfers?
   # The org's saved recipients to pick from on the transfer forms, and
   # matching recipients' emails when searching the transfers and payments pages.
