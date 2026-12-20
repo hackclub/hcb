@@ -4,7 +4,7 @@ module UserService
   class UpdateCardLocking
     # actor: the admin who triggered this run by suppressing or clearing a
     # suppression, credited on the activity it logs. Nil for the sweep, an
-    # authorization or a receipt upload, which are logged as HCB.
+    # authorization or a receipt upload, which are logged with no owner.
     def initialize(user:, unlock_only: false, notify_progress: false, actor: nil)
       @user = user
       @unlock_only = unlock_only
@@ -91,13 +91,13 @@ module UserService
       Rails.error.handle do
         if locked
           overdue_count = @user.card_locking_overdue_charges(now:).count("ledger_items.id")
-          @user.create_activity(key: "user.cards_locked", owner: User.system_user, recipient: @user, parameters: { overdue_count: })
+          @user.create_activity(key: "user.cards_locked", owner: nil, recipient: @user, parameters: { overdue_count: })
         else
           reason = unlock_reason(now:)
           suppressed_until = @user.card_locking_suppressed_until&.iso8601 if reason == "suppressed"
           # A receipt-triggered unlock isn't credited: the job doesn't know who
           # uploaded it, and it may have been a teammate.
-          owner = (@actor if reason == "suppressed") || User.system_user
+          owner = @actor if reason == "suppressed"
           @user.create_activity(key: "user.cards_unlocked", owner:, recipient: @user, parameters: { reason:, suppressed_until: })
         end
       end

@@ -5,13 +5,12 @@ require "rails_helper"
 RSpec.describe "public_activity/user/_cards_unlocked" do
   let(:user) { create(:user, full_name: "Jane Doe") }
   let(:admin) { create(:user, :make_admin, full_name: "Sam Admin") }
-  let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
 
   before do
     allow_any_instance_of(User).to receive(:assumed_timezone).and_return("America/New_York")
   end
 
-  def activity(owner: system_user, **parameters)
+  def activity(owner: nil, **parameters)
     PublicActivity::Activity.create!(trackable: user, key: "user.cards_unlocked", owner:, recipient: user, parameters:)
   end
 
@@ -24,7 +23,7 @@ RSpec.describe "public_activity/user/_cards_unlocked" do
     text = render_for(activity(reason: "receipts", suppressed_until: nil), user)
 
     expect(text).to include("Your cards were unlocked because your receipts are in")
-    expect(text).not_to include(system_user.name)
+    expect(text).not_to include("A user")
   end
 
   it "doesn't credit receipts when the feature was switched off" do

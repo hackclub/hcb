@@ -131,11 +131,9 @@ RSpec.describe UserService::UpdateCardLocking, type: :service do
   end
 
   describe "activity" do
-    let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
     let(:admin) { create(:user, :make_admin) }
 
     before do
-      allow(User).to receive(:system_user).and_return(system_user)
       allow(user).to receive(:card_locking_overdue_charges).and_return(Ledger::Item.none)
     end
 
@@ -154,7 +152,7 @@ RSpec.describe UserService::UpdateCardLocking, type: :service do
       PublicActivity.with_tracking { described_class.new(user:, **).run }
     end
 
-    it "logs one lock, owned by HCB with no org, however often it runs" do
+    it "logs one lock, with no owner and no org, however often it runs" do
       allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
       overdue = instance_double(ActiveRecord::Relation)
       allow(overdue).to receive(:count).and_return(3)
@@ -164,7 +162,7 @@ RSpec.describe UserService::UpdateCardLocking, type: :service do
       run
 
       activity = activities("user.cards_locked").sole
-      expect(activity.owner).to eq(system_user)
+      expect(activity.owner).to be_nil
       expect(activity.event_id).to be_nil
       expect(activity.parameters).to eq(overdue_count: 3)
     end
@@ -184,14 +182,14 @@ RSpec.describe UserService::UpdateCardLocking, type: :service do
       expect(activities("user.cards_unlocked")).to be_empty
     end
 
-    it "logs an unlock for cleared receipts, credited to HCB rather than the uploader" do
+    it "logs an unlock for cleared receipts, credited to no one rather than the uploader" do
       user.update!(cards_locked: true)
       allow(user).to receive(:card_locking_has_overdue_charge?).and_return(false)
 
       run(unlock_only: true)
 
       activity = activities("user.cards_unlocked").sole
-      expect(activity.owner).to eq(system_user)
+      expect(activity.owner).to be_nil
       expect(activity.event_id).to be_nil
       expect(activity.parameters).to eq(reason: "receipts", suppressed_until: nil)
     end
@@ -208,12 +206,12 @@ RSpec.describe UserService::UpdateCardLocking, type: :service do
       expect(activity.parameters).to eq(reason: "suppressed", suppressed_until: suppressed_until.iso8601)
     end
 
-    it "logs a lock owned by HCB when an admin clears a suppression with receipts overdue" do
+    it "logs a lock with no owner when an admin clears a suppression with receipts overdue" do
       allow(user).to receive(:card_locking_has_overdue_charge?).and_return(true)
 
       run(actor: admin)
 
-      expect(activities("user.cards_locked").sole.owner).to eq(system_user)
+      expect(activities("user.cards_locked").sole.owner).to be_nil
     end
 
     it "says the feature was disabled rather than that receipts cleared" do
@@ -224,7 +222,7 @@ RSpec.describe UserService::UpdateCardLocking, type: :service do
       run(actor: admin)
 
       activity = activities("user.cards_unlocked").sole
-      expect(activity.owner).to eq(system_user)
+      expect(activity.owner).to be_nil
       expect(activity.parameters[:reason]).to eq("disabled")
     end
 

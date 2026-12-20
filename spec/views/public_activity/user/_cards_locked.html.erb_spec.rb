@@ -5,10 +5,9 @@ require "rails_helper"
 RSpec.describe "public_activity/user/_cards_locked" do
   let(:user) { create(:user, full_name: "Jane Doe") }
   let(:auditor) { create(:user, :make_admin, full_name: "Audrey Auditor") }
-  let(:system_user) { create(:user, email: User::SYSTEM_USER_EMAIL) }
 
   def activity(**parameters)
-    PublicActivity::Activity.create!(trackable: user, key: "user.cards_locked", owner: system_user, recipient: user, parameters:)
+    PublicActivity::Activity.create!(trackable: user, key: "user.cards_locked", owner: nil, recipient: user, parameters:)
   end
 
   def render_for(activity, viewer)
@@ -27,8 +26,8 @@ RSpec.describe "public_activity/user/_cards_locked" do
     expect(render_for(activity(overdue_count: 1), user).text.squish).to include("because 1 receipt is overdue")
   end
 
-  it "doesn't name HCB as the one who locked them" do
-    expect(render_for(activity(overdue_count: 3), user).text).not_to include(system_user.name)
+  it "doesn't show a placeholder owner" do
+    expect(render_for(activity(overdue_count: 3), user).text).not_to include("A user")
   end
 
   it "names the cardholder to an auditor, without linking the auditor's own inbox" do

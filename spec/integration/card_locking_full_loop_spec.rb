@@ -59,7 +59,6 @@ RSpec.describe "Card locking, end to end", type: :model do
   end
 
   it "logs one lock however often it's swept, and one unlock once the last overdue receipt is in" do
-    allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
     activities = ->(key) { PublicActivity::Activity.where(recipient: user, key:) }
     first = second = nil
 
