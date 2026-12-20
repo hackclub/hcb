@@ -45,6 +45,9 @@ class Payment < ApplicationRecord
 
   monetize :amount_cents, with_model_currency: :currency
 
+  validates :amount_cents, numericality: { greater_than: 0, message: "must be greater than 0" }
+  validates :purpose, presence: true
+
   enum :classification, { goods: "goods", attorney_or_medical_services: "attorney_or_medical_services", general_services: "general_services" }, prefix: :for
 
   pg_search_scope :search_recipient, associated_against: { payee: [:display_name, :email] }

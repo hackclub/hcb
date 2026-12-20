@@ -367,4 +367,28 @@ RSpec.describe Payment, type: :model do
     end
   end
 
+  describe "validations" do
+    it "is valid with a positive amount and a purpose" do
+      expect(payment).to be_valid
+    end
+
+    it "rejects a zero amount" do
+      payment.amount_cents = 0
+      expect(payment).not_to be_valid
+      expect(payment.errors[:amount_cents]).to be_present
+    end
+
+    it "rejects a negative amount" do
+      payment.amount_cents = -100
+      expect(payment).not_to be_valid
+      expect(payment.errors[:amount_cents]).to be_present
+    end
+
+    it "rejects a blank purpose" do
+      payment.purpose = " "
+      expect(payment).not_to be_valid
+      expect(payment.errors[:purpose]).to be_present
+    end
+  end
+
 end

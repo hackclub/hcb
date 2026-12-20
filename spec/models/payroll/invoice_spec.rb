@@ -26,6 +26,11 @@ RSpec.describe Payroll::Invoice, type: :model do
       expect(build_invoice(amount_cents: -100)).not_to be_valid
     end
 
+    it "requires a name on new invoices" do
+      expect(build_invoice(name: "")).not_to be_valid
+      expect(build_invoice(name: " ")).not_to be_valid
+    end
+
     it "requires both dates on new invoices" do
       expect(build_invoice(start_date: nil)).not_to be_valid
       expect(build_invoice(end_date: nil)).not_to be_valid
