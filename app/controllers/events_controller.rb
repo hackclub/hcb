@@ -853,7 +853,7 @@ class EventsController < ApplicationController
   def transfers
     authorize! @event
 
-    if Flipper.enabled?(:payments_contractors_refresh_2026_06_26, @event)
+    if @event.payments_and_contractors_enabled?
       redirect_to event_payments_path(@event)
       return
     end

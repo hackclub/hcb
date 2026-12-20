@@ -1020,6 +1020,14 @@ class Event < ApplicationRecord
     return 500_00
   end
 
+  # Whether the org gets Payments and Contractors in place of Transfers. An org
+  # that has sent a payment or hired a contractor keeps them after it leaves
+  # the rollout, so its pending payments and contractors aren't stranded.
+  def payments_and_contractors_enabled?
+    Flipper.enabled?(:payments_contractors_refresh_2026_06_26, self) ||
+      payments.exists? || payroll_positions.exists?
+  end
+
   def omit_stats?
     plan.omit_stats
   end
