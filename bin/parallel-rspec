@@ -68,10 +68,18 @@ end
 # --- split files across workers (longest-processing-time-first) ----------------
 runtimes = File.exist?(RUNTIMES_FILE) ? JSON.parse(File.read(RUNTIMES_FILE)) : {}
 known = runtimes.values
-fallback_per_byte = known.empty? ? 0.0005 : known.sum / runtimes.keys.sum { |f| File.exist?(f) ? File.size(f) : 1 }.clamp(1, nil)
+fallback_per_byte = if known.empty?
+                      0.0005
+                    else
+                      known.sum / runtimes.keys.sum { |f| File.exist?(f) ? File.size(f) : 1 }.clamp(1, nil)
+                    end
 weight = ->(f) do
   key = f.sub(/:[\d:]+\z/, "").delete_prefix("./")
-  runtimes[key] || (File.exist?(key) ? File.size(key) * fallback_per_byte * (key.include?("spec/system/") ? 3 : 1) : 1)
+  runtimes[key] || (if File.exist?(key)
+                      File.size(key) * fallback_per_byte * (key.include?("spec/system/") ? 3 : 1)
+                    else
+                      1
+                    end)
 end
 
 groups = Array.new(workers) { { files: [], load: 0.0 } }
@@ -88,9 +96,9 @@ started = Time.now
 pids = groups.each_with_index.map do |g, idx|
   i = idx + 1
   env = {
-    "RAILS_ENV" => "test",
-    "DATABASE_URL" => "postgres://postgres@127.0.0.1:5432/bank_test_par#{i}",
-    "REDIS_URL" => "redis://localhost:6379/#{i}",
+    "RAILS_ENV"       => "test",
+    "DATABASE_URL"    => "postgres://postgres@127.0.0.1:5432/bank_test_par#{i}",
+    "REDIS_URL"       => "redis://localhost:6379/#{i}",
     "TEST_ENV_NUMBER" => "par#{i}",
   }
   json = File.join(TMP, "worker#{i}.json")
@@ -135,9 +143,9 @@ if !failed.empty? && failed.size <= 50 && ENV["PARALLEL_RETRY"] != "0"
   json = File.join(TMP, "retry.json")
   FileUtils.rm_f(json)
   env = {
-    "RAILS_ENV" => "test",
-    "DATABASE_URL" => "postgres://postgres@127.0.0.1:5432/bank_test_par1",
-    "REDIS_URL" => "redis://localhost:6379/1",
+    "RAILS_ENV"       => "test",
+    "DATABASE_URL"    => "postgres://postgres@127.0.0.1:5432/bank_test_par1",
+    "REDIS_URL"       => "redis://localhost:6379/1",
     "TEST_ENV_NUMBER" => "par1",
   }
   system(env, "bundle", "exec", "rspec", "--format", "json", "--out", json, *ids,
