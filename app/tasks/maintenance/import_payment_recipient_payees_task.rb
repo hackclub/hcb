@@ -42,11 +42,22 @@ module Maintenance
       sent = sent_transfers(recipients_by_email.values.flatten)
       recipients_by_email.each do |email, recipients|
         transfers = recipients.flat_map { |recipient| sent.fetch(recipient.id, []) }
+                              .select { |transfer| sent_to?(transfer, email) }
         import(event, email, recipients, transfers.sort_by(&:created_at).reverse)
       end
     end
 
     private
+
+    # A saved recipient can be edited to someone else's email and details, and
+    # it's grouped by its current email, so a transfer it sent earlier may
+    # have gone to someone else entirely. Only the transfer's own email says
+    # who it paid; one with none can't be attributed and is left behind.
+    def sent_to?(transfer, email)
+      return true if transfer.recipient_email.present? && normalize(transfer.recipient_email) == email
+
+      skipped(transfer, "sent to #{transfer.recipient_email.presence || 'no email'}, not #{email}")
+    end
 
     def recipients_to_import(event)
       recipients = PaymentRecipient.unscoped.where(event:).to_a.select { |recipient| recipient.email.present? }

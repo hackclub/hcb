@@ -35,6 +35,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
 
   def check_to(recipient, address_line1:, **attrs)
     IncreaseCheck.insert!({ event_id: event.id, ledger_id: event.ledger.id, payment_recipient_id: recipient.id, aasm_state: "approved",
+                            recipient_email: recipient.email,
                             address_line1:, address_city: "West Hollywood", address_state: "CA", address_zip: "90069",
                             created_at: Time.current, updated_at: Time.current, **attrs
 })
@@ -102,6 +103,24 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
 
     expect(legal_entity.payout_methods.sole.details.account_number).to eq("111111111")
     expect(legal_entity.payout_methods.sole).to be_default
+  end
+
+  it "leaves behind a transfer sent before its recipient was edited to someone else's email" do
+    recipient = ach_recipient(email: "bob@hackclub.com", account_number: "111111111", name: "Bob")
+    bobs = ach_to(recipient)
+    travel_to(1.day.from_now) do
+      recipient.update!(email: "carol@hackclub.com", name: "Carol", account_number: "222222222")
+      ach_to(recipient)
+    end
+
+    allow(Rails.logger).to receive(:warn).and_call_original
+    expect(Rails.logger).to receive(:warn).with(/AchTransfer #{bobs.id} .* left behind: sent to bob@hackclub.com, not carol@hackclub.com/)
+
+    run_task
+
+    payee = event.payees.sole
+    expect(payee.email).to eq("carol@hackclub.com")
+    expect(payee.legal_entity.payout_methods.sole.details.account_number).to eq("222222222")
   end
 
   it "doesn't import details no money ever went out on" do
