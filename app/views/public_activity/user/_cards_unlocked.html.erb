@@ -2,19 +2,25 @@
 
 <% current_user ||= p[:current_user] %>
 <% possessive = activity_recipient_possessive(activity, viewer: current_user) %>
+<% reason = activity.parameters[:reason] %>
 <% suppressed_until = activity.parameters[:suppressed_until].presence&.then { |t| Time.zone.parse(t) } %>
+<% until_date = suppressed_until&.in_time_zone(activity.recipient.assumed_timezone)&.strftime("%b %-d") if reason == "suppressed" %>
 
-<% if activity.parameters[:reason] == "suppressed" %>
+<% if reason == "suppressed" && activity.owner.present? %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
     unlocked <%= possessive %> cards
-    <% if suppressed_until %>
-      until <%= suppressed_until.in_time_zone(activity.recipient.assumed_timezone).strftime("%b %-d") %>
+    <% if until_date %>
+      until <%= until_date %>
     <% end %>
   <% end %>
 <% else %>
+  <%# A suppression unlock can be logged with no owner when a run without the
+      admin (a sweep, a charge or an upload) gets to the transition first. %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: true, icon: "private-unlocked", color: "info" } do %>
     <%= possessive.upcase_first %> cards were unlocked
-    <% if activity.parameters[:reason] == "receipts" %>
+    <% if until_date %>
+      until <%= until_date %>
+    <% elsif reason == "receipts" %>
       because <%= possessive %> receipts are in
     <% end %>
   <% end %>

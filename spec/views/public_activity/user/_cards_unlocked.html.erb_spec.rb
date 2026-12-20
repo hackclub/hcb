@@ -54,6 +54,14 @@ RSpec.describe "public_activity/user/_cards_unlocked" do
       .to include("You unlocked Jane Doe's cards until Dec 20")
   end
 
+  it "doesn't fall back to a placeholder when a suppression unlock has no owner" do
+    suppressed_until = Time.zone.parse("2026-12-20 18:00:00 UTC").iso8601
+    text = render_for(activity(reason: "suppressed", suppressed_until:), user)
+
+    expect(text).to include("Your cards were unlocked until Dec 20")
+    expect(text).not_to include("A user")
+  end
+
   it "names the cardholder to an auditor" do
     expect(render_for(activity(reason: "receipts", suppressed_until: nil), admin))
       .to include("Jane Doe's cards were unlocked because Jane Doe's receipts are in")
