@@ -407,6 +407,25 @@ RSpec.describe UsersController do
     end
   end
 
+  describe "#edit_address US-only notice" do
+    render_views
+
+    it "tells the user that only US billing addresses are supported and locks the country" do
+      user = create(:user)
+      create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}")
+      create_session(user, verified: true)
+
+      get(:edit_address, params: { id: user.id })
+
+      expect(response.body).to include("We only support US billing addresses")
+
+      page = Nokogiri::HTML5(response.body)
+      country = page.at_css("input[type=hidden][name='user[stripe_cardholder_attributes][stripe_billing_address_country]']")
+      expect(country["value"]).to eq("US")
+      expect(page.at_css("select[name*='stripe_billing_address_country']")).to be_nil
+    end
+  end
+
   describe "#reset_billing_address" do
     it "lets a user reset their own billing address to the default" do
       user = create(:user)
