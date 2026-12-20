@@ -143,8 +143,10 @@ export default class extends Controller {
     this.repaidAmountTarget.textContent = USDollar.format(cents / 100)
     // Each expense is repaid by its own transfer, so it takes that category.
     const count = transactions.length
+    // Only worth saying when it's more than one transfer.
     this.repaidSplitTarget.textContent =
-      count > 1 ? `${count} expenses, sent as ${count} transfers` : '1 expense'
+      count > 1 ? `Sent as ${count} transfers` : ''
+    this.repaidSplitTarget.hidden = count <= 1
   }
 
   // While typing: kept between nothing and everything left to repay.
