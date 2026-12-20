@@ -1,0 +1,14 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+<% possessive = activity_recipient_possessive(activity, viewer: current_user) %>
+<% count = activity.parameters["overdue_count"].to_i %>
+<%# The inbox is the viewer's own, so only link it for the cardholder. %>
+<% url = my_inbox_path if current_user.present? && current_user == activity.recipient %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user:, url:, hide_owner: true, icon: "private", color: "primary" } do %>
+  <%= possessive.upcase_first %> cards were locked
+  <% if count.positive? %>
+    because <%= pluralize(count, "receipt") %> <%= count == 1 ? "is" : "are" %> overdue
+  <% end %>
+<% end %>
