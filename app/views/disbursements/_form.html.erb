@@ -124,7 +124,6 @@
                 <tr>
                   <th><%# icon %></th>
                   <th>Expense</th>
-                  <th class="text-right">Amount</th>
                   <th>To repay</th>
                   <th><span class="sr-only">Remove</span></th>
                 </tr>
@@ -138,7 +137,8 @@
 
       <%# A ledger/_item row, filled in from a picked expense. %>
       <template data-transfer-type-target="repaidTemplate">
-        <tr class="transaction transaction--negative">
+        <%# Two rows per expense: its details, then its repayment bar across the whole row. %>
+        <tr class="transaction transaction--negative !border-b-0 [&>td]:!pb-1">
           <td class="transaction__icon">
             <div class="tooltipped tooltipped--e" data-icon></div>
           </td>
@@ -147,19 +147,10 @@
             <div class="flex items-center gap-[1ch] w-full min-w-0">
               <div class="min-w-0 break-words" data-memo></div>
             </div>
-            <div class="flex items-center gap-[1ch] mt-0.5 text-sm muted">
-              <span data-date></span>
+            <div class="flex flex-wrap items-center gap-[1ch] mt-0.5 text-sm muted">
+              <span class="nowrap" data-date></span>
               <span class="contents" data-status></span>
             </div>
-          </td>
-          <%#
-            All three numbers: the expense, as the ledger shows it, with what's
-            already been repaid on it under; then what this transfer repays, out
-            of what's left. The last two only show once some of it has been repaid.
-          %>
-          <td class="nowrap text-right">
-            <span class="block" data-total></span>
-            <span class="block muted text-xs" data-repaid hidden></span>
           </td>
           <%# Defaults to everything left to repay, and can't go over it. %>
           <td class="nowrap w-0">
@@ -173,13 +164,35 @@
                      data-controller="truncate-decimal"
                      data-action="truncate-decimal#truncate paste->truncate-decimal#paste input->transfer-type#setRepaidAmount blur->transfer-type#settleRepaidAmount">
             </label>
-            <span class="muted text-sm whitespace-nowrap" data-max hidden></span>
             </div>
           </td>
           <td class="w-0 !pl-4">
             <button type="button" class="pop !bg-transparent text-muted hover:!bg-red/10 hover:!text-red tooltipped tooltipped--w" data-action="transfer-type#removeRepaid">
-              <%= inline_icon "delete", size: 20 %>
+              <%= inline_icon "view-close", size: 24 %>
             </button>
+          </td>
+        </tr>
+        <%#
+          The whole expense, in up to three parts: what's been paid back, what
+          this transfer repays (following the field), and what would still be
+          left after it. The bar is to scale (a part too small to see still gets
+          a sliver), and the amounts sit in a legend under it, so a small part
+          doesn't need room for its label. A part worth nothing isn't shown.
+          The field's label says the same for screen readers.
+        %>
+        <tr class="transaction transaction--negative [&>td]:!pt-0" aria-hidden="true">
+          <td></td>
+          <td colspan="3">
+            <div class="flex gap-0.5 w-full h-2 mt-2 rounded-full overflow-hidden">
+              <span class="basis-0 min-w-[3px] bg-red/30 dark:bg-red/40" data-bar="repaid"></span>
+              <span class="basis-0 min-w-[3px] bg-red transition-[flex-grow] duration-150" data-bar="now"></span>
+              <span class="basis-0 min-w-[3px] bg-white dark:bg-white/15" data-bar="left"></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-xs muted tabular-nums">
+              <span class="inline-flex items-center gap-1.5" data-legend="repaid"><span class="w-2 h-2 rounded-full bg-red/30 dark:bg-red/40"></span><span data-amount-label></span> paid</span>
+              <span class="inline-flex items-center gap-1.5" data-legend="now"><span class="w-2 h-2 rounded-full bg-red"></span><span class="font-medium text-black dark:text-white" data-amount-label></span> repaying</span>
+              <span class="inline-flex items-center gap-1.5" data-legend="left"><span class="w-2 h-2 rounded-full bg-white dark:bg-white/15 ring-1 ring-inset ring-red/30"></span><span data-amount-label></span> left after</span>
+            </div>
           </td>
         </tr>
       </template>

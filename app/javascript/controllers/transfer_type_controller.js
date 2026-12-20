@@ -91,19 +91,7 @@ export default class extends Controller {
         amount.value = transaction.amount
         amount.max = transaction.max
         amount.dataset.id = transaction.id
-        amount.setAttribute(
-          'aria-label',
-          `Amount to repay on ${transaction.memo}, up to ${USDollar.format(transaction.max)}`
-        )
-        // Picks from before `total` existed have only what's left.
-        const total = transaction.total ?? transaction.max
-        const repaidCents = this.cents(total) - this.cents(transaction.max)
-        row.querySelector('[data-total]').textContent = USDollar.format(-total)
-        const repaid = row.querySelector('[data-repaid]')
-        const left = row.querySelector('[data-max]')
-        repaid.hidden = left.hidden = repaidCents <= 0
-        repaid.textContent = `${USDollar.format(repaidCents / 100)} repaid`
-        left.textContent = `of ${USDollar.format(transaction.max)} left`
+        this.paintRepayment(row.querySelector('tr'), transaction)
         const remove = row.querySelector('button')
         remove.dataset.id = transaction.id
         remove.setAttribute('aria-label', `Remove ${transaction.memo}`)
@@ -181,10 +169,46 @@ export default class extends Controller {
         ? { ...transaction, amount: input.value }
         : transaction
     )
+    this.paintRepayment(
+      input.closest('tr'),
+      this.transactionsValue.find(transaction => transaction.id === id)
+    )
     this.updateRepaidTotals()
     this.fillName(this.transactionsValue)
     if (this.hasRepaymentPickerOutlet)
       this.repaymentPickerOutlet.setSelection(this.transactionsValue)
+  }
+
+  // Fills in the bar in the row under an expense's: what's been paid back,
+  // what this transfer repays, and what would still be left, with a legend
+  // of the amounts. Also spells
+  // that out in the field's label, since the bar is hidden from screen readers.
+  paintRepayment(row, transaction) {
+    // Picks from before `total` existed have only what's left.
+    const total = this.cents(transaction.total ?? transaction.max)
+    const left = this.cents(transaction.max)
+    const repaid = total - left
+    // Mid-typing, the field can be blank or over what's left.
+    const now = Math.min(Math.max(this.cents(transaction.amount), 0), left)
+    const parts = { repaid, now, left: left - now }
+    const format = cents => USDollar.format(cents / 100)
+
+    const bar = row.nextElementSibling
+    for (const [name, cents] of Object.entries(parts)) {
+      const part = bar.querySelector(`[data-bar="${name}"]`)
+      const legend = bar.querySelector(`[data-legend="${name}"]`)
+      part.hidden = legend.hidden = cents <= 0
+      part.style.flexGrow = cents
+      legend.querySelector('[data-amount-label]').textContent = format(cents)
+    }
+
+    const said = [`Amount to repay on ${transaction.memo}`]
+    said.push(`up to ${format(left)}`)
+    if (repaid > 0)
+      said.push(`${format(repaid)} of ${format(total)} already repaid`)
+    row
+      .querySelector('[data-amount]')
+      .setAttribute('aria-label', said.join(', '))
   }
 
   // How wide a field showing `value` is: a digit is 1ch (tabular figures) and
