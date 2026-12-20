@@ -22,17 +22,16 @@
 #  fk_rails_...  (requested_by_id => users.id)
 #
 class Repayment
-  # An internal transfer that turned out to have repaid several expenses,
-  # redone as repayments: a transfer back undoes it (the reversal), then one
-  # repayment transfer per expense sends the money again, each taking its
-  # expense's category. See RepaymentService::Split.
+  # An internal transfer that turned out to have repaid several expenses (or
+  # only partly repaid expenses), redone as repayments: a transfer back undoes
+  # it (the reversal), then one repayment transfer per expense sends its share
+  # again (each taking its expense's category), plus an internal transfer for
+  # any leftover amount. See RepaymentService::Split.
   #
-  # Its transfers are reviewed as one: approving or rejecting any of them does
-  # the same to all, so the reversal never goes through without the
-  # repayments, or the other way around. Together they move no money, so they
-  # skip the balance check and are fronted on both sides, which keeps each
-  # organization's balance where it was while they're reviewed, even if the
-  # recipient already spent the original transfer.
+  # Together its transfers move no net money, so they skip balance checks,
+  # bypass admin transfer limits, are fronted on both sides, and are
+  # auto-approved together when created. If any transfer is rejected before
+  # going out, all of them are rejected together and the split is canceled.
   class Split < ApplicationRecord
     has_paper_trail
 
@@ -44,8 +43,17 @@ class Repayment
     # can be split again.
     scope :active, -> { where(canceled_at: nil) }
 
-    def reversal = disbursements.find(&:transfer_type_transfer?)
-    def repayments = disbursements.select(&:transfer_type_repayment?)
+    def reversal
+      disbursements.find { |d| d.transfer_type_transfer? && d.source_event_id == original_disbursement.event_id }
+    end
+
+    def remainder
+      disbursements.find { |d| d.transfer_type_transfer? && d.source_event_id == original_disbursement.source_event_id }
+    end
+
+    def repayments
+      disbursements.select(&:transfer_type_repayment?)
+    end
 
     def canceled? = canceled_at.present?
 

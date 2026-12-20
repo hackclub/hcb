@@ -144,8 +144,11 @@ class Disbursement < ApplicationRecord
   has_one :repayment, dependent: :destroy, autosave: true, inverse_of: :disbursement
   has_one :repaid_ledger_item, through: :repayment
   # Set on the transfers that undo an internal transfer and redo it as
-  # repayments, which are reviewed together.
+  # repayments (and any remaining internal transfer).
   belongs_to :repayment_split, class_name: "Repayment::Split", optional: true, inverse_of: :disbursements
+  # When this transfer was undone and split into repayments (see Repayment::Split).
+  has_many :repayment_splits_as_original, class_name: "Repayment::Split", foreign_key: :original_disbursement_id, inverse_of: :original_disbursement, dependent: :restrict_with_exception
+  has_one :active_repayment_split, -> { active }, class_name: "Repayment::Split", foreign_key: :original_disbursement_id, inverse_of: :original_disbursement
 
   # What the transfer is for. Decides how each side is categorized.
   enum :transfer_type, { transfer: "transfer", repayment: "repayment", payment: "payment" }, prefix: true, validate: true
@@ -234,9 +237,10 @@ class Disbursement < ApplicationRecord
   end
 
   def approve_without_split(user)
-    # Don't check admin transfer limits for card grants. This method is also
-    # used to auto-approve card grants; even ones NOT sent by admins.
-    unless source_event == destination_event
+    # Don't check admin transfer limits for card grants or repayment splits
+    # (which move no net money). This method is also used to auto-approve both,
+    # even when not sent by admins.
+    unless source_event == destination_event || repayment_split.present?
       GovernanceService::Admin::Transfer::Approval.new(
         transfer: self,
         amount_cents: amount,

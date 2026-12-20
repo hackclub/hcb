@@ -8,6 +8,8 @@
 <%# A transfer marked as a repayment after the fact shows what it repays on both of its sides. %>
 <% repaying_item = disbursement ? disbursement.incoming_disbursement.ledger_item : ledger_item %>
 <% repays = [disbursement&.repayment, repaying_item&.repaying_repayment].compact.filter_map { |r| [r, r.repaid_ledger_item] if r.repaid_ledger_item } %>
+<% active_split = disbursement&.active_repayment_split %>
+<% parent_split = disbursement&.repayment_split unless disbursement&.repayment_split&.canceled? %>
 
 <% if repaid_by.any? %>
   <% repaid_cents = repayments_of.sum(&:amount_cents) %>
@@ -78,6 +80,66 @@
             amount += " of #{item.amount.abs.format}" if visible && repayment.amount_cents != -item.amount_cents
             safe_join([name, tag.span("· #{amount} on #{item.datetime.strftime("%b %-d, %Y")}", class: "muted")], " ")
           }, tag.br) %>
+    </span>
+  </p>
+<% end %>
+
+<% if active_split.present? %>
+  <% split_members = active_split.disbursements.order(:id).to_a %>
+  <% reversal = split_members.find { |d| d.transfer_type_transfer? && d.source_event_id == disbursement.event_id } %>
+  <% replacements = split_members.reject { |d| d == reversal } %>
+  <div class="!items-start">
+    <strong>Split into</strong>
+    <div class="flex flex-col gap-1 max-w-md w-full">
+      <% replacements.each do |member| %>
+        <% member_side = ledger_item.primary_ledger&.id == member.source_ledger_id ? member.outgoing_disbursement : member.incoming_disbursement %>
+        <% member_item = member_side.ledger_item %>
+        <% visible = member_item.present? && allowed_to?(:show?, member_item) %>
+        <div class="flex items-baseline justify-between gap-4">
+          <span class="min-w-0">
+            <% if visible %>
+              <%= link_to member.name, ledger_item_path(member_item), target: "_top" %>
+            <% else %>
+              <%= member.name %>
+            <% end %>
+            <% if member.transfer_type_transfer? %>
+              <span class="muted text-sm ml-1">Remaining transfer</span>
+            <% end %>
+          </span>
+          <span class="nowrap tabular-nums shrink-0"><%= render_money(member.amount) %></span>
+        </div>
+      <% end %>
+      <% if reversal %>
+        <% reversal_side = ledger_item.primary_ledger&.id == reversal.source_ledger_id ? reversal.outgoing_disbursement : reversal.incoming_disbursement %>
+        <% reversal_item = reversal_side.ledger_item %>
+        <% reversal_visible = reversal_item.present? && allowed_to?(:show?, reversal_item) %>
+        <span class="muted text-sm">
+          Original transfer undone by
+          <% if reversal_visible %>
+            <%= link_to reversal.name, ledger_item_path(reversal_item), target: "_top" %>
+          <% else %>
+            <%= reversal.name %>
+          <% end %>
+        </span>
+      <% end %>
+    </div>
+  </div>
+<% end %>
+
+<% if parent_split.present? %>
+  <% original = parent_split.original_disbursement %>
+  <% original_side = ledger_item.primary_ledger&.id == original.source_ledger_id ? original.outgoing_disbursement : original.incoming_disbursement %>
+  <% original_item = original_side.ledger_item %>
+  <% original_visible = original_item.present? && allowed_to?(:show?, original_item) %>
+  <p>
+    <strong>Split from</strong>
+    <span>
+      <% if original_visible %>
+        <%= link_to original.name, ledger_item_path(original_item), target: "_top" %>
+      <% else %>
+        <%= original.name %>
+      <% end %>
+      <span class="muted">· <%= render_money(original.amount) %></span>
     </span>
   </p>
 <% end %>

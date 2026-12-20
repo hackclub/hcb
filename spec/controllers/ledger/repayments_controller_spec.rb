@@ -111,7 +111,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
     end
   end
 
-  context "on a transfer from another organization, as a member of the sender" do
+  context "on a transfer from another organization, as a member of both organizations" do
     let(:sender) { create(:event) }
     let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
     let(:income) { create(:canonical_transaction, event:, amount_cents: 150_00) }
@@ -119,7 +119,7 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
 
     before do
       create(:organizer_position, event: sender, user:, role: :member)
-      create(:organizer_position, event:, user:, role: :reader)
+      create(:organizer_position, event:, user:, role: :member)
       income.ledger_item.update_columns(linked_object_type: "Disbursement::Incoming", linked_object_id: transfer.id)
       expense
     end
@@ -128,15 +128,16 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
       post :create, params: { item_id: income.ledger_item.reload.hashid, repaid_amounts: amounts.to_h { |t, amount| [t.ledger_item.reload.hashid, amount] } }
     end
 
-    it "splits it into a repayment of each expense picked" do
+    it "splits it into auto-approved repayments of each expense picked" do
       mark_transfer(expense => "100.00", snacks => "50.00")
 
       split = Repayment::Split.sole
       expect(flash[:success]).to include("2 repayments")
       expect(split.repayments.map(&:repaid_ledger_item)).to contain_exactly(expense.ledger_item, snacks.ledger_item)
+      expect(split.disbursements.reload).to all(be_pending)
     end
 
-    it "links it to the one expense picked, for the whole transfer" do
+    it "links it directly when one expense is picked for the whole transfer" do
       big = create(:canonical_transaction, event:, amount_cents: -200_00)
 
       mark_transfer(big => "150.00")
@@ -146,35 +147,38 @@ RSpec.describe Ledger::RepaymentsController, type: :controller do
       expect(Repayment::Split.count).to eq(0)
     end
 
-    it "won't link one expense for less than the transfer" do
+    it "splits when one expense is picked for less than the transfer, keeping the rest as an internal transfer" do
       mark_transfer(expense => "100.00")
 
-      expect(flash[:error]).to eq("The amount needs to match the transfer's $150.00.")
-      expect(Repayment.count).to eq(0)
+      split = Repayment::Split.sole
+      expect(flash[:success]).to include("1 repayment", "$50.00 internal transfer")
+      expect(split.repayments.sole.repaid_ledger_item).to eq(expense.ledger_item)
+      expect(split.remainder.amount).to eq(50_00)
+      expect(split.disbursements.reload).to all(be_pending)
     end
 
-    it "shows why a split was refused" do
-      mark_transfer(expense => "100.00", snacks => "10.00")
+    it "shows why a split over the transfer amount was refused" do
+      big = create(:canonical_transaction, event:, amount_cents: -200_00)
 
-      expect(flash[:error]).to include("add up to $110.00")
+      mark_transfer(big => "160.00")
+
+      expect(flash[:error]).to include("more than the transfer's $150.00")
       expect(Repayment::Split.count).to eq(0)
     end
   end
 
   context "as a manager of another organization viewing a transparent one" do
-    render_views
-
     let(:event) { create(:event, is_public: true) }
 
     before { create(:organizer_position, event: create(:event), user:, role: :manager) }
 
-    it "doesn't show the amount of a transaction they can't link" do
+    it "can't list candidates on another organization's ledger" do
       item = create(:canonical_transaction, event:, amount_cents: 123_45).ledger_item
 
       get :candidates, params: { item_id: item.hashid }
 
-      expect(response).to be_successful
-      expect(response.body).not_to include("123.45")
+      expect(response).not_to be_successful
+      expect(flash[:error]).to be_present
     end
   end
 end

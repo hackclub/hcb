@@ -172,11 +172,11 @@ RSpec.describe Repayment, type: :model do
       expect(Repayment.match_candidates(income.ledger_item.reload, member)).to contain_exactly(expense.ledger_item)
     end
 
-    it "leaves out pending expenses" do
+    it "includes pending expenses" do
       expense.ledger_item.update_columns(status: "pending")
 
-      expect(described_class.match_candidates(income.ledger_item, member)).to be_empty
-      expect(described_class.match_candidates(expense.ledger_item, member)).to be_empty
+      expect(described_class.match_candidates(income.ledger_item.reload, member)).to contain_exactly(expense.ledger_item)
+      expect(described_class.match_candidates(expense.ledger_item.reload, member)).to contain_exactly(income.ledger_item)
     end
 
     it "matches nothing once the transaction is already part of a repayment" do
@@ -207,55 +207,77 @@ RSpec.describe Repayment, type: :model do
     def offered = described_class.repaying_ledger_items(event, user)
     def may_mark?(item) = Ledger::ItemPolicy.new(item, user:).apply(:mark_repayment?)
 
-    it "offers a member of the receiver every transfer into it" do
+    it "offers a member of both organizations only transfers from organizations they belong to" do
       role(event, :member)
-
-      expect(offered).to contain_exactly(from_sender, from_other_sender)
-      expect(may_mark?(from_other_sender)).to be(true)
-    end
-
-    it "offers a member of the sender who can read the receiver only that sender's transfers" do
       role(sender, :member)
-      role(event, :reader)
 
       expect(offered).to contain_exactly(from_sender)
       expect(may_mark?(from_sender)).to be(true)
     end
 
+    it "offers a parent organization manager transfers between parent and child" do
+      event.update!(parent: sender)
+      role(sender, :manager)
+
+      expect(offered).to contain_exactly(from_sender)
+      expect(may_mark?(from_sender)).to be(true)
+    end
+
+    it "offers an admin every transfer into the receiver" do
+      admin = create(:user, :make_admin)
+
+      expect(described_class.repaying_ledger_items(event, admin)).to contain_exactly(from_sender, from_other_sender)
+      expect(Ledger::ItemPolicy.new(from_other_sender, user: admin).apply(:mark_repayment?)).to be(true)
+    end
+
+    it "offers nothing to a member of only the receiver" do
+      role(event, :member)
+
+      expect(offered).to be_empty
+      expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(true)
+    end
+
+    it "offers nothing to a member of only the sender, even with read access on the receiver" do
+      role(sender, :member)
+      role(event, :reader)
+
+      expect(offered).to be_empty
+      expect(may_mark?(from_sender)).to be(false)
+      expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(true)
+    end
+
     context "when the receiver is transparent" do
       let(:event) { create(:event, is_public: true) }
 
-      it "offers a member of the sender its transfers, without a role on the receiver" do
+      it "offers nothing to a member of only the sender, and flags missing receiver membership" do
         role(sender, :member)
 
-        expect(offered).to contain_exactly(from_sender)
-        expect(may_mark?(from_sender)).to be(true)
+        expect(offered).to be_empty
+        expect(may_mark?(from_sender)).to be(false)
+        expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(true)
       end
 
       it "offers nothing to a member of an unrelated organization" do
         role(create(:event), :member)
 
         expect(offered).to be_empty
+        expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(false)
       end
     end
 
-    it "offers nothing to a reader of the receiver who isn't a member of either side" do
+    it "offers nothing to a reader of both organizations" do
       role(event, :reader)
       role(sender, :reader)
 
       expect(offered).to be_empty
       expect(may_mark?(from_sender)).to be(false)
-    end
-
-    it "offers nothing to a member of the sender who can't read a private receiver" do
-      role(sender, :member)
-
-      expect(offered).to be_empty
-      expect(may_mark?(from_sender)).to be(false)
+      expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(false)
     end
 
     it "leaves out a transfer being split, until the split is canceled" do
       role(event, :member)
+      role(sender, :member)
+      role(other_sender, :member)
       split = Repayment::Split.create!(original_disbursement: from_sender.linked_object.disbursement)
 
       expect(offered).to contain_exactly(from_other_sender)
@@ -267,10 +289,22 @@ RSpec.describe Repayment, type: :model do
 
     it "leaves out the transfers a split sends" do
       role(event, :member)
+      role(sender, :member)
+      role(other_sender, :member)
       split = Repayment::Split.create!(original_disbursement: from_sender.linked_object.disbursement)
       from_other_sender.linked_object.disbursement.update_columns(repayment_split_id: split.id)
 
       expect(offered).to be_empty
+    end
+
+    it "doesn't flag missing membership for an admin or an already-split transfer" do
+      role(sender, :member)
+      Repayment::Split.create!(original_disbursement: from_sender.linked_object.disbursement)
+
+      expect(described_class.needs_both_orgs_to_mark?(from_sender, user)).to be(false)
+
+      admin = create(:user, :make_admin)
+      expect(described_class.needs_both_orgs_to_mark?(from_other_sender, admin)).to be(false)
     end
   end
 

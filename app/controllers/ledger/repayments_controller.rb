@@ -29,9 +29,9 @@ class Ledger
       authorize! @item, to: :mark_repayment?
 
       begin
-        if amounts.size > 1
+        if split_request?
           split = RepaymentService::Split.new(ledger_item: @item, amounts_by_hashid: amounts, created_by: current_user).run
-          flash[:success] = "Requested a transfer back to #{split.original_disbursement.source_event.name} to undo this one, and #{split.repayments.size} repayments in its place. They'll go through together once HCB approves them."
+          flash[:success] = split_success_message(split)
         else
           mark
           flash[:success] = @item.amount_cents.negative? ? "Marked as repaid." : "Marked as a repayment."
@@ -46,9 +46,28 @@ class Ledger
     private
 
     # A transfer's picker sends each picked expense's hashid => amount, so
-    # several can share it; other pickers send the one transaction picked.
+    # several can share it (or part of the transfer can remain an internal
+    # transfer); other pickers send the one transaction picked.
     def amounts
       @amounts ||= params.slice(:repaid_amounts).permit(repaid_amounts: {})[:repaid_amounts].to_h
+    end
+
+    def split_request?
+      return true if amounts.size > 1
+      return false unless amounts.one? && Repayment.splittable_transfer?(@item)
+
+      Monetize.parse(amounts.values.first.to_s)&.cents.to_i != @item.amount_cents
+    end
+
+    def split_success_message(split)
+      sender = split.original_disbursement.source_event.name
+      count = split.repayments.size
+      repayments = "#{count} #{"repayment".pluralize(count)}"
+      if (remainder = split.remainder)
+        "Undid this transfer back to #{sender} and sent #{repayments} plus a #{Money.from_cents(remainder.amount).format} internal transfer in its place."
+      else
+        "Undid this transfer back to #{sender} and sent #{repayments} in its place."
+      end
     end
 
     def mark

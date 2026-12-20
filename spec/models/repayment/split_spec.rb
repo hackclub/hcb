@@ -3,12 +3,12 @@
 require "rails_helper"
 
 # A split's transfers move money only together: the reversal never goes out
-# without the repayments, or the other way around.
+# without the repayments (and any remainder transfer), or the other way around.
 RSpec.describe Repayment::Split do
   let(:event) { create(:event) }
   let(:sender) { create(:event) }
   let(:user) { create(:user) }
-  let(:admin) { create(:governance_admin_transfer_limit).user }
+  let(:admin) { create(:user, :make_admin) }
   let(:transfer) { create(:disbursement, :deposited, source_event: sender, event:, amount: 150_00) }
   let!(:income) do
     create(:canonical_transaction, event:, amount_cents: 150_00).tap do |ct|
@@ -18,12 +18,15 @@ RSpec.describe Repayment::Split do
   let!(:pizza) { create(:canonical_transaction, event:, amount_cents: -100_00, memo: "Pizza") }
   let!(:hall) { create(:canonical_transaction, event:, amount_cents: -80_00, memo: "Hall") }
 
-  before { create(:organizer_position, user:, event:, role: :member) }
+  before do
+    create(:organizer_position, user:, event:, role: :member)
+    create(:organizer_position, user:, event: sender, role: :member)
+  end
 
-  def split!
+  def split!(amounts = { pizza.ledger_item.reload.hashid => "100.00", hall.ledger_item.reload.hashid => "50.00" })
     RepaymentService::Split.new(
       ledger_item: income.ledger_item.reload,
-      amounts_by_hashid: { pizza.ledger_item.reload.hashid => "100.00", hall.ledger_item.reload.hashid => "50.00" },
+      amounts_by_hashid: amounts,
       created_by: user
     ).run
   end
@@ -32,23 +35,41 @@ RSpec.describe Repayment::Split do
 
   def states = split.disbursements.reload.map(&:aasm_state)
 
+  describe "roles" do
+    it "distinguishes the reversal, repayments, and optional remainder transfer" do
+      expect(split.reversal.source_event).to eq(event)
+      expect(split.remainder).to be_nil
+      expect(split.repayments.size).to eq(2)
+
+      split.reversal.mark_rejected!(admin)
+      partial = split!({ pizza.ledger_item.reload.hashid => "100.00" })
+
+      expect(partial.reversal).to have_attributes(source_event: event, destination_event: sender, amount: 150_00)
+      expect(partial.repayments.sole).to have_attributes(source_event: sender, destination_event: event, amount: 100_00)
+      expect(partial.remainder).to have_attributes(source_event: sender, destination_event: event, amount: 50_00)
+    end
+  end
+
   describe "approving" do
-    it "approves all of the transfers when any one of them is approved" do
+    before { split.disbursements.update_all(aasm_state: "reviewing", fulfilled_by_id: nil) }
+
+    it "approves all of the transfers when any one of them is approved, bypassing transfer limits" do
+      # Admin has no Governance::Admin::TransferLimit configured; net-zero splits bypass limits.
       split.reversal.approve_by_admin(admin)
 
       expect(states).to all(eq("pending"))
-      expect(split.disbursements.map(&:fulfilled_by)).to all(eq(admin))
+      expect(split.disbursements.reload.map(&:fulfilled_by)).to all(eq(admin))
     end
 
     it "approves none of them when one fails partway" do
       last = split.disbursements.max_by(&:id)
       allow_any_instance_of(Disbursement).to receive(:approve_without_split).and_wrap_original do |original, *args|
-        raise ArgumentError, "over the approver's limit" if original.receiver.id == last.id
+        raise ArgumentError, "unexpected error" if original.receiver.id == last.id
 
         original.call(*args)
       end
 
-      expect { split.repayments.first.approve_by_admin(admin) }.to raise_error(ArgumentError, "over the approver's limit")
+      expect { split.repayments.first.approve_by_admin(admin) }.to raise_error(ArgumentError, "unexpected error")
       expect(states).to all(eq("reviewing"))
     end
 
@@ -99,7 +120,6 @@ RSpec.describe Repayment::Split do
     end
 
     it "won't reject one once some have been sent" do
-      split.reversal.approve_by_admin(admin)
       split.reversal.update_columns(aasm_state: "in_transit")
 
       expect { split.repayments.last.reload.mark_rejected!(admin) }.to raise_error(ArgumentError, /rejected together/)
