@@ -553,7 +553,7 @@ RSpec.describe "Rules that replace role helpers", type: :helper do
     "DisbursementPolicy#permitted_attributes"          => [
       # DisbursementsController#disbursement_params before it asked the policy.
       lambda do |_event|
-        [:source_event_id, :event_id, :amount, :name, :scheduled_on, :transfer_type, :payment_category_slug, { repaid_ledger_item_ids: [] }, { file: [] }] +
+        [:source_event_id, :event_id, :amount, :name, :scheduled_on, :transfer_type, :payment_category_slug, { repaid_ledger_item_ids: [] }, { repaid_amounts: {} }, { file: [] }] +
           (admin_signed_in? ? [:should_charge_fee, :source_transaction_category_slug, :destination_transaction_category_slug] : [])
       end,
       ->(_event, user) { DisbursementPolicy.new(Disbursement, user:).permitted_attributes },
