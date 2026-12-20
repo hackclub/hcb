@@ -8,6 +8,8 @@ module Maintenance
   # recipient's own legal entity when that's unambiguous; see
   # #link_to_recipient_legal_entity.
   class ImportPaymentRecipientPayeesTask < MaintenanceTasks::Task
+    include LegalEntity::Linking
+
     # Every transfer on these events is a payout HCB sends itself, so none of
     # their recipients were ever in an org's address book.
     INTERNAL_EVENT_IDS = [EventMappingEngine::EventIds::REIMBURSEMENT_CLEARING].freeze
@@ -148,8 +150,8 @@ module Maintenance
       # A savepoint, so neither a user that can't be created nor a refused link
       # loses the payee and payout methods.
       ActiveRecord::Base.transaction(requires_new: true) do
-        user = User.find_or_create_by!(email:)
-        candidates = LegalEntity.active_owned_by(user).reject(&:tin_banned?)
+        User.find_or_create_by!(email:)
+        candidates = legal_entity.tax_link_candidates
 
         reason = if candidates.size != 1
                    "#{candidates.size} candidate legal entities"
@@ -160,7 +162,7 @@ module Maintenance
         if reason
           left_unlinked(legal_entity, reason)
         else
-          legal_entity.link_tax_legal_entity!(candidates.sole)
+          link_managed_legal_entity!(legal_entity, tax_legal_entity: candidates.sole)
         end
       end
     rescue ActiveRecord::RecordInvalid => e

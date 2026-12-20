@@ -4,11 +4,6 @@ module Admin
   class LegalEntitiesController < Admin::BaseController
     include MigratesLegalEntityPayees
 
-    class LinkRefused < StandardError; end
-    private_constant :LinkRefused
-
-    NEW_BUSINESS_TYPES = %w[business corporation].freeze
-
     before_action :require_admin, only: [:link_tax_legal_entity, :relink, :move_payment]
     before_action :set_legal_entity, only: [:link_tax_legal_entity, :relink, :move_payment]
 
@@ -41,30 +36,15 @@ module Admin
     # Links an unlinked managed entity, typically one the payee import couldn't
     # link with certainty (see LegalEntity.needs_tax_link).
     def link_tax_legal_entity
-      unless @legal_entity.can_link_tax_legal_entity?
-        return redirect_back_or_to legal_entity_path(@legal_entity), flash: { error: "Only an active managed legal entity that isn't linked yet can be linked." }
-      end
-
-      # Linking would spread the ban onto the recipient's own entity.
-      if @legal_entity.tin_banned?
-        return redirect_back_or_to legal_entity_path(@legal_entity), flash: { error: "This managed legal entity is banned." }
-      end
-
       target = nil
 
-      # A new entity is rolled back with the link if linking fails.
+      # A new entity is rolled back with the link if linking is refused.
       linked_le = ActiveRecord::Base.transaction do
-        target = params[:new_tax_legal_entity] == "1" ? create_recipient_business! : @legal_entity.managed_recipient_legal_entities.find_by_hashid(params[:tax_legal_entity_id])
-
-        raise LinkRefused, "Choose one of the recipient's active legal entities." if target.nil?
-        raise LinkRefused, "That legal entity is banned." if target.tin_banned?
-
-        link_or_replace_managed_legal_entity!(@legal_entity, tax_legal_entity: target)
+        target = params[:new_tax_legal_entity] == "1" ? create_recipient_business! : chosen_recipient_legal_entity
+        link_managed_legal_entity!(@legal_entity, tax_legal_entity: target)
       end
 
       redirect_back_or_to legal_entity_path(linked_le), flash: { success: "Linked #{linked_le.name} to #{target.name.presence || target.display_name}." }
-    rescue LinkRefused => e
-      redirect_back_or_to legal_entity_path(@legal_entity), flash: { error: e.message }
     rescue ActiveRecord::RecordInvalid => e
       redirect_back_or_to legal_entity_path(@legal_entity), flash: { error: e.record.errors.full_messages.to_sentence }
     end
@@ -152,15 +132,17 @@ module Admin
       recipient = @legal_entity.managed_recipient
       name = params[:name].to_s.squish
 
-      raise LinkRefused, "The recipient doesn't have an HCB account." if recipient.nil?
-
-      # A new business has no TIN to carry the ban until a form is filed on it.
-      recipient_les = @legal_entity.managed_recipient_legal_entities.to_a
-      raise LinkRefused, "The recipient is banned." if recipient_les.any? && recipient_les.all?(&:tin_banned?)
-      raise LinkRefused, "Enter the business's legal name." if name.blank?
-      raise LinkRefused, "Choose a business type." unless params[:entity_type].in?(NEW_BUSINESS_TYPES)
+      refuse_link!(@legal_entity, "The recipient doesn't have an HCB account.") if recipient.nil?
+      refuse_link!(@legal_entity, "The recipient is banned.") if @legal_entity.managed_recipient_banned?
+      refuse_link!(@legal_entity, "Enter the business's legal name.") if name.blank?
+      refuse_link!(@legal_entity, "Choose a business type.") unless params[:entity_type].in?(LegalEntity::RECIPIENT_BUSINESS_TYPES)
 
       LegalEntity.create!(name:, entity_type: params[:entity_type], users: [recipient])
+    end
+
+    def chosen_recipient_legal_entity
+      @legal_entity.managed_recipient_legal_entities.find_by_hashid(params[:tax_legal_entity_id]) ||
+        refuse_link!(@legal_entity, "Choose one of the recipient's active legal entities.")
     end
 
   end
