@@ -56,6 +56,12 @@ The preferred pipeline has three passes.
 If a pass is unavailable, the next pass performs its checks itself. A missing
 ledger never justifies skipping the changed-line or whole-flow review.
 
+When a PR changes an entry point but leaves an adjacent guard or replacement
+path in place, that guard is part of the changed experience. Report a confirmed
+role or lifecycle mismatch even when the guard's own line is unchanged. The
+same applies to a changed control whose HTML element cannot implement the
+claimed disabled or enabled state.
+
 ## Inspect the changes first
 
 Summarize the person's goal in one sentence. Infer it from the diff if the
