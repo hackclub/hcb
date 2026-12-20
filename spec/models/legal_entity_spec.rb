@@ -493,22 +493,21 @@ RSpec.describe LegalEntity, type: :model do
     end
   end
 
-  describe ".tin_banned" do
+  describe "#tin_banned?" do
     let(:event) { create(:event) }
 
-    def expect_scope_to_match_tin_banned(*entities)
-      entities.each do |le|
-        expect(LegalEntity.tin_banned.exists?(le.id)).to eq(le.reload.tin_banned?), "#{le.name}: tin_banned? is #{le.tin_banned?}"
-        expect(LegalEntity.not_tin_banned.exists?(le.id)).to eq(!le.tin_banned?)
-      end
+    def expect_tin_banned(banned:, clean:)
+      banned.each { |le| expect(le).to be_tin_banned, "#{le.name} should be banned" }
+      clean.each { |le| expect(le).not_to be_tin_banned, "#{le.name} shouldn't be banned" }
     end
 
-    it "matches #tin_banned? for every way an unlinked entity can be banned" do
+    it "covers every way an entity can be banned, linked or not" do
       clean = create(:legal_entity, name: "clean")
       own = create(:legal_entity, name: "own", banned_reason: "fraud")
       shares_tin = create(:legal_entity, name: "shares TIN", tin_hash: "banned-tin")
       create(:legal_entity, tin_hash: "banned-tin", banned_reason: "fraud")
       other_tin = create(:legal_entity, name: "other TIN", tin_hash: "clean-tin", banned_reason: "")
+      blank_reason = create(:legal_entity, name: "blank reason", banned_reason: "   ")
 
       via_linked = create(:legal_entity, :person, name: "via linked")
       create(:legal_entity, :person, managing_event: event, tax_legal_entity: via_linked, banned_reason: "fraud")
@@ -517,8 +516,12 @@ RSpec.describe LegalEntity, type: :model do
       replacement = create(:legal_entity, :person, managing_event: event, tax_legal_entity: via_replaced)
       create(:legal_entity, :person, managing_event: event, replaced_by: replacement, banned_reason: "fraud", archived_at: Time.current)
 
-      expect_scope_to_match_tin_banned(clean, own, shares_tin, other_tin, via_linked, via_replaced)
-      expect(LegalEntity.tin_banned.where(id: [clean, other_tin])).to be_empty
+      banned_person = create(:legal_entity, :person, name: "banned person", banned_reason: "fraud")
+      linked_to_banned = create(:legal_entity, :person, name: "linked to banned", managing_event: event, tax_legal_entity: banned_person)
+      linked_to_clean = create(:legal_entity, :person, name: "linked to clean", managing_event: event, tax_legal_entity: create(:legal_entity, :person, name: "clean person"))
+
+      expect_tin_banned(banned: [own, shares_tin, via_linked, via_replaced, linked_to_banned],
+                        clean: [clean, other_tin, blank_reason, linked_to_clean])
     end
   end
 end
