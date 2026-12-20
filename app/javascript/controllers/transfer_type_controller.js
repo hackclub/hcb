@@ -195,12 +195,21 @@ export default class extends Controller {
 
     const bar = row.nextElementSibling
     for (const [name, cents] of Object.entries(parts)) {
-      const part = bar.querySelector(`[data-bar="${name}"]`)
       const legend = bar.querySelector(`[data-legend="${name}"]`)
-      part.hidden = legend.hidden = cents <= 0
-      part.style.flexGrow = cents
+      legend.hidden = cents <= 0
       legend.querySelector('[data-amount-label]').textContent = format(cents)
     }
+
+    // Widths as a share of the whole expense; a part worth anything is at
+    // least a sliver. The repaying part starts 2px after the paid part, so
+    // there's a gap between them.
+    const share = cents => (total ? (cents * 100) / total : 0)
+    const width = (cents, gap = 0) =>
+      cents > 0 ? `max(3px, calc(${share(cents)}% - ${gap}px))` : '0px'
+    bar.querySelector('[data-bar="repaid"]').style.width = width(repaid)
+    const nowBar = bar.querySelector('[data-bar="now"]')
+    nowBar.style.left = repaid > 0 ? `calc(${share(repaid)}% + 2px)` : '0px'
+    nowBar.style.width = width(now, repaid > 0 ? 2 : 0)
 
     const said = [`Amount to repay on ${transaction.memo}`]
     said.push(`up to ${format(left)}`)

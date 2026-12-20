@@ -153,7 +153,8 @@
             </div>
           </td>
           <%# Defaults to everything left to repay, and can't go over it. %>
-          <td class="nowrap w-0">
+          <%# The cell's end padding is the gap before the remove button. %>
+          <td class="nowrap w-0 !pr-2">
             <%# The row is dimmed when pending; the amount being sent stays full strength. %>
             <div class="inline-flex items-center gap-2">
             <label class="input inline-flex items-center gap-0.5 !w-auto !max-w-none !min-h-0 h-9 py-0 px-2 m-0 !bg-white/60 dark:!bg-white/5 !border !border-solid !border-red/20 !shadow-none focus-within:!border-red/50 tabular-nums !text-black dark:!text-white">
@@ -166,9 +167,9 @@
             </label>
             </div>
           </td>
-          <td class="w-0 !pl-4">
-            <button type="button" class="pop !bg-transparent text-muted hover:!bg-red/10 hover:!text-red tooltipped tooltipped--w" data-action="transfer-type#removeRepaid">
-              <%= inline_icon "view-close", size: 24 %>
+          <td class="w-0 !pl-0">
+            <button type="button" class="pop tooltipped tooltipped--w" data-action="transfer-type#removeRepaid">
+              <%= inline_icon "view-close", size: 28 %>
             </button>
           </td>
         </tr>
@@ -177,21 +178,26 @@
           this transfer repays (following the field), and what would still be
           left after it. The bar is to scale (a part too small to see still gets
           a sliver), and the amounts sit in a legend under it, so a small part
-          doesn't need room for its label. A part worth nothing isn't shown.
+          doesn't need room for its label. A part worth nothing isn't in the
+          legend.
           The field's label says the same for screen readers.
         %>
         <tr class="transaction transaction--negative [&>td]:!pt-0" aria-hidden="true">
           <td></td>
           <td colspan="3">
-            <div class="flex gap-0.5 w-full h-2 mt-2 rounded-full overflow-hidden">
-              <span class="basis-0 min-w-[3px] bg-red/30 dark:bg-red/40" data-bar="repaid"></span>
-              <span class="basis-0 min-w-[3px] bg-red transition-[flex-grow] duration-150" data-bar="now"></span>
-              <span class="basis-0 min-w-[3px] bg-white dark:bg-white/15" data-bar="left"></span>
+            <%#
+              The track is what's left; on it, what's been paid back from the
+              start, then what this transfer repays right after. Only the
+              repaying part moves as the field changes, so nothing else jumps.
+            %>
+            <div class="relative w-full h-2 mt-2 rounded-full overflow-hidden bg-white dark:bg-white/15">
+              <span class="absolute inset-y-0 left-0 bg-red/30 dark:bg-red/40" data-bar="repaid"></span>
+              <span class="absolute inset-y-0 bg-red transition-[width] duration-200 ease-out motion-reduce:transition-none" data-bar="now"></span>
             </div>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-xs muted tabular-nums">
-              <span class="inline-flex items-center gap-1.5" data-legend="repaid"><span class="w-2 h-2 rounded-full bg-red/30 dark:bg-red/40"></span><span data-amount-label></span> paid</span>
-              <span class="inline-flex items-center gap-1.5" data-legend="now"><span class="w-2 h-2 rounded-full bg-red"></span><span class="font-medium text-black dark:text-white" data-amount-label></span> repaying</span>
-              <span class="inline-flex items-center gap-1.5" data-legend="left"><span class="w-2 h-2 rounded-full bg-white dark:bg-white/15 ring-1 ring-inset ring-red/30"></span><span data-amount-label></span> left after</span>
+              <span class="inline-flex items-center gap-1.5" data-legend="repaid"><span class="w-2 h-2 rounded-full bg-red/30 dark:bg-red/40"></span><span><span data-amount-label></span> already repaid</span></span>
+              <span class="inline-flex items-center gap-1.5" data-legend="now"><span class="w-2 h-2 rounded-full bg-red"></span><span><span class="font-medium text-black dark:text-white" data-amount-label></span> repaying</span></span>
+              <span class="inline-flex items-center gap-1.5" data-legend="left"><span class="w-2 h-2 rounded-full bg-white dark:bg-white/15 ring-1 ring-inset ring-red/30"></span><span><span data-amount-label></span> left after</span></span>
             </div>
           </td>
         </tr>
