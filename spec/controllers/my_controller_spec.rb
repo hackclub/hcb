@@ -296,7 +296,7 @@ RSpec.describe MyController do
   describe "GET #reimbursements_section" do
     def table_header_and_names
       table = response.parsed_body.at_css("table")
-      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(3)").map { |td| td.text.strip }]
+      [table.css("th").last.text.strip, table.css("tbody tr td:nth-child(4)").map { |td| td.text.strip }]
     end
 
     it "lists reports awaiting review by when they were submitted, not created" do
@@ -310,6 +310,7 @@ RSpec.describe MyController do
       get :reimbursements_section, params: { section: "assigned" }
 
       expect(table_header_and_names).to eq(["Submitted", ["Old draft, just submitted", "Recent, waiting longer"]])
+      expect(response.parsed_body.css("tbody tr td:nth-child(3)").map { |td| td.text.strip }).to eq(["You", "You"])
     end
 
     it "lists the user's own reports by when they were last updated" do

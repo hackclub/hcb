@@ -2,15 +2,16 @@
 
 <%# Each section of My reimbursements is its own table. A fixed layout keeps their columns lined up: Report takes the leftover width, everything else is pinned. %>
 <article class="table-container">
-  <table class="table-fixed min-w-[55rem]">
+  <table class="table-fixed min-w-[56rem]">
     <thead>
     <tr>
       <th class="w-12"><%# user avatar %></th>
-      <th class="w-52">Status</th>
+      <th class="w-40">Status</th>
+      <th class="w-32">Waiting on</th>
       <th>Report</th>
-      <th class="w-52">Organization</th>
-      <th class="w-32">Amount</th>
-      <th class="w-36 text-right"><%= { submitted_at: "Submitted", updated_at: "Updated" }.fetch(date_column) %></th>
+      <th class="w-44">Organization</th>
+      <th class="w-28">Amount</th>
+      <th class="w-32 text-right"><%= { submitted_at: "Submitted", updated_at: "Updated" }.fetch(date_column) %></th>
     </tr>
     </thead>
     <tbody>
@@ -21,8 +22,13 @@
           </td>
           <td>
             <span class="ml0 badge bg-<%= report.status_color %>"><%= report.status_text %></span>
+          </td>
+          <td class="truncate">
             <% if report.waiting_on %>
-              <div class="muted text-xs mt-1 truncate" title="<%= report.waiting_on_text(viewer: current_user) %>"><%= report.waiting_on_text(viewer: current_user) %></div>
+              <% waiting_on = report.waiting_on_name(viewer: current_user).upcase_first %>
+              <span title="<%= waiting_on %>"><%= waiting_on %></span>
+            <% else %>
+              <span class="muted">&mdash;</span>
             <% end %>
           </td>
           <td class="truncate">

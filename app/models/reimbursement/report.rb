@@ -256,16 +256,35 @@ module Reimbursement
       nil
     end
 
-    def waiting_on_name(party = waiting_on, viewer: nil)
-      case party
-      when :submitter then viewer.present? && viewer == user ? "you" : user.first_name.presence || "the submitter"
-      when :organization then event&.name || "the organization"
-      when :hcb then "HCB operations"
+    # Names whoever #waiting_on points at, as `viewer` would refer to them.
+    # An assigned reviewer stands in for the organization. `within_organization`
+    # is for pages that are already about the report's organization, where
+    # repeating its name says nothing.
+    def waiting_on_name(viewer: nil, within_organization: false)
+      case waiting_on
+      when :submitter
+        viewer.present? && viewer == user ? "you" : user.first_name.presence || "the submitter"
+      when :organization
+        if reviewer.present?
+          viewer == reviewer ? "you" : reviewer.first_name.presence || reviewer.name
+        elsif within_organization
+          "your team"
+        else
+          event&.name || "the organization"
+        end
+      when :hcb
+        "HCB"
       end
     end
 
-    def waiting_on_text(viewer: nil)
-      "Waiting on #{waiting_on_name(viewer:)}" if waiting_on
+    def waiting_on_text(**)
+      "Waiting on #{waiting_on_name(**)}" if waiting_on
+    end
+
+    # The hands a report passes through, in order. The organization only gets a
+    # turn when it has to review the report (see the `mark_submitted` event).
+    def waiting_on_steps
+      [:submitter, (:organization if submitted? || team_review_required?), :hcb].compact
     end
 
     def initiated_transfer_text
