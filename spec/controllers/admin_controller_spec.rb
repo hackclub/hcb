@@ -743,6 +743,14 @@ RSpec.describe AdminController do
 
         expect(response).to have_http_status(:ok)
       end
+
+      it "shows the list for a blank search, even with only one organization" do
+        create(:event, name: "Singular Quick Org")
+
+        get :events, params: { q: "", quick: "true" }
+
+        expect(response).to have_http_status(:ok)
+      end
     end
 
     describe "#stripe_cards" do
@@ -753,6 +761,14 @@ RSpec.describe AdminController do
         get :stripe_cards, params: { q: "4821", quick: "true" }
 
         expect(response).to redirect_to(stripe_card_path(card))
+      end
+
+      it "shows the list without quick, even for a single match" do
+        create(:stripe_card, :with_stripe_id, last4: "4821")
+
+        get :stripe_cards, params: { q: "4821" }
+
+        expect(response).to have_http_status(:ok)
       end
     end
   end
