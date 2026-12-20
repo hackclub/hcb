@@ -14,9 +14,9 @@ on:
         required: true
         type: choice
         options:
-          - opus
           - sonnet
-        default: opus
+          - opus
+        default: sonnet
 
 # Least-privilege default; each job grants only what it needs.
 permissions: {}
@@ -54,10 +54,10 @@ jobs:
         shell: bash
     runs-on: ubuntu-24.04
     env:
-      # Opus is the default because the product review is deliberately a
-      # high-recall, multi-pass review. Dispatch can choose Sonnet for a quick
-      # inexpensive preview without changing pull-request behavior.
-      PRODUCT_REVIEW_MODEL: ${{ inputs.model || 'opus' }}
+      # Sonnet is the default because the held-out product eval has higher
+      # recall and no clean-control blocks with it. Dispatch can choose Opus
+      # for a slower, deeper preview without changing pull-request behavior.
+      PRODUCT_REVIEW_MODEL: ${{ inputs.model || 'sonnet' }}
     permissions:
       contents: read
       pull-requests: write
