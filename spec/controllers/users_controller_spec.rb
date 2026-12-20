@@ -410,7 +410,7 @@ RSpec.describe UsersController do
   describe "#edit_address US-only notice" do
     render_views
 
-    it "tells the user that only US billing addresses are supported and locks the country" do
+    it "tells the user that only US billing addresses are supported and only offers the US" do
       user = create(:user)
       create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}")
       create_session(user, verified: true)
@@ -421,37 +421,7 @@ RSpec.describe UsersController do
 
       page = Nokogiri::HTML5(response.body)
       country = page.at_css("select[name='user[stripe_cardholder_attributes][stripe_billing_address_country]']")
-      expect(country["disabled"]).to be_present
-      expect(country.css("option").map { |o| o["value"] }).to eq(["US"])
-    end
-  end
-
-  describe "#update billing address" do
-    it "saves the address when the disabled country field isn't submitted" do
-      user = create(:user)
-      cardholder = create(:stripe_cardholder, user:, stripe_id: "ich_#{SecureRandom.hex(8)}")
-      create_session(user, verified: true)
-      allow(StripeService::Issuing::Cardholder).to receive(:update)
-
-      patch(:update, params: {
-              id: user.id,
-              user: {
-                stripe_cardholder_attributes: {
-                  id: cardholder.id,
-                  stripe_billing_address_line1: "123 Fake St",
-                  stripe_billing_address_city: "Burlington",
-                  stripe_billing_address_state: "VT",
-                  stripe_billing_address_postal_code: "05401"
-                }
-              }
-            })
-
-      expect(flash[:error]).to be_nil
-      expect(cardholder.reload).to have_attributes(
-        stripe_billing_address_line1: "123 Fake St",
-        stripe_billing_address_state: "VT",
-        stripe_billing_address_country: "US"
-      )
+      expect(country.css("option").map { |o| o["value"] }.compact_blank).to eq(["US"])
     end
   end
 

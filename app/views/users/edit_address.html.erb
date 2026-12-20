@@ -51,8 +51,7 @@
 
             <div class="field flex-auto">
               <%= form.label :stripe_billing_address_country, "Country" %>
-              <%# US-only, so this is always disabled. The country isn't submitted; the saved value (always "US") is kept. %>
-              <%= form.country_select :stripe_billing_address_country, { only: ["US"] }, { disabled: true, aria: { describedby: "billing_address_country_hint" } } %>
+              <%= form.country_select :stripe_billing_address_country, { only: ["US"] }, { required: true, disabled:, aria: { describedby: "billing_address_country_hint" } } %>
               <p id="billing_address_country_hint" class="h5 muted mt1 mb0">Only US addresses are supported.</p>
             </div>
           </div>
