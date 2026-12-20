@@ -102,10 +102,11 @@ class LegalEntity < ApplicationRecord
 
   # Imported managed entities the import couldn't link with certainty, for an
   # admin to link. See Maintenance::ImportPaymentRecipientPayeesTask. Leaves
-  # out those whose recipient's legal entities are all banned, since there's
-  # nothing an admin can link them to.
+  # out those that are banned themselves, which can't be linked, and those
+  # whose recipient's legal entities are all banned, since there's nothing an
+  # admin can link them to.
   scope :needs_tax_link, -> {
-    managed.not_archived.where(tax_legal_entity_id: nil)
+    managed.not_archived.where(tax_legal_entity_id: nil).not_tin_banned
            .where(id: Payee.where.not(imported_at: nil).select(:legal_entity_id))
            .where.not(id: with_banned_recipient_payees.select(:legal_entity_id))
   }

@@ -112,6 +112,12 @@ RSpec.describe "Admin::LegalEntities", type: :request do
         expect(LegalEntity.needs_tax_link).to contain_exactly(imported)
       end
 
+      it "leaves out a managed entity that's banned itself, since it can't be linked" do
+        imported.update!(banned_reason: "fraud")
+
+        expect(LegalEntity.needs_tax_link).to be_empty
+      end
+
       it "lists imported managed entities that aren't linked, with the recipient's entities to choose from" do
         get admin_legal_entities_path(needs_tax_link: "1")
 
