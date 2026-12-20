@@ -78,7 +78,7 @@ class Ledger < ApplicationRecord
   # Repayments pay an expense back, so they come off expenses rather than
   # counting as revenue, the same way Event::StatementOfActivity does it.
   def revenue_cents(start_date: nil, end_date: nil)
-             query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
+    query_items(start_date:, end_date:, amount: { "$gt": 0 }).sum(:amount_cents) - repayments_received_cents(start_date:, end_date:)
   end
   monetize :revenue_cents, disable_validation: true
 
