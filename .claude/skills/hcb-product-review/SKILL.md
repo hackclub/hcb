@@ -1,7 +1,7 @@
 ---
 name: hcb-product-review
 metadata:
-  version: "2.3.0"
+  version: "2.4.0"
 description: >-
   Review an HCB PR for product fit, copy, interaction design, visual consistency,
   and the experience of each person it affects. Use for product, copy, or UX
@@ -30,6 +30,31 @@ apply labels, or change the branch.
   unless the user gives another base. Read surrounding code at the reviewed
   revision, using `git show` if the checkout differs. State any gap in coverage.
   Return the review locally unless explicitly asked to post it.
+
+## Use the review pipeline
+
+For an automated review, separate finding risks from deciding what to publish.
+The preferred pipeline has three passes.
+
+1. **Discovery** reads the complete diff and reachable source and records an
+   exhaustive candidate ledger. Include clean surfaces that still need
+   verification. Each candidate names a person, entry point, exact state,
+   observable consequence, changed path, and evidence that could disprove it.
+2. **Adversarial critique** treats that ledger as untrusted evidence. Re-check
+   every candidate and search for omissions across four lenses: the person's
+   goal and promised outcome, every changed string and control, every relevant
+   success/failure/pending/rejected/empty/legacy/partial-role state, and
+   deterministic visual evidence against a real sibling. For navigation or
+   visibility changes, compare every sibling item and every lifecycle state,
+   including pending approval versus explicitly unapproved records.
+3. **Publication** verifies the ledgers against the source, removes speculation
+   and duplicates, then writes the final review. A confirmed material issue
+   must appear in Fix before merge, Should fix, Copy, or Questions. It must not
+   be left only in What I checked. Keep the ledgers private and do not expose
+   hidden reasoning.
+
+If a pass is unavailable, the next pass performs its checks itself. A missing
+ledger never justifies skipping the changed-line or whole-flow review.
 
 ## Inspect the changes first
 

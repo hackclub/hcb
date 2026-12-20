@@ -32,6 +32,8 @@ checks = [
     (r"placeholder", "A placeholder changed. Compare every sibling input and check whether the example helps someone discover the expected value."),
     (r"(?:amount|price|fee|cost|balance|currency|usd|eur|gbp|money)", "Money-related text or controls changed. Verify units, currency, fee payer, formatting, and pending versus final state."),
     (r"(?:pending|approved|rejected|failed|success|sent|complete)", "A status or outcome changed. Follow the actual state transition and make sure the copy matches the state after the action."),
+    (r"(?:unless|if|elsif).{0,100}(?:approved|unapproved|pending|visible|signed_in|policy)|(?:approved|unapproved|pending).{0,100}(?:unless|if|elsif)", "A visibility or audience guard changed. Compare every sibling navigation item and lifecycle state, especially pending approval versus explicitly unapproved records."),
+    (r"(?:link_to|button_to).{0,180}disabled\s*:\s*true|disabled\s*:\s*true.{0,180}(?:link_to|button_to)", "A disabled control changed. Verify the rendered element has real keyboard and assistive-technology semantics, not just pointer styling, and explain why it is unavailable."),
 ]
 for pattern, message in checks:
     if re.search(pattern, diff, re.I):
