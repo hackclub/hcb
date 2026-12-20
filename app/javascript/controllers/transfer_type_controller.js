@@ -148,10 +148,10 @@ export default class extends Controller {
   }
 
   // While typing: kept between nothing and everything left to repay.
+  // An amount over what's left is kept, with an error saying why (see
+  // repaidAmountError), so it's fixed rather than quietly changed.
   setRepaidAmount({ target }) {
     if (this.cents(target.value) < 0) target.value = ''
-    else if (target.max && this.cents(target.value) > this.cents(target.max))
-      target.value = target.max
     this.updateRepaidAmount(target)
   }
 
@@ -211,13 +211,34 @@ export default class extends Controller {
     nowBar.style.left = repaid > 0 ? `calc(${share(repaid)}% + 2px)` : '0px'
     nowBar.style.width = width(now, repaid > 0 ? 2 : 0)
 
+    const input = row.querySelector('[data-amount]')
+    const error = bar.querySelector('[data-amount-error]')
+    const message =
+      this.cents(transaction.amount) > left
+        ? this.repaidAmountError(total, repaid, left)
+        : ''
+    input.setCustomValidity(message)
+    error.textContent = message
+    error.hidden = !message
+    error.id ||= `repaid_amount_error_${transaction.id}`
+    input.setAttribute('aria-invalid', Boolean(message))
+    if (message) input.setAttribute('aria-describedby', error.id)
+    else input.removeAttribute('aria-describedby')
+
     const said = [`Amount to repay on ${transaction.memo}`]
     said.push(`up to ${format(left)}`)
     if (repaid > 0)
       said.push(`${format(repaid)} of ${format(total)} already repaid`)
-    row
-      .querySelector('[data-amount]')
-      .setAttribute('aria-label', said.join(', '))
+    input.setAttribute('aria-label', said.join(', '))
+  }
+
+  // "You can repay up to $315.13, since $84.87 of this $400.00 expense was
+  // already repaid."
+  repaidAmountError(total, repaid, left) {
+    const format = cents => USDollar.format(cents / 100)
+    if (repaid <= 0)
+      return `You can repay up to ${format(left)}, the full expense.`
+    return `You can repay up to ${format(left)}, since ${format(repaid)} of this ${format(total)} expense was already repaid.`
   }
 
   // How wide a field showing `value` is: a digit is 1ch (tabular figures) and

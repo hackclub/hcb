@@ -157,7 +157,7 @@
           <td class="nowrap w-0 !pr-2">
             <%# The row is dimmed when pending; the amount being sent stays full strength. %>
             <div class="inline-flex items-center gap-2">
-            <label class="input inline-flex items-center gap-0.5 !w-auto !max-w-none !min-h-0 h-9 py-0 px-2 m-0 !bg-white/60 dark:!bg-white/5 !border !border-solid !border-red/20 !shadow-none focus-within:!border-red/50 tabular-nums !text-black dark:!text-white">
+            <label class="input inline-flex items-center gap-0.5 !w-auto !max-w-none !min-h-0 h-9 py-0 px-2 m-0 !bg-white/60 dark:!bg-white/5 !border !border-solid !border-red/20 !shadow-none focus-within:!border-red/50 has-[[aria-invalid=true]]:!border-red has-[[aria-invalid=true]]:!border-2 tabular-nums !text-black dark:!text-white">
               <span class="font-bold">$</span>
               <input type="number" step="0.01" min="0.01" required
                      class="!border-0 !shadow-none !p-0 !min-h-0 !max-w-none !min-w-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none text-left !font-bold tabular-nums bg-transparent !text-black dark:!text-white"
@@ -182,7 +182,7 @@
           legend.
           The field's label says the same for screen readers.
         %>
-        <tr class="transaction transaction--negative [&>td]:!pt-0" aria-hidden="true">
+        <tr class="transaction transaction--negative [&>td]:!pt-0">
           <td></td>
           <td colspan="3">
             <%#
@@ -190,15 +190,17 @@
               start, then what this transfer repays right after. Only the
               repaying part moves as the field changes, so nothing else jumps.
             %>
-            <div class="relative w-full h-2 mt-2 rounded-full overflow-hidden bg-white dark:bg-white/15">
+            <div class="relative w-full h-2 mt-2 rounded-full overflow-hidden bg-white dark:bg-white/15" aria-hidden="true">
               <span class="absolute inset-y-0 left-0 bg-red/30 dark:bg-red/40" data-bar="repaid"></span>
               <span class="absolute inset-y-0 bg-red transition-[width] duration-200 ease-out motion-reduce:transition-none" data-bar="now"></span>
             </div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-xs muted tabular-nums">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1.5 text-xs muted tabular-nums" aria-hidden="true">
               <span class="inline-flex items-center gap-1.5" data-legend="repaid"><span class="w-2 h-2 rounded-full bg-red/30 dark:bg-red/40"></span><span><span data-amount-label></span> already repaid</span></span>
               <span class="inline-flex items-center gap-1.5" data-legend="now"><span class="w-2 h-2 rounded-full bg-red"></span><span><span class="font-medium text-black dark:text-white" data-amount-label></span> repaying</span></span>
               <span class="inline-flex items-center gap-1.5" data-legend="left"><span class="w-2 h-2 rounded-full bg-white dark:bg-white/15 ring-1 ring-inset ring-red/30"></span><span><span data-amount-label></span> left after</span></span>
             </div>
+            <%# More than what's left was entered: what the expense was, and what's already repaid it. %>
+            <p class="m-0 mt-1.5 text-sm text-red whitespace-normal break-words max-w-prose" aria-live="polite" data-amount-error hidden></p>
           </td>
         </tr>
       </template>
