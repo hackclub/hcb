@@ -153,18 +153,90 @@ RSpec.describe OrganizerPositionInvite, type: :model do
   describe "#cancel" do
     it "can be canceled" do
       invite = create(:organizer_position_invite)
-      expect(invite.cancel).to eq(true)
+      expect(invite.cancel(cancelled_by: invite.sender)).to eq(true)
       expect(invite).to be_cancelled
     end
 
     it "can't be canceled when already accepted" do
       invite = create(:organizer_position_invite, :accepted)
-      expect(invite.cancel).to eq(false)
+      expect(invite.cancel(cancelled_by: invite.sender)).to eq(false)
     end
 
     it "can't be canceled when already rejected" do
       invite = create(:organizer_position_invite, :rejected)
-      expect(invite.cancel).to eq(false)
+      expect(invite.cancel(cancelled_by: invite.sender)).to eq(false)
+    end
+  end
+
+  describe "activity" do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    def activities(invite, key)
+      PublicActivity::Activity.where(trackable: invite, key: "organizer_position_invite.#{key}")
+    end
+
+    it "logs accepting, owned by the invitee" do
+      invite = create(:organizer_position_invite)
+      invite.accept
+
+      expect(activities(invite, :accepted).sole).to have_attributes(owner: invite.user, recipient: invite.user, event_id: invite.event_id)
+    end
+
+    it "doesn't log accepting a self-invite" do
+      invite = create(:organizer_position_invite, :sent_to_self)
+
+      expect(invite).to be_accepted
+      expect(activities(invite, :accepted)).to be_empty
+    end
+
+    it "doesn't log a failed accept" do
+      invite = create(:organizer_position_invite, :canceled)
+      invite.accept
+
+      expect(activities(invite, :accepted)).to be_empty
+    end
+
+    it "logs accepting when the contract is signed" do
+      allow(User).to receive(:system_user).and_return(create(:user, email: User::SYSTEM_USER_EMAIL))
+      invite = create(:organizer_position_invite, is_signee: true)
+      contract = Contract::FiscalSponsorship.create!(contractable: invite, external_service: :manual)
+      contract.parties.create!(user: invite.user, role: :signee)
+      contract.mark_sent!
+      contract.parties.each(&:mark_signed!)
+
+      expect(invite.reload).to be_accepted
+      expect(activities(invite, :accepted).sole).to have_attributes(owner: invite.user, recipient: invite.user)
+    end
+
+    it "logs rejecting, owned by the invitee" do
+      invite = create(:organizer_position_invite)
+      invite.reject
+
+      expect(activities(invite, :rejected).sole).to have_attributes(owner: invite.user, recipient: invite.user, event_id: invite.event_id)
+    end
+
+    it "doesn't log a failed reject" do
+      invite = create(:organizer_position_invite, :canceled)
+      invite.reject
+
+      expect(activities(invite, :rejected)).to be_empty
+    end
+
+    it "logs cancelling, owned by whoever cancelled it" do
+      invite = create(:organizer_position_invite)
+      manager = create(:user)
+      invite.cancel(cancelled_by: manager)
+
+      expect(activities(invite, :cancelled).sole).to have_attributes(owner: manager, recipient: invite.user, event_id: invite.event_id)
+    end
+
+    it "doesn't log a failed cancel" do
+      invite = create(:organizer_position_invite, :rejected)
+      invite.cancel(cancelled_by: invite.sender)
+
+      expect(activities(invite, :cancelled)).to be_empty
     end
   end
 
