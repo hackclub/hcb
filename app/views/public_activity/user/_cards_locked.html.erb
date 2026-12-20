@@ -2,7 +2,7 @@
 
 <% current_user ||= p[:current_user] %>
 <% possessive = activity_recipient_possessive(activity, viewer: current_user) %>
-<% count = activity.parameters["overdue_count"].to_i %>
+<% count = activity.parameters[:overdue_count].to_i %>
 <%# The inbox is the viewer's own, so only link it for the cardholder. %>
 <% url = my_inbox_path if current_user.present? && current_user == activity.recipient %>
 

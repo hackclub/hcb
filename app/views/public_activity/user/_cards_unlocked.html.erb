@@ -2,9 +2,9 @@
 
 <% current_user ||= p[:current_user] %>
 <% possessive = activity_recipient_possessive(activity, viewer: current_user) %>
-<% suppressed_until = activity.parameters["suppressed_until"].presence&.then { |t| Time.zone.parse(t) } %>
+<% suppressed_until = activity.parameters[:suppressed_until].presence&.then { |t| Time.zone.parse(t) } %>
 
-<% if activity.parameters["reason"] == "suppressed" %>
+<% if activity.parameters[:reason] == "suppressed" %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
     unlocked <%= possessive %> cards
     <% if suppressed_until %>
@@ -14,7 +14,7 @@
 <% else %>
   <%= render layout: "/public_activity/common", locals: { activity:, current_user:, hide_owner: true, icon: "private-unlocked", color: "info" } do %>
     <%= possessive.upcase_first %> cards were unlocked
-    <% if activity.parameters["reason"] == "receipts" %>
+    <% if activity.parameters[:reason] == "receipts" %>
       because <%= possessive %> receipts are in
     <% end %>
   <% end %>
