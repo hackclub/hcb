@@ -1,0 +1,9 @@
+<%# locals: (activity:, p:, current_user: nil, **) %>
+
+<% current_user ||= p[:current_user] %>
+
+<%= render layout: "/public_activity/common", locals: { activity:, current_user: } do %>
+  changed <span class="muted"><%= activity.recipient&.name %></span>'s role
+  from <%= activity.parameters[:from] %> to <%= activity.parameters[:to] %>
+  in <%= (activity.trackable&.event || activity.event)&.name %>
+<% end %>
