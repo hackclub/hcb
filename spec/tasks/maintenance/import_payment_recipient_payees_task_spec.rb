@@ -227,6 +227,20 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     expect(legal_entity.payout_methods.sole.details.address_line1).to eq("2 Cashed St")
   end
 
+  it "doesn't count a returned or undelivered check as money that went out, even the newest" do
+    recipient = check_recipient
+    check_to(recipient, address_line1: "1 Returned St", column_status: "second_return", created_at: 3.days.from_now)
+    check_to(recipient, address_line1: "2 Bounced St", column_status: "user_initiated_returned", created_at: 2.days.from_now)
+    check_to(recipient, address_line1: "3 Unknown St", column_status: "issued", column_delivery_status: "returned_to_sender", created_at: 1.day.from_now)
+    check_to(recipient, address_line1: "4 Cashed St", column_status: "settled")
+    check_to(recipient, address_line1: "5 Increase St", increase_status: "deposited", created_at: 1.day.ago)
+
+    run_task
+
+    expect(legal_entity.payout_methods.map { |method| method.details.address_line1 }).to contain_exactly("4 Cashed St", "5 Increase St")
+    expect(legal_entity.default_payout_method.details.address_line1).to eq("4 Cashed St")
+  end
+
   it "copies a paid wire's details across as a wire payout method, without that one payment's purpose" do
     stub_column_institution(country_code: "GB")
     paid_wire(recipient_information: { "purpose_code" => "SRV", "remittance_info" => "Invoice 12", "phone" => "1234567890" })

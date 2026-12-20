@@ -21,6 +21,16 @@ module Maintenance
       Wire          => %w[approved deposited],
     }.freeze
 
+    # A check in any of these Column states came back, or is coming back,
+    # uncashed. IncreaseCheck.canceled doesn't cover them: they stay in transit.
+    RETURNED_CHECK_STATUSES = %w[
+      pending_first_return first_return pending_reclear pending_second_return second_return
+      user_initiated_return_submitted user_initiated_returned
+    ].freeze
+
+    # A mailed check that never reached the address.
+    UNDELIVERED_CHECK_STATUSES = %w[returned_to_sender failed].freeze
+
     # payment_model => its column on Reimbursement::PayoutHolding
     REIMBURSEMENT_PAYOUT_COLUMNS = {
       AchTransfer   => :ach_transfer_id,
@@ -103,10 +113,18 @@ module Maintenance
     def sent_transfers(recipients)
       ids_by_model(recipients).flat_map do |model, recipient_ids|
         sent = model.where(payment_recipient_id: recipient_ids, aasm_state: SENT_STATES[model])
-        # A stopped or returned check stays approved.
-        sent = sent.where.not(id: IncreaseCheck.canceled) if model == IncreaseCheck
+        sent = sent.where.not(id: unsent_checks) if model == IncreaseCheck
         sent.to_a
       end.group_by(&:payment_recipient_id)
+    end
+
+    # A stopped, returned or undelivered check stays approved. Subqueries, so a
+    # NULL status (every Increase check has no Column status) doesn't exclude it.
+    def unsent_checks
+      IncreaseCheck.canceled
+                   .or(IncreaseCheck.where(column_status: RETURNED_CHECK_STATUSES))
+                   .or(IncreaseCheck.where(column_delivery_status: UNDELIVERED_CHECK_STATUSES))
+                   .select(:id)
     end
 
     def ids_by_model(recipients)
