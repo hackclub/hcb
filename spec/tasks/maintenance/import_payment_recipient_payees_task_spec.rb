@@ -115,6 +115,7 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
 
     allow(Rails.logger).to receive(:warn).and_call_original
     expect(Rails.logger).to receive(:warn).with(/AchTransfer #{bobs.id} .* left behind: sent to bob@hackclub.com, not carol@hackclub.com/)
+    expect(Rails.error).not_to receive(:report)
 
     run_task
 
@@ -182,6 +183,10 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
 
     allow(Rails.logger).to receive(:warn).and_call_original
     expect(Rails.logger).to receive(:warn).with(/AchTransfer #{transfer.id} \(PaymentRecipient #{recipient.id}\) left behind/)
+    expect(Rails.error).to receive(:report).with(
+      an_instance_of(described_class::PayoutMethodLeftBehind),
+      hash_including(handled: true, context: hash_including(transfer_type: "AchTransfer", transfer_id: transfer.id))
+    )
 
     expect { run_task }.not_to(change { [LegalEntity.count, PaperTrail::Version.where(item_type: "LegalEntity").count] })
 
@@ -350,6 +355,8 @@ RSpec.describe Maintenance::ImportPaymentRecipientPayeesTask, type: :model do
     allow_any_instance_of(LegalEntity::PayoutMethodService::Update).to receive(:run) do
       ActiveRecord::Base.connection.execute("SELECT 1/0")
     end
+
+    expect(Rails.error).to receive(:report).with(an_instance_of(ActiveRecord::StatementInvalid), hash_including(handled: true))
 
     expect { run_task }.not_to change(LegalEntity, :count)
 

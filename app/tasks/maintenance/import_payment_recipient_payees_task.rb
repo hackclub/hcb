@@ -28,6 +28,11 @@ module Maintenance
       Wire          => :wire_id,
     }.freeze
 
+    # A payee is skipped on every later run, so a payout method left behind
+    # isn't retried. Reported so a temporary failure (a Column outage shows up
+    # as a validation error, via HasWireRecipient#bank_country) gets noticed.
+    class PayoutMethodLeftBehind < StandardError; end
+
     # Saved on the original wire for that one payment; create_transfer sets its own.
     PER_WIRE_INFORMATION = %w[purpose_code remittance_info].freeze
 
@@ -187,7 +192,7 @@ module Maintenance
                .uniq { |_transfer, (details_class, attributes)| [details_class, attributes.except(:recipient_name)] }
     end
 
-    # Details that no longer pass validation are logged and left behind.
+    # Details that don't make a payout method are logged, reported and left behind.
     def create_payout_method(legal_entity, details_class, attributes, transfer, default:)
       service = LegalEntity::PayoutMethodService::Update.new(
         legal_entity:,
@@ -199,9 +204,20 @@ module Maintenance
       # A savepoint, so a database error here can't abort the rest of the import.
       return true if ActiveRecord::Base.transaction(requires_new: true) { service.run }
 
-      skipped(transfer, service.error_messages.to_sentence)
+      payout_method_left_behind(transfer, PayoutMethodLeftBehind.new(service.error_messages.to_sentence))
     rescue => e
-      skipped(transfer, e.message)
+      payout_method_left_behind(transfer, e)
+    end
+
+    def payout_method_left_behind(transfer, error)
+      Rails.error.report(error, handled: true, severity: :warning, context: {
+                           transfer_type: transfer.class.name,
+                           transfer_id: transfer.id,
+                           payment_recipient_id: transfer.payment_recipient_id,
+                           event_id: transfer.event_id,
+                         })
+
+      skipped(transfer, error.message)
     end
 
     def skipped(transfer, reason)
