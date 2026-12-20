@@ -503,6 +503,7 @@ class AdminController < Admin::BaseController
 
     relation = relation.where(amount_cents: @amount.to_i).or(relation.where(amount_cents: -@amount.to_i)) if @amount
     relation = relation.where.not(amount_cents: 0) if @nonzero
+    return if redirect_to_sole_quick_result(relation) { |ledger_item| ledger_item_path(ledger_item) }
 
     @count = relation.count
 
