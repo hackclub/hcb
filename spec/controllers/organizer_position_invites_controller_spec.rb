@@ -103,4 +103,49 @@ RSpec.describe OrganizerPositionInvitesController do
       expect(contract.party(:signee)&.external_id).to eq("STUBBED")
     end
   end
+
+  describe "activity" do
+    around do |example|
+      PublicActivity.with_tracking { example.run }
+    end
+
+    let(:manager) { create(:user) }
+    let(:event) { create(:event, organizers: [manager]) }
+    let(:invite) { create(:organizer_position_invite, event:, sender: manager) }
+
+    before do
+      manager.organizer_positions.find_by!(event:).update!(role: :manager)
+    end
+
+    def activity_for(key)
+      PublicActivity::Activity.where(trackable: invite, key: "organizer_position_invite.#{key}").sole
+    end
+
+    it "logs accepting, owned by the invitee" do
+      create_session(invite.user, verified: true)
+
+      post(:accept, params: { organizer_position_invite_id: invite.slug })
+
+      expect(invite.reload).to be_accepted
+      expect(activity_for(:accepted)).to have_attributes(owner: invite.user, recipient: invite.user, event_id: event.id)
+    end
+
+    it "logs declining, owned by the invitee" do
+      create_session(invite.user, verified: true)
+
+      post(:reject, params: { organizer_position_invite_id: invite.slug })
+
+      expect(invite.reload).to be_rejected
+      expect(activity_for(:rejected)).to have_attributes(owner: invite.user, recipient: invite.user, event_id: event.id)
+    end
+
+    it "logs cancelling, owned by the manager" do
+      create_session(manager, verified: true)
+
+      post(:cancel, params: { organizer_position_invite_id: invite.slug })
+
+      expect(invite.reload).to be_cancelled
+      expect(activity_for(:cancelled)).to have_attributes(owner: manager, recipient: invite.user, event_id: event.id)
+    end
+  end
 end
