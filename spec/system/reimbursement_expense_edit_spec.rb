@@ -21,9 +21,15 @@ RSpec.describe "Editing a reimbursement expense", type: :system do
   end
 
   def live_refresh
-    execute_script("window.notReloaded = true; Turbo.session.refresh(location.href)")
-    expect(page).to have_css("[data-expense-form-target~=field]")
-    sleep 1 # let the morph finish
+    execute_script(<<~JS)
+      window.notReloaded = true
+      window.morphed = false
+      document.addEventListener("turbo:morph", () => window.morphed = true, { once: true })
+      Turbo.session.refresh(location.href)
+    JS
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "page wasn't morphed" unless evaluate_script("window.morphed")
+    end
     expect(evaluate_script("window.notReloaded")).to be(true)
   end
 
@@ -37,6 +43,17 @@ RSpec.describe "Editing a reimbursement expense", type: :system do
 
     find_field("reimbursement_expense_memo_#{expense.id}").double_click
     expect(editable_fields).to include("reimbursement_expense[memo]", "reimbursement_expense[description]")
+  end
+
+  it "keeps an expense that's open for editing open after a live refresh" do
+    visit reimbursement_report_path(report)
+    find_field("reimbursement_expense_memo_#{expense.id}").double_click
+    fill_in "reimbursement_expense_memo_#{expense.id}", with: "Pizza and soda"
+
+    live_refresh
+    expect(editable_fields).to include("reimbursement_expense[memo]", "reimbursement_expense[description]")
+    expect(page).to have_field("reimbursement_expense_memo_#{expense.id}", with: "Pizza and soda")
+    expect(page).to have_text("Unsaved changes")
   end
 
   it "keeps a locked report's fields read-only after a live refresh" do

@@ -30,6 +30,16 @@ export default class extends Controller {
     this.morphed = () => this.#fields()
     document.addEventListener('turbo:morph', this.morphed)
 
+    // The server renders the expense closed, so leave one that's open for
+    // editing alone, along with whatever's been typed into it
+    this.beforeMorph = e => {
+      if (e.target == this.element && this.enabledValue) e.preventDefault()
+    }
+    this.element.addEventListener(
+      'turbo:before-morph-element',
+      this.beforeMorph
+    )
+
     // we don't render the button if the report is reimbursed
     if (this.hasButtonTarget) {
       this.buttonTarget.addEventListener('click', e => {
@@ -54,6 +64,10 @@ export default class extends Controller {
   disconnect() {
     removeLayer(this)
     document.removeEventListener('turbo:morph', this.morphed)
+    this.element.removeEventListener(
+      'turbo:before-morph-element',
+      this.beforeMorph
+    )
   }
 
   // Escape cancels the edit, once nothing opened over it is left
