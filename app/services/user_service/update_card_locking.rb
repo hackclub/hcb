@@ -2,10 +2,14 @@
 
 module UserService
   class UpdateCardLocking
-    def initialize(user:, unlock_only: false, notify_progress: false)
+    # actor: the admin who triggered this run by suppressing or clearing a
+    # suppression, credited on the activity it logs. Nil for the sweep, an
+    # authorization or a receipt upload, which are logged as HCB.
+    def initialize(user:, unlock_only: false, notify_progress: false, actor: nil)
       @user = user
       @unlock_only = unlock_only
       @notify_progress = notify_progress
+      @actor = actor
     end
 
     def run
@@ -69,11 +73,42 @@ module UserService
       end
       return unless transitioned
 
-      # Enqueue notifications outside the row lock, gated on the transition.
+      # Log and notify outside the row lock, gated on the transition: the sweep
+      # and every approved charge run this, so anything ungated would repeat.
+      record_lock_activity(locked: should_lock, now:)
       should_lock ? notify_locked(now:) : notify_unlocked(now:)
     end
 
     private
+
+    # The lock is per cardholder and spans every org they're in, so the row has
+    # no event_id: it shows in their own feed (and to auditors) rather than to
+    # every teammate, and sends no org Discord notification. Swallows errors so a
+    # logging failure can never undo or hold up the lock, or its notifications.
+    def record_lock_activity(locked:, now:)
+      return unless @user.public_activity_enabled?
+
+      Rails.error.handle do
+        if locked
+          overdue_count = @user.card_locking_overdue_charges(now:).count("ledger_items.id")
+          @user.create_activity(key: "user.cards_locked", owner: User.system_user, recipient: @user, parameters: { overdue_count: })
+        else
+          reason = unlock_reason(now:)
+          suppressed_until = @user.card_locking_suppressed_until&.iso8601 if reason == "suppressed"
+          # A receipt-triggered unlock isn't credited: the job doesn't know who
+          # uploaded it, and it may have been a teammate.
+          owner = (@actor if reason == "suppressed") || User.system_user
+          @user.create_activity(key: "user.cards_unlocked", owner:, recipient: @user, parameters: { reason:, suppressed_until: })
+        end
+      end
+    end
+
+    def unlock_reason(now:)
+      return "disabled" unless CardLocking.enabled?
+      return "suppressed" if @user.card_locking_suppressed?(now:)
+
+      "receipts"
+    end
 
     def notify_locked(now:)
       CardLockingMailer.cards_locked(user: @user).deliver_later
