@@ -34,13 +34,15 @@ apply labels, or change the branch.
 ## Use the review pipeline
 
 For an automated review, separate finding risks from deciding what to publish.
-The preferred pipeline has three passes.
+The validated default has two passes, with an optional adversarial pass for a
+manual deep preview.
 
 1. **Discovery** reads the complete diff and reachable source and records an
    exhaustive candidate ledger. Include clean surfaces that still need
    verification. Each candidate names a person, entry point, exact state,
    observable consequence, changed path, and evidence that could disprove it.
-2. **Adversarial critique** treats that ledger as untrusted evidence. Re-check
+2. **Optional adversarial critique** treats that ledger as untrusted evidence.
+   Use it for a manual deep preview when its extra latency is useful. Re-check
    every candidate and search for omissions across four lenses: the person's
    goal and promised outcome, every changed string and control, every relevant
    success/failure/pending/rejected/empty/legacy/partial-role state, and
