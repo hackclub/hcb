@@ -393,8 +393,18 @@ Doorkeeper.configure do
   #   puts "AFTER HOOK FIRED! #{request}, #{response}"
   # end
 
+  # Each token remembers the grant it came from, refreshed tokens included, so
+  # Security → Sessions can show where the user was when they approved the app
+  # (see AccessGrant#user_session) rather than where the app's servers are.
   after_successful_strategy_response do |request, response|
-    response.token&.update_column(:ip_address, Current.request_ip)
+    next if response.token.nil?
+
+    access_grant_id = case request
+                      when Doorkeeper::OAuth::AuthorizationCodeRequest then request.grant&.id
+                      when Doorkeeper::OAuth::RefreshTokenRequest then request.refresh_token&.access_grant_id
+                      end
+
+    response.token.update_columns(ip_address: Current.request_ip, access_grant_id:)
 
     # This hook runs for every grant on the token endpoint. Only log a new
     # authorization. A `refresh_token` grant happens every two hours and
@@ -404,7 +414,7 @@ Doorkeeper.configure do
     # rather than raised; otherwise the app would get a 500 instead of it.
     case request
     when Doorkeeper::OAuth::AuthorizationCodeRequest, Doorkeeper::DeviceAuthorizationGrant::OAuth::DeviceCodeRequest
-      Rails.error.handle { response.token&.create_authorized_activity }
+      Rails.error.handle { response.token.create_authorized_activity }
     end
   end
 
@@ -459,6 +469,17 @@ Doorkeeper.configure do
         raise Doorkeeper::Errors::InvalidGrant, Doorkeeper::OAuth::ErrorResponse.new(name: :invalid_grant)
       end
     end
+  end
+
+  # Remember the browser session that approved the app, for its card on
+  # Security → Sessions.
+  after_successful_authorization do |controller, context|
+    next unless controller.is_a?(Doorkeeper::AuthorizationsController)
+
+    grant = context.auth.try(:auth).try(:token)
+    next unless grant.is_a?(Doorkeeper::AccessGrant)
+
+    grant.update_column(:user_session_id, controller.send(:current_session)&.id)
   end
 
   # Under some circumstances you might want to have applications auto-approved,
@@ -576,3 +597,7 @@ Doorkeeper::OAuth::PreAuthorization.prepend(Module.new do
     McpService::OauthApplication.resource_allowed?(@resource)
   end
 end)
+
+Rails.application.config.to_prepare do
+  Doorkeeper::AccessGrant.belongs_to :user_session, class_name: "User::Session", optional: true
+end

@@ -197,8 +197,8 @@
       <% @all_sessions.each do |session| %>
         <% if session.is_a? User::Session %>
           <%= render "users/user_session", session:, last_reauthenticated_at: @last_reauthenticated_at[session.id] %>
-        <% elsif session.respond_to? :authorization_count %>
-          <%= render "users/oauth_authorization", authorization: session, disabled: %>
+        <% elsif session.is_a? User::ConnectedApp %>
+          <%= render "users/oauth_authorization", app: session, disabled: %>
         <% end %>
       <% end %>
     </div>
@@ -212,8 +212,8 @@
         <% @expired_sessions.each do |session| %>
           <% if session.is_a? User::Session %>
             <%= render "users/user_session", session:, last_reauthenticated_at: @last_reauthenticated_at[session.id] %>
-          <% elsif session.respond_to? :authorization_count %>
-            <%= render "users/oauth_authorization", authorization: session, disabled: %>
+          <% elsif session.is_a? User::ConnectedApp %>
+            <%= render "users/oauth_authorization", app: session, disabled: %>
           <% end %>
         <% end %>
       </div>

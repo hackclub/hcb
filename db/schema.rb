@@ -12,7 +12,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -221,6 +221,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   end
 
   create_table "api_tokens", force: :cascade do |t|
+    t.bigint "access_grant_id"
     t.bigint "application_id"
     t.datetime "created_at", null: false
     t.integer "expires_in"
@@ -234,6 +235,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.text "token_ciphertext"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["access_grant_id"], name: "index_api_tokens_on_access_grant_id"
     t.index ["application_id"], name: "index_api_tokens_on_application_id"
     t.index ["ip_address"], name: "index_api_tokens_on_ip_address"
     t.index ["last_used_at"], name: "index_api_tokens_on_last_used_at"
@@ -1936,9 +1938,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
     t.datetime "revoked_at"
     t.string "scopes", default: "", null: false
     t.string "token", null: false
+    t.bigint "user_session_id"
     t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
     t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
     t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
+    t.index ["user_session_id"], name: "index_oauth_access_grants_on_user_session_id"
   end
 
   create_table "oauth_applications", force: :cascade do |t|
@@ -3220,6 +3224,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   add_foreign_key "announcement_blocks", "announcements"
   add_foreign_key "announcements", "events"
   add_foreign_key "announcements", "users", column: "author_id"
+  add_foreign_key "api_tokens", "oauth_access_grants", column: "access_grant_id", on_delete: :nullify
   add_foreign_key "api_tokens", "users"
   add_foreign_key "bank_fees", "events"
   add_foreign_key "canonical_event_mappings", "canonical_transactions"
@@ -3355,6 +3360,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_180000) do
   add_foreign_key "lost_receipt_statements", "receipts"
   add_foreign_key "lost_receipt_statements", "users", column: "submitter_id"
   add_foreign_key "mailbox_addresses", "users"
+  add_foreign_key "oauth_access_grants", "user_sessions", on_delete: :nullify
   add_foreign_key "oauth_device_grants", "oauth_applications", column: "application_id"
   add_foreign_key "organizer_position_deletion_requests", "organizer_positions"
   add_foreign_key "organizer_position_deletion_requests", "users", column: "closed_by_id"

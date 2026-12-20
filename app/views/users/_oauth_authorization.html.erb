@@ -1,30 +1,40 @@
+<%# A connected app's card on Security → Sessions (see User::ConnectedApp) %>
 <div class="card border b--info">
   <span class="flex items-center justify-between flex-wrap">
-    <span class="bold flex items-center">
-      <span><%= authorization.application.name %></span> <span class="badge bg-info ml1">App</span>
+    <span class="bold flex items-center gap-2 min-w-0">
+      <% if app.ai? %>
+        <span class="inline-flex flex-shrink-0 items-center justify-center rounded-md text-white" style="width: 28px; height: 28px; background: <%= app.client&.color || "#3c4858" %>;">
+          <%= inline_icon app.client&.icon || McpService::Client::GENERIC_ICON, size: 18 %>
+        </span>
+      <% end %>
+      <span class="break-words"><%= app.name %></span>
+      <span class="badge bg-info ml0"><%= app.ai? ? "AI app" : "App" %></span>
     </span>
-    <%= link_to revoke_oauth_application_users_path(authorization.application.id), data: { turbo_method: :delete }, class: "muted tooltipped tooltipped--w z5", 'aria-label': "Sign out of this app", disabled: do %>
+    <%= link_to revoke_oauth_application_users_path(app.application.id, client: app.client_key), data: { turbo_method: :delete }, class: "muted tooltipped tooltipped--w z5", 'aria-label': "Sign out of this app", disabled: do %>
       <%= inline_icon "door-leave", size: home_action_size %>
     <% end %>
   </span>
   <% admin_tool do %>
-    <p class="mt-2 mb-1 bold">Individual authorizations (<%= authorization.authorization_count %>):</p>
+    <p class="mt-2 mb-1 bold">Individual authorizations (<%= app.authorization_count %>):</p>
     <div class="overflow-x-auto">
       <table class="table table--small text-sm">
         <thead>
           <tr>
             <th>ID</th>
             <th>Authorized At</th>
+            <th>Approved From</th>
             <th>Scopes</th>
             <th class="text-right">Expires</th>
             <th>Action</th>
           </tr>
         </thead>
         <tbody>
-          <% authorization.tokens.each do |token| %>
+          <% app.tokens.each do |token| %>
+            <% approved_from = token.access_grant&.user_session %>
             <tr>
               <td><%= token.id %></td>
-              <td><%= local_time_ago token.created_at %></td>
+              <td><%= local_time_ago token.access_grant&.created_at || token.created_at %></td>
+              <td><%= approved_from ? "#{approved_from.ip} (session #{approved_from.id})" : "Not recorded" %></td>
               <td><%= token.scopes %></td>
               <td class="text-right">
                 <% if token.expires_in %>
@@ -51,23 +61,46 @@
       </table>
     </div>
   <% end %>
-  <% latest_token = authorization.tokens.max_by(&:created_at) %>
-  <% if latest_token.present? %>
-    <% if latest_token.latitude.present? && latest_token.longitude.present? %>
-      <img class="w-full rounded mt-3 aspect-square" src="https://maps.hackclub.com/api/shipping?latitude=<%= latest_token.latitude %>&longitude=<%= latest_token.longitude %>">
-    <% else %>
-      <div class="w-full rounded mt-3 aspect-square bg-smoke dark:bg-black opacity-50 flex items-center justify-center text-xl">
-        Location unavailable
-      </div>
-    <% end %>
-    <% if latest_token.ip_address.present? %>
-      <div class="flex items-center gap-x-1 min-w-0 mt-2">
-        <%= inline_icon "web", size: 20, class: "flex-shrink-0" %>
-        <code class="tooltipped tooltipped--n break-all" aria-label="<%= latest_token.ip_address %>"><%= latest_token.ip_address %></code>
-      </div>
-    <% end %>
-    <p class="regular italic muted text-sm m-0 mt-1">
-      <%= authorization.authorization_count == 1 ? "Authorized" : "Last authorized" %> <%= local_time_ago latest_token.created_at %>
-    </p>
+
+  <% if (coordinates = app.coordinates) %>
+    <img class="w-full rounded mt-3 aspect-square" src="https://maps.hackclub.com/api/shipping?latitude=<%= coordinates[0] %>&longitude=<%= coordinates[1] %>">
+  <% else %>
+    <div class="w-full rounded mt-3 aspect-square bg-smoke dark:bg-black opacity-50 flex flex-col items-center justify-center text-center p-4">
+      <span class="text-xl">No location available</span>
+      <% unless app.local? || app.approved_from %>
+        <span class="text-sm mt-1"><%= app.name %> connects from its own servers, so their location wouldn't tell you anything.</span>
+      <% end %>
+    </div>
   <% end %>
+
+  <span class="flex items-center flex-wrap gap-x-1 min-w-0 mt-2" data-controller="wrapped-separator">
+    <% if app.ip.present? %>
+      <span class="flex items-center gap-x-1 min-w-0">
+        <%= inline_icon "web", size: 20, class: "flex-shrink-0" %>
+        <code class="tooltipped tooltipped--n break-all" aria-label="<%= app.approved_from ? "Where you approved it" : "Where it last signed in from" %>"><%= app.ip %></code>
+        <% if app.device_info.present? %>
+          <span data-wrapped-separator-target="separator" aria-hidden="true">•</span>
+        <% end %>
+      </span>
+    <% end %>
+    <% if app.device_info.present? %>
+      <span class="flex items-center gap-x-1 min-w-0" data-wrapped-separator-target="tail">
+        <%= inline_icon "compass", size: 20, class: "flex-shrink-0" %>
+        <span class="break-words">Approved in <%= app.device_info %></span>
+      </span>
+    <% end %>
+  </span>
+
+  <p class="regular italic muted text-sm m-0 mt-1">
+    <% if app.authorization_count > 1 %>
+      Approved <%= app.authorization_count %> times, most recently <%= local_time_ago app.authorized_at %>. Details are from that one.
+    <% else %>
+      Approved <%= local_time_ago app.authorized_at %>.
+    <% end %>
+    <% if app.last_used_at %>
+      Last used <%= local_time_ago app.last_used_at %>.
+    <% else %>
+      Not used yet.
+    <% end %>
+  </p>
 </div>
